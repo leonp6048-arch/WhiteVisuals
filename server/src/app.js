@@ -95,6 +95,24 @@ async function createApp(config, { injectedDb, heartbeat } = {}) {
   });
   app.get('/api/admin/withdrawals', S.rateLimit(30, 60e3), admin, async (req, res) => res.json({ withdrawals: await db.query('SELECT * FROM withdrawals ORDER BY received DESC') }));
 
+  /* Kontaktformular im Impressum.
+     shortcut: keine E-Mail-Weiterleitung; Eingänge regelmäßig unter /api/admin/contacts abrufen, bis ein Mail-Dienst angebunden ist. */
+  app.post('/api/contact', S.rateLimit(5, 60 * 60e3), async (req, res) => {
+    const name = S.str(req.body?.name, 100)?.trim();
+    const email = S.str(req.body?.email, 120)?.trim();
+    const message = S.str(req.body?.message, 3000)?.trim();
+    if (!name || !message || !email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ error: 'fields' });
+    await db.query('DELETE FROM contacts WHERE received < $1', [Date.now() - 180 * 86400e3]);
+    const total = await db.one('SELECT COUNT(*) AS n FROM contacts');
+    if (Number(total.n) >= 500) return res.status(503).json({ error: 'full' });
+    const id = S.randomId(8);
+    const received = Date.now();
+    await db.query('INSERT INTO contacts (id, received, name, email, message) VALUES ($1, $2, $3, $4, $5)', [id, received, name, email, message]);
+    console.log(`Kontaktanfrage eingegangen: ${id} (GET /api/admin/contacts)`);
+    res.status(201).json({ id, received });
+  });
+  app.get('/api/admin/contacts', S.rateLimit(30, 60e3), admin, async (req, res) => res.json({ contacts: await db.query('SELECT * FROM contacts ORDER BY received DESC') }));
+
   app.use('/api', webRoutes(db, config, hub), mcRoutes(db, config, hub));
   app.use('/api', (req, res) => res.status(404).json({ error: 'not_found' }));
 

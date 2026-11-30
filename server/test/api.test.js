@@ -284,6 +284,13 @@ async function scenario(injectedDb, expectedKind) {
     for (const page of ['impressum', 'datenschutz', 'agb', 'widerruf', 'lizenzen']) assert.strictEqual((await api('GET', `/${page}.html`)).status, 200, page);
     assert.strictEqual((await api('GET', '/assets/licenses/Apache-2.0.txt')).status, 200);
 
+    /* Kontaktformular */
+    assert.strictEqual((await api('POST', '/api/contact', { body: { name: 'A', email: 'falsch', message: 'x' } })).status, 400);
+    assert.strictEqual((await api('POST', '/api/contact', { body: { name: 'A', email: 'a@example.com', message: 'x'.repeat(3001) } })).status, 400);
+    assert.strictEqual((await api('POST', '/api/contact', { body: { name: 'Alice', email: 'a@example.com', message: 'Hallo' } })).status, 201);
+    assert.strictEqual((await api('GET', '/api/admin/contacts')).status, 404);
+    assert.deepStrictEqual((await api('GET', '/api/admin/contacts', { headers: { 'x-admin-token': 'admin-test' } })).data.contacts.map((c) => c.message), ['Hallo']);
+
     /* Update-Verzeichnis */
     assert.strictEqual((await api('GET', '/api/updates/manifest')).status, 404);
     fs.writeFileSync(manifestFile, '{"payload":"x","signature":"y"}');

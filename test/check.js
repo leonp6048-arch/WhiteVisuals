@@ -146,5 +146,6 @@ for (const file of ['impressum.html', 'datenschutz.html', 'agb.html', 'widerruf.
   assert.ok(html.includes('NOT AN OFFICIAL MINECRAFT PRODUCT'), file);
   for (const [, target] of html.matchAll(/(?:href|src)="([^"#:]+)(?:#[^"]*)?"/g)) assert.ok(fs.existsSync(path.join(root, target)), `${file}: ${target} fehlt`);
 }
+assert.ok(read('impressum.html').includes('id="contactForm"') && read('impressum.html').includes('js/contact.js'));
 assert.ok(read('widerruf.html').includes('Widerruf bestätigen') && read('widerruf.html').includes('Vertrag widerrufen'));
 console.log('Alle Prüfungen bestanden.');

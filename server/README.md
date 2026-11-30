@@ -43,6 +43,7 @@ Siehe `.env.example`.
 | Mod | `POST /api/mc/challenge·verify`, `GET /api/mc/me`, `PUT /api/mc/profile`, `PUT·DELETE /api/mc/skin`, `POST·DELETE /api/mc/link`, `GET /api/players`, `GET /api/players/:uuid/skin` |
 | Freunde | `GET /api/mc/friends`, `POST /api/mc/friends/request·accept`, `DELETE /api/mc/friends/:uuid`, `POST·GET /api/mc/waypoints`, `DELETE /api/mc/waypoints/:id` |
 | Berichte | `POST /api/reports` (ZIP), `GET /api/admin/reports[/:id]` mit Kopf `X-Admin-Token` |
+| Kontakt | `POST /api/contact` (Name, E-Mail, Nachricht; Löschung nach 180 Tagen), `GET /api/admin/contacts` mit Kopf `X-Admin-Token` |
 | Widerruf | `POST /api/withdrawal` (Name, E-Mail, Vertrag), `GET /api/admin/withdrawals` mit Kopf `X-Admin-Token` |
 | Echtzeit | `GET /ws`: erste Nachricht `{"type":"auth","token":…}`, dann `status`, `watch`, `emote`, `inv-watch`, `inventory` |
 

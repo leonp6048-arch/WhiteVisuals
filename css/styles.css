@@ -555,7 +555,6 @@ input[aria-invalid="true"] { border-width: 3px; border-style: dashed; }
 .legal mark { padding: 1px 6px; border-radius: 6px; background: var(--text); color: var(--bg); }
 .legal blockquote { padding: 14px 18px; border: 1px solid var(--text); border-radius: 16px; }
 .legal-nav, .legal-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
-.legal-todo { padding: 14px 18px; border: 1px dashed var(--text); border-radius: 16px; }
 .legal-form { display: grid; gap: 14px; justify-items: start; }
 .legal-form .field { width: 100%; }
 .legal-form textarea { width: 100%; padding: 12px; border: 1px solid var(--text); border-radius: 14px; background: var(--bg); color: var(--text); font: inherit; }

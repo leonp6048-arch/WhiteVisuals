@@ -112,4 +112,4 @@ Der Launcher lädt neue Mod-Dateien selbst und bietet neue Setups per Knopf an.
 - Render (kostenlos) schläft nach 15 Minuten ohne Besuch; der erste Aufruf dauert dann bis zu einer Minute.
 - Echte Zahlungen erst nach rechtlicher Klärung: `PAYMENTS` in Render löschen, Stripe-Werte setzen,
   Webhook-Adresse in Stripe: `https://DEIN-NAME.onrender.com/api/shop/webhook`.
-- Rechtsseiten (`impressum.html`, `datenschutz.html`, `agb.html`, `widerruf.html`): markierte Stellen ausfüllen, rechtlich prüfen lassen.
+- Rechtsseiten sind ausgefüllt (nicht anwaltlich geprüft). Kontaktanfragen unter `/api/admin/contacts` regelmäßig abrufen und beantworten.
