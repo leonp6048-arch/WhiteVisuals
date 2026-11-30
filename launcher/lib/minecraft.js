@@ -72,7 +72,12 @@ const FABRIC = require(`./fabric-${MOD_MC}.json`);
 const BUNDLE = path.join(__dirname, '..', 'bundle', MOD_MC);
 /* Version aus dem Namen der mitgelieferten Mod-Datei */
 const modVersion = (bundle = BUNDLE) => /^whitevisuals-([\d.]+?)\.jar$/.exec((bundleJars(bundle) || []).find((n) => n.startsWith('whitevisuals-')) || '')?.[1] || '0.0.0';
-const instanceDir = (gameDir) => path.join(gameDir, 'whitevisuals', `instance-${MOD_MC}`);
+const instanceDir = (gameDir) => {
+  // Bei TLauncher Legacy nutzen wir direkt den game-Ordner, damit Mods in /mods landen
+  // und vom Launcher ohne Profil-Umschaltung gefunden werden.
+  if (gameDir.includes('.tlauncher')) return gameDir;
+  return path.join(gameDir, 'whitevisuals', `instance-${MOD_MC}`);
+};
 
 /* Die Jars aus dem Bundle oder null, solange der Mod nicht gebaut wurde */
 function bundleJars(bundle = BUNDLE) {
