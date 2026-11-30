@@ -17,7 +17,8 @@ module.exports = function config(env = process.env) {
     // Beta: alles kostenlos freischalten, kein Geld; hat Vorrang vor Stripe (DEMO_PAYMENTS=1 ist der alte Name)
     beta: env.PAYMENTS === 'beta' || env.DEMO_PAYMENTS === '1',
     adminToken: env.ADMIN_TOKEN || '',
-    manifestFile: env.UPDATE_MANIFEST || path.join(__dirname, '..', 'updates', 'manifest.json'),
+    // Update-Verzeichnis: liegt bei den Downloads (releases/), erzeugt von launcher/tools/release.js
+    manifestFile: env.UPDATE_MANIFEST || path.join(env.SITE_DIR || path.join(__dirname, '..', '..'), 'releases', 'manifest.json'),
     siteDir: env.SITE_DIR || path.join(__dirname, '..', '..'),
   };
 };

@@ -6,3 +6,6 @@ mod/gradlew text eol=lf
 *.ico binary
 *.ttf binary
 *.woff2 binary
+releases/** binary
+*.exe binary
+*.part* binary

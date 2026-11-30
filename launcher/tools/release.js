@@ -2,11 +2,13 @@
      node tools/release.js keygen
          einmalig: Schlüsselpaar anlegen. Der öffentliche Teil kommt in release.json, der private bleibt
          in release-keys/ (nie hochladen, sicher aufbewahren: ohne ihn keine Updates mehr).
-     node tools/release.js publish <Basis-Adresse der Downloads>
-         z. B. https://github.com/NAME/REPO/releases/download/v0.2.0
-         erzeugt das unterschriebene Verzeichnis server/updates/manifest.json (und dist/manifest.json).
+     node tools/release.js publish
+         legt Setup und Mod unter releases/v<Version>/ ab (Setup in Teilen zu 45 MB, wegen der GitHub-Grenze von 100 MB;
+         der Server liefert sie als eine Datei aus), schreibt das unterschriebene Verzeichnis releases/manifest.json
+         und setzt den Download-Knopf der Website (index.html, wv-download) auf die neue Fassung.
+         Adressen: server aus release.json + /releases/v<Version>/…
          Vorher: Versionen erhöht (mod/build.gradle, launcher/package.json), „npm run bundle“ und „npm run dist“.
-         Danach die genannten Dateien unter dieser Adresse hochladen. */
+         Danach committen und pushen; Render liefert es aus. */
 'use strict';
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -41,30 +43,45 @@ function sign(payload, privateKey) {
   return JSON.stringify({ payload: text, signature: crypto.sign(null, Buffer.from(text, 'utf8'), privateKey).toString('base64') }, null, 2);
 }
 
-function publish(base) {
-  if (!update.secureUrl(base)) throw new Error('Basis-Adresse muss mit https:// beginnen');
-  const clean = base.replace(/\/+$/, '');
+const PART = 45 * 1024 * 1024; // unter GitHubs Warnschwelle von 50 MB
+
+/* Datei nach releases/<Ordner>/ legen; groß = in Teilen (alte Teile und ganze Fassung vorher weg) */
+function place(file, dir) {
+  const name = path.basename(file);
+  for (const old of fs.existsSync(dir) ? fs.readdirSync(dir) : []) if (old === name || old.startsWith(`${name}.part`)) fs.rmSync(path.join(dir, old));
+  fs.mkdirSync(dir, { recursive: true });
+  const data = fs.readFileSync(file);
+  if (data.length <= PART) return fs.writeFileSync(path.join(dir, name), data);
+  for (let i = 0; i * PART < data.length; i++) fs.writeFileSync(path.join(dir, `${name}.part${i + 1}`), data.subarray(i * PART, (i + 1) * PART));
+}
+
+function publish(releaseFile = path.join(root, 'release.json')) {
+  const release = update.readRelease(releaseFile);
+  if (!release.server) throw new Error('In release.json fehlt "server" (https://…onrender.com oder eigene Domain)');
   const privateKey = fs.readFileSync(path.join(root, 'release-keys', 'update.private.pem'), 'utf8');
   const { MOD_MC } = require('../lib/minecraft.js');
   const modVersion = /^version = '([\d.]+)'/m.exec(fs.readFileSync(path.join(project, 'mod', 'build.gradle'), 'utf8'))[1];
   const launcherVersion = require('../package.json').version;
-  const jar = (folder, name) => entry(path.join(root, 'bundle', folder, name), clean);
+  const folder = `v${launcherVersion}`;
+  const base = `${release.server}/releases/${folder}`;
+  const files = { setup: path.join(root, 'dist', 'WhiteVisuals-Setup.exe'), jar: path.join(root, 'bundle', MOD_MC, `whitevisuals-${modVersion}.jar`) };
   const payload = {
     created: new Date().toISOString(),
-    launcher: { version: launcherVersion, ...entry(path.join(root, 'dist', 'WhiteVisuals-Setup.exe'), clean) },
-    mod: {
-      version: modVersion, minecraft: MOD_MC,
-      jar: jar(MOD_MC, `whitevisuals-${modVersion}.jar`),
-    },
+    launcher: { version: launcherVersion, ...entry(files.setup, base) },
+    mod: { version: modVersion, minecraft: MOD_MC, jar: entry(files.jar, base) },
   };
   const manifest = sign(payload, privateKey);
-  const release = update.readRelease(path.join(root, 'release.json'));
   update.openManifest(manifest, release.publicKey); // passt der private Schlüssel zum eingebauten öffentlichen?
-  for (const file of [path.join(project, 'server', 'updates', 'manifest.json'), path.join(project, 'dist', 'manifest.json')]) {
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, `${manifest}\n`);
-  }
-  return payload;
+  const out = path.join(project, 'releases');
+  for (const file of Object.values(files)) place(file, path.join(out, folder));
+  fs.writeFileSync(path.join(out, 'manifest.json'), `${manifest}\n`);
+  // Download-Knopf der Website: gleiche Domain, neue Fassung
+  const page = path.join(project, 'index.html');
+  const html = fs.readFileSync(page, 'utf8');
+  const meta = /<meta name="wv-download" content="[^"]*">/;
+  if (!meta.test(html)) throw new Error('index.html: <meta name="wv-download"> fehlt');
+  fs.writeFileSync(page, html.replace(meta, `<meta name="wv-download" content="releases/${folder}/WhiteVisuals-Setup.exe">`));
+  return { payload, folder: path.join(out, folder) };
 }
 
 if (require.main === module) {
@@ -72,14 +89,15 @@ if (require.main === module) {
   try {
     if (command === 'keygen') console.log('Privater Schlüssel:', keygen(), '\nÖffentlicher Schlüssel steht in release.json. Danach den Launcher neu bauen.');
     else if (command === 'publish') {
-      const payload = publish(argument);
-      console.log('Verzeichnis geschrieben. Hochladen:');
+      const { payload, folder } = publish();
+      console.log(`Abgelegt in ${folder} und releases/manifest.json, Download-Knopf gesetzt. Nach dem Push erreichbar unter:`);
       for (const file of [payload.launcher, payload.mod.jar]) console.log(' ', file.url);
-    } else console.log('node tools/release.js keygen | publish <https://…>');
+      console.log('Dann: git add releases index.html && git commit -m "Release" && git push');
+    } else console.log('node tools/release.js keygen | publish');
   } catch (error) {
     console.error(error.message);
     process.exit(1);
   }
 }
 
-module.exports = { keygen, sign, entry };
+module.exports = { keygen, sign, entry, place, publish };

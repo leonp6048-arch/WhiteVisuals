@@ -62,27 +62,29 @@ npm run dist
 
 Ergebnis: `launcher/dist/WhiteVisuals-Setup.exe` und `launcher/bundle/1.21.11/whitevisuals-0.1.0.jar`.
 
-## 6. Veröffentlichen (GitHub Releases)
-
-Die Setup-Datei ist zu groß fürs Repository (über 100 MB). Sie kommt in ein GitHub Release.
+## 6. Veröffentlichen (eigene Domain, über Render)
 
 ```powershell
 cd launcher
-node tools/release.js publish https://github.com/NAME/whitevisuals/releases/download/v0.1.0
+node tools/release.js publish
 ```
 
-1. Auf GitHub → Releases → **Draft a new release**, Tag `v0.1.0`.
-2. Hochladen: `launcher/dist/WhiteVisuals-Setup.exe` und `launcher/bundle/1.21.11/whitevisuals-0.1.0.jar`.
-3. In `index.html` den Download-Link setzen:
-   `<meta name="wv-download" content="https://github.com/NAME/whitevisuals/releases/latest/download/WhiteVisuals-Setup.exe">`
-   (Das Repository muss dafür öffentlich sein, sonst kommt bei Besuchern ein 404. Alternativ ein eigenes, öffentliches Repository nur für Releases.)
-4. Das neue Update-Verzeichnis und die Seite hochladen; Render baut danach von selbst neu:
+Das legt ab:
+- `releases/v0.1.0/WhiteVisuals-Setup.exe.part1 … part3` (Setup in Teilen zu 45 MB; GitHub nimmt höchstens 100 MB je Datei,
+  der Server liefert sie als eine Datei unter `/releases/v0.1.0/WhiteVisuals-Setup.exe` aus)
+- `releases/v0.1.0/whitevisuals-0.1.0.jar`
+- `releases/manifest.json` (unterschriebenes Update-Verzeichnis, auch unter `/api/updates/manifest`)
+- setzt in `index.html` den Download-Knopf auf `releases/v0.1.0/WhiteVisuals-Setup.exe`
+
+Dann hochladen; Render baut danach von selbst neu:
 
 ```powershell
-git add server/updates/manifest.json launcher/release.json index.html
+git add releases launcher/release.json index.html
 git commit -m "Release v0.1.0"
 git push
 ```
+
+Jede Fassung macht das Repository um gut 120 MB größer. Alte Fassungen unter `releases/` nach einiger Zeit löschen.
 
 ## 7. Live testen
 

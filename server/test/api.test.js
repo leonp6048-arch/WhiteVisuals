@@ -289,6 +289,23 @@ async function scenario(injectedDb, expectedKind) {
     fs.writeFileSync(manifestFile, '{"payload":"x","signature":"y"}');
     assert.strictEqual((await api('GET', '/api/updates/manifest')).data.payload, 'x');
 
+    /* Downloads unter /releases: ganze Dateien und in Teilen abgelegte werden als eine Datei geliefert */
+    const releaseDir = path.join(config.siteDir, 'releases', 'v0.0.0-test');
+    fs.mkdirSync(releaseDir, { recursive: true });
+    try {
+      fs.writeFileSync(path.join(releaseDir, 'a.jar'), 'ganz');
+      fs.writeFileSync(path.join(releaseDir, 'Setup.exe.part1'), 'Teil-1|');
+      fs.writeFileSync(path.join(releaseDir, 'Setup.exe.part2'), 'Teil-2');
+      const whole = await fetch(`${base}/releases/v0.0.0-test/a.jar`);
+      assert.strictEqual(await whole.text(), 'ganz');
+      const joined = await fetch(`${base}/releases/v0.0.0-test/Setup.exe`);
+      assert.deepStrictEqual([joined.status, joined.headers.get('content-length'), await joined.text()], [200, '13', 'Teil-1|Teil-2']);
+      assert.strictEqual((await fetch(`${base}/releases/v0.0.0-test/fehlt.exe`)).status, 404);
+      assert.strictEqual((await fetch(`${base}/releases/v0.0.0-test/..%2f..%2fserver%2fpackage.json`)).status >= 400, true);
+    } finally {
+      fs.rmSync(releaseDir, { recursive: true, force: true });
+    }
+
     /* Stripe: Sitzung anlegen, Gutschrift nur mit gültiger Signatur und genau einmal */
     Object.assign(config, { beta: false, stripeKey: 'sk_test_fake', stripeWebhookSecret: 'whsec_fake', stripeApi: fake.url, publicUrl: 'https://wv.example' });
     assert.strictEqual((await buy({ kind: 'item', id: 'floss', termsAccepted: true })).data.error, 'waiver_required');

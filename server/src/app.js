@@ -14,7 +14,7 @@ const { version } = require('../package.json');
 
 /* Nur diese Dateien und Ordner der Website werden ausgeliefert, nie server/, launcher/ oder mod/ */
 const SITE_FILES = ['index.html', 'impressum.html', 'datenschutz.html', 'agb.html', 'widerruf.html', 'lizenzen.html'];
-const SITE_DIRS = ['css', 'js', 'assets', 'downloads'];
+const SITE_DIRS = ['css', 'js', 'assets', 'downloads', 'releases'];
 const REPORT_LIMIT = 3 * 1024 * 1024;
 
 async function createApp(config, { injectedDb, heartbeat } = {}) {
@@ -97,6 +97,27 @@ async function createApp(config, { injectedDb, heartbeat } = {}) {
 
   app.use('/api', webRoutes(db, config, hub), mcRoutes(db, config, hub));
   app.use('/api', (req, res) => res.status(404).json({ error: 'not_found' }));
+
+  /* Große Downloads liegen im Repository in Teilen (GitHub nimmt höchstens 100 MB je Datei):
+     releases/v0.1.0/WhiteVisuals-Setup.exe.part1, .part2 … werden als eine Datei ausgeliefert. */
+  app.get(/^\/releases\/(v[\w.-]+)\/([\w.+-]+)$/, (req, res, next) => {
+    const [folder, name] = [req.params[0], req.params[1]];
+    const dir = path.join(config.siteDir, 'releases', folder);
+    if (fs.existsSync(path.join(dir, name))) return next();
+    const parts = [];
+    for (let i = 1; fs.existsSync(path.join(dir, `${name}.part${i}`)); i++) parts.push(path.join(dir, `${name}.part${i}`));
+    if (!parts.length) return next();
+    res.set({ 'Content-Type': 'application/octet-stream', 'Content-Length': String(parts.reduce((sum, p) => sum + fs.statSync(p).size, 0)),
+      'Content-Disposition': `attachment; filename="${name}"`, 'Cache-Control': 'public, max-age=3600' });
+    if (req.method === 'HEAD') return res.end();
+    (function send(i) {
+      if (i >= parts.length) return res.end();
+      const stream = fs.createReadStream(parts[i]);
+      stream.on('error', () => res.destroy());
+      stream.on('end', () => send(i + 1));
+      stream.pipe(res, { end: false });
+    })(0);
+  });
 
   for (const dir of SITE_DIRS) app.use(`/${dir}`, express.static(path.join(config.siteDir, dir), { index: false, dotfiles: 'ignore', fallthrough: false }));
   app.get('/', (req, res) => res.sendFile('index.html', { root: config.siteDir }));

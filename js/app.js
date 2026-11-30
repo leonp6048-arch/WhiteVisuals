@@ -7,7 +7,7 @@
   const { previews, world, rows, COLORS } = window.WVisuals;
 
   /* Installer des Launchers; neu bauen mit „npm run dist“ im Ordner launcher/ */
-  // Adresse des Installationsprogramms: <meta name="wv-download"> (z. B. GitHub Releases), sonst downloads/
+  // Adresse des Installationsprogramms: <meta name="wv-download"> (setzt tools/release.js publish), sonst downloads/
   const DOWNLOAD_URL = document.querySelector('meta[name="wv-download"]')?.content || 'downloads/WhiteVisuals-Setup.exe';
   const BACK_VIEW = 2.75, FRONT_VIEW = 0.5; // Drehwinkel der Figur
   const STORE = 'wv-state';
