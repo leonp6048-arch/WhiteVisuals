@@ -127,9 +127,14 @@ handle('play', async () => {
   if (launcher.broken) return { error: 'brokenLauncher' };
   const progress = (pct, step) => win?.webContents.send('progress', { percent: pct, step });
   try {
-    // Phase 1: Vorbereitung (Fabric install, mod copy, profile setup)
-    progress(10, 'preparing');
-    settings = mc.cleanSettings({ ...settings, gameDir: settings.gameDir });
+    // Bei TLauncher wird automatisch dessen Spielverzeichnis verwendet,
+    // damit Mods, Profil und Konfiguration dort landen, wo der Client sie lädt.
+    if (launcher.isTLauncher) {
+      const tlauncherGameDir = mc.tlauncherGameDir(process.env);
+      settings = mc.cleanSettings({ ...settings, gameDir: tlauncherGameDir });
+    } else {
+      settings = mc.cleanSettings({ ...settings, gameDir: settings.gameDir });
+    }
     mc.writeJson(settingsFile(), settings);
     const instance = mc.prepare(settings.gameDir, settings, bundleNow(), { update: modNow()?.file ?? null, server: release.server });
     progress(40, 'modReady');

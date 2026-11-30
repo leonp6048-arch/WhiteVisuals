@@ -337,4 +337,58 @@ function findJava(env = process.env, exists = fs.existsSync, platform = process.
   return found || 'java';
 }
 
+/* ---------- Launcher-Suche ---------- */
+
+/* Offiziellen Minecraft Launcher finden: Desktop-App oder Store-App.
+   Gibt null zurück, wenn keiner gefunden wird.
+   Für die Store-App wird 'explorer.exe' mit dem minecraft:-Protokoll zurückgegeben.
+   Liefert { broken: true }, wenn die Store-App existiert, aber weder sie noch ein
+   Desktop-Launcher startbar sind. */
+function findLauncher(env = process.env, exists = fs.existsSync, run = execFileSync) {
+  if (process.platform !== 'win32') return null;
+
+  const localAppData = env.LOCALAPPDATA;
+  const programFilesX86 = env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)';
+
+  let storeBroken = false;
+
+  // 1. Legacy Launcher (TLauncher legacy): liegt in AppData\Roaming\.tlauncher
+  //    PRÄFERENZ: User will explizit den Legacy Launcher nutzen
+  const roaming = env.APPDATA;
+  if (roaming) {
+    const llPath = path.join(roaming, '.tlauncher', 'legacy', 'Minecraft', 'LL.exe');
+    if (exists(llPath)) {
+      return { command: llPath, args: [], isTLauncher: true };
+    }
+  }
+
+  // 2. Microsoft Store App prüfen
+  if (localAppData) {
+    const storeData = path.join(localAppData, 'Packages', STORE_APP);
+    if (exists(storeData)) {
+      const storeLoc = storeLocation(run) || storeData;
+      if (exists(path.join(storeLoc, 'AppxManifest.xml'))) {
+        return { command: 'explorer.exe', args: ['minecraft:'], isStore: true };
+      }
+      storeBroken = true; // Store-App vorhanden, aber nicht startbar
+    }
+  }
+
+  // 3. Desktop-App (Minecraft Launcher)
+  if (programFilesX86) {
+    const desktop = path.join(programFilesX86, 'Minecraft Launcher', 'MinecraftLauncher.exe');
+    if (exists(desktop)) {
+      return { command: desktop, args: [], isTLauncher: false };
+    }
+  }
+
+  return storeBroken ? { broken: true } : null;
+}
+
+/* Spielverzeichnis des TLauncher Legacy: .tlauncher/legacy/Minecraft/game */
+function tlauncherGameDir(env = process.env) {
+  const roaming = env.APPDATA || path.join(env.USERPROFILE, 'AppData', 'Roaming');
+  return path.join(roaming, '.tlauncher', 'legacy', 'Minecraft', 'game');
+}
+
 module.exports = { BUNDLE, modVersion, saveBackend, MODRINTH, installShaders, MOD_MC, FABRIC, instanceDir, bundleJars, installMod, installFabric, prepare, FOLDERS, defaultGameDir, listVersions, maxRam, cleanSettings, readSettings, writeJson, saveProfile, saveClientConfig, findJava, findLauncher };
