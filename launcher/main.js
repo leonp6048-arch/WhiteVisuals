@@ -15,7 +15,8 @@ const PAGE = path.join(__dirname, 'ui', 'index.html');
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
 let settings;
 let win;
-const release = update.readRelease(path.join(__dirname, 'release.json'));
+// WV_RELEASE nur für Tests aus dem Quellordner; die installierte App liest immer ihre eigene release.json
+const release = update.readRelease((!app.isPackaged && process.env.WV_RELEASE) || path.join(__dirname, 'release.json'));
 const { version: VERSION } = require('./package.json'); // app.getVersion() meldet in Testläufen die Electron-Version
 const cacheDir = () => path.join(app.getPath('userData'), 'updates');
 const logFile = () => path.join(app.getPath('userData'), 'launcher.log');

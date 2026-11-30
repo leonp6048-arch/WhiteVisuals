@@ -16,6 +16,8 @@ fs.mkdirSync(user, { recursive: true });
 fs.mkdirSync(shots, { recursive: true });
 fs.writeFileSync(path.join(user, 'settings.json'), JSON.stringify({ gameDir: game, lang: 'de' }));
 process.env.WV_USER_DATA = user;
+process.env.WV_RELEASE = path.join(temp, 'release.json'); // ohne Server: der Test spricht nie den echten an
+fs.writeFileSync(process.env.WV_RELEASE, '{}');
 // Auch zeichnen, wenn das Testfenster verdeckt ist, sonst liefern Bildschirmfotos alte Bilder
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
