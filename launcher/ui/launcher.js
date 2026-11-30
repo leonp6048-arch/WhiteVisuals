@@ -110,6 +110,16 @@
 
   const pause = (ms) => new Promise((resolve) => setTimeout(resolve, calm.matches ? 0 : ms));
 
+  /* Fortschritt der Vorbereitung: 10 % Vorbereitung, 40 % Mod, 70 % Shader, 90 % Start, 100 % fertig */
+  function setProgress(percent, statusKey) {
+    const p = Math.max(0, Math.min(100, Math.round(percent)));
+    const bar = $('#progressBar');
+    bar.style.setProperty('--p', `${p}%`);
+    bar.setAttribute('aria-valuenow', String(p));
+    $('#progressPercent').textContent = `${p}%`;
+    if (statusKey) $('#progressStatus').textContent = t(`l.${statusKey}`);
+  }
+
   async function play() {
     busy = true;
     message = null;
@@ -117,32 +127,23 @@
     $('#progressView').hidden = false;
     $('#home').hidden = true;
     renderHome();
+    setProgress(0, 'preparing');
+    const onProgress = (payload) => setProgress(payload.percent, payload.step);
+    api.onProgress?.(onProgress);
     const result = await api.play();
-    if (result.ok) {
-      // Alle Schritte sind erledigt; sie werden nacheinander abgehakt
-      const steps = $$('#steps li');
-      steps.forEach((li) => li.classList.remove('done'));
-      $('#steps').hidden = false;
-      for (const li of steps) { await pause(320); li.classList.add('done'); }
-    }
+    api.offProgress?.(onProgress);
     busy = false;
     message = result.ok ? 'l.started' : `l.err.${result.error}`;
     data = await api.state();
     renderHome();
-    // Hide progress view after launch attempt
+    // Nach dem Start kurz „100 %“ stehen lassen, dann zurück zur Startseite
+    if (result.ok) {
+      setProgress(100, 'started');
+      await pause(600);
+      try { await api.splash(); } catch { /* Splash nicht verfügbar */ }
+    }
     $('#progressView').hidden = true;
     $('#home').hidden = false;
-    // If launch succeeded, signal for splash screen
-    if (result.ok) {
-      // Trigger splash screen - the mod will handle showing the WhiteVisuals splash
-      // by listening for a signal or checking state
-      // We send a message to the mod to show the splash
-      try {
-        await api.splash();
-      } catch (e) {
-        // Splash not supported, just continue
-      }
-    }
   }
 
   document.addEventListener('click', async (e) => {

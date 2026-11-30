@@ -7,6 +7,8 @@ contextBridge.exposeInMainWorld('launcher', {
   chooseDir: () => ipcRenderer.invoke('chooseDir'),
   open: (folder) => ipcRenderer.invoke('open', folder),
   play: () => ipcRenderer.invoke('play'),
+  onProgress: (fn) => ipcRenderer.on('progress', (_event, payload) => fn(payload)),
+  offProgress: (fn) => ipcRenderer.off('progress', (_event, payload) => fn(payload)),
   window: (action) => ipcRenderer.send('window', action),
   checkUpdates: () => ipcRenderer.invoke('checkUpdates'),
   installUpdate: () => ipcRenderer.invoke('installUpdate'),

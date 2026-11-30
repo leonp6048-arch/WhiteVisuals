@@ -125,24 +125,30 @@ handle('play', async () => {
   const launcher = mc.findLauncher();
   if (!launcher) return { error: 'noLauncher' };
   if (launcher.broken) return { error: 'brokenLauncher' };
+  const progress = (pct, step) => win?.webContents.send('progress', { percent: pct, step });
   try {
     // Phase 1: Vorbereitung (Fabric install, mod copy, profile setup)
+    progress(10, 'preparing');
     settings = mc.cleanSettings({ ...settings, gameDir: settings.gameDir });
     mc.writeJson(settingsFile(), settings);
     const instance = mc.prepare(settings.gameDir, settings, bundleNow(), { update: modNow()?.file ?? null, server: release.server });
+    progress(40, 'modReady');
     // Phase 2: Shader-Installation (Sodium, Iris, Complementary von Modrinth)
     await mc.installShaders(instance, settings); // Sodium, Iris und Complementary von Modrinth (je nach Variante)
+    progress(70, 'shadersReady');
     // Phase 2.1: TLauncher Auto-Login aktivieren, damit Minecraft direkt startet
     if (launcher.isTLauncher) {
       try { mc.enableTlauncherAutoLogin(); } catch (_) {}
     }
     // Phase 3: Minecraft-Prozess starten
+    progress(90, 'starting');
     return new Promise((resolve) => {
       const child = spawn(launcher.command, launcher.args, { detached: true, stdio: 'ignore', cwd: path.dirname(launcher.command) });
-      child.once('error', () => resolve({ error: 'noLauncher' }));
-      child.once('spawn', () => { child.unref(); resolve({ ok: true }); });
+      child.once('error', () => { progress(0, 'error'); resolve({ error: 'noLauncher' }); });
+      child.once('spawn', () => { child.unref(); progress(100, 'started'); resolve({ ok: true }); });
     });
   } catch (error) {
+    progress(0, 'error');
     log('Spielstart:', error.code || '', error.message);
     return { error: ['noVersion', 'noProfiles', 'badProfiles', 'noBundle', 'shaderDownload', 'write'].includes(error.code) ? error.code : 'write' };
   }
