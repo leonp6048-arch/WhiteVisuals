@@ -122,7 +122,7 @@ function readProfiles(gameDir) {
   });
 }
 
-/* Legt im offiziellen Launcher das Profil „WhiteVisuals“ an. Fremde Profile bleiben unverändert.
+/* Legt im offiziellen Launcher oder TLauncher das Profil „WhiteVisuals“ an. Fremde Profile bleiben unverändert.
    Vor der ersten Änderung entsteht eine Sicherung; bei unlesbarer Datei wird nichts geschrieben. */
 function saveProfile(gameDir, { version, ram, instance }, now = new Date().toISOString()) {
   if (!listVersions(gameDir).includes(version)) throw failure('noVersion');
@@ -271,24 +271,60 @@ function storeLocation(run = execFileSync) {
   } catch { return null; }
 }
 
-/* Offiziellen Minecraft Launcher finden. Nur dieser übernimmt Anmeldung und Spielstart.
-   { broken: true }: Windows kennt die Store-App noch, aber ihre Dateien fehlen. */
-function findLauncher(env = process.env, exists = fs.existsSync, location = storeLocation) {
-  let broken = false;
-  if (env.LOCALAPPDATA && exists(path.join(env.LOCALAPPDATA, 'Packages', STORE_APP))) {
-    // Der Datenordner bleibt auch liegen, wenn die Programmdateien gelöscht wurden
-    const dir = location();
-    if (dir === null || (dir && exists(path.join(dir, 'AppxManifest.xml')))) {
-      return { command: 'explorer.exe', args: [`shell:AppsFolder\\${STORE_APP}!Minecraft`] };
+/* ---------- Launcher-Suche ---------- */
+
+/* Offiziellen Minecraft Launcher finden: Desktop-App oder Store-App.
+   Gibt null zurück, wenn keiner gefunden wird.
+   Für die Store-App wird 'explorer.exe' mit dem minecraft:-Protokoll zurückgegeben.
+   Liefert { broken: true }, wenn die Store-App existiert, aber weder sie noch ein
+   Desktop-Launcher startbar sind. */
+function findLauncher(env = process.env, exists = fs.existsSync, run = execFileSync) {
+  if (process.platform !== 'win32') return null;
+
+  const localAppData = env.LOCALAPPDATA;
+  const programFilesX86 = env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)';
+
+  let storeBroken = false;
+
+  // 1. Microsoft Store App prüfen
+  if (localAppData) {
+    const storeData = path.join(localAppData, 'Packages', STORE_APP);
+    if (exists(storeData)) {
+      const storeLoc = storeLocation(run) || storeData;
+      if (exists(path.join(storeLoc, 'AppxManifest.xml'))) {
+        return { command: 'explorer.exe', args: ['minecraft:'], isStore: true };
+      }
+      storeBroken = true; // Store-App vorhanden, aber nicht startbar
     }
-    broken = true;
   }
-  const exe = [
-    path.join(env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'Minecraft Launcher', 'MinecraftLauncher.exe'),
-    'C:\\XboxGames\\Minecraft Launcher\\Content\\Minecraft.exe',
-  ].find((file) => exists(file));
-  if (exe) return { command: exe, args: [] };
-  return broken ? { broken: true } : null;
+
+  // 2. Desktop-App (Minecraft Launcher)
+  if (programFilesX86) {
+    const desktop = path.join(programFilesX86, 'Minecraft Launcher', 'MinecraftLauncher.exe');
+    if (exists(desktop)) {
+      return { command: desktop, args: [], isTLauncher: false };
+    }
+  }
+
+  return storeBroken ? { broken: true } : null;
 }
 
-module.exports = { BUNDLE, modVersion, saveBackend, MODRINTH, installShaders, MOD_MC, FABRIC, instanceDir, bundleJars, installMod, installFabric, prepare, FOLDERS, defaultGameDir, listVersions, maxRam, cleanSettings, readSettings, writeJson, saveProfile, saveClientConfig, findLauncher };
+/* ---------- Java ---------- */
+
+/* Ein Java 21 finden: mitgeliefertes JRE, Minecraft-eigenes JRE, oder im PATH/PROGRAMFILES */
+function findJava(env = process.env, exists = fs.existsSync, platform = process.platform) {
+  const candidates = [];
+  if (env.JAVA_HOME) candidates.push(path.join(env.JAVA_HOME, 'bin', platform === 'win32' ? 'java.exe' : 'java'));
+  if (platform === 'win32') {
+    const pf = env['ProgramFiles'] || 'C:\\Program Files';
+    for (const vendor of ['Java', 'Eclipse Adoptium', 'Microsoft', 'Zulu', 'BellSoft', 'Amazon Corretto']) {
+      try {
+        for (const name of fs.readdirSync(path.join(pf, vendor))) candidates.push(path.join(pf, vendor, name, 'bin', 'java.exe'));
+      } catch { /* nicht vorhanden */ }
+    }
+  }
+  const found = candidates.find((file) => exists(file));
+  return found || 'java';
+}
+
+module.exports = { BUNDLE, modVersion, saveBackend, MODRINTH, installShaders, MOD_MC, FABRIC, instanceDir, bundleJars, installMod, installFabric, prepare, FOLDERS, defaultGameDir, listVersions, maxRam, cleanSettings, readSettings, writeJson, saveProfile, saveClientConfig, findJava, findLauncher };
