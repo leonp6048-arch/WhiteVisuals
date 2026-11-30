@@ -1,0 +1,2 @@
+# Adresse des WhiteVisuals-Servers, z. B. https://dein-dienst.onrender.com  (leer = offline)
+# Pro Spielordner überschreibbar: whitevisuals/backend.txt

@@ -1,0 +1,144 @@
+#version 330
+
+// Läuft direkt nach der Ego-Hand: Pixel mit Tiefe < 1 gehören zu Hand oder Gegenstand.
+uniform sampler2D InSampler;
+uniform sampler2D InDepthSampler;
+uniform sampler2D ParamsSampler;
+
+in vec2 texCoord;
+
+out vec4 fragColor;
+
+float limit = 0.99999; // ohne Iris: nur die Hand hat Tiefe; mit Iris liegt sie in einem eigenen, flachen Bereich
+
+float hand(vec2 uv) {
+    return texture(InDepthSampler, uv).r < limit ? 1.0 : 0.0;
+}
+
+float noise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = fract(sin(dot(i, vec2(127.1, 311.7))) * 43758.5453);
+    float b = fract(sin(dot(i + vec2(1.0, 0.0), vec2(127.1, 311.7))) * 43758.5453);
+    float c = fract(sin(dot(i + vec2(0.0, 1.0), vec2(127.1, 311.7))) * 43758.5453);
+    float d = fract(sin(dot(i + vec2(1.0, 1.0), vec2(127.1, 311.7))) * 43758.5453);
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+void main() {
+    vec4 base = texture(InSampler, texCoord);
+    if (texelFetch(ParamsSampler, ivec2(4, 0), 0).r > 0.5) limit = 0.62; // gemessen: Iris-Hand 0,5…0,6, Gelände ab 0,95
+    vec3 first = texelFetch(ParamsSampler, ivec2(0, 0), 0).rgb;
+    vec3 second = texelFetch(ParamsSampler, ivec2(1, 0), 0).rgb;
+    vec3 setup = texelFetch(ParamsSampler, ivec2(2, 0), 0).rgb;
+    vec3 clock = texelFetch(ParamsSampler, ivec2(3, 0), 0).rgb;
+    int mode = int(setup.r * 255.0 + 0.5);
+    float fill = setup.g;
+    float glow = setup.b;
+    float time = (clock.r * 255.0 * 256.0 + clock.g * 255.0) / 65535.0 * 60.0;
+    float width = clock.b * 10.0;
+
+    vec2 size = vec2(textureSize(InSampler, 0));
+    vec2 px = 1.0 / size;
+    float radius = width * size.y / 720.0; // gleiche Breite bei jeder Auflösung
+    float inside = hand(texCoord);
+
+    // Schnelltest: außerhalb der Hand und weit weg von ihrem Rand gibt es nichts zu tun. Spart die 96 Proben unten
+    // für fast alle Bildpunkte. Die Aura (Modus 3) steigt weit auf und wird immer voll gerechnet.
+    if (mode != 3 && inside < 0.5) {
+        float far = radius * 7.4, near = 0.0;
+        for (int step = 0; step < 8; step++) {
+            vec2 dir = vec2(cos(0.7853982 * float(step)), sin(0.7853982 * float(step))) * px;
+            near += hand(texCoord + dir * far) + hand(texCoord + dir * far * 0.5) + hand(texCoord + dir * far * 0.2);
+        }
+        if (near < 0.5) {
+            fragColor = base;
+            return;
+        }
+    }
+
+    // Abstand zum Rand: Ringe mit wachsendem Radius abtasten
+    float edge = 0.0, halo = 0.0;
+    for (int ring = 1; ring <= 6; ring++) {
+        float r = radius * (float(ring) <= 2.0 ? float(ring) * 0.5 : float(ring) * 1.6 - 2.2);
+        float found = 0.0;
+        for (int step = 0; step < 16; step++) {
+            float a = 6.2831853 * float(step) / 16.0;
+            if (hand(texCoord + vec2(cos(a), sin(a)) * r * px) != inside) found = 1.0;
+        }
+        if (ring <= 2) edge = max(edge, found);
+        halo = max(halo, found * (1.0 - float(ring - 1) / 6.0));
+    }
+
+    // Farbverlauf wandert langsam über die Hand
+    float wave = 0.5 + 0.5 * sin(texCoord.y * 9.0 + texCoord.x * 5.0 - time * 6.2831853 * 0.25);
+    vec3 tint = mix(first, second, wave);
+    vec3 color = base.rgb;
+
+    if (inside > 0.5) {
+        if (mode == 0) { // Glas: eingefärbt, glänzend, mit Lichtstreifen
+            float light = dot(base.rgb, vec3(0.299, 0.587, 0.114));
+            vec3 glass = tint * (0.35 + light * 0.95) + vec3(pow(light, 3.0) * 0.35);
+            float band = pow(max(0.0, sin((texCoord.x + texCoord.y) * 14.0 - time * 6.2831853 * 0.4)), 18.0);
+            color = mix(base.rgb, glass + band * 0.35, fill);
+            color += tint * halo * glow * 0.55;
+        } else if (mode == 1) { // Fluss: bewegte Farbschlieren
+            vec2 p = texCoord * vec2(size.x / size.y, 1.0) * 6.0;
+            float n = noise(p + vec2(time * 0.9, -time * 0.6));
+            n = noise(p * 1.7 + n * 3.0 - vec2(time * 0.4, time * 0.8));
+            vec3 flow = mix(first, second, smoothstep(0.25, 0.75, n)) + vec3(pow(n, 6.0) * 0.8);
+            color = mix(base.rgb, flow, fill);
+            color += tint * halo * glow * 0.4;
+        } else { // Umriss: Hand bleibt, nur ein Hauch Farbe
+            color = mix(base.rgb, tint, fill * 0.25);
+        }
+        color = mix(color, mix(tint, vec3(1.0), 0.55), edge);
+    } else if (mode == 3) {
+        // Aura / Feuer: Licht steigt von der Hand auf, wellt sich und neigt sich gegen die Bewegung
+        vec3 extra = texelFetch(ParamsSampler, ivec2(5, 0), 0).rgb;
+        vec2 lean = (extra.rg - 0.5) * 2.0;
+        bool flame = extra.b > 0.5;
+        float reach = (flame ? 0.3 : 0.22) * (1.0 - clamp(lean.y, 0.0, 1.0) * 0.35);
+        float rising = 0.0;
+        if (flame) {
+            // Jeder Bildpunkt tastet nach unten zur Hand, mit leichtem Zittern je Pixel (keine Stufen),
+            // drei Proben nebeneinander (weicher Rand) und Rauschen, das die Flammen seitlich verbiegt
+            float dither = fract(sin(dot(texCoord * vec2(textureSize(InSampler, 0)), vec2(12.9898, 78.233))) * 43758.5453);
+            for (int i = 1; i <= 12; i++) {
+                float k = (float(i) - dither) / 12.0;
+                float bend = (noise(vec2(texCoord.y * 9.0 - time * 3.4, float(i) * 1.7)) - 0.5) * 0.09 * k;
+                vec2 at = texCoord - vec2(bend - lean.x * 0.14 * k, k * reach);
+                float spread = 0.012 * k + 0.002;
+                rising += (hand(at) + hand(at + vec2(spread, 0.0)) + hand(at - vec2(spread, 0.0))) / 3.0 * (1.0 - k);
+            }
+            rising = smoothstep(0.0, 1.0, rising / 3.4);
+        } else {
+            for (int i = 1; i <= 16; i++) {
+                float k = float(i) / 16.0;
+                float sway = sin(texCoord.y * 18.0 - time * 3.0 + float(i) * 0.7) * 0.012 * k;
+                rising += hand(texCoord - vec2(sway - lean.x * 0.14 * k, k * reach)) * (1.0 - k);
+            }
+            rising /= 4.5;
+        }
+        float smoke = noise(texCoord * vec2(9.0, 4.0) - vec2(0.0, time * 1.4));
+        smoke = 0.45 + 0.55 * smoke;
+        vec3 light = tint;
+        if (flame) {
+            // Flammenzungen: zwei Rauschschichten, schnell nach oben; heller Kern nahe der Hand
+            float a = noise(texCoord * vec2(10.0, 3.0) + vec2(lean.x * time * 0.3, -time * 3.2));
+            float b = noise(texCoord * vec2(24.0, 6.0) + vec2(0.0, -time * 5.5));
+            smoke = smoothstep(0.25, 0.85, a * 0.65 + b * 0.55);
+            light = mix(first, vec3(1.0), clamp(rising * 1.3 - 0.55, 0.0, 1.0) * 0.8);
+        }
+        vec3 add = light * clamp(rising, 0.0, 1.0) * smoke * glow * (flame ? 1.6 : 1.6) + tint * pow(halo, 1.4) * glow * (flame ? 0.6 : 0.9);
+        // Weich zusammenführen statt addieren: helle Stellen laufen in die Flammenfarbe, nie in reines Weiß
+        color = flame ? 1.0 - (1.0 - base.rgb) * (1.0 - min(add, vec3(0.85))) : base.rgb + add;
+        color = mix(color, mix(tint, vec3(1.0), 0.35), edge * 0.5);
+    } else {
+        // Leuchten außerhalb
+        color = base.rgb + tint * pow(halo, 1.6) * glow * 0.85;
+        color = mix(color, mix(tint, vec3(1.0), 0.35), edge * (mode == 2 ? 1.0 : 0.8));
+    }
+
+    fragColor = vec4(color, base.a);
+}

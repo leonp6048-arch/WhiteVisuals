@@ -1,0 +1,382 @@
+package de.whitevisuals;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.render.OverlayTexture;
+import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.render.RenderLayers;
+import net.minecraft.client.render.VertexConsumer;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
+import net.minecraft.client.render.entity.feature.FeatureRenderer;
+import net.minecraft.client.render.entity.feature.FeatureRendererContext;
+import net.minecraft.client.render.entity.model.PlayerEntityModel;
+import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
+import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.util.Identifier;
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+
+/**
+ * Cosmetics der Website (Flügel, Hüte, Rucksäcke, Gesichter, Gegenstand) als Voxel-Modelle am eigenen Spieler.
+ * Daten: assets/whitevisuals/cosmetics.json, erzeugt von tools/cosmetics.js aus js/models.js und js/cosmetics.js.
+ * Nur bei dir sichtbar, wie der Umhang: andere sehen sie erst mit dem WhiteVisuals-Server.
+ */
+public final class Cosmetics {
+    private static final Identifier WHITE = Identifier.of("whitevisuals", "textures/effect/white.png");
+    /** Flächen eines Modells: je Fläche 4 Ecken (12 Werte), Normale (3) und Farbe */
+    record Mesh(float[] corners, float[] normals, int[] colors) {}
+
+    private static JsonObject data;
+    private static final Map<String, Mesh> MESHES = new HashMap<>();
+
+    private Cosmetics() {}
+
+    private static JsonObject data() {
+        if (data == null) {
+            try (var stream = Cosmetics.class.getResourceAsStream("/assets/whitevisuals/cosmetics.json")) {
+                data = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
+            } catch (Exception error) {
+                data = new JsonObject();
+            }
+        }
+        return data;
+    }
+
+    /** Liste aus der Datei, z. B. „dances“ oder „moods“ */
+    static List<String> names(String list) {
+        List<String> result = new ArrayList<>();
+        if (data().has(list)) for (var entry : data().getAsJsonArray(list)) result.add(entry.getAsString());
+        return result;
+    }
+
+    /* ---------- Modelle bauen ---------- */
+
+    // Würfelseiten: Normale und 4 Ecken (0/1 je Achse)
+    private static final int[][] DIRS = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+    private static final float[][][] FACES = {
+        {{1, 0, 0}, {1, 1, 0}, {1, 1, 1}, {1, 0, 1}}, {{0, 0, 1}, {0, 1, 1}, {0, 1, 0}, {0, 0, 0}},
+        {{0, 1, 0}, {0, 1, 1}, {1, 1, 1}, {1, 1, 0}}, {{0, 0, 1}, {0, 0, 0}, {1, 0, 0}, {1, 0, 1}},
+        {{1, 0, 1}, {1, 1, 1}, {0, 1, 1}, {0, 0, 1}}, {{0, 0, 0}, {0, 1, 0}, {1, 1, 0}, {1, 0, 0}}};
+
+    private static final class Builder {
+        final List<Float> corners = new ArrayList<>(), normals = new ArrayList<>();
+        final List<Integer> colors = new ArrayList<>();
+
+        /** Seite dir eines Quaders ab (x, y, z) mit Größe (w, h, d) */
+        void face(int dir, float x, float y, float z, float w, float h, float d, int rgb) {
+            for (float[] c : FACES[dir]) {
+                corners.add(x + c[0] * w);
+                corners.add(y + c[1] * h);
+                corners.add(z + c[2] * d);
+            }
+            for (int n : DIRS[dir]) normals.add((float) n);
+            // leichte Schattierung wie auf der Website: oben heller, unten dunkler
+            float shade = dir == 2 ? 1f : dir == 3 ? 0.62f : dir < 2 ? 0.84f : 0.92f;
+            colors.add(Ui.mix(0, rgb, shade));
+        }
+
+        Mesh build() {
+            float[] c = new float[corners.size()], n = new float[normals.size()];
+            for (int i = 0; i < c.length; i++) c[i] = corners.get(i);
+            for (int i = 0; i < n.length; i++) n[i] = normals.get(i);
+            return new Mesh(c, n, colors.stream().mapToInt(Integer::intValue).toArray());
+        }
+    }
+
+    /** Voxel-Modell (Hut, Rucksack, Gesicht, Symbol): nur Seiten ohne Nachbarn, Einheit = halber Skin-Pixel */
+    static Mesh voxels(String id) {
+        return MESHES.computeIfAbsent("v:" + id, key -> {
+            JsonObject all = data().getAsJsonObject("voxels");
+            Map<Long, Integer> cells = new HashMap<>();
+            if (all != null && all.has(id)) {
+                JsonArray flat = all.getAsJsonArray(id);
+                for (int i = 0; i + 3 < flat.size(); i += 4) cells.put(pack(flat.get(i).getAsInt(), flat.get(i + 1).getAsInt(), flat.get(i + 2).getAsInt()), flat.get(i + 3).getAsInt());
+            } else if (!builtin(id, cells)) {
+                return null;
+            }
+            Builder builder = new Builder();
+            for (var cell : cells.entrySet()) {
+                int x = (int) (cell.getKey() >> 40) - 512, y = (int) ((cell.getKey() >> 20) & 0xFFFFF) - 512, z = (int) (cell.getKey() & 0xFFFFF) - 512;
+                for (int dir = 0; dir < 6; dir++) {
+                    if (!cells.containsKey(pack(x + DIRS[dir][0], y + DIRS[dir][1], z + DIRS[dir][2]))) builder.face(dir, x, y, z, 1, 1, 1, cell.getValue());
+                }
+            }
+            return builder.build();
+        });
+    }
+
+    /* ---------- Eigene Modelle (nicht aus dem Shop): Kopfbedeckungen und Haustiere ---------- */
+
+    private static void box(Map<Long, Integer> cells, int x0, int y0, int z0, int x1, int y1, int z1, int rgb) {
+        for (int x = x0; x < x1; x++) for (int y = y0; y < y1; y++) for (int z = z0; z < z1; z++) cells.put(pack(x, y, z), rgb);
+    }
+
+    /** Ohren: je Seite eine spitz zulaufende Platte auf dem Kopf (Einheit halbe Skin-Pixel, Kopf −8…8) */
+    private static void ears(Map<Long, Integer> cells, int height, int outer, int inner, int tip) {
+        for (int side = -1; side <= 1; side += 2) {
+            for (int k = 0; k < height; k++) {
+                int half = Math.max(0, 3 - k * 3 / height), cx = side * 5;
+                for (int x = cx - half; x <= cx + half; x++) {
+                    int rgb = k >= height - 2 && tip != 0 ? tip : outer;
+                    cells.put(pack(x, 8 + k, 0), rgb);
+                    cells.put(pack(x, 8 + k, -1), rgb);
+                    if (Math.abs(x - cx) < half && k < height - 2) cells.put(pack(x, 8 + k, 1), inner); // Innenseite vorne
+                }
+            }
+        }
+    }
+
+    /** Eingebaute Modelle; false = unbekannt */
+    private static boolean builtin(String id, Map<Long, Integer> cells) {
+        switch (id) {
+            case "catears" -> ears(cells, 5, 0x34343A, 0xFF9FB5, 0);
+            case "foxears" -> ears(cells, 7, 0xE0782A, 0xF3E3D0, 0x2B1A10);
+            case "bandana" -> {
+                // Ring außerhalb von Haar-Schicht (±9) und Helm (±10), sonst verdecken sie das Tuch
+                for (int x = -11; x < 11; x++) for (int z = -11; z < 11; z++) for (int y = 3; y < 7; y++) {
+                    if (x != -11 && x != 10 && z != -11 && z != 10) continue;
+                    cells.put(pack(x, y, z), Math.floorMod(x + 2 * y + z, 6) == 0 ? 0xF4F4F4 : 0xD92C3A);
+                }
+                box(cells, -2, 3, -14, 2, 7, -11, 0xB5202C); // Knoten hinten
+                box(cells, -4, -1, -15, -1, 3, -13, 0xD92C3A);
+                box(cells, 1, -2, -15, 4, 2, -13, 0xD92C3A);
+            }
+            case "pet:fox" -> {
+                box(cells, -3, 2, -5, 3, 7, 4, 0xE0782A);   // Körper
+                box(cells, -3, 6, 3, 3, 11, 8, 0xE0782A);   // Kopf
+                box(cells, -1, 6, 8, 1, 8, 10, 0xF3E3D0);   // Schnauze
+                box(cells, -1, 7, 10, 1, 8, 11, 0x1C1208);  // Nase
+                box(cells, -2, 9, 8, -1, 10, 9, 0x1C1208);  // Augen
+                box(cells, 1, 9, 8, 2, 10, 9, 0x1C1208);
+                box(cells, -3, 11, 4, -1, 13, 6, 0xE0782A); // Ohren
+                box(cells, 1, 11, 4, 3, 13, 6, 0xE0782A);
+                box(cells, -1, 4, -9, 1, 6, -5, 0xE0782A);  // Schwanz
+                box(cells, -1, 4, -11, 1, 6, -9, 0xF3E3D0);
+                for (int x : new int[] {-3, 1}) for (int z : new int[] {-4, 2}) box(cells, x, 0, z, x + 2, 2, z + 2, 0x2B1A10); // Beine
+            }
+            case "pet:slime" -> {
+                box(cells, -4, 0, -4, 4, 8, 4, 0x6FD13A);
+                box(cells, -3, 1, -3, 3, 7, 3, 0x4AA824);
+                box(cells, -3, 4, 4, -1, 6, 5, 0x1F3A18);
+                box(cells, 1, 4, 4, 3, 6, 5, 0x1F3A18);
+                box(cells, -1, 2, 4, 1, 3, 5, 0x1F3A18);
+            }
+            case "pet:spirit" -> {
+                for (int x = -4; x <= 4; x++) for (int y = -4; y <= 4; y++) for (int z = -4; z <= 4; z++) {
+                    double r = Math.sqrt(x * x + y * y + z * z);
+                    if (r <= 4.2) cells.put(pack(x, y + 6, z), r < 2.5 ? 0xFFFFFF : 0x8FE3FF);
+                }
+                box(cells, -2, 6, 4, -1, 8, 5, 0x1C2A44);
+                box(cells, 1, 6, 4, 2, 8, 5, 0x1C2A44);
+            }
+            case "pet:bee" -> {
+                box(cells, -3, 2, -4, 3, 8, 4, 0xFFD23F);
+                box(cells, -3, 2, -1, 3, 8, 0, 0x2B1A10); // Streifen
+                box(cells, -3, 2, 2, 3, 8, 3, 0x2B1A10);
+                box(cells, -2, 5, 4, -1, 7, 5, 0x1C1208); // Augen
+                box(cells, 1, 5, 4, 2, 7, 5, 0x1C1208);
+                box(cells, -6, 8, -2, -1, 9, 2, 0xE8F4FF); // Flügel
+                box(cells, 1, 8, -2, 6, 9, 2, 0xE8F4FF);
+                box(cells, 0, 4, -5, 1, 5, -4, 0x2B1A10);  // Stachel
+                box(cells, -2, 8, 3, -1, 10, 4, 0x1C1208); // Fühler
+                box(cells, 1, 8, 3, 2, 10, 4, 0x1C1208);
+            }
+            default -> {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static long pack(int x, int y, int z) {
+        return ((long) (x + 512) << 40) | ((long) (y + 512) << 20) | (z + 512);
+    }
+
+    /** Pixel-Grafik mit Tiefe (Flügel, Dreizack): 1×1×Tiefe je Pixel, Flügel leicht nach hinten gewölbt */
+    static Mesh sprite(String id) {
+        return MESHES.computeIfAbsent("s:" + id, key -> {
+            JsonObject all = data().getAsJsonObject("sprites");
+            if (all == null || !all.has(id)) return null;
+            JsonObject sprite = all.getAsJsonObject(id);
+            int size = data().get("size").getAsInt();
+            int ox = sprite.getAsJsonArray("origin").get(0).getAsInt(), oy = sprite.getAsJsonArray("origin").get(1).getAsInt();
+            JsonArray flat = sprite.getAsJsonArray("px");
+            boolean wing = !id.equals("tidebreaker");
+            Map<Long, Float> depth = new HashMap<>();
+            for (int i = 0; i + 3 < flat.size(); i += 4) depth.put(pack(flat.get(i).getAsInt(), flat.get(i + 1).getAsInt(), 0), flat.get(i + 2).getAsInt() / 10f);
+            Builder builder = new Builder();
+            for (int i = 0; i + 3 < flat.size(); i += 4) {
+                int px = flat.get(i).getAsInt(), py = flat.get(i + 1).getAsInt(), rgb = flat.get(i + 3).getAsInt();
+                float d = flat.get(i + 2).getAsInt() / 10f;
+                float bend = wing ? -(float) Math.pow((px - ox) / (double) size, 2) * 4 : 0;
+                float x = px - ox - 0.5f, y = oy - py - 0.5f, z = bend - d / 2;
+                for (int dir = 0; dir < 6; dir++) {
+                    if (dir < 4) { // Kanten: verdeckt, wenn der Nachbar mindestens so tief ist
+                        int nx = px + (dir == 0 ? 1 : dir == 1 ? -1 : 0), ny = py + (dir == 2 ? -1 : dir == 3 ? 1 : 0);
+                        Float other = depth.get(pack(nx, ny, 0));
+                        if (other != null && other >= d) continue;
+                    }
+                    builder.face(dir, x, y, z, 1, 1, d, rgb);
+                }
+            }
+            return builder.build();
+        });
+    }
+
+    /* ---------- Zeichnen ---------- */
+
+    /** Ein Modell mit local (Modell-Einheiten → Teil-Koordinaten in Blöcken) in den Befehlsstrom des Spiels */
+    static void draw(MatrixStack matrices, OrderedRenderCommandQueue queue, Mesh mesh, Matrix4f local, int light) {
+        if (mesh == null) return;
+        RenderLayer layer = RenderLayers.entityCutoutNoCull(WHITE);
+        Matrix3f normal = new Matrix3f(local).invert().transpose();
+        queue.submitCustom(matrices, layer, (entry, consumer) -> emit(entry, consumer, mesh, local, normal, light));
+    }
+
+    private static void emit(MatrixStack.Entry entry, VertexConsumer consumer, Mesh mesh, Matrix4f local, Matrix3f normalMatrix, int light) {
+        Vector3f p = new Vector3f(), n = new Vector3f();
+        float[] c = mesh.corners, ns = mesh.normals;
+        for (int face = 0; face < mesh.colors.length; face++) {
+            n.set(ns[face * 3], ns[face * 3 + 1], ns[face * 3 + 2]).mul(normalMatrix).normalize();
+            int argb = 0xFF000000 | mesh.colors[face];
+            for (int k = 0; k < 4; k++) {
+                int i = face * 12 + k * 3;
+                local.transformPosition(c[i], c[i + 1], c[i + 2], p);
+                consumer.vertex(entry, p.x, p.y, p.z).color(argb).texture(0.5f, 0.5f).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(entry, n.x, n.y, n.z);
+            }
+        }
+    }
+
+    /**
+     * Website-Figur (Pixel, y nach oben, Füße bei 0, vorne +z) → Teil-Koordinaten des Spielermodells (Blöcke, y nach unten,
+     * vorne −z), relativ zum Drehpunkt des Teils (px, py in Modell-Pixeln).
+     */
+    static Matrix4f figure(float pivotX, float pivotY) {
+        return new Matrix4f().scale(1 / 16f).translate(-pivotX, 24 - pivotY, 0).scale(1, -1, -1);
+    }
+
+    static boolean self(PlayerEntityRenderState state) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        return client.player != null && state.id == client.player.getId() && !state.invisible;
+    }
+
+    /** Was ein Spieler trägt; null = nicht getragen */
+    record Worn(String hat, String mood, boolean moodIcon, String back, String wings, boolean flap, String pet, String petSpot, String item) {
+        static Worn own(Settings s) {
+            return new Worn(s.enabled("headwear") ? s.get("headwear.design") : null, s.enabled("mood") ? s.get("mood.design") : null, s.on("mood.icon"),
+                s.enabled("backpack") ? s.get("backpack.design") : null, s.enabled("wings") ? s.get("wings.design") : null, s.on("wings.flap"),
+                s.enabled("pet") ? s.get("pet.type") : null, s.get("pet.spot"), s.enabled("helditem") ? s.get("helditem.design") : null);
+        }
+
+        /** Veröffentlichter Look vom Server; unbekannte Namen zeichnet voxels()/sprite() einfach nicht */
+        static Worn remote(Map<String, String> look) {
+            String hat = pick(look, "hat");
+            return new Worn("cone".equals(hat) ? null : hat, pick(look, "mood"), true, pick(look, "back"), pick(look, "wings"), true,
+                pick(look, "pet"), look.getOrDefault("petspot", "shoulder"), pick(look, "item"));
+        }
+
+        private static String pick(Map<String, String> look, String slot) {
+            String id = look.get(slot);
+            return id == null || id.equals("none") || !id.matches("[a-z0-9_]{1,32}") ? null : id;
+        }
+    }
+
+    /** Zeichnet die Cosmetics am eigenen Spieler und, online, an anderen WhiteVisuals-Spielern */
+    public static final class Feature extends FeatureRenderer<PlayerEntityRenderState, PlayerEntityModel> {
+        public Feature(FeatureRendererContext<PlayerEntityRenderState, PlayerEntityModel> context) {
+            super(context);
+        }
+
+        @Override
+        public void render(MatrixStack matrices, OrderedRenderCommandQueue queue, int light, PlayerEntityRenderState state, float limbAngle, float limbDistance) {
+            Settings settings = Visuals.settings;
+            if (settings == null || state.invisible) return;
+            try {
+                MinecraftClient client = MinecraftClient.getInstance();
+                var entity = client.world == null ? null : client.world.getEntityById(state.id);
+                if (!(entity instanceof net.minecraft.entity.player.PlayerEntity player)) return;
+                if (self(state)) {
+                    draw(Worn.own(settings), player, matrices, queue, light, state);
+                } else {
+                    Map<String, String> look = OnlineClient.look(player.getUuid());
+                    if (look != null) draw(Worn.remote(look), player, matrices, queue, light, state);
+                }
+            } catch (RuntimeException error) {
+                Visuals.error("cosmetics", error); // ein kaputtes Modell soll nie den Spieler unsichtbar machen
+            }
+        }
+
+        private void draw(Worn worn, net.minecraft.entity.player.PlayerEntity player, MatrixStack matrices, OrderedRenderCommandQueue queue, int light, PlayerEntityRenderState state) {
+            PlayerEntityModel model = getContextModel();
+            float t = (System.currentTimeMillis() % 1_000_000L) / 1000f;
+            boolean walking = state.limbSwingAmplitude > 0.15f;
+            boolean packed = worn.back() != null;
+
+            // Kopf: Hut und Gesicht (onHead: Kopfmitte bei y = 28, halbe Pixel)
+            String hat = worn.hat(), mood = worn.mood();
+            if (hat != null || mood != null) {
+                matrices.push();
+                model.head.applyTransform(matrices);
+                Matrix4f onHead = figure(0, 0).translate(0, 28, 0).scale(0.5f);
+                if (mood != null) Cosmetics.draw(matrices, queue, voxels(mood), onHead, light);
+                if (hat != null) Cosmetics.draw(matrices, queue, voxels(hat), onHead, light);
+                matrices.pop();
+            }
+            // Symbol der Stimmung schwebt neben dem Kopf
+            if (mood != null && worn.moodIcon()) {
+                Matrix4f sign = figure(0, 0).translate(9.5f, 35 + (float) Math.sin(t * 3.2) * 1f, 0).rotateY((float) Math.sin(t * 2) * 0.6f).scale(0.62f);
+                Cosmetics.draw(matrices, queue, voxels("icon:" + mood), sign, 0xF000F0);
+            }
+            // Rücken: Rucksack und Flügel hängen am Oberkörper
+            if (packed || worn.wings() != null) {
+                matrices.push();
+                model.body.applyTransform(matrices);
+                if (packed) Cosmetics.draw(matrices, queue, voxels(worn.back()), figure(0, 0).translate(0, 17.5f, -2.1f).scale(0.5f), light);
+                if (worn.wings() != null) {
+                    Mesh wing = sprite(worn.wings());
+                    float speed = walking ? 5 : 2.2f;
+                    float flap = worn.flap() ? 0.42f + (float) Math.sin(t * speed) * 0.26f : 0.42f;
+                    for (int side = -1; side <= 1; side += 2) {
+                        Matrix4f at = figure(0, 0).translate(side * 1.4f, 20.5f, packed ? -8 : -3.6f).scale(side * 0.66f, 0.66f, 0.66f).rotateY(flap);
+                        Cosmetics.draw(matrices, queue, wing, at, light);
+                    }
+                }
+                matrices.pop();
+            }
+            // Haustier: auf der linken Schulter (wippt leicht) oder schwebend neben dem Kopf
+            if (worn.pet() != null) {
+                String pet = "pet:" + worn.pet();
+                int glow = pet.equals("pet:spirit") ? 0xF000F0 : light; // der Geist leuchtet selbst
+                if ("float".equals(worn.petSpot())) {
+                    Matrix4f at = figure(0, 0).translate(12, 31 + (float) Math.sin(t * 2.2) * 1.2f, -2).rotateY((float) Math.sin(t * 0.9) * 0.5f).scale(0.6f);
+                    Cosmetics.draw(matrices, queue, voxels(pet), at, glow);
+                } else {
+                    matrices.push();
+                    model.body.applyTransform(matrices);
+                    Matrix4f at = figure(0, 0).translate(6, 24 + Math.abs((float) Math.sin(t * 3)) * 0.4f, -0.5f).rotateY(0.35f).scale(0.48f);
+                    Cosmetics.draw(matrices, queue, voxels(pet), at, glow);
+                    matrices.pop();
+                }
+            }
+            // Gegenstand in der rechten Hand, nur mit leerer Hand
+            if (worn.item() != null && player.getMainHandStack().isEmpty()) {
+                matrices.push();
+                model.rightArm.applyTransform(matrices);
+                // Faust: unteres Ende des Arms (Teil-Pixel x −1 / schmal −0,5, y 10), Stiel knapp vor dem Arm
+                boolean slim = state.skinTextures.model() == net.minecraft.entity.player.PlayerSkinType.SLIM;
+                Matrix4f held = new Matrix4f().scale(1 / 16f).translate(slim ? -0.5f : -1, 9.6f, -2.4f).scale(1, -1, -1).rotateX(0.1f).rotateY(0.6f).scale(0.85f);
+                Cosmetics.draw(matrices, queue, sprite(worn.item()), held, light);
+                matrices.pop();
+            }
+        }
+    }
+}

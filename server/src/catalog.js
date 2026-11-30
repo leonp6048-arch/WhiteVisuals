@@ -1,0 +1,43 @@
+'use strict';
+/* Shop-Stücke, Tarife und erlaubte Looks. Dieselbe Datei wie die Website (js/logic.js): eine Quelle für Preise. */
+const { PLANS, SHOP, shopItem, ITEM_PRICE, COSMETICS, planStatus, buyPlan } = require('../../js/logic.js');
+
+/* Kostenlose Stücke je Slot (Website-Grundauswahl plus die eingebauten Stücke der Mod) */
+const FREE = {
+  wings: [], item: [], back: [], mood: [], emote: [],
+  cape: ['whitevisuals', 'orbit', 'raster', 'mono'],
+  hat: ['cone', 'catears', 'foxears', 'bandana'],
+  pet: ['fox', 'slime', 'spirit', 'bee'],
+  petspot: ['shoulder', 'float'],
+  trail: ['line', 'cubes'], particles: ['snow', 'stars'], frame: ['fine', 'corner', 'double'],
+};
+const SLOTS = Object.keys(FREE);
+
+const allowed = (slot, id) => id === 'none' || FREE[slot].includes(id) || shopItem(id)?.slot === slot;
+
+/* Nur bekannte Slots und Werte durchlassen (Besitz wird erst beim Veröffentlichen geprüft) */
+function cleanLook(raw) {
+  const look = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return look;
+  for (const slot of SLOTS) {
+    const id = raw[slot];
+    if (typeof id === 'string' && Object.hasOwn(FREE, slot) && allowed(slot, id)) look[slot] = id;
+  }
+  return look;
+}
+
+/* Was andere sehen: kostenlose und gekaufte Stücke. „locked“ = nur beim Besitzer selbst sichtbar */
+function publish(look, owned) {
+  const published = {};
+  const locked = [];
+  for (const [slot, id] of Object.entries(cleanLook(look))) {
+    if (id === 'none') continue;
+    if (FREE[slot].includes(id) || owned.has(id)) published[slot] = id;
+    else locked.push(id);
+  }
+  return { published, locked };
+}
+
+const mayEmote = (id, owned) => (shopItem(id)?.slot === 'emote' || shopItem(id)?.slot === 'mood') && owned.has(id);
+
+module.exports = { PLANS, SHOP, shopItem, ITEM_PRICE, COSMETICS, FREE, planStatus, buyPlan, cleanLook, publish, mayEmote };

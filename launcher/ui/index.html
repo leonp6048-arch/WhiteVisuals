@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'">
+  <title>WhiteVisuals Launcher</title>
+  <!-- shortcut: Schrift, Farben und 3D-Code kommen aus der Website; beim Paketieren zur .exe mit in launcher/ kopieren -->
+  <link rel="stylesheet" href="../../css/styles.css">
+  <link rel="stylesheet" href="launcher.css">
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="mark" viewBox="0 0 48 48">
+      <g fill="none" stroke="currentColor" stroke-linecap="round">
+        <g transform="rotate(-18 24 24)"><path d="M2 25A22 8 0 0 1 46 25" stroke-width="2"/><path d="M6.5 25A17.5 5.8 0 0 1 41.5 25" stroke-width="1"/></g>
+        <circle cx="24" cy="23" r="12" style="fill:var(--mark-gap)" stroke-width="2"/>
+        <g transform="rotate(-18 24 24)">
+          <path d="M13.5 19.5Q24 25 34.5 19.5" stroke-width="2.4"/><path d="M16 15.5Q24 19 32 15.5" stroke-width="1.2"/>
+          <path d="M46 25A22 8 0 0 1 2 25" style="stroke:var(--mark-gap)" stroke-width="5"/><path d="M46 25A22 8 0 0 1 2 25" stroke-width="2.2"/><path d="M41.5 25A17.5 5.8 0 0 1 6.5 25" stroke-width="1"/>
+        </g>
+      </g>
+    </symbol>
+  </svg>
+
+  <div class="boot" id="boot" aria-hidden="true"><svg viewBox="0 0 48 48"><use href="#mark"/></svg><b>WhiteVisuals</b></div>
+
+  <header class="titlebar">
+    <div class="brand"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#mark"/></svg><span>WhiteVisuals</span></div>
+    <nav class="dock" role="tablist" id="tabs">
+      <span class="indicator" id="indicator" aria-hidden="true"></span>
+      <button type="button" role="tab" data-page="home" data-i18n="l.home" aria-controls="home">Start</button>
+      <button type="button" role="tab" data-page="cosmetics" data-i18n="menu.cosmetics" aria-controls="cosmetics">Cosmetics</button>
+      <button type="button" role="tab" data-page="settings" data-i18n="l.settings" aria-controls="settings">Einstellungen</button>
+    </nav>
+    <div class="window-buttons">
+      <button type="button" data-window="minimize" data-i18n-aria="l.minimize"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+      <button type="button" data-window="close" data-i18n-aria="close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+  </header>
+
+  <main>
+    <section class="page home on-dark" id="home" role="tabpanel">
+      <canvas class="space" id="space" aria-hidden="true"></canvas>
+      <div class="shade" aria-hidden="true"></div>
+      <div class="home-content">
+        <h1>WhiteVisuals</h1>
+        <p class="version" id="version"></p>
+        <div class="launch"><button type="button" class="btn btn-solid play" id="play"><span id="playText">Spielen</span></button></div>
+        <p class="status" id="status" role="status"></p>
+        <ol class="steps" id="steps" aria-hidden="true" hidden><li data-i18n="l.step.fabric"></li><li data-i18n="l.step.mod"></li><li data-i18n="l.step.profile"></li><li data-i18n="l.step.open"></li></ol>
+        <p class="hint" data-i18n="l.closeFirst"></p>
+        <div class="folders" id="folders"></div>
+        <p class="hint" data-i18n="foot.disclaimer"></p>
+      </div>
+    </section>
+
+    <section class="page wardrobe-page" id="cosmetics" role="tabpanel" hidden>
+      <div class="viewer on-dark" tabindex="0" role="group" id="viewer"><canvas class="view fill" data-view="player" aria-hidden="true"></canvas></div>
+      <div class="slots panel"><p class="hint" data-i18n="l.previewOnly"></p><div id="slots" class="slot-list"></div></div>
+    </section>
+
+    <section class="page" id="settings" role="tabpanel" hidden>
+      <div class="page-head"><h2 data-i18n="l.settings">Einstellungen</h2></div>
+      <div class="settings-grid">
+        <div class="panel"><h3 data-i18n="l.memory"></h3><label class="range"><span id="ramValue"></span><input type="range" id="ram" min="1" step="1"></label><p class="hint" data-i18n="l.memoryHint"></p></div>
+        <div class="panel"><h3 data-i18n="l.gameDir"></h3><p class="path" id="gameDir"></p><button type="button" class="btn" id="chooseDir" data-i18n="l.choose"></button></div>
+        <div class="panel"><h3 data-i18n="nav.lang"></h3><div class="segment" role="group" id="langs"><button type="button" data-id="de">Deutsch</button><button type="button" data-id="en">English</button><button type="button" data-id="uk">Українська</button><button type="button" data-id="ru">Русский</button></div></div>
+        <div class="panel"><h3 data-i18n="l.theme"></h3><div class="segment" role="group" id="themes"><button type="button" data-id="dark" data-i18n="l.dark"></button><button type="button" data-id="light" data-i18n="l.light"></button></div></div>
+        <div class="panel"><h3 data-i18n="l.shaders"></h3><div class="segment" role="group" id="shaders"><button type="button" data-id="on" data-i18n="l.on"></button><button type="button" data-id="off" data-i18n="l.off"></button></div><p class="hint" data-i18n="l.shadersHint"></p></div>
+        <div class="panel"><h3 data-i18n="l.variant"></h3><div class="segment" role="group" id="variants"><button type="button" data-id="full" data-i18n="l.variantFull"></button><button type="button" data-id="noshaders" data-i18n="l.variantLight"></button></div><p class="hint" data-i18n="l.variantHint"></p></div>
+        <div class="panel"><h3 data-i18n="l.updates"></h3><p id="updateText" role="status"></p><div class="row"><button type="button" class="btn" id="checkUpdates" data-i18n="l.checkUpdates"></button><button type="button" class="btn btn-solid" id="installUpdate" data-i18n="l.installUpdate" hidden></button></div></div>
+        <div class="panel"><h3 data-i18n="l.report"></h3><div class="row"><button type="button" class="btn" id="exportReport" data-i18n="l.reportExport"></button><button type="button" class="btn" id="sendReport" data-i18n="l.reportSend"></button></div><p class="hint" data-i18n="l.reportHint"></p></div>
+        <div class="panel wide"><h3 data-i18n="l.how"></h3><p data-i18n="l.howText"></p></div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+
+  <script src="../../js/logic.js"></script>
+  <script src="../../js/i18n.js"></script>
+  <script src="../../js/saturn.js"></script>
+  <script src="../../js/cosmetics.js"></script>
+  <script src="../../js/models.js"></script>
+  <script src="../../js/voxel.js"></script>
+  <script src="saturn-shader.js"></script>
+  <script src="saturn-gl.js"></script>
+  <script src="strings.js"></script>
+  <script src="launcher.js"></script>
+</body>
+</html>

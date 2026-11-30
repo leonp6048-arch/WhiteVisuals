@@ -1,0 +1,238 @@
+package de.whitevisuals;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
+import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.util.InputUtil;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.ContainerComponent;
+import net.minecraft.item.ItemStack;
+import net.minecraft.text.Text;
+import net.minecraft.util.ActionResult;
+import net.minecraft.util.Formatting;
+import net.minecraft.util.Identifier;
+import org.lwjgl.glfw.GLFW;
+
+public final class WhiteVisualsClient implements ClientModInitializer {
+    /** Befehle, die viel kaputt machen können: erst beim zweiten Senden ausgeführt */
+    private static final Set<String> RISKY = Set.of("kill", "clear", "stop", "ban", "ban-ip", "kick", "op", "deop", "pardon", "whitelist",
+        "reload", "fill", "clone", "delhome", "delwarp", "unclaim", "abandonclaim", "abandonallclaims");
+    private String confirmed;
+    private long confirmedAt;
+
+    private final Set<String> held = new java.util.HashSet<>();
+    private static long lastError;
+
+    private static String guardPlace;
+    private static java.util.List<String> strictOwn = java.util.List.of();
+
+    /** Server-Schutz: riskante Module sperren; beim Betreten eines Servers einmal Bescheid sagen */
+    private static void guard(MinecraftClient client, Settings settings) {
+        var entry = client.isIntegratedServerRunning() || client.world == null ? null : client.getCurrentServerEntry();
+        String address = entry == null ? null : entry.address;
+        boolean entered = address != null && !address.equals(guardPlace);
+        if (entered) {
+            try {
+                var file = FabricLoader.getInstance().getGameDir().resolve("whitevisuals").resolve("strict-servers.txt");
+                strictOwn = java.nio.file.Files.isRegularFile(file) ? Safety.parseList(java.nio.file.Files.readString(file)) : java.util.List.of();
+            } catch (java.io.IOException error) {
+                strictOwn = java.util.List.of();
+            }
+        }
+        guardPlace = address;
+        settings.block(Safety.blocked(settings.chosen("serverguard"), settings.get("serverguard.guardscope"), address, strictOwn));
+        if (!entered) return;
+        long locked = Safety.RISKS.keySet().stream().filter(m -> settings.chosen(m) && settings.blocked(m)).count();
+        long risky = Safety.RISKS.keySet().stream().filter(m -> settings.chosen(m) && !settings.blocked(m)).count();
+        if (locked + risky == 0) return;
+        net.minecraft.client.toast.SystemToast.add(client.getToastManager(), net.minecraft.client.toast.SystemToast.Type.PERIODIC_NOTIFICATION,
+            net.minecraft.text.Text.translatable("whitevisuals.guard.title"),
+            locked > 0 ? net.minecraft.text.Text.translatable("whitevisuals.guard.locked", locked) : net.minecraft.text.Text.translatable("whitevisuals.guard.check", risky));
+    }
+
+    /** Autosprint: beim Vorwärtslaufen sprinten, wie gedrückt gehaltene Sprinttaste; das Spiel beendet den Sprint selbst, wenn er nicht erlaubt ist */
+    private static void autoSprint(MinecraftClient client, Settings settings) {
+        var player = client.player;
+        if (!settings.enabled("autosprint") || player == null || client.currentScreen != null || player.isSprinting()) return;
+        boolean food = player.getHungerManager().getFoodLevel() > 6 || player.getAbilities().allowFlying;
+        if (client.options.forwardKey.isPressed() && !client.options.backKey.isPressed() && !player.isSneaking() && !player.isUsingItem() && food
+            && !player.horizontalCollision && !player.hasStatusEffect(net.minecraft.entity.effect.StatusEffects.BLINDNESS)) {
+            player.setSprinting(true);
+        }
+    }
+
+    /** Eigene Tasten der Module: einmal drücken schaltet um */
+    private void moduleKeys(MinecraftClient client, Settings settings) {
+        for (Catalog.Module module : Catalog.MODULES.values()) {
+            String key = module.id() + ".key";
+            if (!Catalog.MODULES.get(module.id()).options().stream().anyMatch(o -> o.key().equals(key))) continue;
+            int code = Math.round(settings.number(key));
+            // Umschalt, Strg, Alt und Super sind Spieltasten (Schleichen, Sprinten): nie als Modul-Schalter
+            if (code >= GLFW.GLFW_KEY_LEFT_SHIFT && code <= GLFW.GLFW_KEY_RIGHT_SUPER) code = 0;
+            boolean down = code > 0 && client.currentScreen == null && InputUtil.isKeyPressed(client.getWindow(), code);
+            if (down && held.add(module.id())) {
+                Sounds.play(settings.toggle(module.id()), client.options.getSoundVolume(net.minecraft.sound.SoundCategory.MASTER));
+                settings.save();
+            } else if (!down) {
+                held.remove(module.id());
+            }
+        }
+    }
+
+    @Override
+    public void onInitializeClient() {
+        Settings settings = new Settings(FabricLoader.getInstance().getGameDir().resolve("whitevisuals").resolve("config.json"));
+        settings.reload();
+        Visuals.settings = settings;
+        Visuals.handShader = new HandShader(settings);
+        Waypoints waypoints = new Waypoints(FabricLoader.getInstance().getGameDir().resolve("whitevisuals").resolve("waypoints.json"));
+
+        Hud hud = new Hud(settings, waypoints);
+        OnlineClient.init(settings);
+        Visuals.hud = hud;
+        HudElementRegistry.addLast(Identifier.of("whitevisuals", "hud"), (context, tickCounter) -> hud.render(context));
+        // Eigenes Fadenkreuz und eigene Schnellleiste ersetzen die normalen
+        HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, vanilla -> (context, tickCounter) -> {
+            if (!Visuals.replaceCrosshair()) vanilla.render(context, tickCounter);
+        });
+        HudElementRegistry.replaceElement(VanillaHudElements.HOTBAR, vanilla -> (context, tickCounter) -> {
+            if (!hud.hotbar(context)) vanilla.render(context, tickCounter);
+        });
+
+        WorldFx effects = new WorldFx(settings, waypoints);
+        Visuals.effects = effects;
+        Visuals.waypoints = waypoints;
+        Visuals.friends = new Friends(FabricLoader.getInstance().getGameDir().resolve("whitevisuals").resolve("friends.json"));
+        WorldRenderEvents.AFTER_ENTITIES.register(context -> {
+            // Ein Fehler in einem Effekt darf das Spiel nie beenden: melden und weiterspielen
+            try {
+                effects.render(context);
+            } catch (RuntimeException error) {
+                Visuals.error("effects", error);
+                if (System.currentTimeMillis() - lastError > 10_000) System.err.println("WhiteVisuals: Effekt-Fehler übersprungen: " + error);
+                lastError = System.currentTimeMillis();
+            }
+        });
+        // Cosmetics am eigenen Spieler (Flügel, Hut, Rucksack, Gesicht, Gegenstand)
+        net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
+            if (renderer instanceof net.minecraft.client.render.entity.PlayerEntityRenderer<?> player) helper.register(new Cosmetics.Feature(player));
+        });
+        AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
+            // Nur beobachten: Der Angriff läuft unverändert weiter
+            if (world.isClient() && !player.isSpectator()) {
+                Stats.attacked(entity);
+                // Nur Klang: dieselben Bedingungen, unter denen das Spiel selbst einen Krit zeigt
+                boolean crit = entity instanceof net.minecraft.entity.LivingEntity && player.getAttackCooldownProgress(0.5f) > 0.9f
+                    && player.fallDistance > 0 && !player.isOnGround() && !player.isClimbing() && !player.isTouchingWater()
+                    && !player.hasStatusEffect(net.minecraft.entity.effect.StatusEffects.BLINDNESS) && !player.hasVehicle() && !player.isSprinting();
+                effects.hit(entity, crit);
+                float master = MinecraftClient.getInstance().options.getSoundVolume(net.minecraft.sound.SoundCategory.MASTER);
+                if (crit) effects.crit(entity);
+                // Krit-Effekt mit eigenem Klang ersetzt den Krit-Klang der eigenen Sounds
+                if (crit && settings.enabled("critfx") && !settings.get("critfx.sound").equals("off")) Sounds.crit(master);
+                else Sounds.event(crit ? "crit" : "hit", master);
+            }
+            return ActionResult.PASS;
+        });
+
+        // Block-Animation: Zielstelle merken, WorldFx prüft im nächsten Tick, ob dort wirklich ein Block steht
+        net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
+            if (world.isClient() && (settings.enabled("blockanim") || settings.enabled("blockfx")) && !player.getStackInHand(hand).isEmpty()) {
+                var pos = world.getBlockState(hit.getBlockPos()).isReplaceable() ? hit.getBlockPos() : hit.getBlockPos().offset(hit.getSide());
+                effects.placing(pos);
+            }
+            return ActionResult.PASS;
+        });
+
+        // Commands Safe
+        ClientSendMessageEvents.ALLOW_COMMAND.register(command -> {
+            String name = command.split(" ", 2)[0].toLowerCase(java.util.Locale.ROOT);
+            if (name.contains(":")) name = name.substring(name.indexOf(':') + 1);
+            if (!settings.enabled("commandsafe") || !RISKY.contains(name)) return true;
+            if (command.equals(confirmed) && System.currentTimeMillis() - confirmedAt < 5000) {
+                confirmed = null;
+                return true;
+            }
+            confirmed = command;
+            confirmedAt = System.currentTimeMillis();
+            MinecraftClient.getInstance().inGameHud.getChatHud()
+                .addMessage(Text.translatable("whitevisuals.confirm", "/" + command).formatted(Formatting.GRAY));
+            return false;
+        });
+
+        // Loot Box: Inhalt von Kisten-Gegenständen zusammengefasst
+        ItemTooltipCallback.EVENT.register((stack, context, type, lines) -> {
+            if (!settings.enabled("lootbox")) return;
+            ContainerComponent container = stack.get(DataComponentTypes.CONTAINER);
+            if (container == null) return;
+            Map<String, Integer> counts = new LinkedHashMap<>();
+            for (ItemStack inside : container.iterateNonEmpty()) counts.merge(inside.getName().getString(), inside.getCount(), Integer::sum);
+            if (counts.isEmpty()) return;
+            lines.add(Text.translatable("whitevisuals.contents").formatted(Formatting.WHITE));
+            int shown = 0;
+            for (Map.Entry<String, Integer> entry : counts.entrySet()) {
+                if (shown++ == 8) {
+                    lines.add(Text.literal("  …").formatted(Formatting.DARK_GRAY));
+                    break;
+                }
+                lines.add(Text.literal("  " + entry.getValue() + "× " + entry.getKey()).formatted(Formatting.GRAY));
+            }
+        });
+
+        Discord discord = new Discord(settings);
+        KeyBinding.Category keys =KeyBinding.Category.create(Identifier.of("whitevisuals", "main"));
+        KeyBinding menu = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.whitevisuals.menu", InputUtil.Type.KEYSYM,
+            GLFW.GLFW_KEY_RIGHT_SHIFT, keys));
+        KeyBinding zoom = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.whitevisuals.zoom", InputUtil.Type.KEYSYM,
+            GLFW.GLFW_KEY_C, keys));
+        // Mausrad-Klick: Wegpunkt dort, wohin man schaut (änderbar unter Steuerung)
+        KeyBinding emotes = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.whitevisuals.emotes", InputUtil.Type.KEYSYM,
+            org.lwjgl.glfw.GLFW.GLFW_KEY_B, keys));
+        KeyBinding mark = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.whitevisuals.mark", InputUtil.Type.MOUSE,
+            GLFW.GLFW_MOUSE_BUTTON_MIDDLE, keys));
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            Visuals.zoom(zoom.isPressed() && client.currentScreen == null);
+            Visuals.hitColor(client);
+            Visuals.heat(client);
+            Visuals.tickOutlines(client);
+            FreeLook.tick(client, settings);
+            autoSprint(client, settings);
+            discord.tick(client);
+            Stats.tick(client);
+            effects.tick(client);
+            while (mark.wasPressed()) {
+                if (client.player != null && settings.enabled("waypoints")) {
+                    var look = client.player.raycast(192, 1f, false);
+                    var at = look instanceof net.minecraft.util.hit.BlockHitResult block && look.getType() == net.minecraft.util.hit.HitResult.Type.BLOCK
+                        ? block.getBlockPos().up() : client.player.getBlockPos();
+                    Sounds.play(waypoints.toggle(client, at), client.options.getSoundVolume(net.minecraft.sound.SoundCategory.MASTER));
+                }
+            }
+            moduleKeys(client, settings);
+            Emotes.tick(client);
+            OnlineClient.tick(client);
+            guard(client, settings);
+            while (emotes.wasPressed()) {
+                if (client.currentScreen == null && client.player != null && settings.enabled("emotes")) client.setScreen(new EmoteScreen());
+            }
+            while (menu.wasPressed()) {
+                if (client.currentScreen == null) {
+                    settings.reload();
+                    client.setScreen(new MenuScreen(settings, null));
+                }
+            }
+        });
+    }
+}

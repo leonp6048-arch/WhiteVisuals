@@ -1,0 +1,29 @@
+node_modules/
+server/data/
+.env
+.env.*
+*.env
+!.env.example
+# Neon-Verknüpfung (Projekt-IDs) und lokale Datenbank-Adressen
+.neon
+# private Signatur-Schlüssel nie hochladen
+*.private.pem
+*.pem
+release-keys/
+# Bauergebnisse
+mod/build/
+mod/.gradle/
+mod/run/
+mod/logs/
+mod/mod/
+*.log
+launcher/dist/
+launcher/bundle/
+dist/
+downloads/
+__pycache__/
+# lokale Werkzeuge
+.claude/
+.impeccable/
+# Fertige Mod-Sammlung mit Sodium/Iris/Complementary (nur lokal, nicht weiterverteilen)
+mods-fertig/

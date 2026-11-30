@@ -1,0 +1,58 @@
+{
+  "formatVersion": 1,
+  "game": "minecraft",
+  "versionId": "0.1.0",
+  "name": "WhiteVisuals",
+  "summary": "WhiteVisuals (Visual-Mod) mit Fabric API. Sodium, Iris und das Shaderpack Complementary Reimagined von Complementary Development (complementary.dev) sind eigenständige Projekte und werden direkt von Modrinth geladen. Modulmenü: rechte Umschalttaste, Shader-Einstellungen: O.",
+  "files": [
+    {
+      "path": "mods/sodium-fabric-0.8.14+mc1.21.11.jar",
+      "hashes": {
+        "sha1": "4a8733fe544168068d12fa94b2ab03e6c0c7bf91",
+        "sha512": "04c43f9e8534b87a52c42ffd51b0e344d4ef92dc9cc52da33d13af6a18bf74b05380d2027f1e0db982698d0aff274c42741c1e21b313b0cd75ed3af005fc98d9"
+      },
+      "env": {
+        "client": "required",
+        "server": "unsupported"
+      },
+      "downloads": [
+        "https://cdn.modrinth.com/data/AANobbMI/versions/rkdTcxoT/sodium-fabric-0.8.14%2Bmc1.21.11.jar"
+      ],
+      "fileSize": 1909150
+    },
+    {
+      "path": "mods/iris-fabric-1.10.8+mc1.21.11.jar",
+      "hashes": {
+        "sha1": "acfbe6d065b6c35d85c14da04d35e073363f3acf",
+        "sha512": "f0cad4b6af593b6fc25738c4ef5a2b346125f9693d25a0d486858e54798d2ea87b24d1497e1bb4391729d7d9e490f42771f7fb468d4e1420e372d8643f9e2055"
+      },
+      "env": {
+        "client": "required",
+        "server": "unsupported"
+      },
+      "downloads": [
+        "https://cdn.modrinth.com/data/YL57xq9U/versions/ka9PDlsN/iris-fabric-1.10.8%2Bmc1.21.11.jar"
+      ],
+      "fileSize": 2807718
+    },
+    {
+      "path": "shaderpacks/ComplementaryReimagined_r5.10.zip",
+      "hashes": {
+        "sha1": "ce5f303920c12f858c6b4c27a521fe7a1ba70aea",
+        "sha512": "edced01fb330af215ac73b8d9d31011565089f971f87145b87f413f40ee2128b48970aed26f8e5e879899647ec847b3eefca64bfc013aabbcf25275a207f663d"
+      },
+      "env": {
+        "client": "required",
+        "server": "unsupported"
+      },
+      "downloads": [
+        "https://cdn.modrinth.com/data/HVnmMxH1/versions/RKfUB9VC/ComplementaryReimagined_r5.10.zip"
+      ],
+      "fileSize": 567387
+    }
+  ],
+  "dependencies": {
+    "minecraft": "1.21.11",
+    "fabric-loader": "0.18.1"
+  }
+}

@@ -1,0 +1,336 @@
+'use strict';
+/* API- und WebSocket-Test gegen den echten Server, einmal mit SQLite, einmal mit PostgreSQL (PGlite).
+   Mojang und Stripe sind durch kleine lokale Server ersetzt. */
+const { test } = require('node:test');
+const assert = require('node:assert');
+const http = require('node:http');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const zlib = require('node:zlib');
+const WebSocket = require('ws');
+const makeConfig = require('../src/config.js');
+const { createApp } = require('../src/app.js');
+
+const ALICE = { id: 'a'.repeat(32), name: 'Alice_1' };
+const BOB = { id: 'b'.repeat(32), name: 'Bob_2' };
+const dashed = (id) => `${id.slice(0, 8)}-${id.slice(8, 12)}-${id.slice(12, 16)}-${id.slice(16, 20)}-${id.slice(20)}`;
+
+const listen = (server) => new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${server.address().port}`)));
+
+/* Falscher Mojang- und Stripe-Server */
+async function fakes() {
+  const joined = new Map(); // serverId -> Profil
+  const stripe = { requests: [] };
+  const server = http.createServer((req, res) => {
+    const url = new URL(req.url, 'http://x');
+    if (url.pathname === '/session/minecraft/hasJoined') {
+      const profile = joined.get(url.searchParams.get('serverId'));
+      if (!profile || profile.name !== url.searchParams.get('username')) return res.writeHead(204).end();
+      return res.end(JSON.stringify(profile));
+    }
+    let body = '';
+    req.on('data', (d) => (body += d));
+    req.on('end', () => {
+      stripe.requests.push({ auth: req.headers.authorization, form: new URLSearchParams(body) });
+      const id = `cs_test_${stripe.requests.length}`;
+      res.end(JSON.stringify({ id, url: `https://checkout.stripe.test/${id}` }));
+    });
+  });
+  return { url: await listen(server), joined, stripe, close: () => new Promise((r) => server.close(r)) };
+}
+
+/* Kleinste gültige 64×64-PNG */
+function png(w = 64, h = 64) {
+  const chunk = (type, data) => {
+    const head = Buffer.alloc(4); head.writeUInt32BE(data.length);
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const crc = Buffer.alloc(4); crc.writeUInt32BE(zlib.crc32(body));
+    return Buffer.concat([head, body, crc]);
+  };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 6;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(Buffer.alloc(h * (1 + w * 4)))), chunk('IEND', Buffer.alloc(0))]);
+}
+
+function client(base) {
+  return async (method, url, { token, body, headers = {}, raw } = {}) => {
+    const response = await fetch(base + url, {
+      method,
+      headers: { ...(token && { Authorization: `Bearer ${token}` }), ...(body !== undefined && { 'Content-Type': 'application/json' }), ...headers },
+      body: raw ?? (body === undefined ? undefined : JSON.stringify(body)),
+    });
+    const buffer = Buffer.from(await response.arrayBuffer());
+    let data = null;
+    try { data = JSON.parse(buffer.toString()); } catch { /* keine JSON-Antwort */ }
+    return { status: response.status, data, buffer, headers: response.headers };
+  };
+}
+
+function socket(base, token) {
+  const ws = new WebSocket(`${base.replace('http', 'ws')}/ws`);
+  const inbox = [];
+  const waiting = [];
+  ws.on('message', (data) => {
+    const message = JSON.parse(data);
+    const i = waiting.findIndex((w) => w.match(message));
+    if (i >= 0) waiting.splice(i, 1)[0].resolve(message); else inbox.push(message);
+  });
+  const next = (type, match = () => true) => new Promise((resolve, reject) => {
+    const fits = (m) => m.type === type && match(m);
+    const i = inbox.findIndex(fits);
+    if (i >= 0) return resolve(inbox.splice(i, 1)[0]);
+    const timer = setTimeout(() => reject(new Error(`keine Nachricht „${type}“`)), 3000);
+    waiting.push({ match: fits, resolve: (m) => { clearTimeout(timer); resolve(m); } });
+  });
+  ws.on('open', () => ws.send(JSON.stringify({ type: 'auth', token })));
+  return { ws, inbox, next, send: (m) => ws.send(JSON.stringify(m)), closed: new Promise((r) => ws.on('close', (code) => r(code))) };
+}
+
+const settle = () => new Promise((r) => setTimeout(r, 150));
+
+async function scenario(injectedDb, expectedKind) {
+  const fake = await fakes();
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wv-server-'));
+  const manifestFile = path.join(dir, 'manifest.json');
+  const env = { DB_FILE: path.join(dir, 'test.db'), SESSION_SERVER: fake.url, DEMO_PAYMENTS: '1', ADMIN_TOKEN: 'admin-test', UPDATE_MANIFEST: manifestFile, CORS_ORIGINS: 'https://example.org' };
+  const config = makeConfig(env);
+  const server = await createApp(config, { injectedDb });
+  const base = await listen(server.server);
+  const api = client(base);
+  try {
+    const health = await api('GET', '/api/health');
+    assert.deepStrictEqual([health.status, health.data.db, health.data.payments], [200, expectedKind, 'beta']);
+
+    /* Website: nur freigegebene Dateien */
+    assert.strictEqual((await api('GET', '/')).status, 200);
+    assert.strictEqual((await api('GET', '/js/logic.js')).status, 200);
+    for (const secret of ['/server/src/config.js', '/js/../server/package.json', '/js/%2e%2e/server/package.json', '/launcher/main.js', '/.gitignore']) {
+      assert.strictEqual((await api('GET', secret)).status >= 400, true, secret);
+    }
+    assert.strictEqual((await api('GET', '/api/health', { headers: { Origin: 'https://evil.example' } })).headers.get('access-control-allow-origin'), null);
+    assert.strictEqual((await api('GET', '/api/health', { headers: { Origin: 'https://example.org' } })).headers.get('access-control-allow-origin'), 'https://example.org');
+
+    /* Konto */
+    const reg = { email: 'Alice@Example.com', name: 'Alice', password: 'geheim-12345', termsAccepted: true };
+    assert.strictEqual((await api('POST', '/api/auth/register', { body: { ...reg, termsAccepted: false } })).data.error, 'terms_required');
+    assert.strictEqual((await api('POST', '/api/auth/register', { body: { ...reg, password: 'kurz' } })).data.error, 'password');
+    const created = await api('POST', '/api/auth/register', { body: reg });
+    assert.strictEqual(created.status, 201);
+    assert.strictEqual(created.data.me.email, 'alice@example.com');
+    assert.strictEqual((await api('POST', '/api/auth/register', { body: reg })).status, 409);
+    assert.strictEqual((await api('POST', '/api/auth/login', { body: { email: reg.email, password: 'falsch-12345' } })).status, 401);
+    assert.strictEqual((await api('POST', '/api/auth/login', { body: { email: 'niemand@example.com', password: 'falsch-12345' } })).status, 401);
+    const web = (await api('POST', '/api/auth/login', { body: reg })).data.token;
+    assert.strictEqual((await api('GET', '/api/me')).status, 401);
+    assert.strictEqual((await api('GET', '/api/me', { token: web })).data.name, 'Alice');
+    assert.strictEqual((await api('POST', '/api/auth/login', { raw: '{kaputt', headers: { 'Content-Type': 'application/json' } })).status, 400);
+
+    /* Minecraft-Anmeldung über die (falsche) Mojang-Prüfung */
+    async function mcLogin(profile) {
+      const { serverId } = (await api('POST', '/api/mc/challenge', { body: { name: profile.name } })).data;
+      fake.joined.set(serverId, profile);
+      return api('POST', '/api/mc/verify', { body: { name: profile.name, serverId } });
+    }
+    const { serverId } = (await api('POST', '/api/mc/challenge', { body: { name: ALICE.name } })).data;
+    assert.strictEqual((await api('POST', '/api/mc/verify', { body: { name: ALICE.name, serverId } })).status, 401, 'ohne joinServer keine Anmeldung');
+    fake.joined.set(serverId, ALICE);
+    assert.strictEqual((await api('POST', '/api/mc/verify', { body: { name: ALICE.name, serverId } })).status, 400, 'serverId gilt nur einmal');
+    const a = (await mcLogin(ALICE)).data;
+    const b = (await mcLogin(BOB)).data;
+    assert.strictEqual(a.uuid, dashed(ALICE.id));
+    assert.strictEqual((await api('GET', '/api/me', { token: a.token })).status, 401, 'Mod-Token gilt nicht für das Website-Konto');
+    assert.strictEqual((await api('GET', '/api/mc/me', { token: web })).status, 401);
+
+    /* Look: Shop-Stücke werden erst nach dem Kauf veröffentlicht */
+    let view = (await api('PUT', '/api/mc/profile', { token: a.token, body: { look: { wings: 'seraph', hat: 'catears', cape: 'orbit', pet: 'fox', evil: 'x', back: '<img>' } } })).data;
+    assert.deepStrictEqual(view.published, { hat: 'catears', cape: 'orbit', pet: 'fox' });
+    assert.deepStrictEqual(view.locked, ['seraph']);
+
+    /* Verknüpfen */
+    const { code } = (await api('POST', '/api/me/link-code', { token: web })).data;
+    assert.strictEqual((await api('POST', '/api/mc/link', { token: a.token, body: { code: 'AAAAAAAA' } })).status, 404);
+    assert.strictEqual((await api('POST', '/api/mc/link', { token: a.token, body: { code: code.toLowerCase() } })).data.linked, true);
+    assert.strictEqual((await api('POST', '/api/mc/link', { token: b.token, body: { code } })).status, 404, 'Code gilt nur einmal');
+
+    /* Shop (Beta): AGB Pflicht, kostenlos, kein Geld */
+    const buy = (body) => api('POST', '/api/shop/checkout', { token: web, body });
+    assert.strictEqual((await buy({ kind: 'item', id: 'seraph', waiverAccepted: true })).data.error, 'terms_required');
+    const ok = { termsAccepted: true, waiverAccepted: true };
+    assert.strictEqual((await buy({ ...ok, kind: 'item', id: 'nix' })).data.error, 'unknown_item');
+    assert.strictEqual((await buy({ ...ok, kind: 'item', id: 'seraph' })).data.done, true);
+    assert.strictEqual((await buy({ ...ok, kind: 'item', id: 'seraph' })).data.error, 'already_owned');
+    view = (await api('GET', '/api/mc/me', { token: a.token })).data;
+    assert.deepStrictEqual([view.published.wings, view.owned], ['seraph', ['seraph']]);
+    assert.deepStrictEqual((await api('GET', '/api/me', { token: web })).data.purchases.map((p) => [p.cents, p.provider]), [[0, 'beta']]);
+    const seen = (await api('GET', `/api/players?uuids=${a.uuid},nonsense`, { token: b.token })).data.players;
+    assert.deepStrictEqual(seen.map((p) => [p.name, p.look.wings]), [['Alice_1', 'seraph']]);
+
+    /* Cloud-Konfiguration braucht einen Tarif */
+    const cfg = { name: 'PvP', modules: ['fps', 'zoom'], settings: { 'zoom.level': '5' } };
+    assert.strictEqual((await api('POST', '/api/me/configs', { token: web, body: cfg })).data.error, 'plan_required');
+    await buy({ ...ok, kind: 'plan', id: 'd30' });
+    const saved = (await api('POST', '/api/me/configs', { token: web, body: cfg })).data;
+    assert.strictEqual(saved.configs[0].settings['zoom.level'], '5');
+    assert.strictEqual(saved.plan.id, 'd30');
+
+    /* Mod: dieselben Configs über den verknüpften Spieler, teilen per Code */
+    assert.strictEqual((await api('GET', '/api/mc/configs', { token: b.token })).data.error, 'not_linked');
+    const cloud = (await api('GET', '/api/mc/configs', { token: a.token })).data.configs;
+    assert.deepStrictEqual(cloud.map((c) => c.name), ['PvP']);
+    const added = await api('POST', '/api/mc/configs', { token: a.token, body: { name: 'Mod', modules: ['hud'], settings: { 'hud.scale': '90' } } });
+    assert.deepStrictEqual([added.status, added.data.configs.length], [201, 2]);
+    assert.strictEqual((await api('POST', '/api/mc/configs', { token: a.token, body: { name: 'X', modules: ['hud'], settings: { k: 5 } } })).data.error, 'config');
+    const shareCode = (await api('POST', `/api/mc/configs/${added.data.configs[1].id}/share`, { token: a.token })).data.code;
+    assert.match(shareCode, /^[A-Z2-9]{8}$/);
+    assert.strictEqual((await api('POST', `/api/mc/configs/${added.data.configs[1].id}/share`, { token: a.token })).data.code, shareCode, 'gleicher Code');
+    assert.strictEqual((await api('POST', `/api/mc/configs/${added.data.configs[1].id}/share`, { token: b.token })).data.error, 'not_linked');
+    const got = (await api('GET', `/api/mc/configs/shared/${shareCode.toLowerCase()}`, { token: b.token })).data.config;
+    assert.deepStrictEqual([got.name, got.modules, got.settings], ['Mod', ['hud'], { 'hud.scale': '90' }]);
+    assert.strictEqual((await api('GET', '/api/mc/configs/shared/NOPE1234', { token: b.token })).status, 404);
+    await api('DELETE', `/api/mc/configs/${added.data.configs[1].id}`, { token: a.token });
+    assert.strictEqual((await api('GET', `/api/mc/configs/shared/${shareCode}`, { token: b.token })).status, 404, 'gelöscht = Code ungültig');
+    assert.strictEqual((await api('DELETE', `/api/me/configs/${saved.configs[0].id}`, { token: web })).data.configs.length, 0);
+
+    /* WebSocket: falsches Token fliegt raus */
+    assert.strictEqual(await socket(base, 'f'.repeat(64)).closed, 4001);
+    const wa = socket(base, a.token);
+    await wa.next('ready');
+    const wb = socket(base, b.token);
+    await wb.next('ready');
+
+    /* Freunde */
+    assert.strictEqual((await api('POST', '/api/mc/friends/request', { token: a.token, body: { name: 'Niemand' } })).data.error, 'unknown_player');
+    assert.strictEqual((await api('POST', '/api/mc/friends/request', { token: a.token, body: { name: ALICE.name } })).data.error, 'self');
+    assert.strictEqual((await api('POST', '/api/mc/waypoints', { token: a.token, body: { to: b.uuid, x: 1, y: 2, z: 3, dimension: 'minecraft:overworld' } })).status, 403);
+    let list = (await api('POST', '/api/mc/friends/request', { token: a.token, body: { name: 'bob_2' } })).data.friends;
+    assert.strictEqual(list[0].state, 'outgoing');
+    await wb.next('friends-changed');
+    assert.strictEqual((await api('POST', '/api/mc/friends/accept', { token: a.token, body: { uuid: b.uuid } })).status, 404, 'eigene Anfrage nicht selbst annehmbar');
+    list = (await api('POST', '/api/mc/friends/accept', { token: b.token, body: { uuid: a.uuid } })).data.friends;
+    assert.deepStrictEqual([list[0].state, list[0].online], ['accepted', true]);
+
+    /* Anwesenheit mit Server (nur wenn gesendet) */
+    wa.send({ type: 'status', server: 'mc.example.org' });
+    assert.strictEqual((await wb.next('presence', (m) => m.server === 'mc.example.org')).uuid, a.uuid);
+
+    /* Emotes: nur gekaufte, nur an Beobachter */
+    wb.send({ type: 'watch', uuids: [a.uuid] });
+    await settle();
+    wa.send({ type: 'emote', id: 'dab' });
+    assert.strictEqual((await wa.next('emote-locked')).id, 'dab');
+    await buy({ ...ok, kind: 'item', id: 'dab' });
+    wa.send({ type: 'emote', id: 'dab' });
+    assert.strictEqual((await wb.next('emote')).id, 'dab');
+    await api('PUT', '/api/mc/profile', { token: a.token, body: { look: { wings: 'seraph' } } });
+    assert.strictEqual((await wb.next('profile')).look.wings, 'seraph');
+
+    /* Look von der Website erreicht die Mod */
+    await api('PUT', '/api/me', { token: web, body: { look: { hat: 'foxears' } } });
+    assert.strictEqual((await wa.next('web-look')).look.hat, 'foxears');
+    assert.strictEqual((await api('GET', '/api/mc/me', { token: a.token })).data.lookBy, 'web');
+
+    /* Inventar: erst wenn ein Freund zuschaut */
+    wa.send({ type: 'inventory', items: [{ slot: 0, id: 'minecraft:stone', count: 3 }] });
+    await settle();
+    assert.strictEqual(wb.inbox.some((m) => m.type === 'inventory'), false);
+    wb.send({ type: 'inv-watch', uuid: a.uuid, on: true });
+    assert.strictEqual((await wa.next('inv-wanted')).count, 1);
+    wa.send({ type: 'inventory', items: [{ slot: 0, id: '<script>', count: 3 }] });
+    wa.send({ type: 'inventory', items: [{ slot: 36, id: 'minecraft:diamond_boots', count: 1, damage: 12 }] });
+    assert.deepStrictEqual((await wb.next('inventory')).items, [{ slot: 36, id: 'minecraft:diamond_boots', count: 1, damage: 12 }]);
+
+    /* Wegpunkte */
+    const sent = await api('POST', '/api/mc/waypoints', { token: a.token, body: { to: b.uuid, x: 10, y: 64, z: -5, dimension: 'minecraft:overworld', label: 'Base' } });
+    assert.strictEqual(sent.status, 201);
+    assert.strictEqual((await wb.next('waypoint')).label, 'Base');
+    assert.strictEqual((await api('POST', '/api/mc/waypoints', { token: a.token, body: { to: b.uuid, x: 1e12, y: 0, z: 0, dimension: 'minecraft:overworld' } })).status, 400);
+    assert.strictEqual((await api('GET', '/api/mc/waypoints', { token: b.token })).data.waypoints.length, 1);
+    await api('DELETE', `/api/mc/waypoints/${sent.data.id}`, { token: a.token });
+    assert.strictEqual((await api('GET', '/api/mc/waypoints', { token: b.token })).data.waypoints.length, 1, 'nur der Empfänger löscht');
+    await api('DELETE', `/api/mc/waypoints/${sent.data.id}`, { token: b.token });
+    assert.strictEqual((await api('GET', '/api/mc/waypoints', { token: b.token })).data.waypoints.length, 0);
+
+    /* Skins: nur gültige 64×64, nur für Freunde */
+    assert.strictEqual((await api('PUT', '/api/mc/skin', { token: a.token, body: { png: png(32, 32).toString('base64') } })).status, 400);
+    assert.strictEqual((await api('PUT', '/api/mc/skin', { token: a.token, body: { png: Buffer.from('kein png').toString('base64') } })).status, 400);
+    assert.strictEqual((await api('PUT', '/api/mc/skin', { token: a.token, body: { png: png().toString('base64'), model: 'slim' } })).status, 200);
+    const skin = await api('GET', `/api/players/${a.uuid}/skin`, { token: b.token });
+    assert.deepStrictEqual([skin.status, skin.headers.get('x-skin-model'), skin.buffer.equals(png())], [200, 'slim', true]);
+    await api('DELETE', `/api/mc/friends/${a.uuid}`, { token: b.token });
+    assert.strictEqual((await api('GET', `/api/players/${a.uuid}/skin`, { token: b.token })).status, 404);
+
+    /* Abmeldung meldet Freunde ab */
+    wa.ws.close();
+    await settle();
+    wb.ws.close();
+
+    /* Berichte */
+    const zip = Buffer.concat([Buffer.from([0x50, 0x4b, 3, 4]), Buffer.alloc(30)]);
+    assert.strictEqual((await api('POST', '/api/reports', { raw: Buffer.from('x'.repeat(40)), headers: { 'Content-Type': 'application/zip' } })).status, 400);
+    const report = await api('POST', '/api/reports', { raw: zip, headers: { 'Content-Type': 'application/zip' } });
+    assert.strictEqual(report.status, 201);
+    assert.strictEqual((await api('GET', '/api/admin/reports')).status, 404);
+    assert.strictEqual((await api('GET', '/api/admin/reports', { headers: { 'x-admin-token': 'admin-test' } })).data.reports.length, 1);
+    assert.ok((await api('GET', `/api/admin/reports/${report.data.id}`, { headers: { 'x-admin-token': 'admin-test' } })).buffer.equals(zip));
+
+    /* Widerruf */
+    assert.strictEqual((await api('POST', '/api/withdrawal', { body: { name: 'A', email: 'falsch', contract: 'x' } })).status, 400);
+    const withdrawal = await api('POST', '/api/withdrawal', { body: { name: 'Alice', email: 'a@example.com', contract: 'Tarif 30 Tage' } });
+    assert.strictEqual(withdrawal.status, 201);
+    assert.ok(withdrawal.data.id && withdrawal.data.received > 0);
+    assert.strictEqual((await api('GET', '/api/admin/withdrawals')).status, 404);
+    assert.strictEqual((await api('GET', '/api/admin/withdrawals', { headers: { 'x-admin-token': 'admin-test' } })).data.withdrawals.length, 1);
+    for (const page of ['impressum', 'datenschutz', 'agb', 'widerruf', 'lizenzen']) assert.strictEqual((await api('GET', `/${page}.html`)).status, 200, page);
+    assert.strictEqual((await api('GET', '/assets/licenses/Apache-2.0.txt')).status, 200);
+
+    /* Update-Verzeichnis */
+    assert.strictEqual((await api('GET', '/api/updates/manifest')).status, 404);
+    fs.writeFileSync(manifestFile, '{"payload":"x","signature":"y"}');
+    assert.strictEqual((await api('GET', '/api/updates/manifest')).data.payload, 'x');
+
+    /* Stripe: Sitzung anlegen, Gutschrift nur mit gültiger Signatur und genau einmal */
+    Object.assign(config, { beta: false, stripeKey: 'sk_test_fake', stripeWebhookSecret: 'whsec_fake', stripeApi: fake.url, publicUrl: 'https://wv.example' });
+    assert.strictEqual((await buy({ kind: 'item', id: 'floss', termsAccepted: true })).data.error, 'waiver_required');
+    const pay = await buy({ ...ok, kind: 'item', id: 'floss' });
+    assert.ok(pay.data.url.startsWith('https://checkout.stripe.test/'));
+    assert.strictEqual(fake.stripe.requests[0].form.get('line_items[0][price_data][unit_amount]'), '50');
+    assert.strictEqual((await api('GET', '/api/me', { token: web })).data.owned.includes('floss'), false, 'vor der Zahlung nichts');
+    const event = JSON.stringify({ type: 'checkout.session.completed', data: { object: { id: pay.data.url.split('/').pop(), payment_status: 'paid' } } });
+    const sign = (secret, t = Math.floor(Date.now() / 1000)) => `t=${t},v1=${crypto.createHmac('sha256', secret).update(`${t}.${event}`).digest('hex')}`;
+    const hook = (signature) => api('POST', '/api/shop/webhook', { raw: event, headers: { 'Content-Type': 'application/json', 'stripe-signature': signature } });
+    assert.strictEqual((await hook(sign('falsch'))).status, 400);
+    assert.strictEqual((await hook(sign('whsec_fake', 1000))).status, 400, 'alte Signatur');
+    assert.strictEqual((await hook(sign('whsec_fake'))).status, 200);
+    assert.strictEqual((await hook(sign('whsec_fake'))).status, 200);
+    const after = (await api('GET', '/api/me', { token: web })).data;
+    assert.strictEqual(after.owned.filter((i) => i === 'floss').length, 1);
+    assert.strictEqual(after.purchases.filter((p) => p.ref === 'floss').length, 1);
+    Object.assign(config, { stripeKey: '', stripeWebhookSecret: '' });
+    assert.strictEqual((await buy({ ...ok, kind: 'item', id: 'wave' })).data.error, 'payments_disabled');
+
+    /* Auskunft und Löschung */
+    assert.strictEqual((await api('GET', '/api/me/export', { token: web })).data.players.length, 1);
+    assert.strictEqual((await api('DELETE', '/api/me', { token: web, body: { password: 'falsch-12345' } })).status, 403);
+    assert.strictEqual((await api('DELETE', '/api/me', { token: web, body: { password: reg.password } })).status, 200);
+    assert.strictEqual((await api('GET', '/api/me', { token: web })).status, 401);
+    assert.strictEqual((await api('POST', '/api/auth/login', { body: reg })).status, 401);
+    assert.strictEqual((await api('GET', '/api/mc/me', { token: a.token })).status, 401);
+
+    /* Anmeldeversuche sind begrenzt */
+    let last = 0;
+    for (let i = 0; i < 25; i++) last = (await api('POST', '/api/auth/login', { body: { email: 'x@y.de', password: 'aaaaaaaaaa' } })).status;
+    assert.strictEqual(last, 429);
+  } finally {
+    await server.close();
+    await fake.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test('API mit SQLite', () => scenario(undefined, 'sqlite'));
+
+test('API mit PostgreSQL (PGlite)', async () => {
+  const { PGlite } = await import('@electric-sql/pglite');
+  await scenario(new PGlite(), 'postgres');
+});

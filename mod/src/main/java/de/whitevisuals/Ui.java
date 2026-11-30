@@ -1,0 +1,227 @@
+package de.whitevisuals;
+
+import java.util.HashMap;
+import java.util.Map;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.RenderPipelines;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.text.Style;
+import net.minecraft.text.StyleSpriteSource;
+import net.minecraft.text.Text;
+import net.minecraft.util.Identifier;
+import org.joml.Matrix3x2fStack;
+
+/**
+ * Zeichenhilfen im WhiteVisuals-Stil. Alles wird auf echte Bildschirmpixel gerundet und mit Bildern
+ * gezeichnet, die genau für diese Pixelgröße erzeugt wurden (mod/tools/assets.py) – dadurch bleibt es scharf.
+ */
+final class Ui {
+    /** Reihenfolge wie in assets.py */
+    enum Icon { PLANET, PERSON, FPS, CLOUD, CLOCK, PIN, SIGNAL, GAUGE, GLOBE, SLIDERS, GEAR, POWER, SEARCH, DOTS, HEART, LAYOUT, SPARK, SUN, HAND, SHIELD, PENCIL, EXPORT, CLOSE, QUESTION }
+
+    // Schriftgrößen in Pixeln, Listen wie in assets.py
+    private static final int[] SIZES = {8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 30, 32, 34, 36, 38, 40};
+    private static final int[] BOLD_SIZES = {8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 30, 32, 34, 36, 38, 40, 44, 48, 52, 56, 60};
+    private static final int[] ICON_SIZES = {8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 44, 48, 52, 56, 60, 64};
+    /** Schriftgröße in GUI-Einheiten (Geviert) */
+    private static final float EM = 7.5f;
+
+    static final Identifier HUE = id("textures/gui/hue.png");
+    static final Identifier RAMP = id("textures/gui/ramp.png");
+    private static final Identifier DISC = id("textures/gui/disc.png");
+    private static final Identifier[] RINGS = {id("textures/gui/ring1.png"), id("textures/gui/ring2.png"), id("textures/gui/ring3.png")};
+    private static final Map<Integer, Style> FONTS = new HashMap<>();
+
+    private Ui() {}
+
+    private static Identifier id(String path) {
+        return Identifier.of("whitevisuals", path);
+    }
+
+    static int nearest(int[] sizes, float wanted) {
+        int best = sizes[0];
+        for (int size : sizes) if (Math.abs(size - wanted) < Math.abs(best - wanted)) best = size;
+        return best;
+    }
+
+    private static float gui() {
+        return (float) MinecraftClient.getInstance().getWindow().getScaleFactor();
+    }
+
+    /* ---------- Schrift ---------- */
+
+    private static Text styled(String value, boolean bold, int size) {
+        Style style = FONTS.computeIfAbsent(bold ? -size : size,
+            key -> Style.EMPTY.withFont(new StyleSpriteSource.Font(id((bold ? "b" : "m") + size))));
+        return Text.literal(value).setStyle(style);
+    }
+
+    private static float measure(String value, boolean bold) {
+        int size = nearest(bold ? BOLD_SIZES : SIZES, EM * gui());
+        return MinecraftClient.getInstance().textRenderer.getWidth(styled(value, bold, size)) * EM / size;
+    }
+
+    static int width(String value) {
+        return (int) Math.ceil(measure(value, false));
+    }
+
+    static int boldWidth(String value) {
+        return (int) Math.ceil(measure(value, true));
+    }
+
+    static void text(DrawContext context, String value, float x, float y, int argb) {
+        write(context, value, x, y, argb, false);
+    }
+
+    static void bold(DrawContext context, String value, float x, float y, int argb) {
+        write(context, value, x, y, argb, true);
+    }
+
+    /* y ist die Oberkante einer 9 Einheiten hohen Zeile, die Grundlinie liegt 7 darunter. */
+    private static void write(DrawContext context, String value, float x, float y, int argb, boolean bold) {
+        Matrix3x2fStack matrices = context.getMatrices();
+        float gui = gui(), wanted = EM * gui * matrices.m00();
+        int size = nearest(bold ? BOLD_SIZES : SIZES, wanted);
+        float rest = wanted / size;
+        int px = Math.round((matrices.m00() * x + matrices.m20()) * gui);
+        int baseline = Math.round((matrices.m11() * (y + 7) + matrices.m21()) * gui);
+        matrices.pushMatrix();
+        matrices.identity();
+        matrices.scale(1 / gui, 1 / gui);
+        matrices.translate(px, baseline);
+        // Nur außerhalb der vorhandenen Größen wird nachskaliert
+        if (Math.abs(rest - 1) > 0.075f) matrices.scale(rest, rest);
+        context.drawText(MinecraftClient.getInstance().textRenderer, styled(value, bold, size), 0, -7, argb, false);
+        matrices.popMatrix();
+    }
+
+    /* ---------- Farben ---------- */
+
+    static int alpha(int rgb, float alpha) {
+        return (Math.round(Math.max(0, Math.min(1, alpha)) * 255) << 24) | (rgb & 0xFFFFFF);
+    }
+
+    static int mix(int a, int b, float t) {
+        int r = Math.round(((a >> 16) & 255) + (((b >> 16) & 255) - ((a >> 16) & 255)) * t);
+        int g = Math.round(((a >> 8) & 255) + (((b >> 8) & 255) - ((a >> 8) & 255)) * t);
+        int bl = Math.round((a & 255) + ((b & 255) - (a & 255)) * t);
+        return (r << 16) | (g << 8) | bl;
+    }
+
+    /* ---------- Formen ---------- */
+
+    private interface Pixels {
+        void draw(int width, int height, float perUnit);
+    }
+
+    /* Setzt die Zeichenfläche auf ganze Bildschirmpixel: (0,0) ist die linke obere Ecke des Rechtecks. */
+    private static void snapped(DrawContext context, float x, float y, float width, float height, Pixels draw) {
+        Matrix3x2fStack matrices = context.getMatrices();
+        float gui = gui(), perUnit = gui * matrices.m00();
+        int left = Math.round((matrices.m00() * x + matrices.m20()) * gui), top = Math.round((matrices.m11() * y + matrices.m21()) * gui);
+        int w = Math.round((matrices.m00() * (x + width) + matrices.m20()) * gui) - left;
+        int h = Math.round((matrices.m11() * (y + height) + matrices.m21()) * gui) - top;
+        if (w <= 0 || h <= 0) return;
+        // Neue Ebene: Minecraft rundet die Flächen sehr dünner Elemente beim Sortieren ab und
+        // schöbe sonst z. B. die untere Randlinie unter den Hintergrund
+        context.createNewRootLayer();
+        matrices.pushMatrix();
+        matrices.identity();
+        matrices.scale(1 / gui, 1 / gui);
+        matrices.translate(left, top);
+        draw.draw(w, h, perUnit);
+        matrices.popMatrix();
+    }
+
+    /** Gefülltes Rechteck mit glatten runden Ecken */
+    static void round(DrawContext context, float x, float y, float width, float height, float radius, int argb) {
+        snapped(context, x, y, width, height, (w, h, k) -> {
+            int r = Math.min(Math.min(Math.round(radius * k), 64), Math.min(w, h) / 2);
+            if (r <= 0) {
+                context.fill(0, 0, w, h, argb);
+                return;
+            }
+            corners(context, DISC, w, h, r, argb);
+            context.fill(r, 0, w - r, r, argb);
+            context.fill(0, r, w, h - r, argb);
+            context.fill(r, h - r, w - r, h, argb);
+        });
+    }
+
+    /** Nur der Rand */
+    static void outline(DrawContext context, float x, float y, float width, float height, float radius, int argb) {
+        snapped(context, x, y, width, height, (w, h, k) -> {
+            int line = Math.max(1, Math.min(3, Math.round(k * 0.45f)));
+            int r = Math.min(Math.min(Math.round(radius * k), 64), Math.min(w, h) / 2);
+            if (r > 0) corners(context, RINGS[line - 1], w, h, r, argb);
+            context.fill(r, 0, w - r, line, argb);
+            context.fill(r, h - line, w - r, h, argb);
+            context.fill(0, Math.max(r, line), line, h - Math.max(r, line), argb);
+            context.fill(w - line, Math.max(r, line), w, h - Math.max(r, line), argb);
+        });
+    }
+
+    private static void corners(DrawContext context, Identifier sheet, int w, int h, int r, int argb) {
+        int u = (r - 1) % 8 * 128, v = (r - 1) / 8 * 128;
+        context.drawTexture(RenderPipelines.GUI_TEXTURED, sheet, 0, 0, u, v, r, r, 1024, 1024, argb);
+        context.drawTexture(RenderPipelines.GUI_TEXTURED, sheet, w - r, 0, u + r, v, r, r, 1024, 1024, argb);
+        context.drawTexture(RenderPipelines.GUI_TEXTURED, sheet, 0, h - r, u, v + r, r, r, 1024, 1024, argb);
+        context.drawTexture(RenderPipelines.GUI_TEXTURED, sheet, w - r, h - r, u + r, v + r, r, r, 1024, 1024, argb);
+    }
+
+    /** Verlaufsbild (256×1) auf ein Rechteck gezogen */
+    static void gradient(DrawContext context, Identifier texture, float x, float y, float width, float height, int argb) {
+        snapped(context, x, y, width, height,
+            (w, h, k) -> context.drawTexture(RenderPipelines.GUI_TEXTURED, texture, 0, 0, 0, 0, w, h, 256, 1, 256, 1, argb));
+    }
+
+    /** Schwarzes Feld mit feinem Rand: Grundform aller Anzeigen */
+    /** Durchscheinendes Glas: dunkle Fläche, feiner Rand, heller Lichtstreif oben */
+    /** Glaskarte: dunkles, durchscheinendes Glas mit Glanz oben, hellem Lichtrand und weichem Schatten */
+    static void card(DrawContext context, float x, float y, float width, float height, float radius, int accent, float opacity) {
+        round(context, x - 0.5f, y + 1, width + 1, height + 0.5f, radius, alpha(0x000000, 0.18f * opacity));        // Schatten
+        round(context, x, y, width, height, radius, alpha(0x0E0F16, opacity * 0.5f));                                 // Glaskörper
+        round(context, x, y, width, height, radius, alpha(mix(0xFFFFFF, accent, 0.25f), 0.06f * opacity));          // Milchglas
+        round(context, x + 1, y + 1, width - 2, height * 0.45f, Math.max(0, radius - 1), alpha(0xFFFFFF, 0.06f * opacity)); // Glanz oben
+        outline(context, x, y, width, height, radius, alpha(mix(0xFFFFFF, accent, 0.4f), 0.2f * Math.min(1, opacity * 1.25f)));
+        round(context, x + radius * 0.8f, y, width - radius * 1.6f, 0.6f, 0, alpha(0xFFFFFF, 0.45f * opacity));    // Lichtkante
+    }
+
+    static void toggle(DrawContext context, float x, float y, int accent, float progress) {
+        round(context, x, y, 16, 9, 4.5f, alpha(mix(0x2A2A30, accent, progress), 1));
+        round(context, x + 1.5f + 7 * progress, y + 1.5f, 6, 6, 3, alpha(mix(0x9A9AA2, 0x0A0A0C, progress), 1));
+    }
+
+    /** Icon mit der Kantenlänge size, passend zur Pixelgröße gewählt */
+    private static final int[] LOGO_SIZES = {12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 36, 40, 44, 48, 56, 64, 72, 80, 96, 112, 128};
+
+    /** Saturn-Logo (textures/gui/logo/<px>.png), immer in echter Bildschirmgröße, nie verwaschen skaliert */
+    static void logo(DrawContext context, float x, float y, float size) {
+        Matrix3x2fStack matrices = context.getMatrices();
+        float gui = gui(), wanted = size * gui * matrices.m00();
+        int px = nearest(LOGO_SIZES, wanted);
+        int left = Math.round((matrices.m00() * (x + size / 2) + matrices.m20()) * gui - px / 2f);
+        int top = Math.round((matrices.m11() * (y + size / 2) + matrices.m21()) * gui - px / 2f);
+        matrices.pushMatrix();
+        matrices.identity();
+        matrices.scale(1 / gui, 1 / gui);
+        matrices.translate(left, top);
+        context.drawTexture(RenderPipelines.GUI_TEXTURED, id("textures/gui/logo/" + px + ".png"), 0, 0, 0, 0, px, px, px, px, 0xFFFFFFFF);
+        matrices.popMatrix();
+    }
+
+    static void icon(DrawContext context, Icon icon, float x, float y, float size, int argb) {
+        Matrix3x2fStack matrices = context.getMatrices();
+        float gui = gui(), wanted = size * gui * matrices.m00();
+        int px = nearest(ICON_SIZES, wanted);
+        int left = Math.round((matrices.m00() * (x + size / 2) + matrices.m20()) * gui - px / 2f);
+        int top = Math.round((matrices.m11() * (y + size / 2) + matrices.m21()) * gui - px / 2f);
+        matrices.pushMatrix();
+        matrices.identity();
+        matrices.scale(1 / gui, 1 / gui);
+        matrices.translate(left, top);
+        context.drawTexture(RenderPipelines.GUI_TEXTURED, id("textures/gui/icons/" + px + ".png"), 0, 0,
+            icon.ordinal() * px, 0, px, px, px * Icon.values().length, px, argb);
+        matrices.popMatrix();
+    }
+}

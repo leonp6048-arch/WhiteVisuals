@@ -1,0 +1,2469 @@
+package de.whitevisuals;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Random;
+import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.render.Camera;
+import net.minecraft.client.render.RenderLayers;
+import net.minecraft.client.render.VertexConsumer;
+import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.hit.HitResult;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Vec3d;
+
+/**
+ * Leuchtende Effekte in der Welt (additiv gezeichnet, mit Tiefentest – hinter Wänden ist nichts zu sehen).
+ */
+final class WorldFx {
+    private record Ring(Vec3d centre, long born) {}
+    /** kind: 0 Würfel, 1 Raute, 2 Stern, 3 Kreis, 4 Splitter, 5 Lichtbogen */
+    private record Spark(Vec3d start, Vec3d velocity, long born, int kind, double size, double spin, float tone) {}
+    /** Krit-Zeichen an einem Wesen: folgt ihm, solange es lebt */
+    private record Crit(Entity entity, Vec3d last, long born, double tilt) {}
+    private final List<Crit> crits = new ArrayList<>();
+    /** kind: 0 Schnee, 1 Blüte, 2 Pollen, 3 Blatt */
+    private record Flake(Vec3d at, Vec3d velocity, long born, long life, int kind, double spin) {}
+    /** humanoid: zweibeinige Gestalt (Spieler, Zombie …), sonst Quader in der Größe des Wesens */
+    private record Kill(Vec3d base, double height, double width, float yaw, boolean humanoid, long born) {}
+    private final java.util.Set<Integer> dying = new java.util.HashSet<>();
+    /** kind: 0 Lichtpunkt, 1 Glaswürfel, 2 Stern */
+    private record Mote(Vec3d at, Vec3d drift, long born, long life, int kind, double size) {}
+    /** heal: grüne Zahl mit Plus (Heilung durch Gapple, Regeneration …) */
+    private record Damage(Vec3d at, String text, long born, boolean heal) {}
+
+    /** Siebensegment-Ziffern: Bits a b c d e f g (oben, oben rechts, unten rechts, unten, unten links, oben links, Mitte) */
+    private static final int[] DIGITS = {0b1111110, 0b0110000, 0b1101101, 0b1111001, 0b0110011, 0b1011011, 0b1011111, 0b1110000, 0b1111111, 0b1111011};
+
+    private final Settings settings;
+    private final List<Ring> rings = new ArrayList<>();
+    private final List<Spark> sparks = new ArrayList<>();
+    private final Deque<Vec3d> trail = new ArrayDeque<>();
+    private final Random random = new Random();
+    private final List<Kill> kills = new ArrayList<>();
+    private final List<Mote> motes = new ArrayList<>();
+    private LivingEntity watched;
+    private final List<Damage> damages = new ArrayList<>();
+    private final java.util.Map<Integer, Float> healths = new java.util.HashMap<>();
+    private boolean wasOnGround = true;
+    /** Wesen im Umkreis von 48 Blöcken, einmal pro Tick gesucht statt in jedem Bild alle geladenen Wesen */
+    private List<Entity> near = List.of();
+    /** crystal: lila Kristall-Explosion statt Totem */
+    private record Pop(Vec3d base, double height, long born, long seed, boolean crystal) {}
+    private final java.util.Map<Integer, Vec3d> crystalsSeen = new java.util.HashMap<>();
+    private final List<Pop> pops = new ArrayList<>();
+
+    /** Totem ausgelöst: großer Ausbruch aus Splittern, Würfeln, Funken und Lichtringen */
+    void totem(Entity entity) {
+        pops.add(new Pop(entity.getEntityPos(), entity.getHeight(), System.currentTimeMillis(), random.nextLong(), false));
+        if (pops.size() > 8) pops.remove(0);
+    }
+    private final List<Vec3d> crumbs = new ArrayList<>();
+    /** Zeitpunkt jedes Wegpunkts: der Weg verblasst nach breadcrumbs.time Sekunden */
+    private final List<Long> crumbTimes = new ArrayList<>();
+    private Object crumbWorld;
+    private record Placed(BlockPos pos, long born) {}
+    private final List<Placed> placed = new ArrayList<>();
+    private BlockPos pending;
+    private int pendingTicks;
+
+    /** Vom Rechtsklick auf einen Block: hier könnte gleich ein neuer Block stehen */
+    void placing(BlockPos pos) {
+        pending = pos;
+        pendingTicks = 6;
+    }
+    private final List<Flake> flakes = new ArrayList<>();
+    private Vec3d forward = new Vec3d(0, 0, 1);
+    private String skyShown = "";
+    private long skyChanged;
+    private static final Vec3d[] STARS = new Vec3d[700];
+    private static final float[] STAR_LIGHT = new float[700];
+    static {
+        Random seed = new Random(7);
+        for (int i = 0; i < STARS.length; i++) {
+            double y = seed.nextDouble() * 1.05 - 0.05, a = seed.nextDouble() * Math.PI * 2, r = Math.sqrt(1 - Math.min(1, y * y));
+            STARS[i] = new Vec3d(Math.cos(a) * r, y, Math.sin(a) * r);
+            STAR_LIGHT[i] = (float) Math.pow(seed.nextDouble(), 2.2);
+        }
+    }
+
+    private VertexConsumer buffer;
+    private net.minecraft.client.render.VertexConsumerProvider consumers;
+    private MatrixStack.Entry entry;
+    private Vec3d eye;
+    private Vec3d right, up;
+
+    private final Waypoints waypoints;
+
+    WorldFx(Settings settings, Waypoints waypoints) {
+        this.settings = settings;
+        this.waypoints = waypoints;
+    }
+
+    void tick(MinecraftClient client) {
+        if (client.player == null) {
+            rings.clear();
+            sparks.clear();
+            trail.clear();
+            return;
+        }
+        near = client.world.getOtherEntities(null, client.player.getBoundingBox().expand(48), entity -> true);
+        trackPearls(client);
+        for (Entity entity : near) if (entity instanceof LivingEntity living && living.isDead()) Visuals.forgetPops(living);
+        // Kill-Effekt: das zuletzt getroffene Ziel ist gestorben
+        LivingEntity target = Stats.target();
+        if (target != null) watched = target;
+        if (watched != null && (watched.isDead() || watched.isRemoved())) {
+            if (watched.isDead() && settings.enabled("killfx") && dying.add(watched.getId())) kills.add(kill(watched));
+            watched = null;
+        }
+        // Todes-Effekt für alle Wesen in der Nähe (Einstellung „all“)
+        if (settings.enabled("killfx") && settings.get("killfx.who").equals("all")) {
+            for (Entity entity : near) {
+                if (entity instanceof LivingEntity living && living != client.player && living.deathTime > 0
+                    && living.squaredDistanceTo(client.player) < 48 * 48 && dying.add(living.getId())) kills.add(kill(living));
+            }
+        }
+        if (dying.size() > 256) dying.clear();
+        // Schadenszahlen: Lebensverlust sichtbarer Wesen in der Nähe
+        if (settings.enabled("damagenumbers")) {
+            java.util.Map<Integer, Float> now2 = new java.util.HashMap<>();
+            for (Entity entity : near) {
+                if (!(entity instanceof LivingEntity living) || living == client.player || living.squaredDistanceTo(client.player) > 24 * 24) continue;
+                float health = living.getHealth();
+                Float before = healths.get(living.getId());
+                boolean heal = before != null && health - before > 0.05f && settings.on("damagenumbers.heal");
+                if (before != null && (before - health > 0.05f || heal) && !living.isInvisible()) {
+                    float lost = Math.abs(before - health);
+                    String text = lost >= 10 || Math.abs(lost - Math.round(lost)) < 0.05f ? String.valueOf(Math.round(lost)) : String.format(java.util.Locale.ROOT, "%.1f", lost);
+                    Vec3d at = living.getEntityPos().add((random.nextDouble() - 0.5) * 0.6, living.getHeight() + 0.45, (random.nextDouble() - 0.5) * 0.6);
+                    damages.add(new Damage(at, text, System.currentTimeMillis(), heal));
+                }
+                now2.put(living.getId(), health);
+            }
+            healths.clear();
+            healths.putAll(now2);
+            if (damages.size() > 40) damages.subList(0, damages.size() - 40).clear();
+        }
+        // Welt-Partikel: schwebende Lichtpunkte rund um den Spieler
+        long now = System.currentTimeMillis();
+        boolean cubes = settings.get("worldparticles.style").equals("cubes") || !settings.enabled("worldparticles");
+        // Stil gewechselt: alte Partikel sofort weg, damit der neue Stil gleich zu sehen ist
+        String moteStyle = settings.enabled("worldparticles") ? settings.get("worldparticles.style") : "";
+        if (!moteStyle.equals(lastMoteStyle)) {
+            motes.clear();
+            lastMoteStyle = moteStyle;
+        }
+        double reach = cubes ? 80 : 20;
+        motes.removeIf(mote -> now - mote.born > mote.life || mote.at.squaredDistanceTo(client.player.getEntityPos()) > reach * reach);
+        boolean menu = client.currentScreen instanceof MenuScreen && settings.enabled("menuwaves");
+        int wanted = settings.enabled("worldparticles") || menu ? Math.round(settings.number("worldparticles.amount")) : 0;
+        for (int i = 0; i < 10 && motes.size() < wanted; i++) {
+            if (!cubes) {
+                motes.add(ambient(client, settings.get("worldparticles.style"), now));
+                continue;
+            }
+            // Glaswürfel in allen Tiefen bis hoch in den Himmel, dazwischen Sterne und kleine Lichter
+            int roll = random.nextInt(10), kind = roll < 4 ? 1 : roll < 8 ? 2 : 0; // 40 % Würfel, 40 % Sternchen, 20 % Lichter
+            Vec3d at = client.player.getEntityPos().add((random.nextDouble() - 0.5) * 110, 4 + random.nextDouble() * 56, (random.nextDouble() - 0.5) * 110);
+            // weiter weg größer, damit auch ferne Würfel gut zu sehen sind
+            double far = Math.min(1, at.subtract(client.player.getEntityPos()).horizontalLength() / 55);
+            double size = (kind == 1 ? 0.15 + Math.pow(random.nextDouble(), 1.5) * 0.65 : 0.1 + random.nextDouble() * 0.12) * (1 + far * 1.4);
+            // Würfel mit Abstand zueinander: nie in- oder dicht aneinander (Drift über die ganze Lebenszeit eingerechnet)
+            if (kind == 1 && crowded(at, size, now)) continue;
+            motes.add(new Mote(at, new Vec3d(random.nextGaussian() * 0.05, 0.02 + random.nextDouble() * 0.06, random.nextGaussian() * 0.05), now, 7000 + random.nextInt(8000), kind, size));
+        }
+        seasonTick(client, now);
+        // Kristall verschwunden, obwohl nah: er ist explodiert → großer Ausbruch
+        if (settings.enabled("crystalaura") && settings.on("crystalaura.burst")) {
+            java.util.Map<Integer, Vec3d> current = new java.util.HashMap<>();
+            for (Entity entity : near) {
+                if (entity instanceof net.minecraft.entity.decoration.EndCrystalEntity && entity.squaredDistanceTo(client.player) < 40 * 40) {
+                    current.put(entity.getId(), entity.getEntityPos());
+                }
+            }
+            for (var seen : crystalsSeen.entrySet()) {
+                if (!current.containsKey(seen.getKey()) && seen.getValue().squaredDistanceTo(client.player.getEntityPos()) < 32 * 32) {
+                    pops.add(new Pop(seen.getValue(), 2, now, random.nextLong(), true));
+                }
+            }
+            crystalsSeen.clear();
+            crystalsSeen.putAll(current);
+            if (pops.size() > 8) pops.subList(0, pops.size() - 8).clear();
+        } else {
+            crystalsSeen.clear();
+        }
+        // Breadcrumbs: Weg alle halbe Blöcke merken; neue Welt oder Dimension beginnt neu
+        if (crumbWorld != client.world) {
+            crumbs.clear();
+            crumbTimes.clear();
+            crumbWorld = client.world;
+            Visuals.clearPops();
+        }
+        if (settings.enabled("breadcrumbs")) {
+            Vec3d here = client.player.getEntityPos().add(0, 0.1, 0);
+            if (crumbs.isEmpty() || crumbs.get(crumbs.size() - 1).squaredDistanceTo(here) > 0.25) {
+                crumbs.add(here);
+                crumbTimes.add(now);
+            }
+            int keep = Math.round(settings.number("breadcrumbs.length"));
+            long life = Math.round(settings.number("breadcrumbs.lifetime") * 1000);
+            int old = Math.max(crumbs.size() - keep, 0);
+            while (old < crumbTimes.size() && now - crumbTimes.get(old) > life) old++;
+            if (old > 0) {
+                crumbs.subList(0, old).clear();
+                crumbTimes.subList(0, old).clear();
+            }
+        }
+        // Erst wenn der Block wirklich steht, startet die Animation
+        if (pending != null && --pendingTicks >= 0 && !client.world.getBlockState(pending).isAir()) {
+            if (settings.enabled("blockanim")) placed.add(new Placed(pending, now));
+            if (settings.enabled("blockfx") && settings.on("blockfx.place")) blockBurst(pending, false);
+            pending = null;
+        } else if (pendingTicks < 0) {
+            pending = null;
+        }
+        placed.removeIf(p -> now - p.born > settings.number("blockanim.duration"));
+        boolean onGround = client.player.isOnGround();
+        if (wasOnGround && !onGround && client.player.getVelocity().y > 0.1 && settings.enabled("jump")) {
+            rings.add(new Ring(client.player.getEntityPos(), System.currentTimeMillis()));
+        }
+        wasOnGround = onGround;
+        trail.addFirst(client.player.getEntityPos());
+        int keep = Math.round(settings.number("trails.length"));
+        while (trail.size() > keep) trail.removeLast();
+    }
+
+    private static Kill kill(LivingEntity entity) {
+        boolean humanoid = entity instanceof net.minecraft.entity.player.PlayerEntity || entity instanceof net.minecraft.entity.mob.ZombieEntity
+            || entity instanceof net.minecraft.entity.mob.AbstractSkeletonEntity || entity instanceof net.minecraft.entity.mob.AbstractPiglinEntity
+            || entity instanceof net.minecraft.entity.passive.MerchantEntity || entity instanceof net.minecraft.entity.mob.IllagerEntity
+            || entity.getHeight() / Math.max(0.1, entity.getWidth()) > 2.6;
+        return new Kill(entity.getEntityPos(), entity.getHeight(), entity.getWidth(), entity.getBodyYaw(), humanoid, System.currentTimeMillis());
+    }
+
+    /** Für den Spieltest: Todes-Effekt und Sprungkreis sofort zeigen */
+    void testKill(LivingEntity entity) {
+        kills.add(kill(entity));
+    }
+
+    void testJump(Vec3d at) {
+        rings.add(new Ring(at, System.currentTimeMillis()));
+    }
+
+    /** Krit getroffen: Zeichen in der Mitte der Hitbox */
+    void crit(Entity entity) {
+        if (!settings.enabled("critfx")) return;
+        crits.add(new Crit(entity, entity.getBoundingBox().getCenter(), System.currentTimeMillis(), (random.nextDouble() - 0.5) * 0.5));
+        if (crits.size() > 6) crits.remove(0);
+    }
+
+    void hit(Entity entity, boolean crit) {
+        if (!settings.enabled("particles")) return;
+        Vec3d centre = entity.getEntityPos().add(0, entity.getHeight() * 0.62, 0);
+        String shape = settings.get("particles.shape");
+        double size = settings.number("particles.size") / 100.0, spread = settings.number("particles.spread") / 100.0;
+        float boost = crit && settings.enabled("critfx") && settings.on("critfx.particles") ? 1.2f : 1f; // Krit-Effekt: +20 %
+        int count = Math.round(settings.number("particles.amount") * (crit ? 1.8f : 0.6f) * boost); // Krit sprüht kräftiger
+        for (int i = 0; i < count; i++) {
+            Vec3d velocity = new Vec3d(random.nextGaussian(), random.nextGaussian() * 0.8 + 0.5, random.nextGaussian()).normalize()
+                .multiply((1.2 + random.nextDouble() * 1.8) * spread);
+            int kind = switch (shape) {
+                case "cubes" -> 0;
+                case "diamonds" -> 1;
+                case "stars" -> 2;
+                case "circles" -> 3;
+                case "shards" -> 4;
+                case "arcs" -> 5;
+                case "hearts" -> 6;
+                case "streaks" -> 7;
+                case "loops" -> 8;
+                case "triangles" -> 9;
+                default -> i % 10;
+            };
+            sparks.add(new Spark(centre, velocity, System.currentTimeMillis(), kind, size * (0.7 + random.nextDouble() * 0.6), random.nextDouble() * Math.PI * 2, random.nextFloat()));
+        }
+        if (sparks.size() > 300) sparks.subList(0, sparks.size() - 300).clear();
+    }
+
+    void render(WorldRenderContext context) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.player == null || context.consumers() == null) return;
+        Camera camera = client.gameRenderer.getCamera();
+        float tickDelta = client.getRenderTickCounter().getTickProgress(false);
+        eye = camera.getCameraPos();
+        double yaw = Math.toRadians(camera.getYaw()), pitch = Math.toRadians(camera.getPitch());
+        right = new Vec3d(-Math.cos(yaw), 0, -Math.sin(yaw));
+        up = new Vec3d(-Math.sin(yaw) * Math.sin(pitch) * -1, Math.cos(pitch), Math.cos(yaw) * Math.sin(pitch) * -1)
+            .normalize();
+        forward = new Vec3d(-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+        consumers = context.consumers();
+        buffer = consumers.getBuffer(RenderLayers.eyes(GLOW));
+        bloomByShader = HandShader.irisPack();
+        entry = context.matrices().peek();
+        long now = System.currentTimeMillis();
+
+        if (settings.enabled("sky")) skyPreset(now);
+        LivingEntity target = Stats.target();
+        if (settings.enabled("targetfx") && target != null && target != client.player) target(target, tickDelta, now);
+        if (settings.enabled("jump")) jumpRings(now);
+        if (!kills.isEmpty()) kills(now);
+        if (!damages.isEmpty()) damages(now);
+        if (settings.enabled("tnttimer")) tnt(client, tickDelta);
+        if (settings.enabled("waypoints")) beacons(client, now);
+        if (!motes.isEmpty()) motes(now);
+        if (!flakes.isEmpty()) flakes(now);
+        if (!placed.isEmpty()) placedBlocks(now);
+        if (!pops.isEmpty()) totemPops(now);
+        if (!crits.isEmpty()) crits(now, tickDelta);
+        if (settings.enabled("healthbar")) healthBars(client, tickDelta);
+        if (!bursts.isEmpty()) blockBursts(now);
+        if (!pearls.isEmpty()) pearls(client, tickDelta);
+        if (settings.enabled("aura") && !client.options.getPerspective().isFirstPerson()) aura(client, tickDelta, now);
+        if (settings.enabled("breadcrumbs") && crumbs.size() > 1) breadcrumbs();
+        if (Visuals.customHitboxes() && now - Visuals.hitboxFrame < 250) hitboxes(client, tickDelta);
+        if (settings.enabled("crystalaura")) crystals(client, tickDelta, now);
+        Visuals.trajectoryDistance = -1;
+        if (settings.enabled("trajectories")) trajectory(client, tickDelta);
+
+        if (settings.enabled("particles")) particles(now);
+        if (settings.enabled("trails")) trails(client, tickDelta);
+        if (settings.enabled("hat") && !client.options.getPerspective().isFirstPerson()) hat(client, tickDelta);
+        if (settings.enabled("blockoverlay") && client.crosshairTarget instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
+            block(client, hit.getBlockPos(), now);
+        }
+    }
+
+    /* ---------- Zeichenhilfen (Weltkoordinaten) ---------- */
+
+    /**
+     * Alles wird in der Augen-Ebene gezeichnet (leuchtet ohne Licht, durchscheinend, Tiefentest) mit einer
+     * weichen Textur: links ein runder Schein, in der Mitte ein Linienprofil mit glatten Kanten, rechts weiß für Flächen.
+     * So bleiben Kanten auch mit Shaderpacks sauber, und kein Rand um die Lichter wird sichtbar.
+     */
+    private static final net.minecraft.util.Identifier GLOW = net.minecraft.util.Identifier.of("whitevisuals", "textures/effect/glow.png");
+
+    /** Aufnahme statt Zeichnen (für feste Himmelskörper): x, y, z relativ zum Auge, Farbe, Deckkraft, u, v */
+    private float[] recording;
+    /** Iris-Shaderpack mit eigenem Bloom aktiv: unser künstliches Leuchten weglassen */
+    private boolean bloomByShader;
+    private int recorded;
+
+    private void vertex(Vec3d p, int rgb, float alpha, float u, float v) {
+        if (recording != null) {
+            if (recorded + 7 > recording.length) recording = java.util.Arrays.copyOf(recording, recording.length * 2);
+            recording[recorded++] = (float) (p.x - eye.x);
+            recording[recorded++] = (float) (p.y - eye.y);
+            recording[recorded++] = (float) (p.z - eye.z);
+            recording[recorded++] = Float.intBitsToFloat(rgb);
+            recording[recorded++] = alpha;
+            recording[recorded++] = u;
+            recording[recorded++] = v;
+            return;
+        }
+        buffer.vertex(entry, (float) (p.x - eye.x), (float) (p.y - eye.y), (float) (p.z - eye.z))
+            .color((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255, Math.round(Math.max(0, Math.min(1, alpha)) * 255))
+            .texture(u, v).overlay(net.minecraft.client.render.OverlayTexture.DEFAULT_UV).light(0xF000F0).normal(entry, 0, 1, 0);
+    }
+
+    /** Fläche: weißer Teil der Textur */
+    private void vertex(Vec3d p, int rgb, float alpha) {
+        vertex(p, rgb, alpha, 0.906f, 0.5f);
+    }
+
+    /** Viereck von beiden Seiten sichtbar, mit Deckkraft je Kante (a–b und c–d) */
+    private void quad(Vec3d a, Vec3d b, Vec3d c, Vec3d d, int rgb, float first, float second) {
+        // Die Rückseite würde das Spiel ohnehin wegschneiden: nur die zur Kamera zeigende Reihenfolge senden
+        if (facing(a, b, c, d)) {
+            vertex(a, rgb, first); vertex(b, rgb, first); vertex(c, rgb, second); vertex(d, rgb, second);
+        } else {
+            vertex(d, rgb, second); vertex(c, rgb, second); vertex(b, rgb, first); vertex(a, rgb, first);
+        }
+    }
+
+    /** Zeigt das Viereck a-b-c-d mit seiner Vorderseite zur Kamera? Kreuz der Diagonalen, auch bei a = b */
+    private boolean facing(Vec3d a, Vec3d b, Vec3d c, Vec3d d) {
+        double ux = c.x - a.x, uy = c.y - a.y, uz = c.z - a.z, vx = d.x - b.x, vy = d.y - b.y, vz = d.z - b.z;
+        double nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+        return nx * (eye.x - a.x) + ny * (eye.y - a.y) + nz * (eye.z - a.z) >= 0;
+    }
+
+    /** Viereck mit Texturausschnitt (u0..u1, v0..v1), von beiden Seiten */
+    private void textured(Vec3d a, Vec3d b, Vec3d c, Vec3d d, int rgb, float alpha, float u0, float v0, float u1, float v1) {
+        if (facing(a, b, c, d)) {
+            vertex(a, rgb, alpha, u0, v1); vertex(b, rgb, alpha, u1, v1); vertex(c, rgb, alpha, u1, v0); vertex(d, rgb, alpha, u0, v0);
+        } else {
+            vertex(d, rgb, alpha, u0, v0); vertex(c, rgb, alpha, u1, v0); vertex(b, rgb, alpha, u1, v1); vertex(a, rgb, alpha, u0, v1);
+        }
+    }
+
+    /** Weicher, runder Leuchtpunkt zur Kamera gedreht: ein Viereck, Rundung und Auslauf kommen aus der Textur */
+    private void orb(Vec3d centre, double radius, int rgb, float alpha) {
+        Vec3d a = right.multiply(radius), b = up.multiply(radius);
+        textured(centre.subtract(a).subtract(b), centre.add(a).subtract(b), centre.add(a).add(b), centre.subtract(a).add(b), rgb, alpha, 0f, 0f, 0.5f, 1f);
+    }
+
+    /** Linie mit glatten Kanten: quer zur Linie blendet die Textur weich aus (wirkt wie Kantenglättung) */
+    private void line(Vec3d from, Vec3d to, double width, int rgb, float alpha) {
+        Vec3d side = to.subtract(from).crossProduct(from.subtract(eye));
+        if (side.lengthSquared() < 1e-9) return;
+        side = side.normalize().multiply(width * 0.8); // etwas breiter, weil der Rand ausläuft
+        textured(from.add(side), to.add(side), to.subtract(side), from.subtract(side), rgb, alpha, 0.656f, 0f, 0.656f, 1f);
+    }
+
+    /** Umriss einer Gestalt als Kapsel in der Ebene durch ihre Mitte, zur Kamera gedreht; Punkte und Außenrichtungen */
+    private List<Vec3d[]> capsule(Vec3d centre, double half, double height) {
+        Vec3d toEye = eye.subtract(centre);
+        Vec3d side = new Vec3d(toEye.z, 0, -toEye.x);
+        List<Vec3d[]> path = new ArrayList<>();
+        if (side.lengthSquared() < 1e-6) return path;
+        side = side.normalize();
+        Vec3d upward = new Vec3d(0, 1, 0);
+        double straight = Math.max(0, height / 2 - half);
+        for (int end = 0; end < 2; end++) {
+            for (int i = 0; i <= 16; i++) {
+                double a = Math.PI * end + Math.PI * i / 16;
+                Vec3d n = side.multiply(Math.cos(a)).add(upward.multiply(Math.sin(a)));
+                path.add(new Vec3d[] {centre.add(upward.multiply(end == 0 ? straight : -straight)).add(n.multiply(half)), n});
+            }
+        }
+        path.add(path.get(0));
+        return path;
+    }
+
+    /* ---------- Effekte ---------- */
+
+    private void target(LivingEntity target, float tickDelta, long now) {
+        boolean hit = Stats.recentlyHit();
+        int color = settings.color(hit ? "targetfx.hit" : "targetfx.color");
+        int second = hit ? Ui.mix(color, 0xFFFFFF, 0.45f) : settings.color("targetfx.color2");
+        double speed = settings.number("targetfx.speed") / 100.0 * (hit ? 2.6 : 1);
+        double size = settings.number("targetfx.size") / 100.0;
+        Vec3d base = target.getLerpedPos(tickDelta);
+        double height = target.getHeight(), radius = Math.max(0.45, target.getWidth() * 0.95) * size;
+        double time = (now % 1_000_000L) / 1000.0 * speed;
+        Vec3d chest = base.add(0, height * 0.55, 0);
+
+        switch (settings.get("targetfx.mode")) {
+            case "ring" -> { // 3D-Zylinder: gläsernes Band um den Körper, gleitet auf und ab
+                double wave = (Math.sin(time * 1.8) + 1) / 2;
+                double y = base.y + 0.08 + wave * Math.max(0.1, height - 0.55);
+                double band = 0.36 * size;
+                for (int i = 0; i < 64; i++) {
+                    double a = Math.PI * 2 * i / 64, b = Math.PI * 2 * (i + 1) / 64;
+                    Vec3d p = new Vec3d(base.x + Math.cos(a) * radius, y, base.z + Math.sin(a) * radius);
+                    Vec3d q = new Vec3d(base.x + Math.cos(b) * radius, y, base.z + Math.sin(b) * radius);
+                    int tone = Ui.mix(color, second, (float) (0.5 + 0.5 * Math.sin(a * 2 + time)));
+                    quad(p, q, q.add(0, band, 0), p.add(0, band, 0), tone, 0.3f, 0.02f); // unten kräftig, oben weich
+                    line(p, q, 0.035 * size, Ui.mix(color, 0xFFFFFF, 0.55f), 0.95f);
+                    line(p.add(0, band, 0), q.add(0, band, 0), 0.018 * size, second, 0.35f);
+                }
+            }
+            case "orbits" -> { // leuchtende Bögen: drei Lichtschweife auf gekippten Bahnen
+                for (int k = 0; k < 3; k++) {
+                    double tilt = 0.45 + k * 0.38, turn = k * 1.1, phase = time * 2.2 + k * 2.094;
+                    Vec3d previous = null;
+                    for (int s = 0; s <= 30; s++) {
+                        double angle = phase - s * 0.06;
+                        Vec3d p = chest.add(new Vec3d(Math.cos(angle) * radius * 1.55, 0, Math.sin(angle) * radius * 1.55).rotateX((float) tilt).rotateY((float) turn));
+                        float fade = 1 - s / 30f;
+                        if (previous != null) line(previous, p, (0.16 * fade + 0.03) * size, Ui.mix(color, second, 1 - fade), fade);
+                        if (s == 0) {
+                            orb(p, 0.26 * size, color, 0.55f);
+                            orb(p, 0.08 * size, 0xFFFFFF, 0.95f);
+                        }
+                        previous = p;
+                    }
+                }
+            }
+            case "pointers" -> { // Dreiecke im Kreis, die Spitzen zeigen auf das Ziel
+                int count = 6;
+                double far = radius * 1.4, y = chest.y + Math.sin(time * 2) * 0.08;
+                for (int k = 0; k < count; k++) {
+                    double a = time * 0.9 + Math.PI * 2 * k / count;
+                    Vec3d out = new Vec3d(Math.cos(a), 0, Math.sin(a)), across = new Vec3d(-Math.sin(a), 0, Math.cos(a));
+                    Vec3d centre = new Vec3d(base.x, y, base.z);
+                    Vec3d tip = centre.add(out.multiply(far - 0.3 * size)), back = centre.add(out.multiply(far + 0.04 * size));
+                    Vec3d left = back.add(across.multiply(0.17 * size)), rightPoint = back.subtract(across.multiply(0.17 * size));
+                    int tone = Ui.mix(color, second, (float) k / count);
+                    quad(tip, left, rightPoint, rightPoint, tone, 0.6f, 0.35f);
+                    line(tip, left, 0.03 * size, 0xFFFFFF, 0.9f);
+                    line(left, rightPoint, 0.03 * size, 0xFFFFFF, 0.7f);
+                    line(rightPoint, tip, 0.03 * size, 0xFFFFFF, 0.9f);
+                    orb(tip, 0.12 * size, tone, 0.6f);
+                }
+            }
+            case "contour" -> { // Kontur-Ringe: Umrisse um die Gestalt, die nach außen wandern und verblassen
+                double half = target.getWidth() * 0.6;
+                for (int ring = 0; ring < 3; ring++) {
+                    double phase = (time * 0.55 + ring / 3.0) % 1.0;
+                    double offset = (0.03 + phase * 0.34) * size;
+                    float alpha = (float) (1 - phase) * 0.9f;
+                    List<Vec3d[]> path = capsule(base.add(0, height / 2, 0), half + offset, height + offset * 2);
+                    for (int i = 0; i < path.size() - 1; i++) {
+                        line(path.get(i)[0], path.get(i + 1)[0], 0.035 * size, Ui.mix(color, second, (float) phase), alpha);
+                    }
+                }
+            }
+            case "crystals" -> {
+                for (int i = 0; i < 8; i++) {
+                    double a = time * 0.7 + i * Math.PI * 2 / 8;
+                    double y = base.y + height * (0.12 + 0.86 * ((i * 0.43) % 1)) + Math.sin(time * 1.6 + i) * 0.07;
+                    double far = radius * (1.4 + 0.25 * (i % 3));
+                    Vec3d centre = new Vec3d(base.x + Math.cos(a) * far, y, base.z + Math.sin(a) * far);
+                    int tone = Ui.mix(color, second, (i % 4) / 3f);
+                    crystal(centre, chest.subtract(centre).normalize(), 0.27 * size, tone);
+                    orb(centre, 0.35 * size, tone, 0.18f);
+                }
+            }
+            case "marker" -> { // Eck-Klammern um den Körper, Spitzen zeigen zur Mitte, ziehen sich beim Treffer zusammen
+                Vec3d centre = chest.add(eye.subtract(chest).normalize().multiply(target.getWidth() * 0.6));
+                double pulse = 1 - 0.06 * Math.sin(time * 3) - (hit ? 0.12 : 0);
+                double halfX = Math.max(0.6, target.getWidth() * 1.05) * size * pulse, halfY = Math.max(0.7, height * 0.62) * size * pulse;
+                double arm = Math.min(halfX, halfY) * 0.5;
+                for (int corner = 0; corner < 4; corner++) {
+                    double sx = (corner & 1) == 0 ? -1 : 1, sy = (corner & 2) == 0 ? -1 : 1;
+                    Vec3d p = centre.add(right.multiply(sx * halfX)).add(up.multiply(sy * halfY));
+                    Vec3d alongX = p.add(right.multiply(-sx * arm)), alongY = p.add(up.multiply(-sy * arm));
+                    int tone = Ui.mix(color, second, corner / 3f);
+                    for (Vec3d end : new Vec3d[] {alongX, alongY}) {
+                        line(p, end, 0.2 * size, tone, 0.25f);
+                        line(p, end, 0.075 * size, Ui.mix(tone, 0xFFFFFF, 0.5f), 1f);
+                    }
+                    // kleiner Pfeil innen an der Ecke, zur Mitte gerichtet
+                    Vec3d inward = right.multiply(-sx).add(up.multiply(-sy)).normalize();
+                    Vec3d tip = p.add(inward.multiply(arm * 1.15)), back = p.add(inward.multiply(arm * 0.6));
+                    Vec3d across = right.multiply(sy).add(up.multiply(-sx)).normalize().multiply(arm * 0.25);
+                    quad(tip, back.add(across), back.subtract(across), back.subtract(across), tone, 0.85f, 0.5f);
+                }
+                // Zielpunkt in der Mitte
+                orb(centre, 0.09 * size, 0xFFFFFF, 0.9f);
+                orb(centre, 0.3 * size, color, 0.25f);
+            }
+            case "halo" -> { // Heiligenschein über dem Kopf, schwebt und leuchtet, darunter ein feiner Lichtkegel
+                double y = base.y + height + 0.35 + Math.sin(time * 2) * 0.06, r = radius * 0.62;
+                for (int k = 0; k < 2; k++) {
+                    Vec3d previous = null;
+                    for (int i = 0; i <= 48; i++) {
+                        double a = Math.PI * 2 * i / 48 + time * 0.8;
+                        Vec3d point = new Vec3d(base.x + Math.cos(a) * r * (1 - k * 0.12), y + k * 0.02, base.z + Math.sin(a) * r * (1 - k * 0.12));
+                        if (previous != null) line(previous, point, k == 0 ? 0.06 : 0.025, k == 0 ? color : Ui.mix(second, 0xFFFFFF, 0.5f), k == 0 ? 0.9f : 1f);
+                        previous = point;
+                    }
+                }
+                orb(new Vec3d(base.x, y, base.z), r * 1.4, color, 0.18f);
+            }
+            case "spiral" -> { // Doppelhelix, die ununterbrochen am Körper hochläuft
+                for (int strand = 0; strand < 2; strand++) {
+                    Vec3d previous = null;
+                    for (int i = 0; i <= 60; i++) {
+                        double u = i / 60.0, a = u * Math.PI * 6 + time * 2.4 + strand * Math.PI;
+                        Vec3d point = base.add(Math.cos(a) * radius, u * height, Math.sin(a) * radius);
+                        if (previous != null) line(previous, point, 0.04, strand == 0 ? color : second, (float) (0.35 + 0.65 * Math.sin(Math.PI * u)));
+                        previous = point;
+                    }
+                }
+            }
+            case "brackets" -> { // vier Eckklammern um die Gestalt, zur Kamera gedreht, ziehen sich im Takt zusammen
+                double pulse = 1 + Math.sin(time * 3) * 0.06, hw = radius * 1.05 * pulse, hh = height * 0.58 * pulse, arm = Math.min(hw, hh) * 0.45;
+                for (int sx = -1; sx <= 1; sx += 2) {
+                    for (int sy = -1; sy <= 1; sy += 2) {
+                        Vec3d corner = chest.add(right.multiply(sx * hw)).add(up.multiply(sy * hh));
+                        line(corner, corner.subtract(right.multiply(sx * arm)), 0.05, color, 1f);
+                        line(corner, corner.subtract(up.multiply(sy * arm)), 0.05, color, 1f);
+                        orb(corner, 0.08, second, 0.9f);
+                    }
+                }
+            }
+            case "cube" -> { // leuchtender Drahtwürfel, der sich um das Ziel dreht und leicht kippt
+                double half = Math.max(radius * 1.05, height * 0.55);
+                double yaw = time * 0.9, tilt = 0.45 + Math.sin(time * 0.7) * 0.15;
+                Vec3d centre = chest.add(0, Math.sin(time * 1.3) * 0.06, 0);
+                Vec3d[] corners = new Vec3d[8];
+                for (int i = 0; i < 8; i++) {
+                    Vec3d c = new Vec3d((i & 1) == 0 ? -half : half, (i & 2) == 0 ? -half : half, (i & 4) == 0 ? -half : half);
+                    corners[i] = centre.add(c.rotateX((float) tilt).rotateY((float) yaw));
+                }
+                for (int i = 0; i < 8; i++) {
+                    for (int bit = 1; bit < 8; bit <<= 1) {
+                        if ((i & bit) != 0) continue; // jede Kante einmal: von der Ecke ohne dieses Bit zur Ecke mit
+                        line(corners[i], corners[i | bit], 0.16 * size, Ui.mix(color, second, i / 7f), 0.22f);
+                        line(corners[i], corners[i | bit], 0.045 * size, 0xFFFFFF, 0.9f);
+                    }
+                    orb(corners[i], 0.12 * size, color, 0.75f);
+                }
+            }
+            default -> { // „ghosts“: drei Lichter mit Schweif auf gekippten Bahnen
+                for (int ghost = 0; ghost < 3; ghost++) {
+                    for (int step = 0; step < 26; step++) {
+                        double t = time * 3.1 - step * 0.085 + ghost * Math.PI * 2 / 3;
+                        double y = chest.y + Math.sin(t * 0.8 + ghost * 2.1) * height * 0.36;
+                        Vec3d p = new Vec3d(base.x + Math.cos(t) * radius * 1.1, y, base.z + Math.sin(t) * radius * 1.1);
+                        float fade = 1 - step / 26f;
+                        orb(p, 0.2 * size * (0.35 + fade * 0.65), Ui.mix(color, second, 1 - fade), 0.42f * fade);
+                        if (step == 0) orb(p, 0.08 * size, 0xFFFFFF, 0.9f);
+                    }
+                }
+            }
+        }
+    }
+
+    private void kills(long now) {
+        int color = settings.color("killfx.color"), color2 = settings.color("killfx.color2");
+        String style = settings.get("killfx.style");
+        long life = style.equals("ghost") ? 2600 : 1400;
+        kills.removeIf(kill -> now - kill.born > life);
+        for (Kill kill : kills) {
+            double phase = (now - kill.born) / (double) life;
+            float fade = (float) (1 - phase);
+            switch (style) {
+                case "pillar" -> pillar(kill, phase, fade, color);
+                case "shatter" -> shatter(kill, phase, fade, color, color2);
+                case "cubes" -> cubeBurst(kill, phase, fade, color, color2);
+                case "vortex" -> vortex(kill, phase, fade, color, color2);
+                case "lightning" -> lightning(kill, phase, fade, color, color2);
+                case "nova" -> nova(kill, phase, fade, color, color2);
+                case "soul" -> soul(kill, phase, fade, color, color2);
+                case "risingrings" -> risingRings(kill, phase, fade, color, color2);
+                case "dissolve" -> dissolve(kill, phase, fade, color, color2);
+                default -> ghost(kill, phase, color, color2);
+            }
+        }
+    }
+
+    /** Wirbel: drei Lichtarme drehen sich spiralförmig nach oben und ziehen sich zusammen */
+    private void vortex(Kill kill, double phase, float fade, int color, int color2) {
+        Vec3d base = kill.base;
+        for (int arm = 0; arm < 3; arm++) {
+            Vec3d previous = null;
+            for (int i = 0; i <= 36; i++) {
+                double u = i / 36.0, h = u * (kill.height + 1.5) * Math.min(1, phase * 2.2);
+                double r = (kill.width * 0.9 + 0.5) * (1 - u * 0.7) * (1 - phase * 0.5), a = arm * 2.094 + u * 9 + phase * 8;
+                Vec3d point = base.add(Math.cos(a) * r, h, Math.sin(a) * r);
+                if (previous != null) line(previous, point, 0.05 * (1 - u * 0.6), Ui.mix(color, color2, (float) u), fade * (float) (1 - u * 0.5));
+                previous = point;
+            }
+        }
+        orb(base.add(0, kill.height * 0.5, 0), kill.width + 0.4, color, 0.3f * fade);
+    }
+
+    /** Blitz: gezackter Strahl aus dem Himmel, Lichtblitz am Körper, Nachglühen am Boden */
+    private void lightning(Kill kill, double phase, float fade, int color, int color2) {
+        Random rnd = new Random(kill.born);
+        float flash = (float) (phase < 0.35 ? 1 : (1 - phase) / 0.65);
+        Vec3d top = kill.base.add(0, 14, 0), previous = top;
+        for (int i = 1; i <= 14; i++) {
+            double u = i / 14.0;
+            Vec3d point = top.add((rnd.nextDouble() - 0.5) * 1.2 * (1 - u * 0.6), -14 * u + kill.height * u * 0.5, (rnd.nextDouble() - 0.5) * 1.2 * (1 - u * 0.6));
+            if (i == 14) point = kill.base.add(0, kill.height * 0.5, 0);
+            line(previous, point, 0.22, color, 0.35f * flash);
+            line(previous, point, 0.06, Ui.mix(color2, 0xFFFFFF, 0.6f), flash);
+            if (i % 4 == 0) { // Seitenarm
+                Vec3d branch = point.add((rnd.nextDouble() - 0.5) * 2.5, -1.2, (rnd.nextDouble() - 0.5) * 2.5);
+                line(point, branch, 0.035, color2, 0.7f * flash);
+            }
+            previous = point;
+        }
+        orb(kill.base.add(0, kill.height * 0.5, 0), 1.6, Ui.mix(color, 0xFFFFFF, 0.5f), 0.6f * flash);
+        orb(kill.base.add(0, 0.05, 0), 1.2 + phase, color, 0.35f * fade);
+    }
+
+    /** Nova: eine Lichtkugel dehnt sich aus, drei Ringe in allen Achsen, heller Kern */
+    private void nova(Kill kill, double phase, float fade, int color, int color2) {
+        Vec3d centre = kill.base.add(0, kill.height * 0.5, 0);
+        double r = 0.3 + (1 - Math.pow(1 - phase, 3)) * (kill.height + 1.2);
+        for (int axis = 0; axis < 3; axis++) {
+            Vec3d previous = null;
+            for (int i = 0; i <= 48; i++) {
+                double a = Math.PI * 2 * i / 48, x = Math.cos(a) * r, y = Math.sin(a) * r;
+                Vec3d point = centre.add(axis == 0 ? new Vec3d(x, y, 0) : axis == 1 ? new Vec3d(x, 0, y) : new Vec3d(0, x, y));
+                if (previous != null) line(previous, point, 0.06, axis == 1 ? color : color2, fade);
+                previous = point;
+            }
+        }
+        orb(centre, r * 1.1, color, 0.25f * fade);
+        orb(centre, 0.6 * (1 - phase), 0xFFFFFF, fade);
+    }
+
+    /** Seele: ein Lichtball löst sich aus der Brust und steigt mit Schweif schwankend auf */
+    private void soul(Kill kill, double phase, float fade, int color, int color2) {
+        Vec3d start = kill.base.add(0, kill.height * 0.6, 0);
+        Vec3d previous = null;
+        for (int j = 0; j <= 16; j++) {
+            double back = Math.max(0, phase - j * 0.012);
+            Vec3d point = start.add(Math.sin(back * 14) * 0.35, Math.pow(back, 0.8) * 5, Math.cos(back * 11) * 0.25);
+            if (previous != null) line(previous, point, 0.16 * (1 - j / 16.0), Ui.mix(color, color2, j / 16f), fade * (1 - j / 16f));
+            previous = point;
+        }
+        Vec3d head = start.add(Math.sin(phase * 14) * 0.35, Math.pow(phase, 0.8) * 5, Math.cos(phase * 11) * 0.25);
+        orb(head, 0.5, color, 0.5f * fade);
+        orb(head, 0.16, 0xFFFFFF, fade);
+    }
+
+    /** Aufsteigende Ringe: vier Lichtringe lösen sich nacheinander vom Boden und steigen am Körper hoch */
+    private void risingRings(Kill kill, double phase, float fade, int color, int color2) {
+        for (int k = 0; k < 4; k++) {
+            double p = Math.max(0, Math.min(1, phase * 1.6 - k * 0.15));
+            if (p <= 0) continue;
+            double y = p * (kill.height + 1.2), r = (kill.width * 0.8 + 0.35) * (1 + p * 0.4);
+            float a = (float) (1 - p) * fade + 0.15f * fade;
+            Vec3d previous = null;
+            for (int i = 0; i <= 40; i++) {
+                double t = Math.PI * 2 * i / 40;
+                Vec3d point = kill.base.add(Math.cos(t) * r, y, Math.sin(t) * r);
+                if (previous != null) line(previous, point, 0.05, k % 2 == 0 ? color : color2, a);
+                previous = point;
+            }
+        }
+    }
+
+    /** Auflösen: der Körper zerfällt in kleine Lichtquadrate, die nach oben und außen treiben */
+    private void dissolve(Kill kill, double phase, float fade, int color, int color2) {
+        Random rnd = new Random(kill.born);
+        double half = kill.width * 0.5;
+        for (int i = 0; i < 70; i++) {
+            double x = (rnd.nextDouble() - 0.5) * 2 * half, y = rnd.nextDouble() * kill.height, z = (rnd.nextDouble() - 0.5) * 2 * half;
+            double delay = rnd.nextDouble() * 0.35, p = Math.max(0, (phase - delay) / (1 - delay));
+            Vec3d at = kill.base.add(x * (1 + p * 1.5), y + p * p * 2.5 + p * rnd.nextDouble(), z * (1 + p * 1.5));
+            double s = 0.07 * (1 - p * 0.6);
+            float a = (float) (p <= 0 ? 0.9 : (1 - p)) * fade + 0.05f;
+            int tone = Ui.mix(color, color2, rnd.nextFloat());
+            Vec3d r = right.multiply(s), u = up.multiply(s);
+            quad(at.subtract(r).subtract(u), at.add(r).subtract(u), at.add(r).add(u), at.subtract(r).add(u), tone, a, a);
+        }
+    }
+
+    /** Geist: die Gestalt steigt als leuchtender, gläserner Umriss auf, wiegt sich und verblasst; darunter ein Ring */
+    private void ghost(Kill kill, double phase, int color, int color2) {
+        double rise = Math.pow(phase, 0.8) * 2.8, sway = Math.sin(phase * 9) * 0.12 * phase;
+        float fade = (float) (Math.min(1, phase * 6) * Math.pow(1 - phase, 1.3));
+        double s = kill.height / 1.8; // Maßstab gegenüber einem Spieler
+        double yaw = Math.toRadians(kill.yaw);
+        Vec3d forwardDir = new Vec3d(-Math.sin(yaw), 0, Math.cos(yaw)), side = new Vec3d(Math.cos(yaw), 0, Math.sin(yaw));
+        Vec3d base = kill.base.add(0, rise, 0).add(side.multiply(sway));
+        int tone = Ui.mix(color, color2, (float) phase);
+        if (kill.humanoid) {
+            // Körperteile wie beim Spielermodell (Blöcke): Kopf, Rumpf, Arme, Beine; die Arme heben sich langsam
+            double lift = Math.toRadians(-20 - 60 * Math.min(1, phase * 1.5));
+            part(base, side, forwardDir, 0, 1.5 * s, 0, 0.25 * s, 0.25 * s, 0.25 * s, 0, tone, fade);              // Kopf
+            part(base, side, forwardDir, 0, 1.125 * s, 0, 0.25 * s, 0.375 * s, 0.125 * s, 0, tone, fade);          // Rumpf
+            part(base, side, forwardDir, 0.375 * s, 1.375 * s, 0, 0.125 * s, 0.375 * s, 0.125 * s, lift, tone, fade); // Arm rechts (Drehpunkt Schulter)
+            part(base, side, forwardDir, -0.375 * s, 1.375 * s, 0, 0.125 * s, 0.375 * s, 0.125 * s, lift, tone, fade); // Arm links
+            double trail = 0.25 * Math.sin(phase * 6);
+            part(base, side, forwardDir, 0.125 * s, 0.75 * s, 0, 0.125 * s, 0.375 * s, 0.125 * s, trail, tone, fade * 0.8f);  // Bein rechts
+            part(base, side, forwardDir, -0.125 * s, 0.75 * s, 0, 0.125 * s, 0.375 * s, 0.125 * s, -trail, tone, fade * 0.8f); // Bein links
+        } else {
+            part(base, side, forwardDir, 0, kill.height / 2, 0, kill.width / 2, kill.height / 2, kill.width / 2, 0, tone, fade);
+        }
+        orb(base.add(0, kill.height * 0.55, 0), kill.height * 0.7, tone, 0.22f * fade);
+        // kleine Lichter, die mit aufsteigen
+        for (int i = 0; i < 8; i++) {
+            double a = i * 0.785 + phase * 5, r = 0.5 + 0.2 * Math.sin(i * 1.7);
+            orb(base.add(Math.cos(a) * r, kill.height * (0.2 + 0.1 * i) - phase * 0.6, Math.sin(a) * r), 0.06, 0xFFFFFF, fade);
+        }
+        // Ring am Boden, der nach außen läuft
+        double r = 0.4 + Math.pow(phase, 0.5) * 1.6;
+        for (int i = 0; i < 48; i++) {
+            double a = Math.PI * 2 * i / 48, b = Math.PI * 2 * (i + 1) / 48;
+            line(kill.base.add(Math.cos(a) * r, 0.04, Math.sin(a) * r), kill.base.add(Math.cos(b) * r, 0.04, Math.sin(b) * r), 0.04, color, (float) (1 - phase) * 0.8f);
+        }
+    }
+
+    /** Ein gläserner Block der Geist-Gestalt; Mitte (x, y, z) in Körperrichtung, halbe Maße, Neigung um die Querachse am oberen Ende */
+    private void part(Vec3d base, Vec3d side, Vec3d forwardDir, double x, double y, double z, double hx, double hy, double hz, double swing, int color, float alpha) {
+        Vec3d[] c = new Vec3d[8];
+        Vec3d pivot = base.add(side.multiply(x)).add(0, y + hy, 0).add(forwardDir.multiply(z));
+        for (int i = 0; i < 8; i++) {
+            double lx = (i & 1) == 0 ? -hx : hx, ly = ((i & 2) == 0 ? -hy : hy) - hy, lz = (i & 4) == 0 ? -hz : hz;
+            // Drehung um die Querachse (für Arme und Beine) am Drehpunkt oben
+            double ry = ly * Math.cos(swing) - lz * Math.sin(swing), rz = ly * Math.sin(swing) + lz * Math.cos(swing);
+            c[i] = pivot.add(side.multiply(lx)).add(0, ry, 0).add(forwardDir.multiply(rz));
+        }
+        int[][] faces = {{0, 1, 3, 2}, {4, 6, 7, 5}, {0, 4, 5, 1}, {2, 3, 7, 6}, {0, 2, 6, 4}, {1, 5, 7, 3}};
+        for (int[] f : faces) quad(c[f[0]], c[f[1]], c[f[2]], c[f[3]], color, 0.16f * alpha, 0.26f * alpha);
+        for (int i = 0; i < 8; i++) for (int bit : new int[] {1, 2, 4}) if ((i & bit) == 0) line(c[i], c[i | bit], 0.022, Ui.mix(color, 0xFFFFFF, 0.6f), 0.85f * alpha);
+    }
+
+    /** Lichtsäule nach oben und drei Ringe (der bisherige Effekt) */
+    private void pillar(Kill kill, double phase, float fade, int color) {
+        double top = kill.height + phase * 6;
+        for (int side = 0; side < 4; side++) {
+            double a = side * Math.PI / 2;
+            Vec3d off = new Vec3d(Math.cos(a), 0, Math.sin(a)).multiply(0.12 * (1 - phase));
+            quad(kill.base.add(off), kill.base.subtract(off), kill.base.subtract(off).add(0, top, 0), kill.base.add(off).add(0, top, 0), color, 0.8f * fade, 0);
+        }
+        for (int ring = 0; ring < 3; ring++) {
+            double r = (0.3 + ring * 0.35) + phase * 2.2;
+            double y = kill.base.y + 0.05 + ring * kill.height * 0.35;
+            for (int i = 0; i < 48; i++) {
+                double a = Math.PI * 2 * i / 48, b = Math.PI * 2 * (i + 1) / 48;
+                line(new Vec3d(kill.base.x + Math.cos(a) * r, y, kill.base.z + Math.sin(a) * r), new Vec3d(kill.base.x + Math.cos(b) * r, y, kill.base.z + Math.sin(b) * r), 0.05, color, fade * (1 - ring * 0.25f));
+            }
+        }
+        orb(kill.base.add(0, kill.height * 0.6, 0), 0.6 * (1 - phase) + 0.2, color, 0.5f * fade);
+    }
+
+    /** Zerspringen: Splitter fliegen aus der Gestalt nach außen und fallen */
+    private void shatter(Kill kill, double phase, float fade, int color, int color2) {
+        Random seed = new Random(kill.born);
+        double time = phase * 1.4;
+        for (int i = 0; i < 26; i++) {
+            Vec3d dir = new Vec3d(seed.nextGaussian(), seed.nextDouble() * 1.2 + 0.2, seed.nextGaussian()).normalize().multiply(1.5 + seed.nextDouble() * 2);
+            Vec3d start = kill.base.add((seed.nextDouble() - 0.5) * kill.width, seed.nextDouble() * kill.height, (seed.nextDouble() - 0.5) * kill.width);
+            Vec3d p = start.add(dir.multiply(time)).add(0, -3.5 * time * time, 0);
+            double turn = time * 8 + i, s = 0.09 + seed.nextDouble() * 0.1;
+            Vec3d along = new Vec3d(Math.cos(turn), Math.sin(turn * 0.7), Math.sin(turn)).normalize(), across = along.crossProduct(new Vec3d(0, 1, 0.3)).normalize();
+            Vec3d tip = p.add(along.multiply(s * 2)), l = p.subtract(along.multiply(s)).add(across.multiply(s)), r = p.subtract(along.multiply(s)).subtract(across.multiply(s));
+            int tone = Ui.mix(color, color2, seed.nextFloat());
+            quad(tip, l, r, r, tone, 0.6f * fade, 0.35f * fade);
+            line(tip, l, 0.015, 0xFFFFFF, fade);
+            line(r, tip, 0.015, 0xFFFFFF, fade);
+        }
+        orb(kill.base.add(0, kill.height * 0.5, 0), kill.height * (0.4 + phase), color, 0.4f * fade);
+    }
+
+    /** Würfel-Explosion: Glaswürfel springen hoch, drehen sich und fallen */
+    private void cubeBurst(Kill kill, double phase, float fade, int color, int color2) {
+        Random seed = new Random(kill.born);
+        double time = phase * 1.4;
+        for (int i = 0; i < 14; i++) {
+            Vec3d dir = new Vec3d(seed.nextGaussian() * 0.8, 1.6 + seed.nextDouble() * 1.4, seed.nextGaussian() * 0.8);
+            Vec3d p = kill.base.add(0, kill.height * 0.5, 0).add(dir.multiply(time)).add(0, -4 * time * time, 0);
+            glassCube(p, 0.1 + seed.nextDouble() * 0.12, time * 4 + i, time * 3, Ui.mix(color, color2, seed.nextFloat()), fade);
+        }
+        orb(kill.base.add(0, kill.height * 0.5, 0), kill.height * 0.6, color, 0.3f * fade);
+    }
+
+    /** Ring über gezündetem TNT, der mit der Zündschnur schrumpft: grün, gelb, rot */
+    private void tnt(MinecraftClient client, float tickDelta) {
+        for (Entity entity : near) {
+            if (!(entity instanceof net.minecraft.entity.TntEntity tnt) || tnt.isRemoved() || tnt.squaredDistanceTo(client.player) > 48 * 48) continue;
+            double seconds = Math.max(0, (tnt.getFuse() - tickDelta) / 20.0);
+            float left = (float) Math.min(1, seconds / 4.0);
+            int color = left > 0.5f ? Ui.mix(0xFFD23F, 0x4DFF88, (left - 0.5f) * 2) : Ui.mix(0xFF3B50, 0xFFD23F, left * 2);
+            Vec3d top = tnt.getLerpedPos(tickDelta).add(0, 1.5, 0);
+            // Zahl wie „2.35“: Sekunden mit Hundertsteln, zur Kamera gedreht
+            String text = String.format(java.util.Locale.ROOT, "%.2f", seconds);
+            double size = 0.13, total = 0;
+            for (char c : text.toCharArray()) total += c == '.' ? 0.35 : 1.25;
+            double cursor = -total * size / 2;
+            Vec3d corner = top.subtract(up.multiply(size * 0.8));
+            for (char c : text.toCharArray()) {
+                if (c == '.') {
+                    orb(corner.add(right.multiply(cursor + size * 0.15)), size * 0.14, 0xFFFFFF, 1f);
+                    cursor += 0.35 * size;
+                    continue;
+                }
+                digit(corner.add(right.multiply(cursor)), DIGITS[c - '0'], size, color, 1f);
+                cursor += 1.25 * size;
+            }
+            // dünner Fortschrittsbalken darunter
+            double width = total * size + 0.1;
+            Vec3d from = top.subtract(up.multiply(size * 1.35)).subtract(right.multiply(width / 2)), to = from.add(right.multiply(width));
+            line(from, to, 0.04, 0x333338, 0.6f);
+            line(from, from.add(right.multiply(width * left)), 0.04, color, 1f);
+            orb(top, 0.5, color, 0.12f);
+        }
+    }
+
+    private void beacons(MinecraftClient client, long now) {
+        int color = settings.color("waypoints.color");
+        for (net.minecraft.util.math.BlockPos point : waypoints.list(client)) {
+            Vec3d base = Vec3d.ofBottomCenter(point);
+            double distance = base.distanceTo(eye);
+            if (distance > 256) continue;
+            double scale = Math.max(1, distance / 24); // weit weg nicht winzig
+            // feine Lichtlinie nach oben, unten kräftig, oben verlaufend
+            line(base, base.add(0, 3, 0), 0.05 * scale, Ui.mix(color, 0xFFFFFF, 0.5f), 0.9f);
+            Vec3d previous = base.add(0, 3, 0);
+            for (int i = 1; i <= 8; i++) {
+                Vec3d next = base.add(0, 3 + i * 6, 0);
+                line(previous, next, 0.05 * scale, color, 0.9f * (1 - i / 8f));
+                previous = next;
+            }
+            line(base, base.add(0, 40, 0), 0.3 * scale, color, 0.08f);
+            // Ring am Boden, der sanft pulsiert
+            double r = 0.45 + 0.05 * Math.sin(now / 400.0);
+            for (int i = 0; i < 40; i++) {
+                double a = Math.PI * 2 * i / 40, b = Math.PI * 2 * (i + 1) / 40;
+                line(base.add(Math.cos(a) * r, 0.03, Math.sin(a) * r), base.add(Math.cos(b) * r, 0.03, Math.sin(b) * r), 0.035, color, 0.9f);
+            }
+            // schwebende, flache Raute mit hellem Kern
+            Vec3d mark = base.add(0, 1.6 + Math.sin(now / 600.0) * 0.08, 0);
+            double s = 0.22 * scale;
+            Vec3d[] d = {mark.add(up.multiply(s)), mark.add(right.multiply(s * 0.7)), mark.subtract(up.multiply(s)), mark.subtract(right.multiply(s * 0.7))};
+            for (int i = 0; i < 4; i++) {
+                quad(mark, mark, d[(i + 1) % 4], d[i], color, 0.45f, 0.2f);
+                line(d[i], d[(i + 1) % 4], 0.03 * scale, Ui.mix(color, 0xFFFFFF, 0.6f), 1f);
+            }
+            orb(mark, 0.6 * s / 0.22, color, 0.18f);
+        }
+    }
+
+    private void damages(long now) {
+        int hurt = settings.color("damagenumbers.color"), healColor = settings.color("damagenumbers.healcolor");
+        damages.removeIf(damage -> now - damage.born > 1100);
+        for (Damage damage : damages) {
+            double age = (now - damage.born) / 1100.0;
+            float fade = (float) Math.min(1, (1 - age) * 2.5);
+            double size = 0.16 * (age < 0.12 ? 0.6 + age / 0.12 * 0.4 : 1);
+            // Etwas zur Kamera hin, damit Feuer und Rüstung die Zahl nicht verdecken
+            Vec3d base = damage.at.add(0, age * 0.6, 0);
+            base = base.add(eye.subtract(base).normalize().multiply(0.6));
+            int color = damage.heal ? healColor : hurt;
+            double total = damage.heal ? 1.25 : 0;
+            for (char c : damage.text.toCharArray()) total += c == '.' ? 0.35 : 1.25;
+            double cursor = -total * size / 2;
+            if (damage.heal) { // Plus vor der Zahl
+                Vec3d mid = base.add(right.multiply(cursor + size * 0.5)).add(up.multiply(size * 0.9));
+                line(mid.subtract(right.multiply(size * 0.4)), mid.add(right.multiply(size * 0.4)), size * 0.16, color, fade);
+                line(mid.subtract(up.multiply(size * 0.4)), mid.add(up.multiply(size * 0.4)), size * 0.16, color, fade);
+                cursor += 1.25 * size;
+            }
+            for (char c : damage.text.toCharArray()) {
+                if (c == '.') {
+                    orb(base.add(right.multiply(cursor + size * 0.15)), size * 0.12, color, fade);
+                    cursor += 0.35 * size;
+                    continue;
+                }
+                digit(base.add(right.multiply(cursor)), DIGITS[c - '0'], size, color, fade);
+                cursor += 1.25 * size;
+            }
+        }
+    }
+
+    private void digit(Vec3d corner, int mask, double size, int color, float alpha) {
+        double w = size * 0.8, h = size * 1.6;
+        Vec3d[] p = {corner.add(up.multiply(h)), corner.add(right.multiply(w)).add(up.multiply(h)), corner.add(up.multiply(h / 2)),
+            corner.add(right.multiply(w)).add(up.multiply(h / 2)), corner, corner.add(right.multiply(w))};
+        int[][] lines = {{0, 1}, {1, 3}, {3, 5}, {4, 5}, {2, 4}, {0, 2}, {2, 3}};
+        for (int i = 0; i < 7; i++) {
+            if ((mask & (1 << (6 - i))) == 0) continue;
+            line(p[lines[i][0]], p[lines[i][1]], size * 0.22, color, alpha * 0.35f);
+            line(p[lines[i][0]], p[lines[i][1]], size * 0.1, 0xFFFFFF, alpha);
+        }
+    }
+
+    /** Welt-Partikel nahe beim Spieler: Art (kind 0 und 3…10) mit eigener Höhe, Drift und Größe */
+    private Mote ambient(MinecraftClient client, String style, long now) {
+        Vec3d feet = client.player.getEntityPos();
+        double x = (random.nextDouble() - 0.5) * 24, z = (random.nextDouble() - 0.5) * 24;
+        double gx = random.nextGaussian(), gz = random.nextGaussian();
+        return switch (style) {
+            case "snow" -> new Mote(feet.add(x, 2 + random.nextDouble() * 10, z), new Vec3d(gx * 0.05, -0.35 - random.nextDouble() * 0.2, gz * 0.05), now, 6000 + random.nextInt(4000), 3, 0.07 + random.nextDouble() * 0.06);
+            case "fireflies" -> new Mote(feet.add(x, random.nextDouble() * 4, z), new Vec3d(gx * 0.12, random.nextGaussian() * 0.05, gz * 0.12), now, 5000 + random.nextInt(6000), 4, 0.05);
+            case "embers" -> new Mote(feet.add(x, random.nextDouble() * 3 - 1, z), new Vec3d(gx * 0.05, 0.45 + random.nextDouble() * 0.4, gz * 0.05), now, 3000 + random.nextInt(3000), 5, 0.03 + random.nextDouble() * 0.03);
+            case "bubbles" -> new Mote(feet.add(x, random.nextDouble() * 4 - 1, z), new Vec3d(gx * 0.03, 0.22 + random.nextDouble() * 0.2, gz * 0.03), now, 4000 + random.nextInt(4000), 6, 0.06 + random.nextDouble() * 0.08);
+            case "leaves" -> new Mote(feet.add(x, 3 + random.nextDouble() * 8, z), new Vec3d(gx * 0.1, -0.22 - random.nextDouble() * 0.1, gz * 0.1), now, 7000 + random.nextInt(5000), 7, 0.13 + random.nextDouble() * 0.06);
+            case "petals" -> new Mote(feet.add(x, 3 + random.nextDouble() * 8, z), new Vec3d(gx * 0.12, -0.15 - random.nextDouble() * 0.08, gz * 0.12), now, 8000 + random.nextInt(5000), 8, 0.09 + random.nextDouble() * 0.05);
+            case "sparkles" -> new Mote(feet.add(x, random.nextDouble() * 5, z), new Vec3d(gx * 0.02, 0.02, gz * 0.02), now, 3000 + random.nextInt(4000), 9, 0.08 + random.nextDouble() * 0.08);
+            case "dust" -> new Mote(feet.add(x, random.nextDouble() * 5, z), new Vec3d(gx * 0.03, random.nextGaussian() * 0.02, gz * 0.03), now, 6000 + random.nextInt(6000), 10, 0.035 + random.nextDouble() * 0.03);
+            default -> new Mote(feet.add(x, random.nextDouble() * 8 - 1, z), new Vec3d(gx * 0.08, 0.05 + random.nextDouble() * 0.12, gz * 0.08), now, 4000 + random.nextInt(5000), 0, 0);
+        };
+    }
+
+    private String lastMoteStyle = "";
+
+    private boolean crowded(Vec3d at, double size, long now) {
+        for (Mote other : motes) {
+            if (other.kind != 1) continue;
+            Vec3d p = other.at.add(other.drift.multiply((now - other.born) / 1000.0));
+            double gap = (size + other.size) * 2.4 + 2.5;
+            if (p.squaredDistanceTo(at) < gap * gap) return true;
+        }
+        return false;
+    }
+
+    private void motes(long now) {
+        int color = settings.color("worldparticles.color"), color2 = settings.color("worldparticles.color2");
+        for (Mote mote : motes) {
+            double age = (now - mote.born) / 1000.0;
+            float life = (float) ((now - mote.born) / (double) mote.life);
+            float fade = Math.min(1, Math.min(life * 5, (1 - life) * 3));
+            Vec3d p = mote.at.add(mote.drift.multiply(age)).add(Math.sin(age * 1.3 + mote.born % 97) * 0.15, 0, Math.cos(age * 1.1 + mote.born % 53) * 0.15);
+            Vec3d toward = p.subtract(eye);
+            if (toward.dotProduct(forward) < -1 || toward.lengthSquared() > 90 * 90) continue; // nicht sichtbar: nicht zeichnen
+            if (mote.kind == 1) {
+                glassCube(p, mote.size, age * 0.4 + mote.born % 360, age * 0.27 + mote.born % 17, Ui.mix(color, color2, (float) Math.min(1, mote.size / 0.8)), fade);
+            } else if (mote.kind == 2) { // Sternchen: vier lange Strahlen, vier kurze, Kern und Schein; funkelt
+                float twinkle = fade * (float) Math.pow(0.5 + 0.5 * Math.sin(age * 3.2 + mote.born % 31), 1.5);
+                double s = mote.size * (1.2 + 0.6 * twinkle), turn = Math.sin(age * 0.6 + mote.born % 13) * 0.3;
+                Vec3d a = right.multiply(Math.cos(turn)).add(up.multiply(Math.sin(turn))), b = up.multiply(Math.cos(turn)).subtract(right.multiply(Math.sin(turn)));
+                int tone = Ui.mix(color, color2, (float) ((mote.born % 100) / 100.0));
+                line(p.subtract(a.multiply(s)), p.add(a.multiply(s)), 0.02, 0xFFFFFF, 0.9f * twinkle);
+                line(p.subtract(b.multiply(s)), p.add(b.multiply(s)), 0.02, 0xFFFFFF, 0.9f * twinkle);
+                Vec3d c = a.add(b).normalize(), d = a.subtract(b).normalize();
+                line(p.subtract(c.multiply(s * 0.4)), p.add(c.multiply(s * 0.4)), 0.014, tone, 0.6f * twinkle);
+                line(p.subtract(d.multiply(s * 0.4)), p.add(d.multiply(s * 0.4)), 0.014, tone, 0.6f * twinkle);
+                orb(p, s * 0.9, tone, 0.3f * fade);
+                orb(p, s * 0.18, 0xFFFFFF, fade);
+            } else if (mote.kind >= 3) {
+                ambientMote(mote, p, age, fade, color, color2);
+            } else {
+                orb(p, 0.05, 0xFFFFFF, 0.8f * fade);
+                orb(p, 0.16, color, 0.25f * fade);
+            }
+        }
+    }
+
+    /** Zeichnet die nahen Welt-Partikel (Schnee, Glühwürmchen, Glut, Blasen, Blätter, Blüten, Funkeln, Staub) */
+    private void ambientMote(Mote mote, Vec3d p, double age, float fade, int color, int color2) {
+        double s = mote.size, spin = age * 1.7 + mote.born % 360;
+        switch (mote.kind) {
+            case 3 -> { // Schnee
+                orb(p, s * 2.2, 0xE8F2FF, 0.35f * fade);
+                orb(p, s, 0xFFFFFF, 0.95f * fade);
+            }
+            case 4 -> { // Glühwürmchen: blinken langsam
+                float blink = fade * (float) Math.pow(0.5 + 0.5 * Math.sin(age * 2.4 + mote.born % 29), 2);
+                orb(p, 0.28, Ui.mix(0xC8FF6A, color, 0.3f), 0.35f * blink);
+                orb(p, 0.06, 0xFFFFD0, blink);
+            }
+            case 5 -> { // Glut: steigt auf, von Gelb nach Rot
+                float heat = (float) Math.min(1, age / 2.5);
+                int tone = Ui.mix(0xFFD24A, 0xFF4A1F, heat);
+                line(p.subtract(0, 0.12, 0), p, s, tone, fade);
+                orb(p, s * 3, tone, 0.3f * fade);
+            }
+            case 6 -> { // Blasen: Ring mit Glanzpunkt
+                Vec3d previous = null;
+                for (int i = 0; i <= 16; i++) {
+                    double t = Math.PI * 2 * i / 16;
+                    Vec3d point = p.add(right.multiply(Math.cos(t) * s)).add(up.multiply(Math.sin(t) * s));
+                    if (previous != null) line(previous, point, 0.012, Ui.mix(color, 0xFFFFFF, 0.5f), 0.8f * fade);
+                    previous = point;
+                }
+                orb(p.add(right.multiply(-s * 0.4)).add(up.multiply(s * 0.4)), s * 0.25, 0xFFFFFF, 0.9f * fade);
+            }
+            case 7, 8 -> { // Blätter und Blüten: kleines, drehendes Plättchen, das im Wind pendelt
+                int tone = mote.kind == 7 ? Ui.mix(0x6FBF3A, 0xE08A2A, (mote.born % 100) / 100f) : Ui.mix(0xFFB3D1, 0xFFFFFF, (mote.born % 100) / 200f);
+                Vec3d a = new Vec3d(Math.cos(spin), Math.sin(spin * 0.7) * 0.6, Math.sin(spin)).normalize().multiply(s);
+                Vec3d b = a.crossProduct(new Vec3d(0.2, 1, 0.1)).normalize().multiply(s * (mote.kind == 7 ? 0.55 : 0.8));
+                quad(p.add(a), p.add(b), p.subtract(a), p.subtract(b), tone, 0.9f * fade, 0.9f * fade);
+            }
+            case 9 -> { // Funkeln: kleine Sterne, die auf- und abglimmen
+                float twinkle = fade * (float) Math.pow(0.5 + 0.5 * Math.sin(age * 4 + mote.born % 37), 3);
+                double r = s * (0.6 + twinkle);
+                line(p.subtract(right.multiply(r)), p.add(right.multiply(r)), 0.015, 0xFFFFFF, twinkle);
+                line(p.subtract(up.multiply(r)), p.add(up.multiply(r)), 0.015, 0xFFFFFF, twinkle);
+                orb(p, r * 0.8, Ui.mix(color, color2, 0.5f), 0.35f * twinkle);
+            }
+            default -> orb(p, s * 1.5, Ui.mix(0xD8D0C0, color2, 0.3f), 0.5f * fade); // Staub
+        }
+    }
+
+    /** Durchscheinender Würfel: zarte Flächen, helle Kanten und ein weicher Schein */
+    private void glassCube(Vec3d p, double size, double yaw, double tilt, int color, float fade) {
+        Vec3d[] c = new Vec3d[8];
+        for (int i = 0; i < 8; i++) {
+            Vec3d local = new Vec3d((i & 1) == 0 ? -size : size, (i & 2) == 0 ? -size : size, (i & 4) == 0 ? -size : size);
+            c[i] = p.add(local.rotateX((float) tilt).rotateY((float) yaw));
+        }
+        int[][] faces = {{0, 1, 3, 2}, {4, 6, 7, 5}, {0, 4, 5, 1}, {2, 3, 7, 6}, {0, 2, 6, 4}, {1, 5, 7, 3}};
+        for (int[] f : faces) quad(c[f[0]], c[f[1]], c[f[2]], c[f[3]], color, 0.2f * fade, 0.3f * fade);
+        double width = Math.max(0.008, size * 0.05);
+        for (int i = 0; i < 8; i++) for (int bit : new int[] {1, 2, 4}) if ((i & bit) == 0) line(c[i], c[i | bit], width, Ui.mix(color, 0xFFFFFF, 0.6f), 0.9f * fade);
+        orb(p, size * 2.6, color, 0.22f * fade);
+    }
+
+    /* ---------- Himmel ---------- */
+
+    private Vec3d sky(double azimuth, double elevation, double distance) {
+        double az = Math.toRadians(azimuth), el = Math.toRadians(elevation);
+        return eye.add(Math.cos(el) * Math.cos(az) * distance, Math.sin(el) * distance, Math.cos(el) * Math.sin(az) * distance);
+    }
+
+    /** Kleiner, runder Lichtpunkt (ein Viereck mit weichem Schein, günstig für viele Sterne) */
+    private void star(Vec3d p, double size, int rgb, float alpha) {
+        orb(p, size * 1.8, rgb, alpha);
+    }
+
+    /** Himmel-Presets: Polarlicht, Saturn und Milchstraße, Dämmerung, Nebel-Galaxie; weit entfernt, Gelände verdeckt sie */
+    private void skyPreset(long now) {
+        String preset = settings.get("sky.preset");
+        if (!preset.equals(skyShown)) {
+            skyShown = preset;
+            skyChanged = now;
+        }
+        if (preset.equals("none")) return;
+        float fade = Math.min(1, (now - skyChanged) / 1500f); // weicher Übergang beim Wechsel
+        float bright = settings.number("sky.brightness") / 100f * fade;
+        double contrast = 1.5 - settings.number("sky.contrast") / 100.0;
+        double time = (now % 3_600_000L) / 1000.0 * settings.number("sky.speed") / 100.0;
+        final double R = 60; // näher als der Nebelbeginn, sonst blendet der Nebel alles aus
+        java.util.function.DoubleUnaryOperator a = value -> Math.pow(Math.max(0, Math.min(1, value * bright)), contrast);
+        boolean custom = settings.on("sky.custom");
+        int primary = settings.color("sky.primary"), secondary = settings.color("sky.secondary");
+        // Saturn-Himmel: Sterne hinter dem Planeten weglassen
+        Vec3d planetDir = sky(120, 30, 1).subtract(eye).normalize();
+        double planetCos = Math.cos(Math.asin(Math.min(0.95, 9 * settings.number("sky.size") / 100.0 / R)));
+        int starCount = switch (preset) {
+            case "dusk" -> 120;
+            case "aurora" -> 300;
+            default -> STARS.length;
+        };
+        for (int i = 0; i < starCount; i++) {
+            if (STARS[i].y < 0.02 || preset.equals("saturn") && STARS[i].dotProduct(planetDir) > planetCos) continue;
+            float twinkle = (float) (0.65 + 0.35 * Math.sin(time * 2.1 + i * 1.7));
+            star(eye.add(STARS[i].multiply(R)), 0.09 + STAR_LIGHT[i] * 0.15, 0xFFFFFF, (float) a.applyAsDouble((0.25 + STAR_LIGHT[i] * 0.75) * twinkle));
+        }
+        switch (preset) {
+            case "aurora" -> {
+                for (int band = 0; band < 3; band++) {
+                    double centre = 240 + band * 30, span = 120; // um Norden herum
+                    int steps = 56;
+                    for (int i = 0; i < steps; i++) {
+                        double[] az = new double[2], low = new double[2], high = new double[2];
+                        for (int k = 0; k < 2; k++) {
+                            int j = i + k;
+                            az[k] = centre - span / 2 + span * j / steps + Math.sin(time * 0.6 + j * 0.25 + band) * 4;
+                            low[k] = 18 + band * 5 + Math.sin(j * 0.18 + time * 0.4 + band) * 3;
+                            high[k] = low[k] + 14 + 7 * Math.sin(j * 0.33 - time * 0.8 + band * 2);
+                        }
+                        double edge = Math.sin(Math.PI * i / steps); // Enden laufen aus
+                        float shimmer = (float) (edge * (0.55 + 0.45 * Math.sin(i * 0.7 + time * 2.0 + band)));
+                        Vec3d p0 = sky(az[0], low[0], R), q0 = sky(az[1], low[1], R);
+                        Vec3d pm = sky(az[0], (low[0] + high[0]) / 2, R), qm = sky(az[1], (low[1] + high[1]) / 2, R);
+                        Vec3d p1 = sky(az[0], high[0], R), q1 = sky(az[1], high[1], R);
+                        int green = custom ? primary : band == 1 ? 0x5CFFC8 : 0x4DFF9A, top = custom ? secondary : band == 2 ? 0xB070FF : 0x6AD8FF;
+                        quad(p0, q0, qm, pm, green, (float) a.applyAsDouble(0.42 * shimmer), (float) a.applyAsDouble(0.22 * shimmer));
+                        quad(pm, qm, q1, p1, top, (float) a.applyAsDouble(0.22 * shimmer), 0);
+                        line(p0, q0, 0.18, 0xCFFFE6, (float) a.applyAsDouble(0.5 * shimmer));
+                    }
+                }
+            }
+            case "space" -> {
+                // Milchstraße: schräges Band aus Licht und dichten Sternen
+                Vec3d normal = new Vec3d(0.35, 0.55, 0.76).normalize();
+                Vec3d u = normal.crossProduct(new Vec3d(0, 1, 0)).normalize(), v = normal.crossProduct(u).normalize();
+                for (int i = 0; i < 72; i++) {
+                    double t0 = Math.PI * 2 * i / 72, t1 = Math.PI * 2 * (i + 1) / 72;
+                    Vec3d c0 = u.multiply(Math.cos(t0)).add(v.multiply(Math.sin(t0))), c1 = u.multiply(Math.cos(t1)).add(v.multiply(Math.sin(t1)));
+                    if (c0.y < -0.1 && c1.y < -0.1) continue;
+                    float glow = (float) a.applyAsDouble(0.24 * (0.7 + 0.3 * Math.sin(i * 0.9)));
+                    for (int side : new int[] {1, -1}) {
+                        Vec3d w = normal.multiply(0.16 * side);
+                        quad(eye.add(c0.multiply(R)), eye.add(c1.multiply(R)), eye.add(c1.add(w).normalize().multiply(R)), eye.add(c0.add(w).normalize().multiply(R)), custom ? secondary : 0xC8C0FF, glow, 0);
+                    }
+                }
+                Random seed = new Random(11);
+                for (int i = 0; i < 320; i++) {
+                    double t0 = seed.nextDouble() * Math.PI * 2;
+                    Vec3d d = u.multiply(Math.cos(t0)).add(v.multiply(Math.sin(t0))).add(normal.multiply(seed.nextGaussian() * 0.07)).normalize();
+                    if (d.y < 0.02) continue;
+                    star(eye.add(d.multiply(R)), 0.06 + seed.nextDouble() * 0.09, 0xFFFFFF, (float) a.applyAsDouble(0.3 + seed.nextDouble() * 0.5));
+                }
+                // Saturn mit Ringen
+                Vec3d centre = sky(115 + Math.sin(time * 0.01) * 4, 30, R);
+                double planet = 3.3;
+                Vec3d dir = centre.subtract(eye).normalize();
+                Vec3d ru = dir.crossProduct(new Vec3d(0, 1, 0)).normalize(), rv = ru.crossProduct(dir).normalize();
+                int planetColor = custom ? primary : 0xF2E8D8;
+                orb(centre, planet * 1.9, planetColor, (float) a.applyAsDouble(0.12));
+                orb(centre, planet, planetColor, (float) a.applyAsDouble(0.55));
+                double tilt = Math.toRadians(-18);
+                for (int ring = 0; ring < 6; ring++) {
+                    double rr = planet * (1.45 + ring * 0.14);
+                    for (int i = 0; i < 64; i++) {
+                        double t0 = Math.PI * 2 * i / 64, t1 = Math.PI * 2 * (i + 1) / 64;
+                        Vec3d e0 = ring(centre, ru, rv, rr, t0, tilt), e1 = ring(centre, ru, rv, rr, t1, tilt);
+                        boolean behind = Math.sin(t0) > 0; // hintere Hälfte: hinter dem Planeten, schwächer
+                        line(e0, e1, 0.13 + ring * 0.015, planetColor, (float) a.applyAsDouble((behind ? 0.18 : 0.6) * (1 - ring * 0.1)));
+                    }
+                }
+            }
+            case "dusk" -> {
+                for (int i = 0; i < 72; i++) {
+                    double az0 = i * 5, az1 = (i + 1) * 5;
+                    double sunward = 0.45 + 0.55 * Math.pow((Math.cos(Math.toRadians(az0 - 180)) + 1) / 2, 2);
+                    quad(sky(az0, -4, R), sky(az1, -4, R), sky(az1, 24, R), sky(az0, 24, R), custom ? primary : 0xFF8A3C, (float) a.applyAsDouble(0.62 * sunward), 0);
+                    quad(sky(az0, 6, R), sky(az1, 6, R), sky(az1, 42, R), sky(az0, 42, R), custom ? secondary : 0xFF6FA8, (float) a.applyAsDouble(0.16 * sunward), 0);
+                    quad(sky(az0, -2, R), sky(az1, -2, R), sky(az1, 5, R), sky(az0, 5, R), 0xFFFFFF, (float) a.applyAsDouble(0.12), 0); // Dunst am Horizont
+                }
+            }
+            case "saturn" -> { // ohne die Überblendung backen (sonst jedes Bild neu), Überblendung als Deckkraft
+                float full = settings.number("sky.brightness") / 100f;
+                saturn(value -> Math.pow(Math.max(0, Math.min(1, value * full)), contrast), (float) Math.pow(fade, contrast), R,
+                    custom ? primary : 0xFFFFFF, custom ? secondary : 0xD6D6DC);
+            }
+            default -> { // nebula
+                double[][] clouds = {{40, 35, 38}, {75, 55, 30}, {160, 25, 45}, {220, 50, 34}, {300, 30, 40}, {350, 65, 28}, {255, 15, 36}};
+                int[] colors = {0x8A5CFF, 0x3A7BFF, 0xFF5CA8, 0x5CE1FF, 0xB05CFF, 0xFF8AD0, 0x6A6CFF};
+                for (int i = 0; i < clouds.length; i++) {
+                    Vec3d c = sky(clouds[i][0] + Math.sin(time * 0.02 + i) * 3, clouds[i][1], R);
+                    float pulse = (float) (0.8 + 0.2 * Math.sin(time * 0.5 + i));
+                    if (custom) colors[i] = Ui.mix(primary, secondary, i / (float) (clouds.length - 1));
+                    orb(c, clouds[i][2] * 0.5, colors[i], (float) a.applyAsDouble(0.32 * pulse));
+                    orb(c, clouds[i][2] * 0.22, Ui.mix(colors[i], 0xFFFFFF, 0.4f), (float) a.applyAsDouble(0.2 * pulse));
+                }
+            }
+        }
+    }
+
+    /**
+     * Saturn wie auf der Startseite: tiefschwarze Kugel mit feinen, gebogenen Streifen und vielen dünnen Ringlinien.
+     * Reihenfolge: Schein, hintere Ringhälfte, dunkle Scheibe (verdeckt Sterne und hintere Ringe), Streifen, vordere Ringe.
+     */
+    /**
+     * Saturn liegt fest zur Kamera (Abstand R vom Auge) und flach in einer Ebene: einmal aufnehmen und in eine Textur backen
+     * (SkyBake), danach nur noch ein einziges Viereck zeichnen; außerhalb des Blickfelds gar nicht.
+     */
+    private static final net.minecraft.util.Identifier SATURN_TEXTURE = net.minecraft.util.Identifier.of("whitevisuals", "dynamic/saturn");
+    private boolean saturnBaked;
+    private long saturnKey;
+    private float saturnHalf;
+    private Vec3d saturnCentre = Vec3d.ZERO, saturnRight = Vec3d.ZERO, saturnUp = Vec3d.ZERO;
+
+    private void saturn(java.util.function.DoubleUnaryOperator a, float fadeAlpha, double R, int ringColor, int bandColor) {
+        double size = settings.number("sky.size") / 100.0;
+        Vec3d toPlanet = sky(120, 30, 1).subtract(eye).normalize();
+        double angular = Math.atan(9 * size * 3.8 / R); // halber Winkel inkl. Ringe und Schein
+        double vfov = Math.toRadians(MinecraftClient.getInstance().options.getFov().getValue()) * 1.25;
+        var window = MinecraftClient.getInstance().getWindow();
+        double hfov = Math.atan(Math.tan(vfov / 2) * window.getFramebufferWidth() / Math.max(1.0, window.getFramebufferHeight()));
+        if (toPlanet.dotProduct(forward) < Math.cos(Math.min(Math.PI, Math.max(hfov, vfov / 2) + angular))) return;
+        if (Boolean.getBoolean("wv.nobake")) { // Vergleich im Test: direkt zeichnen wie früher
+            saturnShape(a, R, ringColor, bandColor);
+            return;
+        }
+        long key = java.util.Objects.hash(a.applyAsDouble(0.1), a.applyAsDouble(0.5), a.applyAsDouble(0.9), size, settings.number("sky.softness"), ringColor, bandColor, R);
+        if (!saturnBaked || key != saturnKey) {
+            recording = new float[1 << 16];
+            recorded = 0;
+            try {
+                saturnShape(a, R, ringColor, bandColor);
+                double pr = 9 * size, soft = settings.number("sky.softness") / 100.0;
+                saturnHalf = (float) (pr * Math.max(2.95, 2.2 + soft * 1.5 + 0.1));
+                saturnCentre = sky(120, 30, R).subtract(eye);
+                Vec3d dir = saturnCentre.normalize();
+                saturnRight = dir.crossProduct(new Vec3d(0, 1, 0)).normalize();
+                saturnUp = saturnRight.crossProduct(dir).normalize();
+                saturnBaked = SkyBake.bake(SATURN_TEXTURE, GLOW, recording, recorded, saturnCentre.toVector3f(), saturnRight.toVector3f(), saturnUp.toVector3f(), saturnHalf) != null;
+            } finally {
+                recording = null;
+                saturnKey = key;
+            }
+        }
+        if (!saturnBaked) return;
+        // ein Viereck in eigener Ebene; danach wieder die Leuchten-Ebene für alles Weitere
+        VertexConsumer sky = consumers.getBuffer(RenderLayers.eyes(SATURN_TEXTURE));
+        Vec3d r = saturnRight.multiply(saturnHalf), u = saturnUp.multiply(saturnHalf), c = saturnCentre;
+        int alpha = Math.round(Math.max(0, Math.min(1, fadeAlpha)) * 255);
+        Vec3d[] corners = {c.subtract(r).subtract(u), c.add(r).subtract(u), c.add(r).add(u), c.subtract(r).add(u)};
+        float[][] uv = {{0, 1}, {1, 1}, {1, 0}, {0, 0}};
+        for (int i = 0; i < 4; i++) {
+            sky.vertex(entry, (float) corners[i].x, (float) corners[i].y, (float) corners[i].z).color(255, 255, 255, alpha).texture(uv[i][0], uv[i][1])
+                .overlay(net.minecraft.client.render.OverlayTexture.DEFAULT_UV).light(0xF000F0).normal(entry, 0, 1, 0);
+        }
+        buffer = consumers.getBuffer(RenderLayers.eyes(GLOW));
+    }
+
+    private void saturnShape(java.util.function.DoubleUnaryOperator a, double R, int ringColor, int bandColor) {
+        double size = settings.number("sky.size") / 100.0, soft = settings.number("sky.softness") / 100.0;
+        Vec3d centre = sky(120, 30, R);
+        Vec3d dir = centre.subtract(eye).normalize();
+        Vec3d ru = dir.crossProduct(new Vec3d(0, 1, 0)).normalize(), rv = ru.crossProduct(dir).normalize();
+        double pr = 9 * size, tilt = Math.toRadians(-16), incline = 0.38; // leicht von oben gesehen
+        java.util.function.BiFunction<Double, Double, Vec3d> screen = (x, y) ->
+            centre.add(ru.multiply(x * Math.cos(tilt) - y * Math.sin(tilt))).add(rv.multiply(x * Math.sin(tilt) + y * Math.cos(tilt)));
+        orb(centre, pr * (2.2 + soft * 1.5), ringColor, (float) a.applyAsDouble(0.05 + 0.1 * soft));
+        Random seed = new Random(5);
+        int rings = 46;
+        double[] radius = new double[rings];
+        float[] light = new float[rings];
+        for (int i = 0; i < rings; i++) {
+            radius[i] = pr * (1.32 + 1.4 * i / (rings - 1.0) + seed.nextGaussian() * 0.006);
+            light[i] = (float) (0.2 + 0.8 * Math.pow(seed.nextDouble(), 0.6)) * (i >= 27 && i <= 29 ? 0.12f : 1f); // Lücke wie die Cassini-Teilung
+        }
+        for (int pass = 0; pass < 2; pass++) {
+            if (pass == 1) {
+                // dunkle Scheibe
+                for (int i = 0; i < 48; i++) {
+                    double t0 = Math.PI * 2 * i / 48, t1 = Math.PI * 2 * (i + 1) / 48;
+                    quad(centre, centre, screen.apply(Math.cos(t1) * pr, Math.sin(t1) * pr), screen.apply(Math.cos(t0) * pr, Math.sin(t0) * pr), 0x040405, 0.97f, 0.97f);
+                }
+                // Streifen: Breitenkreise der Kugel, nur die sichtbare Seite, unten heller
+                for (int k = 1; k < 26; k++) {
+                    double latitude = Math.toRadians(-80 + 160.0 * k / 26 + seed.nextGaussian() * 1.5);
+                    double rr = pr * Math.cos(latitude), y0 = pr * Math.sin(latitude);
+                    float bright = (float) ((0.3 + 0.7 * seed.nextDouble()) * (latitude < 0 ? 1 : 0.35));
+                    Vec3d previous = null;
+                    for (int i = 0; i <= 48; i++) {
+                        double t0 = Math.PI * i / 48; // vordere Hälfte
+                        double x = Math.cos(t0) * rr, z = Math.sin(t0) * rr;
+                        double y = y0 * Math.cos(incline) - z * Math.sin(incline);
+                        Vec3d point = screen.apply(x, y);
+                        if (previous != null) line(previous, point, 0.08 + 0.07 * seed.nextDouble(), bandColor, (float) a.applyAsDouble(bright));
+                        previous = point;
+                    }
+                }
+                // feine Lichtkante oben
+                Vec3d previous = null;
+                for (int i = 0; i <= 40; i++) {
+                    double t0 = Math.PI * (0.15 + 0.7 * i / 40);
+                    Vec3d point = screen.apply(Math.cos(t0) * pr * 0.995, Math.sin(t0) * pr * 0.995);
+                    if (previous != null) line(previous, point, 0.12, ringColor, (float) a.applyAsDouble(0.55 * Math.sin(Math.PI * i / 40)));
+                    previous = point;
+                }
+            }
+            // Ringe: hinten (pass 0) vor der Scheibe zeichnen, vorne (pass 1) danach
+            for (int r = 0; r < rings; r++) {
+                Vec3d previous = null;
+                for (int i = 0; i <= 60; i++) {
+                    double t0 = Math.PI * i / 60 + (pass == 0 ? Math.PI : 0);
+                    double x = Math.cos(t0) * radius[r], z = Math.sin(t0) * radius[r];
+                    double y = -z * Math.sin(incline);
+                    Vec3d point = screen.apply(x, y);
+                    // hintere Hälfte hinter der Kugel weglassen: Shaderpacks zeichnen die dunkle Scheibe oft nicht deckend
+                    boolean hidden = pass == 0 && Math.hypot(x, y) < pr * 1.01;
+                    if (previous != null && !hidden) line(previous, point, 0.045 + 0.03 * (r % 3), ringColor, (float) a.applyAsDouble(light[r] * 0.8));
+                    previous = hidden ? null : point;
+                }
+            }
+        }
+    }
+
+    private static Vec3d ring(Vec3d centre, Vec3d ru, Vec3d rv, double radius, double angle, double tilt) {
+        // Ellipse in der Bildebene, leicht gekippt: wirkt wie ein schräg gesehener Ring
+        double x = Math.cos(angle) * radius, y = Math.sin(angle) * radius * 0.28;
+        double rx = x * Math.cos(tilt) - y * Math.sin(tilt), ry = x * Math.sin(tilt) + y * Math.cos(tilt);
+        return centre.add(ru.multiply(rx)).add(rv.multiply(ry));
+    }
+
+    /* ---------- Jahreszeiten ---------- */
+
+    private void seasonTick(MinecraftClient client, long now) {
+        flakes.removeIf(flake -> now - flake.born > flake.life || flake.at.squaredDistanceTo(client.player.getEntityPos()) > 30 * 30);
+        if (!settings.enabled("seasons")) {
+            flakes.clear();
+            return;
+        }
+        String season = settings.get("seasons.season");
+        int kind = switch (season) {
+            case "spring" -> 1;
+            case "summer" -> 2;
+            case "autumn" -> 3;
+            default -> 0;
+        };
+        int wanted = Math.round(settings.number("seasons." + season + "particles") * 2.6f);
+        for (int i = 0; i < 6 && flakes.size() < wanted; i++) {
+            Vec3d base = client.player.getEntityPos();
+            if (kind == 2) { // Pollen schweben langsam nach oben
+                Vec3d at = base.add((random.nextDouble() - 0.5) * 30, random.nextDouble() * 6 - 1, (random.nextDouble() - 0.5) * 30);
+                flakes.add(new Flake(at, new Vec3d(random.nextGaussian() * 0.05, 0.08 + random.nextDouble() * 0.08, random.nextGaussian() * 0.05), now, 7000 + random.nextInt(5000), 2, random.nextDouble() * 6));
+            } else {
+                double fall = kind == 0 ? 0.9 : kind == 1 ? 0.55 : 0.75;
+                Vec3d at = base.add((random.nextDouble() - 0.5) * 32, 6 + random.nextDouble() * 9, (random.nextDouble() - 0.5) * 32);
+                flakes.add(new Flake(at, new Vec3d(0.25 + random.nextGaussian() * 0.12, -fall * (0.8 + random.nextDouble() * 0.4), random.nextGaussian() * 0.12), now, 14000, kind, random.nextDouble() * 6));
+            }
+        }
+    }
+
+    private void flakes(long now) {
+        String season = settings.get("seasons.season");
+        int tint = settings.color("seasons." + season + "tint");
+        for (Flake flake : flakes) {
+            double age = (now - flake.born) / 1000.0;
+            float fade = (float) Math.min(1, Math.min(age * 1.5, (flake.life / 1000.0 - age) * 0.8));
+            Vec3d p = flake.at.add(flake.velocity.multiply(age)).add(Math.sin(age * 1.4 + flake.spin) * 0.35, 0, Math.cos(age * 1.1 + flake.spin) * 0.35);
+            Vec3d toward = p.subtract(eye);
+            if (toward.dotProduct(forward) < -1 || toward.lengthSquared() > 34 * 34) continue;
+            switch (flake.kind) {
+                case 0 -> { // Schnee: weiche Flocke mit hellem Kern
+                    orb(p, 0.11, 0xFFFFFF, 0.55f * fade);
+                    star(p, 0.035, 0xFFFFFF, 0.95f * fade);
+                }
+                case 2 -> { // Pollen / Sonnenstaub
+                    orb(p, 0.09, Ui.mix(tint, 0xFFFFFF, 0.3f), 0.35f * fade);
+                    star(p, 0.02, 0xFFFFFF, 0.8f * fade);
+                }
+                default -> { // Blüte oder Blatt: drehendes, flaches Blättchen
+                    double turn = age * (flake.kind == 3 ? 2.2 : 3.0) + flake.spin;
+                    Vec3d x = new Vec3d(Math.cos(turn), Math.sin(turn * 0.7) * 0.6, Math.sin(turn)).normalize().multiply(flake.kind == 3 ? 0.22 : 0.14);
+                    Vec3d z = new Vec3d(-Math.sin(turn), Math.cos(turn * 0.5) * 0.5, Math.cos(turn)).normalize().multiply(flake.kind == 3 ? 0.12 : 0.1);
+                    int color = flake.kind == 1 ? Ui.mix(0xFFB8D8, 0xFFFFFF, (float) ((flake.spin % 1))) : new int[] {0xFF8A2A, 0xD9481C, 0xFFB23F, 0x9A5A1E}[(int) (flake.spin * 10) % 4];
+                    quad(p.add(x), p.add(z), p.subtract(x), p.subtract(z), color, 0.75f * fade, 0.75f * fade);
+                }
+            }
+        }
+    }
+
+    /* ---------- Flugbahn-Vorschau ---------- */
+
+    private record Throw(double speed, double gravity, double drag, float pitchOffset) {}
+
+    /** Was gerade geworfen oder geschossen würde; null = nichts */
+    private Throw throwOf(MinecraftClient client) {
+        var player = client.player;
+        for (var hand : net.minecraft.util.Hand.values()) {
+            var stack = player.getStackInHand(hand);
+            var item = stack.getItem();
+            boolean using = player.isUsingItem() && player.getActiveHand() == hand;
+            if (item instanceof net.minecraft.item.BowItem) {
+                if (!using) continue;
+                float pull = net.minecraft.item.BowItem.getPullProgress(player.getItemUseTime());
+                if (pull >= 0.1f) return new Throw(pull * 3.0, 0.05, 0.99, 0);
+            } else if (item instanceof net.minecraft.item.CrossbowItem) {
+                if (net.minecraft.item.CrossbowItem.isCharged(stack)) return new Throw(3.15, 0.05, 0.99, 0);
+            } else if (item instanceof net.minecraft.item.TridentItem) {
+                if (using && player.getItemUseTime() >= 10) return new Throw(2.5, 0.05, 0.99, 0);
+            } else if (item == net.minecraft.item.Items.ENDER_PEARL || item == net.minecraft.item.Items.SNOWBALL || item == net.minecraft.item.Items.EGG
+                || item == net.minecraft.item.Items.BLUE_EGG || item == net.minecraft.item.Items.BROWN_EGG) {
+                return new Throw(1.5, 0.03, 0.99, 0);
+            } else if (item == net.minecraft.item.Items.SPLASH_POTION || item == net.minecraft.item.Items.LINGERING_POTION) {
+                return new Throw(0.5, 0.05, 0.99, -20);
+            } else if (item == net.minecraft.item.Items.EXPERIENCE_BOTTLE) {
+                return new Throw(0.7, 0.07, 0.99, -20);
+            }
+        }
+        return null;
+    }
+
+    /** Bahn wie im Spiel Schritt für Schritt (Tempo, Luftwiderstand, Schwerkraft); endet an Block oder Wesen */
+    private void trajectory(MinecraftClient client, float tickDelta) {
+        if (client.options.hudHidden) return;
+        Throw shot = throwOf(client);
+        if (shot == null) return;
+        var player = client.player;
+        String key = client.world.getTime() + ":" + Math.round(player.getYaw(tickDelta) * 4) + ":" + Math.round(player.getPitch(tickDelta) * 4) + ":" + shot;
+        if (!key.equals(pathKey)) {
+            pathKey = key;
+            simulate(client, shot, tickDelta);
+        }
+        if (pathLanded != null && pathPoints.size() > 1) {
+            Visuals.trajectoryDistance = player.getEntityPos().distanceTo(pathPoints.get(pathPoints.size() - 1));
+            Visuals.trajectorySeconds = (pathPoints.size() - 1) / 20.0;
+        }
+        drawPath();
+    }
+
+    private String pathKey;
+    private List<Vec3d> pathPoints = List.of();
+    private net.minecraft.util.hit.HitResult pathLanded;
+
+    private void simulate(MinecraftClient client, Throw shot, float tickDelta) {
+        var player = client.player;
+        double yaw = Math.toRadians(player.getYaw(tickDelta)), pitch = Math.toRadians(player.getPitch(tickDelta) + shot.pitchOffset);
+        Vec3d velocity = new Vec3d(-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiply(shot.speed);
+        Vec3d own = player.getVelocity();
+        velocity = velocity.add(own.x, player.isOnGround() ? 0 : own.y, own.z);
+        Vec3d position = player.getLerpedPos(tickDelta).add(0, player.getStandingEyeHeight() - 0.1, 0);
+        List<Vec3d> points = new ArrayList<>();
+        points.add(position);
+        net.minecraft.util.hit.HitResult landed = null;
+        for (int tick = 0; tick < 200 && landed == null; tick++) {
+            Vec3d next = position.add(velocity);
+            var block = client.world.raycast(new net.minecraft.world.RaycastContext(position, next, net.minecraft.world.RaycastContext.ShapeType.COLLIDER,
+                net.minecraft.world.RaycastContext.FluidHandling.NONE, player));
+            if (block.getType() != HitResult.Type.MISS) {
+                next = block.getPos();
+                landed = block;
+            }
+            Box sweep = new Box(position, next).expand(0.3);
+            for (Entity other : client.world.getOtherEntities(player, sweep, e -> e.isAlive() && e.canHit() && !e.isSpectator())) {
+                var crossing = other.getBoundingBox().expand(0.3).raycast(position, next);
+                if (crossing.isPresent()) {
+                    next = crossing.get();
+                    landed = new net.minecraft.util.hit.EntityHitResult(other, next);
+                    break;
+                }
+            }
+            points.add(next);
+            position = next;
+            velocity = velocity.multiply(shot.drag).add(0, -shot.gravity, 0);
+            if (position.y < client.world.getBottomY() - 8) break;
+        }
+        pathPoints = points;
+        pathLanded = landed;
+    }
+
+    private void drawPath() {
+        List<Vec3d> points = pathPoints;
+        var landed = pathLanded;
+        if (points.size() < 2) return;
+        int first = settings.color("trajectories.color"), last = settings.color("trajectories.color2");
+        // Linie: ab etwa 1,2 Blöcken vor dem Auge, damit nichts direkt vor der Kamera liegt
+        double travelled = 0;
+        for (int i = 1; i < points.size(); i++) {
+            Vec3d a = points.get(i - 1), b = points.get(i);
+            travelled += a.distanceTo(b);
+            if (travelled < 2.5) continue;
+            float k = i / (float) points.size();
+            int tone = Ui.mix(first, last, k);
+            // nah an der Kamera dünner, sonst wirkt die Linie wie ein breiter Lichtkegel
+            double near = Math.min(1, a.distanceTo(eye) / 8);
+            float appear = (float) Math.min(1, (travelled - 2.5) / 2);
+            line(a, b, 0.08 * near + 0.01, tone, 0.2f * appear);
+            line(a, b, 0.022 * near + 0.006, Ui.mix(tone, 0xFFFFFF, 0.4f), 0.9f * appear);
+        }
+        if (landed == null || !settings.on("trajectories.marker")) return;
+        Vec3d end = points.get(points.size() - 1);
+        Vec3d normal = landed instanceof net.minecraft.util.hit.BlockHitResult blockHit
+            ? Vec3d.of(blockHit.getSide().getVector()) : eye.subtract(end).normalize();
+        Vec3d u = normal.crossProduct(Math.abs(normal.y) > 0.9 ? new Vec3d(1, 0, 0) : new Vec3d(0, 1, 0)).normalize(), v = normal.crossProduct(u).normalize();
+        Vec3d centre = end.add(normal.multiply(0.02));
+        double pulse = 0.35 + 0.05 * Math.sin(System.currentTimeMillis() / 180.0);
+        for (int i = 0; i < 40; i++) {
+            double a = Math.PI * 2 * i / 40, b = Math.PI * 2 * (i + 1) / 40;
+            line(centre.add(u.multiply(Math.cos(a) * pulse)).add(v.multiply(Math.sin(a) * pulse)),
+                centre.add(u.multiply(Math.cos(b) * pulse)).add(v.multiply(Math.sin(b) * pulse)), 0.035, last, 0.95f);
+        }
+        orb(centre, 0.45, last, 0.35f);
+        orb(centre, 0.1, 0xFFFFFF, 0.95f);
+        if (landed instanceof net.minecraft.util.hit.EntityHitResult entityHit) {
+            Box box = entityHit.getEntity().getBoundingBox().expand(0.05);
+            Vec3d[] c = new Vec3d[8];
+            for (int i = 0; i < 8; i++) c[i] = new Vec3d((i & 1) == 0 ? box.minX : box.maxX, (i & 2) == 0 ? box.minY : box.maxY, (i & 4) == 0 ? box.minZ : box.maxZ);
+            for (int i = 0; i < 8; i++) for (int bit : new int[] {1, 2, 4}) if ((i & bit) == 0) line(c[i], c[i | bit], 0.025, last, 0.8f);
+        }
+    }
+
+    /* ---------- Kristall-Aura (End-Kristalle) ---------- */
+
+    private void crystals(MinecraftClient client, float tickDelta, long now) {
+        String style = settings.get("crystalaura.style");
+        int first = settings.color("crystalaura.color"), second = settings.color("crystalaura.color2");
+        double size = settings.number("crystalaura.size") / 100.0, time = (now % 1_000_000L) / 1000.0;
+        int shown = 0;
+        for (Entity entity : near) {
+            if (!(entity instanceof net.minecraft.entity.decoration.EndCrystalEntity crystal) || crystal.isRemoved() || crystal.squaredDistanceTo(client.player) > 48 * 48) continue;
+            if (++shown > 24) break; // Grenze für viele Kristalle auf einmal
+            double phase = time + crystal.getId() * 0.37;
+            Vec3d centre = crystal.getLerpedPos(tickDelta).add(0, 1.2 + Math.sin(phase * 2.2) * 0.12, 0);
+            if (!bloomByShader) crystalBloom(crystal.getLerpedPos(tickDelta), centre, phase, size, first, second);
+            switch (style) {
+                case "prism" -> { // gläsernes Prisma, das sich dreht, mit leuchtendem Kern
+                    glassCube(centre, 0.55 * size, phase * 0.8, 0.6 + Math.sin(phase) * 0.2, first, 1f);
+                    glassCube(centre, 0.32 * size, -phase * 1.3, 0.3, second, 0.8f);
+                    orb(centre, 0.7 * size, first, 0.35f);
+                    orb(centre, 0.2 * size, 0xFFFFFF, 0.9f);
+                }
+                case "pulse" -> { // Lichtringe, die vom Boden nach außen laufen
+                    Vec3d ground = crystal.getLerpedPos(tickDelta).add(0, 0.03, 0);
+                    for (int k = 0; k < 3; k++) {
+                        double p = (phase * 0.8 + k / 3.0) % 1.0, r = (0.4 + p * 2.2) * size;
+                        for (int i = 0; i < 40; i++) {
+                            double a = Math.PI * 2 * i / 40, b = Math.PI * 2 * (i + 1) / 40;
+                            line(ground.add(Math.cos(a) * r, 0, Math.sin(a) * r), ground.add(Math.cos(b) * r, 0, Math.sin(b) * r), 0.06 * size, Ui.mix(first, second, (float) p), (float) (1 - p) * 0.9f);
+                        }
+                    }
+                    orb(centre, 0.9 * size, first, 0.3f);
+                    orb(centre, 0.25 * size, 0xFFFFFF, 0.9f);
+                }
+                default -> { // halo: zwei gekippte Lichtringe, Lichtsäule, Funken
+                    for (int ring = 0; ring < 2; ring++) {
+                        double tilt = ring == 0 ? 0.5 : -0.9, turn = phase * (ring == 0 ? 1.1 : -0.8);
+                        Vec3d previous = null;
+                        for (int i = 0; i <= 48; i++) {
+                            double a = Math.PI * 2 * i / 48;
+                            Vec3d point = centre.add(new Vec3d(Math.cos(a) * 0.85 * size, 0, Math.sin(a) * 0.85 * size).rotateX((float) tilt).rotateY((float) turn));
+                            if (previous != null) line(previous, point, 0.05 * size, ring == 0 ? first : second, 0.85f);
+                            previous = point;
+                        }
+                    }
+                    Vec3d top = centre.add(0, 3.5 * size, 0), bottom = crystal.getLerpedPos(tickDelta);
+                    line(bottom, centre, 0.22 * size, first, 0.25f);
+                    line(centre, top, 0.22 * size, first, 0.12f);
+                    for (int s = 0; s < 6; s++) {
+                        double a = phase * 1.7 + s * Math.PI / 3, r = 1.1 * size;
+                        orb(centre.add(Math.cos(a) * r, Math.sin(phase * 3 + s) * 0.4, Math.sin(a) * r), 0.07 * size, second, 0.9f);
+                    }
+                    orb(centre, 1.0 * size, first, 0.28f);
+                    orb(centre, 0.25 * size, 0xFFFFFF, 0.9f);
+                }
+            }
+        }
+    }
+
+    /**
+     * Ohne Shaderpack fehlt das Leuchten (Bloom), das Complementary dem Kristall gibt: weiche Lichthöfe in drei Größen,
+     * langsam drehende Lichtstrahlen und ein Lichtfleck auf dem Block darunter.
+     */
+    private void crystalBloom(Vec3d base, Vec3d centre, double phase, double size, int first, int second) {
+        float breathe = (float) (0.85 + 0.15 * Math.sin(phase * 2.6));
+        int warm = Ui.mix(first, 0xFFFFFF, 0.35f);
+        orb(centre, 2.8 * size, first, 0.15f * breathe);
+        orb(centre, 1.7 * size, first, 0.28f * breathe);
+        orb(centre, 0.95 * size, warm, 0.48f * breathe);
+        orb(centre, 0.45 * size, 0xFFFFFF, 0.55f * breathe);
+        for (int i = 0; i < 8; i++) { // Strahlen in der Bildebene, wie Licht durch Glas
+            double a = phase * 0.35 + i * Math.PI / 4, len = (1.4 + 0.5 * Math.sin(phase * 1.3 + i * 2.1)) * size;
+            Vec3d dir = right.multiply(Math.cos(a)).add(up.multiply(Math.sin(a)));
+            line(centre.add(dir.multiply(0.25 * size)), centre.add(dir.multiply(len)), 0.09 * size, i % 2 == 0 ? first : second, 0.16f * breathe);
+        }
+        // Lichtfleck oben auf dem Block unter dem Kristall
+        double r = 1.3 * size, y = base.y + 0.02; // Kristall steht auf der Blockoberseite
+        textured(new Vec3d(base.x - r, y, base.z - r), new Vec3d(base.x + r, y, base.z - r), new Vec3d(base.x + r, y, base.z + r), new Vec3d(base.x - r, y, base.z + r),
+            first, 0.45f * breathe, 0f, 0f, 0.5f, 1f);
+    }
+
+    private void crystal(Vec3d centre, Vec3d axis, double size, int color) {
+        Vec3d side = axis.crossProduct(new Vec3d(0, 1, 0));
+        if (side.lengthSquared() < 1e-6) side = new Vec3d(1, 0, 0);
+        side = side.normalize().multiply(size * 0.34);
+        Vec3d other = axis.crossProduct(side).normalize().multiply(size * 0.34);
+        Vec3d tip = centre.add(axis.multiply(size)), tail = centre.subtract(axis.multiply(size * 0.7));
+        Vec3d[] ring = {centre.add(side), centre.add(other), centre.subtract(side), centre.subtract(other)};
+        for (int i = 0; i < 4; i++) {
+            Vec3d a = ring[i], b = ring[(i + 1) % 4];
+            float shade = 0.5f + 0.12f * i;
+            quad(tip, tip, a, b, color, shade, shade * 0.75f);
+            quad(tail, tail, b, a, color, shade * 0.7f, shade * 0.6f);
+        }
+    }
+
+    private void jumpRings(long now) {
+        int color = settings.color("jump.color"), color2 = settings.color("jump.color2");
+        double max = settings.number("jump.radius") / 10.0;
+        String style = settings.get("jump.style");
+        rings.removeIf(ring -> now - ring.born > 900);
+        for (Ring ring : rings) {
+            double phase = (now - ring.born) / 900.0;
+            double radius = max * (1 - Math.pow(1 - phase, 3));
+            float alpha = (float) (1 - phase);
+            Vec3d c = ring.centre.add(0, 0.03, 0);
+            int tone = Ui.mix(color, color2, (float) phase);
+            switch (style) {
+                case "star" -> { // fünfzackiger Stern am Boden, dreht sich beim Wachsen
+                    double turn = phase * 1.6;
+                    Vec3d[] points = new Vec3d[11];
+                    for (int i = 0; i <= 10; i++) {
+                        double a = turn + Math.PI * i / 5 - Math.PI / 2, r = (i % 2 == 0 ? 1 : 0.42) * radius;
+                        points[i] = c.add(Math.cos(a) * r, 0, Math.sin(a) * r);
+                    }
+                    for (int i = 0; i < 10; i++) {
+                        quad(c, c, points[i + 1], points[i], tone, 0.35f * alpha, 0.12f * alpha);
+                        line(points[i], points[i + 1], 0.05, Ui.mix(tone, 0xFFFFFF, 0.4f), alpha);
+                    }
+                }
+                case "cube" -> { // Glaswürfel springt aus dem Boden und kippt; darunter ein Quadrat
+                    double half = radius * 0.32, lift = Math.sin(phase * Math.PI) * 0.5;
+                    glassCube(c.add(0, half + lift, 0), half, phase * 2.4, phase * 1.2, tone, alpha);
+                    Vec3d[] sq = new Vec3d[5];
+                    for (int i = 0; i <= 4; i++) {
+                        double a = phase * 1.5 + Math.PI / 2 * i + Math.PI / 4;
+                        sq[i] = c.add(Math.cos(a) * radius, 0, Math.sin(a) * radius);
+                    }
+                    for (int i = 0; i < 4; i++) line(sq[i], sq[i + 1], 0.05, tone, alpha);
+                }
+                case "hexagon" -> { // zwei Sechsecke, gegeneinander gedreht
+                    for (int k = 0; k < 2; k++) {
+                        double r = radius * (k == 0 ? 1 : 0.7), turn = (k == 0 ? 1 : -1) * phase * 1.2;
+                        for (int i = 0; i < 6; i++) {
+                            double a = turn + Math.PI / 3 * i, b = turn + Math.PI / 3 * (i + 1);
+                            Vec3d p = c.add(Math.cos(a) * r, 0, Math.sin(a) * r), q = c.add(Math.cos(b) * r, 0, Math.sin(b) * r);
+                            if (k == 0) quad(c, c, q, p, tone, 0.2f * alpha, 0.05f * alpha);
+                            line(p, q, 0.05, k == 0 ? tone : color2, alpha);
+                        }
+                    }
+                }
+                case "ripples" -> { // drei Wellen nacheinander, wie ein Tropfen im Wasser
+                    for (int k = 0; k < 3; k++) {
+                        double p = Math.max(0, phase * 1.4 - k * 0.2);
+                        if (p <= 0 || p >= 1) continue;
+                        double r = max * (1 - Math.pow(1 - p, 2));
+                        for (int i = 0; i < 48; i++) {
+                            double a = Math.PI * 2 * i / 48, b = Math.PI * 2 * (i + 1) / 48;
+                            line(c.add(Math.cos(a) * r, 0, Math.sin(a) * r), c.add(Math.cos(b) * r, 0, Math.sin(b) * r), 0.04, Ui.mix(color, color2, k / 2f), (float) (1 - p));
+                        }
+                    }
+                }
+                case "wavy" -> { // Ring mit welligem Rand, der sich beim Wachsen dreht
+                    Vec3d previous = null;
+                    for (int i = 0; i <= 72; i++) {
+                        double t = Math.PI * 2 * i / 72, r = radius * (1 + 0.08 * Math.sin(t * 8 + phase * 12));
+                        Vec3d point = c.add(Math.cos(t) * r, 0, Math.sin(t) * r);
+                        if (previous != null) line(previous, point, 0.05, Ui.mix(color, color2, (float) (0.5 + 0.5 * Math.sin(t * 2))), alpha);
+                        previous = point;
+                    }
+                }
+                case "fountain" -> { // Funken springen im Bogen nach außen und fallen zurück
+                    for (int i = 0; i < 16; i++) {
+                        double t = Math.PI * 2 * i / 16 + 0.3, d = radius * phase, h = Math.sin(Math.PI * phase) * 0.8 * (0.6 + (i % 3) * 0.2);
+                        Vec3d point = c.add(Math.cos(t) * d, h, Math.sin(t) * d);
+                        line(point, point.add(Math.cos(t) * 0.12, -0.08, Math.sin(t) * 0.12), 0.035, i % 2 == 0 ? color : color2, alpha);
+                        orb(point, 0.07, 0xFFFFFF, alpha);
+                    }
+                    orb(c, radius * 0.4, tone, 0.25f * alpha);
+                }
+                case "flower" -> { // acht Blütenblätter öffnen sich und drehen sich
+                    for (int k = 0; k < 8; k++) {
+                        double t = Math.PI * 2 * k / 8 + phase * 1.2;
+                        Vec3d tip = c.add(Math.cos(t) * radius, 0, Math.sin(t) * radius);
+                        Vec3d side = new Vec3d(-Math.sin(t), 0, Math.cos(t)).multiply(radius * 0.22);
+                        Vec3d mid = c.add(Math.cos(t) * radius * 0.5, 0, Math.sin(t) * radius * 0.5);
+                        quad(c, mid.add(side), tip, mid.subtract(side), k % 2 == 0 ? color : color2, 0.3f * alpha, 0.3f * alpha);
+                        line(mid.add(side), tip, 0.03, Ui.mix(tone, 0xFFFFFF, 0.4f), alpha);
+                        line(mid.subtract(side), tip, 0.03, Ui.mix(tone, 0xFFFFFF, 0.4f), alpha);
+                    }
+                }
+                case "grid" -> { // quadratisches Raster, das vom Fuß aus aufleuchtet und verblasst
+                    int n = 4;
+                    double cell = radius * 2 / n;
+                    for (int k = 0; k <= n; k++) {
+                        double o = -radius + k * cell;
+                        float edge = alpha * (float) (1 - Math.abs(o) / (radius * 1.2));
+                        line(c.add(o, 0, -radius), c.add(o, 0, radius), 0.035, tone, edge);
+                        line(c.add(-radius, 0, o), c.add(radius, 0, o), 0.035, tone, edge);
+                    }
+                    orb(c, radius * 0.5, color, 0.2f * alpha);
+                }
+                case "burst" -> { // Lichtstrahlen fliegen am Boden nach außen, mit Funken
+                    for (int i = 0; i < 12; i++) {
+                        double a = Math.PI * 2 * i / 12 + 0.2;
+                        Vec3d dir = new Vec3d(Math.cos(a), 0, Math.sin(a));
+                        Vec3d from = c.add(dir.multiply(radius * 0.45)), to = c.add(dir.multiply(radius));
+                        line(from, to, 0.05, i % 2 == 0 ? color : color2, alpha);
+                        orb(to, 0.09, 0xFFFFFF, alpha);
+                    }
+                    orb(c, radius * 0.35, tone, 0.3f * alpha);
+                }
+                default -> { // Ring
+                    for (int i = 0; i < 56; i++) {
+                        double a = Math.PI * 2 * i / 56, b = Math.PI * 2 * (i + 1) / 56;
+                        Vec3d p = c.add(Math.cos(a) * radius, 0, Math.sin(a) * radius), q = c.add(Math.cos(b) * radius, 0, Math.sin(b) * radius);
+                        Vec3d pi = c.add(Math.cos(a) * radius * 0.68, 0, Math.sin(a) * radius * 0.68), qi = c.add(Math.cos(b) * radius * 0.68, 0, Math.sin(b) * radius * 0.68);
+                        quad(p, q, qi, pi, tone, alpha * 0.85f, 0);
+                    }
+                }
+            }
+        }
+    }
+
+    /* ---------- Breadcrumbs und Hitboxen ---------- */
+
+    /** Dauerhafte Linie des eigenen Weges; ältere Teile werden blasser */
+    private void breadcrumbs() {
+        int color = settings.color("breadcrumbs.color");
+        long now = System.currentTimeMillis(), life = Math.max(1, Math.round(settings.number("breadcrumbs.lifetime") * 1000));
+        for (int i = 1; i < crumbs.size(); i++) {
+            Vec3d a = crumbs.get(i - 1), b = crumbs.get(i);
+            if (a.squaredDistanceTo(b) > 16 || b.squaredDistanceTo(eye) > 96 * 96) continue; // Teleport oder weit weg
+            // verblasst langsam mit dem Alter, im letzten Drittel bis ganz unsichtbar
+            float age = Math.min(1, (now - crumbTimes.get(i)) / (float) life);
+            float fade = age < 0.66f ? 1 : (1 - age) / 0.34f;
+            line(a, b, 0.05, color, (0.25f + 0.65f * (1 - age)) * fade);
+        }
+    }
+
+    /** Hitboxen (F3 + B) im eigenen Stil: Kasten, Augenhöhe, Blickrichtung */
+    private void hitboxes(MinecraftClient client, float tickDelta) {
+        int color = settings.color("hitboxes.color");
+        for (Entity entity : near) {
+            if (entity.isRemoved() || entity == client.player && client.options.getPerspective().isFirstPerson() || entity.squaredDistanceTo(client.player) > 48 * 48) continue;
+            Vec3d at = entity.getLerpedPos(tickDelta);
+            Box box = entity.getBoundingBox().offset(at.subtract(entity.getEntityPos()));
+            Vec3d[] c = new Vec3d[8];
+            for (int i = 0; i < 8; i++) c[i] = new Vec3d((i & 1) == 0 ? box.minX : box.maxX, (i & 2) == 0 ? box.minY : box.maxY, (i & 4) == 0 ? box.minZ : box.maxZ);
+            for (int i = 0; i < 8; i++) for (int bit : new int[] {1, 2, 4}) if ((i & bit) == 0) line(c[i], c[i | bit], 0.02, color, 0.9f);
+            if (!settings.on("hitboxes.eyes") || !(entity instanceof LivingEntity)) continue;
+            double eyeY = at.y + entity.getStandingEyeHeight();
+            Vec3d[] e = {new Vec3d(box.minX, eyeY, box.minZ), new Vec3d(box.maxX, eyeY, box.minZ), new Vec3d(box.maxX, eyeY, box.maxZ), new Vec3d(box.minX, eyeY, box.maxZ)};
+            for (int i = 0; i < 4; i++) line(e[i], e[(i + 1) % 4], 0.015, 0xFF4D5E, 0.9f);
+            Vec3d look = entity.getRotationVec(tickDelta);
+            Vec3d from = new Vec3d(at.x, eyeY, at.z);
+            line(from, from.add(look.multiply(2)), 0.02, 0x4FA3FF, 0.9f);
+        }
+    }
+
+    /* ---------- Lebensbalken ---------- */
+
+    /** Kompakter Balken über dem Kopf: Ziel oder alle Spieler in der Nähe; Tiefentest wie die Welt, also nie durch Wände */
+    private void healthBars(MinecraftClient client, float tickDelta) {
+        int color = settings.color("healthbar.color");
+        if (settings.get("healthbar.show").equals("players")) {
+            for (Entity entity : near) {
+                if (entity instanceof net.minecraft.entity.player.PlayerEntity player && player != client.player && !player.isInvisible()
+                    && player.squaredDistanceTo(client.player) < 32 * 32) healthBar(player, tickDelta, color);
+            }
+        } else {
+            LivingEntity target = Stats.target();
+            if (target != null && target != client.player && !target.isInvisible()) healthBar(target, tickDelta, color);
+        }
+    }
+
+    private void healthBar(LivingEntity entity, float tickDelta, int color) {
+        Vec3d top = entity.getLerpedPos(tickDelta).add(0, entity.getHeight() + 0.28, 0);
+        double width = 0.8;
+        float share = Math.max(0, Math.min(1, entity.getHealth() / Math.max(1, entity.getMaxHealth())));
+        float extra = Math.min(1, entity.getAbsorptionAmount() / Math.max(1, entity.getMaxHealth()));
+        Vec3d left = top.subtract(right.multiply(width / 2)), end = left.add(right.multiply(width));
+        line(left, end, 0.09, 0x101014, 0.75f);
+        line(left, left.add(right.multiply(width * share)), 0.06, color, 1f);
+        if (extra > 0) line(left, left.add(right.multiply(width * extra)), 0.03, 0xFFD23F, 1f);
+        orb(left.add(right.multiply(width * share)), 0.08, Ui.mix(color, 0xFFFFFF, 0.5f), 0.8f);
+    }
+
+    /* ---------- Block abbauen / setzen ---------- */
+
+    private record Burst(BlockPos pos, long born, boolean broken) {}
+    private final List<Burst> bursts = new ArrayList<>();
+
+    void blockBurst(BlockPos pos, boolean broken) {
+        bursts.add(new Burst(pos, System.currentTimeMillis(), broken));
+        if (bursts.size() > 24) bursts.remove(0);
+    }
+
+    /** Abbauen: Kanten weiten sich und verblassen, Funken fliegen heraus; Setzen: Kanten ziehen sich auf den Block zusammen */
+    private void blockBursts(long now) {
+        int color = settings.color("blockfx.color");
+        bursts.removeIf(b -> now - b.born > 450);
+        for (Burst burst : bursts) {
+            double p = (now - burst.born) / 450.0;
+            float fade = (float) (1 - p);
+            Vec3d centre = Vec3d.ofCenter(burst.pos);
+            double half = burst.broken ? 0.5 + p * 0.25 : 0.5 + (1 - p) * 0.18;
+            Vec3d[] c = new Vec3d[8];
+            for (int i = 0; i < 8; i++) c[i] = centre.add((i & 1) == 0 ? -half : half, (i & 2) == 0 ? -half : half, (i & 4) == 0 ? -half : half);
+            for (int i = 0; i < 8; i++) for (int bit : new int[] {1, 2, 4}) if ((i & bit) == 0) line(c[i], c[i | bit], 0.025, color, 0.9f * fade);
+            if (!burst.broken) {
+                orb(centre, 0.9, color, 0.18f * fade);
+                continue;
+            }
+            Random rnd = new Random(burst.pos.asLong());
+            for (int i = 0; i < 10; i++) {
+                Vec3d dir = new Vec3d(rnd.nextGaussian(), Math.abs(rnd.nextGaussian()) + 0.4, rnd.nextGaussian()).normalize();
+                Vec3d at = centre.add(dir.multiply(0.3 + p * 1.1)).add(0, -p * p * 0.8, 0);
+                line(at, at.subtract(dir.multiply(0.12)), 0.03, Ui.mix(color, 0xFFFFFF, 0.4f), fade);
+            }
+            orb(centre, 0.7 * (1 - p * 0.5), color, 0.25f * fade);
+        }
+    }
+
+    /* ---------- Eigene Enderperlen im Flug: Landepunkt und Countdown ---------- */
+
+    private record Pearl(Entity entity, Vec3d landing, int ticks) {}
+    private final List<Pearl> pearls = new ArrayList<>();
+
+    /** Pro Tick: eigene Perlen (nur die vom Spieler geworfenen) mit derselben Physik weiterrechnen wie das Spiel */
+    private void trackPearls(MinecraftClient client) {
+        pearls.clear();
+        if (!settings.enabled("trajectories") || !settings.on("trajectories.info")) return;
+        for (Entity entity : near) {
+            if (!(entity instanceof net.minecraft.entity.projectile.thrown.EnderPearlEntity pearl) || pearl.getOwner() != client.player) continue;
+            Vec3d position = pearl.getEntityPos(), velocity = pearl.getVelocity();
+            int ticks = 0;
+            Vec3d landing = null;
+            while (ticks < 200 && landing == null) {
+                Vec3d next = position.add(velocity);
+                var hit = client.world.raycast(new net.minecraft.world.RaycastContext(position, next, net.minecraft.world.RaycastContext.ShapeType.COLLIDER,
+                    net.minecraft.world.RaycastContext.FluidHandling.NONE, pearl));
+                if (hit.getType() != HitResult.Type.MISS) landing = hit.getPos();
+                position = next;
+                velocity = velocity.multiply(0.99).add(0, -0.03, 0);
+                ticks++;
+            }
+            if (landing != null) pearls.add(new Pearl(pearl, landing, ticks));
+        }
+    }
+
+    private void pearls(MinecraftClient client, float tickDelta) {
+        int color = settings.color("trajectories.color2");
+        for (Pearl pearl : pearls) {
+            if (pearl.entity.isRemoved()) continue;
+            double seconds = Math.max(0, (pearl.ticks - tickDelta) / 20.0);
+            String text = String.format(java.util.Locale.ROOT, "%.1f", seconds);
+            Vec3d at = pearl.entity.getLerpedPos(tickDelta).add(0, 0.45, 0);
+            double size = 0.12, total = 0;
+            for (char ch : text.toCharArray()) total += ch == '.' ? 0.35 : 1.25;
+            double cursor = -total * size / 2;
+            for (char ch : text.toCharArray()) {
+                if (ch == '.') {
+                    orb(at.add(right.multiply(cursor + size * 0.15)), size * 0.12, 0xFFFFFF, 1f);
+                    cursor += 0.35 * size;
+                    continue;
+                }
+                digit(at.add(right.multiply(cursor)), DIGITS[ch - '0'], size, color, 1f);
+                cursor += 1.25 * size;
+            }
+            // Landepunkt: pulsierender Ring
+            double r = 0.35 + 0.05 * Math.sin(System.currentTimeMillis() / 150.0);
+            Vec3d ground = pearl.landing.add(0, 0.03, 0);
+            for (int i = 0; i < 32; i++) {
+                double a = Math.PI * 2 * i / 32, b = Math.PI * 2 * (i + 1) / 32;
+                line(ground.add(Math.cos(a) * r, 0, Math.sin(a) * r), ground.add(Math.cos(b) * r, 0, Math.sin(b) * r), 0.035, color, 0.95f);
+            }
+            orb(ground, 0.4, color, 0.3f);
+        }
+    }
+
+    /* ---------- Krit ---------- */
+
+    private static final long CRIT_LIFE = 700;
+
+    /** Zeichen in der Ebene zur Kamera, mitten in der Hitbox, leicht nach vorn, damit es nicht im Körper steckt */
+    private void crits(long now, float tickDelta) {
+        crits.removeIf(c -> now - c.born > CRIT_LIFE);
+        String style = settings.get("critfx.style");
+        int color = settings.color("critfx.color"), color2 = settings.color("critfx.color2");
+        double size = settings.number("critfx.size") / 100.0;
+        for (Crit crit : crits) {
+            Entity entity = crit.entity;
+            Vec3d centre = entity.isRemoved() ? crit.last : entity.getLerpedPos(tickDelta).add(0, entity.getHeight() / 2, 0);
+            Vec3d toEye = eye.subtract(centre);
+            if (toEye.lengthSquared() < 1e-4) continue;
+            centre = centre.add(toEye.normalize().multiply(entity.getWidth() * 0.6));
+            double p = (now - crit.born) / (double) CRIT_LIFE;
+            float fade = (float) (p < 0.6 ? 1 : (1 - p) / 0.4);
+            double scale = size * Math.max(0.5, Math.min(1.4, entity.getHeight() / 1.8));
+            // leicht gedreht um die Blickachse, jeder Krit etwas anders
+            double turn = crit.tilt;
+            Vec3d ax = right.multiply(Math.cos(turn)).add(up.multiply(Math.sin(turn))), ay = up.multiply(Math.cos(turn)).subtract(right.multiply(Math.sin(turn)));
+            switch (style) {
+                case "claws" -> claws(centre, ax, ay, p, fade, scale, color, color2);
+                case "slash" -> slash(centre, ax, ay, p, fade, scale, color, color2);
+                case "burst" -> burst(centre, ax, ay, p, fade, scale, color, color2);
+                case "cross" -> critCross(centre, ax, ay, p, fade, scale, color, color2);
+                case "bolt" -> critBolt(centre, ax, ay, p, fade, scale, color, color2, crit.born);
+                case "shards" -> critShards(centre, ax, ay, p, fade, scale, color, color2, crit.born);
+                case "flare" -> critFlare(centre, ax, ay, p, fade, scale, color, color2);
+                case "spiral" -> critSpiral(centre, ax, ay, p, fade, scale, color, color2);
+                case "comic" -> critComic(centre, ax, ay, p, fade, scale, color, color2);
+                default -> critStar(centre, ax, ay, p, fade, scale, color, color2);
+            }
+        }
+    }
+
+    private static double easeOutBack(double x) {
+        double c = 1.70158;
+        return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2);
+    }
+
+    /** Fünfzackiger Stern springt auf, dreht sich und verglüht; kleine Funken fliegen davon */
+    private void critStar(Vec3d c, Vec3d ax, Vec3d ay, double p, float fade, double scale, int color, int color2) {
+        double r = 0.42 * scale * easeOutBack(Math.min(1, p * 3.2)) * (1 - 0.15 * p), spin = p * 1.4;
+        orb(c, r * 2.2, color, 0.35f * fade);
+        Vec3d[] rim = new Vec3d[11];
+        for (int i = 0; i <= 10; i++) {
+            double a = spin + Math.PI * i / 5 - Math.PI / 2, k = (i % 2 == 0 ? 1 : 0.44) * r;
+            rim[i] = c.add(ax.multiply(Math.cos(a) * k)).add(ay.multiply(-Math.sin(a) * k));
+        }
+        int core = Ui.mix(color, color2, 0.3f);
+        for (int i = 0; i < 10; i++) {
+            quad(c, c, rim[i + 1], rim[i], core, fade, 0.95f * fade);
+            line(rim[i], rim[i + 1], 0.018 * scale, color2, 0.9f * fade);
+        }
+        for (int i = 0; i < 6; i++) { // Funken nach außen
+            double a = i * Math.PI / 3 + 0.3, d = r * (1.1 + p * 1.6);
+            orb(c.add(ax.multiply(Math.cos(a) * d)).add(ay.multiply(Math.sin(a) * d)), 0.05 * scale * (1 - p), color2, fade);
+        }
+    }
+
+    /** Drei Krallen-Kratzer schräg über die Hitbox, nacheinander gezogen, spitz an beiden Enden */
+    private void claws(Vec3d c, Vec3d ax, Vec3d ay, double p, float fade, double scale, int color, int color2) {
+        double ms = p * CRIT_LIFE;
+        Vec3d dir = ax.multiply(-0.45).add(ay.multiply(-0.89)).normalize(); // von oben rechts nach unten links
+        Vec3d side = ax.multiply(0.89).add(ay.multiply(-0.45)).normalize();
+        double length = 0.95 * scale;
+        for (int k = 0; k < 3; k++) {
+            double grow = Math.min(1, Math.max(0, (ms - k * 45) / 110));
+            if (grow <= 0) continue;
+            double off = (k - 1) * 0.2 * scale, bend = (k - 1) * 0.04 * scale;
+            Vec3d start = c.add(side.multiply(off - bend)).subtract(dir.multiply(length / 2));
+            Vec3d lastLeft = null, lastRight = null, lastMid = null;
+            int parts = 10;
+            for (int i = 0; i <= parts; i++) {
+                double u = i / (double) parts * grow;
+                double width = Math.pow(Math.sin(Math.PI * u), 0.7) * 0.055 * scale * (k == 1 ? 1.15 : 1);
+                Vec3d at = start.add(dir.multiply(length * u)).add(side.multiply(Math.sin(Math.PI * u) * bend * 2));
+                Vec3d left = at.add(side.multiply(width)), rightEdge = at.subtract(side.multiply(width));
+                if (lastLeft != null) {
+                    line(lastMid, at, 0.1 * scale, color, 0.35f * fade); // Schein
+                    quad(lastLeft, left, rightEdge, lastRight, Ui.mix(color, 0xFFFFFF, 0.55f), fade, fade);
+                }
+                lastLeft = left;
+                lastRight = rightEdge;
+                lastMid = at;
+            }
+            orb(start.add(dir.multiply(length * grow)), 0.07 * scale, color2, fade * (float) (1 - grow * 0.6));
+        }
+    }
+
+    /** Ein sichelförmiger Schnitt, der durch die Hitbox fegt */
+    private void slash(Vec3d c, Vec3d ax, Vec3d ay, double p, float fade, double scale, int color, int color2) {
+        double sweep = Math.min(1, p * 4), r = 0.55 * scale;
+        Vec3d lastOut = null, lastIn = null;
+        int parts = 24;
+        for (int i = 0; i <= parts; i++) {
+            double u = i / (double) parts;
+            if (u > sweep) break;
+            double a = 2.4 - u * 2.6, thick = Math.sin(Math.PI * u) * 0.16 * scale;
+            Vec3d d = ax.multiply(Math.cos(a)).add(ay.multiply(Math.sin(a)));
+            Vec3d out = c.add(d.multiply(r)), in = c.add(d.multiply(r - thick));
+            if (lastOut != null) quad(lastOut, out, in, lastIn, Ui.mix(color, color2, (float) u), fade, 0.25f * fade);
+            lastOut = out;
+            lastIn = in;
+        }
+        orb(c, r * 1.4, color, 0.25f * fade);
+    }
+
+    /** Kreuz: zwei Lichtschnitte im X, die von der Mitte aus aufblitzen */
+    private void critCross(Vec3d c, Vec3d ax, Vec3d ay, double p, float fade, double scale, int color, int color2) {
+        double len = 0.6 * scale * Math.min(1, p * 5);
+        for (int k = 0; k < 2; k++) {
+            Vec3d d = (k == 0 ? ax.add(ay) : ax.subtract(ay)).normalize().multiply(len);
+            line(c.subtract(d), c.add(d), 0.16 * scale, color, 0.35f * fade);
+            line(c.subtract(d), c.add(d), 0.045 * scale, Ui.mix(color2, 0xFFFFFF, 0.5f), fade);
+        }
+        orb(c, 0.35 * scale, color, 0.5f * fade);
+    }
+
+    /** Blitz: gezackter Strahl quer durch die Hitbox mit hellem Kern */
+    private void critBolt(Vec3d c, Vec3d ax, Vec3d ay, double p, float fade, double scale, int color, int color2, long seed) {
+        Random rnd = new Random(seed);
+        Vec3d start = c.add(ax.multiply(-0.3 * scale)).add(ay.multiply(0.65 * scale)), previous = start;
+        float flash = (float) (p < 0.3 ? 1 : (1 - p) / 0.7);
+        for (int i = 1; i <= 7; i++) {
+            double u = i / 7.0;
+            Vec3d point = start.add(ax.multiply((0.6 * u + (rnd.nextDouble() - 0.5) * 0.3) * scale)).add(ay.multiply(-1.3 * u * scale));
+            line(previous, point, 0.14 * scale, color, 0.35f * flash);
+            line(previous, point, 0.04 * scale, Ui.mix(color2, 0xFFFFFF, 0.6f), flash);
+            previous = point;
+        }
+    }
+
+    /** Splitter: helle Dreiecke fliegen auseinander und drehen sich */
+    private void critShards(Vec3d c, Vec3d ax, Vec3d ay, double p, float fade, double scale, int color, int color2, long seed) {
+        Random rnd = new Random(seed);
+        for (int i = 0; i < 9; i++) {
+            double a = rnd.nextDouble() * Math.PI * 2, d = (0.15 + p * (0.6 + rnd.nextDouble() * 0.5)) * scale, spin = a + p * 6, s = 0.12 * scale * (1 - p * 0.5);
+            Vec3d at = c.add(ax.multiply(Math.cos(a) * d)).add(ay.multiply(Math.sin(a) * d));
+            Vec3d[] k = new Vec3d[3];
+            for (int j = 0; j < 3; j++) k[j] = at.add(ax.multiply(Math.cos(spin + j * 2.094) * s * (j == 0 ? 1.8 : 1))).add(ay.multiply(Math.sin(spin + j * 2.094) * s * (j == 0 ? 1.8 : 1)));
+            quad(k[0], k[1], k[2], k[2], i % 2 == 0 ? color : color2, 0.7f * fade, 0.4f * fade);
+        }
+    }
+
+    /** Lichtreflex: heller Kern, lange waagerechte Linse und Ringe wie bei einer Kamera */
+    private void critFlare(Vec3d c, Vec3d ax, Vec3d ay, double p, float fade, double scale, int color, int color2) {
+        double grow = Math.min(1, p * 4);
+        line(c.subtract(ax.multiply(1.1 * scale * grow)), c.add(ax.multiply(1.1 * scale * grow)), 0.06 * scale, Ui.mix(color2, 0xFFFFFF, 0.5f), fade);
+        line(c.subtract(ay.multiply(0.4 * scale * grow)), c.add(ay.multiply(0.4 * scale * grow)), 0.04 * scale, color2, 0.8f * fade);
+        orb(c, 0.7 * scale, color, 0.35f * fade);
+        orb(c, 0.22 * scale, 0xFFFFFF, fade);
+        for (int k = 1; k <= 3; k++) orb(c.add(ax.multiply(k * 0.35 * scale)).add(ay.multiply(-k * 0.12 * scale)), 0.08 * scale * k, color, 0.25f * fade);
+    }
+
+    /** Spirale: ein Lichtfaden dreht sich von außen nach innen und verglüht */
+    private void critSpiral(Vec3d c, Vec3d ax, Vec3d ay, double p, float fade, double scale, int color, int color2) {
+        Vec3d previous = null;
+        int parts = 40;
+        for (int i = 0; i <= parts; i++) {
+            double u = i / (double) parts;
+            if (u > Math.min(1, p * 3)) break;
+            double a = u * Math.PI * 4 + p * 3, r = (0.7 - 0.6 * u) * scale;
+            Vec3d point = c.add(ax.multiply(Math.cos(a) * r)).add(ay.multiply(Math.sin(a) * r));
+            if (previous != null) line(previous, point, 0.04 * scale, Ui.mix(color, color2, (float) u), fade);
+            previous = point;
+        }
+        orb(c, 0.25 * scale, 0xFFFFFF, 0.8f * fade);
+    }
+
+    /** Comic: gezackter Stern wie eine Sprechblase „POW“, springt auf und wackelt */
+    private void critComic(Vec3d c, Vec3d ax, Vec3d ay, double p, float fade, double scale, int color, int color2) {
+        double r = 0.5 * scale * easeOutBack(Math.min(1, p * 3.5)), wobble = Math.sin(p * 30) * 0.06 * (1 - p);
+        Vec3d[] rim = new Vec3d[17];
+        for (int i = 0; i <= 16; i++) {
+            double a = Math.PI * 2 * i / 16 + wobble, k = (i % 2 == 0 ? 1 : 0.62) * r;
+            rim[i] = c.add(ax.multiply(Math.cos(a) * k)).add(ay.multiply(Math.sin(a) * k));
+        }
+        for (int i = 0; i < 16; i++) {
+            quad(c, c, rim[i + 1], rim[i], color, fade, fade);
+            line(rim[i], rim[i + 1], 0.03 * scale, 0x111111, fade);
+        }
+        // innerer Stern in der zweiten Farbe
+        for (int i = 0; i < 16; i++) {
+            Vec3d a = c.add(rim[i].subtract(c).multiply(0.55)), b = c.add(rim[i + 1].subtract(c).multiply(0.55));
+            quad(c, c, b, a, color2, fade, fade);
+        }
+    }
+
+    /** Ring, der aufgeht, mit acht Strahlen und hellem Kern */
+    private void burst(Vec3d c, Vec3d ax, Vec3d ay, double p, float fade, double scale, int color, int color2) {
+        double r = 0.25 * scale + 0.5 * scale * (1 - Math.pow(1 - p, 3));
+        for (int i = 0; i < 32; i++) {
+            double a = Math.PI * 2 * i / 32, b = Math.PI * 2 * (i + 1) / 32;
+            line(c.add(ax.multiply(Math.cos(a) * r)).add(ay.multiply(Math.sin(a) * r)), c.add(ax.multiply(Math.cos(b) * r)).add(ay.multiply(Math.sin(b) * r)), 0.03 * scale, color, fade);
+        }
+        for (int i = 0; i < 8; i++) {
+            double a = Math.PI * 2 * i / 8 + 0.2;
+            Vec3d d = ax.multiply(Math.cos(a)).add(ay.multiply(Math.sin(a)));
+            line(c.add(d.multiply(r * 0.35)), c.add(d.multiply(r * 0.9)), 0.035 * scale, i % 2 == 0 ? color : color2, fade);
+        }
+        orb(c, 0.3 * scale * (1 - p * 0.5), color2, 0.8f * fade);
+    }
+
+    /* ---------- Aura (Cosmetic) ---------- */
+
+    /** Sterne oder Schnee um den eigenen Spieler, wie auf der Website (28 Punkte, Maße in Pixeln / 16) */
+    private void aura(MinecraftClient client, float tickDelta, long now) {
+        Vec3d feet = client.player.getLerpedPos(tickDelta);
+        boolean snow = settings.get("aura.style").equals("snow");
+        double t = (now % 1_000_000L) / 1000.0;
+        java.util.Random rnd = new java.util.Random(5);
+        for (int i = 0; i < 28; i++) {
+            double a = rnd.nextDouble() * Math.PI * 2 + t * 0.12, r = (10 + rnd.nextDouble() * 9) / 16, y = rnd.nextDouble() * 36, fall = 2 + rnd.nextDouble() * 3;
+            if (snow) {
+                double height = (36 - ((36 - y + t * fall) % 36)) / 16;
+                orb(feet.add(Math.sin(a) * r, height, Math.cos(a) * r), 0.045, 0xD8ECFF, 0.9f);
+            } else {
+                double size = Math.max(0, Math.sin(t * 1.6 + i)) * 0.12;
+                if (size < 0.01) continue;
+                int color = i % 2 == 1 ? 0xFFD140 : 0xFF80CC;
+                Vec3d at = feet.add(Math.sin(a) * r, y / 16, Math.cos(a) * r);
+                line(at.subtract(right.multiply(size)), at.add(right.multiply(size)), 0.02, color, 1f);
+                line(at.subtract(up.multiply(size)), at.add(up.multiply(size)), 0.02, color, 1f);
+                orb(at, size * 0.6, color, 0.5f);
+            }
+        }
+    }
+
+    /* ---------- Totem-Pop ---------- */
+
+    private void totemPops(long now) {
+        pops.removeIf(p -> now - p.born > 2200);
+        for (Pop pop : pops) {
+            int gold = pop.crystal ? settings.color("crystalaura.color") : settings.color("totempop.color");
+            int green = pop.crystal ? settings.color("crystalaura.color2") : settings.color("totempop.color2");
+            double age = (now - pop.born) / 1000.0, t = age / 2.2;
+            float fade = (float) Math.min(1, (1 - t) * 2);
+            Vec3d centre = pop.base.add(0, pop.height * 0.55, 0);
+            boolean own = centre.squaredDistanceTo(eye) < 4; // eigener Pop: nichts direkt vor die Augen
+            // Blitz in der Mitte und Lichtsäule
+            if (age < 0.35 && !own) orb(centre, pop.height * (0.8 + age * 4), 0xFFFFFF, (float) (0.7 * (1 - age / 0.35)));
+            if (!own) orb(centre, pop.height * 0.9, gold, 0.25f * fade);
+            if (!own) line(pop.base, pop.base.add(0, pop.height + 6 * Math.min(1, t * 3), 0), 0.35 * (1 - t), gold, 0.25f * fade);
+            // drei Ringe in verschiedenen Höhen, die schnell nach außen laufen
+            for (int ring = 0; ring < 3; ring++) {
+                double p = Math.min(1, age * (1.6 - ring * 0.3));
+                double r = 0.3 + Math.pow(p, 0.6) * (2.6 + ring * 0.6);
+                float a = (float) (1 - p) * 0.9f;
+                if (a <= 0.01f) continue;
+                double y = pop.base.y + 0.1 + ring * pop.height * 0.4;
+                for (int i = 0; i < 48; i++) {
+                    double a0 = Math.PI * 2 * i / 48, a1 = Math.PI * 2 * (i + 1) / 48;
+                    line(new Vec3d(pop.base.x + Math.cos(a0) * r, y, pop.base.z + Math.sin(a0) * r),
+                        new Vec3d(pop.base.x + Math.cos(a1) * r, y, pop.base.z + Math.sin(a1) * r), 0.06, ring == 1 ? green : gold, a);
+                }
+            }
+            // viele Teile fliegen heraus, drehen sich und fallen: Splitter, Glaswürfel, Funken
+            Random seed = new Random(pop.seed);
+            int pieces = pop.crystal ? 140 : 90; // Explosion: mehr und weiter
+            double power = pop.crystal ? 1.5 : 1;
+            for (int i = 0; i < pieces; i++) {
+                Vec3d dir = new Vec3d(seed.nextGaussian(), 0.6 + seed.nextDouble() * 1.4, seed.nextGaussian()).normalize().multiply((2.5 + seed.nextDouble() * 3.5) * power);
+                double drag = 1 - Math.exp(-age * 2.2);
+                Vec3d p = centre.add(dir.multiply(drag / 2.2)).add(0, -2.2 * age * age, 0);
+                int tone = seed.nextBoolean() ? gold : green;
+                double s = 0.06 + seed.nextDouble() * 0.08, turn = age * 7 + i;
+                if (p.squaredDistanceTo(eye) < 1.5 * 1.5) continue;
+                int kind = i % 3;
+                if (kind == 0) {
+                    glassCube(p, s * 1.2, turn, turn * 0.6, tone, fade);
+                } else if (kind == 1) {
+                    Vec3d along = new Vec3d(Math.cos(turn), Math.sin(turn * 0.7), Math.sin(turn)).normalize(), across = along.crossProduct(new Vec3d(0, 1, 0.3)).normalize();
+                    Vec3d tip = p.add(along.multiply(s * 2.2)), l = p.subtract(along.multiply(s)).add(across.multiply(s)), r = p.subtract(along.multiply(s)).subtract(across.multiply(s));
+                    quad(tip, l, r, r, tone, 0.7f * fade, 0.4f * fade);
+                    line(tip, l, 0.015, 0xFFFFFF, fade);
+                    line(r, tip, 0.015, 0xFFFFFF, fade);
+                } else {
+                    Vec3d back = centre.add(dir.multiply(Math.max(0, drag - 0.08) / 2.2)).add(0, -2.2 * Math.max(0, age - 0.04) * Math.max(0, age - 0.04), 0);
+                    line(back, p, 0.03, Ui.mix(tone, 0xFFFFFF, 0.4f), fade);
+                    orb(p, 0.08, tone, 0.5f * fade);
+                }
+            }
+        }
+    }
+
+    /* ---------- Block-Animation ---------- */
+
+    /** Ein leuchtender Glaskörper senkt sich auf den neuen Block, zieht sich auf seine Größe zusammen und verblasst */
+    private void placedBlocks(long now) {
+        int color = settings.color("blockanim.color");
+        double length = settings.number("blockanim.duration");
+        for (Placed p : placed) {
+            double t = Math.min(1, (now - p.born) / length);
+            double grow = 1 - Math.pow(1 - t, 3) + Math.sin(t * Math.PI) * 0.08; // federt leicht über
+            float fade = (float) (1 - t);
+            Vec3d centre = Vec3d.ofCenter(p.pos);
+            // außen um den Block (innen verdeckt ihn der Block selbst): beginnt groß und schwebend, setzt sich auf den Block
+            double half = 0.505 + (1 - grow) * 0.35;
+            Vec3d[] c = new Vec3d[8];
+            for (int i = 0; i < 8; i++) c[i] = centre.add((i & 1) == 0 ? -half : half, ((i & 2) == 0 ? -half : half) + (1 - grow) * 0.3, (i & 4) == 0 ? -half : half);
+            int[][] faces = {{0, 1, 3, 2}, {4, 6, 7, 5}, {0, 4, 5, 1}, {2, 3, 7, 6}, {0, 2, 6, 4}, {1, 5, 7, 3}};
+            for (int[] f : faces) quad(c[f[0]], c[f[1]], c[f[2]], c[f[3]], color, 0.22f * fade, 0.22f * fade);
+            for (int i = 0; i < 8; i++) for (int bit : new int[] {1, 2, 4}) if ((i & bit) == 0) line(c[i], c[i | bit], 0.03, Ui.mix(color, 0xFFFFFF, 0.6f), fade);
+        }
+    }
+
+    private Vec3d sparkAt(Spark spark, double age, double life, double gravity) {
+        double t = Math.min(1, age / life);
+        double travel = life * (1 - Math.pow(1 - t, 2)) * 0.6; // weich abbremsen
+        return spark.start.add(spark.velocity.multiply(travel)).add(0, -gravity * age * age * 0.6, 0);
+    }
+
+    private void particles(long now) {
+        int first = settings.color("particles.color"), last = settings.color("particles.color2");
+        double life = settings.number("particles.life") / 1000.0, gravity = 1.6 * settings.number("particles.gravity") / 100.0;
+        float glow = settings.number("particles.glow") / 100f;
+        for (Iterator<Spark> iterator = sparks.iterator(); iterator.hasNext();) {
+            Spark spark = iterator.next();
+            double age = (now - spark.born) / 1000.0;
+            if (age > life) {
+                iterator.remove();
+                continue;
+            }
+            double t = age / life;
+            int color = Ui.mix(first, last, spark.tone);
+            Vec3d p = sparkAt(spark, age, life, gravity);
+            float fade = (float) Math.min(1, (1 - t) * 1.8) * (float) Math.min(1, t * 12 + 0.3);
+            double s = 0.075 * spark.size * (0.55 + 0.45 * (1 - t));
+            double turn = age * 5 + spark.spin;
+            switch (spark.kind) {
+                case 0 -> { // Drahtgitter-Würfel
+                    Vec3d x = new Vec3d(Math.cos(turn), 0, Math.sin(turn)).multiply(s), z = new Vec3d(-Math.sin(turn), 0, Math.cos(turn)).multiply(s), y = new Vec3d(0, s, 0);
+                    Vec3d[] c = new Vec3d[8];
+                    for (int i = 0; i < 8; i++) c[i] = p.add(x.multiply((i & 1) == 0 ? -1 : 1)).add(y.multiply((i & 2) == 0 ? -1 : 1)).add(z.multiply((i & 4) == 0 ? -1 : 1));
+                    for (int i = 0; i < 8; i++) for (int bit : new int[] {1, 2, 4}) if ((i & bit) == 0) line(c[i], c[i | bit], 0.016, color, fade);
+                }
+                case 1 -> { // Raute
+                    Vec3d x = new Vec3d(Math.cos(turn), 0, Math.sin(turn)).multiply(s), z = new Vec3d(-Math.sin(turn), 0, Math.cos(turn)).multiply(s);
+                    Vec3d[] ring = {p.add(x), p.add(z), p.subtract(x), p.subtract(z)};
+                    Vec3d top = p.add(0, s * 1.7, 0), bottom = p.subtract(0, s * 1.7, 0);
+                    for (int i = 0; i < 4; i++) {
+                        quad(top, top, ring[i], ring[(i + 1) % 4], color, 0.35f * fade, 0.2f * fade);
+                        line(ring[i], top, 0.014, color, fade);
+                        line(ring[i], bottom, 0.014, color, fade);
+                    }
+                }
+                case 2 -> { // fünfzackiger Stern, zur Kamera gedreht
+                    Vec3d previous = null;
+                    for (int i = 0; i <= 10; i++) {
+                        double a = turn + Math.PI * i / 5, r = (i % 2 == 0 ? 1.6 : 0.65) * s;
+                        Vec3d point = p.add(right.multiply(Math.cos(a) * r)).add(up.multiply(Math.sin(a) * r));
+                        if (previous != null) {
+                            quad(p, p, point, previous, color, 0.3f * fade, 0.12f * fade);
+                            line(previous, point, 0.016, Ui.mix(color, 0xFFFFFF, 0.35f), fade);
+                        }
+                        previous = point;
+                    }
+                }
+                case 3 -> { // Kreis
+                    for (int i = 0; i < 20; i++) {
+                        double a = Math.PI * 2 * i / 20, b = Math.PI * 2 * (i + 1) / 20, r = s * 1.3;
+                        line(p.add(right.multiply(Math.cos(a) * r)).add(up.multiply(Math.sin(a) * r)), p.add(right.multiply(Math.cos(b) * r)).add(up.multiply(Math.sin(b) * r)), 0.016, color, fade);
+                    }
+                }
+                case 4 -> { // Splitter: scharfes, drehendes Dreieck mit hellen Kanten
+                    Vec3d along = new Vec3d(Math.cos(turn), 0.5 * Math.sin(turn * 1.3), Math.sin(turn)).normalize();
+                    Vec3d across = along.crossProduct(new Vec3d(Math.sin(turn * 0.7), 1, 0)).normalize();
+                    Vec3d tip = p.add(along.multiply(s * 2.2)), left = p.subtract(along.multiply(s * 0.8)).add(across.multiply(s * 0.75)),
+                        rightPoint = p.subtract(along.multiply(s * 0.8)).subtract(across.multiply(s * 0.75));
+                    quad(tip, left, rightPoint, rightPoint, color, 0.65f * fade, 0.35f * fade);
+                    int edge = Ui.mix(color, 0xFFFFFF, 0.55f);
+                    line(tip, left, 0.014, edge, fade);
+                    line(left, rightPoint, 0.014, edge, 0.7f * fade);
+                    line(rightPoint, tip, 0.014, edge, fade);
+                }
+                case 6 -> { // Herz, zur Kamera gedreht, gefüllt mit heller Kante
+                    Vec3d previous = null;
+                    for (int i = 0; i <= 24; i++) {
+                        double h = Math.PI * 2 * i / 24;
+                        double hx = 16 * Math.pow(Math.sin(h), 3) / 16, hy = (13 * Math.cos(h) - 5 * Math.cos(2 * h) - 2 * Math.cos(3 * h) - Math.cos(4 * h)) / 16;
+                        Vec3d point = p.add(right.multiply(hx * s * 1.4)).add(up.multiply(hy * s * 1.4));
+                        if (previous != null) {
+                            quad(p, p, point, previous, color, 0.45f * fade, 0.3f * fade);
+                            line(previous, point, 0.014, Ui.mix(color, 0xFFFFFF, 0.4f), fade);
+                        }
+                        previous = point;
+                    }
+                }
+                case 7 -> { // Funkenstrich: kurzer, sehr heller Strich in Flugrichtung
+                    Vec3d back = sparkAt(spark, Math.max(0, age - 0.05), life, gravity);
+                    line(back, p, 0.02 + s * 0.2, Ui.mix(color, 0xFFFFFF, 0.6f), fade);
+                    line(back, p, s * 0.8, color, 0.3f * fade);
+                }
+                case 8 -> { // kleiner Ring, der sich im Raum dreht
+                    Vec3d axisA = new Vec3d(Math.cos(turn), Math.sin(turn * 0.7) * 0.5, Math.sin(turn)).normalize();
+                    Vec3d axisB = axisA.crossProduct(new Vec3d(0, 1, 0.3)).normalize();
+                    Vec3d previous = null;
+                    for (int i = 0; i <= 18; i++) {
+                        double h = Math.PI * 2 * i / 18;
+                        Vec3d point = p.add(axisA.multiply(Math.cos(h) * s * 1.4)).add(axisB.multiply(Math.sin(h) * s * 1.4));
+                        if (previous != null) line(previous, point, 0.016, color, fade);
+                        previous = point;
+                    }
+                }
+                case 9 -> { // gefülltes Dreieck, das sich zur Kamera dreht
+                    Vec3d[] corner = new Vec3d[3];
+                    for (int i = 0; i < 3; i++) {
+                        double h = turn + i * 2.094;
+                        corner[i] = p.add(right.multiply(Math.cos(h) * s * 1.5)).add(up.multiply(Math.sin(h) * s * 1.5));
+                    }
+                    quad(corner[0], corner[1], corner[2], corner[2], color, 0.55f * fade, 0.35f * fade);
+                    for (int i = 0; i < 3; i++) line(corner[i], corner[(i + 1) % 3], 0.014, Ui.mix(color, 0xFFFFFF, 0.5f), fade);
+                }
+                default -> { // Lichtbogen: leuchtender Schweif entlang der Flugbahn
+                    Vec3d previous = p;
+                    for (int j = 1; j <= 12; j++) {
+                        double back = age - j * 0.016;
+                        if (back < 0) break;
+                        Vec3d point = sparkAt(spark, back, life, gravity);
+                        float k = 1 - j / 12f;
+                        line(previous, point, s * 0.55 * k + 0.008, Ui.mix(color, 0xFFFFFF, 0.3f * k), fade * k);
+                        previous = point;
+                    }
+                }
+            }
+            if (glow > 0) orb(p, s * 2.6, color, 0.28f * glow * fade);
+            orb(p, s * 0.45, 0xFFFFFF, 0.75f * fade);
+        }
+    }
+
+    private void trails(MinecraftClient client, float tickDelta) {
+        if (trail.size() < 2) return;
+        int first = settings.color("trails.color"), second = settings.color("trails.color2");
+        String style = settings.get("trails.style");
+        boolean firstPerson = client.options.getPerspective().isFirstPerson();
+        double time = (System.currentTimeMillis() % 1_000_000L) / 1000.0;
+        String position = settings.get("trails.position");
+        boolean hands = position.equals("hands"), feet = position.equals("feet");
+        double yaw = Math.toRadians(client.player.getYaw(tickDelta));
+        Vec3d handSide = new Vec3d(Math.cos(yaw), 0, Math.sin(yaw)).multiply(0.38);
+        for (int pass = 0; pass < (hands ? 2 : 1); pass++) {
+        Vec3d shift = hands ? handSide.multiply(pass == 0 ? 1 : -1) : Vec3d.ZERO;
+        Vec3d previous = client.player.getLerpedPos(tickDelta).add(shift);
+        int i = 0;
+        for (Vec3d raw : trail) {
+            Vec3d point = raw.add(shift);
+            if (previous.squaredDistanceTo(point) > 25) break; // nach Teleport abbrechen
+            float share = i / (float) trail.size();
+            float next = (i + 1) / (float) trail.size();
+            // In der Ego-Ansicht nur knapp über dem Boden, damit nichts die Sicht verdeckt
+            double low = 0.05, high = firstPerson ? 0.22 : 0.9, middle = firstPerson ? 0.12 : 0.5;
+            if (feet) {
+                high = 0.28;
+                middle = 0.12;
+            } else if (hands) { // Hände hängen auf etwa 0,7 Blöcken Höhe
+                low = 0.62;
+                high = 0.86;
+                middle = 0.74;
+            }
+            if (previous.squaredDistanceTo(point) > 0.0004 && (!firstPerson || i > 2)) {
+                int color = Ui.mix(first, second, share);
+                float fade = 1 - share;
+                switch (style) {
+                    case "line" -> {
+                        line(previous.add(0, middle, 0), point.add(0, middle, 0), 0.12 * fade, color, 0.25f * fade);
+                        line(previous.add(0, middle, 0), point.add(0, middle, 0), 0.035, Ui.mix(color, 0xFFFFFF, 0.4f), fade);
+                    }
+                    case "wave" -> { // Band, das sich wie eine Welle hebt und senkt
+                        double w0 = Math.sin(time * 6 - i * 0.5) * 0.18, w1 = Math.sin(time * 6 - (i + 1) * 0.5) * 0.18;
+                        Vec3d a = previous.add(0, middle + w0, 0), b = point.add(0, middle + w1, 0);
+                        quad(a.add(0, 0.12, 0), a.add(0, -0.12, 0), b.add(0, -0.12, 0), b.add(0, 0.12, 0), color, 0.4f * fade, 0.4f * (1 - next));
+                        line(a, b, 0.03, Ui.mix(color, 0xFFFFFF, 0.5f), fade);
+                    }
+                    case "dots" -> {
+                        if (i % 2 == 0) {
+                            orb(point.add(0, middle, 0), 0.22 * fade + 0.05, color, 0.35f * fade);
+                            orb(point.add(0, middle, 0), 0.06, 0xFFFFFF, fade);
+                        }
+                    }
+                    case "stars" -> {
+                        if (i % 3 == 0) {
+                            Vec3d p = point.add(0, middle + Math.sin(time * 3 + i) * 0.08, 0);
+                            double s = 0.16 * fade + 0.04, turn = time * 2 + i;
+                            Vec3d a = right.multiply(Math.cos(turn)).add(up.multiply(Math.sin(turn))), b = up.multiply(Math.cos(turn)).subtract(right.multiply(Math.sin(turn)));
+                            line(p.subtract(a.multiply(s)), p.add(a.multiply(s)), 0.018, 0xFFFFFF, fade);
+                            line(p.subtract(b.multiply(s)), p.add(b.multiply(s)), 0.018, 0xFFFFFF, fade);
+                            orb(p, s * 0.9, color, 0.4f * fade);
+                        }
+                    }
+                    case "cubes" -> {
+                        if (i % 3 == 0) glassCube(point.add(0, middle, 0), 0.1 * fade + 0.03, time * 2 + i, time + i * 0.3, color, fade);
+                    }
+                    case "helix" -> { // zwei Lichtfäden umeinander gewunden
+                        for (int strand = 0; strand < 2; strand++) {
+                            double a0 = time * 5 - i * 0.6 + strand * Math.PI, a1 = time * 5 - (i + 1) * 0.6 + strand * Math.PI, r = 0.18 * fade + 0.04;
+                            line(previous.add(0, middle + Math.sin(a0) * r, 0).add(right.multiply(Math.cos(a0) * r)), point.add(0, middle + Math.sin(a1) * r, 0).add(right.multiply(Math.cos(a1) * r)),
+                                0.03, strand == 0 ? color : second, fade);
+                        }
+                    }
+                    case "flame" -> { // Flammenzungen und aufsteigende Glut
+                        double flick = 0.25 + 0.2 * Math.sin(time * 9 + i * 1.7);
+                        quad(previous.add(0, low, 0), previous.add(0, low + flick * fade + 0.1, 0), point.add(0, low + flick * (1 - next) + 0.1, 0), point.add(0, low, 0),
+                            Ui.mix(0xFFD24A, color, share), 0.55f * fade, 0.05f);
+                        if (i % 2 == 0) orb(point.add(Math.sin(i * 3.1) * 0.1, low + 0.2 + (time * 0.8 + i * 0.13) % 0.8, 0), 0.05, 0xFFB040, fade);
+                    }
+                    case "rainbow" -> { // drei farbige Bahnen nebeneinander, Farben laufen durch
+                        for (int band = 0; band < 3; band++) {
+                            float hue = (float) ((time * 0.2 + share + band * 0.12) % 1.0);
+                            int rgb = java.awt.Color.HSBtoRGB(hue, 0.7f, 1f) & 0xFFFFFF;
+                            double y0 = low + 0.08 + band * 0.12;
+                            quad(previous.add(0, y0 + 0.1, 0), previous.add(0, y0, 0), point.add(0, y0, 0), point.add(0, y0 + 0.1, 0), rgb, 0.6f * fade, 0.6f * (1 - next));
+                        }
+                    }
+                    case "hoops" -> { // aufrechte Lichtreifen in Abständen, werden nach hinten kleiner
+                        if (i % 4 == 0) {
+                            Vec3d dir = point.subtract(previous);
+                            if (dir.horizontalLengthSquared() > 1e-6) {
+                                Vec3d side = new Vec3d(-dir.z, 0, dir.x).normalize();
+                                double r = 0.35 * fade + 0.08;
+                                Vec3d centre = point.add(0, middle, 0), last = null;
+                                for (int k = 0; k <= 20; k++) {
+                                    double t = Math.PI * 2 * k / 20;
+                                    Vec3d at = centre.add(side.multiply(Math.cos(t) * r)).add(0, Math.sin(t) * r, 0);
+                                    if (last != null) line(last, at, 0.03, color, fade);
+                                    last = at;
+                                }
+                            }
+                        }
+                    }
+                    default -> { // Band
+                        quad(previous.add(0, high, 0), previous.add(0, low, 0), point.add(0, low, 0), point.add(0, high, 0), color, 0.62f * fade, 0.62f * (1 - next));
+                        line(previous.add(0, high, 0), point.add(0, high, 0), 0.025, color, fade);
+                    }
+                }
+            }
+            previous = point;
+            i++;
+        }
+        }
+    }
+
+    private void hat(MinecraftClient client, float tickDelta) {
+        if (client.player.isInvisible()) return;
+        int color = settings.color("hat.color");
+        double radius = settings.number("hat.size") / 100.0;
+        Vec3d head = client.player.getLerpedPos(tickDelta).add(0, client.player.getHeight() + (client.player.isSneaking() ? 0.02 : 0.08), 0);
+        Vec3d apex = head.add(0, radius * 0.5, 0);
+        for (int i = 0; i < 40; i++) {
+            double a = Math.PI * 2 * i / 40, b = Math.PI * 2 * (i + 1) / 40;
+            Vec3d p = head.add(Math.cos(a) * radius, -0.03, Math.sin(a) * radius);
+            Vec3d q = head.add(Math.cos(b) * radius, -0.03, Math.sin(b) * radius);
+            quad(apex, apex, q, p, color, 0.55f, 0.3f);
+            line(p, q, 0.02, color, 1);
+        }
+    }
+
+    private void block(MinecraftClient client, BlockPos pos, long now) {
+        var shape = client.world.getBlockState(pos).getOutlineShape(client.world, pos);
+        if (shape.isEmpty()) return;
+        Box box = shape.getBoundingBox().offset(pos).expand(0.004);
+        int color = settings.color("blockoverlay.color");
+        float alpha = settings.number("blockoverlay.opacity") / 100f * (float) (0.85 + 0.15 * Math.sin(now / 260.0));
+        Vec3d[] c = new Vec3d[8];
+        for (int i = 0; i < 8; i++) c[i] = new Vec3d((i & 1) == 0 ? box.minX : box.maxX, (i & 2) == 0 ? box.minY : box.maxY, (i & 4) == 0 ? box.minZ : box.maxZ);
+        int[][] faces = {{0, 1, 3, 2}, {4, 6, 7, 5}, {0, 4, 5, 1}, {2, 3, 7, 6}, {0, 2, 6, 4}, {1, 5, 7, 3}};
+        for (int[] f : faces) quad(c[f[0]], c[f[1]], c[f[2]], c[f[3]], color, alpha, alpha);
+        for (int i = 0; i < 8; i++) for (int bit : new int[] {1, 2, 4}) if ((i & bit) == 0) line(c[i], c[i | bit], 0.012, color, 0.95f);
+    }
+}

@@ -1,0 +1,896 @@
+package de.whitevisuals.test;
+
+import de.whitevisuals.MenuScreen;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.gui.screen.TitleScreen;
+import net.minecraft.client.option.Perspective;
+import org.lwjgl.glfw.GLFW;
+
+/** Startet echtes Minecraft, erzeugt eine Welt und fotografiert die Module:  gradle runClientGameTest */
+public final class HudGameTest implements FabricClientGameTest {
+    private static final String HUD = "\"island\",\"targethud\",\"targetfx\",\"outline\"";
+    private long writes;
+    private final double[] cursor = new double[2];
+    private final String[] name = new String[1];
+
+    @Override
+    public void runTest(ClientGameTestContext context) {
+        if (Boolean.getBoolean("wv.compat")) {
+            compat(context);
+            return;
+        }
+        if (Boolean.getBoolean("wv.all")) {
+            sweep(context);
+            return;
+        }
+        if (System.getProperty("wv.perf") != null) {
+            perf(context, Path.of(System.getProperty("wv.perf")));
+            return;
+        }
+        if (Boolean.getBoolean("wv.quick")) {
+            quick(context);
+            return;
+        }
+        // Eigenes Hauptmenü und das Modulmenü daraus
+        context.waitTicks(20);
+        context.takeScreenshot("title");
+        // Echter Mausklick auf „Module & Configs“ (dritter Knopf)
+        context.getInput().setCursorPos(218, 364); // dritter Knopf: Kopf bei 50, Knöpfe ab 134, je 20
+        context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+        context.waitForScreen(MenuScreen.class);
+        context.waitTicks(10);
+        context.takeScreenshot("title-modules");
+        context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+        context.waitForScreen(TitleScreen.class);
+        context.getInput().resizeWindow(1920, 1080);
+        context.waitTicks(30);
+        context.takeScreenshot("hd-title");
+        context.getInput().resizeWindow(854, 480);
+        context.waitTicks(20);
+        config(HUD + ",\"watermark\",\"fps\",\"coords\",\"keystrokes\",\"potions\",\"armorwarn\",\"crosshair\"", "");
+        // Ohne VSync hängt der Test nicht, wenn das Spielfenster verdeckt ist
+        context.runOnClient(client -> client.options.getEnableVsync().setValue(false));
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            world.getClientWorld().waitForChunksRender();
+            String[] setup = {
+                "gamemode survival @a",
+                "execute at @p run fill ~-8 ~-1 ~-8 ~8 ~-1 ~8 minecraft:smooth_stone",
+                "execute at @p run fill ~-8 ~ ~-8 ~8 ~6 ~8 minecraft:air",
+                "tp @a ~ ~ ~ 0 0",
+                "execute as @p at @s run summon minecraft:villager ^ ^ ^2.8 {NoAI:1b,Silent:1b,Rotation:[180f,0f]}",
+                "item replace entity @a weapon.mainhand with minecraft:diamond_sword",
+                "item replace entity @a armor.head with minecraft:iron_helmet[damage=160]",
+                "effect give @a minecraft:speed 900 0 true",
+                "effect give @a minecraft:resistance 900 4 true",
+                "tp @a ~ ~ ~ 0 12"
+            };
+            for (String command : setup) {
+                world.getServer().runCommand(command);
+                context.waitTicks(4);
+            }
+            context.waitTicks(80);
+            context.takeScreenshot("hud-all");
+
+            for (String mode : new String[] {"orbits", "ghosts", "pointers", "ring", "marker", "contour", "crystals", "cube"}) {
+                config(HUD, "\"targetfx.mode\":\"" + mode + "\"");
+                context.waitTicks(40);
+                context.takeScreenshot("target-" + mode);
+            }
+
+            // Treffer: rote Farbe, Partikel, sinkender Lebensbalken
+            config(HUD + ",\"particles\"", "\"targetfx.mode\":\"ghosts\",\"particles.color\":\"#4fe3ff\"");
+            context.waitTicks(40);
+            context.getInput().pressKey(options -> options.attackKey);
+            context.waitTicks(4);
+            context.takeScreenshot("target-hit");
+
+            // Feuer-Aura um das Ziel und an der Hand, dann Kristall-Auren
+            config(HUD + ",\"fireaura\"", "\"targetfx.mode\":\"orbits\"");
+            context.waitTicks(30);
+            context.getInput().pressKey(options -> options.attackKey);
+            context.waitTicks(3);
+            context.takeScreenshot("fire-aura-hit");
+            context.waitTicks(30);
+            config("\"fireaura\"", "");
+            context.waitTicks(30);
+            context.takeScreenshot("fire-aura");
+            world.getServer().runCommand("execute as @p at @s run summon minecraft:end_crystal ^2 ^ ^4 {ShowBottom:0b}");
+            world.getServer().runCommand("execute as @p at @s run summon minecraft:end_crystal ^-2 ^ ^4 {ShowBottom:0b}");
+            for (String style : new String[] {"halo", "prism", "pulse"}) {
+                config("\"crystalaura\"", "\"crystalaura.style\":\"" + style + "\"");
+                context.waitTicks(30);
+                context.takeScreenshot("crystal-" + style);
+            }
+            world.getServer().runCommand("kill @e[type=minecraft:end_crystal]");
+            context.waitTicks(8);
+            context.takeScreenshot("crystal-burst");
+            context.runOnClient(client -> client.setScreen(new de.whitevisuals.WaypointScreen(null)));
+            context.waitTicks(10);
+            context.takeScreenshot("waypoint-screen");
+            context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+            context.waitTicks(5);
+            // Freunde: sich selbst als Freund mit Spitzname eintragen, dann Esc-Menü mit Leiste
+            config("\"friends\"", "");
+            context.waitTicks(30);
+            context.runOnClient(client -> client.setScreen(new de.whitevisuals.FriendsScreen(null)));
+            context.waitTicks(5);
+            context.runOnClient(client -> name[0] = client.getSession().getUsername());
+            context.getInput().typeChars(name[0]);
+            context.getInput().pressKey(GLFW.GLFW_KEY_TAB);
+            context.getInput().typeChars("Mate");
+            context.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
+            context.waitTicks(5);
+            context.takeScreenshot("friends-screen");
+            context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+            context.waitTicks(5);
+            context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+            context.waitTicks(10);
+            context.takeScreenshot("friends-esc");
+            context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+            context.waitTicks(5);
+
+            // Flugbahn: Enderperle in der Hand, leicht nach oben gezielt
+            world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:ender_pearl 16");
+            world.getServer().runCommand("tp @a ~ ~ ~ 20 8");
+            config("\"trajectories\"", "");
+            context.waitTicks(30);
+            context.takeScreenshot("trajectory-pearl");
+            world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:diamond_sword");
+            world.getServer().runCommand("tp @a ~ ~ ~ 0 12");
+
+            // Neue HUD-Teile, Scoreboard, Bossleiste, Umhang, Item Physics, Breadcrumbs
+            config("\"island\",\"cps\",\"streak\",\"totems\",\"speed\",\"compass\",\"scoreboard\",\"bossbar\",\"paperdoll\",\"cape\",\"itemphysics\",\"breadcrumbs\",\"hitmarker\"", "");
+            world.getServer().runCommand("give @a minecraft:totem_of_undying 3");
+            world.getServer().runCommand("scoreboard objectives add wv dummy {\"text\":\"WhiteVisuals\"}");
+            world.getServer().runCommand("scoreboard objectives setdisplay sidebar wv");
+            world.getServer().runCommand("scoreboard players set Kills wv 12");
+            world.getServer().runCommand("scoreboard players set Coins wv 340");
+            world.getServer().runCommand("bossbar add wv {\"text\":\"Event: Crystal PvP\"}");
+            world.getServer().runCommand("bossbar set wv players @a");
+            world.getServer().runCommand("bossbar set wv value 60");
+            world.getServer().runCommand("execute as @p at @s run summon minecraft:item ^ ^ ^2 {Item:{id:\"minecraft:diamond\",count:1},PickupDelay:32767}");
+            context.waitTicks(40);
+            context.takeScreenshot("new-hud");
+            context.runOnClient(client -> client.options.setPerspective(Perspective.THIRD_PERSON_BACK));
+            context.getInput().holdKey(options -> options.leftKey);
+            context.waitTicks(20);
+            context.getInput().releaseKey(options -> options.leftKey);
+            context.waitTicks(5);
+            context.takeScreenshot("cape-breadcrumbs");
+            context.runOnClient(client -> client.options.setPerspective(Perspective.FIRST_PERSON));
+            world.getServer().runCommand("scoreboard objectives remove wv");
+            world.getServer().runCommand("bossbar remove wv");
+            world.getServer().runCommand("kill @e[type=minecraft:item]");
+
+            // Totem-Pop: Totem in die zweite Hand, tödlicher Schaden
+            config("\"totempop\"", "");
+            world.getServer().runCommand("effect clear @a minecraft:resistance");
+            world.getServer().runCommand("item replace entity @a weapon.offhand with minecraft:totem_of_undying");
+            context.waitTicks(30);
+            world.getServer().runCommand("damage @p 100 minecraft:generic");
+            context.waitTicks(8);
+            context.takeScreenshot("totem-pop");
+            context.waitTicks(40);
+            world.getServer().runCommand("effect give @a minecraft:resistance 900 4 true");
+            world.getServer().runCommand("effect give @a minecraft:instant_health 1 5 true");
+
+            // Todes-Effekt Geist und Sprung-Formen
+            config("\"killfx\"", "\"killfx.who\":\"all\"");
+            context.waitTicks(30);
+            world.getServer().runCommand("execute as @p at @s run summon minecraft:zombie ^ ^ ^3 {NoAI:1b,Silent:1b,Rotation:[180f,0f]}");
+            context.waitTicks(10);
+            world.getServer().runCommand("kill @e[type=minecraft:zombie]");
+            context.waitTicks(14);
+            context.takeScreenshot("death-ghost");
+            context.runOnClient(client -> client.options.setPerspective(Perspective.THIRD_PERSON_BACK));
+            world.getServer().runCommand("tp @a ~ ~ ~ 0 40");
+            for (String style : new String[] {"star", "cube", "hexagon"}) {
+                config("\"jump\"", "\"jump.style\":\"" + style + "\",\"jump.radius\":\"28\"");
+                context.waitTicks(30);
+                context.getInput().holdKey(options -> options.jumpKey);
+                context.waitTicks(5);
+                context.takeScreenshot("jump-" + style);
+                context.getInput().releaseKey(options -> options.jumpKey);
+                context.waitTicks(20);
+            }
+            context.runOnClient(client -> client.options.setPerspective(Perspective.FIRST_PERSON));
+            world.getServer().runCommand("tp @a ~ ~ ~ 0 12");
+
+            // TNT-Zeit als Zahl, Klammern, Wegpunkt, Block-Animation
+            config("\"tnttimer\",\"waypoints\",\"blockanim\",\"targetfx\"", "\"targetfx.mode\":\"marker\",\"blockanim.duration\":\"1000\"");
+            world.getServer().runCommand("execute as @p at @s run summon minecraft:tnt ^1.5 ^ ^4 {fuse:200}");
+            context.waitTicks(30);
+            context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_MIDDLE);
+            context.waitTicks(10);
+            context.takeScreenshot("tnt-marker-waypoint");
+            world.getServer().runCommand("kill @e[type=minecraft:tnt]");
+            world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:stone 16");
+            world.getServer().runCommand("tp @a ~ ~ ~ 0 50");
+            context.waitTicks(10);
+            context.getInput().pressKey(options -> options.useKey);
+            context.waitTicks(2);
+            context.takeScreenshot("block-anim");
+            world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:diamond_sword");
+            world.getServer().runCommand("tp @a ~ ~ ~ 0 12");
+
+            for (String mode : new String[] {"flow", "outline"}) {
+                config(HUD, "\"outline.mode\":\"" + mode + "\",\"outline.color\":\"#ffffff\",\"outline.color2\":\"#8f7bff\"");
+                context.waitTicks(40);
+                context.takeScreenshot("hand-" + mode);
+            }
+            config(HUD + ",\"viewmodel\"", "\"viewmodel.x\":\"-35\",\"viewmodel.y\":\"20\",\"viewmodel.rotz\":\"-30\",\"viewmodel.scale\":\"140\"");
+            context.waitTicks(40);
+            context.takeScreenshot("hand-moved");
+
+            config("\"island\",\"sky\",\"blockoverlay\",\"jump\"", "\"island.color\":\"#4fe3ff\",\"sky.fogdistance\":\"60\",\"sky.fog\":\"#ff74d4\",\"jump.color\":\"#ffd23f\",\"blockoverlay.color\":\"#4dff88\"");
+            world.getServer().runCommand("tp @a ~ ~ ~ 180 25");
+            context.waitTicks(40);
+            context.takeScreenshot("block-overlay");
+            world.getServer().runCommand("tp @a ~ ~ ~ 180 55");
+            context.waitTicks(10);
+            context.getInput().holdKey(options -> options.jumpKey);
+            context.waitTicks(6);
+            context.takeScreenshot("jump-ring");
+            context.getInput().releaseKey(options -> options.jumpKey);
+            world.getServer().runCommand("tp @a ~ ~ ~ 180 -12");
+            context.waitTicks(30);
+            context.takeScreenshot("sky-fog");
+
+            config("\"island\",\"trails\",\"hat\",\"bright\"", "\"hat.color\":\"#ff74d4\"");
+            world.getServer().runCommand("tp @a ~ ~ ~ 0 20");
+            context.runOnClient(client -> client.options.setPerspective(Perspective.THIRD_PERSON_BACK));
+            context.waitTicks(40);
+            context.getInput().holdKey(options -> options.leftKey);
+            context.waitTicks(12);
+            context.takeScreenshot("trail-hat");
+            context.getInput().releaseKey(options -> options.leftKey);
+            context.runOnClient(client -> client.options.setPerspective(Perspective.FIRST_PERSON));
+
+            // Rechte Umschalttaste öffnet und schließt das Menü
+            config(HUD + ",\"sky\"", "");
+            context.waitTicks(40);
+            context.getInput().pressKey(GLFW.GLFW_KEY_RIGHT_SHIFT);
+            context.waitForScreen(MenuScreen.class);
+            context.waitTicks(10);
+            context.takeScreenshot("menu");
+            for (String module : new String[] {"outline", "targetfx", "viewmodel"}) {
+                context.runOnClient(client -> ((MenuScreen) client.currentScreen).edit(module));
+                context.waitTicks(5);
+                context.takeScreenshot("menu-" + module);
+            }
+            // Config speichern: Namen tippen, Eingabetaste
+            context.runOnClient(client -> ((MenuScreen) client.currentScreen).showConfigs());
+            context.waitTicks(5);
+            context.getInput().typeChars("Nacht PvP");
+            context.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
+            context.waitTicks(5);
+            context.takeScreenshot("menu-configs");
+            if (!Files.isRegularFile(FabricLoader.getInstance().getGameDir().resolve("whitevisuals/configs/cfg-Nacht PvP.json"))) {
+                throw new AssertionError("Config wurde nicht gespeichert");
+            }
+            context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+            context.getInput().pressKey(GLFW.GLFW_KEY_RIGHT_SHIFT);
+            context.waitForScreen(null);
+
+            // Welt-Shader in allen Stilen
+            for (String mode : new String[] {"bloom", "cinema", "mono", "vivid"}) {
+                config("\"island\",\"shader\"", "\"shader.mode\":\"" + mode + "\",\"shader.strength\":\"100\"");
+                context.waitTicks(40);
+                context.takeScreenshot("shader-" + mode);
+            }
+            // Volle Auflösung (GUI-Skala 4): Schrift, Leisten und Menü müssen scharf bleiben
+            context.getInput().resizeWindow(1920, 1080);
+            config(HUD + ",\"watermark\",\"coords\",\"keystrokes\",\"potions\"", "");
+            context.waitTicks(60);
+            context.takeScreenshot("hd-hud");
+            config(HUD + ",\"armorhud\",\"inventory\",\"saturation\",\"hitcounter\",\"lowhp\",\"worldparticles\",\"effectnotify\"",
+                "\"lowhp.threshold\":\"14\"");
+            world.getServer().runCommand("effect clear @a minecraft:speed");
+            world.getServer().runCommand("item replace entity @a armor.chest with minecraft:diamond_chestplate");
+            world.getServer().runCommand("give @a minecraft:ender_pearl 16");
+            world.getServer().runCommand("damage @p 6");
+            context.waitTicks(40);
+            context.takeScreenshot("hd-new-modules");
+            // Hotbar, Wegpunkt, TNT-Timer, Seitenverhältnis
+            config(HUD + ",\"hotbar\",\"waypoints\",\"tnttimer\",\"aspect\",\"chathelper\"", "");
+            world.getServer().runCommand("tp @a ~ ~ ~ 0 20");
+            context.waitTicks(30);
+            context.getInput().pressKey(GLFW.GLFW_KEY_B);
+            world.getServer().runCommand("execute as @p at @s run summon minecraft:tnt ^ ^ ^5 {fuse:200}");
+            world.getServer().runCommand("say WhiteVisuals");
+            world.getServer().runCommand("tp @a ~ ~ ~-6 0 15");
+            context.waitTicks(40);
+            context.takeScreenshot("hd-extras");
+            // Schadenszahlen, HUD-Editor und die kompakten Einstellungen
+            config(HUD + ",\"damagenumbers\",\"coords\",\"watermark\",\"keystrokes\"", "\"layout.island.y\":\"820\",\"layout.keystrokes.x\":\"20\"");
+            world.getServer().runCommand("tp @a ~ ~ ~6 0 12");
+            world.getServer().runCommand("execute as @p at @s run summon minecraft:zombie ^ ^ ^3 {NoAI:1b,Silent:1b}");
+            context.waitTicks(30); // Einstellungen werden jede Sekunde neu gelesen
+            world.getServer().runCommand("damage @e[type=minecraft:zombie,limit=1,sort=nearest] 7");
+            context.waitTicks(6);
+            context.takeScreenshot("hd-damage-layout");
+            context.runOnClient(client -> client.setScreen(new de.whitevisuals.HudEditorScreen(null)));
+            context.waitTicks(10);
+            context.takeScreenshot("hd-editor");
+            context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+            context.waitTicks(5);
+            context.getInput().pressKey(GLFW.GLFW_KEY_RIGHT_SHIFT);
+            context.waitForScreen(MenuScreen.class);
+            context.waitTicks(20);
+            context.takeScreenshot("hd-menu");
+            context.runOnClient(client -> ((MenuScreen) client.currentScreen).edit("targetfx"));
+            context.waitTicks(10);
+            context.takeScreenshot("hd-options");
+            context.runOnClient(client -> ((MenuScreen) client.currentScreen).edit("rendertweaks"));
+            context.waitTicks(10);
+            context.takeScreenshot("hd-options-toggles");
+            context.runOnClient(client -> ((MenuScreen) client.currentScreen).edit("trails"));
+            context.waitTicks(4);
+            context.runOnClient(client -> ((MenuScreen) client.currentScreen).openColor("trails.color"));
+            context.waitTicks(10);
+            context.takeScreenshot("hd-options-color");
+            context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+            context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+            context.waitForScreen(null);
+            context.getInput().resizeWindow(854, 480);
+            context.waitTicks(20);
+
+            // Mini-Items und Low Fire, brennend fotografiert
+            config("\"miniitems\",\"lowfire\"", "");
+            world.getServer().runCommand("tp @a ~ ~ ~ 0 0");
+            world.getServer().runCommand("effect give @a minecraft:fire_resistance 60 0 true");
+            world.getServer().runCommand("execute at @p run setblock ~ ~ ~ minecraft:fire");
+            context.waitTicks(40);
+            context.takeScreenshot("lowfire-miniitems");
+            config("", "");
+            context.waitTicks(40);
+            context.takeScreenshot("fire-vanilla");
+
+            // Atmosphäre: Glaswürfel am Himmel, Hand-Aura, Schwung-Stile, Spieler-Leuchten, Hitzeflimmern
+            world.getServer().runCommand("execute at @p run setblock ~ ~ ~ minecraft:air");
+            config("\"worldparticles\",\"sky\"", "\"sky.time\":\"night\"");
+            world.getServer().runCommand("tp @a ~ ~ ~ 0 -25");
+            context.waitTicks(120);
+            context.takeScreenshot("world-cubes");
+            config("\"outline\"", "\"outline.mode\":\"aura\",\"outline.color\":\"#9cc8ff\",\"outline.color2\":\"#ffffff\"");
+            world.getServer().runCommand("tp @a ~ ~ ~ 0 0");
+            context.waitTicks(40);
+            context.takeScreenshot("hand-aura");
+            context.runOnClient(client -> de.whitevisuals.Visuals.testSwing = 0.35f);
+            for (String style : new String[] {"smooth", "oldblock", "spin", "bonk"}) {
+                config("\"swing\"", "\"swing.style\":\"" + style + "\"");
+                context.waitTicks(30);
+                context.takeScreenshot("swing-" + style);
+            }
+            context.runOnClient(client -> de.whitevisuals.Visuals.testSwing = -1);
+            config("\"playerglow\"", "\"playerglow.scope\":\"self\"");
+            context.runOnClient(client -> client.options.setPerspective(Perspective.THIRD_PERSON_BACK));
+            context.waitTicks(40);
+            context.takeScreenshot("player-glow");
+            context.runOnClient(client -> client.options.setPerspective(Perspective.FIRST_PERSON));
+            config("\"heathaze\"", "\"heathaze.strength\":\"100\"");
+            world.getServer().runCommand("execute as @p at @s run setblock ^ ^-1 ^3 minecraft:lava");
+            world.getServer().runCommand("tp @a ~ ~ ~ 0 30");
+            context.waitTicks(60);
+            context.takeScreenshot("heat-haze");
+            world.getServer().runCommand("tp @a ~ ~ ~ 0 -15"); // Blick leicht nach oben: Würfel hinter dem Menü
+            // Menü-Wellen hinter dem Menü, Klangauswahl umbrochen
+            config("\"menuwaves\",\"customsounds\"", "\"menuwaves.opacity\":\"70\"");
+            context.waitTicks(30);
+            context.getInput().pressKey(GLFW.GLFW_KEY_RIGHT_SHIFT);
+            context.waitForScreen(MenuScreen.class);
+            context.waitTicks(120);
+            context.takeScreenshot("menu-waves");
+            context.runOnClient(client -> ((MenuScreen) client.currentScreen).edit("customsounds"));
+            context.waitTicks(10);
+            context.takeScreenshot("menu-sounds");
+            context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+            context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+            context.waitForScreen(null);
+
+            // Treffer-Partikel in mehreren Formen an einem unverwundbaren Zombie
+            world.getServer().runCommand("execute at @p run fill ~-3 ~-1 ~-3 ~3 ~-1 ~3 minecraft:smooth_stone");
+            world.getServer().runCommand("tp @a ~ ~ ~ 0 0");
+            world.getServer().runCommand("execute as @p at @s run summon minecraft:zombie ^ ^ ^2.2 {NoAI:1b,Silent:1b,Invulnerable:1b,Rotation:[180f,0f]}");
+            for (String shape : new String[] {"shards", "arcs", "stars", "mix"}) {
+                config("\"particles\"", "\"particles.shape\":\"" + shape + "\",\"particles.amount\":\"40\",\"particles.color\":\"#9cc8ff\",\"particles.gravity\":\"20\"");
+                context.waitTicks(30);
+                context.getInput().pressKey(options -> options.attackKey);
+                context.waitTicks(5);
+                context.takeScreenshot("hit-" + shape);
+            }
+            world.getServer().runCommand("kill @e[type=minecraft:zombie]");
+            // Free Look: Alt halten, Maus bewegen, loslassen
+            config("\"freelook\"", "");
+            context.waitTicks(30);
+            context.getInput().holdKey(GLFW.GLFW_KEY_LEFT_ALT);
+            context.waitTicks(3);
+            context.runOnClient(client -> de.whitevisuals.FreeLook.look(900, -120)); // Mausbewegung kommt im Test nicht an
+            context.waitTicks(10);
+            context.takeScreenshot("freelook");
+            context.getInput().releaseKey(GLFW.GLFW_KEY_LEFT_ALT);
+            context.waitTicks(40);
+            context.takeScreenshot("freelook-back");
+            // Zoom mit Mausrad
+            config("\"zoom\"", "");
+            context.waitTicks(30);
+            context.getInput().holdKey(GLFW.GLFW_KEY_C);
+            context.waitTicks(15);
+            context.getInput().scroll(3);
+            context.waitTicks(15);
+            context.takeScreenshot("zoom-scroll");
+            context.getInput().releaseKey(GLFW.GLFW_KEY_C);
+            context.waitTicks(20);
+            // Himmel-Presets
+            for (String preset : new String[] {"saturn", "aurora", "space", "dusk", "nebula"}) {
+                config("\"sky\"", "\"sky.preset\":\"" + preset + "\",\"sky.time\":\"night\"");
+                world.getServer().runCommand("tp @a ~ ~ ~ " + (preset.equals("space") || preset.equals("saturn") ? 30 : preset.equals("dusk") ? 90 : preset.equals("aurora") ? 180 : 130) + " -25");
+                context.waitTicks(60);
+                context.takeScreenshot("sky-" + preset);
+            }
+            // Jahreszeiten
+            world.getServer().runCommand("tp @a ~ ~ ~ 0 10");
+            for (String season : new String[] {"winter", "spring", "summer", "autumn"}) {
+                config("\"seasons\"", "\"seasons.season\":\"" + season + "\"");
+                context.waitTicks(90);
+                context.takeScreenshot("season-" + season);
+            }
+            // Glas-Shader mit Kantenglättung
+            config("\"shader\",\"worldparticles\"", "\"shader.mode\":\"glass\",\"shader.strength\":\"80\"");
+            context.waitTicks(60);
+            context.takeScreenshot("shader-glass");
+            // Cosmetics der Website am eigenen Spieler, von vorn und von hinten
+            world.getServer().runCommand("kill @e[type=!player]");
+            world.getServer().runCommand("execute at @p run fill ~-4 ~ ~-4 ~4 ~3 ~4 minecraft:air");
+            world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:air");
+            world.getServer().runCommand("item replace entity @a weapon.offhand with minecraft:air");
+            world.getServer().runCommand("tp @a ~ ~ ~ 0 10");
+            config("\"wings\",\"headwear\",\"backpack\",\"mood\",\"cape\",\"helditem\",\"aura\",\"emotes\"",
+                "\"wings.design\":\"glacier\",\"headwear.design\":\"frogking\",\"backpack.design\":\"pack_moon\",\"mood.design\":\"mood_cool\",\"cape.design\":\"orbit\"");
+            context.runOnClient(client -> client.options.setPerspective(Perspective.THIRD_PERSON_FRONT));
+            context.waitTicks(40);
+            context.takeScreenshot("cosmetics-front");
+            context.runOnClient(client -> client.options.setPerspective(Perspective.THIRD_PERSON_BACK));
+            context.waitTicks(10);
+            context.takeScreenshot("cosmetics-back");
+            config("\"wings\",\"headwear\",\"backpack\",\"cape\",\"aura\",\"emotes\"",
+                "\"wings.design\":\"sunstrike\",\"headwear.design\":\"chicken\",\"backpack.design\":\"pack_flame\",\"cape.design\":\"cape_night\",\"aura.style\":\"snow\"");
+            context.runOnClient(client -> client.options.setPerspective(Perspective.THIRD_PERSON_FRONT));
+            context.waitTicks(40);
+            context.takeScreenshot("cosmetics-front-2");
+            // Emotes
+            for (String emote : new String[] {"dab", "floss", "jacks", "mood_love"}) {
+                context.runOnClient(client -> de.whitevisuals.Emotes.play(client, emote));
+                context.waitTicks(12);
+                context.takeScreenshot("emote-" + emote);
+            }
+            context.runOnClient(client -> {
+                de.whitevisuals.Emotes.stop(client);
+                client.options.setPerspective(Perspective.FIRST_PERSON);
+            });
+            // Krit-Zeichen in der Mitte der Hitbox
+            world.getServer().runCommand("execute as @p at @s run summon minecraft:husk ^ ^ ^2.6 {NoAI:1b,Silent:1b,Invulnerable:1b,Tags:[\"crit\"]}");
+            for (String style : new String[] {"star", "claws", "slash", "burst"}) {
+                config("\"critfx\",\"particles\"", "\"critfx.style\":\"" + style + "\"");
+                context.waitTicks(15);
+                context.runOnClient(client -> client.world.getEntities().forEach(entity -> {
+                    if (entity instanceof net.minecraft.entity.mob.HuskEntity) de.whitevisuals.Visuals.testCrit(entity); // Tags kennt nur der Server
+                }));
+                context.waitTicks(3);
+                context.takeScreenshot("crit-" + style);
+            }
+            world.getServer().runCommand("kill @e[tag=crit]");
+            // Schnellleiste in allen Stilen, Scoreboard verkleinert
+            world.getServer().runCommand("give @a minecraft:diamond_sword");
+            world.getServer().runCommand("give @a minecraft:cooked_beef 16");
+            world.getServer().runCommand("scoreboard objectives add wvtest dummy \"Test board\"");
+            world.getServer().runCommand("scoreboard objectives setdisplay sidebar wvtest");
+            world.getServer().runCommand("scoreboard players set Balance wvtest 25");
+            world.getServer().runCommand("scoreboard players set Ping wvtest 193");
+            for (String style : new String[] {"glass", "slots", "minimal", "solid", "pill"}) {
+                config("\"hotbar\",\"scoreboard\"", "\"hotbar.style\":\"" + style + "\",\"scoreboard.size\":\"70\"");
+                context.waitTicks(30);
+                context.takeScreenshot("hotbar-" + style);
+            }
+            world.getServer().runCommand("scoreboard objectives remove wvtest");
+            // Inventar in allen Stilen
+            for (String style : new String[] {"glass", "dark", "light", "neon", "minimal"}) {
+                config("\"invstyle\",\"hotbar\"", "\"invstyle.style\":\"" + style + "\"");
+                context.waitTicks(10);
+                context.getInput().pressKey(options -> options.inventoryKey);
+                context.waitTicks(10);
+                context.takeScreenshot("inventory-" + style);
+                context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+                context.waitTicks(5);
+            }
+            // Echte Hände mit Gegenstand in beiden Händen
+            world.getServer().runCommand("item replace entity @a weapon.offhand with minecraft:totem_of_undying");
+            config("\"realhands\"", "");
+            context.waitTicks(30);
+            context.takeScreenshot("real-hands");
+            // Shulker-Vorschau: Box in der Schnellleiste, Inventar öffnen, Shift über der Box
+            world.getServer().runCommand("item replace entity @a hotbar.2 with minecraft:shulker_box[container=[{slot:0,item:{id:\"minecraft:diamond\",count:12}},"
+                + "{slot:4,item:{id:\"minecraft:golden_apple\",count:3}},{slot:13,item:{id:\"minecraft:ender_pearl\",count:16}},{slot:26,item:{id:\"minecraft:totem_of_undying\",count:1}}]]");
+            world.getServer().runCommand("give @a minecraft:golden_apple 2");
+            world.getServer().runCommand("give @a minecraft:bread 5");
+            world.getServer().runCommand("effect give @a minecraft:hunger 3 50 true");
+            world.getServer().runCommand("damage @p 10");
+            config("\"shulker\",\"eathelper\"", "");
+            context.waitTicks(30);
+            context.getInput().pressKey(options -> options.inventoryKey);
+            context.waitTicks(10);
+            context.runOnClient(client -> { // Mitte von Schnellleisten-Fach 3 in Fensterpixeln
+                var screen = client.currentScreen;
+                double scale = client.getWindow().getScaleFactor();
+                cursor[0] = ((screen.width - 176) / 2 + 8 + 2 * 18 + 8) * scale;
+                cursor[1] = ((screen.height - 166) / 2 + 142 + 8) * scale;
+            });
+            context.getInput().setCursorPos(cursor[0], cursor[1]);
+            context.getInput().holdKey(GLFW.GLFW_KEY_LEFT_SHIFT);
+            context.waitTicks(5);
+            context.takeScreenshot("shulker-preview");
+            context.getInput().releaseKey(GLFW.GLFW_KEY_LEFT_SHIFT);
+            context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+            context.waitTicks(5);
+        }
+    }
+
+    /** Kurzer Lauf: Hauptmenü, Hand (leer, mit Schwert, mit Hand-Shader und Feuer), Dreizack, Paperdoll, Würfel, Weltenliste */
+    private void quick(ClientGameTestContext context) {
+        context.waitTicks(20);
+        context.takeScreenshot("q-title");
+        context.getInput().resizeWindow(1920, 1080);
+        context.waitTicks(20);
+        context.takeScreenshot("q-title-hd");
+        context.getInput().resizeWindow(854, 480);
+        context.runOnClient(client -> client.options.getEnableVsync().setValue(false));
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            world.getClientWorld().waitForChunksRender();
+            for (String command : new String[] {"gamemode survival @a", "time set 1000", "weather clear",
+                "execute at @p run fill ~-8 ~-1 ~-8 ~8 ~-1 ~8 minecraft:smooth_stone", "execute at @p run fill ~-8 ~ ~-8 ~8 ~6 ~8 minecraft:air",
+                "effect give @a minecraft:resistance 900 4 true", "tp @a ~ ~ ~ 0 20", "item replace entity @a weapon.mainhand with minecraft:air"}) {
+                world.getServer().runCommand(command);
+            }
+            config("\"realhands\"", "");
+            context.waitTicks(40);
+            context.takeScreenshot("q-hand-empty");
+            world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:diamond_sword");
+            context.waitTicks(20);
+            context.takeScreenshot("q-hand-sword");
+            config("\"realhands\",\"outline\",\"fireaura\"", "\"outline.mode\":\"glass\",\"fireaura.hand\":\"on\"");
+            context.waitTicks(30);
+            context.takeScreenshot("q-hand-shader-fire");
+            config("\"mainmenu\",\"helditem\",\"paperdoll\",\"aura\",\"worldparticles\",\"playerglow\"", "\"worldparticles.style\":\"cubes\",\"worldparticles.amount\":\"60\"");
+            world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:air");
+            context.runOnClient(client -> client.options.setPerspective(Perspective.THIRD_PERSON_FRONT));
+            context.waitTicks(120);
+            context.takeScreenshot("q-trident-paperdoll-cubes");
+            context.runOnClient(client -> client.options.setPerspective(Perspective.FIRST_PERSON));
+            features(context, world);
+            styles(context, world);
+        }
+        context.waitForScreen(TitleScreen.class);
+        // Server-Schutz im Menü, Configs mit Datei-Knöpfen, Freunde-Menü ohne Server
+        config("\"serverguard\",\"hitboxes\",\"online\"", "");
+        context.waitTicks(30);
+        context.runOnClient(client -> client.setScreen(new de.whitevisuals.SkinScreen(new TitleScreen())));
+        context.waitTicks(25);
+        context.runOnClient(client -> client.setScreen(new TitleScreen()));
+        context.waitTicks(5);
+        context.runOnClient(client -> client.setScreen(MenuScreen.testOpen(new TitleScreen())));
+        context.waitTicks(15);
+        context.takeScreenshot("q-menu-guard");
+        context.runOnClient(client -> ((MenuScreen) client.currentScreen).testEdit("hitboxes"));
+        context.waitTicks(10);
+        context.takeScreenshot("q-menu-hitboxes");
+        context.runOnClient(client -> ((MenuScreen) client.currentScreen).showConfigs());
+        context.waitTicks(10);
+        context.takeScreenshot("q-menu-configs");
+        context.runOnClient(client -> client.setScreen(new de.whitevisuals.FriendsScreen(new TitleScreen())));
+        context.waitTicks(10);
+        context.takeScreenshot("q-friends");
+        context.runOnClient(client -> client.setScreen(new TitleScreen()));
+        context.waitForScreen(TitleScreen.class);
+        context.runOnClient(client -> client.setScreen(new net.minecraft.client.gui.screen.world.SelectWorldScreen(client.currentScreen)));
+        context.waitTicks(30);
+        context.takeScreenshot("q-worlds");
+        context.getInput().resizeWindow(1920, 1080);
+        context.waitTicks(20);
+        context.takeScreenshot("q-worlds-hd");
+        context.runOnClient(client -> client.setScreen(new de.whitevisuals.SkinScreen(new TitleScreen())));
+        context.waitTicks(20);
+        context.takeScreenshot("q-skin-hd");
+        context.getInput().resizeWindow(854, 480);
+        context.runOnClient(client -> client.setScreen(new TitleScreen()));
+        context.waitTicks(10);
+    }
+
+    /** Module, die in das Weltbild eingreifen: je ein Bild ohne und mit dem Modul bei stehender Kamera */
+    private void compat(ClientGameTestContext context) {
+        context.runOnClient(client -> client.options.getEnableVsync().setValue(false));
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            world.getClientWorld().waitForChunksRender();
+            for (String command : new String[] {"gamerule advance_time false", "gamerule advance_weather false", "weather clear",
+                "execute at @p run fill ~-8 ~-1 ~-8 ~8 ~-1 ~8 minecraft:smooth_stone", "execute at @p run fill ~-8 ~ ~-8 ~8 ~6 ~8 minecraft:air",
+                "execute at @p run fill ~-6 ~ ~6 ~6 ~3 ~6 minecraft:bricks", "tp @a ~ ~ ~ 0 -5", "item replace entity @a weapon.mainhand with minecraft:diamond_sword"}) {
+                world.getServer().runCommand(command);
+            }
+            // Modul, Werte, Tageszeit
+            String[][] cases = {
+                {"bright", "", "18000"}, {"fogdistance", "fogdistance.start=0,fogdistance.end=10", "6000"}, {"sky", "sky.time=server,sky.fogdistance=25", "6000"},
+                {"timechanger", "timechanger.time=midnight", "6000"}, {"weather", "weather.mode=rain", "6000"}, {"seasons", "seasons.season=winter", "6000"},
+                {"aspect", "aspect.ratio=r11", "6000"}, {"shader", "shader.mode=mono,shader.strength=100", "6000"}, {"zoom", "", "6000"},
+                {"outline", "outline.mode=outline", "6000"}, {"fireaura", "", "6000"}, {"realhands", "", "6000"}, {"miniitems", "", "6000"},
+                {"viewmodel", "viewmodel.x=-60", "6000"}, {"lowfire", "", "6000"}, {"worldparticles", "worldparticles.amount=400", "18000"},
+                {"blockoverlay", "blockoverlay.opacity=70", "6000"}, {"hitcolor", "", "6000"}};
+            for (String[] one : cases) {
+                if (one[0].equals("zoom") || one[0].equals("hitcolor") || one[0].equals("lowfire")) continue; // brauchen Taste, Treffer oder Feuer
+                world.getServer().runCommand("time set " + one[2]);
+                context.runOnClient(client -> de.whitevisuals.Visuals.testApply(java.util.List.of(), java.util.Map.of()));
+                context.waitTicks(40);
+                context.takeScreenshot("c-" + one[0] + "-off");
+                java.util.Map<String, String> values = new java.util.HashMap<>();
+                for (String pair : one[1].split(",")) if (pair.contains("=")) values.put(pair.split("=")[0], pair.split("=")[1]);
+                context.runOnClient(client -> de.whitevisuals.Visuals.testApply(java.util.List.of(one[0]), values));
+                context.waitTicks(one[0].equals("weather") || one[0].equals("seasons") ? 120 : 40);
+                context.takeScreenshot("c-" + one[0] + "-on");
+            }
+        }
+    }
+
+    /**
+     * Verträglichkeit: jedes Modul und jede Auswahl einzeln in einer belebten Szene, danach alle zusammen,
+     * in erster und dritter Person und mit den Spielfenstern. Abgefangene Fehler lassen den Test scheitern.
+     */
+    private void sweep(ClientGameTestContext context) {
+        context.runOnClient(client -> client.options.getEnableVsync().setValue(false));
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            world.getClientWorld().waitForChunksRender();
+            for (String command : new String[] {"gamemode survival @a", "time set 6000",
+                "execute at @p run fill ~-8 ~-1 ~-8 ~8 ~-1 ~8 minecraft:smooth_stone", "execute at @p run fill ~-8 ~ ~-8 ~8 ~6 ~8 minecraft:air",
+                "tp @a ~ ~ ~ 0 8", "effect give @a minecraft:resistance 2000 4 true", "effect give @a minecraft:speed 2000 0",
+                "effect give @a minecraft:poison 2000 0", "item replace entity @a weapon.mainhand with minecraft:ender_pearl 16",
+                "item replace entity @a weapon.offhand with minecraft:totem_of_undying", "item replace entity @a armor.head with minecraft:iron_helmet[damage=150]",
+                "item replace entity @a armor.chest with minecraft:diamond_chestplate", "give @a minecraft:cooked_beef 8", "give @a minecraft:diamond_sword",
+                "execute as @p at @s run summon minecraft:villager ^ ^ ^3.2 {NoAI:1b,Silent:1b,Rotation:[180f,0f]}",
+                "execute as @p at @s run summon minecraft:husk ^3 ^ ^4 {NoAI:1b,Silent:1b}",
+                "execute as @p at @s run summon minecraft:end_crystal ^-3 ^ ^4 {ShowBottom:0b}",
+                "execute as @p at @s run summon minecraft:tnt ^-2 ^ ^6 {fuse:20000}",
+                "execute as @p at @s run summon minecraft:item ^1 ^ ^2 {Item:{id:\"minecraft:diamond\",count:3},PickupDelay:32767}",
+                "scoreboard objectives add wv dummy \"Board\"", "scoreboard objectives setdisplay sidebar wv", "scoreboard players set Line wv 3",
+                "bossbar add wv:bar \"Boss\"", "bossbar set wv:bar players @a", "say hello"}) {
+                world.getServer().runCommand(command);
+            }
+            context.waitTicks(40);
+            java.util.List<String[]> cases = de.whitevisuals.Visuals.testCases();
+            System.out.println("WVSWEEP cases=" + cases.size());
+            String last = "";
+            for (String[] one : cases) {
+                String module = one[0];
+                if (module.equals("discord")) continue; // würde den echten Discord-Status des Rechners ändern
+                java.util.Map<String, String> values = one[1].isEmpty() ? java.util.Map.of() : java.util.Map.of(one[1], one[2]);
+                context.runOnClient(client -> de.whitevisuals.Visuals.testApply(java.util.List.of(module), values));
+                if (!module.equals(last)) System.out.println("WVSWEEP " + module);
+                context.waitTicks(3);
+                context.runOnClient(client -> poke(client));
+                context.waitTicks(5);
+                if (!module.equals(last)) context.takeScreenshot("m-" + module);
+                last = module;
+                context.runOnClient(client -> {
+                    if (de.whitevisuals.Visuals.errors > 0) throw new AssertionError("Fehler bei " + String.join(" ", one));
+                });
+            }
+            // Alle Module zusammen, in beiden Ansichten und mit Fenstern
+            java.util.List<String> all = cases.stream().map(c -> c[0]).distinct().filter(m -> !m.equals("discord")).toList();
+            context.runOnClient(client -> de.whitevisuals.Visuals.testApply(all, java.util.Map.of()));
+            for (Perspective view : new Perspective[] {Perspective.FIRST_PERSON, Perspective.THIRD_PERSON_BACK, Perspective.THIRD_PERSON_FRONT}) {
+                context.runOnClient(client -> client.options.setPerspective(view));
+                context.waitTicks(30);
+                context.runOnClient(client -> poke(client));
+                context.waitTicks(8);
+                context.takeScreenshot("all-" + view.name().toLowerCase(java.util.Locale.ROOT));
+            }
+            context.runOnClient(client -> client.options.setPerspective(Perspective.FIRST_PERSON));
+            world.getServer().runCommand("weather rain");
+            context.getInput().holdKey(options -> options.forwardKey);
+            context.waitTicks(20);
+            context.getInput().releaseKey(options -> options.forwardKey);
+            context.getInput().pressKey(options -> options.inventoryKey);
+            context.waitTicks(10);
+            context.takeScreenshot("all-inventory");
+            context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+            context.waitTicks(5);
+            world.getServer().runCommand("gamemode creative @a");
+            context.waitTicks(10);
+            context.getInput().pressKey(options -> options.inventoryKey);
+            context.waitTicks(10);
+            context.takeScreenshot("all-creative");
+            context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+            context.waitTicks(5);
+            context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+            context.waitTicks(10);
+            context.takeScreenshot("all-pause");
+            context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+            context.waitTicks(5);
+            context.getInput().pressKey(GLFW.GLFW_KEY_RIGHT_SHIFT);
+            context.waitTicks(10);
+            context.takeScreenshot("all-menu");
+            context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+            context.waitTicks(5);
+            context.runOnClient(client -> {
+                if (de.whitevisuals.Visuals.errors > 0) throw new AssertionError("abgefangene Fehler: " + de.whitevisuals.Visuals.errors);
+                System.out.println("WVSWEEP done errors=0 fps=" + client.getCurrentFps() + " online=" + de.whitevisuals.Visuals.testState());
+            });
+        }
+    }
+
+    /** Ereignisse auslösen, auf die Effekte warten: Treffer, Krit, Tod, Sprung, Totem, Blockabbau, Schwung */
+    private static void poke(net.minecraft.client.MinecraftClient client) {
+        client.world.getEntities().forEach(entity -> {
+            if (entity instanceof net.minecraft.entity.mob.HuskEntity husk) {
+                de.whitevisuals.Visuals.testTarget(husk);
+                de.whitevisuals.Visuals.testCrit(husk);
+                de.whitevisuals.Visuals.testKill(husk);
+            }
+        });
+        de.whitevisuals.Visuals.testJump(client.player.getEntityPos().add(0, 0, 2));
+        de.whitevisuals.Visuals.totemPop(client.player);
+        de.whitevisuals.Visuals.blockBroken(client.player.getBlockPos().add(1, -1, 2));
+        client.player.swingHand(net.minecraft.util.Hand.MAIN_HAND);
+        client.player.jump();
+    }
+
+    /** Neue Module: HUD-Erweiterungen, Lebensbalken, Heilung, Block-Effekt, Haustier, Ohren, Nebel, Zeit, Wurf-Info, Totem-Leuchten */
+    private void features(ClientGameTestContext context, TestSingleplayerContext world) {
+        world.getServer().runCommand("kill @e[type=!player]");
+        world.getServer().runCommand("gamemode survival @a");
+        world.getServer().runCommand("tp @a ~ ~ ~ 0 10");
+        world.getServer().runCommand("execute as @p at @s run summon minecraft:villager ^ ^ ^3 {NoAI:1b,Silent:1b,Rotation:[180f,0f],Health:8f,HandItems:[{id:\"minecraft:totem_of_undying\",count:1},{}]}");
+        world.getServer().runCommand("effect give @a minecraft:speed 300 1 true");
+        world.getServer().runCommand("effect give @a minecraft:weakness 300 0 true");
+        world.getServer().runCommand("effect give @a minecraft:regeneration 300 0 true");
+        world.getServer().runCommand("item replace entity @a armor.head with minecraft:iron_helmet[damage=150]");
+        world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:ender_pearl[max_stack_size=16]");
+        config("\"targethud\",\"potions\",\"armorwarn\",\"keystrokes\",\"healthbar\",\"damagenumbers\",\"trajectories\",\"timechanger\",\"fogdistance\",\"blockfx\",\"totempop\"",
+            "\"timechanger.time\":\"sunset\",\"fogdistance.start\":\"10\",\"fogdistance.end\":\"40\"");
+        context.waitTicks(30);
+        context.runOnClient(client -> client.world.getEntities().forEach(e -> {
+            if (e instanceof net.minecraft.entity.passive.VillagerEntity h) de.whitevisuals.Visuals.testTarget(h);
+        }));
+        world.getServer().runCommand("effect give @e[type=villager] minecraft:instant_health 1 0 true");
+        context.waitTicks(4);
+        context.runOnClient(client -> de.whitevisuals.Visuals.blockBroken(client.player.getBlockPos().add(1, -1, 2)));
+        context.waitTicks(4);
+        context.takeScreenshot("f-hud-world");
+        context.runOnClient(client -> de.whitevisuals.Visuals.popFlash = System.currentTimeMillis());
+        context.waitTicks(3);
+        context.takeScreenshot("f-totemflash");
+        world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:air");
+        world.getServer().runCommand("kill @e[type=!player]");
+        config("\"pet\",\"headwear\",\"trails\"", "\"headwear.design\":\"foxears\",\"pet.type\":\"fox\"");
+        context.runOnClient(client -> client.options.setPerspective(Perspective.THIRD_PERSON_FRONT));
+        context.waitTicks(30);
+        context.takeScreenshot("f-pet-fox-ears");
+        config("\"pet\",\"headwear\"", "\"headwear.design\":\"catears\",\"pet.type\":\"bee\",\"pet.spot\":\"float\"");
+        context.waitTicks(30);
+        context.takeScreenshot("f-pet-bee-cat");
+        config("\"pet\",\"headwear\"", "\"headwear.design\":\"bandana\",\"pet.type\":\"spirit\"");
+        world.getServer().runCommand("item replace entity @a armor.head with minecraft:air");
+        context.waitTicks(30);
+        context.takeScreenshot("f-pet-spirit-bandana");
+        context.runOnClient(client -> client.options.setPerspective(Perspective.FIRST_PERSON));
+        world.getServer().runCommand("item replace entity @a armor.head with minecraft:carved_pumpkin");
+        config("\"nooverlay\"", "");
+        context.waitTicks(25);
+        context.takeScreenshot("f-nooverlay-pumpkin");
+        world.getServer().runCommand("item replace entity @a armor.head with minecraft:air");
+        world.getServer().runCommand("effect clear @a");
+    }
+
+    /** Neue Stile: Kill, Ziel, Sprung, Krit, Welt-Partikel, Treffer-Partikel; Creative-Inventar mit eigenem Design */
+    private void styles(ClientGameTestContext context, TestSingleplayerContext world) {
+        world.getServer().runCommand("kill @e[type=!player]");
+        world.getServer().runCommand("tp @a ~ ~ ~ 0 15");
+        world.getServer().runCommand("execute as @p at @s run summon minecraft:husk ^ ^ ^3.2 {NoAI:1b,Silent:1b,Invulnerable:1b,Rotation:[180f,0f]}");
+        context.waitTicks(10);
+        java.util.function.Consumer<java.util.function.Consumer<net.minecraft.entity.LivingEntity>> husk = action -> context.runOnClient(client ->
+            client.world.getEntities().forEach(e -> { if (e instanceof net.minecraft.entity.mob.HuskEntity h) action.accept(h); }));
+        for (String style : new String[] {"vortex", "lightning", "nova", "soul", "risingrings", "dissolve"}) {
+            config("\"killfx\"", "\"killfx.style\":\"" + style + "\"");
+            context.waitTicks(25);
+            husk.accept(de.whitevisuals.Visuals::testKill);
+            context.waitTicks(style.equals("lightning") ? 4 : 12);
+            context.takeScreenshot("s-kill-" + style);
+        }
+        for (String style : new String[] {"halo", "spiral", "brackets"}) {
+            config("\"targetfx\"", "\"targetfx.mode\":\"" + style + "\"");
+            context.waitTicks(25);
+            husk.accept(de.whitevisuals.Visuals::testTarget);
+            context.waitTicks(10);
+            context.takeScreenshot("s-target-" + style);
+        }
+        for (String style : new String[] {"cross", "bolt", "shards", "flare", "spiral", "comic"}) {
+            config("\"critfx\"", "\"critfx.style\":\"" + style + "\"");
+            context.waitTicks(25);
+            husk.accept(de.whitevisuals.Visuals::testCrit);
+            context.waitTicks(4);
+            context.takeScreenshot("s-crit-" + style);
+        }
+        world.getServer().runCommand("tp @a ~ ~ ~ 0 60");
+        for (String style : new String[] {"wavy", "fountain", "flower", "grid"}) {
+            config("\"jump\"", "\"jump.style\":\"" + style + "\"");
+            context.waitTicks(25);
+            context.runOnClient(client -> de.whitevisuals.Visuals.testJump(client.player.getEntityPos().add(0, 0, 2)));
+            context.waitTicks(8);
+            context.takeScreenshot("s-jump-" + style);
+        }
+        world.getServer().runCommand("tp @a ~ ~ ~ 0 0");
+        for (String style : new String[] {"snow", "fireflies", "embers", "bubbles", "leaves", "petals", "sparkles", "dust"}) {
+            config("\"worldparticles\"", "\"worldparticles.style\":\"" + style + "\",\"worldparticles.amount\":\"300\"");
+            context.waitTicks(80);
+            context.takeScreenshot("s-world-" + style);
+        }
+        world.getServer().runCommand("gamemode creative @a");
+        for (String style : new String[] {"glass", "light"}) {
+            config("\"invstyle\"", "\"invstyle.style\":\"" + style + "\"");
+            context.waitTicks(25);
+            context.getInput().pressKey(options -> options.inventoryKey);
+            context.waitTicks(15);
+            context.takeScreenshot("s-creative-" + style);
+            context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+            context.waitTicks(5);
+        }
+    }
+
+    /** Leistung: echte Konfiguration, ein paar Wesen, 40 s laufen lassen und Bilder pro Sekunde ausgeben */
+    private void perf(ClientGameTestContext context, Path config) {
+        context.runOnClient(client -> client.options.getEnableVsync().setValue(false));
+        context.runOnClient(client -> client.options.getMaxFps().setValue(260));
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            world.getClientWorld().waitForChunksRender();
+            for (String command : new String[] {"gamemode survival @a", "time set 1000", "effect give @a minecraft:resistance 900 4 true",
+                "execute at @p run fill ~-8 ~-1 ~-8 ~8 ~-1 ~8 minecraft:smooth_stone", "item replace entity @a weapon.mainhand with minecraft:diamond_sword",
+                "execute at @p run summon minecraft:villager ~3 ~ ~3 {NoAI:1b}", "execute at @p run summon minecraft:husk ~-3 ~ ~3 {NoAI:1b}",
+                "execute at @p run summon minecraft:end_crystal ~4 ~ ~-2", "tp @a ~ ~ ~ 30 5"}) {
+                world.getServer().runCommand(command);
+            }
+            try {
+                Path target = FabricLoader.getInstance().getGameDir().resolve("whitevisuals").resolve("config.json");
+                Files.createDirectories(target.getParent());
+                Files.copy(config, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                Files.setLastModifiedTime(target, FileTime.fromMillis(System.currentTimeMillis() + 5000));
+            } catch (IOException error) {
+                throw new UncheckedIOException(error);
+            }
+            for (int second = 0; second < 40; second++) {
+                context.waitTicks(20);
+                if (second % 5 == 4) context.runOnClient(client -> System.out.println("WVPERF fps=" + client.getCurrentFps()));
+            }
+            context.takeScreenshot("perf");
+            world.getServer().runCommand("tp @a ~ ~ ~ 30 -30"); // Blick zum Saturn am Himmel
+            context.waitTicks(20);
+            context.takeScreenshot("perf-saturn");
+        }
+    }
+
+    private void config(String modules, String settings) {
+        Path folder = FabricLoader.getInstance().getGameDir().resolve("whitevisuals");
+        try {
+            Files.createDirectories(folder);
+            Path file = folder.resolve("config.json");
+            Files.writeString(file, "{\"modules\":[" + modules + "],\"settings\":{" + settings + "}}");
+            // Eindeutiger Zeitstempel, damit jede Änderung sicher neu gelesen wird
+            Files.setLastModifiedTime(file, FileTime.fromMillis(System.currentTimeMillis() + ++writes));
+        } catch (IOException error) {
+            throw new UncheckedIOException(error);
+        }
+    }
+}

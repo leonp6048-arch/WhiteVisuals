@@ -1,0 +1,62 @@
+{
+  "id": "fabric-loader-0.18.1-1.21.11",
+  "inheritsFrom": "1.21.11",
+  "releaseTime": "2026-01-01T00:00:00+0000",
+  "time": "2026-01-01T00:00:00+0000",
+  "type": "release",
+  "mainClass": "net.fabricmc.loader.impl.launch.knot.KnotClient",
+  "arguments": {
+    "game": [],
+    "jvm": [
+      "-DFabricMcEmu= net.minecraft.client.main.Main "
+    ]
+  },
+  "libraries": [
+    {
+      "name": "org.ow2.asm:asm:9.9",
+      "url": "https://maven.fabricmc.net/",
+      "sha1": "c29635c8a7afa03d74b33c1884df8abb2b3f3dcc",
+      "size": 126122
+    },
+    {
+      "name": "org.ow2.asm:asm-analysis:9.9",
+      "url": "https://maven.fabricmc.net/",
+      "sha1": "0bf4fa6e66638851c1cd22c2caea0c3ee5d5f437",
+      "size": 35149
+    },
+    {
+      "name": "org.ow2.asm:asm-commons:9.9",
+      "url": "https://maven.fabricmc.net/",
+      "sha1": "db9165a3bf908ded6b08612d583a15d1d0c7bda0",
+      "size": 74348
+    },
+    {
+      "name": "org.ow2.asm:asm-tree:9.9",
+      "url": "https://maven.fabricmc.net/",
+      "sha1": "f8de6eead6d24dd0f45bd065bbe112b2cda6ea21",
+      "size": 51947
+    },
+    {
+      "name": "org.ow2.asm:asm-util:9.9",
+      "url": "https://maven.fabricmc.net/",
+      "sha1": "42fdfc0508b43807c8078d6e82ecff2ce2112ae8",
+      "size": 94565
+    },
+    {
+      "name": "net.fabricmc:sponge-mixin:0.16.5+mixin.0.8.7",
+      "url": "https://maven.fabricmc.net/",
+      "sha1": "80fc3a9f592673cea87f4cd702f87991c6c9fe4d",
+      "size": 1504519
+    },
+    {
+      "name": "net.fabricmc:intermediary:1.21.11",
+      "url": "https://maven.fabricmc.net/"
+    },
+    {
+      "name": "net.fabricmc:fabric-loader:0.18.1",
+      "url": "https://maven.fabricmc.net/",
+      "sha1": "2f1cf1fa62e868562f522698cce909fa1c474d36",
+      "size": 1944103
+    }
+  ]
+}

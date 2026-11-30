@@ -1,0 +1,144 @@
+'use strict';
+/* Website: Konto, Shop, Konfigurationen, Verknüpfen mit Minecraft */
+const express = require('express');
+const crypto = require('node:crypto');
+const S = require('./security.js');
+const { PLANS, SHOP, ITEM_PRICE, cleanLook } = require('./catalog.js');
+const payments = require('./payments.js');
+const { parse, publicProfile } = require('./players.js');
+const configs = require('./configs.js');
+
+module.exports = function webRoutes(db, config, hub) {
+  const router = express.Router();
+  const auth = S.requireAuth(db, 'web');
+  const slow = S.rateLimit(20, 10 * 60e3); // Anmeldeversuche
+  const userOf = (req) => db.one('SELECT * FROM users WHERE id = $1', [req.subject]);
+
+  async function me(user) {
+    const owned = [...await payments.ownedSet(db, user.id)];
+    const purchases = await db.query('SELECT kind, ref, cents, provider, created FROM purchases WHERE user_id = $1 ORDER BY created', [user.id]);
+    const players = await db.query('SELECT uuid, name FROM players WHERE user_id = $1 ORDER BY name_lower', [user.id]);
+    return {
+      email: user.email, name: user.name, plan: payments.planOf(user), owned,
+      look: parse(user.look, {}),
+      purchases: purchases.map((p) => ({ kind: p.kind, ref: p.ref, cents: p.cents, provider: p.provider, date: p.created })),
+      configs: await configs.list(db, user.id),
+      players,
+    };
+  }
+
+  router.post('/auth/register', slow, async (req, res) => {
+    const email = S.str(req.body?.email, 120)?.trim().toLowerCase();
+    const name = S.mcName(req.body?.name);
+    const password = S.str(req.body?.password, 200, 8);
+    if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ error: 'email' });
+    if (!name) return res.status(400).json({ error: 'name' });
+    if (!password) return res.status(400).json({ error: 'password' });
+    if (req.body.termsAccepted !== true) return res.status(400).json({ error: 'terms_required' });
+    const id = S.randomId();
+    const created = await db.query('INSERT INTO users (id, email, name, pass, created) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (email) DO NOTHING RETURNING id',
+      [id, email, name, await S.hashPassword(password), Date.now()]);
+    if (!created.length) return res.status(409).json({ error: 'exists' });
+    res.status(201).json({ token: await S.createSession(db, 'web', id), me: await me(await db.one('SELECT * FROM users WHERE id = $1', [id])) });
+  });
+
+  router.post('/auth/login', slow, async (req, res) => {
+    const email = S.str(req.body?.email, 120)?.trim().toLowerCase();
+    const password = S.str(req.body?.password, 200);
+    const user = email ? await db.one('SELECT * FROM users WHERE email = $1', [email]) : null;
+    if (!await S.checkPassword(password || '', user?.pass)) return res.status(401).json({ error: 'login' });
+    res.json({ token: await S.createSession(db, 'web', user.id), me: await me(user) });
+  });
+
+  router.post('/auth/logout', auth, async (req, res) => {
+    await S.endSession(db, req.token);
+    res.json({ ok: true });
+  });
+
+  router.get('/me', auth, async (req, res) => res.json(await me(await userOf(req))));
+
+  router.put('/me', auth, async (req, res) => {
+    const name = req.body?.name === undefined ? null : S.mcName(req.body.name);
+    if (req.body?.name !== undefined && !name) return res.status(400).json({ error: 'name' });
+    if (name) await db.query('UPDATE users SET name = $1 WHERE id = $2', [name, req.subject]);
+    if (req.body?.look !== undefined) {
+      const look = JSON.stringify(cleanLook(req.body.look));
+      await db.query('UPDATE users SET look = $1 WHERE id = $2', [look, req.subject]);
+      // verknüpfte Spieler übernehmen den Look; die Mod holt ihn sofort oder beim nächsten Start
+      const players = await db.query('UPDATE players SET look = $1, look_at = $2, look_by = $3 WHERE user_id = $4 RETURNING *', [look, Date.now(), 'web', req.subject]);
+      for (const player of players) {
+        hub.notify(player.uuid, { type: 'web-look', look: parse(look, {}), at: player.look_at });
+        hub.profileChanged(player.uuid, (await publicProfile(db, player)).look);
+      }
+    }
+    res.json(await me(await userOf(req)));
+  });
+
+  /* Auskunft und Löschung (DSGVO) */
+  router.get('/me/export', auth, async (req, res) => {
+    const user = await userOf(req);
+    const players = await db.query('SELECT uuid, name, look, skin_model, last_seen FROM players WHERE user_id = $1', [req.subject]);
+    const friends = [];
+    for (const p of players) friends.push(...await db.query('SELECT a, b, state, created FROM friends WHERE a = $1 OR b = $2', [p.uuid, p.uuid]));
+    res.set('Content-Disposition', 'attachment; filename="whitevisuals-daten.json"').json({ account: await me(user), created: user.created, players, friends });
+  });
+
+  router.delete('/me', auth, async (req, res) => {
+    if (!await S.checkPassword(S.str(req.body?.password, 200) || '', (await userOf(req)).pass)) return res.status(403).json({ error: 'password' });
+    const players = await db.query('SELECT uuid FROM players WHERE user_id = $1', [req.subject]);
+    for (const { uuid } of players) {
+      await db.query('DELETE FROM friends WHERE a = $1 OR b = $2', [uuid, uuid]);
+      await db.query('DELETE FROM waypoints WHERE from_uuid = $1 OR to_uuid = $2', [uuid, uuid]);
+      await db.query('DELETE FROM sessions WHERE subject = $1', [uuid]);
+      await db.query('DELETE FROM players WHERE uuid = $1', [uuid]);
+    }
+    await configs.removeAll(db, req.subject);
+    for (const table of ['owned', 'link_codes']) await db.query(`DELETE FROM ${table} WHERE user_id = $1`, [req.subject]);
+    // Zahlungsbelege müssen aufbewahrt werden: vom Konto getrennt, ohne Namen und E-Mail
+    await db.query("UPDATE purchases SET user_id = 'deleted' WHERE user_id = $1", [req.subject]);
+    await db.query("UPDATE checkouts SET user_id = 'deleted' WHERE user_id = $1", [req.subject]);
+    await db.query('DELETE FROM sessions WHERE subject = $1', [req.subject]);
+    await db.query('DELETE FROM users WHERE id = $1', [req.subject]);
+    res.json({ ok: true });
+  });
+
+  /* Verknüpfen: Code auf der Website erzeugen, in der Mod eingeben */
+  router.post('/me/link-code', auth, S.rateLimit(10, 10 * 60e3, (r) => r.subject), async (req, res) => {
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const code = Array.from(crypto.randomBytes(8), (b) => alphabet[b % 32]).join('');
+    await db.query('DELETE FROM link_codes WHERE user_id = $1 OR expires < $2', [req.subject, Date.now()]);
+    await db.query('INSERT INTO link_codes (code, user_id, expires) VALUES ($1, $2, $3)', [code, req.subject, Date.now() + 10 * 60e3]);
+    res.json({ code, minutes: 10 });
+  });
+
+  router.delete('/me/players/:uuid', auth, async (req, res) => {
+    await db.query('UPDATE players SET user_id = NULL WHERE uuid = $1 AND user_id = $2', [S.uuid(req.params.uuid), req.subject]);
+    res.json(await me(await userOf(req)));
+  });
+
+  /* Cloud-Konfigurationen: Teil der Tarife */
+  router.post('/me/configs', auth, async (req, res) => {
+    const user = await userOf(req);
+    const failed = await configs.save(db, user, req.body);
+    if (failed) return res.status(failed.status).json({ error: failed.error });
+    res.status(201).json(await me(user));
+  });
+
+  router.delete('/me/configs/:id', auth, async (req, res) => {
+    await configs.remove(db, req.subject, req.params.id);
+    res.json(await me(await userOf(req)));
+  });
+
+  router.get('/shop', (req, res) => res.json({
+    payments: payments.mode(config), itemCents: ITEM_PRICE.cents,
+    plans: Object.values(PLANS).map((p) => ({ id: p.id, days: p.days, cents: p.cents })),
+    items: SHOP.map((s) => ({ id: s.id, slot: s.slot })),
+  }));
+
+  router.post('/shop/checkout', auth, S.rateLimit(20, 10 * 60e3, (r) => r.subject), async (req, res) => {
+    const result = await payments.checkout(db, config, await userOf(req), req.body);
+    res.status(result.status).json(result.body);
+  });
+
+  return router;
+};

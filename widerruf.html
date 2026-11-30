@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="wv-api" content="">
+  <title>Widerrufsbelehrung – WhiteVisuals</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/styles.css">
+  <script>
+    try { if (localStorage.getItem('wv-theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
+  </script>
+</head>
+<body class="legal-page">
+  <main class="legal wrap">
+    <p><a class="btn btn-sm" href="index.html">← WhiteVisuals</a></p>
+    <nav class="legal-nav" aria-label="Rechtliches"><a class="btn btn-sm" href="impressum.html">Impressum</a><a class="btn btn-sm" href="datenschutz.html">Datenschutz</a><a class="btn btn-sm" href="agb.html">AGB</a><a class="btn btn-sm btn-solid" href="widerruf.html" aria-current="page">Widerruf</a><a class="btn btn-sm" href="lizenzen.html">Lizenzen</a></nav>
+    <h1>Widerrufsbelehrung</h1>
+<p class="legal-todo"><strong>Vorlage – vor der Veröffentlichung ausfüllen und rechtlich prüfen lassen.</strong> Markierte Stellen fehlen noch.</p>
+<h2>Widerrufsrecht</h2>
+<p>Du hast das Recht, binnen vierzehn Tagen ohne Angabe von Gründen diesen Vertrag zu widerrufen. Die Widerrufsfrist beträgt vierzehn Tage ab dem Tag des Vertragsabschlusses.</p>
+<p>Um dein Widerrufsrecht auszuüben, musst du uns (<mark>[Name, Anschrift, E-Mail-Adresse, ggf. Telefonnummer]</mark>) mittels einer eindeutigen Erklärung (z. B. ein mit der Post versandter Brief oder eine E-Mail) über deinen Entschluss, diesen Vertrag zu widerrufen, informieren. Du kannst dafür das Muster-Widerrufsformular verwenden, das jedoch nicht vorgeschrieben ist.</p>
+<p>Du kannst den Vertrag auch online über die Funktion <a href="#erklaeren">„Vertrag widerrufen“</a> auf dieser Seite widerrufen. Nutzt du diese Funktion, übermitteln wir dir unverzüglich auf einem dauerhaften Datenträger (z. B. per E-Mail) eine Eingangsbestätigung mit dem Inhalt der Erklärung sowie Datum und Uhrzeit ihres Eingangs.</p>
+<p>Zur Wahrung der Widerrufsfrist reicht es aus, dass du die Mitteilung über die Ausübung des Widerrufsrechts vor Ablauf der Widerrufsfrist absendest.</p>
+<h2>Folgen des Widerrufs</h2>
+<p>Wenn du diesen Vertrag widerrufst, haben wir dir alle Zahlungen, die wir von dir erhalten haben, unverzüglich und spätestens binnen vierzehn Tagen ab dem Tag zurückzuzahlen, an dem die Mitteilung über deinen Widerruf bei uns eingegangen ist. Für diese Rückzahlung verwenden wir dasselbe Zahlungsmittel, das du bei der ursprünglichen Transaktion eingesetzt hast, es sei denn, mit dir wurde ausdrücklich etwas anderes vereinbart; in keinem Fall werden dir wegen dieser Rückzahlung Entgelte berechnet.</p>
+<h2>Erlöschen des Widerrufsrechts bei digitalen Inhalten</h2>
+<p>Das Widerrufsrecht erlischt bei Verträgen über die Bereitstellung von nicht auf einem körperlichen Datenträger befindlichen digitalen Inhalten, wenn wir mit der Vertragserfüllung begonnen haben, nachdem du (1) ausdrücklich zugestimmt hast, dass wir mit der Vertragserfüllung vor Ablauf der Widerrufsfrist beginnen, (2) deine Kenntnis davon bestätigt hast, dass du durch deine Zustimmung mit Beginn der Vertragserfüllung dein Widerrufsrecht verlierst, und (3) wir dir eine Bestätigung des Vertrags auf einem dauerhaften Datenträger zur Verfügung gestellt haben (§ 356 Abs. 5 BGB).</p>
+<p>Beim Kauf setzt du dafür ein eigenes, nicht vorausgewähltes Häkchen: „Ich verlange ausdrücklich, dass die Bereitstellung sofort beginnt, und weiß, dass ich dadurch mein Widerrufsrecht verliere.“</p>
+<h2>Muster-Widerrufsformular</h2>
+<p>(Wenn du den Vertrag widerrufen willst, fülle dieses Formular aus und sende es zurück.)</p>
+<blockquote><p>An <mark>[Name, Anschrift, E-Mail-Adresse]</mark>:<br>Hiermit widerrufe(n) ich/wir (*) den von mir/uns (*) abgeschlossenen Vertrag über den Kauf der folgenden Waren (*)/die Erbringung der folgenden Dienstleistung (*)<br>– Bestellt am (*)/erhalten am (*)<br>– Name des/der Verbraucher(s)<br>– Anschrift des/der Verbraucher(s)<br>– Unterschrift des/der Verbraucher(s) (nur bei Mitteilung auf Papier)<br>– Datum<br>(*) Unzutreffendes streichen.</p></blockquote>
+<h2 id="erklaeren">Vertrag widerrufen</h2>
+<form id="withdrawForm" class="legal-form" novalidate>
+  <label class="field"><span>Name</span><input name="name" required maxlength="100" autocomplete="name"></label>
+  <label class="field"><span>E-Mail für die Eingangsbestätigung</span><input name="email" type="email" required maxlength="120" autocomplete="email"></label>
+  <label class="field"><span>Welcher Vertrag? (Artikel, Bestelldatum oder Konto-E-Mail)</span><textarea name="contract" required maxlength="1000" rows="3"></textarea></label>
+  <p class="error" id="withdrawError" role="alert" hidden></p>
+  <button class="btn btn-solid btn-lg" type="submit" id="withdrawNext">Vertrag widerrufen</button>
+</form>
+<div id="withdrawConfirm" hidden>
+  <p>Bitte prüfe deine Angaben:</p><blockquote id="withdrawSummary"></blockquote>
+  <div class="legal-row"><button class="btn btn-solid btn-lg" type="button" id="withdrawSend">Widerruf bestätigen</button><button class="btn" type="button" id="withdrawBack">Zurück</button></div>
+</div>
+<div id="withdrawDone" hidden></div>
+    <footer class="legal-foot"><p>Kein offizielles Minecraft-Produkt. Nicht von Mojang oder Microsoft genehmigt oder mit ihnen verbunden. „Minecraft“ ist eine Marke der Mojang AB. NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.</p></footer>
+  </main>
+  <script src="js/withdraw.js"></script>
+</body>
+</html>

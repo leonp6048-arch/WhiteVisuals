@@ -1,0 +1,228 @@
+package de.whitevisuals;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.screen.GameMenuScreen;
+import net.minecraft.client.texture.NativeImage;
+import net.minecraft.client.texture.NativeImageBackedTexture;
+import net.minecraft.client.toast.SystemToast;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.entity.player.PlayerSkinType;
+import net.minecraft.item.ItemStack;
+import net.minecraft.registry.Registries;
+import net.minecraft.text.Text;
+import net.minecraft.util.AssetInfo;
+import net.minecraft.util.Identifier;
+
+/** Minecraft-Seite der Online-Funktionen: Anmeldung, pro Tick senden und abrufen, Looks und Skins anderer anwenden */
+public final class OnlineClient {
+    /** Look-Slot der Website ↔ Modul und Einstellung der Mod */
+    private static final String[][] SLOTS = {
+        {"cape", "cape", "cape.design"}, {"hat", "headwear", "headwear.design"}, {"wings", "wings", "wings.design"},
+        {"item", "helditem", "helditem.design"}, {"back", "backpack", "backpack.design"}, {"mood", "mood", "mood.design"},
+        {"pet", "pet", "pet.type"},
+    };
+
+    static Online online;
+    private static Settings settings;
+    private static int ticks;
+    private static List<UUID> watched = List.of();
+    private static String sentInventory = "";
+    private static final Map<String, RemoteSkin> SKINS = new ConcurrentHashMap<>();
+
+    private record RemoteSkin(long at, AssetInfo.TextureAsset texture) {}
+
+    private OnlineClient() {}
+
+    static void init(Settings own) {
+        settings = own;
+        MinecraftClient client = MinecraftClient.getInstance();
+        var session = client.getSession();
+        online = new Online(Online.address(), session.getUsername(), serverId -> {
+            // Nur Mojang bekommt das Zugriffstoken: dieselbe Prüfung wie beim Betreten eines Servers
+            client.getApiServices().sessionService().joinServer(session.getUuidOrNull(), session.getAccessToken(), serverId);
+        }, client::execute);
+        online.ownLook = () -> ownLook(settings);
+        online.webLook = OnlineClient::applyWebLook;
+        online.notices = notice -> client.execute(() -> SystemToast.add(client.getToastManager(), SystemToast.Type.PERIODIC_NOTIFICATION,
+            Text.literal("WhiteVisuals"), Text.translatable(notice[0], notice[1])));
+    }
+
+    static void tick(MinecraftClient client) {
+        if (online == null) return;
+        online.enable(settings.enabled("online"));
+        if (!online.online()) return;
+        ticks++;
+        if (ticks % 20 == 0) {
+            online.publishLook();
+            var server = client.getCurrentServerEntry();
+            online.status(settings.on("online.presence") && server != null && client.world != null ? server.address : null);
+        }
+        if (ticks % 40 == 5) {
+            List<UUID> visible = new ArrayList<>();
+            if (client.world != null && settings.on("online.cosmetics")) {
+                for (PlayerEntity player : client.world.getPlayers()) {
+                    if (player != client.player && player.getUuid().version() == 4 && visible.size() < 100) visible.add(player.getUuid()); // NPCs haben andere UUIDs
+                }
+            }
+            if (!visible.equals(watched) || ticks % 600 == 5) {
+                watched = visible;
+                online.watch(visible);
+            }
+        }
+        if (ticks % 20 == 10) {
+            // Inventar nur senden, wenn eingeschaltet, ein Freund zuschaut und sich etwas geändert hat
+            // auf gesperrten (strengen) Servern wird auch das Inventar nicht geteilt
+            if (online.inventoryWanted > 0 && settings.on("online.inventory") && client.player != null && !settings.blocked("hitboxes")) {
+                List<Online.Item> items = inventory(client);
+                String now = items.toString();
+                if (!now.equals(sentInventory) || ticks % 200 == 10) {
+                    sentInventory = now;
+                    online.sendInventory(items);
+                }
+            } else {
+                sentInventory = "";
+            }
+            // Inventar der Freunde nur abonnieren, solange die Freunde-Karte im Esc-Menü offen ist
+            boolean looking = client.currentScreen instanceof GameMenuScreen && settings.enabled("friends") && settings.on("friends.panel");
+            for (Online.Friend friend : online.friends) {
+                if (!friend.state().equals("accepted")) continue;
+                boolean want = looking && friend.online();
+                if (want != watching.contains(friend.uuid())) {
+                    online.watchInventory(friend.uuid(), want);
+                    if (want) watching.add(friend.uuid());
+                    else watching.remove(friend.uuid());
+                }
+            }
+        }
+    }
+
+    private static final java.util.Set<String> watching = new java.util.HashSet<>();
+
+    private static List<Online.Item> inventory(MinecraftClient client) {
+        List<Online.Item> items = new ArrayList<>();
+        var inventory = client.player.getInventory();
+        for (int slot = 0; slot < Math.min(41, inventory.size()); slot++) {
+            ItemStack stack = inventory.getStack(slot);
+            if (!stack.isEmpty()) items.add(new Online.Item(slot, Registries.ITEM.getId(stack.getItem()).toString(), Math.min(99, stack.getCount()), Math.min(100000, stack.getDamage())));
+        }
+        return items;
+    }
+
+    /** Gegenstand aus der Übertragung; unbekannte werden leer */
+    static ItemStack stack(Online.Item item) {
+        Identifier id = Identifier.tryParse(item.id());
+        if (id == null || !Registries.ITEM.containsId(id)) return ItemStack.EMPTY;
+        ItemStack stack = new ItemStack(Registries.ITEM.get(id), item.count());
+        if (stack.isDamageable()) stack.setDamage(Math.min(item.damage(), stack.getMaxDamage() - 1));
+        return stack;
+    }
+
+    /* ---------- Look ---------- */
+
+    static Map<String, String> ownLook(Settings settings) {
+        Map<String, String> look = new LinkedHashMap<>();
+        for (String[] slot : SLOTS) {
+            String id = settings.enabled(slot[1]) ? settings.get(slot[2]) : "none";
+            if (slot[0].equals("cape") && id.equals("cape_mono")) id = "mono";
+            look.put(slot[0], id);
+        }
+        // China-Hut der Website: Modul „hat“, wenn keine andere Kopfbedeckung getragen wird
+        if (look.get("hat").equals("none") && settings.enabled("hat")) look.put("hat", "cone");
+        if (settings.enabled("pet")) look.put("petspot", settings.get("pet.spot"));
+        return look;
+    }
+
+    /** Auf der Website geänderter Look: Module und Designs übernehmen; unbekannte Werte ignorieren */
+    private static void applyWebLook(Map<String, String> look) {
+        for (String[] slot : SLOTS) {
+            String id = look.get(slot[0]);
+            if (id == null) continue;
+            if (slot[0].equals("cape") && id.equals("mono")) id = "cape_mono";
+            if (slot[0].equals("hat")) {
+                set("hat", id.equals("cone"));
+                if (id.equals("cone")) id = "none";
+            }
+            boolean known = Catalog.option(slot[2]).choices().contains(id);
+            if (known) settings.set(slot[2], id);
+            set(slot[1], known);
+        }
+        settings.save();
+    }
+
+    private static void set(String module, boolean on) {
+        if (settings.chosen(module) != on) settings.toggle(module);
+    }
+
+    /** Veröffentlichter Look eines anderen Spielers oder null (offline, ausgeschaltet, nutzt WhiteVisuals nicht) */
+    static Map<String, String> look(UUID player) {
+        if (online == null || !online.online() || !settings.on("online.cosmetics")) return null;
+        Map<String, String> look = online.looks.get(player.toString());
+        return look == null || look.isEmpty() ? null : look;
+    }
+
+    /** Umhang eines anderen Spielers: nur bekannte Designs */
+    public static AssetInfo.TextureAsset capeOf(UUID player) {
+        Map<String, String> look = look(player);
+        if (look == null) return null;
+        String design = look.getOrDefault("cape", "none");
+        if (design.equals("mono")) design = "cape_mono";
+        if (!Catalog.option("cape.design").choices().contains(design)) return null;
+        Identifier id = Identifier.of("whitevisuals", "cape/" + design);
+        return new AssetInfo.TextureAssetInfo(id);
+    }
+
+    /* ---------- Skins der Freunde ---------- */
+
+    /** Skin eines Freundes (nur angenommene Freundschaft) oder null; lädt beim ersten Mal im Hintergrund */
+    public static AssetInfo.TextureAsset skinOf(String name) {
+        if (online == null || !online.online() || !settings.on("online.cosmetics")) return null;
+        Online.Friend friend = online.friend(name);
+        if (friend == null || friend.skinAt() == 0 || !friend.state().equals("accepted")) return null;
+        RemoteSkin skin = SKINS.get(friend.uuid());
+        if (skin != null && skin.at() == friend.skinAt()) return skin.texture();
+        SKINS.put(friend.uuid(), new RemoteSkin(friend.skinAt(), null)); // nur einmal anfragen
+        online.friendSkin(friend.uuid(), png -> MinecraftClient.getInstance().execute(() -> register(friend, png)));
+        return null;
+    }
+
+    private static void register(Online.Friend friend, byte[] png) {
+        try {
+            NativeImage image = NativeImage.read(png);
+            if (image.getWidth() != 64 || image.getHeight() != 64) {
+                image.close();
+                return;
+            }
+            Identifier id = Identifier.of("whitevisuals", "dynamic/friend/" + friend.uuid().replace("-", ""));
+            MinecraftClient.getInstance().getTextureManager().registerTexture(id, new NativeImageBackedTexture(() -> "whitevisuals friend skin", image));
+            SKINS.put(friend.uuid(), new RemoteSkin(friend.skinAt(), new AssetInfo.TextureAssetInfo(id, id)));
+        } catch (IOException | RuntimeException error) {
+            // kaputtes Bild: Konto-Skin behalten
+        }
+    }
+
+    public static PlayerSkinType skinModel(String name) {
+        Online.Friend friend = online == null ? null : online.friend(name);
+        return friend != null && friend.slim() ? PlayerSkinType.SLIM : PlayerSkinType.WIDE;
+    }
+
+    /** Eigenen Skin hochladen oder entfernen (nach dem Wählen im Skin-Menü) */
+    static void uploadSkin(boolean remove) {
+        if (online == null || !online.online()) return;
+        try {
+            if (remove) online.skin(null, false);
+            else if (Files.isRegularFile(Skins.file()) && Files.size(Skins.file()) <= 32768) {
+                online.skin(Files.readAllBytes(Skins.file()), settings.get("skin.model").equals("slim"));
+            }
+        } catch (IOException error) {
+            // bleibt nur lokal
+        }
+    }
+}

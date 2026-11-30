@@ -1,0 +1,163 @@
+// Bauen ohne Downloads (alles liegt im Gradle-Cache):  gradle --offline build
+plugins {
+    id 'net.fabricmc.fabric-loom-remap' version '1.14-SNAPSHOT'
+}
+
+version = '0.1.0'
+group = 'de.whitevisuals'
+
+def apiArtifact = 'net.fabricmc.fabric-api:fabric-api:0.141.1+1.21.11'
+
+configurations {
+    bundled { transitive = false } // Jars, die der Launcher mit installiert
+    shaderMods { transitive = false } // nur für Spieltests; Spieler bekommen sie vom Launcher direkt von Modrinth
+}
+
+// Sodium und Iris von Modrinth (Maven): nicht in der Mod-Datei, nur zum Testen
+repositories {
+    exclusiveContent {
+        forRepository { maven { name = 'Modrinth'; url = 'https://api.modrinth.com/maven' } }
+        filter { includeGroup 'maven.modrinth' }
+    }
+}
+
+dependencies {
+    // Sodium 0.8.14 und Iris 1.10.8 (Modrinth-Versions-IDs) sind eigenständige Projekte und stecken NICHT in der Mod.
+    // Dieselben Versionen trägt launcher/lib/minecraft.js ein (MODRINTH) und lädt sie mit Prüfsumme von Modrinth.
+    shaderMods 'maven.modrinth:sodium:rkdTcxoT'
+    shaderMods 'maven.modrinth:iris:ka9PDlsN'
+    // Nur für den eigenen Gebrauch: alles in einer Datei (gradle allInOne). Nicht weiterverteilen (Lizenzen von Sodium und Iris).
+    if (project.hasProperty('allInOne')) {
+        include 'maven.modrinth:sodium:rkdTcxoT'
+        include 'maven.modrinth:iris:ka9PDlsN'
+    }
+    include apiArtifact
+    minecraft 'com.mojang:minecraft:1.21.11'
+    mappings 'net.fabricmc:yarn:1.21.11+build.6:v2'
+    modImplementation 'net.fabricmc:fabric-loader:0.18.1'
+    modImplementation apiArtifact
+    bundled apiArtifact
+}
+
+// Spieltest mit echtem Client:  gradle runClientGameTest
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = 'whitevisuals-test'
+        enableGameTests = false
+        enableClientGameTests = true
+        clearRunDirectory = true
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') { expand 'version': project.version }
+}
+
+// Prüft die Logik ohne laufendes Minecraft
+tasks.register('selfCheck', JavaExec) {
+    // Der Compile-Klassenpfad reicht (Gson) und liegt vollständig im Cache
+    classpath = sourceSets.test.output + sourceSets.main.output + sourceSets.test.compileClasspath
+    dependsOn 'testClasses'
+    mainClass = 'de.whitevisuals.SelfCheck'
+    jvmArgs '-ea'
+}
+
+// Online-Teil gegen den echten Server aus ../server (braucht Node und dort „npm install“):  gradle onlineCheck
+tasks.register('onlineCheck', JavaExec) {
+    classpath = sourceSets.test.output + sourceSets.main.output + sourceSets.test.compileClasspath
+    dependsOn 'testClasses'
+    mainClass = 'de.whitevisuals.OnlineCheck'
+    jvmArgs '-ea'
+}
+
+// Eine Datei mit Fabric API, Sodium und Iris für den eigenen mods-Ordner (Complementary lädt die Mod beim ersten Start):
+//   gradle allInOne -PallInOne   → ../mods-fertig/whitevisuals-<version>-allinone.jar
+if (project.hasProperty('allInOne')) tasks.named('remapJar') { archiveClassifier = 'allinone' }
+tasks.register('allInOne', Copy) {
+    from tasks.named('remapJar')
+    into '../mods-fertig'
+}
+
+// Legt Mod und Fabric API dort ab, wo der Launcher sie findet
+tasks.register('bundle', Sync) {
+    from tasks.named('remapJar')
+    from configurations.bundled
+    into '../launcher/bundle/1.21.11'
+}
+
+// Modpack im Modrinth-Format: Mod und Fabric API; Sodium, Iris und Complementary nur als Modrinth-Downloads; keine Minecraft-Dateien
+tasks.register('modpack', Zip) {
+    from(tasks.named('remapJar')) { into 'overrides/mods' }
+    from(configurations.bundled) { into 'overrides/mods' }
+    from 'modpack/modrinth.index.json'
+    from('modpack/config') { into 'overrides/config' } // schaltet Complementary beim ersten Start ein
+    archiveFileName = 'WhiteVisuals-1.21.11.mrpack'
+    destinationDirectory = file('../dist')
+}
+
+// Spieltest mit genau der Mod-Datei, die der Launcher installiert (ohne Entwicklungsnamen):
+//   gradle build prodClientGameTest
+def gametestJar = tasks.register('gametestJar', Jar) {
+    from sourceSets.gametest.output
+    archiveClassifier = 'gametest-dev'
+    destinationDirectory = layout.buildDirectory.dir('devlibs')
+}
+def remapGametestJar = tasks.register('remapGametestJar', net.fabricmc.loom.task.RemapJarTask) {
+    inputFile = gametestJar.flatMap { it.archiveFile }
+    classpath.from(sourceSets.gametest.compileClasspath)
+    archiveClassifier = 'gametest'
+    destinationDirectory = layout.buildDirectory.dir('devlibs')
+    addNestedDependencies = false
+}
+configurations {
+    productionTest { transitive = false }
+}
+dependencies {
+    productionTest 'net.fabricmc.fabric-api:fabric-client-gametest-api-v1:4.3.5+bfe9fcf43e'
+}
+tasks.register('prodClientGameTest', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
+    // Ohne Shader (ohne Sodium und Iris) testen:  gradle -PnoShaders prodClientGameTest
+    mods.from(fileTree('../launcher/bundle/1.21.11'), configurations.productionTest, remapGametestJar)
+    if (!project.hasProperty('noShaders')) mods.from(configurations.shaderMods)
+    jvmArgs.add('-Dfabric.client.gametest')
+    jvmArgs.add('-Dfabric.client.gametest.disableNetworkSynchronizer=true') // Totem-Pop im Test stört sonst den Gleichlauf
+    // Kurzer Lauf nur mit Menü, Hand und Cosmetics:  gradle prodClientGameTest -Pquick
+    if (project.hasProperty('quick')) jvmArgs.add('-Dwv.quick=true')
+    if (project.hasProperty('nobake')) jvmArgs.add('-Dwv.nobake=true')
+    // Alle Module und jede Auswahl einzeln, dann alle zusammen:  gradle prodClientGameTest -Pall  (mit -PnoShaders für die Fassung ohne Shader)
+    if (project.hasProperty('all')) jvmArgs.add('-Dwv.all=true')
+    // Wirkt jedes Welt-Modul sichtbar? Vorher/Nachher-Bilder bei stehender Kamera:  -Pcompat
+    if (project.hasProperty('compat')) jvmArgs.add('-Dwv.compat=true')
+    // Leistung messen mit einer echten Konfiguration:  -Pperf=<config.json>  (Flight Recorder schreibt build/perf.jfr)
+    if (project.hasProperty('perf')) {
+        jvmArgs.add('-Dwv.perf=' + project.property('perf'))
+        jvmArgs.add('-XX:StartFlightRecording=filename=' + layout.buildDirectory.file('perf.jfr').get().asFile.absolutePath + ',settings=profile')
+    }
+    runDir = layout.buildDirectory.dir('run/prodGameTest')
+    dependsOn 'bundle', 'cleanProdRun'
+    // Mit Shadern testen:  -PshaderTest=<Ordner mit mods/, shaderpacks/, config/ wie ihn der Launcher anlegt>
+    if (project.hasProperty('shaderTest')) {
+        def shaders = file(project.property('shaderTest'))
+        mods.from(fileTree(new File(shaders, 'mods')))
+        doFirst {
+            copy { from new File(shaders, 'shaderpacks'); into layout.buildDirectory.dir('run/prodGameTest/shaderpacks') }
+            copy { from new File(shaders, 'config'); into layout.buildDirectory.dir('run/prodGameTest/config') }
+        }
+    }
+}
+// Jeder Lauf beginnt ohne Einstellungen vom letzten Mal
+tasks.register('cleanProdRun', Delete) {
+    delete layout.buildDirectory.dir('run/prodGameTest')
+}
+
+// Es gibt keine JUnit-Tests; selfCheck ersetzt den Standard-Testlauf
+tasks.named('test') { enabled = false }
+tasks.named('check') { dependsOn 'selfCheck' }
+tasks.named('build') { finalizedBy 'bundle', 'modpack' }

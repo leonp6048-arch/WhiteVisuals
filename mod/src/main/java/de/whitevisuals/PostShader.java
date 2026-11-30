@@ -1,0 +1,55 @@
+package de.whitevisuals;
+
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.PostEffectProcessor;
+import net.minecraft.client.render.DefaultFramebufferSet;
+import net.minecraft.client.texture.NativeImage;
+import net.minecraft.client.texture.NativeImageBackedTexture;
+import net.minecraft.client.util.memory.ObjectAllocator;
+import net.minecraft.util.Identifier;
+
+/**
+ * Ein Bildschirm-Shader aus post_effect/&lt;name&gt;.json. Werte gehen als 8×1-Textur an den Shader,
+ * weil Post-Effekte zur Laufzeit keine veränderbaren Uniforms haben.
+ */
+final class PostShader {
+    private final String name;
+    private NativeImageBackedTexture params;
+    private boolean broken;
+
+    PostShader(String name) {
+        this.name = name;
+    }
+
+    /** values: bis zu acht Werte als 0xRRGGBB */
+    void render(MinecraftClient client, ObjectAllocator pool, int... values) {
+        if (broken) return;
+        try {
+            if (params == null) {
+                params = new NativeImageBackedTexture("whitevisuals " + name, 8, 1, true);
+                client.getTextureManager().registerTexture(Identifier.of("whitevisuals", "textures/effect/" + name + "_params.png"), params);
+            }
+            // Fehler beim Laden (z. B. durch fremde Shaderpakete) liefert null
+            PostEffectProcessor effect = client.getShaderLoader().loadPostEffect(Identifier.of("whitevisuals", name), DefaultFramebufferSet.MAIN_ONLY);
+            if (effect == null) return;
+            NativeImage image = params.getImage();
+            for (int i = 0; i < values.length; i++) image.setColorArgb(i, 0, 0xFF000000 | values[i]);
+            params.upload();
+            effect.render(client.getFramebuffer(), pool);
+        } catch (RuntimeException error) {
+            Visuals.error("shader " + name, error);
+            broken = true; // Lieber ohne Effekt als ein Absturz
+            System.err.println("WhiteVisuals: Shader „" + name + "“ abgeschaltet: " + error);
+        }
+    }
+
+    /** Anteil 0..1 als 16-Bit-Wert: rot = oberes, grün = unteres Byte */
+    static int share(double value) {
+        int fixed = (int) Math.round(Math.max(0, Math.min(1, value)) * 65535);
+        return ((fixed >> 8) << 16) | ((fixed & 255) << 8);
+    }
+
+    static int byteOf(float value) {
+        return Math.round(Math.max(0, Math.min(1, value)) * 255);
+    }
+}

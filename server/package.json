@@ -1,0 +1,25 @@
+{
+  "name": "whitevisuals-server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "WhiteVisuals backend: accounts, cosmetics and skin sync, friends, shop, updates, crash reports",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env.local src/index.js",
+    "build": "node -e \"require('./src/app.js')\"",
+    "test": "node --test --test-concurrency=1 test/"
+  },
+  "dependencies": {
+    "@neon/config": "^1.14.8",
+    "@neon/env": "^2.1.11",
+    "express": "^5.3.0",
+    "pg": "^8.23.1",
+    "ws": "^8.23.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1"
+  }
+}

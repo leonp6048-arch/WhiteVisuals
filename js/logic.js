@@ -1,0 +1,132 @@
+/* Daten und reine Logik (ohne DOM und ohne Texte). Läuft im Browser und in test/check.js. */
+(function (root) {
+  'use strict';
+
+  const HOUR = 3600e3;
+  const DAY = 24 * HOUR;
+
+  /* pros/cons sind Textschlüssel, die Übersetzungen stehen in i18n.js */
+  const PLANS = {
+    d30: { id: 'd30', days: 30, cents: 299, pros: ['low', 'modules', 'cosmetics', 'cloud'], cons: ['ends30', 'perDay', 'triple'] },
+    d90: { id: 'd90', days: 90, cents: 499, pros: ['save90', 'rare', 'modules', 'cosmetics', 'cloud'], cons: ['ends90', 'upfront', 'double'] },
+    life: { id: 'life', days: null, cents: 999, pros: ['forever', 'cheaperFour', 'modules', 'cosmetics', 'cloudForever'], cons: ['highest', 'breakEven', 'asLongAs'] },
+  };
+
+  const CATEGORIES = ['all', 'fx', 'hud', 'perf', 'util'];
+
+  /* [id, Kategorie, Tag-Schlüssel] */
+  const MODULES = [
+    ['particles', 'fx', ['particles', 'optics']], ['crit', 'fx', ['effect', 'light']], ['damage', 'fx', ['display', 'animation']],
+    ['jump', 'fx', ['animation']], ['hat', 'fx', ['cosmetic']], ['trails', 'fx', ['cosmetic', 'light']],
+    ['viewmodel', 'fx', ['display', 'firstPerson']], ['aspect', 'fx', ['camera']], ['sky', 'fx', ['atmosphere', 'shader']],
+    ['bright', 'fx', ['light']], ['norender', 'fx', ['comfort', 'clarity']],
+    ['island', 'hud', ['hud', 'info']], ['targethud', 'hud', ['hud']], ['watermark', 'hud', ['hud', 'branding']], ['fps', 'hud', ['hud', 'info']], ['keys', 'hud', ['hud']],
+    ['potions', 'hud', ['hud']], ['menus', 'hud', ['interface', 'profiles']],
+    ['boost', 'perf', ['performance']], ['limit', 'perf', ['performance']], ['updates', 'perf', ['comfort']],
+    ['targetfx', 'fx', ['effect', 'animation']], ['killfx', 'fx', ['effect', 'light']], ['ambient', 'fx', ['particles', 'atmosphere']],
+    ['skyshader', 'fx', ['shader', 'atmosphere']], ['weather', 'fx', ['atmosphere']], ['outline', 'fx', ['shader', 'light']],
+    ['blockoverlay', 'fx', ['optics']], ['motionblur', 'fx', ['camera', 'animation']], ['crosshair', 'fx', ['display']],
+    ['draghud', 'hud', ['hud', 'interface']], ['totem', 'hud', ['hud', 'info']], ['tnt', 'hud', ['display']], ['saturation', 'hud', ['hud', 'info']],
+    ['armorwarn', 'hud', ['hud', 'clarity']], ['shulker', 'hud', ['interface', 'clarity']], ['keystrokes', 'hud', ['hud']],
+    ['coords', 'hud', ['hud', 'info']], ['deathpoint', 'hud', ['info', 'comfort']],
+    ['cooldowns', 'util', ['display', 'info']], ['minezone', 'util', ['display']], ['regions', 'util', ['display', 'clarity']],
+    ['mace', 'util', ['display']], ['cmdguard', 'util', ['comfort']], ['streamer', 'util', ['comfort', 'interface']],
+    ['hitsound', 'util', ['effect', 'comfort']], ['dummy', 'util', ['animation']], ['waypoints', 'util', ['info', 'interface']],
+  ].map(([id, cat, tags]) => ({ id, cat, tags }));
+
+  /* Einzeln kaufbare Stücke je Slot: id und Leuchtfarbe */
+  const STOCK = {
+    wings: 'verdant:46c93f sunstrike:f5b313 nightshade:9a4dff crimson:ff3b3b raven:8a92ad basalt:b9bdc6 glacier:38c6ff blossom:ff8fbe seraph:dfe9ff obsidian:6f7690 sapphire:3f9dff',
+    item: 'tidebreaker:57d6bd',
+    cape: 'cape_blade:3fe0d8 cape_night:f2ead8 cape_silver:aebde0',
+    hat: 'pumpkinwitch:ff9a1f voidcap:9a4dff limeslime:2ee6a6 springfruit:6fd13a halo:ffd21f stoneguard:e58aa6 desertmask:35d9d0 deepsea:6a5cd0 bearcap:b07d5a rustplate:c9977f capybara:d9a94f chicken:ff5a40 frogking:58b534 sheep:d9c3a8',
+    back: 'pack_silver:c9ced8 pack_moon:8f96ff pack_bolt:ffd23f pack_signal:ff5560 pack_flame:ff7a1f pack_jungle:6fb53c pack_zigzag:e8e8e8',
+    emote: 'floss:ff5d8f dab:4dd2ff wave:3ee6c4 robot:9aa7c7 spin:b36bff flex:ffb13d clap:ffe14d disco:ff74d4 jacks:62ff5c kicks:ff6a2a',
+    mood: 'mood_happy:ffd23f mood_angry:ff3b30 mood_sad:4db8ff mood_love:ff3b6b mood_wow:ffe14d mood_cool:4dd2ff',
+  };
+  const NEW_ITEMS = ['pumpkinwitch', 'floss', 'pack_moon', 'cape_night'];
+  const SHOP = Object.entries(STOCK).flatMap(([slot, entries]) => entries.split(' ').map((entry) => {
+    const [id, hex] = entry.split(':');
+    return { id, slot, color: `#${hex}`, isNew: NEW_ITEMS.includes(id) };
+  }));
+  const shopItem = (id) => SHOP.find((s) => s.id === id);
+  const ITEM_PRICE = { cents: 50, rub: 50 };
+
+  /* Alle Auswahlmöglichkeiten je Slot: kostenlose Basis plus Shop-Stücke */
+  const FREE = {
+    wings: [], item: [], cape: ['orbit', 'raster', 'mono'], hat: ['cone'], back: [], emote: [], mood: [],
+    trail: ['line', 'cubes'], particles: ['snow', 'stars'], frame: [],
+  };
+  const COSMETICS = Object.fromEntries(Object.entries(FREE).map(([slot, free]) => [slot,
+    slot === 'frame' ? ['fine', 'corner', 'double'] : ['none', ...free, ...SHOP.filter((s) => s.slot === slot).map((s) => s.id)]]));
+
+  const DEFAULT_LOOK = { wings: 'none', item: 'none', back: 'none', emote: 'none', mood: 'none', cape: 'orbit', hat: 'none', trail: 'none', particles: 'stars', frame: 'fine' };
+  const DEFAULT_MODULES = ['island', 'targethud', 'targetfx', 'outline']; // wie mod/…/Settings.java
+
+  /* ---------- Tarif-Logik ---------- */
+
+  function planStatus(plan, now) {
+    if (!plan || !Object.hasOwn(PLANS, plan.id)) return { active: false, expired: false };
+    if (PLANS[plan.id].days === null) return { active: true, expired: false, lifetime: true };
+    const left = plan.end - now;
+    if (!(left > 0)) return { active: false, expired: true };
+    return {
+      active: true, expired: false, lifetime: false,
+      days: Math.floor(left / DAY),
+      hours: Math.floor((left % DAY) / HOUR),
+      minutes: Math.floor((left % HOUR) / 60e3),
+      ratio: Math.min(1, left / (plan.end - plan.start)),
+    };
+  }
+
+  /* Neuer Tarif nach Kauf. Restlaufzeit bleibt erhalten; Lifetime kann nicht überschrieben werden. */
+  function buyPlan(current, id, now) {
+    const next = Object.hasOwn(PLANS, id) ? PLANS[id] : null;
+    const status = planStatus(current, now);
+    if (!next || status.lifetime) return null;
+    if (next.days === null) return { id, start: now, end: null };
+    // Beim Verlängern bleibt der Name des längeren Tarifs stehen (90 + 30 Tage heißt weiter „90 Tage“).
+    return {
+      id: status.active && PLANS[current.id].days > next.days ? current.id : id,
+      start: status.active ? current.start : now,
+      end: (status.active ? current.end : now) + next.days * DAY,
+    };
+  }
+
+  /* ---------- Gespeicherte Daten prüfen ---------- */
+
+  const newAccount = (name) => ({ name, plan: null, purchases: [], owned: [], look: { ...DEFAULT_LOOK }, modules: [...DEFAULT_MODULES], configs: [] });
+  const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+  const text = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+  const moduleIds = (v) => (Array.isArray(v) ? v.filter((id) => MODULES.some((m) => m.id === id)) : [...DEFAULT_MODULES]);
+  const validPlan = (p) => isObj(p) && Object.hasOwn(PLANS, p.id) && Number.isFinite(p.start) && (p.id === 'life' || Number.isFinite(p.end));
+
+  function sanitize(raw) {
+    const state = { session: null, accounts: {} };
+    if (!isObj(raw) || !isObj(raw.accounts)) return state;
+    for (const [email, a] of Object.entries(raw.accounts)) {
+      if (!isObj(a) || !email.includes('@')) continue;
+      const acc = newAccount(text(a.name, 32) || 'Player');
+      if (validPlan(a.plan)) acc.plan = a.plan;
+      const isItem = (id) => Boolean(shopItem(id));
+      if (Array.isArray(a.owned)) acc.owned = [...new Set(a.owned.filter(isItem))];
+      if (Array.isArray(a.purchases)) acc.purchases = a.purchases.filter((p) => isObj(p) && Number.isFinite(p.date) && (p.item ? isItem(p.item) : Object.hasOwn(PLANS, p.id)));
+      for (const [slot, ids] of Object.entries(COSMETICS)) {
+        const value = a.look?.[slot];
+        // Shop-Stücke nur ausrüsten, wenn sie gekauft wurden
+        if (ids.includes(value) && (!isItem(value) || acc.owned.includes(value))) acc.look[slot] = value;
+      }
+      acc.modules = moduleIds(a.modules);
+      if (Array.isArray(a.configs)) {
+        acc.configs = a.configs.filter(isObj).map((c) => ({ ...(typeof c.id === 'string' && { id: c.id.slice(0, 32) }), name: text(c.name, 32) || 'Profil', modules: moduleIds(c.modules) }));
+      }
+      state.accounts[email] = acc;
+    }
+    if (Object.hasOwn(state.accounts, raw.session)) state.session = raw.session;
+    return state;
+  }
+
+  const api = { HOUR, DAY, PLANS, SHOP, shopItem, ITEM_PRICE, CATEGORIES, MODULES, COSMETICS, DEFAULT_LOOK, DEFAULT_MODULES, planStatus, buyPlan, newAccount, sanitize };
+  if (typeof module !== 'undefined') module.exports = api;
+  else root.WV = api;
+})(this);

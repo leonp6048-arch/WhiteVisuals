@@ -1,0 +1,1162 @@
+"""Erzeugt Schrift, Formen, Icons, Shader und Sprachdateien. Aufruf im Projektordner: python mod/tools/assets.py ."""
+import json
+import math
+import shutil
+import sys
+from pathlib import Path
+
+from PIL import Image, ImageChops, ImageDraw, ImageFont
+
+root = Path(sys.argv[1])
+assets = root / "mod/src/main/resources/assets/whitevisuals"
+for old in ["textures/font", "textures/gui", "font"]:
+    shutil.rmtree(assets / old, ignore_errors=True)
+for folder in ["textures/font", "textures/gui/icons", "font"]:
+    (assets / folder).mkdir(parents=True, exist_ok=True)
+
+# --- Schrift: Manrope, für jede Pixelgröße einzeln gerastert. Das Spiel zeichnet sie 1:1, ohne zu skalieren. ---
+# Dieselbe Liste steht in Ui.java
+SIZES = list(range(8, 29)) + [30, 32, 34, 36, 38, 40]
+TITLE_SIZES = SIZES + [44, 48, 52, 56, 60]  # nur fett, für große Überschriften
+WEIGHTS = {"m": 600, "b": 780}
+latin = [chr(c) for c in range(33, 127)] + list("ÄÖÜäöüß·–—…’„“”°×∞€→←")
+cyrillic = [chr(c) for c in range(0x410, 0x450)] + list("ЁёЄєІіЇїҐґ")
+
+
+def atlas(name, woff, weight, size, chars):
+    font = ImageFont.truetype(str(root / "assets/fonts" / woff), size)
+    font.set_variation_by_axes([weight])
+    chars = [c for c in chars if font.getmask(c).getbbox() is not None]
+    boxes = {c: font.getbbox(c, anchor="ls") for c in chars}
+    ascent = max(-b[1] for b in boxes.values())
+    height = ascent + max(1, max(b[3] for b in boxes.values()))
+    advance = {c: max(2, round(font.getlength(c))) for c in chars}
+    cell = max(max(advance[c], boxes[c][2] - min(0, boxes[c][0])) for c in chars) + 1
+    rows = [chars[i:i + 16] for i in range(0, len(chars), 16)]
+    alpha = Image.new("L", (cell * 16, height * len(rows)), 0)
+    for y, row in enumerate(rows):
+        for x, char in enumerate(row):
+            glyph = Image.new("L", (cell, height), 0)
+            ImageDraw.Draw(glyph).text((max(0, -boxes[char][0]), ascent), char, font=font, fill=255, anchor="ls")
+            # Minecraft liest die Breite an der letzten sichtbaren Spalte ab und addiert 1:
+            # ein unsichtbarer Punkt legt den Vorschub damit pixelgenau fest.
+            marker = advance[char] - 2
+            if glyph.getpixel((marker, 0)) == 0:
+                glyph.putpixel((marker, 0), 1)
+            alpha.paste(glyph, (x * cell, y * height))
+    image = Image.new("RGBA", alpha.size, (255, 255, 255, 0))
+    image.putalpha(alpha)
+    image.save(assets / f"textures/font/{name}.png", optimize=True)
+    lines = ["".join(row).ljust(16, "\u0000") for row in rows]
+    return {"type": "bitmap", "file": f"whitevisuals:font/{name}.png", "height": height, "ascent": ascent, "chars": lines}
+
+
+for key, weight in WEIGHTS.items():
+    for size in (TITLE_SIZES if key == "b" else SIZES):
+        space = ImageFont.truetype(str(root / "assets/fonts/manrope-latin.woff2"), size).getlength(" ")
+        providers = [
+            {"type": "space", "advances": {" ": max(2, round(space))}},
+            atlas(f"{key}{size}_l", "manrope-latin.woff2", weight, size, latin),
+            atlas(f"{key}{size}_c", "manrope-cyrillic.woff2", weight, size, cyrillic),
+            {"type": "reference", "id": "minecraft:default"},
+        ]
+        (assets / f"font/{key}{size}.json").write_text(json.dumps({"providers": providers}, ensure_ascii=False), encoding="utf-8")
+
+
+# --- Formen: Kreise und Ringe für jeden Pixelradius, mit exakt berechneter Kantenglättung ---
+def disc(radius):
+    big = Image.new("L", (radius * 16, radius * 16), 0)
+    ImageDraw.Draw(big).ellipse([0, 0, radius * 16 - 1, radius * 16 - 1], fill=255)
+    return big.resize((radius * 2, radius * 2), Image.BOX)
+
+
+def white(alpha):
+    image = Image.new("RGBA", alpha.size, (255, 255, 255, 0))
+    image.putalpha(alpha)
+    return image
+
+
+for stroke in [0, 1, 2, 3]:
+    sheet = Image.new("L", (1024, 1024), 0)
+    for radius in range(1, 65):
+        shape = disc(radius)
+        if stroke and radius > stroke:
+            inner = Image.new("L", shape.size, 0)
+            inner.paste(disc(radius - stroke), (stroke, stroke))
+            shape = ImageChops.subtract(shape, inner)
+        sheet.paste(shape, ((radius - 1) % 8 * 128, (radius - 1) // 8 * 128))
+    white(sheet).save(assets / f"textures/gui/{'disc' if stroke == 0 else f'ring{stroke}'}.png", optimize=True)
+
+# Rand-Abdunklung für Low HP: innen frei, außen voll
+vignette = Image.new("L", (256, 256))
+vignette.putdata([min(255, int(255 * max(0.0, (math.hypot((x - 127.5) / 127.5, (y - 127.5) / 127.5) - 0.55) / 0.6) ** 1.6))
+                  for y in range(256) for x in range(256)])
+white(vignette).save(assets / "textures/gui/vignette.png")
+
+# Weiche Textur für alle Welt-Effekte (128×64): links runder Schein, Mitte Linienprofil mit glatten Kanten, rechts weiß
+# Zwischen den Bereichen bleiben leere Streifen, damit die weiche Filterung nichts vom Nachbarn mischt
+def glow_value(x, y):
+    if x < 64:  # runder Schein (u 0..0.5): kräftiger Kern, weicher Auslauf, ab 30 px genau 0
+        r = math.hypot(x - 31.5, y - 31.5) / 30
+        return 0 if r >= 1 else int(255 * (math.exp(-r * r * 5) - math.exp(-5)) / (1 - math.exp(-5)))
+    if 72 <= x < 96:  # Linie (u = 0.656): volle Mitte, die letzten 30 % quer zur Richtung laufen weich aus
+        d = abs(y - 31.5) / 32
+        k = min(1.0, max(0.0, (1 - d) / 0.3))
+        return int(255 * k * k * (3 - 2 * k))
+    if x >= 104:  # Fläche (u = 0.906): weiß
+        return 255
+    return 0
+effect_dir = assets / "textures/effect"
+effect_dir.mkdir(parents=True, exist_ok=True)
+glow = Image.new("L", (128, 64))
+glow.putdata([glow_value(x, y) for y in range(64) for x in range(128)])
+white(glow).save(effect_dir / "glow.png")
+# Weich filtern statt Pixelkanten
+(effect_dir / "glow.png.mcmeta").write_text('{"texture": {"blur": true, "clamp": true}}\n', encoding="utf-8")
+
+# Flamme (64×128, unten breit, oben spitz, weicher Rand) für die Feuer-Aura um Spieler und Mobs
+def flame_value(x, y):
+    v = 1 - (y + 0.5) / 128          # 0 unten, 1 oben
+    u = (x + 0.5) / 32 - 1            # -1..1
+    width = 0.78 * (1 - v) ** 0.85 * min(1.0, v * 5 + 0.25)
+    if width <= 0.001:
+        return 0
+    across = math.exp(-(u / width) ** 2 * 2.2)
+    rise = min(1.0, v * 6) * (1 - v) ** 0.6
+    return min(255, int(255 * across * rise * 1.25))
+flame = Image.new("L", (64, 128))
+flame.putdata([flame_value(x, y) for y in range(128) for x in range(64)])
+white(flame).save(effect_dir / "flame.png")
+(effect_dir / "flame.png.mcmeta").write_text('{"texture": {"blur": true, "clamp": true}}\n', encoding="utf-8")
+
+# Lichtring für die Wellen im Modulmenü: feine helle Linie mit zartem Schein (Mitte des Rings bei 92 % des Radius)
+def wave_value(x, y):
+    d = math.hypot(x - 511.5, y - 511.5) / 511.5 - 0.92
+    return min(255, int(255 * (math.exp(-(d / 0.0028) ** 2) + 0.28 * math.exp(-(d / 0.022) ** 2))))
+wave = Image.new("L", (1024, 1024))
+wave.putdata([wave_value(x, y) for y in range(1024) for x in range(1024)])
+white(wave).save(assets / "textures/gui/wave.png")
+
+# Verläufe für die Farbregler
+ramp = Image.new("L", (256, 1))
+ramp.putdata(list(range(256)))
+white(ramp).save(assets / "textures/gui/ramp.png")
+hue = Image.new("HSV", (256, 1))
+hue.putdata([(x, 255, 255) for x in range(256)])
+hue.convert("RGBA").save(assets / "textures/gui/hue.png")
+
+# --- Icons: feine Linienzeichnungen, je Pixelgröße ein Streifen. Reihenfolge wie Ui.Icon ---
+ICON_SIZES = list(range(8, 41)) + [44, 48, 52, 56, 60, 64]
+G = 256  # Zeichenraster
+W = 22   # Strichstärke
+
+
+def icon(name):
+    img = Image.new("L", (G, G), 0)
+    d = ImageDraw.Draw(img)
+    line = lambda *pts, w=W: (d.line(list(pts), fill=255, width=w, joint="curve"),
+                              [d.ellipse([x - w / 2, y - w / 2, x + w / 2, y + w / 2], fill=255) for x, y in (pts[0], pts[-1])])
+    circle = lambda x, y, r, w=W: d.ellipse([x - r, y - r, x + r, y + r], outline=255, width=w)
+    dot = lambda x, y, r: d.ellipse([x - r, y - r, x + r, y + r], fill=255)
+    if name == "planet":
+        big = Image.new("L", (G * 2, G * 2), 0)
+        b = ImageDraw.Draw(big)
+        b.ellipse([512 / 2 - 150, 106, 512 / 2 + 150, 406], fill=255)
+
+        def ring(width, rx, ry, half):
+            layer = Image.new("L", big.size, 0)
+            r = ImageDraw.Draw(layer)
+            r.ellipse([256 - rx, 256 - ry, 256 + rx, 256 + ry], outline=255, width=width)
+            if half:
+                r.rectangle([0, 0, 512, 256] if half == "front" else [0, 256, 512, 512], fill=0)
+            return layer.rotate(20, resample=Image.BICUBIC)
+        big.paste(0, (0, 0), ring(96, 270, 98, "front"))
+        back = ring(40, 246, 74, "back")
+        cut = Image.new("L", big.size, 0)
+        ImageDraw.Draw(cut).ellipse([256 - 180, 76, 256 + 180, 436], fill=255)
+        back.paste(0, (0, 0), cut)
+        big.paste(255, (0, 0), back)
+        big.paste(255, (0, 0), ring(40, 246, 74, "front"))
+        return big.resize((G, G), Image.LANCZOS)
+    if name == "person":
+        dot(128, 62, 40)
+        d.rounded_rectangle([52, 128, 204, 236], radius=70, fill=255)
+        d.rectangle([52, 200, 204, 236], fill=255)
+    elif name == "fps":
+        for x, h in [(40, 90), (96, 150), (152, 200), (208, 120)]:
+            line((x, 128 - h / 2), (x, 128 + h / 2), w=30)
+    elif name == "cloud":
+        mask = Image.new("L", (G, G), 0)
+        m = ImageDraw.Draw(mask)
+        for box in [(24, 104, 128, 208), (64, 52, 188, 176), (136, 96, 236, 208)]:
+            m.ellipse(box, fill=255)
+        m.rectangle([76, 140, 186, 208], fill=255)
+        inner = mask.resize((G, G))
+        from PIL import ImageFilter
+        inner = inner.filter(ImageFilter.MinFilter(41))
+        img = ImageChops.subtract(mask, inner)
+    elif name == "clock":
+        circle(128, 128, 106)
+        line((128, 66), (128, 128), (172, 156))
+    elif name == "pin":
+        circle(128, 100, 78)
+        line((66, 148), (128, 232), (190, 148))
+        d.rectangle([96, 150, 160, 176], fill=0)
+        dot(128, 100, 28)
+    elif name == "signal":
+        for i, x in enumerate([40, 98, 156, 214]):
+            line((x, 220), (x, 220 - 52 * i - 20), w=32)
+    elif name == "gauge":
+        d.arc([22, 40, 234, 252], 150, 390, fill=255, width=W)
+        line((128, 146), (182, 96))
+        dot(128, 146, 20)
+    elif name == "globe":
+        circle(128, 128, 106)
+        d.ellipse([78, 22, 178, 234], outline=255, width=W - 4)
+        line((24, 128), (232, 128), w=W - 4)
+    elif name == "sliders":
+        for y, x in [(60, 168), (128, 88), (196, 148)]:
+            line((30, y), (226, y), w=W - 4)
+            dot(x, y, 30)
+    elif name == "gear":
+        for i in range(8):
+            a = math.tau * i / 8
+            line((128 + math.cos(a) * 70, 128 + math.sin(a) * 70), (128 + math.cos(a) * 106, 128 + math.sin(a) * 106), w=40)
+        circle(128, 128, 76, 34)
+    elif name == "power":
+        d.arc([34, 40, 222, 228], 300, 600, fill=255, width=W + 4)
+        line((128, 24), (128, 116), w=W + 4)
+    elif name == "search":
+        circle(108, 108, 76)
+        line((166, 166), (226, 226), w=W + 6)
+    elif name == "dots":
+        for x in [52, 128, 204]:
+            dot(x, 128, 24)
+    elif name == "heart":
+        dot(82, 96, 56)
+        dot(174, 96, 56)
+        d.polygon([(30, 118), (128, 228), (226, 118), (128, 80)], fill=255)
+    elif name == "layout":
+        for box in [(28, 28, 114, 114), (142, 28, 228, 114), (28, 142, 114, 228), (142, 142, 228, 228)]:
+            d.rounded_rectangle(box, radius=22, outline=255, width=W)
+    elif name == "spark":
+        d.polygon([(128, 14), (154, 102), (242, 128), (154, 154), (128, 242), (102, 154), (14, 128), (102, 102)], fill=255)
+    elif name == "sun":
+        circle(128, 128, 48)
+        for i in range(8):
+            a = math.tau * i / 8
+            line((128 + math.cos(a) * 84, 128 + math.sin(a) * 84), (128 + math.cos(a) * 110, 128 + math.sin(a) * 110))
+    elif name == "hand":
+        for x, top in [(66, 76), (108, 40), (150, 48), (192, 82)]:
+            line((x, top), (x, 160), w=30)
+        d.rounded_rectangle([50, 128, 208, 232], radius=48, fill=255)
+        line((26, 124), (70, 178), w=32)
+    elif name == "pencil":
+        d.polygon([(54, 170), (172, 52), (204, 84), (86, 202)], outline=255, width=W)
+        d.polygon([(54, 170), (86, 202), (36, 222)], fill=255)
+        line((152, 72), (184, 104), w=W)
+    elif name == "export":
+        line((128, 30), (128, 160), w=W + 2)
+        line((72, 86), (128, 30), (184, 86), w=W + 2)
+        line((44, 150), (44, 220), (212, 220), (212, 150), w=W)
+    elif name == "close":
+        line((62, 62), (194, 194), w=W + 4)
+        line((194, 62), (62, 194), w=W + 4)
+    elif name == "question":
+        d.arc([66, 30, 190, 154], 180, 400, fill=255, width=W + 2)
+        line((150, 140), (128, 162), (128, 178), w=W + 2)
+        dot(128, 220, 16)
+    elif name == "shield":
+        d.polygon([(128, 18), (222, 54), (214, 150), (128, 238), (42, 150), (34, 54)], outline=255, width=W)
+    return img
+
+
+ICONS = ["planet", "person", "fps", "cloud", "clock", "pin", "signal", "gauge", "globe", "sliders", "gear", "power",
+         "search", "dots", "heart", "layout", "spark", "sun", "hand", "shield", "pencil", "export", "close", "question"]
+masters = [icon(name) for name in ICONS]
+for size in ICON_SIZES:
+    strip = Image.new("L", (size * len(ICONS), size), 0)
+    for i, master in enumerate(masters):
+        strip.paste(master.resize((size, size), Image.LANCZOS), (i * size, 0))
+    white(strip).save(assets / f"textures/gui/icons/{size}.png", optimize=True)
+
+# Umhang (64×32 wie im Spiel): schwarz, feiner weißer Rand, kleiner Saturn vorn und hinten
+cape = Image.new("RGBA", (64, 32), (0, 0, 0, 0))
+cd = ImageDraw.Draw(cape)
+cd.rectangle([0, 0, 21, 16], fill=(10, 10, 12, 255))
+for left in (1, 12):  # Rückseite (sichtbar hinten) und Vorderseite
+    cd.rectangle([left, 1, left + 9, 16], outline=(235, 235, 240, 255))
+planet = icon("planet").resize((8, 8), Image.LANCZOS)
+for left in (2, 13):
+    cape.paste((255, 255, 255, 255), (left, 5), planet)
+(assets / "textures/cape").mkdir(parents=True, exist_ok=True)
+cape.save(assets / "textures/cape/whitevisuals.png")
+
+# Zwinker-Totem: nur das Lid über dem rechten Auge (Bildpunkte 9–10, Zeilen 5–6) als eigene Ebene.
+# Der Totem selbst kommt zur Laufzeit aus dem Spiel; die Mod verteilt keine Minecraft-Dateien.
+wink = Image.new("RGBA", (16, 16))
+for x in (9, 10):
+    wink.putpixel((x, 5), (209, 167, 93, 255))
+    wink.putpixel((x, 6), (133, 64, 15, 255))
+(assets / "textures/item").mkdir(parents=True, exist_ok=True)
+wink.save(assets / "textures/item/totem_wink.png")
+(assets / "models/item").mkdir(parents=True, exist_ok=True)
+(assets / "models/item/totem_wink.json").write_text('{"parent": "minecraft:item/generated", "textures": {"layer0": "minecraft:item/totem_of_undying", "layer1": "whitevisuals:item/totem_wink"}}\n', encoding="utf-8")
+(assets / "items").mkdir(parents=True, exist_ok=True)
+(assets / "items/totem_wink.json").write_text('{"model": {"type": "minecraft:model", "model": "whitevisuals:item/totem_wink"}}\n', encoding="utf-8")
+
+ui = (root / "mod/src/main/java/de/whitevisuals/Ui.java").read_text(encoding="utf-8")
+assert ", ".join(name.upper() for name in ICONS) in ui, "Icon-Reihenfolge in Ui.java passt nicht"
+
+# --- Saturn-Shader: eine Quelle für Mod und Launcher ---
+core = (root / "mod/tools/saturn.glsl").read_text(encoding="utf-8")
+(assets / "shaders/post/saturn.fsh").write_text("""#version 330
+// Erzeugt aus mod/tools/saturn.glsl
+uniform sampler2D InSampler;
+uniform sampler2D ParamsSampler;
+in vec2 texCoord;
+out vec4 fragColor;
+
+vec2 uRes;
+float uTime;
+vec3 uPlanet;
+vec2 uPointer;
+
+""" + core + """
+float read16(int index) {
+    vec3 c = texelFetch(ParamsSampler, ivec2(index, 0), 0).rgb;
+    return (c.r * 255.0 * 256.0 + c.g * 255.0) / 65535.0;
+}
+
+void main() {
+    uRes = vec2(textureSize(InSampler, 0));
+    uTime = read16(0) * 600.0;
+    uPlanet = vec3(read16(1) * uRes.x, read16(2) * uRes.y, read16(3) * uRes.y);
+    uPointer = vec2(read16(4) - 0.5, read16(5) - 0.5);
+    fragColor = vec4(saturn(vec2(texCoord.x, 1.0 - texCoord.y) * uRes), 1.0);
+}
+""", encoding="utf-8", newline="\n")
+web = """#version 300 es
+precision highp float;
+uniform vec2 uRes;
+uniform float uTime;
+uniform vec3 uPlanet;
+uniform vec2 uPointer;
+out vec4 color;
+
+""" + core + """
+void main() { color = vec4(saturn(vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y)), 1.0); }
+"""
+(root / "launcher/ui/saturn-shader.js").write_text(
+    "/* Erzeugt aus mod/tools/saturn.glsl – dort ändern */\nwindow.WSaturnShader = " + json.dumps(web) + ";\n", encoding="utf-8", newline="\n")
+
+# --- Sprachdateien: de, en, uk, ru ---
+T = {
+    "key.category.whitevisuals.main": ["WhiteVisuals", "WhiteVisuals", "WhiteVisuals", "WhiteVisuals"],
+    "key.whitevisuals.menu": ["Modulmenü öffnen", "Open module menu", "Відкрити меню модулів", "Открыть меню модулей"],
+    "whitevisuals.armor_low": ["%s fast kaputt", "%s almost broken", "%s майже зламано", "%s почти сломано"],
+    "whitevisuals.armor": ["Rüstung %s", "Armour %s", "Броня %s", "Броня %s"],
+    "whitevisuals.search": ["Suchen …", "Search …", "Пошук …", "Поиск …"],
+    "whitevisuals.back": ["Zurück", "Back", "Назад", "Назад"],
+    "whitevisuals.reset": ["Zurücksetzen", "Reset", "Скинути", "Сбросить"],
+    "whitevisuals.design": ["Akzentfarbe", "Accent colour", "Колір акценту", "Цвет акцента"],
+    "whitevisuals.category.hud": ["HUD", "HUD", "HUD", "HUD"],
+    "whitevisuals.category.effects": ["Effekte", "Effects", "Ефекти", "Эффекты"],
+    "whitevisuals.category.world": ["Welt", "World", "Світ", "Мир"],
+    "whitevisuals.category.hand": ["Hand", "Hand", "Рука", "Рука"],
+    "whitevisuals.module.island": ["Island-Leiste", "Island bar", "Острівець", "Островок"],
+    "whitevisuals.module.targethud": ["Target-HUD", "Target HUD", "Target HUD", "Target HUD"],
+    "whitevisuals.module.watermark": ["Wasserzeichen", "Watermark", "Водяний знак", "Водяной знак"],
+    "whitevisuals.module.fps": ["FPS & Ping", "FPS & ping", "FPS і пінг", "FPS и пинг"],
+    "whitevisuals.module.coords": ["Koordinaten", "Coordinates", "Координати", "Координаты"],
+    "whitevisuals.module.keystrokes": ["Tastenanzeige", "Keystrokes", "Клавіші", "Клавиши"],
+    "whitevisuals.module.potions": ["Trank-Effekte", "Potion effects", "Ефекти зілля", "Эффекты зелий"],
+    "whitevisuals.module.armorwarn": ["Rüstungswarnung", "Armour warning", "Стан броні", "Прочность брони"],
+    "whitevisuals.module.crosshair": ["Fadenkreuz", "Crosshair", "Приціл", "Прицел"],
+    "whitevisuals.module.targetfx": ["Target-Effekte", "Target effects", "Ефекти цілі", "Эффекты цели"],
+    "whitevisuals.module.particles": ["Treffer-Partikel", "Hit particles", "Частинки удару", "Частицы удара"],
+    "whitevisuals.module.jump": ["Sprungkreis", "Jump circle", "Коло стрибка", "Круг прыжка"],
+    "whitevisuals.module.trails": ["Spur", "Trail", "Слід", "След"],
+    "whitevisuals.module.hat": ["China-Hut", "China hat", "Капелюх", "Шляпа"],
+    "whitevisuals.module.blockoverlay": ["Block-Overlay", "Block overlay", "Підсвітка блока", "Подсветка блока"],
+    "whitevisuals.module.sky": ["Himmel & Nebel", "Sky & fog", "Небо й туман", "Небо и туман"],
+    "whitevisuals.module.bright": ["Helligkeit", "Fullbright", "Яскравість", "Яркость"],
+    "whitevisuals.module.viewmodel": ["Hand-Ansicht", "View model", "Вигляд руки", "Вид руки"],
+    "whitevisuals.module.outline": ["Hand-Shader", "Hand shader", "Шейдер руки", "Шейдер руки"],
+    "whitevisuals.option.color": ["Farbe", "Colour", "Колір", "Цвет"],
+    "whitevisuals.option.color2": ["Zweite Farbe", "Second colour", "Другий колір", "Второй цвет"],
+    "whitevisuals.option.opacity": ["Deckkraft", "Opacity", "Непрозорість", "Непрозрачность"],
+    "whitevisuals.option.bar": ["Lebensbalken", "Health bar", "Смуга здоров’я", "Полоса здоровья"],
+    "whitevisuals.option.x": ["Position X", "Position X", "Позиція X", "Позиция X"],
+    "whitevisuals.option.y": ["Position Y", "Position Y", "Позиція Y", "Позиция Y"],
+    "whitevisuals.option.z": ["Abstand", "Distance", "Відстань", "Расстояние"],
+    "whitevisuals.option.size": ["Größe", "Size", "Розмір", "Размер"],
+    "whitevisuals.option.shape": ["Form", "Shape", "Форма", "Форма"],
+    "whitevisuals.option.mode": ["Stil", "Style", "Стиль", "Стиль"],
+    "whitevisuals.option.hit": ["Farbe beim Treffer", "Hit colour", "Колір удару", "Цвет удара"],
+    "whitevisuals.option.speed": ["Tempo", "Speed", "Швидкість", "Скорость"],
+    "whitevisuals.option.amount": ["Anzahl", "Amount", "Кількість", "Количество"],
+    "whitevisuals.option.radius": ["Radius", "Radius", "Радіус", "Радиус"],
+    "whitevisuals.option.length": ["Länge", "Length", "Довжина", "Длина"],
+    "whitevisuals.option.fog": ["Nebelfarbe", "Fog colour", "Колір туману", "Цвет тумана"],
+    "whitevisuals.option.fogdistance": ["Sichtweite im Nebel", "Fog distance", "Видимість у тумані", "Видимость в тумане"],
+    "whitevisuals.option.time": ["Tageszeit", "Time of day", "Час доби", "Время суток"],
+    "whitevisuals.option.scale": ["Größe", "Size", "Розмір", "Размер"],
+    "whitevisuals.option.rotx": ["Drehung X", "Rotation X", "Поворот X", "Поворот X"],
+    "whitevisuals.option.roty": ["Drehung Y", "Rotation Y", "Поворот Y", "Поворот Y"],
+    "whitevisuals.option.rotz": ["Drehung Z", "Rotation Z", "Поворот Z", "Поворот Z"],
+    "whitevisuals.option.fill": ["Füllung", "Fill", "Заливка", "Заливка"],
+    "whitevisuals.option.width": ["Randbreite", "Edge width", "Ширина краю", "Ширина края"],
+    "whitevisuals.option.glow": ["Leuchten", "Glow", "Світіння", "Свечение"],
+    "whitevisuals.choice.cross": ["Kreuz", "Cross", "Хрест", "Крест"],
+    "whitevisuals.choice.dot": ["Punkt", "Dot", "Крапка", "Точка"],
+    "whitevisuals.choice.ring": ["Ring", "Ring", "Кільце", "Кольцо"],
+    "whitevisuals.choice.ghosts": ["Geister", "Ghosts", "Привиди", "Призраки"],
+    "whitevisuals.choice.crystals": ["Kristalle", "Crystals", "Кристали", "Кристаллы"],
+    "whitevisuals.choice.marker": ["Marker", "Marker", "Маркер", "Маркер"],
+    "whitevisuals.choice.cube": ["Würfel", "Cube", "Куб", "Куб"],
+    "whitevisuals.module.menuwaves": ["Menü-Wellen", "Menu waves", "Хвилі меню", "Волны меню"],
+    "whitevisuals.module.playerglow": ["Spieler-Leuchten", "Player glow", "Сяйво гравця", "Свечение игрока"],
+    "whitevisuals.module.heathaze": ["Hitzeflimmern", "Heat haze", "Марево жару", "Марево жары"],
+    "whitevisuals.module.swing": ["Swing-Animationen", "Swing animations", "Анімації удару", "Анимации удара"],
+    "whitevisuals.module.customsounds": ["Eigene Klänge", "Custom sounds", "Власні звуки", "Свои звуки"],
+    "whitevisuals.module.discord": ["Discord-Status", "Discord status", "Статус Discord", "Статус Discord"],
+    "whitevisuals.desc.menuwaves": ["Weiche Lichtringe hinter dem Modulmenü.", "Soft light rings behind the module menu.", "М’які світлові кільця за меню модулів.", "Мягкие световые кольца за меню модулей."],
+    "whitevisuals.desc.playerglow": ["Weicher Lichtkranz um Spieler. Hinter Wänden unsichtbar.", "Soft halo around players. Hidden behind walls.", "М’яке сяйво навколо гравців. За стінами не видно.", "Мягкое свечение вокруг игроков. За стенами не видно."],
+    "whitevisuals.desc.heathaze": ["Das Bild flimmert und wird weich, je näher du der Lava bist.", "The view shimmers and softens the closer you are to lava.", "Зображення мерехтить біля лави.", "Изображение дрожит и размывается у лавы."],
+    "whitevisuals.desc.swing": ["Stil und Tempo des Arm-Schwungs. Nur Optik.", "Style and speed of the arm swing. Visual only.", "Стиль і швидкість змаху. Лише вигляд.", "Стиль и скорость взмаха. Только вид."],
+    "whitevisuals.desc.customsounds": ["Weiche Klänge für Krit, Treffer und Klicks. Eigene WAVs in whitevisuals/sounds.", "Soft sounds for crits, hits and clicks. Own WAVs in whitevisuals/sounds.", "М’які звуки для крита, удару й кліку. Свої WAV у whitevisuals/sounds.", "Мягкие звуки для крита, удара и клика. Свои WAV в whitevisuals/sounds."],
+    "whitevisuals.desc.discord": ["Zeigt in Discord, dass du WhiteVisuals spielst. Braucht whitevisuals/discord.txt.", "Shows in Discord that you play WhiteVisuals. Needs whitevisuals/discord.txt.", "Показує в Discord, що ти граєш у WhiteVisuals. Потрібен whitevisuals/discord.txt.", "Показывает в Discord, что ты играешь в WhiteVisuals. Нужен whitevisuals/discord.txt."],
+    "whitevisuals.option.style": ["Stil", "Style", "Стиль", "Стиль"],
+    "whitevisuals.option.scope": ["Für wen", "Who", "Для кого", "Для кого"],
+    "whitevisuals.option.softness": ["Weichheit", "Softness", "М’якість", "Мягкость"],
+    "whitevisuals.option.brightness": ["Helligkeit", "Brightness", "Яскравість", "Яркость"],
+    "whitevisuals.option.reflection": ["Spiegelung", "Reflection", "Відблиск", "Отражение"],
+    "whitevisuals.option.ripples": ["Ringe", "Ripples", "Брижі", "Рябь"],
+    "whitevisuals.option.range": ["Reichweite zur Lava", "Distance to lava", "Відстань до лави", "Расстояние до лавы"],
+    "whitevisuals.option.offx": ["Zweite Hand X", "Off hand X", "Друга рука X", "Вторая рука X"],
+    "whitevisuals.option.offy": ["Zweite Hand Y", "Off hand Y", "Друга рука Y", "Вторая рука Y"],
+    "whitevisuals.option.offz": ["Zweite Hand Z", "Off hand Z", "Друга рука Z", "Вторая рука Z"],
+    "whitevisuals.option.offscale": ["Zweite Hand Größe", "Off hand scale", "Друга рука розмір", "Вторая рука размер"],
+    "whitevisuals.option.critsound": ["Krit", "Crit", "Крит", "Крит"],
+    "whitevisuals.option.hitsound": ["Treffer", "Hit", "Удар", "Удар"],
+    "whitevisuals.option.clicksound": ["Klick", "Click", "Клік", "Клик"],
+    "whitevisuals.option.volume": ["Lautstärke", "Volume", "Гучність", "Громкость"],
+    "whitevisuals.option.pitch": ["Tonhöhe", "Pitch", "Висота", "Высота"],
+    "whitevisuals.option.server": ["Server zeigen", "Show server", "Показати сервер", "Показать сервер"],
+    "whitevisuals.option.modules": ["Module zählen", "Count modules", "Рахувати модулі", "Считать модули"],
+    "whitevisuals.option.playtime": ["Spielzeit", "Play time", "Час гри", "Время игры"],
+    "whitevisuals.choice.cubes": ["Würfel", "Cubes", "Куби", "Кубы"],
+    "whitevisuals.choice.glow": ["Lichter", "Lights", "Вогники", "Огоньки"],
+    "whitevisuals.choice.self": ["Ich", "Me", "Я", "Я"],
+    "whitevisuals.choice.target": ["Ziel", "Target", "Ціль", "Цель"],
+    "whitevisuals.choice.players": ["Alle Spieler", "All players", "Усі гравці", "Все игроки"],
+    "whitevisuals.choice.aura": ["Aura", "Aura", "Аура", "Аура"],
+    "whitevisuals.choice.vanilla": ["Normal", "Vanilla", "Звичайний", "Обычный"],
+    "whitevisuals.choice.smooth": ["Weich", "Smooth", "Плавний", "Плавный"],
+    "whitevisuals.choice.oldblock": ["1.7", "1.7", "1.7", "1.7"],
+    "whitevisuals.choice.spin": ["Drehen", "Spin", "Оберт", "Вращение"],
+    "whitevisuals.choice.bonk": ["Bonk", "Bonk", "Бонк", "Бонк"],
+    "whitevisuals.choice.off": ["Aus", "Off", "Вимк.", "Выкл."],
+    "whitevisuals.choice.glass": ["Glas", "Glass", "Скло", "Стекло"],
+    "whitevisuals.choice.bubble": ["Blase", "Bubble", "Бульбашка", "Пузырь"],
+    "whitevisuals.choice.pop": ["Plopp", "Pop", "Поп", "Поп"],
+    "whitevisuals.choice.chime": ["Glöckchen", "Chime", "Дзвіночок", "Колокольчик"],
+    "whitevisuals.choice.kalimba": ["Kalimba", "Kalimba", "Калімба", "Калимба"],
+    "whitevisuals.choice.marimba": ["Marimba", "Marimba", "Марімба", "Маримба"],
+    "whitevisuals.choice.coin": ["Münze", "Coin", "Монетка", "Монетка"],
+    "whitevisuals.choice.boop": ["Boop", "Boop", "Буп", "Буп"],
+    "whitevisuals.choice.sparkle": ["Funkeln", "Sparkle", "Іскри", "Искры"],
+    "whitevisuals.choice.drop": ["Tropfen", "Drop", "Крапля", "Капля"],
+    "whitevisuals.choice.duck": ["Ente", "Duck", "Качка", "Утка"],
+    "whitevisuals.discord.menu": ["Im Hauptmenü", "In the main menu", "У головному меню", "В главном меню"],
+    "whitevisuals.discord.single": ["Spielt Einzelspieler", "Playing singleplayer", "Грає в одиночній грі", "Играет в одиночной игре"],
+    "whitevisuals.discord.multi": ["Spielt Mehrspieler", "Playing multiplayer", "Грає в мультиплеєрі", "Играет в мультиплеере"],
+    "whitevisuals.discord.server": ["Spielt auf", "Playing on", "Грає на", "Играет на"],
+    "whitevisuals.discord.modules": ["Module aktiv", "modules on", "модулів увімкнено", "модулей включено"],
+    "whitevisuals.choice.server": ["Server", "Server", "Сервер", "Сервер"],
+    "whitevisuals.choice.sunrise": ["Morgen", "Sunrise", "Світанок", "Рассвет"],
+    "whitevisuals.choice.day": ["Tag", "Day", "День", "День"],
+    "whitevisuals.choice.sunset": ["Abend", "Sunset", "Захід", "Закат"],
+    "whitevisuals.choice.night": ["Nacht", "Night", "Ніч", "Ночь"],
+    "whitevisuals.choice.glass": ["Glas", "Glass", "Скло", "Стекло"],
+    "whitevisuals.choice.flow": ["Fluss", "Flow", "Потік", "Поток"],
+    "whitevisuals.choice.outline": ["Umriss", "Outline", "Контур", "Контур"],
+    "whitevisuals.module.mainmenu": ["Hauptmenü", "Main menu", "Головне меню", "Главное меню"],
+    "whitevisuals.module.miniitems": ["Mini-Items", "Mini items", "Міні-предмети", "Мини-предметы"],
+    "whitevisuals.module.lowfire": ["Low Fire", "Low fire", "Низький вогонь", "Низкий огонь"],
+    "whitevisuals.option.offset": ["Wie tief", "How low", "Наскільки нижче", "Насколько ниже"],
+    "whitevisuals.menu.modules": ["Module & Configs", "Modules & configs", "Модулі та конфіги", "Модули и конфиги"],
+    "whitevisuals.config.name": ["Name eingeben …", "Type a name …", "Введіть назву …", "Введите название …"],
+    "whitevisuals.config.save": ["Speichern", "Save", "Зберегти", "Сохранить"],
+    "whitevisuals.config.load": ["Laden", "Load", "Увімкнути", "Загрузить"],
+    "whitevisuals.config.empty": ["Noch keine Config gespeichert.", "No configs saved yet.", "Конфігів ще немає.", "Конфигов пока нет."],
+    "whitevisuals.config.hint": ["Höchstens 12. Zweimal × löscht.", "Up to 12. Click × twice to delete.", "До 12. × двічі, щоб видалити.", "До 12. × дважды, чтобы удалить."],
+    "whitevisuals.module.armorhud": ["Rüstungs-HUD", "Armour HUD", "HUD броні", "HUD брони"],
+    "whitevisuals.module.inventory": ["Inventar-HUD", "Inventory HUD", "HUD інвентарю", "HUD инвентаря"],
+    "whitevisuals.module.saturation": ["Sättigung", "Saturation", "Насичення", "Насыщение"],
+    "whitevisuals.module.cooldowns": ["Abklingzeiten", "Cooldowns", "Перезарядка", "Перезарядка"],
+    "whitevisuals.module.hitcounter": ["Treffer-Zähler", "Hit counter", "Лічильник ударів", "Счётчик ударов"],
+    "whitevisuals.module.effectnotify": ["Effekt-Hinweis", "Effect notify", "Сповіщення ефектів", "Уведомления эффектов"],
+    "whitevisuals.module.lowhp": ["Low HP", "Low HP", "Мало HP", "Мало HP"],
+    "whitevisuals.module.killfx": ["Kill-Effekt", "Kill effect", "Ефект вбивства", "Эффект убийства"],
+    "whitevisuals.module.worldparticles": ["Welt-Partikel", "World particles", "Частинки світу", "Частицы мира"],
+    "whitevisuals.module.zoom": ["Zoom", "Zoom", "Зум", "Зум"],
+    "whitevisuals.option.threshold": ["Ab Herzen", "From hearts", "Від сердець", "От сердец"],
+    "whitevisuals.option.level": ["Stufe", "Level", "Рівень", "Уровень"],
+    "whitevisuals.hud.saturation": ["Sättigung", "Saturation", "Насичення", "Насыщение"],
+    "whitevisuals.hud.hits": ["Treffer", "Hits", "Удари", "Удары"],
+    "whitevisuals.hud.combo": ["Combo", "Combo", "Комбо", "Комбо"],
+    "whitevisuals.hud.ended": ["%s abgelaufen", "%s ended", "%s закінчився", "%s закончился"],
+    "whitevisuals.category.all": ["Alle", "All", "Усі", "Все"],
+    "key.whitevisuals.zoom": ["Zoom", "Zoom", "Зум", "Зум"],
+    "whitevisuals.category.extra": ["Extras", "Extras", "Інше", "Прочее"],
+    "whitevisuals.module.hotbar": ["Hotbar", "Hotbar", "Хотбар", "Хотбар"],
+    "whitevisuals.module.hitcolor": ["Trefferfarbe", "Hit colour", "Колір удару", "Цвет удара"],
+    "whitevisuals.module.tnttimer": ["TNT-Timer", "TNT timer", "Таймер TNT", "Таймер TNT"],
+    "whitevisuals.module.aspect": ["Seitenverhältnis", "Aspect ratio", "Співвідношення", "Соотношение сторон"],
+    "whitevisuals.module.motionblur": ["Motion Blur", "Motion blur", "Розмиття руху", "Размытие движения"],
+    "whitevisuals.module.rendertweaks": ["Render-Tweaks", "Render tweaks", "Твіки рендеру", "Твики рендера"],
+    "whitevisuals.module.selfnametag": ["Eigener Name", "Self nametag", "Свій нікнейм", "Свой ник"],
+    "whitevisuals.module.waypoints": ["Wegpunkte", "Waypoints", "Мітки", "Метки"],
+    "whitevisuals.module.chathelper": ["Chat-Helfer", "Chat helper", "Помічник чату", "Помощник чата"],
+    "whitevisuals.module.commandsafe": ["Befehlsschutz", "Commands safe", "Захист команд", "Защита команд"],
+    "whitevisuals.module.lootbox": ["Loot-Box", "Loot box", "Вміст скринь", "Содержимое ящиков"],
+    "whitevisuals.module.optimizations": ["Optimierung", "Optimizations", "Оптимізація", "Оптимизация"],
+    "whitevisuals.module.sounds": ["Sound-Regler", "Sound controller", "Звуки", "Звуки"],
+    "whitevisuals.option.ratio": ["Format", "Format", "Формат", "Формат"],
+    "whitevisuals.option.distance": ["Sichtweite Wesen", "Entity distance", "Дальність істот", "Дальность сущностей"],
+    "whitevisuals.option.explosions": ["Explosionen", "Explosions", "Вибухи", "Взрывы"],
+    "whitevisuals.option.hits": ["Treffer", "Hits", "Удари", "Удары"],
+    "whitevisuals.option.steps": ["Schritte", "Footsteps", "Кроки", "Шаги"],
+    "whitevisuals.choice.r43": ["4:3", "4:3", "4:3", "4:3"],
+    "whitevisuals.choice.r54": ["5:4", "5:4", "5:4", "5:4"],
+    "whitevisuals.choice.r1610": ["16:10", "16:10", "16:10", "16:10"],
+    "whitevisuals.choice.r11": ["1:1", "1:1", "1:1", "1:1"],
+    "whitevisuals.contents": ["Inhalt", "Contents", "Вміст", "Содержимое"],
+    "whitevisuals.confirm": ["Befehlsschutz: Sende %s innerhalb von 5 s erneut, um ihn auszuführen.", "Commands safe: send %s again within 5 s to run it.", "Захист команд: надішліть %s ще раз протягом 5 с.", "Защита команд: отправьте %s ещё раз в течение 5 с."],
+    "whitevisuals.waypoint": ["Wegpunkt", "Waypoint", "Мітка", "Метка"],
+    "whitevisuals.menu.welcome": ["Willkommen zurück,", "Welcome back,", "З поверненням,", "С возвращением,"],
+    "whitevisuals.menu.subtitle": ["WhiteVisuals gestaltet HUD, Licht, Nebel, Partikel und Animationen neu und hilft dir, dein Spiel flüssig zu halten.", "WhiteVisuals restyles your HUD, light, fog, particles and animations and helps keep your game smooth.", "WhiteVisuals по-новому оформлює HUD, світло, туман, частинки та анімації й допомагає грі працювати плавно.", "WhiteVisuals по-новому оформляет HUD, свет, туман, частицы и анимации и помогает игре работать плавно."],
+    "key.whitevisuals.mark": ["Wegpunkt setzen/entfernen", "Set/remove waypoint", "Поставити/прибрати мітку", "Поставить/убрать метку"],
+    "whitevisuals.module.damagenumbers": ["Schadenszahlen", "Damage numbers", "Числа шкоди", "Числа урона"],
+    "whitevisuals.module.layout": ["HUD-Editor", "HUD editor", "Редактор HUD", "Редактор HUD"],
+    "whitevisuals.option.key": ["Taste", "Key", "Клавіша", "Клавиша"],
+    "whitevisuals.option.hurtcam": ["Kein Wackeln bei Schaden", "No hurt shake", "Без тряски від шкоди", "Без тряски от урона"],
+    "whitevisuals.option.fire": ["Kein Feuer am Bildschirm", "No fire on screen", "Без вогню на екрані", "Без огня на экране"],
+    "whitevisuals.option.pumpkin": ["Kein Kürbis-Rahmen", "No pumpkin overlay", "Без гарбузової маски", "Без тыквенной маски"],
+    "whitevisuals.key.none": ["Keine", "None", "Немає", "Нет"],
+    "whitevisuals.key.press": ["Taste drücken …", "Press a key …", "Натисни клавішу …", "Нажми клавишу …"],
+    "whitevisuals.editor.hint": ["Ziehen zum Verschieben · Rechtsklick: zurück an den Standardplatz · Esc: fertig", "Drag to move · Right-click: back to default · Esc: done", "Тягни, щоб перемістити · ПКМ: на місце · Esc: готово", "Тяни, чтобы переместить · ПКМ: на место · Esc: готово"],
+    "whitevisuals.editor.reset": ["Alles zurücksetzen", "Reset all", "Скинути все", "Сбросить всё"],
+    "whitevisuals.config.import": ["Aus Zwischenablage", "From clipboard", "Із буфера", "Из буфера"],
+    "whitevisuals.cloud.unavailable": ["Cloud: kein Server eingetragen", "Cloud: no server configured", "Хмара: сервер не вказано", "Облако: сервер не указан"],
+    "whitevisuals.cloud.offline": ["Cloud: Modul „Online“ einschalten", "Cloud: turn on the “Online” module", "Хмара: увімкни модуль «Онлайн»", "Облако: включи модуль «Онлайн»"],
+    "whitevisuals.cloud.link": ["Cloud: Konto im Freunde-Menü mit dem Website-Code verknüpfen", "Cloud: link your account in the friends menu with the website code", "Хмара: прив'яжи акаунт у меню друзів кодом із сайту", "Облако: привяжи аккаунт в меню друзей кодом с сайта"],
+    "whitevisuals.cloud.upload": ["In die Cloud", "To cloud", "У хмару", "В облако"],
+    "whitevisuals.cloud.redeem": ["Code einlösen", "Redeem code", "Ввести код", "Ввести код"],
+    "whitevisuals.cloud.pick": ["Erst eine gespeicherte Config anklicken", "Click a saved config first", "Спершу вибери збережений конфіг", "Сначала выбери сохранённый конфиг"],
+    "whitevisuals.cloud.code": ["Code ins Namensfeld tippen", "Type the code into the name field", "Введи код у поле назви", "Введи код в поле названия"],
+    "whitevisuals.cloud.empty": ["Noch keine Configs in der Cloud.", "No configs in the cloud yet.", "У хмарі ще немає конфігів.", "В облаке ещё нет конфигов."],
+    "whitevisuals.cloud.share": ["Teilen", "Share", "Поділитися", "Поделиться"],
+    "whitevisuals.cloud.shared": ["Code %s kopiert", "Code %s copied", "Код %s скопійовано", "Код %s скопирован"],
+    "whitevisuals.cloud.uploaded": ["In der Cloud gespeichert", "Saved to cloud", "Збережено в хмарі", "Сохранено в облаке"],
+    "whitevisuals.online.error.not_linked": ["Konto nicht verknüpft", "Account not linked", "Акаунт не прив'язано", "Аккаунт не привязан"],
+    "whitevisuals.online.error.plan_required": ["Cloud-Configs brauchen einen Tarif", "Cloud configs need a plan", "Хмарні конфіги потребують тарифу", "Облачным конфигам нужен тариф"],
+    "whitevisuals.online.error.config": ["Config ungültig", "Config invalid", "Конфіг недійсний", "Конфиг недействителен"],
+    "whitevisuals.online.error.not_found": ["Nicht gefunden", "Not found", "Не знайдено", "Не найдено"],
+    "whitevisuals.online.error.too_large": ["Zu groß", "Too large", "Завеликий", "Слишком большой"],
+    "whitevisuals.config.copied": ["In die Zwischenablage kopiert", "Copied to clipboard", "Скопійовано", "Скопировано"],
+    "whitevisuals.config.imported": ["Importiert als %s", "Imported as %s", "Імпортовано як %s", "Импортировано как %s"],
+    "whitevisuals.config.failed": ["Keine gültige Config in der Zwischenablage", "No valid config in the clipboard", "У буфері немає конфігу", "В буфере нет конфига"],
+    "whitevisuals.desc.island": ["Leiste oben mit Name, FPS, Ping, Uhrzeit, Koordinaten, TPS und Tempo.", "Top bar with name, FPS, ping, clock, coordinates, TPS and speed.", "Панель угорі: ім’я, FPS, пінг, час, координати, TPS і швидкість.", "Панель сверху: имя, FPS, пинг, время, координаты, TPS и скорость."],
+    "whitevisuals.desc.targethud": ["Karte mit Kopf, Leben und Ausrüstung des Ziels.", "Card with the target’s head, health and gear.", "Картка з головою, здоров’ям і спорядженням цілі.", "Карточка с головой, здоровьем и снаряжением цели."],
+    "whitevisuals.desc.mainmenu": ["Eigenes Hauptmenü mit Planet.", "Custom main menu with the planet.", "Власне головне меню з планетою.", "Своё главное меню с планетой."],
+    "whitevisuals.desc.watermark": ["Kleines WhiteVisuals-Zeichen oben links.", "Small WhiteVisuals mark in the top left.", "Малий знак WhiteVisuals угорі ліворуч.", "Небольшой знак WhiteVisuals слева сверху."],
+    "whitevisuals.desc.fps": ["Bilder pro Sekunde und Ping.", "Frames per second and ping.", "Кадри за секунду та пінг.", "Кадры в секунду и пинг."],
+    "whitevisuals.desc.coords": ["Deine Koordinaten.", "Your coordinates.", "Твої координати.", "Твои координаты."],
+    "whitevisuals.desc.keystrokes": ["Zeigt gedrückte Tasten und Klicks.", "Shows pressed keys and clicks.", "Показує натиснуті клавіші й кліки.", "Показывает нажатые клавиши и клики."],
+    "whitevisuals.desc.potions": ["Aktive Effekte mit Restzeit.", "Active effects with time left.", "Активні ефекти із залишком часу.", "Активные эффекты с оставшимся временем."],
+    "whitevisuals.desc.armorwarn": ["Warnt, wenn Rüstung fast kaputt ist.", "Warns when armour is almost broken.", "Попереджає, коли броня майже зламана.", "Предупреждает, когда броня почти сломана."],
+    "whitevisuals.desc.armorhud": ["Rüstung mit Haltbarkeit neben der Schnellleiste.", "Armour with durability next to the hotbar.", "Броня з міцністю біля хотбару.", "Броня с прочностью рядом с хотбаром."],
+    "whitevisuals.desc.inventory": ["Inventar als kleines Raster.", "Inventory as a small grid.", "Інвентар у вигляді сітки.", "Инвентарь в виде сетки."],
+    "whitevisuals.desc.saturation": ["Sättigung und Hunger als Zahl.", "Saturation and hunger as numbers.", "Насичення й голод числами.", "Насыщение и голод числами."],
+    "whitevisuals.desc.cooldowns": ["Abklingzeiten, z. B. der Enderperle.", "Cooldowns, e.g. of ender pearls.", "Перезарядка, напр. перлини Енду.", "Перезарядка, напр. жемчуга Края."],
+    "whitevisuals.desc.hitcounter": ["Zählt deine Treffer und Combos.", "Counts your hits and combos.", "Рахує удари й комбо.", "Считает удары и комбо."],
+    "whitevisuals.desc.effectnotify": ["Hinweis, wenn ein Effekt endet.", "Notice when an effect ends.", "Сповіщення, коли ефект закінчився.", "Уведомление, когда эффект закончился."],
+    "whitevisuals.desc.lowhp": ["Roter Rand bei wenig Leben.", "Red edge when health is low.", "Червоний край при малому здоров’ї.", "Красный край при малом здоровье."],
+    "whitevisuals.desc.hotbar": ["Schnellleiste im Glas-Stil.", "Hotbar in glass style.", "Хотбар у скляному стилі.", "Хотбар в стеклянном стиле."],
+    "whitevisuals.desc.crosshair": ["Eigenes Fadenkreuz.", "Custom crosshair.", "Власний приціл.", "Свой прицел."],
+    "whitevisuals.desc.targetfx": ["Leuchtende Effekte um dein Ziel.", "Glowing effects around your target.", "Сяйливі ефекти навколо цілі.", "Светящиеся эффекты вокруг цели."],
+    "whitevisuals.desc.particles": ["Leuchtende Splitter bei Treffern.", "Glowing shards on hits.", "Сяйливі уламки при ударах.", "Светящиеся осколки при ударах."],
+    "whitevisuals.desc.jump": ["Ring beim Abspringen.", "Ring when you jump.", "Кільце при стрибку.", "Кольцо при прыжке."],
+    "whitevisuals.desc.trails": ["Lichtspur hinter dir.", "Light trail behind you.", "Світловий слід за тобою.", "Световой след за тобой."],
+    "whitevisuals.desc.hat": ["Leuchtender Hut, von außen sichtbar.", "Glowing hat, seen from outside.", "Сяйливий капелюх, видно ззовні.", "Светящаяся шляпа, видна со стороны."],
+    "whitevisuals.desc.hitcolor": ["Farbe getroffener Wesen.", "Colour of hit creatures.", "Колір уражених істот.", "Цвет поражённых существ."],
+    "whitevisuals.desc.tnttimer": ["Ring über gezündetem TNT.", "Ring above lit TNT.", "Кільце над запаленим TNT.", "Кольцо над подожжённым TNT."],
+    "whitevisuals.desc.killfx": ["Lichtsäule, wenn dein Ziel fällt.", "Light pillar when your target falls.", "Стовп світла, коли ціль падає.", "Столб света, когда цель падает."],
+    "whitevisuals.desc.worldparticles": ["Schwebende Lichtpunkte um dich.", "Floating lights around you.", "Літаючі вогники навколо.", "Летающие огоньки вокруг."],
+    "whitevisuals.desc.damagenumbers": ["Schwebende Schadenszahlen.", "Floating damage numbers.", "Числа шкоди над істотами.", "Числа урона над существами."],
+    "whitevisuals.desc.blockoverlay": ["Markierung des anvisierten Blocks.", "Highlight of the targeted block.", "Підсвітка блока в прицілі.", "Подсветка блока в прицеле."],
+    "whitevisuals.desc.sky": ["Farbe von Himmel und Nebel, Tageszeit.", "Sky and fog colour, time of day.", "Колір неба й туману, час доби.", "Цвет неба и тумана, время суток."],
+    "whitevisuals.desc.bright": ["Alles hell, auch in Höhlen.", "Everything bright, even in caves.", "Усе яскраве, навіть у печерах.", "Всё ярко, даже в пещерах."],
+    "whitevisuals.desc.aspect": ["Gestrecktes Bild wie 4:3.", "Stretched view like 4:3.", "Розтягнуте зображення, як 4:3.", "Растянутое изображение, как 4:3."],
+    "whitevisuals.desc.motionblur": ["Weiche Bewegungsunschärfe.", "Soft motion blur.", "М’яке розмиття руху.", "Мягкое размытие движения."],
+    "whitevisuals.desc.rendertweaks": ["Blendet störende Effekte aus.", "Hides distracting effects.", "Приховує заважливі ефекти.", "Скрывает мешающие эффекты."],
+    "whitevisuals.desc.shader": ["Bildlook: Leuchten, Kino, Schwarz-Weiß.", "Image look: bloom, cinema, black and white.", "Вигляд: сяйво, кіно, чорно-білий.", "Вид: свечение, кино, чёрно-белый."],
+    "whitevisuals.desc.viewmodel": ["Hand verschieben, drehen, skalieren.", "Move, rotate and scale your hand.", "Рух, поворот і розмір руки.", "Сдвиг, поворот и размер руки."],
+    "whitevisuals.desc.miniitems": ["Kleinere Gegenstände in der Hand.", "Smaller items in your hand.", "Менші предмети в руці.", "Меньшие предметы в руке."],
+    "whitevisuals.desc.lowfire": ["Feuer am Bildschirm tiefer.", "Lower fire on screen.", "Нижчий вогонь на екрані.", "Огонь на экране ниже."],
+    "whitevisuals.desc.selfnametag": ["Eigener Name in der Außenansicht.", "Own name in third person.", "Свій нік від третьої особи.", "Свой ник от третьего лица."],
+    "whitevisuals.desc.outline": ["Glas- oder Farbshader auf der Hand.", "Glass or colour shader on your hand.", "Скляний чи кольоровий шейдер руки.", "Стеклянный или цветной шейдер руки."],
+    "whitevisuals.desc.zoom": ["Heranzoomen mit Taste C.", "Zoom in with C.", "Наближення клавішею C.", "Приближение клавишей C."],
+    "whitevisuals.desc.waypoints": ["Markierungen mit Taste B.", "Markers with B.", "Мітки клавішею B.", "Метки клавишей B."],
+    "whitevisuals.desc.chathelper": ["Uhrzeit vor Chatzeilen.", "Time in front of chat lines.", "Час перед рядками чату.", "Время перед строками чата."],
+    "whitevisuals.desc.commandsafe": ["Riskante Befehle erst beim zweiten Senden.", "Risky commands only on the second send.", "Ризиковані команди лише з другого разу.", "Опасные команды только со второго раза."],
+    "whitevisuals.desc.lootbox": ["Kisteninhalt im Tooltip.", "Box contents in the tooltip.", "Вміст скринь у підказці.", "Содержимое ящиков в подсказке."],
+    "whitevisuals.desc.optimizations": ["Ferne Wesen nicht zeichnen (Spieler immer).", "Skip far creatures (players always shown).", "Не малювати далеких істот (гравців завжди).", "Не рисовать дальних существ (игроков всегда)."],
+    "whitevisuals.desc.sounds": ["Lautstärke für Explosionen, Treffer, Schritte.", "Volume for explosions, hits, steps.", "Гучність вибухів, ударів, кроків.", "Громкость взрывов, ударов, шагов."],
+    "whitevisuals.module.shader": ["Shader", "Shaders", "Шейдери", "Шейдеры"],
+    "whitevisuals.option.strength": ["Stärke", "Strength", "Сила", "Сила"],
+    "whitevisuals.choice.bloom": ["Leuchten", "Bloom", "Сяйво", "Свечение"],
+    "whitevisuals.choice.cinema": ["Kino", "Cinema", "Кіно", "Кино"],
+    "whitevisuals.choice.mono": ["Schwarz-Weiß", "Black & white", "Чорно-білий", "Чёрно-белый"],
+    "whitevisuals.choice.vivid": ["Kräftig", "Vivid", "Яскравий", "Яркий"],
+}
+(assets / "lang").mkdir(parents=True, exist_ok=True)
+# Jahreszeiten, Free Look, Shulker-Vorschau, Hände, Himmel-Presets, Treffer-Formen (Reihenfolge: de, en, uk, ru)
+SEASONS = {"winter": ["Winter", "Winter", "Зима", "Зима"], "spring": ["Frühling", "Spring", "Весна", "Весна"],
+           "summer": ["Sommer", "Summer", "Літо", "Лето"], "autumn": ["Herbst", "Autumn", "Осінь", "Осень"]}
+PARTS = {"tint": ["Lichtfarbe", "Light colour", "Колір світла", "Цвет света"], "fog": ["Nebel", "Fog", "Туман", "Туман"],
+         "particles": ["Partikel", "Particles", "Частинки", "Частицы"], "contrast": ["Kontrast", "Contrast", "Контраст", "Контраст"]}
+for season, names in SEASONS.items():
+    T[f"whitevisuals.choice.{season}"] = names
+    for part, labels in PARTS.items():
+        T[f"whitevisuals.option.{season}{part}"] = [f"{names[i]}: {labels[i]}" for i in range(4)]
+T.update({
+    "whitevisuals.module.seasons": ["Jahreszeiten", "Seasons", "Пори року", "Времена года"],
+    "whitevisuals.module.freelook": ["Free Look", "Free Look", "Вільний огляд", "Свободный обзор"],
+    "whitevisuals.module.shulker": ["Shulker-Vorschau", "Shulker preview", "Перегляд шалкера", "Просмотр шалкера"],
+    "whitevisuals.module.realhands": ["Echte Hände", "Realistic hands", "Справжні руки", "Настоящие руки"],
+    "whitevisuals.desc.seasons": ["Stimmung der Welt: Licht, Nebel, Kontrast und Partikel je Jahreszeit.", "World mood: light, fog, contrast and particles per season.", "Настрій світу: світло, туман, контраст і частинки для кожної пори.", "Настроение мира: свет, туман, контраст и частицы для каждого сезона."],
+    "whitevisuals.desc.freelook": ["Taste halten: frei umschauen, Figur läuft weiter geradeaus.", "Hold the key to look around freely while you keep walking straight.", "Утримуй клавішу: вільно озирайся, персонаж іде прямо.", "Держи клавишу: свободно осматривайся, персонаж идёт прямо."],
+    "whitevisuals.desc.shulker": ["Shift über einer Shulker-Box zeigt alle 27 Fächer.", "Hold Shift over a shulker box to see all 27 slots.", "Shift над шалкером показує всі 27 слотів.", "Shift над шалкером показывает все 27 слотов."],
+    "whitevisuals.desc.realhands": ["Arm bleibt sichtbar, auch mit Gegenstand in der Hand.", "Your arm stays visible while holding an item.", "Рука видна, навіть із предметом.", "Рука видна, даже с предметом."],
+    "whitevisuals.desc.sky": ["Himmel: Farbe, Nebel, Tageszeit und Presets wie Polarlicht oder Saturn.", "Sky: colour, fog, time of day and presets like aurora or Saturn.", "Небо: колір, туман, час доби й пресети як полярне сяйво чи Сатурн.", "Небо: цвет, туман, время суток и пресеты как северное сияние или Сатурн."],
+    "whitevisuals.desc.zoom": ["Weich heranzoomen mit C, Mausrad ändert die Stufe.", "Smooth zoom with C, the mouse wheel changes the level.", "Плавне наближення на C, коліщатко змінює рівень.", "Плавное приближение на C, колесо меняет уровень."],
+    "whitevisuals.desc.particles": ["Sterne, Kreise, Würfel oder Rauten bei Treffern.", "Stars, circles, cubes or diamonds on hits.", "Зірки, кола, куби чи ромби при ударах.", "Звёзды, круги, кубы или ромбы при ударах."],
+    "whitevisuals.desc.shader": ["Bildlook: Leuchten, Glas, Kino, Schwarz-Weiß; dazu Kantenglättung.", "Image look: bloom, glass, cinema, black and white; plus anti-aliasing.", "Вигляд: світіння, скло, кіно, ч/б; плюс згладжування.", "Вид: свечение, стекло, кино, ч/б; плюс сглаживание."],
+    "whitevisuals.option.shape": ["Form", "Shape", "Форма", "Форма"],
+    "whitevisuals.option.spread": ["Streuung", "Spread", "Розкид", "Разброс"],
+    "whitevisuals.option.gravity": ["Schwerkraft", "Gravity", "Гравітація", "Гравитация"],
+    "whitevisuals.option.life": ["Lebensdauer (ms)", "Lifetime (ms)", "Тривалість (мс)", "Время жизни (мс)"],
+    "whitevisuals.option.preset": ["Himmel", "Sky", "Небо", "Небо"],
+    "whitevisuals.option.contrast": ["Kontrast", "Contrast", "Контраст", "Контраст"],
+    "whitevisuals.option.always": ["Auch ohne Regen nass", "Wet without rain", "Мокро й без дощу", "Мокро и без дождя"],
+    "whitevisuals.option.season": ["Jahreszeit", "Season", "Пора року", "Время года"],
+    "whitevisuals.option.smooth": ["Kantenglättung", "Anti-aliasing", "Згладжування", "Сглаживание"],
+    "whitevisuals.option.scroll": ["Mausrad-Zoom", "Scroll zoom", "Зум коліщатком", "Зум колесом"],
+    "whitevisuals.option.sensitivity": ["Ruhigere Maus beim Zoom", "Calmer mouse while zoomed", "Спокійніша миша при зумі", "Спокойнее мышь при зуме"],
+    "whitevisuals.option.hold": ["Halten-Taste", "Hold key", "Клавіша утримання", "Клавиша удержания"],
+    "whitevisuals.option.return": ["Rückkehr-Tempo", "Return speed", "Швидкість повернення", "Скорость возврата"],
+    "whitevisuals.option.height": ["Höhe", "Height", "Висота", "Высота"],
+    "whitevisuals.choice.mix": ["Gemischt", "Mixed", "Мікс", "Микс"],
+    "whitevisuals.choice.stars": ["Sterne", "Stars", "Зірки", "Звёзды"],
+    "whitevisuals.choice.circles": ["Kreise", "Circles", "Кола", "Круги"],
+    "whitevisuals.choice.diamonds": ["Rauten", "Diamonds", "Ромби", "Ромбы"],
+    "whitevisuals.choice.none": ["Keins", "None", "Немає", "Нет"],
+    "whitevisuals.choice.aurora": ["Polarlicht", "Aurora", "Полярне сяйво", "Северное сияние"],
+    "whitevisuals.choice.space": ["Saturn & Milchstraße", "Saturn & Milky Way", "Сатурн і Чумацький Шлях", "Сатурн и Млечный путь"],
+    "whitevisuals.choice.dusk": ["Dämmerung", "Dusk", "Сутінки", "Сумерки"],
+    "whitevisuals.choice.nebula": ["Nebel-Galaxie", "Nebula", "Туманність", "Туманность"],
+})
+
+T.update({
+    "whitevisuals.choice.shards": ["Splitter", "Shards", "Уламки", "Осколки"],
+    "whitevisuals.choice.arcs": ["Lichtbögen", "Light arcs", "Світлові дуги", "Световые дуги"],
+    "whitevisuals.choice.orbits": ["Orbit-Bögen", "Orbits", "Орбіти", "Орбиты"],
+    "whitevisuals.choice.pointers": ["Dreiecke", "Pointers", "Трикутники", "Треугольники"],
+    "whitevisuals.choice.contour": ["Kontur", "Contour", "Контур", "Контур"],
+    "whitevisuals.choice.ring": ["Zylinder", "Cylinder", "Циліндр", "Цилиндр"],
+    "whitevisuals.choice.marker": ["Klammern", "Brackets", "Дужки", "Скобки"],
+    "whitevisuals.choice.saturn": ["Saturn (schwarz-weiß)", "Saturn (monochrome)", "Сатурн (ч/б)", "Сатурн (ч/б)"],
+    "whitevisuals.option.custom": ["Eigene Farben", "Custom colours", "Власні кольори", "Свои цвета"],
+    "whitevisuals.option.primary": ["Hauptfarbe", "Main colour", "Основний колір", "Основной цвет"],
+    "whitevisuals.option.secondary": ["Zweitfarbe", "Second colour", "Другий колір", "Второй цвет"],
+    "whitevisuals.desc.targetfx": ["Leuchtende Markierung um dein Ziel: Bögen, Dreiecke, Zylinder, Klammern, Kontur, Kristalle, Würfel.", "Glowing marker around your target: arcs, pointers, cylinder, brackets, contour, crystals, cube.", "Сяйлива позначка навколо цілі: дуги, трикутники, циліндр, дужки, контур, кристали, куб.", "Светящаяся отметка вокруг цели: дуги, треугольники, цилиндр, скобки, контур, кристаллы, куб."],
+    "whitevisuals.desc.particles": ["Splitter, Lichtbögen, Sterne, Kreise, Würfel oder Rauten bei Treffern, mit Farbverlauf.", "Shards, light arcs, stars, circles, cubes or diamonds on hits, with a colour gradient.", "Уламки, світлові дуги, зірки, кола, куби чи ромби при ударах, з переходом кольору.", "Осколки, световые дуги, звёзды, круги, кубы или ромбы при ударах, с переходом цвета."],
+})
+
+T.update({
+    "whitevisuals.module.fireaura": ["Feuer-Aura", "Fire aura", "Вогняна аура", "Огненная аура"],
+    "whitevisuals.module.crystalaura": ["Kristall-Aura", "Crystal aura", "Аура кристалів", "Аура кристаллов"],
+    "whitevisuals.desc.fireaura": ["Leuchtende Flammen an deiner Hand und um dein Ziel; wehen mit der Bewegung, nach Treffern in der Trefferfarbe.", "Glowing flames on your hand and around your target; they sway with movement and turn to the hit colour after hits.", "Сяйливе полум’я на руці й навколо цілі; хитається від руху, після удару — колір удару.", "Светящееся пламя на руке и вокруг цели; колышется от движения, после удара — цвет удара."],
+    "whitevisuals.desc.crystalaura": ["Leuchtende Aura um End-Kristalle: Ringe, Glas-Prisma oder Lichtwellen.", "Glowing aura around end crystals: rings, glass prism or light waves.", "Сяйлива аура навколо кристалів Енду: кільця, скляна призма або хвилі.", "Светящаяся аура вокруг кристаллов Энда: кольца, стеклянная призма или волны."],
+    "whitevisuals.option.hand": ["An der Hand (wenn Hand-Shader aus)", "On the hand (when Hand shader is off)", "На руці (якщо шейдер руки вимкн.)", "На руке (если шейдер руки выкл.)"],
+    "whitevisuals.option.who": ["Um wen", "Around", "Навколо кого", "Вокруг кого"],
+    "whitevisuals.option.intensity": ["Stärke", "Intensity", "Сила", "Сила"],
+    "whitevisuals.choice.halo": ["Ringe", "Halo", "Кільця", "Кольца"],
+    "whitevisuals.choice.prism": ["Glas-Prisma", "Glass prism", "Скляна призма", "Стеклянная призма"],
+    "whitevisuals.choice.pulse": ["Lichtwellen", "Pulse", "Хвилі", "Волны"],
+})
+
+T.update({
+    "whitevisuals.module.trajectories": ["Flugbahn", "Trajectories", "Траєкторії", "Траектории"],
+    "whitevisuals.desc.trajectories": ["Zeigt die Flugbahn von Perle, Pfeil, Dreizack, Tränken und mehr, mit Landepunkt.", "Shows the flight path of pearls, arrows, tridents, potions and more, with the landing spot.", "Показує траєкторію перлини, стріли, тризуба, зілля та іншого з місцем падіння.", "Показывает траекторию жемчуга, стрелы, трезубца, зелий и прочего с местом падения."],
+    "whitevisuals.option.marker": ["Landepunkt", "Landing marker", "Місце падіння", "Место падения"],
+})
+
+T.update({
+    "whitevisuals.choice.star": ["Stern", "Star", "Зірка", "Звезда"],
+    "whitevisuals.choice.hexagon": ["Sechseck", "Hexagon", "Шестикутник", "Шестиугольник"],
+    "whitevisuals.choice.ripples": ["Wellen", "Ripples", "Хвилі", "Волны"],
+    "whitevisuals.choice.burst": ["Strahlen", "Burst", "Промені", "Лучи"],
+    "whitevisuals.choice.ribbon": ["Band", "Ribbon", "Стрічка", "Лента"],
+    "whitevisuals.choice.line": ["Linie", "Line", "Лінія", "Линия"],
+    "whitevisuals.choice.wave": ["Welle", "Wave", "Хвиля", "Волна"],
+    "whitevisuals.choice.dots": ["Punkte", "Dots", "Точки", "Точки"],
+    "whitevisuals.choice.ghost": ["Geist", "Ghost", "Привид", "Призрак"],
+    "whitevisuals.choice.pillar": ["Lichtsäule", "Pillar", "Стовп світла", "Столп света"],
+    "whitevisuals.choice.shatter": ["Zerspringen", "Shatter", "Розбиття", "Осколки"],
+    "whitevisuals.choice.all": ["Alle in der Nähe", "Everyone nearby", "Усі поруч", "Все рядом"],
+    "whitevisuals.desc.killfx": ["Effekt beim Tod: Geist steigt auf, Lichtsäule, Splitter oder Würfel.", "Effect on death: ghost rises, light pillar, shards or cubes.", "Ефект смерті: привид піднімається, стовп світла, уламки чи куби.", "Эффект смерти: призрак поднимается, столп света, осколки или кубы."],
+    "whitevisuals.desc.jump": ["Form am Boden beim Springen: Ring, Stern, Würfel, Sechseck, Wellen, Strahlen.", "Shape on the ground when jumping: ring, star, cube, hexagon, ripples, burst.", "Фігура на землі при стрибку: кільце, зірка, куб, шестикутник, хвилі, промені.", "Фигура на земле при прыжке: кольцо, звезда, куб, шестиугольник, волны, лучи."],
+    "whitevisuals.desc.trails": ["Spur hinter dir: Band, Linie, Welle, Punkte, Sterne oder Würfel.", "Trail behind you: ribbon, line, wave, dots, stars or cubes.", "Слід позаду: стрічка, лінія, хвиля, точки, зірки чи куби.", "След позади: лента, линия, волна, точки, звёзды или кубы."],
+})
+
+T.update({
+    "whitevisuals.module.blockanim": ["Block-Animation", "Block animation", "Анімація блоків", "Анимация блоков"],
+    "whitevisuals.desc.blockanim": ["Gesetzte Blöcke wachsen leuchtend auf ihre Größe.", "Placed blocks grow into place with a soft glow.", "Поставлені блоки виростають зі світінням.", "Поставленные блоки вырастают со свечением."],
+    "whitevisuals.option.duration": ["Dauer (ms)", "Duration (ms)", "Тривалість (мс)", "Длительность (мс)"],
+    "whitevisuals.desc.waypoints": ["Mausrad-Klick setzt einen Wegpunkt dort, wohin du schaust; nochmal klicken entfernt ihn.", "Middle-click sets a waypoint where you look; click again to remove it.", "Клік коліщатком ставить мітку туди, куди дивишся; ще клік — прибирає.", "Клик колёсиком ставит метку туда, куда смотришь; ещё клик — убирает."],
+})
+
+T.update({
+    "whitevisuals.module.cps": ["CPS", "CPS", "CPS", "CPS"],
+    "whitevisuals.module.streak": ["Serie", "Hit streak", "Серія ударів", "Серия ударов"],
+    "whitevisuals.module.totems": ["Totem-Zähler", "Totem counter", "Лічильник тотемів", "Счётчик тотемов"],
+    "whitevisuals.module.speed": ["Tempo", "Speedometer", "Швидкість", "Скорость"],
+    "whitevisuals.module.compass": ["Kompass", "Compass", "Компас", "Компас"],
+    "whitevisuals.module.scoreboard": ["Scoreboard", "Scoreboard", "Табло", "Табло"],
+    "whitevisuals.module.bossbar": ["Bossleiste", "Boss bar", "Смуга боса", "Полоса босса"],
+    "whitevisuals.module.paperdoll": ["Paperdoll", "Paperdoll", "Фігурка", "Фигурка"],
+    "whitevisuals.module.hitmarker": ["Hitmarker", "Hitmarker", "Хітмаркер", "Хитмаркер"],
+    "whitevisuals.module.cape": ["Umhang", "Cape", "Плащ", "Плащ"],
+    "whitevisuals.module.breadcrumbs": ["Breadcrumbs", "Breadcrumbs", "Слід", "След"],
+    "whitevisuals.module.itemphysics": ["Item Physics", "Item physics", "Фізика предметів", "Физика предметов"],
+    "whitevisuals.module.hitboxes": ["Hitboxen", "Hitboxes", "Хітбокси", "Хитбоксы"],
+    "whitevisuals.module.weather": ["Wetter", "Weather", "Погода", "Погода"],
+    "whitevisuals.module.chattweaks": ["Chat-Tweaks", "Chat tweaks", "Чат", "Чат"],
+    "whitevisuals.module.nameprotect": ["Name Protect", "Name protect", "Приховати ім’я", "Скрыть имя"],
+    "whitevisuals.module.autogg": ["Auto GG", "Auto GG", "Auto GG", "Auto GG"],
+    "whitevisuals.desc.cps": ["Klicks pro Sekunde links | rechts.", "Clicks per second, left | right.", "Кліки за секунду, ліво | право.", "Клики в секунду, лево | право."],
+    "whitevisuals.desc.streak": ["Treffer seit du zuletzt Schaden bekommen hast.", "Hits since you last took damage.", "Удари з моменту останньої шкоди.", "Удары с момента последнего урона."],
+    "whitevisuals.desc.totems": ["Wie viele Totems du noch hast.", "How many totems you have left.", "Скільки тотемів залишилось.", "Сколько тотемов осталось."],
+    "whitevisuals.desc.speed": ["Dein Tempo in Blöcken pro Sekunde.", "Your speed in blocks per second.", "Швидкість у блоках за секунду.", "Скорость в блоках в секунду."],
+    "whitevisuals.desc.compass": ["Himmelsrichtungen oben, darunter die Server-Adresse.", "Directions at the top, server address below.", "Сторони світу вгорі, нижче адреса сервера.", "Стороны света вверху, ниже адрес сервера."],
+    "whitevisuals.desc.scoreboard": ["Seitenleiste in einer Glaskarte, rote Zahlen optional.", "Sidebar in a glass card, red numbers optional.", "Табло у скляній картці, червоні числа за бажанням.", "Табло в стеклянной карточке, красные числа по желанию."],
+    "whitevisuals.desc.bossbar": ["Schlanke Bossleiste oder ganz ausblenden.", "Slim boss bar or hide it completely.", "Тонка смуга боса або приховати.", "Тонкая полоса босса или скрыть."],
+    "whitevisuals.desc.paperdoll": ["Kleine Figur deines Skins am Rand.", "A small figure of your skin at the side.", "Маленька фігурка твого скіна збоку.", "Маленькая фигурка твоего скина сбоку."],
+    "whitevisuals.desc.hitmarker": ["Kurzes Kreuz am Fadenkreuz bei einem Treffer.", "A short cross at the crosshair when you hit.", "Короткий хрестик при ударі.", "Короткий крестик при ударе."],
+    "whitevisuals.desc.cape": ["WhiteVisuals-Umhang, nur für dich sichtbar.", "WhiteVisuals cape, only visible to you.", "Плащ WhiteVisuals, видно лише тобі.", "Плащ WhiteVisuals, виден только тебе."],
+    "whitevisuals.desc.breadcrumbs": ["Dauerhafte Linie, wo du langgelaufen bist.", "A lasting line where you have walked.", "Постійна лінія твого шляху.", "Постоянная линия твоего пути."],
+    "whitevisuals.desc.itemphysics": ["Gegenstände liegen flach auf dem Boden.", "Dropped items lie flat on the ground.", "Предмети лежать пласко на землі.", "Предметы лежат плоско на земле."],
+    "whitevisuals.desc.hitboxes": ["Hitboxen (F3 + B) im eigenen Stil mit Augenhöhe.", "Hitboxes (F3 + B) in your style with eye height.", "Хітбокси (F3 + B) у твоєму стилі.", "Хитбоксы (F3 + B) в твоём стиле."],
+    "whitevisuals.desc.weather": ["Wetter nur bei dir: klar, Regen oder Gewitter.", "Weather only for you: clear, rain or thunder.", "Погода лише в тебе.", "Погода только у тебя."],
+    "whitevisuals.desc.chattweaks": ["Gleiche Zeilen als [x3], längerer Verlauf.", "Stacks repeats as [x3], longer history.", "Повтори як [x3], довша історія.", "Повторы как [x3], длиннее история."],
+    "whitevisuals.desc.nameprotect": ["Ersetzt deinen Namen im Chat und in der Leiste durch „You“.", "Replaces your name in chat and the bar with “You”.", "Замінює твоє ім’я на «You».", "Заменяет твоё имя на «You»."],
+    "whitevisuals.desc.autogg": ["Schreibt nach Rundenende auf Servern einmal „gg“.", "Sends “gg” once after a round ends on servers.", "Пише «gg» після кінця раунду.", "Пишет «gg» после конца раунда."],
+    "whitevisuals.option.server": ["Server-Adresse", "Server address", "Адреса сервера", "Адрес сервера"],
+    "whitevisuals.option.numbers": ["Rote Zahlen", "Red numbers", "Червоні числа", "Красные числа"],
+    "whitevisuals.option.eyes": ["Augenhöhe und Blick", "Eye height and look", "Висота очей і погляд", "Высота глаз и взгляд"],
+    "whitevisuals.option.water": ["Klares Wasser", "Clear water", "Чиста вода", "Чистая вода"],
+    "whitevisuals.option.stack": ["Gleiche Zeilen stapeln", "Stack repeats", "Групувати повтори", "Группировать повторы"],
+    "whitevisuals.option.history": ["Langer Verlauf", "Long history", "Довга історія", "Длинная история"],
+    "whitevisuals.choice.compact": ["Schlank", "Compact", "Компактно", "Компактно"],
+    "whitevisuals.choice.hide": ["Ausblenden", "Hide", "Сховати", "Скрыть"],
+    "whitevisuals.choice.clear": ["Klar", "Clear", "Ясно", "Ясно"],
+    "whitevisuals.choice.rain": ["Regen", "Rain", "Дощ", "Дождь"],
+    "whitevisuals.choice.thunder": ["Gewitter", "Thunder", "Гроза", "Гроза"],
+    "whitevisuals.hud.streak": ["Serie", "Streak", "Серія", "Серия"],
+    "whitevisuals.hud.totems": ["Totems", "Totems", "Тотеми", "Тотемы"],
+})
+
+T.update({
+    "whitevisuals.module.eathelper": ["Eat Helper", "Eat helper", "Підказка їжі", "Подсказка еды"],
+    "whitevisuals.desc.eathelper": ["Im Inventar leuchtet passendes Essen: rot bei Hunger, gold bei wenig Leben, pink bei kritisch wenig Leben.", "Highlights food in your inventory: red when hungry, gold on low health, pink on critical health.", "Підсвічує їжу: червоним при голоді, золотим при малому здоров’ї, рожевим при критичному.", "Подсвечивает еду: красным при голоде, золотым при малом здоровье, розовым при критическом."],
+})
+
+T.update({
+    "whitevisuals.module.totempop": ["Totem Pop", "Totem pop", "Тотем", "Тотем"],
+    "whitevisuals.desc.totempop": ["Kleiner Totem auf dem Bildschirm und ein großer Ausbruch aus Splittern, Würfeln und Ringen, bei dir und bei Gegnern.", "Smaller totem on screen and a big burst of shards, cubes and rings, for you and opponents.", "Менший тотем на екрані та великий вибух уламків, кубів і кілець.", "Меньший тотем на экране и большой взрыв осколков, кубов и колец."],
+    "whitevisuals.option.small": ["Kleiner Totem", "Small totem", "Малий тотем", "Маленький тотем"],
+    "whitevisuals.option.burst": ["Partikel-Ausbruch", "Particle burst", "Вибух частинок", "Взрыв частиц"],
+})
+
+T.update({
+    "whitevisuals.option.anim": ["Kopf neigen und zwinkern", "Tilt and wink", "Нахил і підморгування", "Наклон и подмигивание"],
+    "whitevisuals.option.stay": ["Dauer (%)", "Duration (%)", "Тривалість (%)", "Длительность (%)"],
+    "whitevisuals.option.tilt": ["Neigung (Grad)", "Tilt (degrees)", "Нахил (градуси)", "Наклон (градусы)"],
+})
+
+T.update({
+    "whitevisuals.module.itemswap": ["Item Swap", "Item swap", "Зміна предмета", "Смена предмета"],
+    "whitevisuals.desc.itemswap": ["Beim Wechseln gleitet der neue Gegenstand weich in die Hand.", "When switching, the new item glides smoothly into your hand.", "Новий предмет плавно з’являється в руці.", "Новый предмет плавно появляется в руке."],
+    "whitevisuals.option.burst": ["Explosion mit Partikeln", "Explosion burst", "Вибух частинок", "Взрыв частиц"],
+    "whitevisuals.waypoint.add": ["Hinzufügen", "Add", "Додати", "Добавить"],
+    "whitevisuals.waypoint.list": ["Wegpunkte in dieser Welt", "Waypoints in this world", "Мітки в цьому світі", "Метки в этом мире"],
+    "whitevisuals.waypoint.empty": ["Noch keine. Mausrad-Klick setzt einen.", "None yet. Middle-click sets one.", "Ще немає. Клік коліщатком ставить.", "Пока нет. Клик колёсиком ставит."],
+    "whitevisuals.waypoint.added": ["Wegpunkt gesetzt", "Waypoint added", "Мітку додано", "Метка добавлена"],
+    "whitevisuals.waypoint.full": ["Höchstens 30 Wegpunkte", "At most 30 waypoints", "Не більше 30 міток", "Не больше 30 меток"],
+    "whitevisuals.waypoint.invalid": ["Bitte ganze Zahlen eingeben", "Please enter whole numbers", "Введіть цілі числа", "Введите целые числа"],
+})
+
+T.update({
+    "whitevisuals.module.friends": ["Freunde", "Friends", "Друзі", "Друзья"],
+    "whitevisuals.desc.friends": ["Freunde mit eigenem Spitznamen; im Esc-Menü siehst du ihre Ausrüstung.", "Friends with custom nicknames; the Esc menu shows their gear.", "Друзі з власними нікнеймами; в меню Esc видно їхнє спорядження.", "Друзья со своими никами; в меню Esc видно их снаряжение."],
+    "whitevisuals.option.panel": ["Leiste im Esc-Menü", "Panel in Esc menu", "Панель у меню Esc", "Панель в меню Esc"],
+    "whitevisuals.option.explosions": ["Explosions-Partikel des Spiels aus", "Hide vanilla explosion particles", "Сховати частинки вибухів", "Скрыть частицы взрывов"],
+    "whitevisuals.friends.name": ["Minecraft-Name", "Minecraft name", "Нік Minecraft", "Ник Minecraft"],
+    "whitevisuals.friends.nick": ["Spitzname", "Nickname", "Прізвисько", "Прозвище"],
+    "whitevisuals.friends.list": ["Deine Freunde", "Your friends", "Твої друзі", "Твои друзья"],
+    "whitevisuals.friends.empty": ["Noch keine Freunde", "No friends yet", "Ще немає друзів", "Пока нет друзей"],
+    "whitevisuals.friends.added": ["Freund hinzugefügt", "Friend added", "Друга додано", "Друг добавлен"],
+    "whitevisuals.friends.invalid": ["Ungültiger Name (3–16 Zeichen)", "Invalid name (3–16 characters)", "Невірне ім’я (3–16 символів)", "Неверное имя (3–16 символов)"],
+    "whitevisuals.friends.offline": ["nicht in der Nähe", "not nearby", "не поруч", "не рядом"],
+    "whitevisuals.friends.soon": ["Inventar und Wegpunkte teilen: bald mit dem WhiteVisuals-Server", "Inventory and shared waypoints: coming with the WhiteVisuals server", "Інвентар і мітки: скоро з сервером WhiteVisuals", "Инвентарь и метки: скоро с сервером WhiteVisuals"],
+    "whitevisuals.friends.soonshort": ["Inventar: bald (Server)", "Inventory: soon (server)", "Інвентар: скоро", "Инвентарь: скоро"],
+    "whitevisuals.choice.stab": ["Stich", "Stab", "Укол", "Укол"],
+    "whitevisuals.choice.chop": ["Hieb", "Chop", "Рубка", "Рубка"],
+    "whitevisuals.choice.swirl": ["Wirbel", "Swirl", "Вихор", "Вихрь"],
+    "whitevisuals.choice.push": ["Stoß", "Push", "Поштовх", "Толчок"],
+})
+
+# Cosmetics, Emotes, Krit-Effekt (Namen der Stücke aus js/i18n.js)
+T.update({
+    "whitevisuals.category.cosmetics": ["Cosmetics", "Cosmetics", "Косметика", "Косметика"],
+    "whitevisuals.choice.whitevisuals": ["WhiteVisuals", "WhiteVisuals", "WhiteVisuals", "WhiteVisuals"],
+    "whitevisuals.choice.claws": ["Kratzer", "Claws", "Подряпини", "Царапины"],
+    "whitevisuals.choice.slash": ["Schnitt", "Slash", "Розріз", "Разрез"],
+    "whitevisuals.choice.strike": ["Treffer", "Strike", "Удар", "Удар"],
+    "whitevisuals.choice.shimmer": ["Glanz", "Shimmer", "Мерехтіння", "Мерцание"],
+    "whitevisuals.choice.thud": ["Wumms", "Thud", "Гуркіт", "Глухой удар"],
+    "whitevisuals.module.wings": ["Flügel", "Wings", "Крила", "Крылья"],
+    "whitevisuals.module.headwear": ["Kopfbedeckung", "Headwear", "Головний убір", "Головной убор"],
+    "whitevisuals.module.backpack": ["Rucksack", "Backpack", "Рюкзак", "Рюкзак"],
+    "whitevisuals.module.mood": ["Stimmung", "Mood", "Настрій", "Настроение"],
+    "whitevisuals.module.helditem": ["Gegenstand", "Held item", "Предмет", "Предмет"],
+    "whitevisuals.module.aura": ["Aura", "Aura", "Аура", "Аура"],
+    "whitevisuals.module.emotes": ["Emotes", "Emotes", "Емоції", "Эмоции"],
+    "whitevisuals.module.critfx": ["Krit-Effekt", "Crit effect", "Ефект крита", "Эффект крита"],
+    "whitevisuals.desc.wings": ["Flügel aus dem Shop am Rücken, schlagen sanft (nur bei dir sichtbar)", "Shop wings on your back with a gentle flap (only you see them)", "Крила з магазину на спині (бачиш лише ти)", "Крылья из магазина на спине (видишь только ты)"],
+    "whitevisuals.desc.headwear": ["Hut aus dem Shop als 3D-Modell", "Shop hat as a 3D model", "Капелюх з магазину як 3D-модель", "Шляпа из магазина как 3D-модель"],
+    "whitevisuals.desc.backpack": ["Rucksack aus dem Shop am Rücken", "Shop backpack on your back", "Рюкзак з магазину на спині", "Рюкзак из магазина на спине"],
+    "whitevisuals.desc.mood": ["Gesicht und schwebendes Symbol", "Face and floating icon", "Обличчя та символ над головою", "Лицо и парящий символ"],
+    "whitevisuals.desc.helditem": ["Dreizack in der leeren Hand", "Trident in your empty hand", "Тризуб у порожній руці", "Трезубец в пустой руке"],
+    "whitevisuals.desc.aura": ["Sterne oder Flocken um dich", "Stars or flakes around you", "Зірки або сніжинки навколо", "Звёзды или хлопья вокруг"],
+    "whitevisuals.desc.emotes": ["Tänze und Stimmungen, Rad mit Taste B", "Dances and moods, wheel on key B", "Танці й настрої, коло на клавіші B", "Танцы и настроения, круг на клавише B"],
+    "whitevisuals.desc.critfx": ["Mehr Funken, Zeichen in der Hitbox und eigener Klang beim Krit", "More sparks, a mark in the hitbox and its own sound on crits", "Більше іскор, знак у хітбоксі та звук при криті", "Больше искр, знак в хитбоксе и звук при крите"],
+    "whitevisuals.option.design": ["Design", "Design", "Дизайн", "Дизайн"],
+    "whitevisuals.option.flap": ["Flügelschlag", "Flap", "Помах", "Взмах"],
+    "whitevisuals.option.icon": ["Symbol", "Icon", "Символ", "Символ"],
+    "whitevisuals.option.camera": ["Kamera von vorn", "Front camera", "Камера спереду", "Камера спереди"],
+    "whitevisuals.option.particles": ["+20 % Funken", "+20% sparks", "+20% іскор", "+20% искр"],
+    "whitevisuals.option.sound": ["Klang", "Sound", "Звук", "Звук"],
+    "key.whitevisuals.emotes": ["Emote-Rad", "Emote wheel", "Коло емоцій", "Круг эмоций"],
+    "whitevisuals.emotes.pick": ["Emote wählen", "Pick an emote", "Обери емоцію", "Выбери эмоцию"],
+    "whitevisuals.emotes.hint": ["Bewegen beendet das Emote · nur du siehst es", "Moving ends the emote · only you see it", "Рух завершує емоцію · бачиш лише ти", "Движение завершает эмоцию · видишь только ты"],
+    "whitevisuals.choice.verdant": ["Dschungelranke", "Verdant Vine", "Лісова ліана", "Лесная лиана"],
+    "whitevisuals.choice.sunstrike": ["Sonnenfang", "Sunstrike", "Сонячне ікло", "Солнечный клык"],
+    "whitevisuals.choice.nightshade": ["Nachtschatten", "Nightshade", "Нічна тінь", "Ночная тень"],
+    "whitevisuals.choice.crimson": ["Blutklaue", "Crimson Claw", "Багряний кіготь", "Багровый коготь"],
+    "whitevisuals.choice.raven": ["Sturmrabe", "Storm Raven", "Грозовий крук", "Грозовой ворон"],
+    "whitevisuals.choice.basalt": ["Basaltgeist", "Basalt Wraith", "Базальтовий дух", "Базальтовый дух"],
+    "whitevisuals.choice.glacier": ["Gletscherflosse", "Glacier Fin", "Льодовиковий плавець", "Ледниковый плавник"],
+    "whitevisuals.choice.blossom": ["Kirschblüte", "Cherry Bloom", "Вишневий цвіт", "Вишнёвый цвет"],
+    "whitevisuals.choice.seraph": ["Seraph", "Seraph", "Серафим", "Серафим"],
+    "whitevisuals.choice.obsidian": ["Obsidiandrache", "Obsidian Drake", "Обсидіановий дракон", "Обсидиановый дракон"],
+    "whitevisuals.choice.sapphire": ["Saphirkrone", "Sapphire Crown", "Сапфірова корона", "Сапфировая корона"],
+    "whitevisuals.choice.tidebreaker": ["Flutbrecher", "Tidebreaker", "Хвилеріз", "Волнорез"],
+    "whitevisuals.choice.pumpkinwitch": ["Kürbiszauberer", "Pumpkin Wizard", "Гарбузовий чаклун", "Тыквенный маг"],
+    "whitevisuals.choice.voidcap": ["Void-Kappe", "Void Cap", "Кепка пустоти", "Кепка пустоты"],
+    "whitevisuals.choice.limeslime": ["Limettenschleim", "Lime Slime", "Лаймовий слиз", "Лаймовый слизень"],
+    "whitevisuals.choice.springfruit": ["Frühlingsfrucht", "Spring Fruit", "Весняний плід", "Весенний плод"],
+    "whitevisuals.choice.stoneguard": ["Steinwächter", "Stone Guard", "Кам’яний страж", "Каменный страж"],
+    "whitevisuals.choice.desertmask": ["Wüstenmaske", "Desert Mask", "Маска пустелі", "Маска пустыни"],
+    "whitevisuals.choice.deepsea": ["Tiefseekapuze", "Deep-Sea Hood", "Глибоководний каптур", "Глубоководный капюшон"],
+    "whitevisuals.choice.bearcap": ["Bärenmütze", "Bear Cap", "Ведмежа шапка", "Медвежья шапка"],
+    "whitevisuals.choice.rustplate": ["Rostrüstung", "Rust Plate", "Іржавий шолом", "Ржавый шлем"],
+    "whitevisuals.choice.capybara": ["Capybara-Freund", "Capybara Buddy", "Друг-капібара", "Друг-капибара"],
+    "whitevisuals.choice.chicken": ["Hühnchen", "Chicken", "Курча", "Цыплёнок"],
+    "whitevisuals.choice.frogking": ["Froschkönig", "Frog King", "Жаб’ячий король", "Лягушачий король"],
+    "whitevisuals.choice.sheep": ["Schäfchen", "Little Sheep", "Ягнятко", "Барашек"],
+    "whitevisuals.choice.pack_silver": ["Silberornament", "Silver Ornament", "Срібний орнамент", "Серебряный орнамент"],
+    "whitevisuals.choice.pack_moon": ["Mondphase", "Moon Phase", "Фаза місяця", "Фаза луны"],
+    "whitevisuals.choice.pack_bolt": ["Blitzschlag", "Lightning Strike", "Удар блискавки", "Удар молнии"],
+    "whitevisuals.choice.pack_signal": ["Signalrot", "Signal Red", "Сигнальний червоний", "Сигнальный красный"],
+    "whitevisuals.choice.pack_flame": ["Flammenkern", "Flame Core", "Вогняне ядро", "Огненное ядро"],
+    "whitevisuals.choice.pack_jungle": ["Waldtarn", "Forest Camo", "Лісовий камуфляж", "Лесной камуфляж"],
+    "whitevisuals.choice.pack_zigzag": ["Kontrast", "Contrast", "Контраст", "Контраст"],
+    "whitevisuals.choice.mood_happy": ["Freude", "Joy", "Радість", "Радость"],
+    "whitevisuals.choice.mood_angry": ["Wut", "Anger", "Гнів", "Гнев"],
+    "whitevisuals.choice.mood_sad": ["Trauer", "Sadness", "Смуток", "Грусть"],
+    "whitevisuals.choice.mood_love": ["Verliebt", "In Love", "Закоханість", "Влюблённость"],
+    "whitevisuals.choice.mood_wow": ["Überraschung", "Surprise", "Подив", "Удивление"],
+    "whitevisuals.choice.mood_cool": ["Cool", "Cool", "Крутий", "Крутой"],
+    "whitevisuals.choice.orbit": ["Orbit", "Orbit", "Орбіта", "Орбита"],
+    "whitevisuals.choice.raster": ["Raster", "Grid", "Растр", "Растр"],
+    "whitevisuals.choice.cape_blade": ["Klingenwacht", "Blade Guard", "Вартовий клинка", "Страж клинка"],
+    "whitevisuals.choice.cape_night": ["Weiße Nacht", "White Night", "Біла ніч", "Белая ночь"],
+    "whitevisuals.choice.cape_silver": ["Silbersterne", "Silver Stars", "Срібні зорі", "Серебряные звёзды"],
+    "whitevisuals.choice.snow": ["Flocken", "Flakes", "Сніжинки", "Хлопья"],
+    "whitevisuals.choice.cape_mono": ["Monolith", "Monolith", "Моноліт", "Монолит"],
+    "whitevisuals.emote.floss": ["Floss", "Floss", "Флос", "Флосс"],
+    "whitevisuals.emote.dab": ["Dab", "Dab", "Деб", "Дэб"],
+    "whitevisuals.emote.wave": ["Winkewelle", "Big Wave", "Велика хвиля", "Большая волна"],
+    "whitevisuals.emote.robot": ["Roboter", "Robot", "Робот", "Робот"],
+    "whitevisuals.emote.spin": ["Kreisel", "Spin Top", "Дзиґа", "Юла"],
+    "whitevisuals.emote.flex": ["Muskelshow", "Flex", "Силач", "Силач"],
+    "whitevisuals.emote.clap": ["Applaus", "Applause", "Оплески", "Аплодисменты"],
+    "whitevisuals.emote.disco": ["Discofieber", "Disco Fever", "Диско-лихоманка", "Диско-лихорадка"],
+    "whitevisuals.emote.jacks": ["Hampelmann", "Jumping Jacks", "Стрибки «зірочка»", "Прыжки «звёздочка»"],
+    "whitevisuals.emote.kicks": ["Kick-Tanz", "Kick Dance", "Танець із махами", "Танец с махами"],
+    "whitevisuals.emote.mood_happy": ["Freude", "Joy", "Радість", "Радость"],
+    "whitevisuals.emote.mood_angry": ["Wut", "Anger", "Гнів", "Гнев"],
+    "whitevisuals.emote.mood_sad": ["Trauer", "Sadness", "Смуток", "Грусть"],
+    "whitevisuals.emote.mood_love": ["Verliebt", "In Love", "Закоханість", "Влюблённость"],
+    "whitevisuals.emote.mood_wow": ["Überraschung", "Surprise", "Подив", "Удивление"],
+    "whitevisuals.emote.mood_cool": ["Cool", "Cool", "Крутий", "Крутой"],
+})
+
+# Inventar-Design, Hotbar-Stile, Autosprint
+T.update({
+    "whitevisuals.choice.dark": ["Dunkel", "Dark", "Темний", "Тёмный"],
+    "whitevisuals.choice.light": ["Hell", "Light", "Світлий", "Светлый"],
+    "whitevisuals.choice.minimal": ["Minimal", "Minimal", "Мінімал", "Минимал"],
+    "whitevisuals.choice.neon": ["Neon", "Neon", "Неон", "Неон"],
+    "whitevisuals.choice.pill": ["Kapsel", "Pill", "Капсула", "Капсула"],
+    "whitevisuals.choice.slots": ["Felder", "Slots", "Комірки", "Ячейки"],
+    "whitevisuals.choice.solid": ["Deckend", "Solid", "Суцільний", "Сплошной"],
+    "whitevisuals.module.autosprint": ["Autosprint", "Auto sprint", "Автоспринт", "Автоспринт"],
+    "whitevisuals.desc.autosprint": ["Beim Vorwärtslaufen automatisch sprinten", "Sprint automatically while walking forward", "Автоматичний спринт при русі вперед", "Автоматический спринт при движении вперёд"],
+    "whitevisuals.module.invstyle": ["Inventar-Design", "Inventory style", "Стиль інвентаря", "Стиль инвентаря"],
+    "whitevisuals.desc.invstyle": ["Eigenes Aussehen für Inventar, Truhen und Shulker", "Own look for inventory, chests and shulkers", "Свій вигляд інвентаря, скринь і шалкерів", "Свой вид инвентаря, сундуков и шалкеров"],
+})
+
+# Skin, Hauptmenü
+T.update({
+    "whitevisuals.menu.hint": ["Module: rechte Umschalttaste", "Modules: Right Shift", "Модулі: правий Shift", "Модули: правый Shift"],
+    "whitevisuals.module.skin": ["Eigener Skin", "Custom skin", "Свій скін", "Свой скин"],
+    "whitevisuals.desc.skin": ["Eigene Skin-Datei, nur bei dir sichtbar", "Your own skin file, only you see it", "Власний файл скіна, бачиш лише ти", "Свой файл скина, видишь только ты"],
+    "whitevisuals.option.model": ["Modell", "Model", "Модель", "Модель"],
+    "whitevisuals.choice.classic": ["Klassisch", "Classic", "Класичний", "Классический"],
+    "whitevisuals.choice.slim": ["Schmal", "Slim", "Тонкий", "Тонкий"],
+    "whitevisuals.skin.title": ["Skin", "Skin", "Скін", "Скин"],
+    "whitevisuals.skin.choose": ["PNG wählen …", "Choose PNG …", "Обрати PNG …", "Выбрать PNG …"],
+    "whitevisuals.skin.model": ["Modell", "Model", "Модель", "Модель"],
+    "whitevisuals.skin.classic": ["Klassisch", "Classic", "Класичний", "Классический"],
+    "whitevisuals.skin.slim": ["Schmal", "Slim", "Тонкий", "Тонкий"],
+    "whitevisuals.skin.reset": ["Zurücksetzen", "Reset", "Скинути", "Сбросить"],
+    "whitevisuals.skin.active": ["Eigener Skin aktiv", "Custom skin active", "Свій скін увімкнено", "Свой скин включён"],
+    "whitevisuals.skin.none": ["Konto-Skin wird verwendet", "Using your account skin", "Використовується скін акаунта", "Используется скин аккаунта"],
+    "whitevisuals.skin.only": ["Nur du siehst ihn. Für alle: auf minecraft.net ändern.", "Only you see it. For everyone: change it on minecraft.net.", "Бачиш лише ти. Для всіх: змінити на minecraft.net.", "Видишь только ты. Для всех: сменить на minecraft.net."],
+    "whitevisuals.skin.esc": ["Esc: zurück", "Esc: back", "Esc: назад", "Esc: назад"],
+    "whitevisuals.skin.size": ["Der Skin muss 64×64 Pixel groß sein", "The skin must be 64×64 pixels", "Скін має бути 64×64 пікселі", "Скин должен быть 64×64 пикселя"],
+    "whitevisuals.skin.broken": ["Datei ist kein lesbares PNG", "File is not a readable PNG", "Файл не є коректним PNG", "Файл не является корректным PNG"],
+})
+
+# Neue Effekt-Stile, Breadcrumbs-Dauer
+T.update({
+    "whitevisuals.choice.bolt": ["Blitz", "Bolt", "Блискавка", "Молния"],
+    "whitevisuals.choice.brackets": ["Klammern", "Brackets", "Дужки", "Скобки"],
+    "whitevisuals.choice.bubbles": ["Blasen", "Bubbles", "Бульбашки", "Пузыри"],
+    "whitevisuals.choice.comic": ["Comic", "Comic", "Комікс", "Комикс"],
+    "whitevisuals.choice.dissolve": ["Auflösen", "Dissolve", "Розпад", "Распад"],
+    "whitevisuals.choice.dust": ["Staub", "Dust", "Пил", "Пыль"],
+    "whitevisuals.choice.embers": ["Glut", "Embers", "Жар", "Угли"],
+    "whitevisuals.choice.fireflies": ["Glühwürmchen", "Fireflies", "Світлячки", "Светлячки"],
+    "whitevisuals.choice.flame": ["Flammen", "Flame", "Полум'я", "Пламя"],
+    "whitevisuals.choice.flare": ["Lichtreflex", "Flare", "Відблиск", "Блик"],
+    "whitevisuals.choice.flower": ["Blüte", "Flower", "Квітка", "Цветок"],
+    "whitevisuals.choice.fountain": ["Fontäne", "Fountain", "Фонтан", "Фонтан"],
+    "whitevisuals.choice.grid": ["Raster", "Grid", "Сітка", "Сетка"],
+    "whitevisuals.choice.hearts": ["Herzen", "Hearts", "Серця", "Сердца"],
+    "whitevisuals.choice.helix": ["Helix", "Helix", "Спіраль", "Спираль"],
+    "whitevisuals.choice.hoops": ["Reifen", "Hoops", "Обручі", "Обручи"],
+    "whitevisuals.choice.leaves": ["Blätter", "Leaves", "Листя", "Листья"],
+    "whitevisuals.choice.lightning": ["Blitzschlag", "Lightning", "Удар блискавки", "Удар молнии"],
+    "whitevisuals.choice.loops": ["Ringe", "Loops", "Кільця", "Кольца"],
+    "whitevisuals.choice.nova": ["Nova", "Nova", "Нова", "Нова"],
+    "whitevisuals.choice.petals": ["Blüten", "Petals", "Пелюстки", "Лепестки"],
+    "whitevisuals.choice.rainbow": ["Regenbogen", "Rainbow", "Веселка", "Радуга"],
+    "whitevisuals.choice.risingrings": ["Aufsteigende Ringe", "Rising rings", "Кільця вгору", "Кольца вверх"],
+    "whitevisuals.choice.soul": ["Seele", "Soul", "Душа", "Душа"],
+    "whitevisuals.choice.sparkles": ["Funkeln", "Sparkles", "Мерехтіння", "Искорки"],
+    "whitevisuals.choice.spiral": ["Spirale", "Spiral", "Спіраль", "Спираль"],
+    "whitevisuals.choice.streaks": ["Funkenstriche", "Streaks", "Іскри-риски", "Искры-штрихи"],
+    "whitevisuals.choice.triangles": ["Dreiecke", "Triangles", "Трикутники", "Треугольники"],
+    "whitevisuals.choice.vortex": ["Wirbel", "Vortex", "Вихор", "Вихрь"],
+    "whitevisuals.choice.wavy": ["Wellig", "Wavy", "Хвилястий", "Волнистый"],
+    "whitevisuals.option.lifetime": ["Verblassen nach (s)", "Fades after (s)", "Зникає через (с)", "Исчезает через (с)"],
+})
+
+# Neue Module: Namensschilder, Lebensbalken, Block-Effekt, Haustier, No Overlay, Time Changer, Nebel-Distanz
+T.update({
+    "whitevisuals.module.nametags": ["Namensschilder", "Custom NameTags", "Таблички імен", "Таблички имён"],
+    "whitevisuals.desc.nametags": ["Leben, Rüstung, Ping und Totem hinter dem Namen anderer Spieler", "Health, armour, ping and totem after other players' names", "Здоров'я, броня, пінг і тотем після імені гравців", "Здоровье, броня, пинг и тотем после имени игроков"],
+    "whitevisuals.module.healthbar": ["Lebensbalken", "Health indicator", "Смуга здоров'я", "Полоса здоровья"],
+    "whitevisuals.desc.healthbar": ["Kompakter Balken über dem Kopf des Ziels", "Compact bar above the target's head", "Компактна смуга над головою цілі", "Компактная полоса над головой цели"],
+    "whitevisuals.module.blockfx": ["Block-Effekt", "Block break / place", "Ефект блоків", "Эффект блоков"],
+    "whitevisuals.desc.blockfx": ["Dezente Funken und Kanten beim Abbauen und Setzen", "Subtle sparks and edges when breaking and placing", "Іскри й контури при ламанні та встановленні", "Искры и контуры при ломании и установке"],
+    "whitevisuals.module.pet": ["Haustier", "Shoulder pet", "Улюбленець", "Питомец"],
+    "whitevisuals.desc.pet": ["Kleiner Begleiter auf der Schulter oder schwebend (nur bei dir sichtbar)", "Little companion on your shoulder or floating (only you see it)", "Маленький супутник на плечі або в повітрі", "Маленький спутник на плече или в воздухе"],
+    "whitevisuals.module.nohurtcam": ["No Hurt Cam", "No hurt cam", "Без трясіння", "Без тряски"],
+    "whitevisuals.desc.nohurtcam": ["Kamerawackeln bei Schaden aus oder schwächer", "Turn camera shake on damage off or down", "Вимкнути або зменшити трясіння від шкоди", "Выключить или ослабить тряску от урона"],
+    "whitevisuals.module.equipsmooth": ["Equip-Glättung", "Equip smoothing", "Плавна зміна", "Плавная смена"],
+    "whitevisuals.desc.equipsmooth": ["Sanfteres Hoch- und Runterfahren der Hand beim Wechseln", "Softer hand movement when switching items", "М'якший рух руки при зміні предмета", "Мягче движение руки при смене предмета"],
+    "whitevisuals.module.nooverlay": ["No Overlay", "No overlay", "Без накладок", "Без наложений"],
+    "whitevisuals.desc.nooverlay": ["Kürbis, Fernrohr, Portal, Übelkeit, Pulverschnee ausblenden", "Hide pumpkin, spyglass, portal, nausea, powder snow", "Прибрати гарбуз, підзорну трубу, портал, нудоту", "Убрать тыкву, подзорную трубу, портал, тошноту"],
+    "whitevisuals.module.timechanger": ["Time Changer", "Time changer", "Зміна часу", "Смена времени"],
+    "whitevisuals.desc.timechanger": ["Feste Tageszeit, nur bei dir", "Fixed time of day, only for you", "Фіксований час доби, лише в тебе", "Фиксированное время суток, только у тебя"],
+    "whitevisuals.module.fogdistance": ["Nebel-Distanz", "Fog distance", "Відстань туману", "Дистанция тумана"],
+    "whitevisuals.desc.fogdistance": ["Nebel-Anfang und -Ende getrennt einstellen", "Set fog start and end separately", "Окремо початок і кінець туману", "Отдельно начало и конец тумана"],
+    "whitevisuals.option.health": ["Leben", "Health", "Здоров'я", "Здоровье"],
+    "whitevisuals.option.armor": ["Rüstung", "Armour", "Броня", "Броня"],
+    "whitevisuals.option.ping": ["Ping", "Ping", "Пінг", "Пинг"],
+    "whitevisuals.option.totem": ["Totem in der Hand", "Totem in hand", "Тотем у руці", "Тотем в руке"],
+    "whitevisuals.option.extra": ["Totem, Pops, Tränke", "Totem, pops, potions", "Тотем, попи, зілля", "Тотем, попы, зелья"],
+    "whitevisuals.option.split": ["Buffs und Debuffs trennen", "Split buffs and debuffs", "Розділити бафи й дебафи", "Разделить баффы и дебаффы"],
+    "whitevisuals.option.value": ["Anzeige", "Show as", "Показ", "Показ"],
+    "whitevisuals.option.below": ["Warnung unter (%)", "Warn below (%)", "Попередження нижче (%)", "Предупреждение ниже (%)"],
+    "whitevisuals.option.cps": ["CPS anzeigen", "Show CPS", "Показати CPS", "Показать CPS"],
+    "whitevisuals.option.heal": ["Heilung anzeigen", "Show healing", "Показати лікування", "Показать лечение"],
+    "whitevisuals.option.healcolor": ["Farbe Heilung", "Healing colour", "Колір лікування", "Цвет лечения"],
+    "whitevisuals.option.show": ["Zeigen bei", "Show on", "Показувати", "Показывать"],
+    "whitevisuals.option.flash": ["Bildschirm leuchtet", "Screen flash", "Спалах екрана", "Вспышка экрана"],
+    "whitevisuals.option.flashcolor": ["Farbe Leuchten", "Flash colour", "Колір спалаху", "Цвет вспышки"],
+    "whitevisuals.option.break": ["Abbauen", "Break", "Ламання", "Ломание"],
+    "whitevisuals.option.place": ["Setzen", "Place", "Встановлення", "Установка"],
+    "whitevisuals.option.type": ["Tier", "Pet", "Тварина", "Животное"],
+    "whitevisuals.option.spot": ["Platz", "Spot", "Місце", "Место"],
+    "whitevisuals.option.position": ["Position", "Position", "Позиція", "Позиция"],
+    "whitevisuals.option.spyglass": ["Fernrohr", "Spyglass", "Підзорна труба", "Подзорная труба"],
+    "whitevisuals.option.portal": ["Netherportal", "Nether portal", "Портал", "Портал"],
+    "whitevisuals.option.nausea": ["Übelkeit", "Nausea", "Нудота", "Тошнота"],
+    "whitevisuals.option.powdersnow": ["Pulverschnee", "Powder snow", "Сипкий сніг", "Рыхлый снег"],
+    "whitevisuals.option.start": ["Anfang (% vom Ende)", "Start (% of end)", "Початок (% від кінця)", "Начало (% от конца)"],
+    "whitevisuals.option.end": ["Ende (% Sichtweite)", "End (% of view)", "Кінець (% огляду)", "Конец (% обзора)"],
+    "whitevisuals.option.info": ["Distanz und Flugzeit", "Distance and flight time", "Відстань і час польоту", "Дистанция и время полёта"],
+    "whitevisuals.option.cinematic": ["Filmkamera beim Zoom", "Cinematic camera while zooming", "Кінокамера при зумі", "Кинокамера при зуме"],
+    "whitevisuals.choice.percent": ["Prozent", "Percent", "Відсотки", "Проценты"],
+    "whitevisuals.choice.number": ["Zahl", "Number", "Число", "Число"],
+    "whitevisuals.choice.fox": ["Fuchs", "Fox", "Лис", "Лиса"],
+    "whitevisuals.choice.slime": ["Schleim", "Slime", "Слиз", "Слизень"],
+    "whitevisuals.choice.spirit": ["Geist", "Spirit", "Дух", "Дух"],
+    "whitevisuals.choice.bee": ["Biene", "Bee", "Бджола", "Пчела"],
+    "whitevisuals.choice.shoulder": ["Schulter", "Shoulder", "Плече", "Плечо"],
+    "whitevisuals.choice.float": ["Schwebend", "Floating", "Ширяє", "Парит"],
+    "whitevisuals.choice.catears": ["Katzenohren", "Cat ears", "Котячі вушка", "Кошачьи ушки"],
+    "whitevisuals.choice.foxears": ["Fuchsohren", "Fox ears", "Лисячі вушка", "Лисьи ушки"],
+    "whitevisuals.choice.bandana": ["Bandana", "Bandana", "Бандана", "Бандана"],
+    "whitevisuals.choice.behind": ["Hinter dir", "Behind", "Позаду", "Сзади"],
+    "whitevisuals.choice.feet": ["Füße", "Feet", "Ноги", "Ноги"],
+    "whitevisuals.choice.hands": ["Hände", "Hands", "Руки", "Руки"],
+    "whitevisuals.choice.noon": ["Mittag", "Noon", "Полудень", "Полдень"],
+    "whitevisuals.choice.midnight": ["Mitternacht", "Midnight", "Північ", "Полночь"],
+    "whitevisuals.target.totem": ["Totem", "Totem", "Тотем", "Тотем"],
+    "whitevisuals.target.nototem": ["Kein Totem", "No totem", "Без тотема", "Без тотема"],
+})
+
+# Online (Server)
+T.update({
+    "whitevisuals.module.online": ["Online", "Online", "Онлайн", "Онлайн"],
+    "whitevisuals.desc.online": ["WhiteVisuals-Server: Looks anderer, Freunde, Emotes, Wegpunkte (sendet Name und sichtbare Spieler)", "WhiteVisuals server: others' looks, friends, emotes, waypoints (sends your name and visible players)", "Сервер WhiteVisuals: образи, друзі, емоції, мітки", "Сервер WhiteVisuals: образы, друзья, эмоции, метки"],
+    "whitevisuals.option.cosmetics": ["Cosmetics anderer zeigen", "Show others' cosmetics", "Косметика інших", "Косметика других"],
+    "whitevisuals.option.inventory": ["Inventar mit Freunden teilen", "Share inventory with friends", "Ділитися інвентарем", "Делиться инвентарём"],
+    "whitevisuals.online.state.none": ["Kein Server eingerichtet", "No server configured", "Сервер не налаштовано", "Сервер не настроен"],
+    "whitevisuals.online.state.off": ["Online aus", "Online off", "Онлайн вимкнено", "Онлайн выключен"],
+    "whitevisuals.online.state.connecting": ["Verbinde …", "Connecting …", "З'єднання …", "Соединение …"],
+    "whitevisuals.online.state.online": ["Online", "Online", "Онлайн", "Онлайн"],
+    "whitevisuals.online.state.offline": ["Server nicht erreichbar", "Server unreachable", "Сервер недоступний", "Сервер недоступен"],
+    "whitevisuals.online.state.unverified": ["Konto nicht prüfbar", "Account not verified", "Акаунт не перевірено", "Аккаунт не проверен"],
+    "whitevisuals.online.offline": ["Server nicht erreichbar", "Server unreachable", "Сервер недоступний", "Сервер недоступен"],
+    "whitevisuals.online.waypoint": ["%s hat einen Wegpunkt geteilt", "%s shared a waypoint", "%s поділився міткою", "%s поделился меткой"],
+    "whitevisuals.online.request": ["Neue Freundschaftsanfrage", "New friend request", "Новий запит у друзі", "Новый запрос в друзья"],
+    "whitevisuals.online.sent": ["Anfrage an %s gesendet", "Request sent to %s", "Запит надіслано %s", "Запрос отправлен %s"],
+    "whitevisuals.online.shared": ["Wegpunkt geteilt", "Waypoint shared", "Міткою поділилися", "Метка отправлена"],
+    "whitevisuals.online.linked": ["Konto verknüpft", "Account linked", "Акаунт прив'язано", "Аккаунт привязан"],
+    "whitevisuals.online.code": ["Code von der Website", "Code from website", "Код із сайту", "Код с сайта"],
+    "whitevisuals.online.link": ["Verknüpfen", "Link", "Прив'язати", "Привязать"],
+    "whitevisuals.online.error.unknown_player": ["Spieler nutzt WhiteVisuals noch nicht online", "Player has not used WhiteVisuals online", "Гравець ще не був онлайн", "Игрок ещё не был онлайн"],
+    "whitevisuals.online.error.self": ["Das bist du selbst", "That is you", "Це ти", "Это ты"],
+    "whitevisuals.online.error.limit": ["Limit erreicht", "Limit reached", "Досягнуто ліміту", "Достигнут лимит"],
+    "whitevisuals.online.error.code": ["Code ungültig oder abgelaufen", "Code invalid or expired", "Код недійсний", "Код недействителен"],
+    "whitevisuals.online.error.rate_limited": ["Zu viele Anfragen, kurz warten", "Too many requests, wait a moment", "Забагато запитів", "Слишком много запросов"],
+    "whitevisuals.online.error.inbox_full": ["Posteingang des Freundes ist voll", "Friend's inbox is full", "Скринька друга повна", "Ящик друга полон"],
+    "whitevisuals.online.error.not_friends": ["Ihr seid noch keine Freunde", "You are not friends yet", "Ви ще не друзі", "Вы ещё не друзья"],
+    "whitevisuals.online.error.skin": ["Skin abgelehnt (64×64 PNG)", "Skin rejected (64×64 PNG)", "Скін відхилено", "Скин отклонён"],
+    "whitevisuals.online.error.no_request": ["Keine offene Anfrage", "No open request", "Немає запиту", "Нет запроса"],
+    "whitevisuals.online.error.unauthorized": ["Anmeldung abgelaufen, verbinde neu", "Session expired, reconnecting", "Сесія минула", "Сессия истекла"],
+    "whitevisuals.friends.incoming": ["möchte befreundet sein", "wants to be friends", "хоче дружити", "хочет дружить"],
+    "whitevisuals.friends.outgoing": ["Anfrage offen", "request pending", "запит надіслано", "запрос отправлен"],
+    "whitevisuals.friends.accept": ["Annehmen", "Accept", "Прийняти", "Принять"],
+    "whitevisuals.friends.hint": ["Pin: deine Position teilen", "Pin: share your position", "Пін: поділитися позицією", "Пин: поделиться позицией"],
+    "whitevisuals.friends.offlinehint": ["Online-Funktionen: Modul „Online“ einschalten", "Online features: enable the Online module", "Увімкни модуль «Онлайн»", "Включи модуль «Онлайн»"],
+    "whitevisuals.friends.dimension": ["Wechsle in die Dimension des Wegpunkts", "Switch to the waypoint's dimension", "Перейди у вимір мітки", "Перейди в измерение метки"],
+    "whitevisuals.friends.pointadded": ["Wegpunkt übernommen", "Waypoint added", "Мітку додано", "Метка добавлена"],
+    "whitevisuals.friends.local": ["Nur lokal gespeichert", "Saved locally only", "Лише локально", "Только локально"],
+    "whitevisuals.friends.noshare": ["Teilt sein Inventar nicht", "Does not share inventory", "Не ділиться інвентарем", "Не делится инвентарём"],
+    "whitevisuals.friends.shared": ["Geteiltes Inventar", "Shared inventory", "Спільний інвентар", "Общий инвентарь"],
+})
+
+# Server-Schutz, Configs als Datei
+T.update({
+    "whitevisuals.module.serverguard": ["Server-Schutz", "Server guard", "Захист на сервері", "Защита на сервере"],
+    "whitevisuals.desc.serverguard": ["Sperrt riskante Module auf strengen Servern. Maßgeblich sind immer die Regeln des Servers.", "Locks risky modules on strict servers. The server's rules always decide.", "Блокує ризиковані модулі на суворих серверах. Вирішують правила сервера.", "Блокирует рискованные модули на строгих серверах. Решают правила сервера."],
+    "whitevisuals.choice.strict": ["Strenge Server", "Strict servers", "Суворі сервери", "Строгие серверы"],
+    "whitevisuals.option.guardscope": ["Gilt für", "Applies to", "Діє для", "Действует для"],
+    "whitevisuals.choice.everywhere": ["Alle Server", "All servers", "Усі сервери", "Все серверы"],
+    "whitevisuals.option.presence": ["Server mit Freunden teilen", "Share server with friends", "Ділитися сервером", "Делиться сервером"],
+    "whitevisuals.guard.title": ["Server-Schutz", "Server guard", "Захист", "Защита"],
+    "whitevisuals.guard.locked": ["%s Module sind hier gesperrt", "%s modules are locked here", "Заблоковано модулів: %s", "Заблокировано модулей: %s"],
+    "whitevisuals.guard.check": ["%s aktive Module: Serverregeln prüfen", "%s active modules: check server rules", "Перевір правила: %s", "Проверь правила: %s"],
+    "whitevisuals.guard.here": ["Hier gesperrt.", "Locked here.", "Тут заблоковано.", "Здесь заблокировано."],
+    "whitevisuals.guard.reason.info": ["Achtung: zeigt Zusatzinfos. Auf manchen Servern verboten.", "Warning: shows extra information. Banned on some servers.", "Увага: показує додаткові дані. Заборонено на деяких серверах.", "Внимание: показывает доп. информацию. Запрещено на некоторых серверах."],
+    "whitevisuals.guard.reason.aim": ["Achtung: Zielhilfe. Auf vielen Servern verboten.", "Warning: aiming aid. Banned on many servers.", "Увага: допомога прицілювання. Часто заборонено.", "Внимание: помощь прицеливания. Часто запрещено."],
+    "whitevisuals.guard.reason.camera": ["Achtung: verändert die Sicht. Auf manchen Servern verboten.", "Warning: changes the camera. Banned on some servers.", "Увага: змінює камеру. Заборонено на деяких серверах.", "Внимание: меняет камеру. Запрещено на некоторых серверах."],
+    "whitevisuals.guard.reason.sight": ["Achtung: bessere Sicht. Auf manchen Servern verboten.", "Warning: improves sight. Banned on some servers.", "Увага: покращує видимість. Заборонено на деяких серверах.", "Внимание: улучшает видимость. Запрещено на некоторых серверах."],
+    "whitevisuals.guard.reason.highlight": ["Achtung: hebt Spieler hervor (nur sichtbare). Auf manchen Servern verboten.", "Warning: highlights visible players. Banned on some servers.", "Увага: виділяє гравців. Заборонено на деяких серверах.", "Внимание: выделяет игроков. Запрещено на некоторых серверах."],
+    "whitevisuals.guard.reason.automation": ["Achtung: automatische Aktion. Auf manchen Servern verboten.", "Warning: automated action. Banned on some servers.", "Увага: автоматична дія. Заборонено на деяких серверах.", "Внимание: автоматическое действие. Запрещено на некоторых серверах."],
+    "whitevisuals.guard.shaderpack": ["Ohne Wirkung, solange ein Shaderpack läuft.", "No effect while a shader pack is active.", "Не діє з шейдерпаком.", "Не действует с шейдерпаком."],
+    "whitevisuals.config.importfile": ["Aus Datei", "From file", "З файлу", "Из файла"],
+    "whitevisuals.config.file": ["Datei", "File", "Файл", "Файл"],
+    "whitevisuals.config.saved": ["Datei gespeichert", "File saved", "Файл збережено", "Файл сохранён"],
+})
+
+# Nur Englisch ausliefern: Minecraft nimmt für jede andere Spielsprache en_us. Die anderen Texte bleiben oben für später.
+for stale in ["de_de", "uk_ua", "ru_ru"]:
+    (assets / f"lang/{stale}.json").unlink(missing_ok=True)
+for index, code in [(1, "en_us")]:
+    (assets / f"lang/{code}.json").write_text(
+        json.dumps({k: v[index] for k, v in T.items()}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+# Selbsttest: jedes Modul, jede Option und Auswahl aus Catalog.java hat einen Text
+import re
+catalog = (root / "mod/src/main/java/de/whitevisuals/Catalog.java").read_text(encoding="utf-8")
+needed = {f"whitevisuals.module.{m}" for m in re.findall(r'module\("(\w+)", "', catalog)}
+needed |= {f"whitevisuals.option.{o}" for o in re.findall(r'(?:color|slider)\("\w+\.(\w+)"', catalog) if o != "accent"}
+needed |= {f"whitevisuals.option.{o}" for o in re.findall(r'choice\("\w+\.(\w+)"', catalog)}
+for block in re.findall(r'choice\("[\w.]+", "\w+", ([^)]*)\)', catalog):
+    needed |= {f"whitevisuals.choice.{c}" for c in re.findall(r'"(\w+)"', block)}
+needed.discard("whitevisuals.option.accent")
+needed |= {f"whitevisuals.desc.{m}" for m in re.findall(r'module\("(\w+)", "', catalog)}
+needed |= {f"whitevisuals.option.{o}" for o in re.findall(r'(?:toggle|sound)\("\w+\.(\w+)"', catalog)}
+needed |= {f"whitevisuals.choice.{c}" for c in re.findall(r'"(\w+)"', re.search(r'SOUNDS = List\.of\(([^)]*)\)', catalog).group(1))}
+needed.add("whitevisuals.choice.off")
+missing = sorted(needed - set(T) - {"whitevisuals.option.design"})
+assert not missing, f"Texte fehlen: {missing}"
+print("ok", len(T), "Texte,", len(needed), "geprüft")
+
+# Farbiges Saturn-Logo (Hauptmenü, Versions-Chip): textures/gui wird oben geleert, daher hier neu erzeugen
+import runpy
+runpy.run_path(str(Path(__file__).resolve().parent / "logo_small.py"), run_name="__main__")

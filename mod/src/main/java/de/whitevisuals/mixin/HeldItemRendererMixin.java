@@ -1,0 +1,152 @@
+package de.whitevisuals.mixin;
+
+import de.whitevisuals.Visuals;
+import net.minecraft.client.network.AbstractClientPlayerEntity;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
+import net.minecraft.client.render.item.HeldItemRenderer;
+import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.item.ItemDisplayContext;
+import net.minecraft.item.ItemStack;
+import net.minecraft.util.Arm;
+import net.minecraft.util.Hand;
+import net.minecraft.util.math.RotationAxis;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/** Ego-Hand verschieben, drehen und skalieren (beide Hände gespiegelt). */
+@Mixin(HeldItemRenderer.class)
+abstract class HeldItemRendererMixin {
+    private static final String ITEM = "renderItem(Lnet/minecraft/entity/LivingEntity;Lnet/minecraft/item/ItemStack;"
+        + "Lnet/minecraft/item/ItemDisplayContext;Lnet/minecraft/client/util/math/MatrixStack;"
+        + "Lnet/minecraft/client/render/command/OrderedRenderCommandQueue;I)V";
+
+    /** Mini-Items: nur der Gegenstand in der Ego-Ansicht wird kleiner, nicht der Arm. */
+    @Inject(method = ITEM, at = @At("HEAD"))
+    private void whitevisuals$shrink(LivingEntity entity, ItemStack item, ItemDisplayContext context, MatrixStack matrices,
+            OrderedRenderCommandQueue queue, int light, CallbackInfo info) {
+        matrices.push();
+        float scale = context.isFirstPerson() ? Visuals.itemScale() : 1f;
+        matrices.scale(scale, scale, scale);
+    }
+
+    @Inject(method = ITEM, at = @At("RETURN"))
+    private void whitevisuals$grow(LivingEntity entity, ItemStack item, ItemDisplayContext context, MatrixStack matrices,
+            OrderedRenderCommandQueue queue, int light, CallbackInfo info) {
+        matrices.pop();
+    }
+
+    @Inject(method = "renderFirstPersonItem", at = @At("HEAD"))
+    private void whitevisuals$move(AbstractClientPlayerEntity player, float tickProgress, float pitch, Hand hand, float swing,
+            ItemStack item, float equip, MatrixStack matrices, OrderedRenderCommandQueue queue, int light, CallbackInfo info) {
+        matrices.push();
+        Arm arm = hand == Hand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite();
+        float side = arm == Arm.RIGHT ? 1 : -1;
+        // Gedreht und skaliert wird um die Stelle, an der die Hand sitzt
+        float px = 0.56f * side, py = -0.52f, pz = -0.72f;
+        if (Visuals.viewmodel() != null) {
+            boolean off = hand == Hand.OFF_HAND;
+            matrices.translate(px + side * Visuals.value("viewmodel.x") / 160f + (off ? side * Visuals.value("viewmodel.offx") / 160f : 0),
+                py + Visuals.value("viewmodel.y") / 160f + (off ? Visuals.value("viewmodel.offy") / 160f : 0),
+                pz + Visuals.value("viewmodel.z") / 160f + (off ? Visuals.value("viewmodel.offz") / 160f : 0));
+            matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(Visuals.value("viewmodel.rotx")));
+            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * Visuals.value("viewmodel.roty")));
+            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * Visuals.value("viewmodel.rotz")));
+            float scale = Visuals.value("viewmodel.scale") / 100f * (off ? Visuals.value("viewmodel.offscale") / 100f : 1);
+            matrices.scale(scale, scale, scale);
+            matrices.translate(-px, -py, -pz);
+        }
+        // Item Swap: nach einem Wechsel kommt der neue Gegenstand von unten-außen, dreht sich ein und federt in seine Lage
+        float swap = Visuals.swapProgress(hand == Hand.MAIN_HAND, item);
+        if (swap < 1) {
+            float k = 1 - swap, ease = k * k * (3 - 2 * k);
+            matrices.translate(px, py, pz);
+            matrices.translate(side * 0.18f * ease, -0.35f * ease, 0.05f * ease);
+            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * 35 * ease));
+            matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-25 * ease));
+            matrices.translate(-px, -py, -pz);
+        }
+        // Eigener Schwung: der Originalwert, den das Spiel gleich auf 0 bekommt (siehe whitevisuals$noSwing)
+        String style = Visuals.swingStyle();
+        if (style == null) return;
+        float s = Visuals.testSwing >= 0 ? Visuals.testSwing : hand == player.preferredHand ? player.getHandSwingProgress(tickProgress) : 0;
+        if (s <= 0) return;
+        float arc = (float) Math.sin(Math.sqrt(s) * Math.PI), half = (float) Math.sin(s * Math.PI);
+        matrices.translate(px, py, pz);
+        switch (style) {
+            case "oldblock" -> { // 1.7: Klinge kippt nach innen und schlägt von oben nach unten
+                matrices.translate(side * -0.06f * arc, 0.06f * arc, 0);
+                matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * -30 * arc));
+                matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * -25 * arc));
+                matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-70 * half));
+            }
+            case "spin" -> matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * -360 * s));
+            case "bonk" -> { // von oben auf den Kopf
+                matrices.translate(0, -0.12f * half, -0.08f * half);
+                matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-95 * half));
+            }
+            case "stab" -> { // gerader Stich nach vorn
+                matrices.translate(side * -0.05f * half, 0.03f * half, -0.35f * half);
+                matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-15 * half));
+            }
+            case "chop" -> { // Hieb schräg von oben rechts nach unten links
+                matrices.translate(side * -0.15f * half, 0.12f * arc - 0.1f * half, -0.05f * half);
+                matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * 45 * half));
+                matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-60 * half));
+            }
+            case "swirl" -> { // Klinge dreht sich einmal um die eigene Achse nach vorn
+                matrices.translate(0, 0.05f * half, -0.1f * half);
+                matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-360 * s));
+            }
+            case "push" -> { // flacher Stoß zur Seite, Hand bleibt tief
+                matrices.translate(side * -0.25f * half, -0.08f * half, -0.12f * half);
+                matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * -35 * half));
+            }
+            default -> { // smooth: runder Bogen ohne Ruck am Ende
+                matrices.translate(side * -0.1f * half, 0.05f * arc, -0.1f * half);
+                matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * -22 * arc));
+                matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-38 * half));
+                matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * -12 * half));
+            }
+        }
+        matrices.translate(-px, -py, -pz);
+    }
+
+    @org.spongepowered.asm.mixin.Shadow
+    private void renderArmHoldingItem(MatrixStack matrices, OrderedRenderCommandQueue queue, int light, float equip, float swing, Arm arm) {}
+
+    /** Realistic Hands: der Arm bleibt sichtbar, auch wenn die Hand etwas hält (nach whitevisuals$move, also mit Ansicht und Schwung) */
+    @Inject(method = "renderFirstPersonItem", at = @At("HEAD"))
+    private void whitevisuals$arm(AbstractClientPlayerEntity player, float tickProgress, float pitch, Hand hand, float swing,
+            ItemStack item, float equip, MatrixStack matrices, OrderedRenderCommandQueue queue, int light, CallbackInfo info) {
+        if (!Visuals.realHands() || item.isEmpty() || player.isInvisible() || item.isOf(net.minecraft.item.Items.FILLED_MAP)) return;
+        Arm arm = hand == Hand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite();
+        matrices.push();
+        // Arm wie bei leerer Hand, leicht nach innen gedreht, damit die Hand den Griff umfasst
+        float side = arm == Arm.RIGHT ? 1 : -1;
+        matrices.translate(side * 0.15f, -0.07f + Visuals.value("realhands.height") / 400f, -0.02f);
+        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * -4));
+        renderArmHoldingItem(matrices, queue, light, equip, swing, arm);
+        matrices.pop();
+    }
+
+    /** Eigene Schwung-Stile ersetzen den des Spiels ganz */
+    @org.spongepowered.asm.mixin.injection.ModifyVariable(method = "renderFirstPersonItem", at = @At("HEAD"), ordinal = 2, argsOnly = true)
+    private float whitevisuals$noSwing(float swing) {
+        return Visuals.swingStyle() == null ? swing : 0;
+    }
+
+    /** Equip-Glättung: Fortschritt beim Hoch-/Runterfahren weich statt linear */
+    @org.spongepowered.asm.mixin.injection.ModifyVariable(method = "renderFirstPersonItem", at = @At("HEAD"), ordinal = 3, argsOnly = true)
+    private float whitevisuals$equip(float equip) {
+        return Visuals.equip(equip);
+    }
+
+    @Inject(method = "renderFirstPersonItem", at = @At("RETURN"))
+    private void whitevisuals$restore(AbstractClientPlayerEntity player, float tickProgress, float pitch, Hand hand, float swing,
+            ItemStack item, float equip, MatrixStack matrices, OrderedRenderCommandQueue queue, int light, CallbackInfo info) {
+        matrices.pop();
+    }
+}

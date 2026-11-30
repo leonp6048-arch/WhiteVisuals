@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "whitevisuals-test",
+  "version": "1",
+  "environment": "client",
+  "entrypoints": {
+    "fabric-client-gametest": ["de.whitevisuals.test.HudGameTest"]
+  }
+}

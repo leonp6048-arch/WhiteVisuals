@@ -1,0 +1,165 @@
+package de.whitevisuals;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+
+/** Läuft mit „gradle selfCheck“ (und als Teil von „gradle build“). */
+public final class SelfCheck {
+    public static void main(String[] args) throws Exception {
+        assert Settings.duration(0).equals("0:00");
+        assert Settings.duration(1680).equals("1:24");
+        assert Settings.duration(-5).equals("0:00");
+        assert Settings.level(1).equals("II");
+        assert Settings.level(254).equals("255");
+        assert Settings.worn(90, 100) && !Settings.worn(89, 100) && !Settings.worn(0, 0);
+        assert Settings.tps(20, 1_000_000_000L) == 20f;
+        assert Settings.tps(20, 2_000_000_000L) == 10f;
+        assert Settings.tps(40, 1_000_000_000L) == 20f && Settings.tps(20, 0) == 20f;
+
+        // Jede Vorgabe ist selbst gültig, jede Standard-Einschaltung existiert
+        for (Catalog.Module module : Catalog.MODULES.values()) {
+            assert Catalog.CATEGORIES.contains(module.category()) || module.id().equals("layout") : module.id();
+            for (Catalog.Option option : module.options()) {
+                assert Settings.valid(option, option.fallback()) : option.key();
+                assert option.key().startsWith(module.id() + ".") : option.key();
+            }
+        }
+        assert Catalog.MODULES.keySet().containsAll(Settings.DEFAULTS);
+
+        // Server-Schutz
+        for (String module : Safety.RISKS.keySet()) assert Catalog.MODULES.containsKey(module) : module;
+        assert Safety.host("Play.Hypixel.net.:25565").equals("play.hypixel.net");
+        assert Safety.strict("mc.hypixel.net", java.util.List.of()) && !Safety.strict("nothypixel.net", java.util.List.of());
+        assert !Safety.strict("hypixel.net.evil.example", java.util.List.of());
+        assert Safety.strict("pvp.example.org:25565", Safety.parseList("# eigene\n example.org \n"));
+        assert Safety.blocked(true, "strict", "hypixel.net", java.util.List.of()).contains("hitboxes");
+        assert !Safety.blocked(true, "strict", "hypixel.net", java.util.List.of()).contains("zoom") : "nur Hinweis";
+        assert Safety.blocked(true, "strict", "friends.example", java.util.List.of()).isEmpty();
+        assert Safety.blocked(true, "everywhere", "friends.example", java.util.List.of()).contains("freelook");
+        assert Safety.blocked(true, "everywhere", null, java.util.List.of()).isEmpty() : "Einzelspieler";
+        assert Safety.blocked(false, "everywhere", "hypixel.net", java.util.List.of()).isEmpty() : "Schutz aus";
+        Path guardDir = Files.createTempDirectory("whitevisuals-guard");
+        Files.writeString(guardDir.resolve("config.json"), "{\"modules\":[\"hitboxes\"]}");
+        Settings guarded = new Settings(guardDir.resolve("config.json"));
+        guarded.reload();
+        assert guarded.enabled("serverguard") : "alte Dateien bekommen den Schutz";
+        guarded.block(java.util.Set.of("hitboxes"));
+        assert !guarded.enabled("hitboxes") && guarded.chosen("hitboxes") && guarded.blocked("hitboxes");
+        guarded.toggle("serverguard");
+        guarded.save();
+        Settings unguarded = new Settings(guardDir.resolve("config.json"));
+        unguarded.reload();
+        assert !unguarded.chosen("serverguard") && unguarded.chosen("hitboxes") : "abgeschalteter Schutz bleibt aus, Auswahl bleibt";
+
+        // Klang: kurz, leise ausblendend, nie übersteuert
+        java.util.List<String> names = new java.util.ArrayList<>(Catalog.SOUNDS);
+        names.add("glass_off");
+        for (String name : names) for (float pitch : new float[] {0.5f, 1f, 2f}) {
+            byte[] sound = Sounds.samples(name, 1, pitch);
+            assert sound.length > 2000 && sound.length % 2 == 0 && sound.length < 44100 * 2 : name + " " + sound.length;
+            int peak = 0;
+            for (int i = 0; i < sound.length; i += 2) peak = Math.max(peak, Math.abs((short) ((sound[i] & 255) | (sound[i + 1] << 8))));
+            assert peak > 500 && peak < 20000 : name + " peak " + peak;
+            assert Math.abs((short) ((sound[0] & 255) | (sound[1] << 8))) < 200 : "harter Anfang";
+            assert Math.abs((short) ((sound[sound.length - 2] & 255) | (sound[sound.length - 1] << 8))) < 200 : "hartes Ende";
+        }
+
+        // Shader: leere Iris-Wahl wird gefüllt, andere Einträge bleiben; eine eigene Wahl bleibt unberührt
+        Path iris = Files.createTempDirectory("whitevisuals-iris").resolve("config").resolve("iris.properties");
+        ShaderSetup.enable(iris);
+        assert Files.readString(iris).contains("shaderPack=" + ShaderSetup.PACK);
+        Files.writeString(iris, "maxShadowRenderDistance=32\nshaderPack=\nenableShaders=true\n");
+        ShaderSetup.enable(iris);
+        String filled = Files.readString(iris);
+        assert filled.contains("shaderPack=" + ShaderSetup.PACK) && filled.contains("maxShadowRenderDistance=32") : filled;
+        Files.writeString(iris, "shaderPack=BSL.zip\n");
+        ShaderSetup.enable(iris);
+        assert Files.readString(iris).equals("shaderPack=BSL.zip\n");
+        assert !ShaderSetup.valid(iris);
+
+        // Totem-Kurven: beginnen und enden bei 0 bzw. 1, Schwung geht über 1 hinaus
+        assert Math.abs(Visuals.easeOutBack(0)) < 1e-4 && Math.abs(Visuals.easeOutBack(1) - 1) < 1e-4;
+        assert Visuals.easeOutBack(0.6f) > 1 : "kein Schwung";
+        assert Visuals.easeInOutQuad(0) == 0 && Visuals.easeInOutQuad(1) == 1 && Math.abs(Visuals.easeInOutQuad(0.5f) - 0.5f) < 1e-4;
+
+        Path file = Files.createTempFile("whitevisuals", ".json");
+        try {
+            Settings settings = new Settings(file);
+            Files.writeString(file, "{\"modules\":[\"coords\"],\"lang\":\"uk\",\"settings\":{\"hat.size\":\"9999\",\"hat.color\":\"#123456\"}}");
+            settings.reload();
+            assert settings.enabled("coords") && !settings.enabled("fps");
+            assert settings.number("hat.size") == 55 : "ungültiger Wert zählt nicht";
+            assert settings.color("hat.color") == 0x123456;
+            // Akzentfarbe gilt für alles ohne eigene Farbe
+            settings.set("design.accent", "#ff0000");
+            assert settings.color("coords.color") == 0xFF0000 && settings.color("hat.color") == 0x123456;
+            settings.set("coords.color", "rot");
+            assert settings.get("coords.color").equals("accent");
+            assert settings.toggle("fps") && !settings.toggle("coords");
+            settings.save();
+            Settings again = new Settings(file);
+            again.reload();
+            assert again.enabled("fps") && !again.enabled("coords") && again.color("design.accent") == 0xFF0000;
+            assert Files.readString(file).contains("\"uk\"") : "fremde Einträge bleiben";
+            again.reset(Catalog.MODULES.get("hat"));
+            assert again.get("hat.color").equals("accent");
+            // Kaputte Datei: letzter Stand bleibt
+            Files.writeString(file, "{ kaputt");
+            Files.setLastModifiedTime(file, FileTime.fromMillis(System.currentTimeMillis() + 5000));
+            settings.reload();
+            assert settings.enabled("fps");
+        } finally {
+            Files.delete(file);
+        }
+        Path folder = Files.createTempDirectory("whitevisuals-configs");
+        try {
+            Settings settings = new Settings(folder.resolve("config.json"));
+            // Der Launcher schreibt keine Module: dann gelten die Vorgaben
+            Files.writeString(folder.resolve("config.json"), "{\"client\":\"WhiteVisuals\",\"lang\":\"de\"}");
+            settings.reload();
+            assert settings.enabled("mainmenu") && settings.enabled("lowfire") && !settings.enabled("fps");
+            for (String bad : new String[] {"", " ", "..", "a/b", "a\\b", "x.json", "ende ", "a".repeat(25)}) {
+                assert !Settings.validPreset(bad) && !settings.savePreset(bad) : bad;
+            }
+            assert settings.presets().isEmpty() && !settings.loadPreset("fehlt");
+            settings.set("hat.size", "70");
+            assert settings.savePreset("PvP 1") && settings.savePreset("CON");
+            settings.set("hat.size", "40");
+            settings.toggle("fps");
+            assert settings.loadPreset("PvP 1") && settings.number("hat.size") == 70 && !settings.enabled("fps");
+            Settings fresh = new Settings(folder.resolve("config.json"));
+            fresh.reload();
+            assert fresh.number("hat.size") == 70 : "geladene Config wird gespeichert";
+            assert settings.presets().equals(java.util.List.of("CON", "PvP 1"));
+            Files.writeString(folder.resolve("configs").resolve("cfg-CON.json"), "{ kaputt");
+            assert !settings.loadPreset("CON") && settings.number("hat.size") == 70;
+            for (int i = 0; i < 20; i++) settings.savePreset("n" + i);
+            assert settings.presets().size() == Settings.MAX_PRESETS && settings.savePreset("PvP 1");
+            assert settings.deletePreset("PvP 1") && !settings.presets().contains("PvP 1");
+            // Umbenennen, Export und Import über die Zwischenablage
+            assert settings.renamePreset("n1", "Neu") && !settings.renamePreset("n2", "Neu") && !settings.renamePreset("fehlt", "x");
+            String json = settings.exportPreset("Neu");
+            assert json != null && settings.deletePreset("n2") && settings.deletePreset("n3");
+            assert settings.importPreset(json).equals("Import") && settings.importPreset(json).equals("Import 2");
+            assert settings.importPreset("{\"modules\":[\"hat\",\"aimbot\"],\"settings\":{\"hat.size\":\"9999\",\"x\":\"1\"}}") != null;
+            assert settings.importPreset("{ kaputt") == null && settings.importPreset("{\"settings\":{}}") == null;
+            String imported = settings.exportPreset("Import 3");
+            assert imported.contains("hat") && !imported.contains("aimbot") && !imported.contains("9999") : imported;
+            // Tasten und Schalter
+            settings.set("zoom.key", "67");
+            assert settings.number("zoom.key") == 67;
+            settings.set("zoom.key", "-3");
+            settings.set("rendertweaks.fire", "vielleicht");
+            assert settings.number("zoom.key") == 67 && !settings.on("rendertweaks.fire") && settings.on("rendertweaks.hurtcam");
+        } finally {
+            try (var paths = Files.walk(folder)) {
+                for (Path path : paths.sorted(java.util.Comparator.reverseOrder()).toList()) Files.delete(path);
+            }
+        }
+        Settings missing = new Settings(file);
+        missing.reload();
+        assert missing.enabled("island") && missing.enabled("targethud") && !missing.enabled("fps");
+        System.out.println("Mod: alle Prüfungen bestanden.");
+    }
+}

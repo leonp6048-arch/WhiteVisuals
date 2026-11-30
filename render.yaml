@@ -1,0 +1,30 @@
+# Render-Blueprint: im Dashboard „New → Blueprint“ und dieses Repository wählen.
+# Datenbank: dauerhafte, kostenlose PostgreSQL-Datenbank bei Neon (neon.tech) anlegen und deren Adresse
+# (Connection string, endet auf ?sslmode=require) beim ersten Anlegen als DATABASE_URL eintragen.
+# Keine Render-Datenbank: die kostenlose läuft nach 30 Tagen ab.
+services:
+  - type: web
+    name: whitevisuals
+    runtime: node
+    plan: free
+    buildCommand: cd server && npm ci --omit=dev
+    startCommand: node server/src/index.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      # postgresql://…@….neon.tech/neondb?sslmode=require  (wird beim Anlegen abgefragt)
+      - key: DATABASE_URL
+        sync: false
+      - key: ADMIN_TOKEN
+        generateValue: true
+      # Beta: Tarife und Cosmetics kostenlos freischalten, es fließt kein Geld (hat Vorrang vor Stripe).
+      # Für echten Verkauf später entfernen und die Stripe-Werte setzen.
+      - key: PAYMENTS
+        value: beta
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false

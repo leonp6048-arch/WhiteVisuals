@@ -1,0 +1,862 @@
+package de.whitevisuals;
+
+import java.awt.Color;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import net.minecraft.client.gui.Click;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.input.CharInput;
+import net.minecraft.client.input.KeyInput;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.text.Text;
+import org.lwjgl.glfw.GLFW;
+
+/**
+ * Modulmenü auf der rechten Umschalttaste: ein kompaktes Glasfenster in der Bildmitte.
+ * Links die Kategorien, rechts Module, Einstellungen oder Configs (scrollbar).
+ */
+public final class MenuScreen extends Screen {
+    private static final int ROW = 16, COLUMN = 104, GAP = 5, HEAD = 22, VISIBLE = 12;
+    /** Fenster für Einstellungen und Configs */
+    private static final int W = 252, H = 214;
+    private static final int WHITE = 0xFFFFFFFF, SOFT = 0xFF9C9CA6, FAINT = 0x14FFFFFF;
+    private static final String[] SWATCHES = {"accent", "#ffffff", "#ff4d5e", "#ff9a3d", "#ffd23f", "#4dff88", "#4fe3ff", "#8fc4ff", "#8f7bff", "#ff74d4"};
+    private static final Catalog.Module DESIGN = new Catalog.Module("design", "design", List.of(Catalog.ACCENT));
+    private static final Map<String, Ui.Icon> CATEGORY_ICONS = Map.of("hud", Ui.Icon.LAYOUT, "effects", Ui.Icon.SPARK, "world", Ui.Icon.SUN, "hand", Ui.Icon.HAND, "cosmetics", Ui.Icon.HEART, "extra", Ui.Icon.GEAR);
+
+    /** Klickbare Fläche des zuletzt gezeichneten Bildes */
+    /** Klick an Position (x, y) im Fenster mit Maustaste button */
+    private interface Hit { void at(float x, float y, int button); }
+
+    private record Spot(float x, float y, float width, float height, boolean draggable, Hit action) {}
+
+    private final Settings settings;
+    private final List<Spot> spots = new ArrayList<>();
+    private final Map<String, Float> switches = new HashMap<>();
+    private final long opened = System.currentTimeMillis();
+    private final Screen parent;
+    private String category = Catalog.CATEGORIES.get(0);
+    private Catalog.Module editing;
+    private boolean presetsOpen;
+    private String presetName = "", deleting;
+    private List<String> presets = List.of();
+    private Spot dragging;
+    private String search = "";
+    private float scale = 1, originX, originY, pointerX, pointerY, scroll, scrollGoal, contentHeight;
+    private boolean inPane;
+    /** Farbe, deren Auswahlfeld gerade offen ist; Option, die auf eine Taste wartet */
+    private String openColor, binding;
+    private String notice;
+    private long noticeAt;
+    private float paneX, paneW, paneTop, paneBottom;
+    private final Map<String, Float> columnScroll = new HashMap<>();
+    private final Map<String, float[]> columnArea = new HashMap<>();
+
+    MenuScreen(Settings settings, Screen parent) {
+        super(Text.literal("WhiteVisuals"));
+        this.settings = settings;
+        this.parent = parent;
+    }
+
+    private static String tr(String key) {
+        return Text.translatable(key).getString();
+    }
+
+    private static String moduleName(String id) {
+        return tr("whitevisuals.module." + id);
+    }
+
+    private int accent() {
+        return settings.color(Catalog.ACCENT.key());
+    }
+
+    private boolean over(float x, float y, float w, float h) {
+        return pointerX >= x && pointerX < x + w && pointerY >= y && pointerY < y + h
+            && (!inPane || pointerY - scroll >= paneTop && pointerY - scroll < paneBottom);
+    }
+
+    @Override
+    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
+        if (client.world == null) MainMenu.sky(0.5f, 0.5f, 0.17f); // aus dem Hauptmenü geöffnet
+        if (client.world == null) {
+            applyBlur(context); // im Hauptmenü weich hinter dem Saturn
+            context.fill(0, 0, width, height, 0x66000000);
+        } else {
+            // Im Spiel: Welt bleibt scharf, nur kühl abgedunkelt, oben etwas mehr; die Glaswürfel schweben dahinter
+            context.fillGradient(0, 0, width, height, 0x7A070B1A, 0x5507101E);
+        }
+        if (settings.enabled("menuwaves")) waves(context);
+    }
+
+    private static final net.minecraft.util.Identifier WAVE = net.minecraft.util.Identifier.of("whitevisuals", "textures/gui/wave.png");
+
+    /** Weiche Lichtringe, die von der Mitte nach außen laufen und verblassen; liegen unter den Karten */
+    private static final net.minecraft.util.Identifier LINE = net.minecraft.util.Identifier.of("whitevisuals", "textures/effect/glow.png");
+
+    /** Große, feine Lichtbögen quer über den Bildschirm; jede Linie aus kurzen, gedrehten Stücken mit weicher Kante (scharf in jeder Größe) */
+    private void waves(DrawContext context) {
+        float opacity = settings.number("menuwaves.opacity") / 100f, speed = settings.number("menuwaves.speed") / 100f;
+        float appear = Math.min(1, (System.currentTimeMillis() - opened) / 700f);
+        float diagonal = (float) Math.hypot(width, height);
+        float pixel = 1f / (float) client.getWindow().getScaleFactor(); // ein Bildschirmpixel in GUI-Einheiten
+        double clock = (System.currentTimeMillis() - opened) / 1000.0 * speed;
+        // Mittelpunkt (Anteil von Breite/Höhe), Radius (Anteil der Diagonale), Phase
+        // kleinere Radien als vorher, damit die Krümmung sichtbar ist (wie in der Vorlage)
+        float[][] arcs = {{-0.12f, 0.55f, 0.55f, 0f}, {1.12f, 0.15f, 0.58f, 2.1f}, {0.72f, 1.32f, 0.66f, 4.2f}, {0.3f, -0.42f, 0.72f, 5.3f}};
+        for (float[] arc : arcs) {
+            double drift = clock * 0.35 + arc[3];
+            float cx = width * (arc[0] + 0.04f * (float) Math.sin(drift)), cy = height * (arc[1] + 0.03f * (float) Math.cos(drift * 0.8));
+            float r = diagonal * arc[2] * (1 + 0.035f * (float) Math.sin(drift * 1.3));
+            float alpha = opacity * appear * (0.6f + 0.4f * (float) Math.sin(drift * 0.9 + 1));
+            arc(context, cx, cy, r, r, alpha, pixel);
+        }
+        // leise Ringe, die von der Mitte nach außen laufen
+        for (int k = 0; k < 2; k++) {
+            float phase = (float) ((clock / 3.6 + k / 2.0) % 1.0);
+            float alpha = opacity * appear * 0.5f * (float) Math.pow(1 - phase, 1.8) * Math.min(1, phase * 8);
+            float r = 10 + phase * diagonal * 0.4f;
+            arc(context, width / 2f, height / 2f, r, r * 0.55f, alpha, pixel);
+        }
+    }
+
+    /** Ellipse (rx, ry) um (cx, cy): weiter Schein, naher Schein, scharfer Kern; nur der sichtbare Teil */
+    private void arc(DrawContext context, float cx, float cy, float rx, float ry, float alpha, float pixel) {
+        if (alpha < 0.01f) return;
+        int steps = 200;
+        float px = 0, py = 0;
+        for (int i = 0; i <= steps; i++) {
+            double a = Math.PI * 2 * i / steps;
+            float x = cx + (float) Math.cos(a) * rx, y = cy + (float) Math.sin(a) * ry;
+            if (i > 0 && Math.max(x, px) > -20 && Math.min(x, px) < width + 20 && Math.max(y, py) > -20 && Math.min(y, py) < height + 20) {
+                segment(context, px, py, x, y, 20 * pixel, Ui.alpha(0xC8DCFF, 0.14f * alpha));
+                segment(context, px, py, x, y, 6 * pixel, Ui.alpha(0xDCE8FF, 0.35f * alpha));
+                segment(context, px, py, x, y, 2.4f * pixel, Ui.alpha(0xFFFFFF, Math.min(1, 1.3f * alpha)));
+            }
+            px = x;
+            py = y;
+        }
+    }
+
+    /** Ein Linienstück: Rechteck entlang der Strecke, quer läuft die Textur weich aus */
+    private void segment(DrawContext context, float x0, float y0, float x1, float y1, float thick, int argb) {
+        float dx = x1 - x0, dy = y1 - y0, length = (float) Math.hypot(dx, dy);
+        if (length < 0.01f) return;
+        var matrices = context.getMatrices();
+        matrices.pushMatrix();
+        matrices.translate(x0, y0);
+        matrices.rotate((float) Math.atan2(dy, dx));
+        matrices.translate(-thick * 0.3f, -thick / 2); // leicht überlappen, damit keine Lücken entstehen
+        matrices.scale((length + thick * 0.6f) / 8f, thick / 64f);
+        context.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, LINE, 0, 0, 80, 0, 8, 64, 128, 64, argb);
+        matrices.popMatrix();
+    }
+
+    @Override
+    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+        spots.clear();
+        float appear = Math.min(1, (System.currentTimeMillis() - opened) / 220f);
+        if (presetsOpen || editing != null) detail(context, mouseX, mouseY, appear);
+        else board(context, mouseX, mouseY, appear);
+    }
+
+    private void place(float w, float h, float appear, int mouseX, int mouseY) {
+        // Kompakt: höchstens 80 % der GUI-Größe, auf kleinen Fenstern passend verkleinert
+        scale = Math.min(0.8f, Math.min((width - 14f) / w, (height - 14f) / h)) * (0.96f + 0.04f * appear);
+        originX = (width - w * scale) / 2;
+        originY = (height - h * scale) / 2 + (float) Math.pow(1 - appear, 3) * 10;
+        pointerX = (mouseX - originX) / scale;
+        pointerY = (mouseY - originY) / scale;
+    }
+
+    /** Spalten wie in der Vorlage: je Kategorie eine Karte, Suche darunter */
+    private void board(DrawContext context, int mouseX, int mouseY, float appear) {
+        int count = Catalog.CATEGORIES.size();
+        float total = count * COLUMN + (count - 1) * GAP, columnHeight = HEAD + VISIBLE * ROW + 6, top = 24;
+        place(total, top + columnHeight + 24, appear, mouseX, mouseY);
+        context.getMatrices().pushMatrix();
+        context.getMatrices().translate(originX, originY);
+        context.getMatrices().scale(scale, scale);
+
+        // Kopfzeile: Marke, Configs, Akzentfarbe, HUD-Editor; jede Pille so breit wie ihr Text, mittig
+        String editorLabel = tr("whitevisuals.module.layout");
+        String pointsLabel = tr("whitevisuals.module.waypoints"), friendsLabel = tr("whitevisuals.module.friends");
+        float brandW = Ui.boldWidth("WhiteVisuals") + 32, configW = Ui.width("Configs") + 30, editorW = Ui.width(editorLabel) + 30, pointsW = Ui.width(pointsLabel) + 30;
+        float friendsW = Ui.width(friendsLabel) + 30;
+        float left = total / 2 - (brandW + configW + 18 + editorW + pointsW + friendsW + 20) / 2;
+        Ui.card(context, left, 0, brandW, 18, 9, 0xFFFFFF, 0.9f * appear);
+        Ui.icon(context, Ui.Icon.PLANET, left + 9, 4, 10, WHITE);
+        Ui.bold(context, "WhiteVisuals", left + 23, 5, WHITE);
+        float cx = left + brandW + 4;
+        pill(context, cx, configW, Ui.Icon.SLIDERS, "Configs", appear, this::showConfigs);
+        cx += configW + 4;
+        Ui.card(context, cx, 0, 18, 18, 9, 0xFFFFFF, 0.9f * appear);
+        Ui.round(context, cx + 4, 4, 10, 10, 5, 0xFF000000 | accent());
+        if (over(cx, 0, 18, 18)) Ui.outline(context, cx, 0, 18, 18, 9, 0x99FFFFFF);
+        spot(cx, 0, 18, 18, false, (px, py, b) -> {
+            back();
+            editing = DESIGN;
+        });
+        cx += 22;
+        pill(context, cx, editorW, Ui.Icon.LAYOUT, editorLabel, appear, () -> client.setScreen(new HudEditorScreen(settings, this)));
+        cx += editorW + 4;
+        if (client.world != null) pill(context, cx, pointsW, Ui.Icon.PIN, pointsLabel, appear, () -> client.setScreen(new WaypointScreen(this)));
+        cx += pointsW + 4;
+        pill(context, cx, friendsW, Ui.Icon.PERSON, friendsLabel, appear, () -> client.setScreen(new FriendsScreen(this)));
+
+        float x = 0;
+        String needle = search.toLowerCase(Locale.ROOT);
+        for (String id : Catalog.CATEGORIES) {
+            Ui.card(context, x, top, COLUMN, columnHeight, 11, 0xFFFFFF, 0.92f * appear);
+            Ui.bold(context, tr("whitevisuals.category." + id), x + 9, top + 7, WHITE);
+            List<Catalog.Module> modules = Catalog.inCategory(id);
+            String enabled = String.valueOf(modules.stream().filter(m -> settings.chosen(m.id())).count());
+            Ui.icon(context, CATEGORY_ICONS.get(id), x + COLUMN - 17, top + 6.5f, 8, SOFT);
+            Ui.text(context, enabled, x + COLUMN - 21 - Ui.width(enabled), top + 7, SOFT);
+            // Liste der Spalte, scrollt für sich
+            paneX = x + 4;
+            paneW = COLUMN - 8;
+            paneTop = top + HEAD;
+            paneBottom = top + columnHeight - 4;
+            columnArea.put(id, new float[] {x, top, COLUMN, columnHeight});
+            scroll = columnScroll.getOrDefault(id, 0f);
+            context.enableScissor(Math.round(paneX - 2), Math.round(paneTop), Math.round(paneX + paneW + 2), Math.round(paneBottom));
+            context.getMatrices().pushMatrix();
+            context.getMatrices().translate(0, -scroll);
+            pointerY += scroll;
+            inPane = true;
+            float y = paneTop;
+            for (Catalog.Module module : modules) {
+                String name = moduleName(module.id());
+                if (!search.isEmpty() && !name.toLowerCase(Locale.ROOT).contains(needle)) continue;
+                row(context, module, name, paneX, y);
+                y += ROW;
+            }
+            inPane = false;
+            pointerY -= scroll;
+            context.getMatrices().popMatrix();
+            context.disableScissor();
+            float room = paneBottom - paneTop, content = y - paneTop;
+            float goal = Math.max(0, Math.min(columnScroll.getOrDefault(id + "#goal", 0f), content - room));
+            columnScroll.put(id + "#goal", goal);
+            columnScroll.put(id, scroll + (goal - scroll) * 0.35f);
+            if (content > room) {
+                float bar = room * room / content, at = paneTop + (room - bar) * scroll / (content - room);
+                Ui.round(context, x + COLUMN - 3, at, 1.5f, bar, 0.75f, 0x40FFFFFF);
+            }
+            x += COLUMN + GAP;
+        }
+
+        // Suche
+        float sy = top + columnHeight + 6, sw = 130;
+        Ui.card(context, total / 2 - sw / 2, sy, sw, 16, 8, 0xFFFFFF, 0.92f * appear);
+        if (!search.isEmpty()) Ui.outline(context, total / 2 - sw / 2, sy, sw, 16, 8, 0x80FFFFFF);
+        Ui.icon(context, Ui.Icon.SEARCH, total / 2 - sw / 2 + 7, sy + 4, 8, SOFT);
+        String shown = search.isEmpty() ? tr("whitevisuals.search") : search + (System.currentTimeMillis() / 500 % 2 == 0 ? "_" : "");
+        Ui.text(context, shown, total / 2 - sw / 2 + 19, sy + 4, search.isEmpty() ? 0xFF6C6C76 : WHITE);
+        context.getMatrices().popMatrix();
+    }
+
+    /** Fenster für Einstellungen eines Moduls und für Configs */
+    private void detail(DrawContext context, int mouseX, int mouseY, float appear) {
+        place(W, H, appear, mouseX, mouseY);
+        paneX = 12;
+        paneW = W - 24;
+        paneTop = 30;
+        paneBottom = H - 8;
+        scroll += (scrollGoal - scroll) * 0.35f;
+        context.getMatrices().pushMatrix();
+        context.getMatrices().translate(originX, originY);
+        context.getMatrices().scale(scale, scale);
+        Ui.card(context, 0, 0, W, H, 14, 0xFFFFFF, 0.95f * appear);
+        String title = presetsOpen ? "Configs" : editing == DESIGN ? tr("whitevisuals.design") : moduleName(editing.id());
+        Ui.bold(context, title, paneX + 2, 11, WHITE);
+        button(context, W - 58, 7, 46, tr("whitevisuals.back"), this::back);
+        context.fill(12, 27, W - 12, 28, FAINT);
+
+        context.enableScissor(Math.round(paneX - 4), Math.round(paneTop), Math.round(paneX + paneW + 4), Math.round(paneBottom));
+        context.getMatrices().pushMatrix();
+        context.getMatrices().translate(0, -scroll);
+        pointerY += scroll;
+        inPane = true;
+        float end = presetsOpen ? configs(context) : options(context);
+        inPane = false;
+        pointerY -= scroll;
+        context.getMatrices().popMatrix();
+        context.disableScissor();
+        contentHeight = end - paneTop;
+        float room = paneBottom - paneTop;
+        scrollGoal = Math.max(0, Math.min(scrollGoal, contentHeight - room));
+        if (contentHeight > room) {
+            float bar = room * room / contentHeight, at = paneTop + (room - bar) * scroll / (contentHeight - room);
+            Ui.round(context, W - 5, at, 2, bar, 1, 0x40FFFFFF);
+        }
+        context.getMatrices().popMatrix();
+    }
+
+    private void back() {
+        binding = null;
+        openColor = null;
+        presetsOpen = false;
+        editing = null;
+        scroll = scrollGoal = 0;
+    }
+
+    private void row(DrawContext context, Catalog.Module module, String name, float x, float y) {
+        boolean on = settings.chosen(module.id());
+        boolean locked = settings.blocked(module.id());
+        Safety.Risk risk = Safety.RISKS.get(module.id());
+        float w = paneW;
+        boolean hover = over(x, y, w, ROW - 2);
+        if (on) Ui.round(context, x, y, w, ROW - 2, 5, hover ? 0x1FFFFFFF : 0x12FFFFFF);
+        else if (hover) Ui.round(context, x, y, w, ROW - 2, 5, 0x0BFFFFFF);
+        float progress = switches.getOrDefault(module.id(), on ? 1f : 0f);
+        progress += ((on ? 1 : 0) - progress) * 0.28f;
+        switches.put(module.id(), progress);
+        boolean hasOptions = !module.options().isEmpty();
+        float room = w - (hasOptions ? 46 : 30) - (risk != null ? 11 : 0);
+        context.getMatrices().pushMatrix();
+        context.getMatrices().translate(x + 6, 0);
+        context.getMatrices().scale(Math.min(1, room / Ui.width(name)), 1);
+        Ui.text(context, name, 0, y + 3.5f, locked ? 0xFF6C6C76 : on || hover ? WHITE : SOFT);
+        context.getMatrices().popMatrix();
+        // Schild: gelb = auf manchen Servern verboten, rot = hier gerade gesperrt
+        if (risk != null) {
+            Ui.icon(context, Ui.Icon.SHIELD, x + w - (hasOptions ? 43 : 30), y + 3.5f, 7, locked ? 0xFFFF4D5E : risk.level() == Safety.Level.BLOCK ? 0xFFFFB020 : 0xFF8A7A50);
+        }
+        Ui.toggle(context, x + w - 20, y + 3, accent(), progress);
+        spot(x, y, w, ROW - 2, false, (px, py, button) -> {
+            if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && hasOptions) edit(module);
+            else toggle(module.id());
+        });
+        if (hasOptions) {
+            Ui.icon(context, Ui.Icon.DOTS, x + w - 33, y + 3, 8, over(x + w - 36, y, 13, ROW - 2) ? WHITE : 0xFF5C5C66);
+            spot(x + w - 36, y, 13, ROW - 2, false, (px, py, button) -> edit(module));
+        }
+    }
+
+    private void edit(Catalog.Module module) {
+        back();
+        editing = module;
+    }
+
+    private float options(DrawContext context) {
+        float y = paneTop + 2;
+        // Kurze Beschreibung, auf die Fensterbreite umbrochen
+        if (editing != DESIGN) {
+            String line = "";
+            String about = tr("whitevisuals.desc." + editing.id());
+            Safety.Risk risk = Safety.RISKS.get(editing.id());
+            if (risk != null) about += " \n " + (settings.blocked(editing.id()) ? tr("whitevisuals.guard.here") + " " : "") + tr("whitevisuals.guard.reason." + risk.reason());
+            if (Safety.NO_EFFECT_WITH_SHADERS.contains(editing.id()) && HandShader.irisPack()) about += " \n " + tr("whitevisuals.guard.shaderpack");
+            for (String word : about.split(" ")) {
+                if (word.equals("\n")) { // neuer Absatz
+                    Ui.text(context, line, paneX + 2, y, SOFT);
+                    y += 9;
+                    line = "";
+                    continue;
+                }
+                String next = line.isEmpty() ? word : line + " " + word;
+                if (Ui.width(next) > paneW - 4 && !line.isEmpty()) {
+                    Ui.text(context, line, paneX + 2, y, SOFT);
+                    y += 10;
+                    next = word;
+                }
+                line = next;
+            }
+            Ui.text(context, line, paneX + 2, y, SOFT);
+            y += 16;
+        }
+        for (Catalog.Option option : editing.options()) {
+            String label = tr("whitevisuals.option." + option.key().substring(option.key().indexOf('.') + 1));
+            float start = y;
+            switch (option.kind()) {
+                case SLIDER -> {
+                    Ui.text(context, label, paneX + 2, y, 0xFFD6D6DC);
+                    String value = String.valueOf(Math.round(settings.number(option.key())));
+                    Ui.text(context, value, paneX + paneW - 2 - Ui.width(value), y, WHITE);
+                    float share = (settings.number(option.key()) - option.min()) / (option.max() - option.min());
+                    float track = paneW - 4;
+                    Ui.round(context, paneX + 2, y + 12, track, 2, 1, 0xFF2A2A30);
+                    Ui.round(context, paneX + 2, y + 12, Math.max(2, track * share), 2, 1, 0xFF000000 | accent());
+                    slider(context, paneX + 2, y + 12, track, share,
+                        t -> settings.set(option.key(), String.valueOf(Math.round(option.min() + t * (option.max() - option.min())))));
+                    y += 22;
+                }
+                case CHOICE -> {
+                    Ui.text(context, label, paneX + 2, y, 0xFFD6D6DC);
+                    float cx = paneX + 2, cy = y + 11;
+                    boolean sound = option.key().startsWith("customsounds.");
+                    for (String choice : option.choices()) {
+                        String name = tr("whitevisuals.choice." + choice);
+                        float w = Ui.width(name) + 10;
+                        if (cx + w > paneX + paneW - 2 && cx > paneX + 2) { // Chips umbrechen
+                            cx = paneX + 2;
+                            cy += 16;
+                        }
+                        boolean active = settings.get(option.key()).equals(choice);
+                        Ui.round(context, cx, cy, w, 13, 6.5f, active ? 0xFF000000 | accent() : over(cx, cy, w, 13) ? 0x2EFFFFFF : 0x14FFFFFF);
+                        Ui.text(context, name, cx + 5, cy + 2.5f, active ? 0xFF000000 : WHITE);
+                        spot(cx, cy, w, 13, false, (px, py, b) -> {
+                            settings.set(option.key(), choice);
+                            if (sound) Sounds.preview(choice, volume()); // Klang direkt vorhören
+                            else Sounds.play(true, volume());
+                        });
+                        cx += w + 3;
+                    }
+                    y = cy + 18;
+                }
+                case TOGGLE -> {
+                    boolean on = settings.on(option.key());
+                    Ui.text(context, label, paneX + 2, y + 1, on ? WHITE : 0xFFD6D6DC);
+                    float progress = switches.getOrDefault(option.key(), on ? 1f : 0f);
+                    progress += ((on ? 1 : 0) - progress) * 0.28f;
+                    switches.put(option.key(), progress);
+                    Ui.toggle(context, paneX + paneW - 18, y + 0.5f, accent(), progress);
+                    spot(paneX, y - 2, paneW, 13, false, (px, py, b) -> {
+                        settings.set(option.key(), on ? "off" : "on");
+                        Sounds.play(!on, volume());
+                    });
+                    y += 16;
+                }
+                case KEY -> {
+                    Ui.text(context, label, paneX + 2, y + 1, 0xFFD6D6DC);
+                    int code = Math.round(settings.number(option.key()));
+                    String shown = option.key().equals(binding) ? tr("whitevisuals.key.press")
+                        : code == 0 ? tr("whitevisuals.key.none") : net.minecraft.client.util.InputUtil.Type.KEYSYM.createFromCode(code).getLocalizedText().getString();
+                    float w = Math.max(34, Ui.width(shown) + 14);
+                    boolean active = option.key().equals(binding);
+                    Ui.round(context, paneX + paneW - w, y - 1, w, 13, 6.5f, active ? 0xFF000000 | accent() : over(paneX + paneW - w, y - 1, w, 13) ? 0x2EFFFFFF : 0x14FFFFFF);
+                    Ui.text(context, shown, paneX + paneW - w + 7, y + 1.5f, active ? 0xFF000000 : WHITE);
+                    spot(paneX + paneW - w, y - 1, w, 13, false, (px, py, b) -> binding = option.key().equals(binding) ? null : option.key());
+                    y += 16;
+                }
+                case COLOR -> y = colorRow(context, option, label, y);
+            }
+            // Feine Trennlinie zwischen den Einstellungen
+            if (y - start > 0) context.fill(Math.round(paneX + 2), Math.round(y - 3), Math.round(paneX + paneW - 2), Math.round(y - 2), 0x0DFFFFFF);
+        }
+        button(context, paneX + 2, y + 2, paneW - 4, tr("whitevisuals.reset"), () -> settings.reset(editing));
+        return y + 22;
+    }
+
+    /** Farbe: eine Zeile mit Farbpunkt; ein Klick klappt Farbfeld, Farbton und Vorlagen auf */
+    private float colorRow(DrawContext context, Catalog.Option option, String label, float y) {
+        boolean open = option.key().equals(openColor);
+        int current = settings.color(option.key());
+        Ui.text(context, label, paneX + 2, y + 1, open ? WHITE : 0xFFD6D6DC);
+        String value = settings.get(option.key()).equals("accent") ? "A" : String.format("#%06X", current);
+        Ui.text(context, value, paneX + paneW - 18 - Ui.width(value), y + 1, SOFT);
+        Ui.round(context, paneX + paneW - 12, y, 10, 10, 5, 0xFF000000 | current);
+        Ui.outline(context, paneX + paneW - 12, y, 10, 10, 5, open ? WHITE : 0x40FFFFFF);
+        spot(paneX, y - 2, paneW, 13, false, (px, py, b) -> openColor = open ? null : option.key());
+        y += 16;
+        if (!open) return y;
+
+        float[] hsb = Color.RGBtoHSB((current >> 16) & 255, (current >> 8) & 255, current & 255, null);
+        float fx = paneX + 2, fw = paneW - 4, fh = 46;
+        int hue = Color.HSBtoRGB(hsb[0], 1, 1) & 0xFFFFFF;
+        // Feld: links weiß, rechts reiner Farbton, nach unten schwarz
+        Ui.round(context, fx, y, fw, fh, 5, WHITE);
+        Ui.gradient(context, Ui.RAMP, fx, y, fw, fh, 0xFF000000 | hue);
+        context.fillGradient(Math.round(fx), Math.round(y), Math.round(fx + fw), Math.round(y + fh), 0x00000000, 0xFF000000);
+        Ui.outline(context, fx, y, fw, fh, 5, 0x26FFFFFF);
+        float kx = fx + hsb[1] * fw, ky = y + (1 - hsb[2]) * fh;
+        Ui.outline(context, kx - 4, ky - 4, 8, 8, 4, WHITE);
+        float top = y, base = scroll;
+        spot(fx, y, fw, fh, true, (px, py, b) -> {
+            float s = Math.max(0, Math.min(1, (px - fx) / fw));
+            float v = 1 - Math.max(0, Math.min(1, (py + base - top) / fh));
+            settings.set(option.key(), String.format("#%06x", Color.HSBtoRGB(hsb[0], s, v) & 0xFFFFFF));
+        });
+        y += fh + 7;
+        Ui.gradient(context, Ui.HUE, fx, y, fw, 4, WHITE);
+        slider(context, fx, y, fw, hsb[0], t -> {
+            float s = hsb[1] < 0.15f ? 0.75f : hsb[1], v = hsb[2] < 0.3f ? 1f : hsb[2];
+            settings.set(option.key(), String.format("#%06x", Color.HSBtoRGB(t, s, v) & 0xFFFFFF));
+        });
+        y += 11;
+        float sx = fx;
+        for (String swatch : SWATCHES) {
+            if (option == Catalog.ACCENT && swatch.equals("accent")) continue;
+            boolean isAccent = swatch.equals("accent");
+            int rgb = isAccent ? accent() : Integer.parseInt(swatch.substring(1), 16);
+            Ui.round(context, sx, y, 10, 10, 5, 0xFF000000 | rgb);
+            if (settings.get(option.key()).equals(swatch)) Ui.outline(context, sx - 2, y - 2, 14, 14, 7, WHITE);
+            if (isAccent) Ui.bold(context, "A", sx + 5 - Ui.boldWidth("A") / 2f, y + 1, 0xFF000000);
+            spot(sx, y, 10, 10, false, (px, py, b) -> settings.set(option.key(), swatch));
+            sx += 17;
+        }
+        return y + 18;
+    }
+
+    private float configs(DrawContext context) {
+        float y = paneTop + 2;
+        // Namensfeld: einfach tippen, Eingabetaste speichert
+        Ui.round(context, paneX, y, paneW - 62, 16, 8, 0x14FFFFFF);
+        Ui.outline(context, paneX, y, paneW - 62, 16, 8, 0x40FFFFFF);
+        String cursor = System.currentTimeMillis() / 500 % 2 == 0 ? "_" : "";
+        Ui.text(context, presetName.isEmpty() ? tr("whitevisuals.config.name") : presetName + cursor, paneX + 8, y + 4, presetName.isEmpty() ? 0xFF6C6C76 : WHITE);
+        button(context, paneX + paneW - 58, y, 58, tr("whitevisuals.config.save"), this::savePreset);
+        y += 20;
+        float half = (paneW - 4) / 2;
+        button(context, paneX, y, half, tr("whitevisuals.config.import"), () -> imported(client.keyboard.getClipboard()));
+        button(context, paneX + half + 4, y, half, tr("whitevisuals.config.importfile"), this::importFile);
+        y += 22;
+        if (presets.isEmpty()) {
+            Ui.text(context, tr("whitevisuals.config.empty"), paneX + 2, y + 4, SOFT);
+            y += 14;
+        }
+        for (String name : presets) {
+            Ui.round(context, paneX, y, paneW, 17, 6, over(paneX, y, paneW, 17) ? 0x1AFFFFFF : 0x0DFFFFFF);
+            Ui.text(context, name, paneX + 8, y + 4.5f, WHITE);
+            spot(paneX, y, paneW - 156, 17, false, (px, py, b) -> presetName = name);
+            button(context, paneX + paneW - 152, y + 0.5f, 44, tr("whitevisuals.config.load"), () -> Sounds.play(settings.loadPreset(name), volume()));
+            button(context, paneX + paneW - 106, y + 0.5f, 30, tr("whitevisuals.config.file"), () -> exportFile(name));
+            // Umbenennen in den Namen aus dem Feld
+            iconButton(context, paneX + paneW - 72, y + 0.5f, Ui.Icon.PENCIL, () -> {
+                boolean done = settings.renamePreset(name, presetName.trim());
+                if (done) {
+                    presetName = "";
+                    presets = settings.presets();
+                }
+                Sounds.play(done, volume());
+            });
+            iconButton(context, paneX + paneW - 48, y + 0.5f, Ui.Icon.EXPORT, () -> {
+                String json = settings.exportPreset(name);
+                if (json != null) client.keyboard.setClipboard(json);
+                notice(tr("whitevisuals.config.copied"));
+            });
+            // Löschen braucht einen zweiten Klick
+            boolean sure = name.equals(deleting);
+            iconButton(context, paneX + paneW - 24, y + 0.5f, sure ? Ui.Icon.QUESTION : Ui.Icon.CLOSE, () -> {
+                if (!sure) {
+                    deleting = name;
+                    return;
+                }
+                settings.deletePreset(name);
+                presets = settings.presets();
+                deleting = null;
+                Sounds.play(false, volume());
+            });
+            y += 20;
+        }
+        boolean fresh = notice != null && System.currentTimeMillis() - noticeAt < 3000;
+        Ui.text(context, fresh ? notice : tr("whitevisuals.config.hint"), paneX + 2, y + 6, fresh ? WHITE : 0xFF6C6C76);
+        return cloud(context, y + 22);
+    }
+
+    /* Cloud: Configs des verknüpften Website-Kontos speichern, laden, per Code teilen und einlösen */
+    private float cloud(DrawContext context, float y) {
+        Ui.text(context, "Cloud", paneX + 2, y + 2, WHITE);
+        y += 14;
+        Online online = OnlineClient.online;
+        if (online == null || !online.online() || !online.linked()) {
+            String why = online == null || !online.configured() ? "whitevisuals.cloud.unavailable" : !online.online() ? "whitevisuals.cloud.offline" : "whitevisuals.cloud.link";
+            Ui.text(context, tr(why), paneX + 2, y + 2, 0xFF6C6C76);
+            return y + 16;
+        }
+        float half = (paneW - 4) / 2;
+        // Hochladen: angeklickte (oder eingetippte) lokale Config; Einlösen: Code im Namensfeld
+        button(context, paneX, y, half, tr("whitevisuals.cloud.upload"), () -> {
+            String name = presetName.trim();
+            String json = presets.contains(name) ? settings.exportPreset(name) : null;
+            if (json == null) notice(tr("whitevisuals.cloud.pick"));
+            else online.uploadConfig(name, json);
+        });
+        button(context, paneX + half + 4, y, half, tr("whitevisuals.cloud.redeem"), () -> {
+            String code = presetName.trim();
+            if (code.length() < 6) {
+                notice(tr("whitevisuals.cloud.code"));
+                return;
+            }
+            online.fetchShared(code, (name, json) -> imported(json, name));
+        });
+        y += 22;
+        if (online.cloud.isEmpty()) {
+            Ui.text(context, tr("whitevisuals.cloud.empty"), paneX + 2, y + 4, SOFT);
+            y += 14;
+        }
+        for (Online.CloudConfig config : online.cloud) {
+            Ui.round(context, paneX, y, paneW, 17, 6, 0x0DFFFFFF);
+            Ui.text(context, config.name(), paneX + 8, y + 4.5f, WHITE);
+            button(context, paneX + paneW - 124, y + 0.5f, 44, tr("whitevisuals.config.load"), () -> imported(config.json(), config.name()));
+            button(context, paneX + paneW - 76, y + 0.5f, 48, tr("whitevisuals.cloud.share"), () -> online.shareCloud(config.id(), code -> {
+                client.keyboard.setClipboard(code);
+                notice(Text.translatable("whitevisuals.cloud.shared", code).getString());
+            }));
+            String key = "cloud:" + config.id();
+            boolean sure = key.equals(deleting);
+            iconButton(context, paneX + paneW - 24, y + 0.5f, sure ? Ui.Icon.QUESTION : Ui.Icon.CLOSE, () -> {
+                if (!sure) {
+                    deleting = key;
+                    return;
+                }
+                online.deleteCloud(config.id());
+                deleting = null;
+            });
+            y += 20;
+        }
+        return y + 4;
+    }
+
+    private void imported(String json) {
+        imported(json, "Import");
+    }
+
+    /** Aus Zwischenablage, Datei oder Cloud als lokale Config übernehmen (danach „Laden“) */
+    private void imported(String json, String base) {
+        String name = json == null ? null : settings.importPreset(json, base);
+        notice(name == null ? tr("whitevisuals.config.failed") : Text.translatable("whitevisuals.config.imported", name).getString());
+        presets = settings.presets();
+        Sounds.play(name != null, volume());
+    }
+
+    /* Datei-Dialoge des Systems (blockieren kurz, wie jeder Datei-Dialog) */
+    private void importFile() {
+        String path;
+        try (var stack = org.lwjgl.system.MemoryStack.stackPush()) {
+            var filters = stack.mallocPointer(1);
+            filters.put(stack.UTF8("*.json"));
+            filters.flip();
+            path = org.lwjgl.util.tinyfd.TinyFileDialogs.tinyfd_openFileDialog(tr("whitevisuals.config.importfile"), "", filters, "JSON", false);
+        }
+        if (path == null) return;
+        try {
+            java.nio.file.Path file = java.nio.file.Path.of(path);
+            imported(java.nio.file.Files.size(file) > 256 * 1024 ? null : java.nio.file.Files.readString(file));
+        } catch (java.io.IOException | RuntimeException error) {
+            imported(null);
+        }
+    }
+
+    private void exportFile(String name) {
+        String json = settings.exportPreset(name);
+        if (json == null) return;
+        String path;
+        try (var stack = org.lwjgl.system.MemoryStack.stackPush()) {
+            var filters = stack.mallocPointer(1);
+            filters.put(stack.UTF8("*.json"));
+            filters.flip();
+            path = org.lwjgl.util.tinyfd.TinyFileDialogs.tinyfd_saveFileDialog(tr("whitevisuals.config.file"), "whitevisuals-" + name + ".json", filters, "JSON");
+        }
+        if (path == null) return;
+        try {
+            java.nio.file.Files.writeString(java.nio.file.Path.of(path), json);
+            notice(tr("whitevisuals.config.saved"));
+            Sounds.play(true, volume());
+        } catch (java.io.IOException | RuntimeException error) {
+            notice(tr("whitevisuals.config.failed"));
+            Sounds.play(false, volume());
+        }
+    }
+
+    private void notice(String text) {
+        notice = text;
+        noticeAt = System.currentTimeMillis();
+    }
+
+    /** Für den Spieltest: Menü über einem anderen Fenster öffnen */
+    public static MenuScreen testOpen(net.minecraft.client.gui.screen.Screen parent) {
+        return new MenuScreen(Visuals.settings, parent);
+    }
+
+    /** Für den Spieltest: Optionen eines Moduls öffnen */
+    public void testEdit(String module) {
+        edit(Catalog.MODULES.get(module));
+    }
+
+    /** Öffnet das Config-Fenster (auch für den Spieltest) */
+    public void showConfigs() {
+        back();
+        presetsOpen = true;
+        presets = settings.presets();
+        deleting = null;
+        Online online = OnlineClient.online;
+        if (online != null && online.online() && online.linked()) online.refreshCloud();
+    }
+
+    private void savePreset() {
+        String name = presetName.trim();
+        if (!settings.savePreset(name)) return;
+        presetName = "";
+        presets = settings.presets();
+        Sounds.play(true, volume());
+    }
+
+    private interface Change { void to(float t); }
+
+    /* Anfasser und Klickfläche über einer bereits gezeichneten Spur */
+    private void slider(DrawContext context, float x, float y, float width, float share, Change change) {
+        float knob = x + Math.max(0, Math.min(1, share)) * width;
+        Ui.round(context, knob - 4, y - 2.5f, 8, 8, 4, WHITE);
+        spot(x - 5, y - 4, width + 10, 12, true, (px, py, b) -> change.to(Math.max(0, Math.min(1, (px - x) / width))));
+    }
+
+    /** Pille der Kopfzeile: Icon und Text, Breite passt zum Text */
+    private void pill(DrawContext context, float x, float width, Ui.Icon icon, String label, float appear, Runnable action) {
+        Ui.card(context, x, 0, width, 18, 9, 0xFFFFFF, 0.9f * appear);
+        if (over(x, 0, width, 18)) Ui.outline(context, x, 0, width, 18, 9, 0x99FFFFFF);
+        Ui.icon(context, icon, x + 9, 5, 8, WHITE);
+        Ui.text(context, label, x + 21, 5, WHITE);
+        spot(x, 0, width, 18, false, (px, py, b) -> action.run());
+    }
+
+    /** Runder Knopf mit gezeichnetem Icon statt Schriftzeichen (die fehlen in der Schrift und wirken verschwommen) */
+    private void iconButton(DrawContext context, float x, float y, Ui.Icon icon, Runnable action) {
+        boolean hover = over(x, y, 22, 16);
+        Ui.round(context, x, y, 22, 16, 8, hover ? 0x2EFFFFFF : 0x14FFFFFF);
+        Ui.outline(context, x, y, 22, 16, 8, hover ? 0x99FFFFFF : 0x26FFFFFF);
+        Ui.icon(context, icon, x + 7, y + 4, 8, WHITE);
+        spot(x, y, 22, 16, false, (px, py, b) -> action.run());
+    }
+
+    private void button(DrawContext context, float x, float y, float width, String label, Runnable action) {
+        boolean hover = over(x, y, width, 16);
+        Ui.round(context, x, y, width, 16, 8, hover ? 0x2EFFFFFF : 0x14FFFFFF);
+        Ui.outline(context, x, y, width, 16, 8, hover ? 0x99FFFFFF : 0x26FFFFFF);
+        Ui.text(context, label, x + (width - Ui.width(label)) / 2f, y + 4, WHITE);
+        spot(x, y, width, 16, false, (px, py, b) -> action.run());
+    }
+
+    /* Klickflächen im Scrollbereich zählen nur, soweit sie sichtbar sind; gespeichert in Fensterkoordinaten */
+    private void spot(float x, float y, float width, float height, boolean draggable, Hit action) {
+        if (inPane) {
+            float top = Math.max(y - scroll, paneTop), bottom = Math.min(y - scroll + height, paneBottom);
+            if (bottom <= top) return;
+            spots.add(new Spot(x, top, width, bottom - top, draggable, action));
+        } else {
+            spots.add(new Spot(x, y, width, height, draggable, action));
+        }
+    }
+
+    private float volume() {
+        return client == null ? 1 : client.options.getSoundVolume(SoundCategory.MASTER);
+    }
+
+    void toggle(String module) {
+        Sounds.play(settings.toggle(module), volume());
+    }
+
+    @Override
+    public boolean mouseClicked(Click click, boolean doubled) {
+        float x = (float) ((click.x() - originX) / scale), y = (float) ((click.y() - originY) / scale);
+        // Zuletzt Gezeichnetes liegt oben
+        for (int i = spots.size() - 1; i >= 0; i--) {
+            Spot spot = spots.get(i);
+            if (x >= spot.x && x <= spot.x + spot.width && y >= spot.y && y <= spot.y + spot.height) {
+                if (spot.draggable) dragging = spot;
+                spot.action.at(x, y, click.button());
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public boolean mouseDragged(Click click, double deltaX, double deltaY) {
+        if (dragging == null) return false;
+        dragging.action.at((float) ((click.x() - originX) / scale), (float) ((click.y() - originY) / scale), click.button());
+        return true;
+    }
+
+    @Override
+    public boolean mouseReleased(Click click) {
+        dragging = null;
+        return true;
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
+        if (presetsOpen || editing != null) {
+            scrollGoal = Math.max(0, scrollGoal - (float) vertical * ROW * 2);
+            return true;
+        }
+        float x = (float) ((mouseX - originX) / scale), y = (float) ((mouseY - originY) / scale);
+        for (Map.Entry<String, float[]> area : columnArea.entrySet()) {
+            float[] r = area.getValue();
+            if (x >= r[0] && x < r[0] + r[2] && y >= r[1] && y < r[1] + r[3]) {
+                String key = area.getKey() + "#goal";
+                columnScroll.put(key, Math.max(0, columnScroll.getOrDefault(key, 0f) - (float) vertical * ROW * 2));
+            }
+        }
+        return true;
+    }
+
+    @Override
+    public boolean keyPressed(KeyInput input) {
+        int key = input.key();
+        if (binding != null) {
+            // Esc oder Rücktaste: keine Taste
+            // Modul-Schalter: Umschalt, Strg, Alt, Super nicht annehmen (sonst schaltet Schleichen das Modul um)
+            if (binding.endsWith(".key") && key >= GLFW.GLFW_KEY_LEFT_SHIFT && key <= GLFW.GLFW_KEY_RIGHT_SUPER) return true;
+            settings.set(binding, key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_BACKSPACE ? "0" : String.valueOf(key));
+            binding = null;
+            Sounds.play(true, volume());
+            return true;
+        }
+        if (presetsOpen) {
+            // Rechte Umschalttaste schließt hier nicht: Sie wird zum Tippen gebraucht
+            if (key == GLFW.GLFW_KEY_ESCAPE) back();
+            else if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) savePreset();
+            else if (key == GLFW.GLFW_KEY_BACKSPACE && !presetName.isEmpty()) presetName = presetName.substring(0, presetName.length() - 1);
+            return true;
+        }
+        if (key == GLFW.GLFW_KEY_ESCAPE && editing != null) {
+            back();
+            return true;
+        }
+        if (key == GLFW.GLFW_KEY_RIGHT_SHIFT || key == GLFW.GLFW_KEY_ESCAPE) {
+            close();
+            return true;
+        }
+        if (key == GLFW.GLFW_KEY_BACKSPACE && !search.isEmpty()) {
+            search = search.substring(0, search.length() - 1);
+            columnScroll.clear();
+            return true;
+        }
+        return super.keyPressed(input);
+    }
+
+    @Override
+    public boolean charTyped(CharInput input) {
+        if (presetsOpen) {
+            // Nur Zeichen annehmen, aus denen ein gültiger Name werden kann
+            String next = presetName + input.asString();
+            if (next.length() <= 24 && Settings.validPreset(next.stripTrailing())) presetName = next;
+            return true;
+        }
+        if (editing != null || !input.isValidChar() || search.length() >= 18) return false;
+        search += input.asString();
+        columnScroll.clear();
+        return true;
+    }
+
+    @Override
+    public void close() {
+        client.setScreen(parent);
+    }
+
+    /** Für den Spieltest: Farbfeld einer Einstellung aufklappen */
+    public void openColor(String key) {
+        openColor = key;
+    }
+
+    /** Für den Spieltest: Einstellungen eines Moduls öffnen */
+    public void edit(String module) {
+        edit(Catalog.MODULES.get(module));
+    }
+
+    @Override
+    public void removed() {
+        settings.save();
+    }
+
+    @Override
+    public boolean shouldPause() {
+        return false;
+    }
+}

@@ -1,0 +1,100 @@
+#version 330
+
+// Leuchten und Feuer am echten Umriss von Spielern und Mobs.
+// Eingang: das Umriss-Bild des Spiels (jede Gestalt in ihrer Farbe, Alpha 1 innen).
+// Farbe mit ungeradem Rot-Wert = Feuer, gerade = Leuchtrand.
+uniform sampler2D InSampler;
+uniform sampler2D ParamsSampler;
+
+in vec2 texCoord;
+
+out vec4 fragColor;
+
+float noise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = fract(sin(dot(i, vec2(127.1, 311.7))) * 43758.5453);
+    float b = fract(sin(dot(i + vec2(1.0, 0.0), vec2(127.1, 311.7))) * 43758.5453);
+    float c = fract(sin(dot(i + vec2(0.0, 1.0), vec2(127.1, 311.7))) * 43758.5453);
+    float d = fract(sin(dot(i + vec2(1.0, 1.0), vec2(127.1, 311.7))) * 43758.5453);
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+bool fire(vec3 color) {
+    return mod(floor(color.r * 255.0 + 0.5), 2.0) > 0.5;
+}
+
+void main() {
+    vec3 glowSetup = texelFetch(ParamsSampler, ivec2(0, 0), 0).rgb;
+    vec3 fireSetup = texelFetch(ParamsSampler, ivec2(1, 0), 0).rgb;
+    vec3 clock = texelFetch(ParamsSampler, ivec2(2, 0), 0).rgb;
+    float time = (clock.r * 255.0 * 256.0 + clock.g * 255.0) / 65535.0 * 60.0;
+    vec2 size = vec2(textureSize(InSampler, 0));
+    vec2 px = 1.0 / size;
+    float scale = size.y / 720.0; // gleiche Breite bei jeder Auflösung
+
+    vec4 here = texture(InSampler, texCoord);
+    float inside = here.a > 0.5 ? 1.0 : 0.0;
+
+    // Nächste Gestalt in Ringen suchen: Abstand zum Umriss und ihre Farbe
+    float width = (2.0 + glowSetup.r * 28.0) * scale;
+    float found = 99.0;
+    vec3 color = here.rgb;
+    for (int ring = 1; ring <= 8; ring++) {
+        float r = width * float(ring) / 8.0;
+        for (int step = 0; step < 12; step++) {
+            float a = 6.2831853 * (float(step) + 0.5 * float(ring)) / 12.0;
+            vec4 s = texture(InSampler, texCoord + vec2(cos(a), sin(a)) * r * px);
+            if ((s.a > 0.5) != (inside > 0.5) && found > 90.0) {
+                found = r;
+                if (inside < 0.5) color = s.rgb;
+            }
+        }
+    }
+    bool isFire = fire(color);
+
+    // Feuer: Flammen steigen vom Umriss auf, wellen sich und laufen spitz aus
+    float flame = 0.0;
+    if (inside < 0.5 && (isFire || found > 90.0)) {
+        float reach = (0.07 + fireSetup.r * 0.13);
+        float dither = fract(sin(dot(texCoord * size, vec2(12.9898, 78.233))) * 43758.5453);
+        vec3 flameColor = vec3(0.0);
+        for (int i = 1; i <= 10; i++) {
+            float k = (float(i) - dither) / 10.0;
+            float bend = (noise(vec2(texCoord.y * 14.0 - time * 3.6, float(i) * 1.7 + texCoord.x * 3.0)) - 0.5) * 0.03 * k;
+            vec2 at = texCoord - vec2(bend, k * reach); // unterhalb tasten: über der Gestalt steigen Flammen auf
+            vec4 s = texture(InSampler, at);
+            if (s.a > 0.5 && fire(s.rgb)) {
+                flame += 1.0 - k;
+                flameColor = s.rgb;
+            }
+        }
+        if (flame > 0.0) {
+            color = flameColor;
+            isFire = true;
+            float a = noise(texCoord * vec2(70.0, 22.0) + vec2(0.0, time * 3.2));
+            float b = noise(texCoord * vec2(160.0, 40.0) + vec2(0.0, time * 5.5));
+            flame = smoothstep(0.0, 1.0, flame / 2.2) * smoothstep(0.12, 0.75, a * 0.65 + b * 0.55);
+        }
+    }
+
+    float alpha = 0.0;
+    vec3 outColor = color;
+    if (isFire && flame > 0.0) {
+        alpha = clamp(flame * (0.6 + fireSetup.g * 1.4), 0.0, 1.0);
+        outColor = mix(color, vec3(1.0), clamp(flame * 1.2 - 0.4, 0.0, 1.0) * 0.7); // heller Kern
+    } else if (found < 90.0) {
+        float edge = found <= 1.5 * scale ? 1.0 : 0.0;
+        if (inside > 0.5) {
+            // innen: nur eine feine helle Kante
+            alpha = edge * 0.85;
+            outColor = mix(color, vec3(1.0), 0.35);
+        } else {
+            float soft = 0.15 + glowSetup.g * 0.85;
+            float fall = exp(-found / (width * soft * 0.55 + 0.001));
+            alpha = max(edge * 0.95, min(1.0, fall * (0.45 + glowSetup.b * 1.1)));
+            outColor = mix(color, vec3(1.0), edge * 0.45);
+        }
+    }
+    fragColor = vec4(outColor, alpha);
+}
