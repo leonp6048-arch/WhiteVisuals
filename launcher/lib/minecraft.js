@@ -298,7 +298,16 @@ function findLauncher(env = process.env, exists = fs.existsSync, run = execFileS
     }
   }
 
-  // 2. Desktop-App (Minecraft Launcher)
+  // 2. Legacy Launcher (TLauncher legacy): liegt in AppData\Roaming\.tlauncher
+  const roaming = env.APPDATA;
+  if (roaming) {
+    const llPath = path.join(roaming, '.tlauncher', 'legacy', 'Minecraft', 'LL.exe');
+    if (exists(llPath)) {
+      return { command: llPath, args: [], isTLauncher: true };
+    }
+  }
+
+  // 3. Desktop-App (Minecraft Launcher)
   if (programFilesX86) {
     const desktop = path.join(programFilesX86, 'Minecraft Launcher', 'MinecraftLauncher.exe');
     if (exists(desktop)) {

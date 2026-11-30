@@ -85,6 +85,18 @@ function store(patch) {
   }
 }
 
+/* TLauncher Auto-Login aktivieren, damit Minecraft direkt ohne Login-Bildschirm startet */
+mc.enableTlauncherAutoLogin = function() {
+  const tlauncherProps = path.join(process.env.APPDATA || path.join(process.env.USERPROFILE, 'AppData', 'Roaming'), '.tlauncher', 'legacy', 'Minecraft', 'tl.properties');
+  try {
+    const content = fs.readFileSync(tlauncherProps, 'utf8');
+    const updated = content.replace(/^login\.auto=false$/m, 'login.auto=true');
+    if (updated !== content) {
+      fs.writeFileSync(tlauncherProps, updated);
+    }
+  } catch { /* TLauncher nicht installiert oder Eigenschaften nicht lesbar */ }
+};
+
 /* Nur die eigene Seite darf die Brücke benutzen */
 function handle(channel, fn) {
   ipcMain.handle(channel, (event, ...args) => {
@@ -114,17 +126,32 @@ handle('play', async () => {
   if (!launcher) return { error: 'noLauncher' };
   if (launcher.broken) return { error: 'brokenLauncher' };
   try {
+    // Phase 1: Vorbereitung (Fabric install, mod copy, profile setup)
+    settings = mc.cleanSettings({ ...settings, gameDir: settings.gameDir });
+    mc.writeJson(settingsFile(), settings);
     const instance = mc.prepare(settings.gameDir, settings, bundleNow(), { update: modNow()?.file ?? null, server: release.server });
+    // Phase 2: Shader-Installation (Sodium, Iris, Complementary von Modrinth)
     await mc.installShaders(instance, settings); // Sodium, Iris und Complementary von Modrinth (je nach Variante)
+    // Phase 2.1: TLauncher Auto-Login aktivieren, damit Minecraft direkt startet
+    if (launcher.isTLauncher) {
+      try { mc.enableTlauncherAutoLogin(); } catch (_) {}
+    }
+    // Phase 3: Minecraft-Prozess starten
+    return new Promise((resolve) => {
+      const child = spawn(launcher.command, launcher.args, { detached: true, stdio: 'ignore', cwd: path.dirname(launcher.command) });
+      child.once('error', () => resolve({ error: 'noLauncher' }));
+      child.once('spawn', () => { child.unref(); resolve({ ok: true }); });
+    });
   } catch (error) {
     log('Spielstart:', error.code || '', error.message);
-    return { error: ['noVersion', 'noProfiles', 'badProfiles', 'noBundle', 'shaderDownload'].includes(error.code) ? error.code : 'write' };
+    return { error: ['noVersion', 'noProfiles', 'badProfiles', 'noBundle', 'shaderDownload', 'write'].includes(error.code) ? error.code : 'write' };
   }
-  return new Promise((resolve) => {
-    const child = spawn(launcher.command, launcher.args, { detached: true, stdio: 'ignore' });
-    child.once('error', () => resolve({ error: 'noLauncher' }));
-    child.once('spawn', () => { child.unref(); resolve({ ok: true }); });
-  });
+});
+handle('splash', async () => {
+  // Signal that the mod should show the WhiteVisuals splash screen
+  const instanceDir = mc.instanceDir(settings.gameDir);
+  const ready = fs.existsSync(path.join(instanceDir, 'whitevisuals', 'shaders-ready'));
+  return { splashReady: ready };
 });
 handle('checkUpdates', async () => { await checkUpdates(); return snapshot(); });
 handle('installUpdate', async () => {
