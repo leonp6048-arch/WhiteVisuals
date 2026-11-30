@@ -113,7 +113,9 @@
   async function play() {
     busy = true;
     message = null;
-    $('#steps').hidden = true;
+    // Progress view shown during launch preparation
+    $('#progressView').hidden = false;
+    $('#home').hidden = true;
     renderHome();
     const result = await api.play();
     if (result.ok) {
@@ -127,6 +129,20 @@
     message = result.ok ? 'l.started' : `l.err.${result.error}`;
     data = await api.state();
     renderHome();
+    // Hide progress view after launch attempt
+    $('#progressView').hidden = true;
+    $('#home').hidden = false;
+    // If launch succeeded, signal for splash screen
+    if (result.ok) {
+      // Trigger splash screen - the mod will handle showing the WhiteVisuals splash
+      // by listening for a signal or checking state
+      // We send a message to the mod to show the splash
+      try {
+        await api.splash();
+      } catch (e) {
+        // Splash not supported, just continue
+      }
+    }
   }
 
   document.addEventListener('click', async (e) => {

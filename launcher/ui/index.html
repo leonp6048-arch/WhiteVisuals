@@ -47,7 +47,15 @@
         <p class="version" id="version"></p>
         <div class="launch"><button type="button" class="btn btn-solid play" id="play"><span id="playText">Spielen</span></button></div>
         <p class="status" id="status" role="status"></p>
-        <ol class="steps" id="steps" aria-hidden="true" hidden><li data-i18n="l.step.fabric"></li><li data-i18n="l.step.mod"></li><li data-i18n="l.step.profile"></li><li data-i18n="l.step.open"></li></ol>
+        <!-- Progress view: shown during launch preparation -->
+        <section class="progress-view" id="progressView" hidden>
+          <div class="progress-container">
+            <div class="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+            <div class="progress-percent" id="progressPercent">0%</div>
+            <p class="progress-status" id="progressStatus">Vorbereitung</p>
+          </div>
+          <ol class="steps" id="steps" aria-hidden="true" hidden><li data-i18n="l.step.fabric"></li><li data-i18n="l.step.mod"></li><li data-i18n="l.step.profile"></li><li data-i18n="l.step.open"></li></ol>
+        </section>
         <p class="hint" data-i18n="l.closeFirst"></p>
         <div class="folders" id="folders"></div>
         <p class="hint" data-i18n="foot.disclaimer"></p>
