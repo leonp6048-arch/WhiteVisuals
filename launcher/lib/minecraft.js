@@ -391,4 +391,4 @@ function tlauncherGameDir(env = process.env) {
   return path.join(roaming, '.tlauncher', 'legacy', 'Minecraft', 'game');
 }
 
-module.exports = { BUNDLE, modVersion, saveBackend, MODRINTH, installShaders, MOD_MC, FABRIC, instanceDir, bundleJars, installMod, installFabric, prepare, FOLDERS, defaultGameDir, listVersions, maxRam, cleanSettings, readSettings, writeJson, saveProfile, saveClientConfig, findJava, findLauncher };
+module.exports = { BUNDLE, modVersion, saveBackend, MODRINTH, installShaders, MOD_MC, FABRIC, instanceDir, bundleJars, installMod, installFabric, prepare, FOLDERS, defaultGameDir, tlauncherGameDir, listVersions, maxRam, cleanSettings, readSettings, writeJson, saveProfile, saveClientConfig, findJava, findLauncher };
