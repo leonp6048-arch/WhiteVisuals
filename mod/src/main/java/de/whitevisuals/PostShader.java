@@ -43,6 +43,13 @@ final class PostShader {
         }
     }
 
+    private static final boolean FROZEN = Boolean.getBoolean("wv.freeze");
+
+    /** Uhr der Shader-Animationen als Anteil einer Minute; im Bildvergleich angehalten */
+    static int clock() {
+        return share(FROZEN ? 0.25 : (System.currentTimeMillis() % 60_000L) / 60_000.0);
+    }
+
     /** Anteil 0..1 als 16-Bit-Wert: rot = oberes, grün = unteres Byte */
     static int share(double value) {
         int fixed = (int) Math.round(Math.max(0, Math.min(1, value)) * 65535);

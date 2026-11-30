@@ -319,7 +319,7 @@ public final class Visuals {
             (PostShader.byteOf(settings.number("playerglow.width") / 20f) << 16) | (PostShader.byteOf(settings.number("playerglow.softness") / 100f) << 8)
                 | PostShader.byteOf(settings.number("playerglow.brightness") / 100f),
             (PostShader.byteOf(settings.number("fireaura.size") / 200f) << 16) | (PostShader.byteOf(settings.number("fireaura.intensity") / 100f) << 8),
-            PostShader.share((System.currentTimeMillis() % 60_000L) / 60_000.0));
+            PostShader.clock());
     }
 
     /** Nur die eigenen Effekte zeigen: Spiel-Partikel weglassen, die WhiteVisuals ersetzt */
@@ -699,11 +699,11 @@ public final class Visuals {
             String season = settings.get("seasons." + "season");
             SEASON.render(client, pool, settings.color("seasons." + season + "tint"),
                 PostShader.byteOf(settings.number("seasons." + season + "contrast") / 100f) << 16);
-            if (season.equals("summer")) HEAT.render(client, pool, PostShader.byteOf(0.12f) << 16, PostShader.share((System.currentTimeMillis() % 60_000L) / 60_000.0));
+            if (season.equals("summer")) HEAT.render(client, pool, PostShader.byteOf(0.12f) << 16, PostShader.clock());
         }
         if (on("heathaze") && heat > 0.01f) {
             HEAT.render(client, pool, PostShader.byteOf(heat * settings.number("heathaze.strength") / 100f) << 16,
-                PostShader.share((System.currentTimeMillis() % 60_000L) / 60_000.0));
+                PostShader.clock());
         }
         if (on("motionblur")) MOTION.render(client, pool, PostShader.byteOf(settings.number("motionblur.strength") / 100f) << 16);
         if (!on("shader")) return;
@@ -715,7 +715,7 @@ public final class Visuals {
             default -> 0;
         };
         GRADE.render(client, pool, (mode << 16) | (PostShader.byteOf(settings.number("shader.strength") / 100f) << 8) | (settings.on("shader.smooth") ? 255 : 0),
-            PostShader.share((System.currentTimeMillis() % 60_000L) / 60_000.0));
+            PostShader.clock());
     }
 
     /**

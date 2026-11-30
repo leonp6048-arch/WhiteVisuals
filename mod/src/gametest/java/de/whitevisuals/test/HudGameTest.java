@@ -31,6 +31,10 @@ public final class HudGameTest implements FabricClientGameTest {
             sweep(context);
             return;
         }
+        if (System.getProperty("wv.bench") != null) {
+            bench(context, Path.of(System.getProperty("wv.bench")));
+            return;
+        }
         if (System.getProperty("wv.perf") != null) {
             perf(context, Path.of(System.getProperty("wv.perf")));
             return;
@@ -878,6 +882,102 @@ public final class HudGameTest implements FabricClientGameTest {
             world.getServer().runCommand("tp @a ~ ~ ~ 30 -30"); // Blick zum Saturn am Himmel
             context.waitTicks(20);
             context.takeScreenshot("perf-saturn");
+        }
+    }
+
+    /**
+     * Kampf-Messung mit einer echten Konfiguration in 1920×1080: Bilder je Sekunde mit allem und ohne einzelne
+     * Bildschirm-Effekte, danach Vergleichsbilder bei stehender Zeit:  -Pbench=<config.json>
+     */
+    private void bench(ClientGameTestContext context, Path source) {
+        String full;
+        try {
+            full = Files.readString(source);
+        } catch (IOException error) {
+            throw new UncheckedIOException(error);
+        }
+        // Ohne zweiten Spieler: Leuchtrand auf das angegriffene Wesen statt auf Spieler
+        full = full.replaceAll("\"playerglow.scope\"\\s*:\\s*\"players\"", "\"playerglow.scope\":\"target\"");
+        context.getInput().resizeWindow(1920, 1080);
+        context.runOnClient(client -> {
+            client.options.getEnableVsync().setValue(false);
+            client.options.getMaxFps().setValue(260);
+        });
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            world.getClientWorld().waitForChunksRender();
+            for (String command : new String[] {"gamemode survival @a", "time set 1000", "weather clear", "effect give @a minecraft:resistance 900 4 true",
+                "execute at @p run fill ~-8 ~-1 ~-8 ~8 ~-1 ~8 minecraft:smooth_stone", "item replace entity @a weapon.mainhand with minecraft:diamond_sword",
+                "tp @a ~ ~ ~ 0 12", "execute at @p run summon minecraft:husk ~ ~ ~2.5 {NoAI:1b,Silent:1b,Rotation:[180f,0f],Health:900f,attributes:[{id:\"minecraft:max_health\",base:900}]}",
+                "execute at @p run summon minecraft:villager ~3 ~ ~5 {NoAI:1b,Silent:1b}", "execute at @p run summon minecraft:zombie ~-3 ~ ~5 {NoAI:1b,Silent:1b}",
+                "execute at @p run summon minecraft:end_crystal ~5 ~ ~7"}) {
+                world.getServer().runCommand(command);
+            }
+            String[][] variants = {{"alles", ""}, {"ohne-shader", "shader"}, {"ohne-hand", "outline"}, {"ohne-feuer", "fireaura"},
+                {"ohne-rand", "playerglow"}, {"mod-aus", "*"}, {"alles-2", ""}};
+            if (!Boolean.getBoolean("wv.compare")) for (String[] variant : variants) {
+                String text = variant[1].equals("*") ? "{\"modules\":[]}" : variant[1].isEmpty() ? full : full.replaceAll("\"" + variant[1] + "\"\\s*,?", "")
+                    .replaceAll(",\\s*]", "]");
+                write(text);
+                fight(context, 6);
+                int[] sum = {0};
+                for (int second = 0; second < 12; second++) {
+                    fight(context, 1);
+                    context.runOnClient(client -> sum[0] += client.getCurrentFps());
+                }
+                System.out.println("WVBENCH " + variant[0] + " fps=" + Math.round(sum[0] / 12f * 10) / 10f);
+                if (variant[0].equals("alles")) context.takeScreenshot("bench-kampf");
+            }
+            // Vergleichsbilder: nur die Bildschirm-Effekte, Welt angehalten
+            // Feste Welt-Koordinaten, damit zwei Läufe Bild für Bild vergleichbar sind
+            write("{\"modules\":[]}");
+            for (String command : new String[] {"kill @e[type=!minecraft:player]", "tp @a 200.5 -60 200.5 0 12",
+                "fill 188 -61 188 212 -61 212 minecraft:smooth_stone",
+                "summon minecraft:husk 200.5 -60 203.0 {NoAI:1b,Silent:1b,Rotation:[180f,0f],PersistenceRequired:1b}"}) {
+                world.getServer().runCommand(command);
+            }
+            context.runOnClient(client -> client.options.getCloudRenderMode().setValue(net.minecraft.client.option.CloudRenderMode.OFF));
+            context.waitTicks(200);
+            world.getServer().runCommand("time set 6000");
+            world.getServer().runCommand("kill @e[type=minecraft:item]");
+            world.getServer().runCommand("tick freeze");
+            context.waitTicks(10);
+            for (String mode : new String[] {"glass", "bloom"}) {
+                write("{\"modules\":[\"shader\",\"outline\",\"fireaura\"],\"settings\":{\"shader.mode\":\"" + mode + "\",\"shader.strength\":\"60\",\"outline.mode\":\"glass\",\"fireaura.hand\":\"on\"}}");
+                context.waitTicks(30);
+                context.takeScreenshot("cmp-hand-" + mode);
+            }
+            for (String hand : new String[] {"flow", "outline"}) {
+                write("{\"modules\":[\"outline\"],\"settings\":{\"outline.mode\":\"" + hand + "\"}}");
+                context.waitTicks(30);
+                context.takeScreenshot("cmp-hand-" + hand);
+            }
+            write("{\"modules\":[\"fireaura\"],\"settings\":{\"fireaura.who\":\"target\",\"fireaura.hand\":\"off\",\"fireaura.size\":\"140\"}}");
+            context.waitTicks(30);
+            context.takeScreenshot("cmp-fire-target");
+            context.runOnClient(client -> client.options.setPerspective(Perspective.THIRD_PERSON_BACK));
+            write("{\"modules\":[\"playerglow\"],\"settings\":{\"playerglow.scope\":\"self\",\"playerglow.width\":\"14\"}}");
+            context.waitTicks(30);
+            context.takeScreenshot("cmp-glow");
+        }
+    }
+
+    /** n Sekunden angreifen: alle halbe Sekunde ein Schlag */
+    private void fight(ClientGameTestContext context, int seconds) {
+        for (int i = 0; i < seconds * 2; i++) {
+            context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+            context.waitTicks(10);
+        }
+    }
+
+    private void write(String text) {
+        Path folder = FabricLoader.getInstance().getGameDir().resolve("whitevisuals");
+        try {
+            Files.createDirectories(folder);
+            Path file = folder.resolve("config.json");
+            Files.writeString(file, text);
+            Files.setLastModifiedTime(file, FileTime.fromMillis(System.currentTimeMillis() + ++writes));
+        } catch (IOException error) {
+            throw new UncheckedIOException(error);
         }
     }
 

@@ -4,6 +4,7 @@
 uniform sampler2D InSampler;
 uniform sampler2D InDepthSampler;
 uniform sampler2D ParamsSampler;
+uniform sampler2D NearSampler; // grobe Maske aus hand_mask/hand_spread
 
 in vec2 texCoord;
 
@@ -43,23 +44,16 @@ void main() {
     float radius = width * size.y / 720.0; // gleiche Breite bei jeder Auflösung
     float inside = hand(texCoord);
 
-    // Schnelltest: außerhalb der Hand und weit weg von ihrem Rand gibt es nichts zu tun. Spart die 96 Proben unten
-    // für fast alle Bildpunkte. Die Aura (Modus 3) steigt weit auf und wird immer voll gerechnet.
-    if (mode != 3 && inside < 0.5) {
-        float far = radius * 7.4, near = 0.0;
-        for (int step = 0; step < 8; step++) {
-            vec2 dir = vec2(cos(0.7853982 * float(step)), sin(0.7853982 * float(step))) * px;
-            near += hand(texCoord + dir * far) + hand(texCoord + dir * far * 0.5) + hand(texCoord + dir * far * 0.2);
-        }
-        if (near < 0.5) {
-            fragColor = base;
-            return;
-        }
+    // Außerhalb der Hand und außer Reichweite von Rand, Leuchten und Flammen bleibt das Bild, wie es ist
+    vec2 near = texture(NearSampler, texCoord).rg;
+    if (inside < 0.5 && (mode == 3 ? near.g : near.r) < 0.5) {
+        fragColor = base;
+        return;
     }
 
     // Abstand zum Rand: Ringe mit wachsendem Radius abtasten
     float edge = 0.0, halo = 0.0;
-    for (int ring = 1; ring <= 6; ring++) {
+    for (int ring = 1; ring <= 6 && (inside > 0.5 || near.r > 0.5); ring++) {
         float r = radius * (float(ring) <= 2.0 ? float(ring) * 0.5 : float(ring) * 1.6 - 2.2);
         float found = 0.0;
         for (int step = 0; step < 16; step++) {

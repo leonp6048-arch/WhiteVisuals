@@ -5,6 +5,7 @@
 // Farbe mit ungeradem Rot-Wert = Feuer, gerade = Leuchtrand.
 uniform sampler2D InSampler;
 uniform sampler2D ParamsSampler;
+uniform sampler2D NearSampler; // grobe Maske aus entity_mask/entity_spread
 
 in vec2 texCoord;
 
@@ -36,11 +37,18 @@ void main() {
     vec4 here = texture(InSampler, texCoord);
     float inside = here.a > 0.5 ? 1.0 : 0.0;
 
+    // Weit weg von jeder Gestalt: nichts zu zeichnen
+    vec2 near = texture(NearSampler, texCoord).rg;
+    if (inside < 0.5 && near.g < 0.5) {
+        fragColor = vec4(here.rgb, 0.0);
+        return;
+    }
+
     // Nächste Gestalt in Ringen suchen: Abstand zum Umriss und ihre Farbe
     float width = (2.0 + glowSetup.r * 28.0) * scale;
     float found = 99.0;
     vec3 color = here.rgb;
-    for (int ring = 1; ring <= 8; ring++) {
+    for (int ring = 1; ring <= 8 && (inside > 0.5 || near.r > 0.5); ring++) {
         float r = width * float(ring) / 8.0;
         for (int step = 0; step < 12; step++) {
             float a = 6.2831853 * (float(step) + 0.5 * float(ring)) / 12.0;

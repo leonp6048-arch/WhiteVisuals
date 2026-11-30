@@ -1,0 +1,49 @@
+#version 330
+
+// Maske ausweiten, erst waagerecht, dann senkrecht. Rot: Reichweite von Rand und Leuchten; Grün: zusätzlich Aura/Feuer.
+uniform sampler2D InSampler;
+uniform sampler2D ParamsSampler;
+uniform sampler2D ScreenSampler; // nur für das Seitenverhältnis des Bildes
+
+layout(std140) uniform SpreadConfig {
+    vec2 Axis;
+};
+
+out vec4 fragColor;
+
+void main() {
+    vec2 screen = vec2(textureSize(ScreenSampler, 0));
+    vec3 setup = texelFetch(ParamsSampler, ivec2(2, 0), 0).rgb;
+    float width = texelFetch(ParamsSampler, ivec2(3, 0), 0).b * 10.0;
+    vec3 extra = texelFetch(ParamsSampler, ivec2(5, 0), 0).rgb;
+    int mode = int(setup.r * 255.0 + 0.5);
+
+    float aspect = screen.x / screen.y;
+    // Weiteste Ringprobe im Hand-Shader (7,4 × Radius), Radius = Breite × Höhe / 720
+    float ring = width * 7.4 / 720.0; // Anteil der Bildhöhe
+    ivec2 reach = ivec2(ceil(ring / aspect * 192.0), ceil(ring * 108.0)) + 1;
+    ivec2 side = reach;
+    int below = reach.y;
+    if (mode == 3) { // Aura/Feuer tastet bis 0,3 Bildhöhen nach unten, seitlich Neigung, Biegung und Streuung
+        float sideways = 0.14 * abs(extra.r - 0.5) * 2.0 + 0.07;
+        side.x = max(side.x, int(ceil(sideways * 192.0)) + 1);
+        below = max(below, int(ceil((extra.b > 0.5 ? 0.3 : 0.22) * 108.0)) + 1);
+    }
+
+    ivec2 cell = ivec2(gl_FragCoord.xy), last = ivec2(191, 107);
+    vec2 found = vec2(0.0);
+    if (Axis.x > 0.5) {
+        for (int d = -side.x; d <= side.x; d++) {
+            float v = texelFetch(InSampler, clamp(cell + ivec2(d, 0), ivec2(0), last), 0).r;
+            if (abs(d) <= reach.x) found.r = max(found.r, v);
+            found.g = max(found.g, v);
+        }
+    } else {
+        for (int d = -below; d <= reach.y; d++) {
+            vec2 v = texelFetch(InSampler, clamp(cell + ivec2(0, d), ivec2(0), last), 0).rg;
+            if (abs(d) <= reach.y) found.r = max(found.r, v.r);
+            found.g = max(found.g, v.g);
+        }
+    }
+    fragColor = vec4(found, 0.0, 1.0);
+}

@@ -1,15 +1,131 @@
 {
     "targets": {
-        "swap": {}
+        "swap": {},
+        "mask": {
+            "width": 192,
+            "height": 108
+        },
+        "wide": {
+            "width": 192,
+            "height": 108
+        },
+        "near": {
+            "width": 192,
+            "height": 108
+        }
     },
     "passes": [
         {
             "vertex_shader": "minecraft:core/screenquad",
+            "fragment_shader": "whitevisuals:post/hand_mask",
+            "inputs": [
+                {
+                    "sampler_name": "InDepth",
+                    "target": "minecraft:main",
+                    "use_depth_buffer": true
+                },
+                {
+                    "sampler_name": "Params",
+                    "location": "whitevisuals:hand_params",
+                    "width": 8,
+                    "height": 1,
+                    "bilinear": false
+                }
+            ],
+            "output": "mask"
+        },
+        {
+            "vertex_shader": "minecraft:core/screenquad",
+            "fragment_shader": "whitevisuals:post/hand_spread",
+            "inputs": [
+                {
+                    "sampler_name": "In",
+                    "target": "mask"
+                },
+                {
+                    "sampler_name": "Screen",
+                    "target": "minecraft:main"
+                },
+                {
+                    "sampler_name": "Params",
+                    "location": "whitevisuals:hand_params",
+                    "width": 8,
+                    "height": 1,
+                    "bilinear": false
+                }
+            ],
+            "output": "wide",
+            "uniforms": {
+                "SpreadConfig": [
+                    {
+                        "name": "Axis",
+                        "type": "vec2",
+                        "value": [
+                            1.0,
+                            0.0
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "vertex_shader": "minecraft:core/screenquad",
+            "fragment_shader": "whitevisuals:post/hand_spread",
+            "inputs": [
+                {
+                    "sampler_name": "In",
+                    "target": "wide"
+                },
+                {
+                    "sampler_name": "Screen",
+                    "target": "minecraft:main"
+                },
+                {
+                    "sampler_name": "Params",
+                    "location": "whitevisuals:hand_params",
+                    "width": 8,
+                    "height": 1,
+                    "bilinear": false
+                }
+            ],
+            "output": "near",
+            "uniforms": {
+                "SpreadConfig": [
+                    {
+                        "name": "Axis",
+                        "type": "vec2",
+                        "value": [
+                            0.0,
+                            1.0
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "vertex_shader": "minecraft:core/screenquad",
             "fragment_shader": "whitevisuals:post/hand",
             "inputs": [
-                { "sampler_name": "In", "target": "minecraft:main" },
-                { "sampler_name": "InDepth", "target": "minecraft:main", "use_depth_buffer": true },
-                { "sampler_name": "Params", "location": "whitevisuals:hand_params", "width": 8, "height": 1, "bilinear": false }
+                {
+                    "sampler_name": "In",
+                    "target": "minecraft:main"
+                },
+                {
+                    "sampler_name": "InDepth",
+                    "target": "minecraft:main",
+                    "use_depth_buffer": true
+                },
+                {
+                    "sampler_name": "Near",
+                    "target": "near"
+                },
+                {
+                    "sampler_name": "Params",
+                    "location": "whitevisuals:hand_params",
+                    "width": 8,
+                    "height": 1,
+                    "bilinear": false
+                }
             ],
             "output": "swap"
         },
@@ -17,11 +133,23 @@
             "vertex_shader": "minecraft:core/screenquad",
             "fragment_shader": "minecraft:post/blit",
             "inputs": [
-                { "sampler_name": "In", "target": "swap" }
+                {
+                    "sampler_name": "In",
+                    "target": "swap"
+                }
             ],
             "uniforms": {
                 "BlitConfig": [
-                    { "name": "ColorModulate", "type": "vec4", "value": [ 1.0, 1.0, 1.0, 1.0 ] }
+                    {
+                        "name": "ColorModulate",
+                        "type": "vec4",
+                        "value": [
+                            1.0,
+                            1.0,
+                            1.0,
+                            1.0
+                        ]
+                    }
                 ]
             },
             "output": "minecraft:main"

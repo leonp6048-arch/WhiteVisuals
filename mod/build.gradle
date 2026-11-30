@@ -135,6 +135,12 @@ tasks.register('prodClientGameTest', net.fabricmc.loom.task.prod.ClientProductio
     if (project.hasProperty('all')) jvmArgs.add('-Dwv.all=true')
     // Wirkt jedes Welt-Modul sichtbar? Vorher/Nachher-Bilder bei stehender Kamera:  -Pcompat
     if (project.hasProperty('compat')) jvmArgs.add('-Dwv.compat=true')
+    // Kampf-Messung und Bildvergleich mit angehaltener Shader-Uhr:  -Pbench=<config.json>
+    if (project.hasProperty('bench')) {
+        jvmArgs.addAll('-Dwv.bench=' + project.property('bench'), '-Dwv.freeze=true')
+        programArgs.addAll('--username', 'Bench') // gleicher Skin in jedem Lauf
+        if (project.hasProperty('compare')) jvmArgs.add('-Dwv.compare=true') // nur die Vergleichsbilder
+    }
     // Leistung messen mit einer echten Konfiguration:  -Pperf=<config.json>  (Flight Recorder schreibt build/perf.jfr)
     if (project.hasProperty('perf')) {
         jvmArgs.add('-Dwv.perf=' + project.property('perf'))

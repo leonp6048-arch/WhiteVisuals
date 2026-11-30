@@ -25,7 +25,7 @@ final class HandShader {
         boolean fire = settings.enabled("fireaura") && settings.on("fireaura.hand");
         if ((!outline && !fire) || client.player == null || !client.options.getPerspective().isFirstPerson() || client.options.hudHidden) return;
         // Zeit in 16 Bit (Schleife nach 60 s); im selben Pixel liegt die Randbreite
-        int time = PostShader.share((System.currentTimeMillis() % 60_000L) / 60_000.0);
+        int time = PostShader.clock();
         lean(client);
         int depth = irisDepth ? 0xFF0000 : 0;
         int tilt = (PostShader.byteOf(0.5f + leanX * 0.5f) << 16) | (PostShader.byteOf(0.5f + leanY * 0.5f) << 8);
