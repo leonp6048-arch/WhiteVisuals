@@ -273,7 +273,7 @@ function storeLocation(run = execFileSync) {
 
 /* ---------- Launcher-Suche ---------- */
 
-/* Offiziellen Minecraft Launcher finden: Desktop-App oder Store-App.
+/* Offiziellen Minecraft Launcher finden: Legacy Launcher, Desktop-App oder Store-App.
    Gibt null zurück, wenn keiner gefunden wird.
    Für die Store-App wird 'explorer.exe' mit dem minecraft:-Protokoll zurückgegeben.
    Liefert { broken: true }, wenn die Store-App existiert, aber weder sie noch ein
@@ -286,7 +286,17 @@ function findLauncher(env = process.env, exists = fs.existsSync, run = execFileS
 
   let storeBroken = false;
 
-  // 1. Microsoft Store App prüfen
+  // 1. Legacy Launcher (TLauncher legacy): liegt in AppData\Roaming\.tlauncher
+  //    PRÄFERENZ: User will explizit den Legacy Launcher nutzen
+  const roaming = env.APPDATA;
+  if (roaming) {
+    const llPath = path.join(roaming, '.tlauncher', 'legacy', 'Minecraft', 'LL.exe');
+    if (exists(llPath)) {
+      return { command: llPath, args: [], isTLauncher: true };
+    }
+  }
+
+  // 2. Microsoft Store App prüfen
   if (localAppData) {
     const storeData = path.join(localAppData, 'Packages', STORE_APP);
     if (exists(storeData)) {
@@ -295,15 +305,6 @@ function findLauncher(env = process.env, exists = fs.existsSync, run = execFileS
         return { command: 'explorer.exe', args: ['minecraft:'], isStore: true };
       }
       storeBroken = true; // Store-App vorhanden, aber nicht startbar
-    }
-  }
-
-  // 2. Legacy Launcher (TLauncher legacy): liegt in AppData\Roaming\.tlauncher
-  const roaming = env.APPDATA;
-  if (roaming) {
-    const llPath = path.join(roaming, '.tlauncher', 'legacy', 'Minecraft', 'LL.exe');
-    if (exists(llPath)) {
-      return { command: llPath, args: [], isTLauncher: true };
     }
   }
 
