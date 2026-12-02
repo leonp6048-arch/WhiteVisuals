@@ -71,6 +71,14 @@
     "l.reportSent": ["Gesendet. Nummer für den Support: {id}", "Sent. Number for support: {id}", "Надіслано. Номер: {id}", "Отправлено. Номер: {id}"],
     "l.err.report": ["Senden nicht möglich.", "Could not send.", "Не вдалося надіслати.", "Не удалось отправить."],
     "l.err.reportRate": ["Zu viele Berichte. Bitte später erneut.", "Too many reports. Please try later.", "Забагато звітів.", "Слишком много отчётов."],
+    "l.accounts": ["Accounts", "Accounts", "Аккаунти", "Аккаунты"],
+    "l.accountTotal": ["Insgesamt: {n}", "Total: {n}", "Всього аккаунтів: {n}", "Всего аккаунтов: {n}"],
+    "l.accountCurrent": ["Aktuell: {name}", "Current: {name}", "Поточний: {name}", "Текущий: {name}"],
+    "l.accountNick": ["Nickname", "Nickname", "Нікнейм", "Никнейм"],
+    "l.accountAdd": ["Hinzufügen", "Add", "Додати", "Добавить"],
+    "l.accountDeleteAll": ["Alle löschen", "Delete all", "Видалити все", "Удалить все аккаунты"],
+    "l.accountDelete": ["Löschen", "Delete", "Видалити", "Удалить"],
+    "l.accountSwitch": ["Zum Wechseln", "Switch to", "Переключиться на", "Переключиться на"],
   };
   Object.assign(root.I18N.DICT, STRINGS);
   root.WLauncherStrings = STRINGS;

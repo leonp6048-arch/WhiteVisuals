@@ -61,6 +61,8 @@ function publish() {
 function snapshot() {
   return {
     settings,
+    accounts: settings.accounts || [],
+    currentAccount: settings.currentAccount || null,
     gameDirExists: fs.existsSync(settings.gameDir),
     maxRam: mc.maxRam(os.totalmem()),
     // Schnelle Prüfung ohne Windows-Abfrage; ob die App wirklich da ist, klärt „Spielen“
@@ -164,15 +166,25 @@ handle('splash', async () => {
   const ready = fs.existsSync(path.join(instanceDir, 'whitevisuals', 'shaders-ready'));
   return { splashReady: ready };
 });
-handle('checkUpdates', async () => { await checkUpdates(); return snapshot(); });
-handle('installUpdate', async () => {
-  // erneut prüfen: die Datei darf seit dem Laden nicht verändert worden sein
-  if (!newLauncher || !update.intact(newLauncher.file, newLauncher.entry)) return { error: 'checksum' };
-  const child = spawn(newLauncher.file, [], { detached: true, stdio: 'ignore' });
-  return new Promise((resolve) => {
-    child.once('error', (error) => { log('Update starten:', error.message); resolve({ error: 'write' }); });
-    child.once('spawn', () => { child.unref(); resolve({ ok: true }); setTimeout(() => app.quit(), 500); });
-  });
+handle('accounts.get', async () => {
+  return data.accounts || [];
+});
+handle('accounts.set', async (accounts) => {
+  settings.accounts = accounts;
+  mc.writeJson(settingsFile(), settings);
+  return { ok: true };
+});
+handle('accounts.add', async (account) => {
+  const accounts = await handle('accounts.get');
+  accounts.push(account);
+  await handle('accounts.set', accounts);
+  return { ok: true };
+});
+handle('accounts.delete', async (accountName) => {
+  const accounts = await handle('accounts.get');
+  const filtered = accounts.filter((acc) => acc.name !== accountName);
+  await handle('accounts.set', filtered);
+  return { ok: true };
 });
 
 const collectReport = () => report.zip(report.collect({

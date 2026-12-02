@@ -15,4 +15,10 @@ contextBridge.exposeInMainWorld('launcher', {
   exportReport: () => ipcRenderer.invoke('exportReport'),
   sendReport: () => ipcRenderer.invoke('sendReport'),
   onChange: (fn) => ipcRenderer.on('changed', () => fn()),
+  accounts: {
+    get: () => ipcRenderer.invoke('accounts.get'),
+    set: (accounts) => ipcRenderer.invoke('accounts.set', accounts),
+    add: (account) => ipcRenderer.invoke('accounts.add', account),
+    delete: (accountName) => ipcRenderer.invoke('accounts.delete', accountName)
+  }
 });

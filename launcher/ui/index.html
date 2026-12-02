@@ -31,6 +31,7 @@
       <button type="button" role="tab" data-page="home" data-i18n="l.home" aria-controls="home">Start</button>
       <button type="button" role="tab" data-page="cosmetics" data-i18n="menu.cosmetics" aria-controls="cosmetics">Cosmetics</button>
       <button type="button" role="tab" data-page="settings" data-i18n="l.settings" aria-controls="settings">Einstellungen</button>
+      <button type="button" role="tab" data-page="accounts" data-i18n="l.accounts" aria-controls="accounts">Аккаунты</button>
     </nav>
     <div class="window-buttons">
       <button type="button" data-window="minimize" data-i18n-aria="l.minimize"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
@@ -78,6 +79,20 @@
         <div class="panel"><h3 data-i18n="l.updates"></h3><p id="updateText" role="status"></p><div class="row"><button type="button" class="btn" id="checkUpdates" data-i18n="l.checkUpdates"></button><button type="button" class="btn btn-solid" id="installUpdate" data-i18n="l.installUpdate" hidden></button></div></div>
         <div class="panel"><h3 data-i18n="l.report"></h3><div class="row"><button type="button" class="btn" id="exportReport" data-i18n="l.reportExport"></button><button type="button" class="btn" id="sendReport" data-i18n="l.reportSend"></button></div><p class="hint" data-i18n="l.reportHint"></p></div>
         <div class="panel wide"><h3 data-i18n="l.how"></h3><p data-i18n="l.howText"></p></div>
+      </div>
+    </section>
+
+    <section class="page" id="accounts" role="tabpanel" hidden>
+      <div class="page-head"><h2 data-i18n="l.accounts">Аккаунты</h2></div>
+      <div class="account-manager">
+        <p id="accountTotal" data-i18n="l.accountTotal" class="hint"></p>
+        <p id="accountCurrent" data-i18n="l.accountCurrent" class="hint"></p>
+        <div id="accountList" class="account-list"></div>
+        <div class="row account-actions">
+          <input type="text" id="accountName" placeholder="Никнейм" data-i18n-placeholder="l.accountNick">
+          <button type="button" class="btn" id="addAccount" data-i18n="l.accountAdd">+</button>
+          <button type="button" class="btn btn-danger" id="deleteAllAccounts" data-i18n="l.accountDeleteAll">Удалить все аккаунты</button>
+        </div>
       </div>
     </section>
   </main>

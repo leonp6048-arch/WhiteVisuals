@@ -108,8 +108,8 @@ main { position: relative; min-height: 0; }
 }
 
 /* ---------- Feinschliff: Schrift, feine Linien, Glasflächen ---------- */
-:root { --line: rgba(255, 255, 255, .14); --surface: rgba(255, 255, 255, .035); }
-[data-theme="light"] { --line: rgba(0, 0, 0, .14); --surface: rgba(0, 0, 0, .025); }
+:root { --line: rgba(255, 255, 255, .14); --surface: rgba(255, 255, 255, .035); --bg: rgba(0, 0, 0, .5); --danger: rgba(255, 0, 0, .7); --danger-hover: rgba(255, 0, 0, .3); --text-hover: rgba(255, 255, 255, .8); }
+[data-theme="light"] { --line: rgba(0, 0, 0, .14); --surface: rgba(0, 0, 0, .025); --bg: rgba(255, 255, 255, .5); --danger: rgba(255, 0, 0, .7); --danger-hover: rgba(255, 0, 0, .3); --text-hover: rgba(0, 0, 0, .8); }
 .home { --line: rgba(255, 255, 255, .16); --surface: rgba(255, 255, 255, .04); }
 
 body { border-color: var(--line); font-weight: 500; letter-spacing: .002em; font-optical-sizing: auto; text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; }
@@ -147,6 +147,135 @@ h1, h2, h3 { letter-spacing: -.025em; }
 .options button { border-color: var(--line); }
 .options button:hover { border-color: var(--text); }
 .toast { border-color: var(--line); }
+
+.account-manager {
+  background: var(--surface);
+  padding: 24px;
+  border-radius: 20px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.account-manager .hint {
+  font-size: .86rem;
+  margin-bottom: 12px;
+  color: var(--text);
+}
+
+.account-manager .account-total, .account-manager .account-current {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.account-manager .account-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.account-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  transition: background .2s;
+}
+
+.account-row:hover {
+  background: var(--bg);
+}
+
+.account-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--text);
+  color: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+  font-size: 1.2rem;
+}
+
+.account-info {
+  flex: 1;
+}
+
+.account-name {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.account-date {
+  font-size: .76rem;
+  opacity: .75;
+  color: var(--text);
+}
+
+.account-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.account-actions input[type="text"] {
+  flex: 1;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  font-size: .76rem;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.account-actions .btn {
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  font-size: .76rem;
+  cursor: pointer;
+}
+
+.account-actions .btn-danger {
+  background: var(--danger);
+  color: var(--text);
+  border-color: var(--danger);
+}
+
+.account-actions .btn-danger:hover {
+  background: var(--danger-hover);
+}
+
+.account-row .account-switch {
+  background: none;
+  border: none;
+  color: var(--text);
+  font-size: 1.2rem;
+  cursor: pointer;
+}
+
+.account-row .account-switch:hover {
+  color: var(--text-hover);
+}
+
+.account-row .account-delete {
+  background: none;
+  border: none;
+  color: var(--danger);
+  font-size: 1.2rem;
+  cursor: pointer;
+  opacity: .7;
+}
+
+.account-row .account-delete:hover {
+  opacity: 1;
+  color: var(--danger-hover);
+}
 
 /* ---------- Start: links ausgerichtet, Planet rechts ---------- */
 .home { justify-content: center; align-items: flex-start; padding: 0 0 0 clamp(28px, 8vw, 110px); }

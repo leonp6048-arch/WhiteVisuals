@@ -92,19 +92,38 @@
     $('#sendReport').disabled = !data.canSend;
   }
 
+  function renderAccounts() {
+    const { accounts, currentAccount } = data;
+    $('#accountTotal').textContent = t('l.accountTotal', { n: accounts.length });
+    $('#accountCurrent').textContent = t('l.accountCurrent', { name: currentAccount ?? '—' });
+    const list = $('#accountList');
+    list.innerHTML = accounts.map((acc) => {
+      const isCurrent = acc.name === currentAccount;
+      return `<div class="account-row" data-account="${esc(acc.name)}">
+        <div class="account-avatar" style="--seed: ${acc.seed ?? 0}">${acc.name[0]?.toUpperCase() ?? '?'}</div>
+        <div class="account-info">
+          <div class="account-name">${esc(acc.name)}</div>
+          <div class="account-date">${acc.lastLogin ?? ''}</div>
+        </div>
+        <button type="button" class="btn btn-sm account-switch" data-account="${esc(acc.name)}" aria-label="${t('l.accountSwitch')} ${esc(acc.name)}">${isCurrent ? '✓' : '↻'}</button>
+        <button type="button" class="btn btn-sm btn-danger account-delete" data-account="${esc(acc.name)}" aria-label="${t('l.accountDelete')} ${esc(acc.name)}">🗑</button>
+      </div>`;
+    }).join('');
+  }
+
   function render() {
     const { settings } = data;
     document.documentElement.lang = I18N.set(settings.lang);
     document.documentElement.dataset.theme = settings.theme;
     $$('[data-i18n]').forEach((el) => (el.textContent = t(el.dataset.i18n)));
     $$('[data-i18n-aria]').forEach((el) => el.setAttribute('aria-label', t(el.dataset.i18nAria)));
-    // Neu zeichnen darf den Tastaturfokus nicht verlieren
+    renderAccounts();
     const focused = document.activeElement?.closest('button[data-slot]');
     const key = focused && Object.entries(focused.dataset).map(([k, v]) => `[data-${k}="${v}"]`).join('');
     renderHome();
     renderCosmetics();
     renderSettings();
-    moveIndicator(); // Reiterbreiten ändern sich mit der Sprache
+    moveIndicator();
     if (key) $(`button${key}`)?.focus({ preventScroll: true });
   }
 
@@ -174,6 +193,33 @@
     else if (button.id === 'sendReport') {
       const r = await api.sendReport();
       if (!r.canceled) toast(r.id ? t('l.reportSent', { id: r.id }) : t(r.error === 'rate' ? 'l.err.reportRate' : 'l.err.report'));
+    } else if (button.id === 'addAccount') {
+      const name = $('#accountName').value.trim();
+      if (!name) return;
+      const seed = Math.floor(Math.random() * 1000);
+      await api.accounts.add({ name, seed, lastLogin: new Date().toLocaleDateString() });
+      $('#accountName').value = '';
+      data = await api.state();
+      render();
+    } else if (button.id === 'deleteAllAccounts') {
+      if (!confirm(t('l.accountDeleteAll') + '?')) return;
+      await api.accounts.set([]);
+      data = await api.state();
+      render();
+    } else if (button.classList.contains('account-switch')) {
+      const name = button.dataset.account;
+      const accounts = data.accounts || [];
+      const acc = accounts.find((a) => a.name === name);
+      if (acc) {
+        await api.accounts.set(accounts.map((a) => a.name === name ? { ...a, lastLogin: new Date().toLocaleDateString() } : a));
+        data = await api.state();
+        render();
+      }
+    } else if (button.classList.contains('account-delete')) {
+      const name = button.dataset.account;
+      await api.accounts.delete(name);
+      data = await api.state();
+      render();
     }
   });
 
