@@ -16,13 +16,25 @@ fs.mkdirSync(user, { recursive: true });
 fs.mkdirSync(shots, { recursive: true });
 fs.writeFileSync(path.join(user, 'settings.json'), JSON.stringify({ gameDir: game, lang: 'de' }));
 process.env.WV_USER_DATA = user;
-process.env.WV_RELEASE = path.join(temp, 'release.json'); // ohne Server: der Test spricht nie den echten an
-fs.writeFileSync(process.env.WV_RELEASE, '{}');
+process.env.WV_RELEASE = path.join(temp, 'release.json'); // eigener Testserver: der Test spricht nie den echten an
 // Auch zeichnen, wenn das Testfenster verdeckt ist, sonst liefern Bildschirmfotos alte Bilder
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
-require('../main.js');
+
+/* Echter Server im selben Prozess (Beta, Wegwerf-Datenbank) mit einem Testkonto */
+const ready = (async () => {
+  const makeConfig = require('../../server/src/config.js');
+  const { createApp } = require('../../server/src/app.js');
+  const server = await createApp(makeConfig({ DB_FILE: path.join(temp, 'server.db'), PAYMENTS: 'beta', SITE_DIR: path.join(__dirname, '..', '..') }));
+  await new Promise((resolve) => server.server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${server.server.address().port}`;
+  const created = await fetch(`${base}/api/auth/register`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'smoke@example.org', name: 'SmokeTest', password: 'geheim-12345', termsAccepted: true }) });
+  if (created.status !== 201) throw new Error(`Testkonto: ${created.status}`);
+  fs.writeFileSync(process.env.WV_RELEASE, JSON.stringify({ server: base }));
+  require('../main.js');
+})();
+ready.catch((error) => { console.error(error); app.exit(1); });
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const finish = (code) => { try { fs.rmSync(temp, { recursive: true, force: true }); } catch { /* Windows hält Dateien noch offen */ } app.exit(code); };
@@ -38,8 +50,26 @@ app.on('browser-window-created', (_, win) => {
       const shot = async (name) => { await wait(1500); fs.writeFileSync(path.join(shots, `${name}.png`), (await win.webContents.capturePage()).toPNG()); };
       const saved = () => JSON.parse(fs.readFileSync(path.join(user, 'settings.json'), 'utf8'));
       await wait(1500);
-      assert.deepStrictEqual(await run('[typeof require, typeof process, Object.keys(window.launcher).length]'), ['undefined', 'undefined', 11], 'Oberfläche läuft abgeschottet');
-      assert.deepStrictEqual(await run('[...document.querySelectorAll("#tabs button")].map((b) => b.dataset.page)'), ['home', 'cosmetics', 'settings']);
+      assert.deepStrictEqual(await run('[typeof require, typeof process, Object.keys(window.launcher).length]'), ['undefined', 'undefined', 21], 'Oberfläche läuft abgeschottet');
+      // Ohne Anmeldung: Anmeldefenster davor, Spielen gesperrt
+      assert.ok(await run('!document.querySelector("#gate").hidden'), 'Anmeldung zuerst');
+      assert.ok(await run('document.querySelector("#play").disabled'), 'ohne Konto kein Spielen');
+      await shot('login');
+      await run(`{ const f = document.querySelector("#loginForm"); f.elements.login.value = "SmokeTest"; f.elements.password.value = "falsch-123"; f.requestSubmit(); }`);
+      await wait(1500);
+      assert.ok(await run('!document.querySelector("#gateError").hidden'), 'falsches Passwort gemeldet');
+      await run(`{ const f = document.querySelector("#loginForm"); f.elements.login.value = "SmokeTest"; f.elements.password.value = "geheim-12345"; f.requestSubmit(); }`);
+      await wait(2500);
+      assert.ok(await run('document.querySelector("#gate").hidden'), 'angemeldet');
+      assert.ok(fs.existsSync(path.join(user, 'session.bin')), 'Sitzung gespeichert');
+      await click('[data-page="account"]');
+      await wait(800);
+      assert.strictEqual(await run('document.querySelector("#accName").textContent'), 'SmokeTest');
+      assert.match(await run('document.querySelector("#accPlan").textContent'), /Beta/);
+      assert.match(await run('document.querySelector("#friends").textContent'), /Minecraft/);
+      await shot('account');
+      await click('[data-page="home"]');
+      assert.deepStrictEqual(await run('[...document.querySelectorAll("#tabs button")].map((b) => b.dataset.page)'), ['home', 'cosmetics', 'account', 'settings']);
       assert.ok(await run('document.querySelector("#boot").classList.contains("gone")'), 'Startbild ist weg');
       assert.strictEqual(await run('document.querySelector("#space").dataset.renderer'), 'webgl', 'Saturn läuft als Shader');
       await shot('home');
@@ -52,7 +82,7 @@ app.on('browser-window-created', (_, win) => {
       await click('[data-page="cosmetics"]');
       await click('[data-slot="wings"][data-id="sapphire"]');
       await click('[data-slot="cape"][data-id="mono"]');
-      assert.deepStrictEqual([saved().look.cape, saved().look.wings], ['mono', 'none'], 'Shop-Stück nur Anprobe');
+      assert.deepStrictEqual([saved().look.cape, saved().look.wings], ['mono', 'sapphire'], 'Beta: Shop-Stück gehört dir und wird gespeichert');
       await shot('cosmetics');
       await click('[data-page="settings"]');
       // Die Pille liegt genau unter dem gewählten Reiter
@@ -60,7 +90,7 @@ app.on('browser-window-created', (_, win) => {
       assert.ok(gap < 2, `Reiter-Pille verrutscht: ${gap}`);
       await shot('settings');
       // Updates ohne Schlüssel aus, Senden ohne Server gesperrt, Variante wird gespeichert
-      assert.deepStrictEqual(await run('["#checkUpdates", "#sendReport", "#installUpdate"].map((s) => { const b = document.querySelector(s); return b.disabled || b.hidden; })'), [true, true, true]);
+      assert.deepStrictEqual(await run('["#checkUpdates", "#sendReport", "#installUpdate"].map((s) => { const b = document.querySelector(s); return b.disabled || b.hidden; })'), [true, false, true]);
       await click('#variants [data-id="noshaders"]');
       assert.strictEqual(saved().variant, 'noshaders');
       assert.ok(await run('document.querySelector("#shaders button").disabled'));

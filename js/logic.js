@@ -39,12 +39,12 @@
     wings: 'verdant:46c93f sunstrike:f5b313 nightshade:9a4dff crimson:ff3b3b raven:8a92ad basalt:b9bdc6 glacier:38c6ff blossom:ff8fbe seraph:dfe9ff obsidian:6f7690 sapphire:3f9dff',
     item: 'tidebreaker:57d6bd',
     cape: 'cape_blade:3fe0d8 cape_night:f2ead8 cape_silver:aebde0',
-    hat: 'pumpkinwitch:ff9a1f voidcap:9a4dff limeslime:2ee6a6 springfruit:6fd13a halo:ffd21f stoneguard:e58aa6 desertmask:35d9d0 deepsea:6a5cd0 bearcap:b07d5a rustplate:c9977f capybara:d9a94f chicken:ff5a40 frogking:58b534 sheep:d9c3a8',
-    back: 'pack_silver:c9ced8 pack_moon:8f96ff pack_bolt:ffd23f pack_signal:ff5560 pack_flame:ff7a1f pack_jungle:6fb53c pack_zigzag:e8e8e8',
+    hat: 'pumpkinwitch:ff9a1f voidcap:9a4dff limeslime:2ee6a6 springfruit:6fd13a halo:ffd21f stoneguard:e58aa6 desertmask:35d9d0 deepsea:6a5cd0 bearcap:b07d5a rustplate:c9977f capybara:d9a94f chicken:ff5a40 frogking:58b534 sheep:d9c3a8 crown:ffd21f wizard:7a5cff mushroom:ff4a3d headphones:ff3b6b cowboy:b07440 astronaut:9fc4ff',
+    back: 'pack_silver:c9ced8 pack_moon:8f96ff pack_bolt:ffd23f pack_signal:ff5560 pack_flame:ff7a1f pack_jungle:6fb53c pack_zigzag:e8e8e8 pack_star:ffd23f pack_saturn:f2f2f2 pack_heart:ff3b6b',
     emote: 'floss:ff5d8f dab:4dd2ff wave:3ee6c4 robot:9aa7c7 spin:b36bff flex:ffb13d clap:ffe14d disco:ff74d4 jacks:62ff5c kicks:ff6a2a',
     mood: 'mood_happy:ffd23f mood_angry:ff3b30 mood_sad:4db8ff mood_love:ff3b6b mood_wow:ffe14d mood_cool:4dd2ff',
   };
-  const NEW_ITEMS = ['pumpkinwitch', 'floss', 'pack_moon', 'cape_night'];
+  const NEW_ITEMS = ['crown', 'wizard', 'astronaut', 'pack_saturn', 'pack_star'];
   const SHOP = Object.entries(STOCK).flatMap(([slot, entries]) => entries.split(' ').map((entry) => {
     const [id, hex] = entry.split(':');
     return { id, slot, color: `#${hex}`, isNew: NEW_ITEMS.includes(id) };

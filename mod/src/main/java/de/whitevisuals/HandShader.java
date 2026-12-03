@@ -20,7 +20,14 @@ final class HandShader {
      * irisDepth = true: mit Iris-Shaderpack, bevor die Tiefe geleert wird; Iris zeichnet die Hand in einen eigenen Bereich
      * (gemessen 0,5…0,6), Gelände liegt fast immer über 0,95.
      */
+    /** Glas-Hand sichtbar: braucht das Bild hinter der Hand */
+    boolean wantsBehind(MinecraftClient client) {
+        return settings.enabled("outline") && settings.get("outline.mode").equals("glass") && client.player != null
+            && client.options.getPerspective().isFirstPerson() && !client.options.hudHidden;
+    }
+
     void render(MinecraftClient client, ObjectAllocator pool, boolean irisDepth) {
+        BehindHand.ensure(client); // der Shader liest die Textur, sie muss vor dem ersten Laden da sein
         boolean outline = settings.enabled("outline");
         boolean fire = settings.enabled("fireaura") && settings.on("fireaura.hand");
         if ((!outline && !fire) || client.player == null || !client.options.getPerspective().isFirstPerson() || client.options.hudHidden) return;

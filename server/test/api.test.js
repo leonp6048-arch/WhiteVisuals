@@ -25,6 +25,10 @@ async function fakes() {
   const stripe = { requests: [] };
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://x');
+    if (url.pathname === '/minecraft/profile') {
+      if (req.headers.authorization !== 'Bearer mc-token-carol') return res.writeHead(401).end('{}');
+      return res.end(JSON.stringify({ id: '33333333333333333333333333333333', name: 'Carol_3' }));
+    }
     if (url.pathname === '/session/minecraft/hasJoined') {
       const profile = joined.get(url.searchParams.get('serverId'));
       if (!profile || profile.name !== url.searchParams.get('username')) return res.writeHead(204).end();
@@ -93,7 +97,7 @@ async function scenario(injectedDb, expectedKind) {
   const fake = await fakes();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wv-server-'));
   const manifestFile = path.join(dir, 'manifest.json');
-  const env = { DB_FILE: path.join(dir, 'test.db'), SESSION_SERVER: fake.url, DEMO_PAYMENTS: '1', ADMIN_TOKEN: 'admin-test', UPDATE_MANIFEST: manifestFile, CORS_ORIGINS: 'https://example.org' };
+  const env = { DB_FILE: path.join(dir, 'test.db'), SESSION_SERVER: fake.url, MC_PROFILE_URL: `${fake.url}/minecraft/profile`, DEMO_PAYMENTS: '1', ADMIN_TOKEN: 'admin-test', UPDATE_MANIFEST: manifestFile, CORS_ORIGINS: 'https://example.org' };
   const config = makeConfig(env);
   const server = await createApp(config, { injectedDb });
   const base = await listen(server.server);
@@ -122,6 +126,8 @@ async function scenario(injectedDb, expectedKind) {
     assert.strictEqual((await api('POST', '/api/auth/login', { body: { email: reg.email, password: 'falsch-12345' } })).status, 401);
     assert.strictEqual((await api('POST', '/api/auth/login', { body: { email: 'niemand@example.com', password: 'falsch-12345' } })).status, 401);
     const web = (await api('POST', '/api/auth/login', { body: reg })).data.token;
+    assert.strictEqual((await api('POST', '/api/auth/login', { body: { login: 'ALICE', password: reg.password } })).status, 200, 'Name statt E-Mail');
+    assert.strictEqual((await api('POST', '/api/auth/login', { body: { login: 'alice', password: 'falsch-12345' } })).status, 401);
     assert.strictEqual((await api('GET', '/api/me')).status, 401);
     assert.strictEqual((await api('GET', '/api/me', { token: web })).data.name, 'Alice');
     assert.strictEqual((await api('POST', '/api/auth/login', { raw: '{kaputt', headers: { 'Content-Type': 'application/json' } })).status, 400);
@@ -284,6 +290,13 @@ async function scenario(injectedDb, expectedKind) {
     for (const page of ['impressum', 'datenschutz', 'agb', 'widerruf', 'lizenzen']) assert.strictEqual((await api('GET', `/${page}.html`)).status, 200, page);
     assert.strictEqual((await api('GET', '/assets/licenses/Apache-2.0.txt')).status, 200);
 
+    /* Freunde fürs Website-Konto, Minecraft-Konto über Microsoft-Token verknüpfen */
+    const friendsView = (await api('GET', '/api/me/friends', { token: web })).data.players;
+    assert.deepStrictEqual(friendsView.map((p) => [p.name, Array.isArray(p.friends), p.online]), [['Alice_1', true, false]]);
+    assert.strictEqual((await api('POST', '/api/me/minecraft', { token: web, body: { token: 'falsch' } })).status, 401);
+    const linkedMs = await api('POST', '/api/me/minecraft', { token: web, body: { token: 'mc-token-carol' } });
+    assert.deepStrictEqual(linkedMs.data.players.map((p) => p.name).sort(), ['Alice_1', 'Carol_3']);
+
     /* Kontaktformular */
     assert.strictEqual((await api('POST', '/api/contact', { body: { name: 'A', email: 'falsch', message: 'x' } })).status, 400);
     assert.strictEqual((await api('POST', '/api/contact', { body: { name: 'A', email: 'a@example.com', message: 'x'.repeat(3001) } })).status, 400);
@@ -334,7 +347,7 @@ async function scenario(injectedDb, expectedKind) {
     assert.strictEqual((await buy({ ...ok, kind: 'item', id: 'wave' })).data.error, 'payments_disabled');
 
     /* Auskunft und Löschung */
-    assert.strictEqual((await api('GET', '/api/me/export', { token: web })).data.players.length, 1);
+    assert.strictEqual((await api('GET', '/api/me/export', { token: web })).data.players.length, 2); // Alice_1 und das per Microsoft verknüpfte Carol_3
     assert.strictEqual((await api('DELETE', '/api/me', { token: web, body: { password: 'falsch-12345' } })).status, 403);
     assert.strictEqual((await api('DELETE', '/api/me', { token: web, body: { password: reg.password } })).status, 200);
     assert.strictEqual((await api('GET', '/api/me', { token: web })).status, 401);
@@ -357,4 +370,23 @@ test('API mit SQLite', () => scenario(undefined, 'sqlite'));
 test('API mit PostgreSQL (PGlite)', async () => {
   const { PGlite } = await import('@electric-sql/pglite');
   await scenario(new PGlite(), 'postgres');
+});
+
+/* Beta (PAYMENTS=beta): jedes Konto hat einen Tarif und alle Cosmetics, ohne Kauf */
+test('Beta schaltet alles frei', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wv-beta-'));
+  const app = await createApp(makeConfig({ DB_FILE: path.join(dir, 'beta.db'), PAYMENTS: 'beta' }));
+  const base = await listen(app.server);
+  const api = client(base);
+  try {
+    const { token } = (await api('POST', '/api/auth/register', { body: { email: 'b@example.com', name: 'Bea', password: 'geheim-12345', termsAccepted: true } })).data;
+    const me = (await api('GET', '/api/me', { token })).data;
+    assert.strictEqual(me.plan.id, 'life');
+    assert.strictEqual(me.owned.length, require('../src/catalog.js').SHOP.length);
+    assert.strictEqual((await api('POST', '/api/me/configs', { token, body: { name: 'X', modules: ['hud'] } })).status, 201, 'Cloud-Configs ohne Kauf');
+  } finally {
+    await app.close();
+    require('../src/payments.js').configure({}); // andere Tests laufen ohne Beta
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

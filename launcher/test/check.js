@@ -30,7 +30,8 @@ try {
   assert.strictEqual(clean.ram, 6);
   assert.deepStrictEqual([clean.lang, clean.theme, clean.modules], ['en', 'dark', undefined], 'Module gehören dem Spiel');
   assert.ok(path.isAbsolute(clean.gameDir) && !clean.gameDir.includes('..'));
-  assert.deepStrictEqual([clean.look.hat, clean.look.cape], ['none', 'mono'], 'Shop-Stück nicht ohne Besitz');
+  assert.deepStrictEqual([clean.look.hat, clean.look.cape], ['halo', 'mono'], 'Look wird gespeichert, den Besitz prüfen Server und Mod');
+  assert.strictEqual(mc.cleanSettings({ look: { hat: 'erfunden' } }).look.hat, 'none');
   assert.strictEqual(mc.cleanSettings({ ram: '8; calc' }, 8 * GB).ram, 4);
 
   /* Profil: ohne Datei oder Version wird nichts angelegt */
@@ -125,6 +126,7 @@ try {
   assert.strictEqual(mc.cleanSettings({}).shaders, true);
   assert.strictEqual(mc.cleanSettings({ shaders: false }).shaders, false);
   pending.push(require('./modrinth.js')(dir));
+  pending.push(require('./account.js')(dir));
   for (const [, file] of html.matchAll(/(?:src|href)="([^"#]+\.(?:js|css))"/g)) assert.ok(fs.existsSync(path.join(__dirname, '..', 'ui', file)), `Datei fehlt: ${file}`);
 
   pending.push(require('./update.js')(dir));

@@ -25,6 +25,7 @@ public final class Emotes {
     static List<String> all() {
         List<String> list = new ArrayList<>(Cosmetics.names("dances"));
         list.addAll(Cosmetics.names("moods"));
+        list.removeIf(id -> !Owned.has(id));
         return list;
     }
 

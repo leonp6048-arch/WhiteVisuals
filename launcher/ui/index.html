@@ -30,8 +30,8 @@
       <span class="indicator" id="indicator" aria-hidden="true"></span>
       <button type="button" role="tab" data-page="home" data-i18n="l.home" aria-controls="home">Start</button>
       <button type="button" role="tab" data-page="cosmetics" data-i18n="menu.cosmetics" aria-controls="cosmetics">Cosmetics</button>
+      <button type="button" role="tab" data-page="account" data-i18n="l.account" aria-controls="account">Konto</button>
       <button type="button" role="tab" data-page="settings" data-i18n="l.settings" aria-controls="settings">Einstellungen</button>
-      <button type="button" role="tab" data-page="accounts" data-i18n="l.accounts" aria-controls="accounts">Аккаунты</button>
     </nav>
     <div class="window-buttons">
       <button type="button" data-window="minimize" data-i18n-aria="l.minimize"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
@@ -48,14 +48,8 @@
         <p class="version" id="version"></p>
         <div class="launch"><button type="button" class="btn btn-solid play" id="play"><span id="playText">Spielen</span></button></div>
         <p class="status" id="status" role="status"></p>
-        <!-- Progress view: shown during launch preparation -->
-        <section class="progress-view" id="progressView" hidden>
-          <div class="progress-container">
-            <div class="progress-bar" id="progressBar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
-            <div class="progress-percent" id="progressPercent">0%</div>
-            <p class="progress-status" id="progressStatus">Vorbereitung</p>
-          </div>
-        </section>
+        <div class="progress" id="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden><span id="progressBar"></span><b id="progressText">0 %</b></div>
+        <ol class="steps" id="steps" aria-hidden="true" hidden><li data-i18n="l.step.fabric"></li><li data-i18n="l.step.mod"></li><li data-i18n="l.step.profile"></li><li data-i18n="l.step.open"></li></ol>
         <p class="hint" data-i18n="l.closeFirst"></p>
         <div class="folders" id="folders"></div>
         <p class="hint" data-i18n="foot.disclaimer"></p>
@@ -65,6 +59,19 @@
     <section class="page wardrobe-page" id="cosmetics" role="tabpanel" hidden>
       <div class="viewer on-dark" tabindex="0" role="group" id="viewer"><canvas class="view fill" data-view="player" aria-hidden="true"></canvas></div>
       <div class="slots panel"><p class="hint" data-i18n="l.previewOnly"></p><div id="slots" class="slot-list"></div></div>
+    </section>
+
+    <section class="page" id="account" role="tabpanel" hidden>
+      <div class="page-head"><h2 data-i18n="l.account">Konto</h2></div>
+      <div class="settings-grid">
+        <div class="panel"><h3 data-i18n="l.acc.whitevisuals"></h3><p class="big" id="accName"></p><p id="accMail"></p><p id="accPlan"></p>
+          <div class="row"><button type="button" class="btn" id="openAccount" data-i18n="l.acc.manage"></button><button type="button" class="btn" id="logout" data-i18n="l.acc.logout"></button></div></div>
+        <div class="panel"><h3 data-i18n="l.acc.minecraft"></h3><ul class="list" id="mcAccounts"></ul>
+          <div class="row"><button type="button" class="btn btn-solid" id="msLink" data-i18n="l.acc.msLink"></button></div>
+          <div class="ms-code" id="msCode" hidden><p data-i18n="l.acc.msStep"></p><p class="big code" id="msUserCode"></p><div class="row"><button type="button" class="btn" id="msCopy" data-i18n="l.acc.msCopy"></button><button type="button" class="btn" id="msCancel" data-i18n="close"></button></div></div>
+          <p class="hint" id="msHint"></p></div>
+        <div class="panel wide"><h3 data-i18n="l.acc.friends"></h3><div id="friends"></div><div class="row"><button type="button" class="btn btn-sm" id="reloadFriends" data-i18n="l.acc.reload"></button></div></div>
+      </div>
     </section>
 
     <section class="page" id="settings" role="tabpanel" hidden>
@@ -81,21 +88,20 @@
         <div class="panel wide"><h3 data-i18n="l.how"></h3><p data-i18n="l.howText"></p></div>
       </div>
     </section>
-
-    <section class="page" id="accounts" role="tabpanel" hidden>
-      <div class="page-head"><h2 data-i18n="l.accounts">Аккаунты</h2></div>
-      <div class="account-manager">
-        <p id="accountTotal" data-i18n="l.accountTotal" class="hint"></p>
-        <p id="accountCurrent" data-i18n="l.accountCurrent" class="hint"></p>
-        <div id="accountList" class="account-list"></div>
-        <div class="row account-actions">
-          <input type="text" id="accountName" placeholder="Никнейм" data-i18n-placeholder="l.accountNick">
-          <button type="button" class="btn" id="addAccount" data-i18n="l.accountAdd">+</button>
-          <button type="button" class="btn btn-danger" id="deleteAllAccounts" data-i18n="l.accountDeleteAll">Удалить все аккаунты</button>
-        </div>
-      </div>
-    </section>
   </main>
+
+  <div class="gate on-dark" id="gate" hidden>
+    <form class="gate-card" id="loginForm" novalidate>
+      <svg viewBox="0 0 48 48" aria-hidden="true"><use href="#mark"/></svg>
+      <h2 data-i18n="l.gate.title"></h2>
+      <p class="hint" data-i18n="l.gate.text"></p>
+      <label class="field"><span data-i18n="l.gate.login"></span><input name="login" autocomplete="username" required maxlength="120"></label>
+      <label class="field"><span data-i18n="l.gate.password"></span><input name="password" type="password" autocomplete="current-password" required maxlength="200"></label>
+      <p class="error" id="gateError" role="alert" hidden></p>
+      <button type="submit" class="btn btn-solid btn-lg" id="gateSubmit" data-i18n="l.gate.submit"></button>
+      <button type="button" class="btn" id="gateRegister" data-i18n="l.gate.register"></button>
+    </form>
+  </div>
 
   <div class="toast" id="toast" role="status" hidden></div>
 

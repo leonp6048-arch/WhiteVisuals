@@ -51,6 +51,7 @@ public final class OnlineClient {
         }, client::execute);
         online.ownLook = () -> ownLook(settings);
         online.webLook = OnlineClient::applyWebLook;
+        online.linkFile = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("whitevisuals").resolve("link.txt");
         online.notices = notice -> client.execute(() -> SystemToast.add(client.getToastManager(), SystemToast.Type.PERIODIC_NOTIFICATION,
             Text.literal("WhiteVisuals"), Text.translatable(notice[0], notice[1])));
     }

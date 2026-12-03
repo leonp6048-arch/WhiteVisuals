@@ -20,7 +20,8 @@ public final class Catalog {
     /** Gilt für alles, was keine eigene Farbe hat. */
     public static final Option ACCENT = color("design.accent", "#ffffff");
     /** Namen der eingebauten Klänge, in Sounds.java erzeugt (vor dem static-Block, der sie braucht) */
-    public static final List<String> SOUNDS = List.of("glass", "bubble", "pop", "chime", "kalimba", "marimba", "coin", "boop", "sparkle", "drop", "duck", "strike", "slash", "shimmer", "thud");
+    /** Zuerst die aufgenommenen Klänge aus dem Spiel (Sounds.RECORDED), dann die im Code erzeugten */
+    public static final List<String> SOUNDS = List.of("punch", "smack", "slice", "ding", "xp", "crystal", "crack", "heavy", "metal", "glass", "bubble", "pop", "chime", "kalimba", "marimba", "coin", "boop", "sparkle", "drop", "duck", "strike", "slash", "shimmer", "thud");
 
     static {
         module("island", "hud", color("island.color", "accent"), slider("island.opacity", 82, 20, 100));
@@ -85,8 +86,9 @@ public final class Catalog {
         module("cape", "cosmetics", choice("cape.design", "whitevisuals", "whitevisuals", "orbit", "raster", "cape_mono", "cape_blade", "cape_night", "cape_silver"));
         // Cosmetics der Website (Shop und Launcher), als Voxel-Modelle am eigenen Spieler
         module("wings", "cosmetics", choice("wings.design", "verdant", "verdant", "sunstrike", "nightshade", "crimson", "raven", "basalt", "glacier", "blossom", "seraph", "obsidian", "sapphire"), toggle("wings.flap", true));
-        module("headwear", "cosmetics", choice("headwear.design", "halo", "catears", "foxears", "bandana", "pumpkinwitch", "voidcap", "limeslime", "springfruit", "halo", "stoneguard", "desertmask", "deepsea", "bearcap", "rustplate", "capybara", "chicken", "frogking", "sheep"));
-        module("backpack", "cosmetics", choice("backpack.design", "pack_silver", "pack_silver", "pack_moon", "pack_bolt", "pack_signal", "pack_flame", "pack_jungle", "pack_zigzag"));
+        module("headwear", "cosmetics", choice("headwear.design", "halo", "catears", "foxears", "bandana", "pumpkinwitch", "voidcap", "limeslime", "springfruit", "halo", "stoneguard", "desertmask", "deepsea", "bearcap", "rustplate", "capybara", "chicken", "frogking", "sheep",
+            "crown", "wizard", "mushroom", "headphones", "cowboy", "astronaut"));
+        module("backpack", "cosmetics", choice("backpack.design", "pack_silver", "pack_silver", "pack_moon", "pack_bolt", "pack_signal", "pack_flame", "pack_jungle", "pack_zigzag", "pack_star", "pack_saturn", "pack_heart"));
         module("mood", "cosmetics", choice("mood.design", "mood_happy", "mood_happy", "mood_angry", "mood_sad", "mood_love", "mood_wow", "mood_cool"), toggle("mood.icon", true));
         module("helditem", "cosmetics", choice("helditem.design", "tidebreaker", "tidebreaker"));
         module("skin", "cosmetics", choice("skin.model", "classic", "classic", "slim"));
@@ -95,7 +97,7 @@ public final class Catalog {
         module("emotes", "cosmetics", color("emotes.color", "accent"), toggle("emotes.camera", true));
         // Krit-Effekt: mehr Funken, ein Zeichen in der Mitte der Hitbox und ein eigener Klang
         module("critfx", "effects", choice("critfx.style", "star", "star", "claws", "slash", "burst", "cross", "bolt", "shards", "flare", "spiral", "comic"), color("critfx.color", "#ffd23f"),
-            color("critfx.color2", "#ffffff"), slider("critfx.size", 100, 50, 200), sound("critfx.sound", "strike"), toggle("critfx.particles", true));
+            color("critfx.color2", "#ffffff"), slider("critfx.size", 100, 50, 200), sound("critfx.sound", "crystal"), toggle("critfx.particles", true));
         module("breadcrumbs", "effects", color("breadcrumbs.color", "#8fc4ff"), slider("breadcrumbs.length", 800, 100, 3000), slider("breadcrumbs.lifetime", 30, 5, 300));
         module("itemphysics", "effects");
         module("hitboxes", "effects", color("hitboxes.color", "#ffffff"), toggle("hitboxes.eyes", true));
@@ -163,7 +165,7 @@ public final class Catalog {
         module("lootbox", "extra");
         module("optimizations", "extra", slider("optimizations.distance", 64, 16, 128));
         module("sounds", "extra", slider("sounds.explosions", 40, 0, 100), slider("sounds.hits", 100, 0, 100), slider("sounds.steps", 100, 0, 100));
-        module("customsounds", "extra", sound("customsounds.critsound", "chime"), sound("customsounds.hitsound", "off"), sound("customsounds.clicksound", "glass"),
+        module("customsounds", "extra", sound("customsounds.critsound", "crack"), sound("customsounds.hitsound", "off"), sound("customsounds.clicksound", "glass"),
             slider("customsounds.volume", 70, 0, 100), slider("customsounds.pitch", 100, 50, 200));
         module("autosprint", "extra");
         // Server-Schutz: riskante Module auf strengen Servern sperren (an, bis man ihn abschaltet)

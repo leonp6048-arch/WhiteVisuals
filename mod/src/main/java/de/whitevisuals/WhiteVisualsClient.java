@@ -100,6 +100,7 @@ public final class WhiteVisualsClient implements ClientModInitializer {
         Waypoints waypoints = new Waypoints(FabricLoader.getInstance().getGameDir().resolve("whitevisuals").resolve("waypoints.json"));
 
         Hud hud = new Hud(settings, waypoints);
+        Owned.init(FabricLoader.getInstance().getGameDir().resolve("whitevisuals"), Online.normalize(Online.address()));
         OnlineClient.init(settings);
         Visuals.hud = hud;
         HudElementRegistry.addLast(Identifier.of("whitevisuals", "hud"), (context, tickCounter) -> hud.render(context));

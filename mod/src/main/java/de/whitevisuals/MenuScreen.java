@@ -390,7 +390,12 @@ public final class MenuScreen extends Screen {
                     Ui.text(context, label, paneX + 2, y, 0xFFD6D6DC);
                     float cx = paneX + 2, cy = y + 11;
                     boolean sound = option.key().startsWith("customsounds.");
-                    for (String choice : option.choices()) {
+                    List<String> choices = Owned.visible(option.key(), option.choices());
+                    if (choices.isEmpty()) {
+                        Ui.text(context, tr("whitevisuals.owned.none"), paneX + 2, cy + 2, 0xFF6C6C76);
+                        cy += 14;
+                    }
+                    for (String choice : choices) {
                         String name = tr("whitevisuals.choice." + choice);
                         float w = Ui.width(name) + 10;
                         if (cx + w > paneX + paneW - 2 && cx > paneX + 2) { // Chips umbrechen

@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, dialog, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, safeStorage, shell } = require('electron');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -8,6 +8,8 @@ const { pathToFileURL } = require('node:url');
 const mc = require('./lib/minecraft.js');
 const update = require('./lib/update.js');
 const report = require('./lib/report.js');
+const account = require('./lib/account.js');
+const microsoft = require('./lib/microsoft.js');
 
 if (process.env.WV_USER_DATA) app.setPath('userData', process.env.WV_USER_DATA); // für Tests
 
@@ -31,6 +33,49 @@ function log(...parts) {
     if (fs.existsSync(file) && fs.statSync(file).size > 200000) fs.renameSync(file, `${file}.old`);
     fs.appendFileSync(file, `${new Date().toISOString()} ${parts.join(' ')}\n`);
   } catch { /* ohne Protokoll weiter */ }
+}
+
+/* ---------- WhiteVisuals-Konto ---------- */
+const sessionFile = () => path.join(app.getPath('userData'), 'session.bin');
+/* Mit der Windows-Anmeldung verschlüsselt; ohne Verschlüsselung bleibt die Sitzung nur im Speicher */
+async function saveSession(token) {
+  if (!token) return account.writeSession(sessionFile(), null);
+  if (!await safeStorage.isAsyncEncryptionAvailable()) return;
+  const data = await safeStorage.encryptStringAsync(token);
+  account.writeSession(sessionFile(), token, () => data);
+}
+async function loadSession() {
+  try {
+    const opened = await safeStorage.decryptStringAsync(fs.readFileSync(sessionFile()));
+    const text = typeof opened === 'string' ? opened : opened?.result;
+    return account.readSession(sessionFile(), () => text);
+  } catch {
+    return null;
+  }
+}
+let session = { token: null, me: null, beta: false, state: 'out' }; // out | checking | in | offline
+let msLogin = null; // laufende Microsoft-Anmeldung: { userCode, url, cancelled }
+
+const api = (method, route, body) => account.call(release.server, method, route, { token: session.token, body });
+
+/* Konto neu laden; abgelaufene Anmeldung = abmelden, ohne Netz = letzter Stand bleibt */
+async function refreshAccount() {
+  if (!session.token) return;
+  try {
+    const [me, health] = await Promise.all([api('GET', '/api/me'), api('GET', '/api/health').catch(() => null)]);
+    session = { ...session, me, beta: health?.payments === 'beta', state: 'in' };
+    // Look vom Konto übernehmen: was auf der Website oder im Spiel gewählt wurde, gilt auch hier
+    if (me.look && Object.keys(me.look).length) store({ look: { ...settings.look, ...me.look } });
+  } catch (error) {
+    if (error.code === 'expired') { signOut(); return; }
+    session = { ...session, state: session.me ? 'in' : 'offline' };
+  }
+  publish();
+}
+
+function signOut() {
+  session = { token: null, me: null, beta: false, state: 'out' };
+  saveSession(null).catch(() => {});
 }
 
 const bundleNow = () => mc.BUNDLE;
@@ -61,8 +106,6 @@ function publish() {
 function snapshot() {
   return {
     settings,
-    accounts: settings.accounts || [],
-    currentAccount: settings.currentAccount || null,
     gameDirExists: fs.existsSync(settings.gameDir),
     maxRam: mc.maxRam(os.totalmem()),
     // Schnelle Prüfung ohne Windows-Abfrage; ob die App wirklich da ist, klärt „Spielen“
@@ -73,7 +116,15 @@ function snapshot() {
     appVersion: VERSION,
     updates,
     canSend: Boolean(release.server),
+    account: { state: session.state, me: session.me, beta: session.beta, mayPlay: account.mayPlay(session.me) },
+    server: release.server,
+    ms: { setUp: Boolean(release.msClientId), pending: msLogin && !msLogin.cancelled ? { userCode: msLogin.userCode, url: msLogin.url } : null },
   };
+}
+
+/* Look auch im Konto speichern (Website und Spiel sehen ihn); ohne Netz nur lokal */
+function syncLook() {
+  if (session.token) api('PUT', '/api/me', { look: settings.look }).then((me) => { session.me = me; }).catch(() => {});
 }
 
 function store(patch) {
@@ -87,18 +138,6 @@ function store(patch) {
   }
 }
 
-/* TLauncher Auto-Login aktivieren, damit Minecraft direkt ohne Login-Bildschirm startet */
-mc.enableTlauncherAutoLogin = function() {
-  const tlauncherProps = path.join(process.env.APPDATA || path.join(process.env.USERPROFILE, 'AppData', 'Roaming'), '.tlauncher', 'legacy', 'Minecraft', 'tl.properties');
-  try {
-    const content = fs.readFileSync(tlauncherProps, 'utf8');
-    const updated = content.replace(/^login\.auto=false$/m, 'login.auto=true');
-    if (updated !== content) {
-      fs.writeFileSync(tlauncherProps, updated);
-    }
-  } catch { /* TLauncher nicht installiert oder Eigenschaften nicht lesbar */ }
-};
-
 /* Nur die eigene Seite darf die Brücke benutzen */
 function handle(channel, fn) {
   ipcMain.handle(channel, (event, ...args) => {
@@ -108,7 +147,11 @@ function handle(channel, fn) {
 }
 
 handle('state', snapshot);
-handle('save', (patch) => { store(patch && typeof patch === 'object' ? patch : {}); return snapshot(); });
+handle('save', (patch) => {
+  store(patch && typeof patch === 'object' ? patch : {});
+  if (patch?.look) syncLook();
+  return snapshot();
+});
 handle('chooseDir', async () => {
   const result = await dialog.showOpenDialog(win, { defaultPath: settings.gameDir, properties: ['openDirectory'] });
   if (!result.canceled && result.filePaths[0]) {
@@ -123,68 +166,92 @@ handle('open', async (key) => {
   if (!fs.existsSync(target) || !fs.statSync(target).isDirectory()) return { error: 'noFolder' };
   return (await shell.openPath(target)) ? { error: 'noFolder' } : { ok: true };
 });
+handle('login', async (login, password) => {
+  try {
+    const result = await account.call(release.server, 'POST', '/api/auth/login', { body: { login: String(login || ''), password: String(password || '') } });
+    session = { token: result.token, me: result.me, beta: false, state: 'in' };
+    try { await saveSession(result.token); } catch { /* nur für diese Sitzung */ }
+    await refreshAccount();
+    return { ok: true };
+  } catch (error) {
+    return { error: error.code || 'offline' };
+  }
+});
+handle('logout', async () => {
+  try { await api('POST', '/api/auth/logout'); } catch { /* lokal trotzdem abmelden */ }
+  signOut();
+  return snapshot();
+});
+handle('refreshAccount', async () => { await refreshAccount(); return snapshot(); });
+handle('website', (hash) => shell.openExternal(`${release.server}/${/^#[\w-]*$/.test(hash) ? hash : ''}`));
+handle('friends', async () => {
+  try { return await api('GET', '/api/me/friends'); } catch (error) { return { error: error.code || 'offline' }; }
+});
+handle('unlink', async (uuid) => {
+  try { session.me = await api('DELETE', `/api/me/players/${String(uuid).replace(/[^0-9a-f-]/gi, '')}`); } catch (error) { return { error: error.code || 'offline' }; }
+  return snapshot();
+});
+/* Microsoft: Code anzeigen, Seite öffnen, auf Bestätigung warten, dann das Minecraft-Konto beim Server verknüpfen */
+handle('msStart', async () => {
+  if (msLogin) msLogin.cancelled = true;
+  let device;
+  try { device = await microsoft.start(release.msClientId); } catch (error) { return { error: error.code }; }
+  const current = { userCode: device.userCode, url: device.url, cancelled: false };
+  msLogin = current;
+  shell.openExternal(device.url);
+  publish();
+  (async () => {
+    let result;
+    try {
+      const token = await microsoft.finish(release.msClientId, device, { cancelled: () => current.cancelled });
+      session.me = await api('POST', '/api/me/minecraft', { token });
+      result = { ok: true };
+    } catch (error) {
+      result = { error: error.code || 'msXbox' };
+    }
+    if (msLogin === current) msLogin = null;
+    if (!current.cancelled) win?.webContents.send('ms-result', result);
+    publish();
+  })();
+  return { ok: true, userCode: device.userCode, url: device.url };
+});
+handle('msCancel', () => { if (msLogin) msLogin.cancelled = true; msLogin = null; return snapshot(); });
+
 handle('play', async () => {
+  if (!account.mayPlay(session.me)) return { error: session.me ? 'noPlan' : 'signedOut' };
   const launcher = mc.findLauncher();
   if (!launcher) return { error: 'noLauncher' };
   if (launcher.broken) return { error: 'brokenLauncher' };
-  const progress = (pct, step) => win?.webContents.send('progress', { percent: pct, step });
   try {
-    // Bei TLauncher wird automatisch dessen Spielverzeichnis verwendet,
-    // damit Mods, Profil und Konfiguration dort landen, wo der Client sie lädt.
-    if (launcher.isTLauncher) {
-      const tlauncherGameDir = mc.tlauncherGameDir(process.env);
-      settings = mc.cleanSettings({ ...settings, gameDir: tlauncherGameDir });
-    } else {
-      settings = mc.cleanSettings({ ...settings, gameDir: settings.gameDir });
-    }
-    mc.writeJson(settingsFile(), settings);
+    progress(10);
     const instance = mc.prepare(settings.gameDir, settings, bundleNow(), { update: modNow()?.file ?? null, server: release.server });
-    progress(40, 'modReady');
-    // Phase 2: Shader-Installation (Sodium, Iris, Complementary von Modrinth)
+    progress(35);
+    // Konto an die Mod übergeben: Besitz (Cosmetics-Auswahl) und ein frischer Code, der dieses Minecraft-Konto verknüpft
+    account.writeOwned(instance, session.me, session.beta);
+    try { account.writeLinkCode(instance, (await api('POST', '/api/me/link-code')).code); } catch (error) { log('Verknüpfungscode:', error.code || ''); }
+    progress(50);
     await mc.installShaders(instance, settings); // Sodium, Iris und Complementary von Modrinth (je nach Variante)
-    progress(70, 'shadersReady');
-    // Phase 2.1: TLauncher Auto-Login aktivieren, damit Minecraft direkt startet
-    if (launcher.isTLauncher) {
-      try { mc.enableTlauncherAutoLogin(); } catch (_) {}
-    }
-    // Phase 3: Minecraft-Prozess starten
-    progress(90, 'starting');
-    return new Promise((resolve) => {
-      const child = spawn(launcher.command, launcher.args, { detached: true, stdio: 'ignore', cwd: path.dirname(launcher.command) });
-      child.once('error', () => { progress(0, 'error'); resolve({ error: 'noLauncher' }); });
-      child.once('spawn', () => { child.unref(); progress(100, 'started'); resolve({ ok: true }); });
-    });
+    progress(90);
   } catch (error) {
-    progress(0, 'error');
     log('Spielstart:', error.code || '', error.message);
-    return { error: ['noVersion', 'noProfiles', 'badProfiles', 'noBundle', 'shaderDownload', 'write'].includes(error.code) ? error.code : 'write' };
+    return { error: ['noVersion', 'noProfiles', 'badProfiles', 'noBundle', 'shaderDownload'].includes(error.code) ? error.code : 'write' };
   }
+  return new Promise((resolve) => {
+    const child = spawn(launcher.command, launcher.args, { detached: true, stdio: 'ignore' });
+    child.once('error', () => resolve({ error: 'noLauncher' }));
+    child.once('spawn', () => { child.unref(); progress(100); resolve({ ok: true }); });
+  });
 });
-handle('splash', async () => {
-  // Signal that the mod should show the WhiteVisuals splash screen
-  const instanceDir = mc.instanceDir(settings.gameDir);
-  const ready = fs.existsSync(path.join(instanceDir, 'whitevisuals', 'shaders-ready'));
-  return { splashReady: ready };
-});
-handle('accounts.get', async () => {
-  return data.accounts || [];
-});
-handle('accounts.set', async (accounts) => {
-  settings.accounts = accounts;
-  mc.writeJson(settingsFile(), settings);
-  return { ok: true };
-});
-handle('accounts.add', async (account) => {
-  const accounts = await handle('accounts.get');
-  accounts.push(account);
-  await handle('accounts.set', accounts);
-  return { ok: true };
-});
-handle('accounts.delete', async (accountName) => {
-  const accounts = await handle('accounts.get');
-  const filtered = accounts.filter((acc) => acc.name !== accountName);
-  await handle('accounts.set', filtered);
-  return { ok: true };
+const progress = (percent) => win?.webContents.send('progress', percent);
+handle('checkUpdates', async () => { await checkUpdates(); return snapshot(); });
+handle('installUpdate', async () => {
+  // erneut prüfen: die Datei darf seit dem Laden nicht verändert worden sein
+  if (!newLauncher || !update.intact(newLauncher.file, newLauncher.entry)) return { error: 'checksum' };
+  const child = spawn(newLauncher.file, [], { detached: true, stdio: 'ignore' });
+  return new Promise((resolve) => {
+    child.once('error', (error) => { log('Update starten:', error.message); resolve({ error: 'write' }); });
+    child.once('spawn', () => { child.unref(); resolve({ ok: true }); setTimeout(() => app.quit(), 500); });
+  });
 });
 
 const collectReport = () => report.zip(report.collect({
@@ -244,9 +311,14 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   app.on('second-instance', () => { if (win?.isMinimized()) win.restore(); win?.focus(); });
   process.on('uncaughtException', (error) => { log('Fehler:', error.stack || error.message); });
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
     settings = mc.readSettings(settingsFile());
     log('Start', VERSION);
+    const token = await loadSession();
+    if (token) {
+      session = { token, me: null, beta: false, state: 'checking' };
+      refreshAccount();
+    }
     createWindow();
     checkUpdates();
     setInterval(checkUpdates, 6 * 3600e3).unref();

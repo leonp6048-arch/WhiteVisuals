@@ -5,6 +5,7 @@ uniform sampler2D InSampler;
 uniform sampler2D InDepthSampler;
 uniform sampler2D ParamsSampler;
 uniform sampler2D NearSampler; // grobe Maske aus hand_mask/hand_spread
+uniform sampler2D BehindSampler; // Welt ohne Hand (nur ohne Shaderpack, siehe BehindHand)
 
 in vec2 texCoord;
 
@@ -74,6 +75,13 @@ void main() {
             float light = dot(base.rgb, vec3(0.299, 0.587, 0.114));
             vec3 glass = tint * (0.35 + light * 0.95) + vec3(pow(light, 3.0) * 0.35);
             float band = pow(max(0.0, sin((texCoord.x + texCoord.y) * 14.0 - time * 6.2831853 * 0.4)), 18.0);
+            if (limit > 0.9) {
+                // Durchsichtig: die Welt dahinter, leicht gebrochen an den Kanten der Hand, getönt; die Hand bleibt als Hauch sichtbar
+                vec2 bend = vec2(dFdx(light), dFdy(light)) * 18.0 + (vec2(halo) - 0.5) * 0.004;
+                vec3 behind = texture(BehindSampler, clamp(texCoord + bend * px * 40.0, vec2(0.0), vec2(1.0))).rgb;
+                vec3 see = behind * mix(vec3(1.0), tint, 0.3) * 1.05 + base.rgb * 0.22 + vec3(pow(light, 3.0) * 0.25);
+                glass = mix(glass, see, 0.8);
+            }
             color = mix(base.rgb, glass + band * 0.35, fill);
             color += tint * halo * glow * 0.55;
         } else if (mode == 1) { // Fluss: bewegte Farbschlieren

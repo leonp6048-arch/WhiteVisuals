@@ -33,7 +33,8 @@ final class WorldFx {
     /** kind: 0 Schnee, 1 Blüte, 2 Pollen, 3 Blatt */
     private record Flake(Vec3d at, Vec3d velocity, long born, long life, int kind, double spin) {}
     /** humanoid: zweibeinige Gestalt (Spieler, Zombie …), sonst Quader in der Größe des Wesens */
-    private record Kill(Vec3d base, double height, double width, float yaw, boolean humanoid, long born) {}
+    /** entity: das getötete Wesen selbst, damit der Geist seine echte Gestalt zeigen kann */
+    private record Kill(Vec3d base, double height, double width, float yaw, boolean humanoid, long born, LivingEntity entity) {}
     private final java.util.Set<Integer> dying = new java.util.HashSet<>();
     /** kind: 0 Lichtpunkt, 1 Glaswürfel, 2 Stern */
     private record Mote(Vec3d at, Vec3d drift, long born, long life, int kind, double size) {}
@@ -44,6 +45,7 @@ final class WorldFx {
     private static final int[] DIGITS = {0b1111110, 0b0110000, 0b1101101, 0b1111001, 0b0110011, 0b1011011, 0b1011111, 0b1110000, 0b1111111, 0b1111011};
 
     private final Settings settings;
+    private WorldRenderContext context; // für Effekte, die echte Modelle zeichnen (Geist)
     private final List<Ring> rings = new ArrayList<>();
     private final List<Spark> sparks = new ArrayList<>();
     private final Deque<Vec3d> trail = new ArrayDeque<>();
@@ -247,7 +249,7 @@ final class WorldFx {
             || entity instanceof net.minecraft.entity.mob.AbstractSkeletonEntity || entity instanceof net.minecraft.entity.mob.AbstractPiglinEntity
             || entity instanceof net.minecraft.entity.passive.MerchantEntity || entity instanceof net.minecraft.entity.mob.IllagerEntity
             || entity.getHeight() / Math.max(0.1, entity.getWidth()) > 2.6;
-        return new Kill(entity.getEntityPos(), entity.getHeight(), entity.getWidth(), entity.getBodyYaw(), humanoid, System.currentTimeMillis());
+        return new Kill(entity.getEntityPos(), entity.getHeight(), entity.getWidth(), entity.getBodyYaw(), humanoid, System.currentTimeMillis(), entity);
     }
 
     /** Für den Spieltest: Todes-Effekt und Sprungkreis sofort zeigen */
@@ -309,6 +311,7 @@ final class WorldFx {
         buffer = consumers.getBuffer(RenderLayers.eyes(GLOW));
         bloomByShader = HandShader.irisPack();
         entry = context.matrices().peek();
+        this.context = context;
         long now = System.currentTimeMillis();
 
         if (settings.enabled("sky")) skyPreset(now);
@@ -750,7 +753,11 @@ final class WorldFx {
         Vec3d forwardDir = new Vec3d(-Math.sin(yaw), 0, Math.cos(yaw)), side = new Vec3d(Math.cos(yaw), 0, Math.sin(yaw));
         Vec3d base = kill.base.add(0, rise, 0).add(side.multiply(sway));
         int tone = Ui.mix(color, color2, (float) phase);
-        if (kill.humanoid) {
+        // Echte Gestalt des Wesens (jedes Mob mit eigenem Modell); nur ohne Modell die Blöcke unten
+        if (Ghost.draw(context, kill.entity, base, kill.yaw, Ui.mix(tone, 0xFFFFFF, 0.35f), 0.55f * fade)) {
+            // Leuchtender Kern hinter der Figur, damit sie wie ein Geist strahlt
+            orb(base.add(0, kill.height * 0.55, 0), Math.max(kill.height, kill.width) * 0.8, tone, 0.18f * fade);
+        } else if (kill.humanoid) {
             // Körperteile wie beim Spielermodell (Blöcke): Kopf, Rumpf, Arme, Beine; die Arme heben sich langsam
             double lift = Math.toRadians(-20 - 60 * Math.min(1, phase * 1.5));
             part(base, side, forwardDir, 0, 1.5 * s, 0, 0.25 * s, 0.25 * s, 0.25 * s, 0, tone, fade);              // Kopf

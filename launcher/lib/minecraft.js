@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { COSMETICS, shopItem, DEFAULT_LOOK } = require('../../js/logic.js');
+const { COSMETICS, DEFAULT_LOOK } = require('../../js/logic.js');
 
 const LANGS = ['de', 'en', 'uk', 'ru'];
 const FOLDERS = { game: '', mods: 'mods', resourcepacks: 'resourcepacks', screenshots: 'screenshots', logs: 'logs' };
@@ -37,8 +37,8 @@ function cleanSettings(raw, totalBytes = os.totalmem()) {
   const limit = maxRam(totalBytes);
   const look = { ...DEFAULT_LOOK };
   for (const [slot, ids] of Object.entries(COSMETICS)) {
-    // Shop-Stücke werden erst gespeichert, wenn ein Konto-Server den Besitz bestätigen kann
-    if (ids.includes(input.look?.[slot]) && !shopItem(input.look[slot])) look[slot] = input.look[slot];
+    // Shop-Stücke prüft der Server beim Speichern im Konto, die Mod zeigt nur Gekauftes
+    if (ids.includes(input.look?.[slot])) look[slot] = input.look[slot];
   }
   return {
     gameDir: typeof input.gameDir === 'string' && path.isAbsolute(input.gameDir) ? input.gameDir : defaultGameDir(),
@@ -72,12 +72,7 @@ const FABRIC = require(`./fabric-${MOD_MC}.json`);
 const BUNDLE = path.join(__dirname, '..', 'bundle', MOD_MC);
 /* Version aus dem Namen der mitgelieferten Mod-Datei */
 const modVersion = (bundle = BUNDLE) => /^whitevisuals-([\d.]+?)\.jar$/.exec((bundleJars(bundle) || []).find((n) => n.startsWith('whitevisuals-')) || '')?.[1] || '0.0.0';
-const instanceDir = (gameDir) => {
-  // Bei TLauncher Legacy nutzen wir direkt den game-Ordner, damit Mods in /mods landen
-  // und vom Launcher ohne Profil-Umschaltung gefunden werden.
-  if (gameDir.includes('.tlauncher')) return gameDir;
-  return path.join(gameDir, 'whitevisuals', `instance-${MOD_MC}`);
-};
+const instanceDir = (gameDir) => path.join(gameDir, 'whitevisuals', `instance-${MOD_MC}`);
 
 /* Die Jars aus dem Bundle oder null, solange der Mod nicht gebaut wurde */
 function bundleJars(bundle = BUNDLE) {
@@ -127,7 +122,7 @@ function readProfiles(gameDir) {
   });
 }
 
-/* Legt im offiziellen Launcher oder TLauncher das Profil „WhiteVisuals“ an. Fremde Profile bleiben unverändert.
+/* Legt im offiziellen Launcher das Profil „WhiteVisuals“ an. Fremde Profile bleiben unverändert.
    Vor der ersten Änderung entsteht eine Sicherung; bei unlesbarer Datei wird nichts geschrieben. */
 function saveProfile(gameDir, { version, ram, instance }, now = new Date().toISOString()) {
   if (!listVersions(gameDir).includes(version)) throw failure('noVersion');
@@ -276,124 +271,24 @@ function storeLocation(run = execFileSync) {
   } catch { return null; }
 }
 
-/* ---------- Launcher-Suche ---------- */
-
-/* Offiziellen Minecraft Launcher finden: Legacy Launcher, Desktop-App oder Store-App.
-   Gibt null zurück, wenn keiner gefunden wird.
-   Für die Store-App wird 'explorer.exe' mit dem minecraft:-Protokoll zurückgegeben.
-   Liefert { broken: true }, wenn die Store-App existiert, aber weder sie noch ein
-   Desktop-Launcher startbar sind. */
-function findLauncher(env = process.env, exists = fs.existsSync, run = execFileSync) {
-  if (process.platform !== 'win32') return null;
-
-  const localAppData = env.LOCALAPPDATA;
-  const programFilesX86 = env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)';
-
-  let storeBroken = false;
-
-  // 1. Legacy Launcher (TLauncher legacy): liegt in AppData\Roaming\.tlauncher
-  //    PRÄFERENZ: User will explizit den Legacy Launcher nutzen
-  const roaming = env.APPDATA;
-  if (roaming) {
-    const llPath = path.join(roaming, '.tlauncher', 'legacy', 'Minecraft', 'LL.exe');
-    if (exists(llPath)) {
-      return { command: llPath, args: [], isTLauncher: true };
+/* Offiziellen Minecraft Launcher finden. Nur dieser übernimmt Anmeldung und Spielstart.
+   { broken: true }: Windows kennt die Store-App noch, aber ihre Dateien fehlen. */
+function findLauncher(env = process.env, exists = fs.existsSync, location = storeLocation) {
+  let broken = false;
+  if (env.LOCALAPPDATA && exists(path.join(env.LOCALAPPDATA, 'Packages', STORE_APP))) {
+    // Der Datenordner bleibt auch liegen, wenn die Programmdateien gelöscht wurden
+    const dir = location();
+    if (dir === null || (dir && exists(path.join(dir, 'AppxManifest.xml')))) {
+      return { command: 'explorer.exe', args: [`shell:AppsFolder\\${STORE_APP}!Minecraft`] };
     }
+    broken = true;
   }
-
-  // 2. Microsoft Store App prüfen
-  if (localAppData) {
-    const storeData = path.join(localAppData, 'Packages', STORE_APP);
-    if (exists(storeData)) {
-      const storeLoc = storeLocation(run) || storeData;
-      if (exists(path.join(storeLoc, 'AppxManifest.xml'))) {
-        return { command: 'explorer.exe', args: ['minecraft:'], isStore: true };
-      }
-      storeBroken = true; // Store-App vorhanden, aber nicht startbar
-    }
-  }
-
-  // 3. Desktop-App (Minecraft Launcher)
-  if (programFilesX86) {
-    const desktop = path.join(programFilesX86, 'Minecraft Launcher', 'MinecraftLauncher.exe');
-    if (exists(desktop)) {
-      return { command: desktop, args: [], isTLauncher: false };
-    }
-  }
-
-  return storeBroken ? { broken: true } : null;
+  const exe = [
+    path.join(env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'Minecraft Launcher', 'MinecraftLauncher.exe'),
+    'C:\\XboxGames\\Minecraft Launcher\\Content\\Minecraft.exe',
+  ].find((file) => exists(file));
+  if (exe) return { command: exe, args: [] };
+  return broken ? { broken: true } : null;
 }
 
-/* ---------- Java ---------- */
-
-/* Ein Java 21 finden: mitgeliefertes JRE, Minecraft-eigenes JRE, oder im PATH/PROGRAMFILES */
-function findJava(env = process.env, exists = fs.existsSync, platform = process.platform) {
-  const candidates = [];
-  if (env.JAVA_HOME) candidates.push(path.join(env.JAVA_HOME, 'bin', platform === 'win32' ? 'java.exe' : 'java'));
-  if (platform === 'win32') {
-    const pf = env['ProgramFiles'] || 'C:\\Program Files';
-    for (const vendor of ['Java', 'Eclipse Adoptium', 'Microsoft', 'Zulu', 'BellSoft', 'Amazon Corretto']) {
-      try {
-        for (const name of fs.readdirSync(path.join(pf, vendor))) candidates.push(path.join(pf, vendor, name, 'bin', 'java.exe'));
-      } catch { /* nicht vorhanden */ }
-    }
-  }
-  const found = candidates.find((file) => exists(file));
-  return found || 'java';
-}
-
-/* ---------- Launcher-Suche ---------- */
-
-/* Offiziellen Minecraft Launcher finden: Desktop-App oder Store-App.
-   Gibt null zurück, wenn keiner gefunden wird.
-   Für die Store-App wird 'explorer.exe' mit dem minecraft:-Protokoll zurückgegeben.
-   Liefert { broken: true }, wenn die Store-App existiert, aber weder sie noch ein
-   Desktop-Launcher startbar sind. */
-function findLauncher(env = process.env, exists = fs.existsSync, run = execFileSync) {
-  if (process.platform !== 'win32') return null;
-
-  const localAppData = env.LOCALAPPDATA;
-  const programFilesX86 = env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)';
-
-  let storeBroken = false;
-
-  // 1. Legacy Launcher (TLauncher legacy): liegt in AppData\Roaming\.tlauncher
-  //    PRÄFERENZ: User will explizit den Legacy Launcher nutzen
-  const roaming = env.APPDATA;
-  if (roaming) {
-    const llPath = path.join(roaming, '.tlauncher', 'legacy', 'Minecraft', 'LL.exe');
-    if (exists(llPath)) {
-      return { command: llPath, args: [], isTLauncher: true };
-    }
-  }
-
-  // 2. Microsoft Store App prüfen
-  if (localAppData) {
-    const storeData = path.join(localAppData, 'Packages', STORE_APP);
-    if (exists(storeData)) {
-      const storeLoc = storeLocation(run) || storeData;
-      if (exists(path.join(storeLoc, 'AppxManifest.xml'))) {
-        return { command: 'explorer.exe', args: ['minecraft:'], isStore: true };
-      }
-      storeBroken = true; // Store-App vorhanden, aber nicht startbar
-    }
-  }
-
-  // 3. Desktop-App (Minecraft Launcher)
-  if (programFilesX86) {
-    const desktop = path.join(programFilesX86, 'Minecraft Launcher', 'MinecraftLauncher.exe');
-    if (exists(desktop)) {
-      return { command: desktop, args: [], isTLauncher: false };
-    }
-  }
-
-  return storeBroken ? { broken: true } : null;
-}
-
-/* Spielverzeichnis des TLauncher Legacy: .tlauncher/legacy/Minecraft/game */
-function tlauncherGameDir(env = process.env) {
-  const roaming = env.APPDATA || path.join(env.USERPROFILE, 'AppData', 'Roaming');
-  return path.join(roaming, '.tlauncher', 'legacy', 'Minecraft', 'game');
-}
-
-module.exports = { BUNDLE, modVersion, saveBackend, MODRINTH, installShaders, MOD_MC, FABRIC, instanceDir, bundleJars, installMod, installFabric, prepare, FOLDERS, defaultGameDir, tlauncherGameDir, listVersions, maxRam, cleanSettings, readSettings, writeJson, saveProfile, saveClientConfig, findJava, findLauncher };
+module.exports = { BUNDLE, modVersion, saveBackend, MODRINTH, installShaders, MOD_MC, FABRIC, instanceDir, bundleJars, installMod, installFabric, prepare, FOLDERS, defaultGameDir, listVersions, maxRam, cleanSettings, readSettings, writeJson, saveProfile, saveClientConfig, findLauncher };

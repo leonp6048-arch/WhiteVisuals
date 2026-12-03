@@ -491,6 +491,10 @@
     $('#authSubmit').textContent = t(register ? 'auth.submitRegister' : 'auth.submitLogin');
     $('#authHint').textContent = t(server ? 'auth.hintServer' : 'auth.hint');
     $$('[data-register]').forEach((el) => (el.hidden = !register));
+    // Mit Server: Anmeldung auch mit dem Benutzernamen
+    const byName = server && !register;
+    $('[name="email"]').type = byName ? 'text' : 'email';
+    $('#authEmailLabel').textContent = t(byName ? 'auth.emailOrName' : 'auth.email');
     $('[name="password"]').autocomplete = register ? 'new-password' : 'current-password';
     clearErrors();
   }
@@ -524,14 +528,14 @@
       $('#authError').hidden = false;
     };
     if (register && !/^\w{3,16}$/.test(name)) return fail(field('name'), 'auth.errName');
-    if (!email || !field('email').validity.valid) return fail(field('email'), 'auth.errEmail');
+    if (!email || !field('email').validity.valid || (register && !email.includes('@'))) return fail(field('email'), 'auth.errEmail');
     if (password.length < 8) return fail(field('password'), 'auth.errPassword');
     if (register && password !== field('repeat').value) return fail(field('repeat'), 'auth.errRepeat');
     if (register && !field('terms').checked) return fail(field('terms'), 'auth.errTerms');
     if (server) {
       const button = $('#authSubmit');
       button.disabled = true;
-      (register ? api.register({ email, name, password, termsAccepted: true }) : api.login({ email, password }))
+      (register ? api.register({ email, name, password, termsAccepted: true }) : api.login({ login: email, password }))
         .then((me) => { applyMe(me); signedIn(form); })
         .catch((error) => fail(field(error.code === 'name' ? 'name' : error.code === 'password' || error.code === 'login' ? 'password' : 'email'), ERRORS[error.code] || 'server.error'))
         .finally(() => (button.disabled = false));
@@ -568,7 +572,7 @@
       <ul class="list"><li><span>${t('auth.email')}</span><b>${esc(state.session)}</b></li><li><span>${t('profile.modules')}</span><b>${a.modules.length}</b></li></ul>
       ${server ? `<h3>${t('link.title')}</h3><p class="hint">${t('link.text')}</p>
       ${a.players?.length ? `<ul class="list">${a.players.map((p) => `<li><span>${esc(p.name)}</span><button class="btn btn-sm" type="button" data-action="unlink" data-id="${esc(p.uuid)}">${t('link.remove')}</button></li>`).join('')}</ul>` : ''}
-      <div class="row"><button class="btn" type="button" data-action="linkCode">${t('link.create')}</button><button class="btn" type="button" data-action="exportData">${t('privacy.export')}</button></div>` : ''}
+      <div class="row"><button class="btn" type="button" data-action="showFriends">${t('friends.show')}</button><button class="btn" type="button" data-action="linkCode">${t('link.create')}</button><button class="btn" type="button" data-action="exportData">${t('privacy.export')}</button></div>` : ''}
       <div class="row"><button class="btn" type="button" data-action="logout">${t('profile.logout')}</button><button class="btn" type="button" data-action="askDelete">${t('profile.delete')}</button></div>`],
     inventar: ['cab.inventory', (a) => `
       <h3>${t('menu.equipped')}</h3><ul class="list">${lookRows()}</ul>${link('#konto-cosmetics', 'inv.change')}
@@ -839,6 +843,14 @@
       remote(() => api.linkCode(), (result) => openInfo(t('link.title'), `<p class="big code">${esc(result.code)}</p><p>${t('link.howto', { n: result.minutes })}</p>`));
     },
     unlink(button) { remote(() => api.unlink(button.dataset.id)); },
+    /* Freunde aus dem Spiel, für alle verknüpften Minecraft-Konten */
+    showFriends() {
+      remote(() => api.friends(), (result) => {
+        const status = (f) => t(f.state === 'accepted' ? (f.online ? (f.server ? 'friends.onServer' : 'friends.online') : 'friends.offline') : `friends.${f.state}`, { server: esc(f.server || '') });
+        openInfo(t('friends.title'), !result.players.length ? `<p>${t('friends.noPlayer')}</p>` : result.players.map((p) => `<h3>${esc(p.name)}</h3>${p.friends.length
+          ? `<ul class="list">${p.friends.map((f) => `<li><span>${esc(f.name)}</span><b>${status(f)}</b></li>`).join('')}</ul>` : `<p>${t('friends.none')}</p>`}`).join(''));
+      });
+    },
     exportData() { remote(() => api.exportData(), (data) => download('whitevisuals-daten.json', JSON.stringify(data, null, 2))); },
     logout() {
       trial = {};

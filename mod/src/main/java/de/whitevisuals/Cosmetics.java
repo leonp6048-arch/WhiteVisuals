@@ -272,9 +272,14 @@ public final class Cosmetics {
     /** Was ein Spieler trägt; null = nicht getragen */
     record Worn(String hat, String mood, boolean moodIcon, String back, String wings, boolean flap, String pet, String petSpot, String item) {
         static Worn own(Settings s) {
-            return new Worn(s.enabled("headwear") ? s.get("headwear.design") : null, s.enabled("mood") ? s.get("mood.design") : null, s.on("mood.icon"),
-                s.enabled("backpack") ? s.get("backpack.design") : null, s.enabled("wings") ? s.get("wings.design") : null, s.on("wings.flap"),
-                s.enabled("pet") ? s.get("pet.type") : null, s.get("pet.spot"), s.enabled("helditem") ? s.get("helditem.design") : null);
+            return new Worn(mine(s, "headwear"), mine(s, "mood"), s.on("mood.icon"), mine(s, "backpack"), mine(s, "wings"), s.on("wings.flap"),
+                s.enabled("pet") ? s.get("pet.type") : null, s.get("pet.spot"), mine(s, "helditem"));
+        }
+
+        /** Gewähltes Design, wenn das Modul an und das Stück frei oder gekauft ist */
+        private static String mine(Settings s, String module) {
+            String id = s.enabled(module) ? s.get(module + ".design") : null;
+            return id != null && Owned.has(id) ? id : null;
         }
 
         /** Veröffentlichter Look vom Server; unbekannte Namen zeichnet voxels()/sprite() einfach nicht */

@@ -19,6 +19,7 @@ const REPORT_LIMIT = 3 * 1024 * 1024;
 
 async function createApp(config, { injectedDb, heartbeat } = {}) {
   const db = await openDb(config, injectedDb);
+  payments.configure(config);
   const hub = createHub(db, { heartbeat });
   const app = express();
   app.disable('x-powered-by');

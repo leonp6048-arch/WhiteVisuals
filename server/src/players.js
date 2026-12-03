@@ -37,4 +37,24 @@ function checkSkin(base64) {
   return png.toString('base64');
 }
 
-module.exports = { parse, publicProfile, areFriends, friendIds, ownedByPlayer, checkSkin, cleanLook };
+/* Freunde eines Spielers mit Status; hub kennt, wer gerade online ist */
+async function friendList(db, hub, uuid) {
+  const rows = await db.query('SELECT a, b, state FROM friends WHERE a = $1 OR b = $2', [uuid, uuid]);
+  const list = [];
+  for (const row of rows) {
+    const other = row.a === uuid ? row.b : row.a;
+    const player = await db.one('SELECT * FROM players WHERE uuid = $1', [other]);
+    if (!player) continue;
+    const accepted = row.state === 'accepted';
+    list.push({
+      uuid: other, name: player.name,
+      state: accepted ? 'accepted' : row.a === uuid ? 'outgoing' : 'incoming',
+      online: accepted && hub.isOnline(other),
+      server: accepted ? hub.serverOf(other) : null,
+      skin: accepted && player.skin ? { model: player.skin_model, at: player.skin_at } : null,
+    });
+  }
+  return list.sort((x, y) => x.name.localeCompare(y.name));
+}
+
+module.exports = { parse, publicProfile, areFriends, friendIds, ownedByPlayer, checkSkin, cleanLook, friendList };

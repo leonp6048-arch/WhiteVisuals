@@ -44,8 +44,8 @@ const need = (key) => assert.ok(Object.hasOwn(DICT, key), `Text fehlt: ${key}`);
 /* Shop: jedes Stück 0,50 € / 50 ₽ mit 3D-Modell oder Pose; ungekaufte lassen sich nicht ausrüsten */
 const Models = require('../js/models.js');
 const Sprites = require('../js/cosmetics.js');
-assert.strictEqual(WV.SHOP.length, 52);
-assert.strictEqual(new Set(WV.SHOP.map((s) => s.id)).size, 52);
+assert.strictEqual(WV.SHOP.length, 61);
+assert.strictEqual(new Set(WV.SHOP.map((s) => s.id)).size, 61);
 assert.strictEqual(WV.SHOP.filter((s) => s.slot === 'emote').length, 10);
 assert.deepStrictEqual(WV.ITEM_PRICE, { cents: 50, rub: 50 });
 for (const s of WV.SHOP) {

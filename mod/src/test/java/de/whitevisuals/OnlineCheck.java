@@ -188,12 +188,20 @@ public final class OnlineCheck {
             alice.deleteCloud(alice.cloud.get(0).id());
             await("gelöscht", () -> alice.cloud.isEmpty());
 
+            // Launcher legt einen Code ab: beim nächsten Verbinden verknüpft sich Bob von selbst mit seinem Konto
+            JsonObject bobAccount = post(base + "/api/auth/register", Online.object("email", "b@example.org", "name", "Bob", "password", "geheim-12345", "termsAccepted", true), null);
+            Path bobLink = Files.createTempDirectory("wv-link").resolve("link.txt");
+            Files.writeString(bobLink, post(base + "/api/me/link-code", new JsonObject(), bobAccount.get("token").getAsString()).get("code").getAsString());
+            bob.linkFile = bobLink;
+            check(!bob.linked(), "Bob noch nicht verknüpft");
+
             server.close();
             await("Server weg → offline", () -> !alice.online() && !bob.online());
             check(alice.looks.isEmpty() && bob.friends.isEmpty(), "Zwischenstände geleert");
             server = new Server(port, db);
             fake[0] = server.fake;
             await("nach Neustart wieder verbunden", () -> alice.online() && bob.online() && bob.friend("Alice") != null);
+            await("Code vom Launcher eingelöst", () -> bob.linked() && !Files.exists(bobLink));
             bob.remove(bob.friend("Alice").uuid());
             await("Entfernen", () -> alice.friends.isEmpty() && bob.friends.isEmpty());
             alice.enable(false);

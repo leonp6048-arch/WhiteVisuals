@@ -47,13 +47,16 @@
     moveIndicator();
   }
 
+  const signedIn = () => data.account.state === 'in' || data.account.state === 'checking' || data.account.state === 'offline';
+  const owns = (id) => !shopItem(id) || data.account.beta || (data.account.me?.owned || []).includes(id);
+
   function renderHome() {
-    const ready = data.gameDirExists && data.launcherFound && data.modReady;
+    const ready = data.gameDirExists && data.launcherFound && data.modReady && data.account.mayPlay;
     $('#version').textContent = `Minecraft ${data.modMc} · Fabric`;
     $('#play').disabled = busy || !ready;
     $('#play').classList.toggle('busy', busy);
     $('#playText').textContent = t(busy ? 'l.starting' : 'l.play');
-    const text = message ? t(message) : !data.gameDirExists ? t('l.noDir') : !data.launcherFound ? t('l.err.noLauncher') : !data.modReady ? t('l.err.noBundle') : t('l.ready');
+    const text = message ? t(message) : data.account.state === 'checking' ? t('l.acc.checking') : !data.account.mayPlay ? t(data.account.me ? 'l.err.noPlan' : 'l.err.signedOut') : !data.gameDirExists ? t('l.noDir') : !data.launcherFound ? t('l.err.noLauncher') : !data.modReady ? t('l.err.noBundle') : t('l.ready');
     const status = $('#status');
     if (status.textContent !== text) {
       status.textContent = text;
@@ -71,7 +74,7 @@
     $('#viewer').setAttribute('aria-label', t('cos.viewer'));
     $('#viewer canvas').look = { ...current };
     $('#slots').innerHTML = Object.entries(COSMETICS).filter(([slot]) => slot !== 'frame').map(([slot, ids]) => `<fieldset><legend>${t(`slot.${slot}`)}</legend><div class="options">${ids.map((id) =>
-      `<button type="button" class="btn btn-sm" data-slot="${slot}" data-id="${id}" aria-pressed="${current[slot] === id}">${t(`item.${id}`)}${shopItem(id) ? `<small>${money(50)}</small>` : ''}</button>`).join('')}</div></fieldset>`).join('');
+      `<button type="button" class="btn btn-sm${owns(id) ? ' owned' : ''}" data-slot="${slot}" data-id="${id}" aria-pressed="${current[slot] === id}">${t(`item.${id}`)}${shopItem(id) ? `<small>${owns(id) ? t('l.owned') : money(50)}</small>` : ''}</button>`).join('')}</div></fieldset>`).join('');
   }
 
   function renderSettings() {
@@ -92,23 +95,31 @@
     $('#sendReport').disabled = !data.canSend;
   }
 
-  function renderAccounts() {
-    const { accounts, currentAccount } = data;
-    $('#accountTotal').textContent = t('l.accountTotal', { n: accounts.length });
-    $('#accountCurrent').textContent = t('l.accountCurrent', { name: currentAccount ?? '—' });
-    const list = $('#accountList');
-    list.innerHTML = accounts.map((acc) => {
-      const isCurrent = acc.name === currentAccount;
-      return `<div class="account-row" data-account="${esc(acc.name)}">
-        <div class="account-avatar" style="--seed: ${acc.seed ?? 0}">${acc.name[0]?.toUpperCase() ?? '?'}</div>
-        <div class="account-info">
-          <div class="account-name">${esc(acc.name)}</div>
-          <div class="account-date">${acc.lastLogin ?? ''}</div>
-        </div>
-        <button type="button" class="btn btn-sm account-switch" data-account="${esc(acc.name)}" aria-label="${t('l.accountSwitch')} ${esc(acc.name)}">${isCurrent ? '✓' : '↻'}</button>
-        <button type="button" class="btn btn-sm btn-danger account-delete" data-account="${esc(acc.name)}" aria-label="${t('l.accountDelete')} ${esc(acc.name)}">🗑</button>
-      </div>`;
-    }).join('');
+  let friends = null; // letzter Stand der Freundesliste
+  function renderAccount() {
+    const { me, beta } = data.account;
+    $('#gate').hidden = signedIn();
+    if (!me) return;
+    const status = window.WV.planStatus(me.plan, Date.now());
+    $('#accName').textContent = me.name;
+    $('#accMail').textContent = me.email;
+    $('#accPlan').textContent = beta ? t('l.acc.beta') : status.lifetime ? t('l.acc.lifetime') : status.active ? t('l.acc.days', { n: status.days }) : t('l.acc.noPlan');
+    $('#mcAccounts').innerHTML = me.players.length ? me.players.map((p) => `<li><span>${esc(p.name)}</span><button type="button" class="btn btn-sm" data-unlink="${esc(p.uuid)}">${t('l.acc.unlink')}</button></li>`).join('')
+      : `<li><span>${t('l.acc.noMinecraft')}</span></li>`;
+    const pending = data.ms.pending;
+    $('#msCode').hidden = !pending;
+    if (pending) $('#msUserCode').textContent = pending.userCode;
+    $('#msLink').disabled = !data.ms.setUp || Boolean(pending);
+    $('#msHint').textContent = t(data.ms.setUp ? 'l.acc.msHint' : 'l.acc.msNotSetUp');
+    $('#friends').innerHTML = !friends ? `<p class="hint">${t('l.acc.friendsLoading')}</p>` : friends.error ? `<p class="hint">${t('l.acc.friendsOffline')}</p>`
+      : !friends.players.length ? `<p class="hint">${t('l.acc.friendsNoPlayer')}</p>`
+      : friends.players.map((p) => `<h4>${esc(p.name)}</h4>${p.friends.length ? p.friends.map((f) => `<div class="friend"><span><i class="dot${f.online ? ' on' : ''}"></i>${esc(f.name)}</span><span class="hint">${t(f.state === 'accepted' ? (f.online ? (f.server ? 'l.acc.onServer' : 'l.acc.online') : 'l.acc.offline') : `l.acc.${f.state}`, { server: esc(f.server || '') })}</span></div>`).join('') : `<p class="hint">${t('l.acc.noFriends')}</p>`}`).join('');
+  }
+
+  async function loadFriends() {
+    if (data.account.state !== 'in') return;
+    friends = await api.friends();
+    renderAccount();
   }
 
   function render() {
@@ -117,59 +128,52 @@
     document.documentElement.dataset.theme = settings.theme;
     $$('[data-i18n]').forEach((el) => (el.textContent = t(el.dataset.i18n)));
     $$('[data-i18n-aria]').forEach((el) => el.setAttribute('aria-label', t(el.dataset.i18nAria)));
-    renderAccounts();
+    // Neu zeichnen darf den Tastaturfokus nicht verlieren
     const focused = document.activeElement?.closest('button[data-slot]');
     const key = focused && Object.entries(focused.dataset).map(([k, v]) => `[data-${k}="${v}"]`).join('');
     renderHome();
     renderCosmetics();
     renderSettings();
-    moveIndicator();
+    renderAccount();
+    moveIndicator(); // Reiterbreiten ändern sich mit der Sprache
     if (key) $(`button${key}`)?.focus({ preventScroll: true });
   }
 
   const pause = (ms) => new Promise((resolve) => setTimeout(resolve, calm.matches ? 0 : ms));
 
-  /* Fortschritt der Vorbereitung: 10 % Vorbereitung, 40 % Mod, 70 % Shader, 90 % Start, 100 % fertig */
-  function setProgress(percent, statusKey) {
-    const p = Math.max(0, Math.min(100, Math.round(percent)));
-    const bar = $('#progressBar');
-    bar.style.setProperty('--p', `${p}%`);
-    bar.setAttribute('aria-valuenow', String(p));
-    $('#progressPercent').textContent = `${p}%`;
-    if (statusKey) $('#progressStatus').textContent = t(`l.${statusKey}`);
+  function showProgress(percent) {
+    $('#progress').hidden = false;
+    $('#progress').setAttribute('aria-valuenow', percent);
+    $('#progressBar').style.width = `${percent}%`;
+    $('#progressText').textContent = `${percent} %`;
   }
 
   async function play() {
     busy = true;
     message = null;
-    // Progress view shown during launch preparation
-    $('#progressView').hidden = false;
-    $('#home').hidden = true;
+    $('#steps').hidden = true;
+    showProgress(0);
     renderHome();
-    setProgress(0, 'preparing');
-    const onProgress = (payload) => setProgress(payload.percent, payload.step);
-    api.onProgress?.(onProgress);
     const result = await api.play();
-    api.offProgress?.(onProgress);
+    if (result.ok) {
+      // Alle Schritte sind erledigt; sie werden nacheinander abgehakt
+      const steps = $$('#steps li');
+      steps.forEach((li) => li.classList.remove('done'));
+      $('#steps').hidden = false;
+      for (const li of steps) { await pause(320); li.classList.add('done'); }
+    }
     busy = false;
+    $('#progress').hidden = true;
     message = result.ok ? 'l.started' : `l.err.${result.error}`;
     data = await api.state();
     renderHome();
-    // Nach dem Start kurz „100 %“ stehen lassen, dann zurück zur Startseite
-    if (result.ok) {
-      setProgress(100, 'started');
-      await pause(600);
-      try { await api.splash(); } catch { /* Splash nicht verfügbar */ }
-    }
-    $('#progressView').hidden = true;
-    $('#home').hidden = false;
   }
 
   document.addEventListener('click', async (e) => {
     const button = e.target.closest('button');
     if (!button || button.disabled) return;
     const { page, window: action, folder, slot, id } = button.dataset;
-    if (page) showPage(page);
+    if (page) { showPage(page); if (page === 'account') loadFriends(); }
     else if (action) api.window(action);
     else if (folder) { const result = await api.open(folder); if (result.error) toast(t(`l.err.${result.error}`)); }
     else if (slot) {
@@ -179,9 +183,17 @@
       // Tanz und Emotion schließen sich gegenseitig aus
       const other = { emote: 'mood', mood: 'emote' }[slot];
       if (other && id !== 'none') trial[other] = 'none';
-      if (shopItem(id)) { trial[slot] = id; render(); }
+      if (!owns(id)) { trial[slot] = id; render(); toast(t('l.tryOn')); }
       else await save({ look: { ...data.settings.look, [slot]: id } });
     } else if (button.id === 'play') await play();
+    else if (button.id === 'gateRegister') api.website('#konto');
+    else if (button.id === 'openAccount') api.website('#konto');
+    else if (button.id === 'logout') { data = await api.logout(); friends = null; render(); }
+    else if (button.id === 'reloadFriends') { friends = null; renderAccount(); await loadFriends(); }
+    else if (button.dataset.unlink) { const r = await api.unlink(button.dataset.unlink); if (r.error) toast(t(`l.err.${r.error}`)); else { data = r; render(); } }
+    else if (button.id === 'msLink') { const r = await api.msStart(); if (r.error) toast(t(`l.err.${r.error}`)); data = await api.state(); render(); }
+    else if (button.id === 'msCancel') { data = await api.msCancel(); render(); }
+    else if (button.id === 'msCopy') { navigator.clipboard.writeText($('#msUserCode').textContent); toast(t('l.acc.copied')); }
     else if (button.id === 'chooseDir') { data = await api.chooseDir(); message = null; render(); }
     else if (button.closest('#langs')) await save({ lang: id });
     else if (button.closest('#themes')) await save({ theme: id });
@@ -193,34 +205,25 @@
     else if (button.id === 'sendReport') {
       const r = await api.sendReport();
       if (!r.canceled) toast(r.id ? t('l.reportSent', { id: r.id }) : t(r.error === 'rate' ? 'l.err.reportRate' : 'l.err.report'));
-    } else if (button.id === 'addAccount') {
-      const name = $('#accountName').value.trim();
-      if (!name) return;
-      const seed = Math.floor(Math.random() * 1000);
-      await api.accounts.add({ name, seed, lastLogin: new Date().toLocaleDateString() });
-      $('#accountName').value = '';
-      data = await api.state();
-      render();
-    } else if (button.id === 'deleteAllAccounts') {
-      if (!confirm(t('l.accountDeleteAll') + '?')) return;
-      await api.accounts.set([]);
-      data = await api.state();
-      render();
-    } else if (button.classList.contains('account-switch')) {
-      const name = button.dataset.account;
-      const accounts = data.accounts || [];
-      const acc = accounts.find((a) => a.name === name);
-      if (acc) {
-        await api.accounts.set(accounts.map((a) => a.name === name ? { ...a, lastLogin: new Date().toLocaleDateString() } : a));
-        data = await api.state();
-        render();
-      }
-    } else if (button.classList.contains('account-delete')) {
-      const name = button.dataset.account;
-      await api.accounts.delete(name);
-      data = await api.state();
-      render();
     }
+  });
+
+  $('#loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const login = form.elements.login.value.trim();
+    const password = form.elements.password.value;
+    if (!login || !password) { $('#gateError').textContent = t('l.gate.missing'); $('#gateError').hidden = false; return; }
+    $('#gateSubmit').disabled = true;
+    $('#gateSubmit').textContent = t('l.gate.wait');
+    const result = await api.login(login, password);
+    $('#gateSubmit').disabled = false;
+    $('#gateSubmit').textContent = t('l.gate.submit');
+    if (result.error) { $('#gateError').textContent = t(`l.err.${result.error}`); $('#gateError').hidden = false; return; }
+    form.reset();
+    $('#gateError').hidden = true;
+    data = await api.state();
+    render();
   });
 
   $('#ram').addEventListener('input', (e) => ($('#ramValue').textContent = t('l.memoryValue', { n: e.target.value })));
@@ -255,6 +258,8 @@
     showPage('home');
     render();
     api.onChange(async () => { data = await api.state(); render(); });
+    api.onProgress(showProgress);
+    api.onMsResult(async (result) => { toast(result.ok ? t('l.acc.msDone') : t(`l.err.${result.error}`)); data = await api.state(); render(); });
     window.WSaturnGL.start($('#space'));
     window.WVoxel.start();
     await document.fonts.ready;

@@ -276,6 +276,7 @@ final class Online {
                 status = null;
                 JsonObject me = send("GET", "/api/mc/me", null, true);
                 applyOwn(me);
+                me = linkFromLauncher(me);
                 // Hat die Website zuletzt geändert, gilt ihr Look; sonst senden wir den eigenen
                 if ("web".equals(text(me, "lookBy"))) {
                     Map<String, String> look = map(me.getAsJsonObject("look"));
@@ -315,8 +316,16 @@ final class Online {
         }
     }
 
+    /** Datei mit einem Verknüpfungscode, die der Launcher hinlegt (angemeldetes WhiteVisuals-Konto) */
+    volatile Path linkFile;
+
     private void applyOwn(JsonObject me) {
         linked = me.get("linked").getAsBoolean();
+        if (me.has("owned") && me.get("owned").isJsonArray()) {
+            List<String> ids = new ArrayList<>();
+            for (JsonElement e : me.getAsJsonArray("owned")) ids.add(e.getAsString());
+            if (linked) Owned.set(ids);
+        }
         List<String> next = new ArrayList<>();
         for (JsonElement e : me.getAsJsonArray("locked")) next.add(e.getAsString());
         locked = List.copyOf(next);
@@ -489,6 +498,23 @@ final class Online {
             HttpResponse<byte[]> response = http.send(request("/api/players/" + safe(friend) + "/skin", true).build(), HttpResponse.BodyHandlers.ofByteArray());
             if (response.statusCode() == 200 && response.body().length <= 32768) result.accept(response.body());
         });
+    }
+
+    /** Der Launcher legt beim Spielen einen frischen Code ab: dieses Minecraft-Konto gehört zum angemeldeten Konto */
+    private JsonObject linkFromLauncher(JsonObject me) throws IOException, InterruptedException {
+        Path file = linkFile;
+        if (file == null || !Files.isRegularFile(file)) return me;
+        String code = Files.readString(file, StandardCharsets.UTF_8).strip().toUpperCase(java.util.Locale.ROOT).replaceAll("[^A-Z0-9]", "");
+        Files.deleteIfExists(file);
+        if (code.isEmpty()) return me;
+        try {
+            JsonObject linkedMe = send("POST", "/api/mc/link", object("code", code), true);
+            applyOwn(linkedMe);
+            sentLook = "";
+            return linkedMe;
+        } catch (Refused refused) {
+            return me; // Code abgelaufen oder Konto voll: bleibt, wie es ist
+        }
     }
 
     void link(String code) {

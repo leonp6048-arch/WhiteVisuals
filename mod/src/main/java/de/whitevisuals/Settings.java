@@ -161,6 +161,14 @@ public final class Settings {
                     nextValues.put(entry.getKey(), entry.getValue().getAsString());
                 }
             }
+            // Einmalig: erzeugte Treffer- und Krit-Klänge durch die aufgenommenen ersetzen
+            if (!root.has("sounds2")) {
+                java.util.Map<String, String> fresh = java.util.Map.of("customsounds.critsound", "crack", "customsounds.hitsound", "punch", "critfx.sound", "crystal");
+                fresh.forEach((key, value) -> {
+                    String old = nextValues.get(key);
+                    if (old != null && !old.equals("off") && !Sounds.RECORDED.contains(old)) nextValues.put(key, value);
+                });
+            }
             modules = nextModules;
             values = nextValues;
             cache.clear();
@@ -196,6 +204,7 @@ public final class Settings {
             values.forEach(stored::addProperty);
             root.addProperty("client", "WhiteVisuals");
             root.addProperty("guard", true);
+            root.addProperty("sounds2", true);
             root.add("modules", list);
             root.add("settings", stored);
             Files.createDirectories(target.getParent());

@@ -111,6 +111,51 @@
       mirror(2, 3, 12, 3, 5, 13, '#15100c');
       mirror(9, 4, 4, 15, 7, 7, '#efefea');
     },
+    crown: ({ box }) => {
+      // Goldreif mit Zacken, vorne ein roter, seitlich blaue Steine
+      const shell = (x, z) => x === -9 || x === 8 || z === -9 || z === 8;
+      box(-9, 8, -9, 9, 11, 9, (x, y, z) => (shell(x, z) ? (y === 8 ? '#b8860b' : speckle('#ffd21f', '#ffe680', 4)(x, y, z)) : null));
+      box(-9, 11, -9, 9, 15, 9, (x, y, z) => (shell(x, z) && ((((x + z) % 4) + 4) % 4 === 0) && y < 15 - Math.abs(((x + z) % 2)) ? '#ffd21f' : null));
+      box(-1, 9, 8, 1, 11, 9, '#e0261c');
+      box(-9, 9, -1, -8, 11, 1, '#3f7dff');
+      box(8, 9, -1, 9, 11, 1, '#3f7dff');
+    },
+    wizard: ({ box }) => {
+      box(-13, 8, -13, 13, 9, 13, (x, y, z) => (Math.hypot(x + 0.5, z + 0.5) < 13 ? '#3b2a7a' : null));
+      for (let i = 0; i < 9; i++) {
+        const r = 8.5 - i * 0.9, lean = i * 0.6;
+        box(-9, 9 + i * 2, -9, 9, 11 + i * 2, 9, (x, y, z) => (Math.hypot(x + 0.5, z + 0.5 + lean) < r
+          ? ((((x * 3 + y * 5 + z * 7) % 23) + 23) % 23 === 0 ? '#ffe14d' : speckle('#4b36a0', '#5a44b8')(x, y, z)) : null));
+      }
+      box(-1, 27, -6, 1, 29, -4, '#ffe14d');
+    },
+    mushroom: ({ box }) => {
+      // Rote Kappe mit weißen Punkten, darunter ein heller Rand
+      box(-12, 8, -12, 12, 15, 12, (x, y, z) => {
+        const d = ((x + 0.5) ** 2 + (z + 0.5) ** 2) / 144 + ((y - 8) ** 2) / 49;
+        if (d >= 1) return null;
+        if (y === 8) return '#f2e6d0';
+        return (Math.floor((x + 20) / 4) + Math.floor((z + 20) / 4) * 3 + y) % 5 === 0 ? '#ffffff' : '#e0261c';
+      });
+    },
+    headphones: ({ box, mirror }) => {
+      // Bügel über den Kopf, große Muscheln an den Ohren
+      box(-11, 8, -2, 11, 19, 2, (x, y) => { const r = Math.hypot(x + 0.5, y - 7.5); return r > 9.4 && r < 11 && y >= 6 ? '#1b1b1f' : null; });
+      mirror(8, -2, -4, 12, 6, 4, (x, y) => (Math.abs(x) >= 11 ? '#ff3b6b' : '#26262c'));
+    },
+    cowboy: ({ box }) => {
+      box(-15, 8, -15, 15, 10, 15, (x, y, z) => { const r = Math.hypot(x + 0.5, z + 0.5); return r < 15 && (y === 8 || r > 12.5) ? speckle('#7a4a24', '#8c5830')(x, y, z) : null; });
+      box(-8, 10, -8, 8, 16, 8, (x, y, z) => (y === 10 ? '#2b1a10' : y === 15 && Math.abs(x + 0.5) < 2 ? '#6a3e1c' : speckle('#8c5830', '#9c6538')(x, y, z)));
+    },
+    astronaut: ({ box }) => {
+      // Weißer Helm um den ganzen Kopf, dunkles Visier vorne mit Lichtreflex
+      box(-10, -9, -10, 10, 11, 10, (x, y, z) => {
+        const shell = x === -10 || x === 9 || y === 10 || z === -10 || z === 9;
+        if (!shell) return null;
+        if (z === 9 && Math.abs(x + 0.5) < 8 && y > -5 && y < 7) return x > 2 && y > 3 ? '#9fc4ff' : '#16213f';
+        return y === -9 || y === -8 ? '#c9ced8' : speckle('#f4f6fa', '#dfe3ea')(x, y, z);
+      });
+    },
   };
   function mirror4(box) { box(-6, 8, 9, -3, 11, 10, '#0d3b2a'); box(3, 8, 9, 6, 11, 10, '#0d3b2a'); }
 
@@ -133,6 +178,9 @@
     pack_signal: pack('#d9262c', '#8f1318', (x, y) => { const d = x + y; return (d > -1 && d < 3) || (d > 5 && d < 7) ? '#ffffff' : null; }),
     pack_flame: pack('#151110', '#ff7a1f', (x, y) => { const wide = y < 0 ? Math.sqrt(Math.max(0, 28 - y * y)) : (9 - y) * 0.6; const lean = y > 2 ? (y - 2) * 0.35 : 0; return y > -6 && y < 9 && Math.abs(x - lean) < wide ? (Math.abs(x) < wide * 0.45 && y < 1 ? '#ffe14d' : '#ff7a1f') : null; }),
     pack_jungle: pack(camo, '#1f3a18', (x, y) => (y > -1 && y < 8 && Math.abs(x) < (8 - y) * 0.85 ? (y > 4 ? '#ffffff' : '#c9b27a') : null)),
+    pack_star: pack('#101a3a', '#ffd23f', (x, y) => { const a = Math.atan2(y - 1, x), r = Math.hypot(x, y - 1); return r < 2.6 + 3.2 * Math.pow(Math.abs(Math.cos(a * 2.5)), 6) ? '#ffd23f' : null; }),
+    pack_saturn: pack('#0b0b0f', '#e8e8e8', (x, y) => { const ring = Math.abs(x * x / 49 + ((y - 2) * 2.6) ** 2 / 49 - 1) < 0.22; return Math.hypot(x, y - 2) < 3.3 || (ring && !(Math.hypot(x, y - 2) < 3.3)) ? '#f2f2f2' : null; }),
+    pack_heart: pack('#f2f2f2', '#ff3b6b', (x, y) => { const u = x / 5.5, v = (y - 1) / 5.5; return u * u + (v - Math.sqrt(Math.abs(u)) * 0.8) ** 2 < 1 ? '#ff3b6b' : null; }),
     pack_zigzag: pack((x, y) => ((((y + Math.abs(((x % 8) + 8) % 8 - 4)) % 6) + 6) % 6 < 3 ? '#f2f2f2' : '#101010'), '#bfc3cc', () => null),
   };
 

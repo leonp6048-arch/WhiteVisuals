@@ -18,6 +18,12 @@ abstract class GameRendererMixin {
     @Shadow @Final private MinecraftClient client;
     @Shadow @Final private ObjectPool pool;
 
+    // Welt ohne Hand merken: die Glas-Hand zeigt, was dahinter liegt
+    @Inject(method = "renderHand", at = @At("HEAD"))
+    private void whitevisuals$beforeHand(float tickProgress, boolean sleeping, Matrix4f positionMatrix, CallbackInfo info) {
+        Visuals.beforeHand(client);
+    }
+
     @Inject(method = "renderHand", at = @At("TAIL"))
     private void whitevisuals$handShader(float tickProgress, boolean sleeping, Matrix4f positionMatrix, CallbackInfo info) {
         Visuals.afterHand(client, pool);

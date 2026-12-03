@@ -22,6 +22,45 @@ final class Sounds {
 
     private Sounds() {}
 
+    /* ---------- Aufgenommene Klänge aus Minecraft selbst ----------
+       Echte Schläge, Glas und Kristall aus dem Spiel, geschichtet und gestimmt. Sie liegen schon im Spiel (nichts wird
+       mitgeliefert), klingen natürlich und folgen den Lautstärkereglern von Minecraft. */
+    private record Layer(net.minecraft.sound.SoundEvent sound, float pitch, float volume) {}
+
+    /** Namen der aufgenommenen Klänge (ohne Minecraft-Klassen, damit Settings auch im Selbsttest lädt) */
+    static final java.util.Set<String> RECORDED = java.util.Set.of("punch", "smack", "slice", "ding", "xp", "crystal", "crack", "heavy", "metal");
+
+    /** Schichten je Klang; erst im Spiel geladen (die Klang-Register gibt es nur dort) */
+    private static final class Recorded {
+        static final java.util.Map<String, Layer[]> LAYERS = java.util.Map.of(
+        "punch", new Layer[] {new Layer(net.minecraft.sound.SoundEvents.ENTITY_PLAYER_ATTACK_STRONG, 1.0f, 1.0f), new Layer(net.minecraft.sound.SoundEvents.ENTITY_PLAYER_ATTACK_KNOCKBACK, 0.85f, 0.45f)},
+        "smack", new Layer[] {new Layer(net.minecraft.sound.SoundEvents.ENTITY_PLAYER_ATTACK_STRONG, 1.35f, 0.9f), new Layer(net.minecraft.sound.SoundEvents.ENTITY_PLAYER_ATTACK_WEAK, 1.6f, 0.5f)},
+        "slice", new Layer[] {new Layer(net.minecraft.sound.SoundEvents.ENTITY_PLAYER_ATTACK_SWEEP, 1.45f, 0.75f), new Layer(net.minecraft.sound.SoundEvents.ENTITY_PLAYER_ATTACK_STRONG, 1.2f, 0.5f)},
+        "ding", new Layer[] {new Layer(net.minecraft.sound.SoundEvents.ENTITY_ARROW_HIT_PLAYER, 1.0f, 0.8f)},
+        "xp", new Layer[] {new Layer(net.minecraft.sound.SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, 1.5f, 0.6f)},
+        "crystal", new Layer[] {new Layer(net.minecraft.sound.SoundEvents.BLOCK_AMETHYST_BLOCK_HIT, 1.0f, 1.0f), new Layer(net.minecraft.sound.SoundEvents.BLOCK_AMETHYST_BLOCK_CHIME, 1.25f, 0.8f)},
+        "crack", new Layer[] {new Layer(net.minecraft.sound.SoundEvents.ENTITY_PLAYER_ATTACK_CRIT, 1.1f, 0.75f), new Layer(net.minecraft.sound.SoundEvents.BLOCK_GLASS_BREAK, 1.8f, 0.3f)},
+        "heavy", new Layer[] {new Layer(net.minecraft.sound.SoundEvents.ITEM_MACE_SMASH_GROUND, 1.3f, 0.45f), new Layer(net.minecraft.sound.SoundEvents.ENTITY_PLAYER_ATTACK_STRONG, 0.85f, 0.8f)},
+        "metal", new Layer[] {new Layer(net.minecraft.sound.SoundEvents.ENTITY_ZOMBIE_ATTACK_IRON_DOOR, 1.7f, 0.22f), new Layer(net.minecraft.sound.SoundEvents.ENTITY_PLAYER_ATTACK_CRIT, 1.0f, 0.7f)});
+    }
+
+    private static final java.util.Random VARY = new java.util.Random();
+
+    /** Aufgenommenen Klang abspielen; volume 0..1 (eigener Regler), pitch 0.5..2. Leicht variiert, damit Treffer nicht gleich klingen. */
+    private static boolean recorded(String name, float volume, float pitch) {
+        if (!RECORDED.contains(name)) return false;
+        Layer[] layers = Recorded.LAYERS.get(name);
+        net.minecraft.client.MinecraftClient client = net.minecraft.client.MinecraftClient.getInstance();
+        float vary = 1 + (VARY.nextFloat() - 0.5f) * 0.08f;
+        client.execute(() -> {
+            for (Layer layer : layers) {
+                client.getSoundManager().play(net.minecraft.client.sound.PositionedSoundInstance.ui(layer.sound(),
+                    Math.max(0.5f, Math.min(2f, layer.pitch() * pitch * vary)), Math.min(1f, layer.volume() * volume)));
+            }
+        });
+        return true;
+    }
+
     private static Note[] preset(String name) {
         return switch (name) {
             case "bubble" -> new Note[] {new Note(380, 920, 0, 24, 0.1, 0)};
@@ -221,7 +260,11 @@ final class Sounds {
     private static final java.util.concurrent.atomic.AtomicInteger PLAYING = new java.util.concurrent.atomic.AtomicInteger();
 
     private static void start(String event, String name, float volume, float pitch) {
-        if (volume <= 0.001f || PLAYING.get() >= 6) return; // höchstens 6 gleichzeitig
+        if (volume <= 0.001f) return;
+        Path ownFile = event == null ? null : FabricLoader.getInstance().getGameDir().resolve("whitevisuals").resolve("sounds").resolve(event + ".wav");
+        float master = net.minecraft.client.MinecraftClient.getInstance().options.getSoundVolume(net.minecraft.sound.SoundCategory.MASTER);
+        if ((ownFile == null || !Files.isRegularFile(ownFile)) && recorded(name, master > 0.001f ? volume / master : 0, pitch)) return;
+        if (PLAYING.get() >= 6) return; // höchstens 6 gleichzeitig
         AUDIO.execute(() -> {
             try {
                 Clip clip = AudioSystem.getClip();

@@ -102,6 +102,16 @@ curl.exe -H "X-Admin-Token: DEIN_ADMIN_TOKEN" https://DEIN-NAME.onrender.com/api
 curl.exe -H "X-Admin-Token: DEIN_ADMIN_TOKEN" https://DEIN-NAME.onrender.com/api/admin/withdrawals
 ```
 
+## Microsoft-Verknüpfung im Launcher (optional)
+
+Der Knopf „Mit Microsoft verknüpfen“ braucht eine eigene App bei Microsoft:
+1. portal.azure.com → App-Registrierungen → Neue Registrierung, Kontotyp „Persönliche Microsoft-Konten“,
+   unter „Authentifizierung“ „Öffentliche Clientflows zulassen“ einschalten.
+2. Die Anwendungs-ID (Client-ID) in `launcher/release.json` als `"msClientId"` eintragen und den Launcher neu bauen.
+3. Minecraft gibt neue Apps erst nach einem Antrag frei (Formular von Mojang für den Zugriff auf die Minecraft-API).
+   Bis dahin meldet der Launcher „Minecraft gibt diese App noch nicht frei“. Ohne Client-ID ist der Knopf aus;
+   Minecraft-Konten werden dann beim Spielen automatisch verknüpft.
+
 ## Spätere Updates
 
 Version erhöhen (`mod/build.gradle` `version`, `launcher/package.json` `version`), dann Schritt 5 und 6 mit neuem Tag (`v0.2.0`).

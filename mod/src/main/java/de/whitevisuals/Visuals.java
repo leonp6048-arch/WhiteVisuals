@@ -160,7 +160,7 @@ public final class Visuals {
     }
 
     public static boolean cape() {
-        return on("cape");
+        return on("cape") && Owned.has(settings.get("cape.design"));
     }
 
     public static String capeDesign() {
@@ -724,6 +724,11 @@ public final class Visuals {
      */
     public static void beforeHandClear(net.minecraft.client.MinecraftClient client, net.minecraft.client.util.memory.ObjectAllocator pool) {
         if (handShader != null && HandShader.irisPack()) handShader.render(client, pool, true);
+    }
+
+    /** Ohne Shaderpack: Bild hinter der Hand für die durchsichtige Glas-Hand (mit Iris ist die Hand hier schon gezeichnet) */
+    public static void beforeHand(net.minecraft.client.MinecraftClient client) {
+        if (handShader != null && handShader.wantsBehind(client) && !HandShader.irisPack()) BehindHand.capture(client);
     }
 
     public static void afterHand(net.minecraft.client.MinecraftClient client, net.minecraft.client.util.memory.ObjectAllocator pool) {

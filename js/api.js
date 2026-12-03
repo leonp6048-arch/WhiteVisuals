@@ -64,6 +64,7 @@
       exportData: () => call('GET', '/me/export'),
       linkCode: () => call('POST', '/me/link-code'),
       unlink: (uuid) => call('DELETE', `/me/players/${encodeURIComponent(uuid)}`),
+      friends: () => call('GET', '/me/friends'),
       checkout: (body) => call('POST', '/shop/checkout', body),
       saveConfig: (body) => call('POST', '/me/configs', body),
       removeConfig: (id) => call('DELETE', `/me/configs/${encodeURIComponent(id)}`),

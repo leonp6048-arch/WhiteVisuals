@@ -5,7 +5,7 @@ const crypto = require('node:crypto');
 const S = require('./security.js');
 const { PLANS, SHOP, ITEM_PRICE, cleanLook } = require('./catalog.js');
 const payments = require('./payments.js');
-const { parse, publicProfile } = require('./players.js');
+const { parse, publicProfile, friendList } = require('./players.js');
 const configs = require('./configs.js');
 
 module.exports = function webRoutes(db, config, hub) {
@@ -42,10 +42,16 @@ module.exports = function webRoutes(db, config, hub) {
     res.status(201).json({ token: await S.createSession(db, 'web', id), me: await me(await db.one('SELECT * FROM users WHERE id = $1', [id])) });
   });
 
+  /* Anmeldung mit E-Mail oder Benutzername (der Name nur, wenn ihn genau ein Konto hat) */
   router.post('/auth/login', slow, async (req, res) => {
-    const email = S.str(req.body?.email, 120)?.trim().toLowerCase();
+    const login = S.str(req.body?.email ?? req.body?.login, 120)?.trim().toLowerCase();
     const password = S.str(req.body?.password, 200);
-    const user = email ? await db.one('SELECT * FROM users WHERE email = $1', [email]) : null;
+    let user = null;
+    if (login?.includes('@')) user = await db.one('SELECT * FROM users WHERE email = $1', [login]);
+    else if (login) {
+      const named = await db.query('SELECT * FROM users WHERE LOWER(name) = $1 LIMIT 2', [login]);
+      if (named.length === 1) user = named[0];
+    }
     if (!await S.checkPassword(password || '', user?.pass)) return res.status(401).json({ error: 'login' });
     res.json({ token: await S.createSession(db, 'web', user.id), me: await me(user) });
   });
@@ -71,6 +77,38 @@ module.exports = function webRoutes(db, config, hub) {
         hub.profileChanged(player.uuid, (await publicProfile(db, player)).look);
       }
     }
+    res.json(await me(await userOf(req)));
+  });
+
+  /* Freunde aller verknüpften Minecraft-Konten (für Launcher und Website) */
+  router.get('/me/friends', auth, S.rateLimit(120, 60e3, (r) => r.subject), async (req, res) => {
+    const players = await db.query('SELECT uuid, name FROM players WHERE user_id = $1 ORDER BY name_lower', [req.subject]);
+    res.json({ players: await Promise.all(players.map(async (p) => ({ ...p, online: hub.isOnline(p.uuid), friends: await friendList(db, hub, p.uuid) }))) });
+  });
+
+  /* Minecraft-Konto über Microsoft verknüpfen: Der Launcher schickt das Minecraft-Zugangstoken aus der Microsoft-Anmeldung.
+     Wir fragen damit nur einmal das Profil bei Minecraft ab (beweist den Besitz) und speichern das Token nicht. */
+  router.post('/me/minecraft', auth, S.rateLimit(10, 10 * 60e3, (r) => r.subject), async (req, res) => {
+    const token = S.str(req.body?.token, 4000);
+    if (!token) return res.status(400).json({ error: 'token' });
+    let profile;
+    try {
+      const response = await fetch(config.mcProfileUrl, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(10000) });
+      if (response.status === 404) return res.status(404).json({ error: 'no_minecraft' });
+      if (!response.ok) return res.status(401).json({ error: 'not_verified' });
+      profile = await response.json();
+    } catch {
+      return res.status(502).json({ error: 'mojang_unreachable' });
+    }
+    const uuid = S.uuid(profile?.id);
+    const name = S.mcName(profile?.name);
+    if (!uuid || !name) return res.status(401).json({ error: 'not_verified' });
+    const linked = await db.query('SELECT uuid FROM players WHERE user_id = $1', [req.subject]);
+    if (linked.length >= 3 && !linked.some((p) => p.uuid === uuid)) return res.status(409).json({ error: 'limit' });
+    await db.query(
+      `INSERT INTO players (uuid, name, name_lower, user_id, last_seen) VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (uuid) DO UPDATE SET name = excluded.name, name_lower = excluded.name_lower, user_id = excluded.user_id`,
+      [uuid, name, name.toLowerCase(), req.subject, Date.now()]);
     res.json(await me(await userOf(req)));
   });
 

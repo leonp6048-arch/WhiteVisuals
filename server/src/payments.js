@@ -2,16 +2,21 @@
 /* Kauf: Beta (PAYMENTS=beta: kostenlose Test-Freischaltung, es fließt kein Geld) oder Stripe Checkout (STRIPE_SECRET_KEY).
    Beta hat Vorrang, auch wenn Stripe-Schlüssel gesetzt sind. Ohne beides ist der Shop zu. Zahlungsdaten laufen nie über diesen Server. */
 const crypto = require('node:crypto');
-const { PLANS, shopItem, ITEM_PRICE, planStatus, buyPlan } = require('./catalog.js');
+const { PLANS, SHOP, shopItem, ITEM_PRICE, planStatus, buyPlan } = require('./catalog.js');
 const { randomId } = require('./security.js');
 
 const mode = (config) => (config.beta ? 'beta' : config.stripeKey && config.stripeWebhookSecret ? 'stripe' : 'off');
 
+/* Beta: alle Konten haben einen Tarif und alle Cosmetics, ohne Kauf. Gesetzt beim Start (createApp). */
+let betaAll = false;
+const configure = (config) => { betaAll = Boolean(config.betaAll) && mode(config) === 'beta'; };
+
 async function ownedSet(db, userId) {
+  if (betaAll) return new Set(SHOP.map((item) => item.id));
   return new Set((await db.query('SELECT item FROM owned WHERE user_id = $1', [userId])).map((r) => r.item));
 }
 
-const planOf = (user) => (user.plan ? { id: user.plan, start: user.plan_start, end: user.plan_end } : null);
+const planOf = (user) => (user.plan ? { id: user.plan, start: user.plan_start, end: user.plan_end } : betaAll ? { id: 'life', start: user.created, end: null, beta: true } : null);
 
 /* Preis in Cent oder Fehlerschlüssel; prüft, ob der Kauf überhaupt möglich ist */
 async function price(db, user, kind, ref) {
@@ -110,4 +115,4 @@ async function webhook(db, event) {
   await db.query('UPDATE checkouts SET done = $1 WHERE session_id = $2 AND done IS NULL', [Date.now(), session.id]);
 }
 
-module.exports = { mode, checkout, webhook, verifySignature, grant, ownedSet, planOf };
+module.exports = { mode, configure, checkout, webhook, verifySignature, grant, ownedSet, planOf };

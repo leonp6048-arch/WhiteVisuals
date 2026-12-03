@@ -22,7 +22,7 @@ const mojang = http.createServer((req, res) => {
 
 mojang.listen(0, '127.0.0.1', async () => {
   const fake = `http://127.0.0.1:${mojang.address().port}`;
-  const config = makeConfig({ DB_FILE: process.argv[3], SESSION_SERVER: fake, PAYMENTS: 'beta' });
+  const config = makeConfig({ DB_FILE: process.argv[3], SESSION_SERVER: fake, DEMO_PAYMENTS: '1' });
   const app = await createApp(config);
   app.server.listen(Number(process.argv[2]), '127.0.0.1', () => console.log(`READY ${fake}`));
 });

@@ -305,6 +305,13 @@ wink.save(assets / "textures/item/totem_wink.png")
 (assets / "items").mkdir(parents=True, exist_ok=True)
 (assets / "items/totem_wink.json").write_text('{"model": {"type": "minecraft:model", "model": "whitevisuals:item/totem_wink"}}\n', encoding="utf-8")
 
+# Shop-Stücke: die Liste in Owned.java muss zu js/logic.js passen
+import re as _re, subprocess as _sp, json as _json
+_shop = set(_json.loads(_sp.check_output(["node", "-e", "console.log(JSON.stringify(require('./js/logic.js').SHOP.map((s) => s.id)))"], cwd=root, text=True)))
+_owned = (root / "mod/src/main/java/de/whitevisuals/Owned.java").read_text(encoding="utf-8")
+_mod = set(_re.findall(r'"([a-z_]+)"', _owned[_owned.index("SHOP = Set.of("):_owned.index(");", _owned.index("SHOP = Set.of("))]))
+assert _mod == _shop, f"Owned.SHOP passt nicht zu js/logic.js: {sorted(_mod ^ _shop)}"
+
 ui = (root / "mod/src/main/java/de/whitevisuals/Ui.java").read_text(encoding="utf-8")
 assert ", ".join(name.upper() for name in ICONS) in ui, "Icon-Reihenfolge in Ui.java passt nicht"
 
@@ -550,6 +557,16 @@ T = {
     "whitevisuals.editor.hint": ["Ziehen zum Verschieben · Rechtsklick: zurück an den Standardplatz · Esc: fertig", "Drag to move · Right-click: back to default · Esc: done", "Тягни, щоб перемістити · ПКМ: на місце · Esc: готово", "Тяни, чтобы переместить · ПКМ: на место · Esc: готово"],
     "whitevisuals.editor.reset": ["Alles zurücksetzen", "Reset all", "Скинути все", "Сбросить всё"],
     "whitevisuals.config.import": ["Aus Zwischenablage", "From clipboard", "Із буфера", "Из буфера"],
+    "whitevisuals.choice.punch": ["Faustschlag", "Punch", "Удар", "Удар"],
+    "whitevisuals.choice.smack": ["Klatscher", "Smack", "Ляпас", "Шлепок"],
+    "whitevisuals.choice.slice": ["Klinge", "Slice", "Клинок", "Клинок"],
+    "whitevisuals.choice.ding": ["Pfeil-Ding", "Arrow ding", "Дзинь", "Дзынь"],
+    "whitevisuals.choice.xp": ["Erfahrung", "XP orb", "Досвід", "Опыт"],
+    "whitevisuals.choice.crystal": ["Kristall", "Crystal", "Кристал", "Кристалл"],
+    "whitevisuals.choice.crack": ["Krit-Knall", "Crit crack", "Крит-тріск", "Крит-треск"],
+    "whitevisuals.choice.heavy": ["Wucht", "Heavy", "Важкий", "Тяжёлый"],
+    "whitevisuals.choice.metal": ["Metall", "Metal", "Метал", "Металл"],
+    "whitevisuals.owned.none": ["Noch keine Stücke. Im Launcher oder auf der Website freischalten.", "No items yet. Unlock them in the launcher or on the website.", "Ще немає предметів. Відкрий їх у лаунчері або на сайті.", "Пока нет предметов. Открой их в лаунчере или на сайте."],
     "whitevisuals.cloud.unavailable": ["Cloud: kein Server eingetragen", "Cloud: no server configured", "Хмара: сервер не вказано", "Облако: сервер не указан"],
     "whitevisuals.cloud.offline": ["Cloud: Modul „Online“ einschalten", "Cloud: turn on the “Online” module", "Хмара: увімкни модуль «Онлайн»", "Облако: включи модуль «Онлайн»"],
     "whitevisuals.cloud.link": ["Cloud: Konto im Freunde-Menü mit dem Website-Code verknüpfen", "Cloud: link your account in the friends menu with the website code", "Хмара: прив'яжи акаунт у меню друзів кодом із сайту", "Облако: привяжи аккаунт в меню друзей кодом с сайта"],
@@ -896,6 +913,15 @@ T.update({
     "whitevisuals.choice.pack_signal": ["Signalrot", "Signal Red", "Сигнальний червоний", "Сигнальный красный"],
     "whitevisuals.choice.pack_flame": ["Flammenkern", "Flame Core", "Вогняне ядро", "Огненное ядро"],
     "whitevisuals.choice.pack_jungle": ["Waldtarn", "Forest Camo", "Лісовий камуфляж", "Лесной камуфляж"],
+    "whitevisuals.choice.crown": ["Königskrone", "Royal Crown", "Королівська корона", "Королевская корона"],
+    "whitevisuals.choice.wizard": ["Zauberhut", "Wizard Hat", "Капелюх чарівника", "Шляпа волшебника"],
+    "whitevisuals.choice.mushroom": ["Fliegenpilz", "Toadstool", "Мухомор", "Мухомор"],
+    "whitevisuals.choice.headphones": ["Kopfhörer", "Headphones", "Навушники", "Наушники"],
+    "whitevisuals.choice.cowboy": ["Cowboyhut", "Cowboy Hat", "Ковбойський капелюх", "Ковбойская шляпа"],
+    "whitevisuals.choice.astronaut": ["Astronautenhelm", "Astronaut Helmet", "Шолом астронавта", "Шлем астронавта"],
+    "whitevisuals.choice.pack_star": ["Sternenstaub", "Stardust", "Зоряний пил", "Звёздная пыль"],
+    "whitevisuals.choice.pack_saturn": ["Saturn", "Saturn", "Сатурн", "Сатурн"],
+    "whitevisuals.choice.pack_heart": ["Herzstück", "Heartfelt", "Від серця", "От сердца"],
     "whitevisuals.choice.pack_zigzag": ["Kontrast", "Contrast", "Контраст", "Контраст"],
     "whitevisuals.choice.mood_happy": ["Freude", "Joy", "Радість", "Радость"],
     "whitevisuals.choice.mood_angry": ["Wut", "Anger", "Гнів", "Гнев"],

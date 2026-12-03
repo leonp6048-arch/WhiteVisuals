@@ -20,7 +20,9 @@ function readRelease(file) {
   const server = secureUrl(raw.server) ? raw.server.replace(/\/+$/, '') : '';
   const updateUrl = secureUrl(raw.updateUrl) ? raw.updateUrl : server ? `${server}/api/updates/manifest` : '';
   const publicKey = typeof raw.publicKey === 'string' && raw.publicKey.includes('PUBLIC KEY') ? raw.publicKey : '';
-  return { server, updateUrl, publicKey };
+  // Eigene, bei Microsoft registrierte App für die Kontoverknüpfung (leer = aus)
+  const msClientId = typeof raw.msClientId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(raw.msClientId) ? raw.msClientId : '';
+  return { server, updateUrl, publicKey, msClientId };
 }
 
 /* https, oder http auf dem eigenen Rechner zum Testen */

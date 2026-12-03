@@ -172,24 +172,7 @@ module.exports = function mcRoutes(db, config, hub) {
 
   /* ---------- Freunde ---------- */
 
-  async function friendList(uuid) {
-    const rows = await db.query('SELECT a, b, state FROM friends WHERE a = $1 OR b = $2', [uuid, uuid]);
-    const list = [];
-    for (const row of rows) {
-      const other = row.a === uuid ? row.b : row.a;
-      const player = await playerOf(other);
-      if (!player) continue;
-      const accepted = row.state === 'accepted';
-      list.push({
-        uuid: other, name: player.name,
-        state: accepted ? 'accepted' : row.a === uuid ? 'outgoing' : 'incoming',
-        online: accepted && hub.isOnline(other),
-        server: accepted ? hub.serverOf(other) : null,
-        skin: accepted && player.skin ? { model: player.skin_model, at: player.skin_at } : null,
-      });
-    }
-    return list.sort((x, y) => x.name.localeCompare(y.name));
-  }
+  const friendList = (uuid) => P.friendList(db, hub, uuid);
 
   router.get('/mc/friends', auth, byPlayer(120, 60e3), async (req, res) => res.json({ friends: await friendList(req.subject) }));
 

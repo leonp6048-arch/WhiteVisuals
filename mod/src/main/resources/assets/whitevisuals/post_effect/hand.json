@@ -125,6 +125,13 @@
                     "width": 8,
                     "height": 1,
                     "bilinear": false
+                },
+                {
+                    "sampler_name": "Behind",
+                    "location": "whitevisuals:hand_behind",
+                    "width": 1,
+                    "height": 1,
+                    "bilinear": true
                 }
             ],
             "output": "swap"

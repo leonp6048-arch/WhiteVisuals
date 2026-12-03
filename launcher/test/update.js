@@ -72,7 +72,7 @@ module.exports = async function updateChecks(dir) {
     const config = update.readRelease(releaseFile);
     assert.ok(config.publicKey && config.updateUrl);
     assert.strictEqual(config.server, '');
-    assert.deepStrictEqual(update.readRelease(path.join(root, 'fehlt.json')), { server: '', updateUrl: '', publicKey: '' });
+    assert.deepStrictEqual(update.readRelease(path.join(root, 'fehlt.json')), { server: '', updateUrl: '', publicKey: '', msClientId: '' });
     for (const bad of ['http://example.org', 'file:///c:/x', 'quatsch']) assert.strictEqual(update.secureUrl(bad), false, bad);
     assert.ok(update.compare('0.10.0', '0.9.9') > 0 && update.compare('1.0', '1.0.0') === 0);
 

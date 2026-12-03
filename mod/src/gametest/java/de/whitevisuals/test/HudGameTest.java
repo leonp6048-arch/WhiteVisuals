@@ -563,6 +563,7 @@ public final class HudGameTest implements FabricClientGameTest {
                 "effect give @a minecraft:resistance 900 4 true", "tp @a ~ ~ ~ 0 20", "item replace entity @a weapon.mainhand with minecraft:air"}) {
                 world.getServer().runCommand(command);
             }
+            ghostsAndGlass(context, world);
             config("\"realhands\"", "");
             context.waitTicks(40);
             context.takeScreenshot("q-hand-empty");
@@ -959,6 +960,34 @@ public final class HudGameTest implements FabricClientGameTest {
             context.waitTicks(30);
             context.takeScreenshot("cmp-glow");
         }
+    }
+
+    /** Kill-Effekt „Geist“ mit der echten Gestalt verschiedener Mobs, dann die durchsichtige Glas-Hand */
+    private void ghostsAndGlass(ClientGameTestContext context, TestSingleplayerContext world) {
+        world.getServer().runCommand("tp @a ~ ~ ~ 0 8");
+        config("\"killfx\"", "\"killfx.who\":\"all\",\"killfx.style\":\"ghost\"");
+        context.waitTicks(20);
+        String[] mobs = {"pig", "creeper", "spider", "chicken", "cow", "slime"};
+        for (int i = 0; i < mobs.length; i++) {
+            double x = (i - 2.5) * 2.2;
+            world.getServer().runCommand("execute as @p at @s run summon minecraft:" + mobs[i] + " ^" + x + " ^ ^7 {NoAI:1b,Silent:1b,Rotation:[180f,0f]"
+                + (mobs[i].equals("slime") ? ",Size:1" : "") + "}");
+        }
+        context.waitTicks(20);
+        world.getServer().runCommand("kill @e[type=!minecraft:player]");
+        context.waitTicks(16);
+        context.takeScreenshot("q-ghost-mobs");
+        context.waitTicks(80);
+        // Glas-Hand vor einer bunten Wand: dahinter muss die Wand zu sehen sein
+        for (String command : new String[] {"execute at @p run fill ^-3 ^-1 ^2 ^3 ^3 ^2 minecraft:red_wool", "execute at @p run fill ^ ^-1 ^2 ^3 ^3 ^2 minecraft:lime_wool",
+            "item replace entity @a weapon.mainhand with minecraft:air"}) {
+            world.getServer().runCommand(command);
+        }
+        config("\"outline\"", "\"outline.mode\":\"glass\"");
+        context.waitTicks(30);
+        context.takeScreenshot("q-glass-hand");
+        world.getServer().runCommand("execute at @p run fill ^-3 ^-1 ^2 ^3 ^3 ^2 minecraft:air");
+        config("", "");
     }
 
     /** n Sekunden angreifen: alle halbe Sekunde ein Schlag */
