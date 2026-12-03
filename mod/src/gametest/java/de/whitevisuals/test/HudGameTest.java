@@ -564,6 +564,7 @@ public final class HudGameTest implements FabricClientGameTest {
                 world.getServer().runCommand(command);
             }
             ghostsAndGlass(context, world);
+            rigShots(context, world);
             config("\"realhands\"", "");
             context.waitTicks(40);
             context.takeScreenshot("q-hand-empty");
@@ -960,6 +961,25 @@ public final class HudGameTest implements FabricClientGameTest {
             context.waitTicks(30);
             context.takeScreenshot("cmp-glow");
         }
+    }
+
+    /** Blockmodelle mit Textur im Spiel: einige Hüte von vorne, Rucksäcke von hinten */
+    private void rigShots(ClientGameTestContext context, TestSingleplayerContext world) {
+        world.getServer().runCommand("tp @a ~ ~ ~ 0 10");
+        context.runOnClient(client -> client.options.setPerspective(Perspective.THIRD_PERSON_FRONT));
+        for (String hat : new String[] {"crown", "wizard", "chicken", "astronaut"}) {
+            config("\"headwear\"", "\"headwear.design\":\"" + hat + "\"");
+            context.waitTicks(15);
+            context.takeScreenshot("q-rig-" + hat);
+        }
+        context.runOnClient(client -> client.options.setPerspective(Perspective.THIRD_PERSON_BACK));
+        for (String pack : new String[] {"pack_saturn", "pack_flame"}) {
+            config("\"backpack\"", "\"backpack.design\":\"" + pack + "\"");
+            context.waitTicks(15);
+            context.takeScreenshot("q-rig-" + pack);
+        }
+        context.runOnClient(client -> client.options.setPerspective(Perspective.FIRST_PERSON));
+        config("", "");
     }
 
     /** Kill-Effekt „Geist“ mit der echten Gestalt verschiedener Mobs, dann die durchsichtige Glas-Hand */

@@ -371,7 +371,7 @@
     const id = canvas.dataset.item;
     const half = Math.tan(0.3);
     const view = (distance) => camera([0, distance * 0.14, distance], [0, 0, 0], 0.6, aspect, undefined, 0.2);
-    if (window.WModels.voxels(id)) { // Rucksäcke
+    if (window.WRigs.PACKS.includes(id)) { // Rucksäcke
       const model = worn(id);
       const [x, y, z] = model.bounds.map(([a, b]) => (a + b) / 2);
       view(16 / half / Math.min(1, aspect));
@@ -432,7 +432,27 @@
     voxelCache.set(key, model);
     return model;
   }
-  const worn = (id) => voxelModel(id, window.WModels.voxels(id));
+  /* Blockmodell mit gemalter Textur (rigs.js); sonst Voxel */
+  function rigModel(id) {
+    const key = `rig:${id}`;
+    if (voxelCache.has(key)) return voxelCache.get(key);
+    const r = window.WRigs?.rig(id);
+    if (!r) return null;
+    const data = [], bounds = [[99, -99], [99, -99], [99, -99]];
+    for (const q of r.quads) {
+      q.corners.forEach((p) => p.forEach((v, i) => { bounds[i] = [Math.min(bounds[i][0], v), Math.max(bounds[i][1], v)]; }));
+      quad(data, q.corners, q.normal, q.uv, [r.width, r.height]);
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = r.width;
+    canvas.height = r.height;
+    canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(r.pixels), r.width, r.height), 0, 0);
+    textures[key] = upload(canvas);
+    const model = { mesh: mesh(data), key, bounds };
+    voxelCache.set(key, model);
+    return model;
+  }
+  const worn = (id) => rigModel(id) ?? voxelModel(id, window.WModels.voxels(id));
 
   /* ---------- Figur ---------- */
 

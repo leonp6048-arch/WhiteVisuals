@@ -32,8 +32,13 @@ import org.joml.Vector3f;
  */
 public final class Cosmetics {
     private static final Identifier WHITE = Identifier.of("whitevisuals", "textures/effect/white.png");
-    /** Flächen eines Modells: je Fläche 4 Ecken (12 Werte), Normale (3) und Farbe */
-    record Mesh(float[] corners, float[] normals, int[] colors) {}
+    /** Flächen eines Modells: je Fläche 4 Ecken (12 Werte), Normale (3) und Farbe; bei Blockmodellen zusätzlich
+     *  Texturkoordinaten (8 je Fläche, 0…1) und die eigene Textur */
+    record Mesh(float[] corners, float[] normals, int[] colors, float[] uvs, Identifier texture) {
+        Mesh(float[] corners, float[] normals, int[] colors) {
+            this(corners, normals, colors, null, null);
+        }
+    }
 
     private static JsonObject data;
     private static final Map<String, Mesh> MESHES = new HashMap<>();
@@ -92,9 +97,44 @@ public final class Cosmetics {
         }
     }
 
+    /** Blockmodell mit gemalter Textur (js/rigs.js), sonst null. Die Textur wird beim ersten Zeichnen beim Spiel angemeldet. */
+    private static Mesh rig(String id) {
+        JsonObject all = data().getAsJsonObject("rigs");
+        if (all == null || !all.has(id)) return null;
+        JsonObject r = all.getAsJsonObject(id);
+        int w = r.get("w").getAsInt(), h = r.get("h").getAsInt();
+        byte[] px = java.util.Base64.getDecoder().decode(r.get("px").getAsString());
+        Identifier texture = Identifier.of("whitevisuals", "textures/rig/" + id + ".png");
+        var image = new net.minecraft.client.texture.NativeImageBackedTexture(() -> "whitevisuals rig " + id, w, h, false);
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+            int i = (y * w + x) * 4;
+            image.getImage().setColorArgb(x, y, (px[i + 3] & 0xFF) << 24 | (px[i] & 0xFF) << 16 | (px[i + 1] & 0xFF) << 8 | (px[i + 2] & 0xFF));
+        }
+        image.upload();
+        MinecraftClient.getInstance().getTextureManager().registerTexture(texture, image);
+        JsonArray q = r.getAsJsonArray("q");
+        int faces = q.size() / 19;
+        float[] corners = new float[faces * 12], normals = new float[faces * 3], uvs = new float[faces * 8];
+        int[] colors = new int[faces];
+        for (int f = 0; f < faces; f++) {
+            int o = f * 19;
+            for (int k = 0; k < 12; k++) corners[f * 12 + k] = q.get(o + k).getAsFloat();
+            for (int k = 0; k < 3; k++) normals[f * 3 + k] = q.get(o + 12 + k).getAsFloat();
+            float u = q.get(o + 15).getAsFloat(), v = q.get(o + 16).getAsFloat(), uw = q.get(o + 17).getAsFloat(), vh = q.get(o + 18).getAsFloat();
+            float e = 0.02f; // Abstand zum Rand der Fläche gegen Farbsäume, wie auf der Website
+            float u0 = (u + e) / w, u1 = (u + uw - e) / w, v0 = (v + e) / h, v1 = (v + vh - e) / h;
+            float[] corner = {u0, v0, u1, v0, u1, v1, u0, v1}; // oben links, oben rechts, unten rechts, unten links
+            System.arraycopy(corner, 0, uvs, f * 8, 8);
+            colors[f] = 0xFFFFFF;
+        }
+        return new Mesh(corners, normals, colors, uvs, texture);
+    }
+
     /** Voxel-Modell (Hut, Rucksack, Gesicht, Symbol): nur Seiten ohne Nachbarn, Einheit = halber Skin-Pixel */
     static Mesh voxels(String id) {
         return MESHES.computeIfAbsent("v:" + id, key -> {
+            Mesh rigged = rig(id);
+            if (rigged != null) return rigged;
             JsonObject all = data().getAsJsonObject("voxels");
             Map<Long, Integer> cells = new HashMap<>();
             if (all != null && all.has(id)) {
@@ -237,7 +277,7 @@ public final class Cosmetics {
     /** Ein Modell mit local (Modell-Einheiten → Teil-Koordinaten in Blöcken) in den Befehlsstrom des Spiels */
     static void draw(MatrixStack matrices, OrderedRenderCommandQueue queue, Mesh mesh, Matrix4f local, int light) {
         if (mesh == null) return;
-        RenderLayer layer = RenderLayers.entityCutoutNoCull(WHITE);
+        RenderLayer layer = RenderLayers.entityCutoutNoCull(mesh.texture != null ? mesh.texture : WHITE);
         Matrix3f normal = new Matrix3f(local).invert().transpose();
         queue.submitCustom(matrices, layer, (entry, consumer) -> emit(entry, consumer, mesh, local, normal, light));
     }
@@ -251,7 +291,8 @@ public final class Cosmetics {
             for (int k = 0; k < 4; k++) {
                 int i = face * 12 + k * 3;
                 local.transformPosition(c[i], c[i + 1], c[i + 2], p);
-                consumer.vertex(entry, p.x, p.y, p.z).color(argb).texture(0.5f, 0.5f).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(entry, n.x, n.y, n.z);
+                float u = mesh.uvs == null ? 0.5f : mesh.uvs[face * 8 + k * 2], v = mesh.uvs == null ? 0.5f : mesh.uvs[face * 8 + k * 2 + 1];
+                consumer.vertex(entry, p.x, p.y, p.z).color(argb).texture(u, v).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(entry, n.x, n.y, n.z);
             }
         }
     }

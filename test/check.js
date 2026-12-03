@@ -43,6 +43,7 @@ const need = (key) => assert.ok(Object.hasOwn(DICT, key), `Text fehlt: ${key}`);
 
 /* Shop: jedes Stück 0,50 € / 50 ₽ mit 3D-Modell oder Pose; ungekaufte lassen sich nicht ausrüsten */
 const Models = require('../js/models.js');
+const Rigs = require('../js/rigs.js');
 const Sprites = require('../js/cosmetics.js');
 assert.strictEqual(WV.SHOP.length, 61);
 assert.strictEqual(new Set(WV.SHOP.map((s) => s.id)).size, 61);
@@ -53,7 +54,11 @@ for (const s of WV.SHOP) {
     const sprite = Sprites.sprite(s.id);
     assert.ok(sprite.pixels.length > 100, `${s.id}: Sprite zu klein`);
     assert.ok(sprite.pixels.every((p) => p.x >= 0 && p.x < Sprites.SIZE && p.color.every((v) => v >= 0 && v <= 255)), `${s.id}: Pixel ungültig`);
-  } else if (s.slot === 'hat' || s.slot === 'back' || s.slot === 'mood') assert.ok(Models.voxels(s.id)?.size > 20, `${s.id}: Modell fehlt`);
+  } else if (s.slot === 'hat' || s.slot === 'back') {
+    const r = Rigs.rig(s.id);
+    assert.ok(r && r.quads.length >= 6 && r.pixels.length === r.width * r.height * 4, `${s.id}: Blockmodell fehlt`);
+    assert.ok(r.quads.every((q) => q.uv[0] + q.uv[2] <= r.width && q.uv[1] + q.uv[3] <= r.height && q.corners.flat().every(Number.isFinite)), `${s.id}: Textur oder Ecken ungültig`);
+  } else if (s.slot === 'mood') assert.ok(Models.voxels(s.id)?.size > 20, `${s.id}: Modell fehlt`);
   else if (s.slot === 'emote') assert.ok(Models.DANCES.includes(s.id), `${s.id}: Pose fehlt`);
   else assert.ok(read('js/voxel.js').includes(`'${s.id}'`), `${s.id}: Cape fehlt`);
   if (s.slot === 'emote' || s.slot === 'mood') {

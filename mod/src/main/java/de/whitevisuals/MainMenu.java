@@ -85,7 +85,7 @@ public final class MainMenu {
 
     /** Unten rechts: Glas-Chip mit Logo, Name, Version und Spielversion; oben rechts der Hinweis auf das Modulmenü */
     private static void version(DrawContext context, int width, int height) {
-        String name = "WhiteVisuals", own = "v0.1.1", game = "Minecraft 1.21.11";
+        String name = "WhiteVisuals", own = "v0.1.2", game = "Minecraft 1.21.11";
         float w = 30 + Ui.boldWidth(name) + Ui.width(own) + 15 + Ui.width(game), h = 17, x = width - 8 - w, y = height - 8 - h;
         Ui.round(context, x, y, w, h, 8.5f, 0x8C0B0B10);
         Ui.outline(context, x, y, w, h, 8.5f, 0x26FFFFFF);

@@ -86,6 +86,7 @@ app.on('browser-window-created', (_, win) => {
       await shot('cosmetics');
       await click('[data-page="settings"]');
       // Die Pille liegt genau unter dem gewählten Reiter
+      await wait(600); // Gleitbewegung (0,45 s) abwarten
       const gap = await run('(() => { const a = document.querySelector("#indicator").getBoundingClientRect(), b = document.querySelector("#tabs [aria-selected=true]").getBoundingClientRect(); return Math.abs(a.left - b.left) + Math.abs(a.width - b.width); })()');
       assert.ok(gap < 2, `Reiter-Pille verrutscht: ${gap}`);
       await shot('settings');

@@ -1,0 +1,394 @@
+/* Shop-Hüte und -Rucksäcke als echte Blockmodelle: Quader mit eigener, Pixel für Pixel gemalter Textur (wie in Blockbench).
+   Läuft im Browser (Website, Launcher) und in Node (tools/cosmetics.js exportiert es für die Mod).
+   Einheit: halbe Skin-Pixel, wie models.js. Kopf: x/z −8…8, y −8…8 (oben = 8), vorne = +z. Rucksack: x −8…8, y −10…10, hinten = −z.
+   Ergebnis je Modell: Textur (RGBA) und Flächen (4 Ecken, Normale, Texturrechteck in Texeln). */
+(function (root) {
+  'use strict';
+
+  /* ---------- Farben ---------- */
+  const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const shade = (c, k) => c.map((v) => Math.max(0, Math.min(255, Math.round(v * k))));
+  const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+  // Fester Zufall je Texel, damit Website und Mod dasselbe Bild bekommen
+  const noise = (x, y, seed) => {
+    let h = (x * 374761393 + y * 668265263 + seed * 2147483647) | 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+  };
+
+  /* Material: Grundfarbe mit Körnung, dunklem Rand (Umgebungsverdeckung), heller Oberseite und Verlauf auf den Seiten.
+     over(face, x, y, w, h) darf eine Farbe ('#rrggbb' oder [r,g,b,a]) liefern, sonst gilt das Material */
+  function mat(base, { grain = 7, edge = 0.8, top = 1.12, bottom = 0.68, fade = 0.12, seed = 1, over = null } = {}) {
+    const c0 = typeof base === 'string' ? rgb(base) : base;
+    return (face, x, y, w, h) => {
+      const own = over && over(face, x, y, w, h);
+      if (own === 'clear') return [0, 0, 0, 0];
+      let c = own ? (typeof own === 'string' ? rgb(own) : own) : c0;
+      if (c.length === 4) return c; // fertige Farbe mit Deckkraft
+      let k = 1 + (noise(x, y, seed + face.length) - 0.5) * grain / 50;
+      if (face === 'up') k *= top;
+      else if (face === 'down') k *= bottom;
+      else k *= 1 + fade / 2 - fade * (y + 0.5) / h; // oben heller, unten dunkler
+      if (x === 0 || y === 0 || x === w - 1 || y === h - 1) k *= edge;
+      return [...shade(c, k), 255];
+    };
+  }
+
+  /* ---------- Bauen ---------- */
+  const FACE = {
+    front: { n: [0, 0, 1], c: (a, b) => [[a[0], b[1], b[2]], [b[0], b[1], b[2]], [b[0], a[1], b[2]], [a[0], a[1], b[2]]], s: (d) => [d[0], d[1]] },
+    back: { n: [0, 0, -1], c: (a, b) => [[b[0], b[1], a[2]], [a[0], b[1], a[2]], [a[0], a[1], a[2]], [b[0], a[1], a[2]]], s: (d) => [d[0], d[1]] },
+    east: { n: [1, 0, 0], c: (a, b) => [[b[0], b[1], b[2]], [b[0], b[1], a[2]], [b[0], a[1], a[2]], [b[0], a[1], b[2]]], s: (d) => [d[2], d[1]] },
+    west: { n: [-1, 0, 0], c: (a, b) => [[a[0], b[1], a[2]], [a[0], b[1], b[2]], [a[0], a[1], b[2]], [a[0], a[1], a[2]]], s: (d) => [d[2], d[1]] },
+    up: { n: [0, 1, 0], c: (a, b) => [[a[0], b[1], a[2]], [b[0], b[1], a[2]], [b[0], b[1], b[2]], [a[0], b[1], b[2]]], s: (d) => [d[0], d[2]] },
+    down: { n: [0, -1, 0], c: (a, b) => [[a[0], a[1], b[2]], [b[0], a[1], b[2]], [b[0], a[1], a[2]], [a[0], a[1], a[2]]], s: (d) => [d[0], d[2]] },
+  };
+
+  const turn = (p, axis, deg, o) => {
+    const r = (deg * Math.PI) / 180, cs = Math.cos(r), sn = Math.sin(r);
+    const v = [p[0] - o[0], p[1] - o[1], p[2] - o[2]];
+    const [i, j] = axis === 'x' ? [1, 2] : axis === 'y' ? [2, 0] : [0, 1];
+    const a = v[i] * cs - v[j] * sn, b = v[i] * sn + v[j] * cs;
+    v[i] = a; v[j] = b;
+    return [v[0] + o[0], v[1] + o[1], v[2] + o[2]];
+  };
+
+  /* Teile zu Textur und Flächen; Texturbreite fest, Höhe nach Bedarf */
+  function build(parts) {
+    const W = 128, rects = [];
+    let x = 0, y = 0, row = 0;
+    for (const part of parts) {
+      const d = [0, 1, 2].map((i) => part.to[i] - part.from[i]);
+      for (const name of part.faces || Object.keys(FACE)) {
+        const [fw, fh] = FACE[name].s(d).map((v) => Math.max(1, Math.round(v)));
+        if (x + fw > W) { x = 0; y += row; row = 0; }
+        rects.push({ part, name, x, y, w: fw, h: fh });
+        x += fw;
+        row = Math.max(row, fh);
+      }
+    }
+    const H = Math.max(16, Math.ceil((y + row) / 16) * 16);
+    const pixels = new Uint8ClampedArray(W * H * 4);
+    const quads = [];
+    for (const r of rects) {
+      for (let v = 0; v < r.h; v++) for (let u = 0; u < r.w; u++) {
+        const c = r.part.paint(r.name, u, v, r.w, r.h);
+        pixels.set(c.length === 4 ? c : [...c, 255], ((r.y + v) * W + r.x + u) * 4);
+      }
+      let corners = FACE[r.name].c(r.part.from, r.part.to), normal = FACE[r.name].n;
+      for (const rot of r.part.rot || []) {
+        corners = corners.map((p) => turn(p, rot[0], rot[1], rot[2]));
+        normal = turn(normal, rot[0], rot[1], [0, 0, 0]);
+      }
+      quads.push({ corners, normal, uv: [r.x, r.y, r.w, r.h] });
+    }
+    return { width: W, height: H, pixels, quads };
+  }
+
+  /* Kleine Werkzeuge für die Entwürfe */
+  const box = (from, to, paint, opts = {}) => ({ from, to, paint, ...opts });
+  // Ring aus vier Wänden um den Kopf (r = halbe Innenweite, t = Wanddicke)
+  const ring = (y0, y1, r, t, paint) => [
+    box([-r - t, y0, r], [r + t, y1, r + t], paint), box([-r - t, y0, -r - t], [r + t, y1, -r], paint),
+    box([r, y0, -r], [r + t, y1, r], paint), box([-r - t, y0, -r], [-r, y1, r], paint),
+  ];
+  const mirrorX = (part) => [part, { ...part, from: [-part.to[0], part.from[1], part.from[2]], to: [-part.from[0], part.to[1], part.to[2]] }];
+  // Lage auf einer Fläche, mittig: (cx, cy) mit y nach oben
+  const centred = (x, y, w, h) => [x - w / 2 + 0.5, h / 2 - y - 0.5];
+  const disc = (x, y, cx, cy, r) => Math.hypot(x - cx, y - cy) < r;
+
+  /* ---------- Hüte ---------- */
+  const gold = (seed) => mat('#ffc928', { grain: 10, seed, over: (f, x, y, w, h) => (f !== 'up' && f !== 'down' && y === 0 ? '#fff1a0' : f !== 'up' && f !== 'down' && y === h - 1 ? '#b8860b' : null) });
+  const gem = (color) => mat(color, { grain: 4, edge: 0.7, over: (f, x, y) => (x === 0 && y === 0 ? '#ffffff' : null) });
+
+  const HATS = {
+    crown: () => [
+      box([-8.5, 8, -8.5], [8.5, 11, 8.5], mat('#9e1530', { grain: 14, top: 1.05, over: (f, x, y, w, h) => (f === 'up' && (x + y) % 4 === 0 ? '#c42a48' : null) })),
+      ...ring(8, 12, 8.5, 1.5, gold(3)),
+      ...[-6, -2, 2, 6].flatMap((s) => [box([s - 1, 12, 8.5], [s + 1, 15, 10], gold(5)), box([s - 1, 12, -10], [s + 1, 15, -8.5], gold(6)),
+        box([8.5, 12, s - 1], [10, 15, s + 1], gold(7)), box([-10, 12, s - 1], [-8.5, 15, s + 1], gold(8))]),
+      ...[-6, -2, 2, 6].map((s) => box([s - 0.5, 15, 8.75], [s + 0.5, 16, 9.75], gem('#ffffff'))),
+      box([-1.5, 9, 10], [1.5, 11.5, 10.8], gem('#e0182c')),
+      box([-6.5, 9.5, 10], [-4.5, 11, 10.6], gem('#2f6dff')), box([4.5, 9.5, 10], [6.5, 11, 10.6], gem('#2f6dff')),
+      box([10, 9, -1.5], [10.8, 11.5, 1.5], gem('#1fb36b')), box([-10.8, 9, -1.5], [-10, 11.5, 1.5], gem('#1fb36b')),
+      box([-1, 11, -1], [1, 17, 1], gold(9)), box([-2.5, 14.5, -0.75], [2.5, 16, 0.75], gold(10)),
+    ],
+    wizard: () => {
+      const cloth = (seed) => mat('#3c2d8f', { grain: 9, seed, over: (f, x, y) => (noise(x, y, seed) > 0.965 ? '#ffe14d' : null) });
+      const parts = [
+        box([-14, 8, -14], [14, 9.5, 14], mat('#33267a', { grain: 8, over: (f, x, y, w, h) => (f === 'up' && (x === 1 || y === 1 || x === w - 2 || y === h - 2) ? '#ffd23f' : null) })),
+        box([-9, 9.5, -9], [9, 12, 9], mat('#ffc928', { grain: 6, over: (f, x, y, w, h) => (f !== 'up' && f !== 'down' && Math.abs(x - w / 2 + 0.5) < 1.6 ? '#6a4a10' : null) })),
+      ];
+      const bend = [0, 0.5, 1.5, 3, 5, 7.5];
+      [[16, 4], [13, 4], [10, 4], [7, 3.5], [4.5, 3], [2.5, 2.5]].reduce((y, [s, h], i) => {
+        parts.push(box([-s / 2, y, -s / 2 - bend[i]], [s / 2, y + h, s / 2 - bend[i]], cloth(20 + i)));
+        return y + h;
+      }, 12);
+      parts.push(box([-1.2, 33, -9.8], [1.2, 35.4, -7.4], gem('#ffe14d')));
+      return parts;
+    },
+    mushroom: () => {
+      const spots = (seed) => (f, x, y, w, h) => {
+        if (f === 'down') return null;
+        const n = f === 'up' ? 5 : 2;
+        for (let i = 0; i < n; i++) if (disc(x, y, 2 + Math.floor(noise(i, 1, seed + f.length) * (w - 4)), 1 + Math.floor(noise(i, 2, seed + f.length) * (h - 2)), 1.1 + noise(i, 3, seed) * 0.8)) return '#f8f4ee';
+        return null;
+      };
+      return [
+        box([-12, 8, -12], [12, 9, 12], mat('#eadcc0', { over: (f, x) => (f === 'down' && x % 2 === 0 ? '#c9b48e' : null) })),
+        box([-12.5, 9, -12.5], [12.5, 13, 12.5], mat('#d8232f', { grain: 9, over: spots(1) })),
+        box([-9.5, 13, -9.5], [9.5, 16, 9.5], mat('#e2303a', { grain: 9, over: spots(2) })),
+        box([-5.5, 16, -5.5], [5.5, 17.5, 5.5], mat('#e93b44', { grain: 8, over: spots(3) })),
+      ];
+    },
+    headphones: () => {
+      const plastic = mat('#202026', { grain: 5, edge: 0.75 });
+      const cup = mat('#26262e', { grain: 5, over: (f, x, y, w, h) => {
+        if (f !== 'east' && f !== 'west') return null;
+        const [cx, cy] = centred(x, y, w, h);
+        const r = Math.hypot(cx, cy);
+        return r < 2.2 ? '#ff3b6b' : r < 3.2 ? '#3a3a44' : null;
+      } });
+      return [
+        box([-8, 9, -1.5], [8, 10.5, 1.5], mat('#2a2a30', { over: (f, x, y, w) => (f === 'up' && x > 2 && x < w - 3 ? '#4a4a55' : null) })),
+        ...mirrorX(box([8, 8, -1.5], [9.5, 10, 1.5], plastic)),
+        ...mirrorX(box([9.5, 3, -1.5], [11, 9, 1.5], plastic)),
+        ...mirrorX(box([9, -3.5, -4], [13, 5, 4], cup)),
+        ...mirrorX(box([8.4, -2.5, -3], [9, 4, 3], mat('#4a4a52', { grain: 12 }))),
+      ];
+    },
+    cowboy: () => {
+      const leather = (seed) => mat('#8a5a2e', { grain: 12, seed, over: (f, x, y, w, h) => (f === 'up' && (x === 1 || y === 1 || x === w - 2 || y === h - 2) && (x + y) % 2 === 0 ? '#c79a62' : null) });
+      return [
+        box([-15, 8, -13], [15, 9, 13], leather(1)),
+        box([-15, 9, -13], [-13, 11.5, 13], leather(2), { rot: [['z', 18, [-13, 9, 0]]] }),
+        box([13, 9, -13], [15, 11.5, 13], leather(3), { rot: [['z', -18, [13, 9, 0]]] }),
+        box([-8, 9, -8], [8, 15, 8], leather(4)),
+        box([-8.4, 9, -8.4], [8.4, 10.8, 8.4], mat('#2b1a10', { grain: 4, over: (f, x, y, w) => (f === 'front' && Math.abs(x - w / 2 + 0.5) < 1.6 ? '#d9dce2' : null) })),
+        box([-6, 15, -7], [-1, 16, 7], leather(5)), box([1, 15, -7], [6, 16, 7], leather(6)),
+      ];
+    },
+    astronaut: () => [
+      box([-10, -9, -10], [10, 11, 10], mat('#eef1f6', { grain: 5, over: (f, x, y, w, h) => {
+        if (f !== 'front') return f === 'up' && y < 3 ? '#d5dae3' : null;
+        const [cx, cy] = centred(x, y, w, h);
+        if (Math.abs(cx) < 7.5 && cy > -4 && cy < 6) {
+          if ((cx - cy > 2 && cx - cy < 4) || (cx - cy > 5 && cx - cy < 5.8)) return '#b7d4ff';
+          return mix(rgb('#0e1838'), rgb('#2a4580'), (cy + 4) / 10);
+        }
+        if (Math.abs(cx) < 8.5 && cy > -5 && cy < 7) return '#9aa3b4';
+        return null;
+      } })),
+      box([-10.5, -9, -10.5], [10.5, -6.5, 10.5], mat('#b9c0cc', { grain: 5 })),
+      ...mirrorX(box([10, -1, -2], [11.2, 3, 2], mat('#d9dee8', { over: (f, x, y) => (f === 'east' && y === 1 ? '#ff3b30' : null) }))),
+      box([5, 11, -3], [6, 15, -2], mat('#9aa3b4')), box([4.5, 15, -3.5], [6.5, 16, -1.5], mat('#ff3b30', { edge: 1 })),
+    ],
+    pumpkinwitch: () => {
+      const cloth = (seed) => mat('#2a2f52', { grain: 10, seed });
+      const pumpkin = mat('#ff8a1c', { grain: 10, over: (f, x) => (f !== 'up' && f !== 'down' && x % 3 === 0 ? '#d9650f' : null) });
+      const parts = [box([-13, 8, -13], [13, 9.5, 13], cloth(1)), box([-8.5, 9.5, -8.5], [8.5, 11.5, 8.5], pumpkin),
+        box([-2, 9.5, 8.5], [2, 12, 9.4], mat('#ffd23f', { edge: 0.6 }))];
+      [[15, 4], [11.5, 4], [8, 4], [5, 3.5], [2.5, 3]].reduce((y, [s, h], i) => {
+        parts.push(box([-s / 2, y, -s / 2 + i * 0.8], [s / 2, y + h, s / 2 + i * 0.8], cloth(i + 3), { rot: i > 2 ? [['x', 22 * (i - 2), [0, 23, 0]]] : [] }));
+        return y + h;
+      }, 11.5);
+      parts.push(box([-12, 9.5, 4], [-7.5, 13, 8.5], pumpkin), box([-10, 13, 6], [-9.3, 14.5, 6.7], mat('#3f8a1c')));
+      return parts;
+    },
+    voidcap: () => [
+      box([-9, 7, -9], [9, 12, 9], mat('#1c1626', { grain: 9, over: (f, x, y, w, h) => {
+        if (f !== 'front') return f === 'up' && Math.hypot(x - w / 2 + 0.5, y - h / 2 + 0.5) < 1.5 ? '#8b3fe0' : null;
+        const [cx, cy] = centred(x, y, w, h);
+        const r = Math.hypot(cx, cy);
+        return r < 1 ? '#f4e8ff' : r < 2 ? '#1c1626' : r < 3.2 ? '#a865ff' : null;
+      } })),
+      box([-8.5, 7, 9], [8.5, 8, 17], mat('#7a2fd0', { grain: 8, over: (f, x, y, w, h) => (f === 'up' && (x === 1 || x === w - 2) ? '#5a1fa0' : null) }), { rot: [['x', 10, [0, 7, 9]]] }),
+      box([-1, 12, -1], [1, 13, 1], mat('#8b3fe0')),
+    ],
+    limeslime: () => [
+      box([-7, 8, -7], [7, 20, 7], mat('#36e09a', { grain: 6, edge: 1.25, over: (f, x, y, w, h) => {
+        const [cx, cy] = centred(x, y, w, h);
+        if (f === 'front') {
+          if ((Math.abs(cx + 3) < 1.6 || Math.abs(cx - 3) < 1.6) && cy > 0.5 && cy < 3.5) return cy > 2.4 && Math.abs(Math.abs(cx) - 3) < 0.6 ? '#ffffff' : '#0d3b2a';
+          if (Math.abs(cx) < 2.5 && cy > -3.5 && cy < -2.2) return '#0d3b2a';
+        }
+        return Math.abs(cx) < w / 2 - 2.5 && Math.abs(cy) < h / 2 - 2.5 ? '#21b679' : null; // innerer Kern scheint durch
+      } })),
+    ],
+    springfruit: () => {
+      const leaves = (seed) => mat('#4fb52a', { grain: 18, seed, over: (f, x, y) => (noise(x, y, seed) > 0.8 ? '#7fe044' : noise(x, y, seed + 7) > 0.85 ? '#2f7f1a' : null) });
+      return [
+        box([-9.5, 8, -9.5], [9.5, 12, 9.5], leaves(1)),
+        box([-5, 12, -5], [5, 19, 5], mat('#ff9a1f', { grain: 10, over: (f, x, y, w) => (f !== 'up' && f !== 'down' && (x === Math.floor(w / 3) || x === Math.floor((2 * w) / 3)) ? '#e67a10' : null) })),
+        box([-0.75, 19, -0.75], [0.75, 21.5, 0.75], mat('#5a3a1a')),
+        box([0.75, 20, -0.5], [5, 21, 2.5], leaves(2), { rot: [['z', -15, [0.75, 20, 0]]] }),
+        box([-13, 8, -4], [-9.5, 11.5, -0.5], mat('#ffd531', { grain: 8 })),
+      ];
+    },
+    halo: () => Array.from({ length: 8 }, (_, i) => box([-3, 15, 6.2], [3, 16.4, 7.8], mat('#ffe066', { grain: 4, edge: 1.15, top: 1.25, over: (f, x, y, w, h) => (f === 'up' && x > 0 && x < w - 1 ? '#fff6c2' : null) }), { rot: [['y', i * 45, [0, 0, 0]]] })),
+    stoneguard: () => {
+      const stone = (seed) => mat('#7d7680', { grain: 14, seed, over: (f, x, y) => (f !== 'up' && f !== 'down' && (y % 3 === 2 || (x + (Math.floor(y / 3) % 2) * 2) % 5 === 0) ? '#5b5560' : null) });
+      return [
+        ...ring(8, 13, 9, 1.5, stone(1)),
+        box([-9, 8, -9], [9, 9.5, 9], stone(2)),
+        ...ring(9.5, 11, 9.05, 1.5, mat('#e58aa6', { grain: 6 })).map((p) => ({ ...p, from: [p.from[0] * 1.001, p.from[1], p.from[2] * 1.001], to: [p.to[0] * 1.001, p.to[1], p.to[2] * 1.001] })),
+        ...[-7, -1, 5].flatMap((s) => [box([s, 13, 9], [s + 2.5, 15.5, 10.5], stone(3)), box([s, 13, -10.5], [s + 2.5, 15.5, -9], stone(4)),
+          box([9, 13, s], [10.5, 15.5, s + 2.5], stone(5)), box([-10.5, 13, s], [-9, 15.5, s + 2.5], stone(6))]),
+      ];
+    },
+    desertmask: () => {
+      const strap = mat('#6a4326', { grain: 10 });
+      const lens = mat('#35d9d0', { grain: 4, edge: 1, over: (f, x, y, w, h) => {
+        if (f !== 'front') return '#8a6a3a';
+        const [cx, cy] = centred(x, y, w, h);
+        const r = Math.hypot(cx, cy);
+        return r > 2.4 ? '#b8903f' : cx < -0.5 && cy > 0.5 ? '#c8fffb' : null;
+      } });
+      return [
+        ...ring(2, 4, 8.6, 0.8, strap),
+        box([-7.5, 0.5, 9.4], [-1.5, 6.5, 11], lens), box([1.5, 0.5, 9.4], [7.5, 6.5, 11], lens),
+        box([-1.5, 2.5, 9.4], [1.5, 3.5, 10.2], mat('#b8903f')),
+        box([-9.2, -8, 8.6], [9.2, -2, 9.6], mat('#c29a62', { grain: 12, over: (f, x, y) => (f === 'front' && (y === 1 || y === 4) ? '#a07a46' : null) })),
+      ];
+    },
+    deepsea: () => [
+      box([-10, -9, -10], [10, 11, 10], mat('#4b3f9c', { grain: 9, over: (f, x, y, w, h) => {
+        const [cx, cy] = centred(x, y, w, h);
+        if (f === 'front') {
+          const r = Math.hypot(cx, cy - 1);
+          if (r < 5.2) return Math.abs(cx) < 0.6 || Math.abs(cy - 1) < 0.6 ? '#c99a2e' : r < 1.6 ? '#bfe9ff' : '#1a3c66';
+          if (r < 6.5) return '#e0b53c';
+        }
+        if ((f === 'east' || f === 'west') && Math.hypot(cx, cy - 1) < 3) return Math.hypot(cx, cy - 1) < 2 ? '#1a3c66' : '#e0b53c';
+        return (x + y * 3) % 7 === 0 && (f === 'up' || y < 3) ? '#e0b53c' : null;
+      } })),
+      box([-10.6, -9, -10.6], [10.6, -6, 10.6], mat('#c99a2e', { grain: 8, over: (f, x) => (x % 4 === 1 ? '#7a5a16' : null) })),
+      box([-2, 11, -2], [2, 13, 2], mat('#c99a2e')),
+      box([-14, -1, -2], [-10, 4, 2], mat('#ffd23f', { over: (f, x, y, w, h) => (f === 'front' || f === 'west' ? (Math.hypot(...centred(x, y, w, h)) < 1.5 ? '#fffbe0' : null) : '#7a5a16') })),
+    ],
+    bearcap: () => {
+      const fur = (seed) => mat('#8c5a36', { grain: 22, seed, over: (f, x, y) => (noise(x, y, seed) > 0.86 ? '#a8714a' : null) });
+      return [
+        box([-9, 4, -9], [9, 12, 9], fur(1)),
+        ...mirrorX(box([4, 12, -2], [8.5, 16, 1.5], fur(2))),
+        ...mirrorX(box([5, 12.5, 1.5], [7.5, 15, 2], mat('#e3a68a', { edge: 0.9 }))),
+        box([-3.5, 6, 9], [3.5, 9.5, 12], mat('#d6aa84', { grain: 8, over: (f, x, y, w) => (f === 'front' && y < 2 && Math.abs(x - w / 2 + 0.5) < 1.6 ? '#21140c' : null) })),
+        ...mirrorX(box([3.5, 9.5, 9], [5.5, 11, 9.4], mat('#21140c', { edge: 1, over: (f, x, y) => (x === 0 && y === 0 ? '#ffffff' : null) }))),
+      ];
+    },
+    rustplate: () => {
+      const metal = (seed) => mat('#9a7464', { grain: 8, seed, over: (f, x, y, w, h) => (f !== 'up' && f !== 'down' && (y === 6 || y === 13) ? '#6e4a3c' : noise(Math.floor(x / 3), Math.floor(y / 3), seed) > 0.82 ? '#a5623f' : f === 'up' && Math.abs(x - w / 2 + 0.5) < 1 ? '#c9a291' : null) });
+      return [
+        box([-9.5, -9, -9.5], [9.5, 10, 9.5], metal(1)),
+        box([-9.8, 1, 9.5], [9.8, 6, 10.3], mat('#8a5c4a', { grain: 14, over: (f, x, y, w, h) => (f === 'front' && (y === 2 || y === 3) && x > 1 && x < w - 2 && x % 4 !== 0 ? '#120c0a' : null) })),
+        ...[-6, 0, 6].map((s) => box([s - 0.5, -6, 9.5], [s + 0.5, -5, 10.1], mat('#d9b49c', { edge: 1 }))),
+        box([-1, 10, -8], [1, 15, 8], mat('#c4242f', { grain: 18, over: (f, x, y) => (noise(x, y, 4) > 0.8 ? '#e8414b' : null) })),
+      ];
+    },
+    capybara: () => {
+      const fur = (seed) => mat('#b98a4e', { grain: 16, seed, over: (f, x, y) => (noise(x, y, seed) > 0.85 ? '#cf9f62' : null) });
+      return [
+        box([-6.5, 8, -9], [6.5, 15, 5], fur(1)),
+        box([-4.5, 10, 4], [4.5, 18, 12], fur(2)),
+        box([-3.5, 10.5, 12], [3.5, 14.5, 14], mat('#8a6a3a', { grain: 10, over: (f, x, y, w) => (f === 'front' && y < 2 && (x === 1 || x === w - 2) ? '#1c1208' : null) })),
+        ...mirrorX(box([2.5, 18, 5.5], [4.5, 19.5, 7.5], mat('#7a5a2a'))),
+        ...mirrorX(box([2.5, 15, 12], [3.5, 16, 12.3], mat('#1c1208', { edge: 1 }))),
+        ...[[-5, -7], [3, -7], [-5, 1], [3, 1]].map(([x, z]) => box([x, 8, z], [x + 2, 9, z + 2], mat('#6a4a22'))),
+      ];
+    },
+    chicken: () => {
+      const feather = (seed) => mat('#f6f7f9', { grain: 8, seed, over: (f, x, y) => (y % 3 === 2 && noise(x, y, seed) > 0.5 ? '#dfe3ea' : null) });
+      return [
+        box([-6, 8, -7], [6, 16, 5], feather(1)),
+        box([-3.5, 13, 3], [3.5, 22, 8.5], feather(2)),
+        box([-2, 16, 8.5], [2, 18, 11.5], mat('#ff9d1f', { grain: 6 })),
+        box([-1, 13.5, 8.5], [1, 16, 9.5], mat('#e0261c', { grain: 6 })),
+        box([-1, 22, 2.5], [1, 25, 8], mat('#ff3b30', { grain: 8, over: (f, x) => (f === 'east' || f === 'west' ? (x % 3 === 2 ? 'clear' : null) : null) })),
+        ...mirrorX(box([3.5, 18.5, 7], [3.9, 19.8, 8], mat('#14100e', { edge: 1 }))),
+        ...mirrorX(box([6, 9.5, -5], [7.2, 14.5, 3], feather(3))),
+        box([-3, 12, -9.5], [3, 17, -7], feather(4), { rot: [['x', -20, [0, 12, -7]]] }),
+      ];
+    },
+    frogking: () => {
+      const skin = (seed) => mat('#4ea32e', { grain: 14, seed, over: (f, x, y) => (noise(x, y, seed) > 0.9 ? '#3d8a22' : null) });
+      const eye = mat('#58b534', { grain: 10, over: (f, x, y, w, h) => {
+        if (f !== 'front') return null;
+        const [cx, cy] = centred(x, y, w, h);
+        return Math.hypot(cx, cy) < 1.3 ? '#111111' : Math.hypot(cx, cy) < 2.3 ? '#f4f0d8' : null;
+      } });
+      return [
+        box([-9, 8, -9], [9, 13, 9], skin(1)),
+        box([-9.2, 8, 8.8], [9.2, 10, 9.3], mat('#c8d86a', { over: (f, x, y, w) => (f === 'front' && y === 1 && x > 2 && x < w - 3 ? '#1f5212' : null) })),
+        ...mirrorX(box([3, 13, 2], [8.5, 18, 8], eye)),
+        ...ring(13, 15.5, 2.5, 0.7, gold(2)),
+        ...[-2, 2].map((s) => box([s - 0.5, 15.5, 2.6], [s + 0.5, 17, 3.3], gold(4))),
+      ];
+    },
+    sheep: () => {
+      const wool = (seed) => mat('#f4f4f1', { grain: 10, seed, over: (f, x, y) => ((x * 2 + y * 3) % 5 === 0 ? '#dcdcd6' : (x + y * 2) % 7 === 0 ? '#ffffff' : null) });
+      return [
+        box([-10, 6, -10], [10, 14, 10], wool(1)),
+        box([-11, 2, -11], [11, 6, 7], wool(2)),
+        box([-5, -2, 8.5], [5, 7, 11], mat('#c8a68a', { grain: 8, over: (f, x, y, w, h) => {
+          if (f !== 'front') return null;
+          const [cx, cy] = centred(x, y, w, h);
+          if (Math.abs(Math.abs(cx) - 2.5) < 1 && cy > 0.5 && cy < 2.2) return cx < 0 ? '#15100c' : '#15100c';
+          if (Math.abs(cx) < 1.2 && cy < -1.5 && cy > -3) return '#e8a4a4';
+          return null;
+        } })),
+        ...mirrorX(box([10, 3, 1], [14.5, 5, 4], mat('#c8a68a'))),
+      ];
+    },
+  };
+
+  /* ---------- Rucksäcke ---------- */
+  // motif(cx, cy): Farbe auf der Außenseite (hinten); cx/cy in Texeln, Mitte = 0, y nach oben
+  function pack(body, trim, motif, { pocket = null } = {}) { // pocket: Farbe der Seitentaschen
+    const fabric = (seed) => mat(body, { grain: 9, seed, over: (f, x, y, w, h) => {
+      if (f === 'back' && motif) {
+        const c = motif(...centred(x, y, w, h));
+        if (c) return c;
+      }
+      // Naht einen Texel innen, gestrichelt
+      const stitch = (x === 1 || y === 1 || x === w - 2 || y === h - 2) && (x + y) % 2 === 0 && x > 0 && y > 0 && x < w - 1 && y < h - 1;
+      return stitch ? mix(typeof body === 'string' ? rgb(body) : body, [255, 255, 255], 0.28) : null;
+    } });
+    const band = mat(trim, { grain: 6 });
+    const side = pocket ? mat(pocket, { grain: 9 }) : fabric(2);
+    return [
+      box([-8, -10, -8], [8, 8.5, 0], fabric(1)),
+      box([-8.3, 8.5, -8.3], [8.3, 10.3, 0.3], band), // Deckel
+      box([-7, -9.5, -8.6], [7, -8.8, -8], band), // Reißverschluss unten
+      ...[-5, 4].map((x) => box([x, -10.8, -8.9], [x + 1, -9.2, -8.4], mat('#d0d4dc', { edge: 1 }))),
+      box([-3, 10.3, -5], [3, 11.8, -3], band), // Griff
+      ...mirrorX(box([8, -9, -6.5], [10, -2, -1.5], side)), // Seitentaschen
+      ...mirrorX(box([8, -2.5, -6.7], [10.2, -1.6, -1.3], band)),
+    ];
+  }
+  const ramp = (x, y) => Math.abs(x) + Math.abs(y);
+  const PACKS = {
+    pack_silver: () => pack('#16161c', '#e6e8ee', (x, y) => (ramp(x, y - 4) < 4.5 && ramp(x, y - 4) > 2.5 ? '#eef0f6' : ramp(x, y - 4) < 1.2 ? '#8fb8ff' : ramp(x + 4, y + 5) < 2.4 || ramp(x - 4, y + 5) < 2.4 ? '#8fb8ff' : null)),
+    pack_moon: () => pack('#17183a', '#8f96c9', (x, y) => (Math.hypot(x, y - 3) < 5 && Math.hypot(x - 2.4, y - 4.4) > 4.2 ? '#fff4c2' : ramp(x + 4, y + 5) < 1.5 || ramp(x - 4, y + 4) < 1.5 ? '#ffffff' : null)),
+    pack_bolt: () => pack('#1d3383', '#0f1a45', (x, y) => { const e = y > 3 ? x - (y - 3) * 0.5 : x + (3 - y) * 0.55 - 2; return Math.abs(e) < 2 && y < 8 && y > -6 ? '#ffd23f' : null; }),
+    pack_signal: () => pack('#d9262c', '#8f1318', (x, y) => { const d = x + y; return (d > -1 && d < 3) || (d > 5 && d < 7) ? '#ffffff' : null; }),
+    pack_flame: () => pack('#17120f', '#ff7a1f', (x, y) => { const wd = y < 0 ? Math.sqrt(Math.max(0, 28 - y * y)) : (9 - y) * 0.6; const lean = y > 2 ? (y - 2) * 0.35 : 0; return y > -6 && y < 9 && Math.abs(x - lean) < wd ? (Math.abs(x) < wd * 0.45 && y < 1 ? '#ffe14d' : '#ff7a1f') : null; }),
+    pack_jungle: () => pack('#3d6a2c', '#1f3a18', (x, y) => (y > -1 && y < 8 && Math.abs(x) < (8 - y) * 0.85 ? (y > 4 ? '#ffffff' : '#c9b27a') : (Math.sin(x * 0.9) + Math.cos(y * 1.1 + x * 0.4)) > 1.1 ? '#2a4d1f' : (Math.sin(x * 0.5 + 2) + Math.cos(y * 0.7)) > 1.2 ? '#8aa04a' : null), { pocket: '#2a4d1f' }),
+    pack_zigzag: () => pack('#f0f0f0', '#bfc3cc', (x, y) => ((((Math.floor(y) + Math.abs(((Math.floor(x) % 8) + 8) % 8 - 4)) % 6) + 6) % 6 < 3 ? '#121212' : null)),
+    pack_star: () => pack('#101a3a', '#ffd23f', (x, y) => { const a = Math.atan2(y - 1, x), r = Math.hypot(x, y - 1); return r < 2.4 + 3 * Math.pow(Math.abs(Math.cos(a * 2.5)), 6) ? '#ffd23f' : noise(Math.round(x * 3), Math.round(y * 3), 9) > 0.97 ? '#ffffff' : null; }),
+    pack_saturn: () => pack('#0b0b0f', '#e8e8e8', (x, y) => { const p = Math.hypot(x, y - 2); const ring = Math.abs((x * x) / 49 + ((y - 2) * 2.6) ** 2 / 49 - 1) < 0.22; return p < 3.3 ? (x - y > 0 ? '#d6d6d6' : '#f6f6f6') : ring ? '#f2f2f2' : null; }),
+    pack_heart: () => pack('#f2f2f2', '#ff3b6b', (x, y) => { const u = x / 5.5, v = (y - 1) / 5.5; return u * u + (v - Math.sqrt(Math.abs(u)) * 0.8) ** 2 < 1 ? (u < -0.2 && v > 0.3 ? '#ff7a99' : '#ff3b6b') : null; }),
+  };
+
+  const DESIGNS = { ...HATS, ...PACKS };
+  const cache = new Map();
+  /* Fertiges Modell oder null, wenn es kein Blockmodell dafür gibt */
+  function rig(id) {
+    if (!Object.hasOwn(DESIGNS, id)) return null;
+    if (!cache.has(id)) cache.set(id, build(DESIGNS[id]()));
+    return cache.get(id);
+  }
+
+  const api = { rig, ids: Object.keys(DESIGNS), HATS: Object.keys(HATS), PACKS: Object.keys(PACKS) };
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.WRigs = api;
+})(typeof window === 'object' ? window : globalThis);
