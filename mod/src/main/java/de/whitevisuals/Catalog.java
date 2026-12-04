@@ -16,7 +16,7 @@ public final class Catalog {
     public static final List<String> CATEGORIES = List.of("hud", "effects", "world", "hand", "cosmetics", "extra");
     public static final Map<String, Module> MODULES = new LinkedHashMap<>();
     /** Elemente, die der HUD-Editor verschieben kann */
-    public static final List<String> LAYOUT = List.of("island", "column", "potions", "keystrokes", "inventory", "targethud", "compass", "bossbar", "scoreboard");
+    public static final List<String> LAYOUT = List.of("island", "column", "potions", "keystrokes", "inventory", "targethud", "compass", "bossbar", "scoreboard", "paperdoll");
     /** Gilt für alles, was keine eigene Farbe hat. */
     public static final Option ACCENT = color("design.accent", "#ffffff");
     /** Namen der eingebauten Klänge, in Sounds.java erzeugt (vor dem static-Block, der sie braucht) */
@@ -71,7 +71,7 @@ public final class Catalog {
                 "helix", "flame", "rainbow", "hoops"), choice("trails.position", "behind", "behind", "feet", "hands"), color("trails.color", "#8f7bff"),
             color("trails.color2", "#4fe3ff"), color("trails.color3", "#ffd27a"), choice("trails.colormode", "single", "single", "rainbow", "perparticle", "palette"),
             slider("trails.saturation", 100, 0, 150), slider("trails.brightness", 100, 20, 150), slider("trails.colorspeed", 100, 0, 300),
-            slider("trails.length", 30, 8, 80), slider("trails.width", 100, 40, 200));
+            slider("trails.length", 30, 8, 80), slider("trails.width", 100, 40, 200), toggle("trails.firstperson", false));
         module("hat", "cosmetics", color("hat.color", "accent"), slider("hat.size", 55, 30, 90));
         module("hitcolor", "effects", color("hitcolor.color", "#ff3b50"));
         module("tnttimer", "effects");
@@ -83,7 +83,7 @@ public final class Catalog {
             slider("worldparticles.amount", 220, 20, 400));
         module("playerglow", "effects", choice("playerglow.scope", "target", "self", "target", "players"), choice("playerglow.style", "outline", "outline", "glow"), color("playerglow.color", "accent"),
             slider("playerglow.width", 8, 2, 20), slider("playerglow.softness", 60, 0, 100), slider("playerglow.brightness", 70, 10, 100));
-        module("fireaura", "effects", color("fireaura.color", "#b9c8ff"), color("fireaura.hit", "#ff3b50"), toggle("fireaura.hand", true),
+        module("fireaura", "effects", color("fireaura.color", "#b9c8ff"), color("fireaura.hit", "#ff3b50"), color("fireaura.color2", "#ffffff"), toggle("fireaura.hand", true),
             choice("fireaura.who", "target", "off", "target", "players"), slider("fireaura.size", 100, 50, 200), slider("fireaura.intensity", 80, 10, 100));
         module("crystalaura", "effects", choice("crystalaura.style", "halo", "halo", "prism", "pulse"), color("crystalaura.color", "#c8a8ff"),
             color("crystalaura.color2", "#ffffff"), slider("crystalaura.size", 100, 50, 200),
@@ -96,13 +96,14 @@ public final class Catalog {
         // Cosmetics der Website (Shop und Launcher), als Voxel-Modelle am eigenen Spieler
         module("wings", "cosmetics", choice("wings.design", "verdant", "verdant", "sunstrike", "nightshade", "crimson", "raven", "basalt", "glacier", "blossom", "seraph", "obsidian", "sapphire"), toggle("wings.flap", true));
         module("headwear", "cosmetics", choice("headwear.design", "halo", "catears", "foxears", "bandana", "pumpkinwitch", "voidcap", "limeslime", "springfruit", "halo", "stoneguard", "desertmask", "deepsea", "bearcap", "rustplate", "capybara", "chicken", "frogking", "sheep",
-            "crown", "wizard", "mushroom", "headphones", "cowboy", "astronaut"));
+            "crown", "wizard", "mushroom", "headphones", "cowboy", "astronaut", "headset_studio", "headset_neon", "headset_gamer", "headset_aurora", "headset_mono"),
+            toggle("headwear.particles", true), color("headwear.color", "#8fc4ff"));
         module("backpack", "cosmetics", choice("backpack.design", "pack_silver", "pack_silver", "pack_moon", "pack_bolt", "pack_signal", "pack_flame", "pack_jungle", "pack_zigzag", "pack_star", "pack_saturn", "pack_heart"));
         module("mood", "cosmetics", choice("mood.design", "mood_happy", "mood_happy", "mood_angry", "mood_sad", "mood_love", "mood_wow", "mood_cool"), toggle("mood.icon", true));
         module("helditem", "cosmetics", choice("helditem.design", "tidebreaker", "tidebreaker"));
         module("skin", "cosmetics", choice("skin.model", "classic", "classic", "slim"));
         module("pet", "cosmetics", choice("pet.type", "fox", "fox", "slime", "spirit", "bee", "phantom", "owl", "bat"), choice("pet.spot", "shoulder", "shoulder", "float"));
-        module("aura", "cosmetics", choice("aura.style", "stars", "stars", "snow"));
+        module("aura", "cosmetics", choice("aura.style", "stars", "stars", "snow"), color("aura.color", "#ffd140"), color("aura.color2", "#ff80cc"));
         module("emotes", "cosmetics", color("emotes.color", "accent"), toggle("emotes.camera", true));
         // Krit-Effekt: mehr Funken, ein Zeichen in der Mitte der Hitbox und ein eigener Klang
         module("critfx", "effects", choice("critfx.style", "star", "star", "claws", "slash", "burst", "cross", "bolt", "shards", "flare", "spiral", "comic"), color("critfx.color", "#ffd23f"),
@@ -166,7 +167,7 @@ public final class Catalog {
         module("nohurtcam", "hand", slider("nohurtcam.strength", 0, 0, 100));
         module("equipsmooth", "hand");
         module("selfnametag", "hand");
-        module("realhands", "hand", slider("realhands.height", 0, -100, 100));
+        module("realhands", "hand", slider("realhands.height", 0, -100, 100), slider("realhands.sway", 100, 0, 250), slider("realhands.bob", 100, 0, 200));
         module("outline", "hand", choice("outline.mode", "glass", "glass", "flow", "outline", "aura"), color("outline.color", "#b58cff"),
             color("outline.color2", "#4fd8ff"), slider("outline.fill", 45, 0, 100), slider("outline.width", 3, 1, 8), slider("outline.glow", 70, 0, 100));
 
@@ -179,7 +180,7 @@ public final class Catalog {
         module("eathelper", "extra");
         module("friends", "extra", color("friends.color", "#7fb2ff"), toggle("friends.panel", true));
         module("chattweaks", "extra", toggle("chattweaks.stack", true), toggle("chattweaks.history", true));
-        module("nameprotect", "extra");
+        module("nameprotect", "extra", toggle("nameprotect.island", false));
         module("autogg", "extra");
         module("commandsafe", "extra");
         module("lootbox", "extra");
@@ -189,6 +190,8 @@ public final class Catalog {
             slider("customsounds.volume", 70, 0, 100), slider("customsounds.pitch", 100, 50, 200));
         module("autosprint", "extra");
         module("autorespawn", "extra");
+        // Übungs-Puppe: nur bei dir, eine Kopie deines Skins vor dir; Schläge gehen nie an den Server
+        module("dummy", "extra", choice("dummy.motion", "still", "still", "turn", "walk"), toggle("dummy.armor", false));
         // Server-Schutz: riskante Module auf strengen Servern sperren (an, bis man ihn abschaltet)
         module("serverguard", "extra", choice("serverguard.guardscope", "strict", "strict", "everywhere"));
         // WhiteVisuals-Server: Looks, Freunde, Emotes, Wegpunkte. Aus, bis man es einschaltet (Daten gehen an den Server)
@@ -200,6 +203,7 @@ public final class Catalog {
         for (String element : LAYOUT) {
             places.add(slider("layout." + element + ".x", -1, -1, 1000));
             places.add(slider("layout." + element + ".y", -1, -1, 1000));
+            places.add(slider("layout." + element + ".scale", 100, 50, 200));
         }
         MODULES.put("layout", new Module("layout", "layout", List.copyOf(places)));
     }

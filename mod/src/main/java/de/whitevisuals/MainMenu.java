@@ -131,15 +131,99 @@ public final class MainMenu {
             new Button(x + half + 4, y + 80, BUTTON - half - 4, Ui.Icon.POWER, Text.translatable("menu.quit"), false, client::scheduleStop));
     }
 
+    /* ---------- Esc-Menü ---------- */
+
+    /** Icons der Knöpfe des Pause-Menüs nach ihrem Sprachschlüssel */
+    private static final java.util.Map<String, Ui.Icon> PAUSE_ICONS = java.util.Map.ofEntries(
+        java.util.Map.entry("menu.returnToGame", Ui.Icon.SPARK), java.util.Map.entry("gui.advancements", Ui.Icon.SHIELD),
+        java.util.Map.entry("gui.stats", Ui.Icon.GAUGE), java.util.Map.entry("menu.sendFeedback", Ui.Icon.QUESTION),
+        java.util.Map.entry("menu.reportBugs", Ui.Icon.QUESTION), java.util.Map.entry("menu.feedback", Ui.Icon.QUESTION),
+        java.util.Map.entry("menu.options", Ui.Icon.GEAR), java.util.Map.entry("menu.shareToLan", Ui.Icon.GLOBE),
+        java.util.Map.entry("menu.playerReporting", Ui.Icon.PERSON), java.util.Map.entry("menu.returnToMenu", Ui.Icon.POWER),
+        java.util.Map.entry("menu.disconnect", Ui.Icon.POWER), java.util.Map.entry("menu.server_links", Ui.Icon.GLOBE),
+        java.util.Map.entry("whitevisuals.reconnect", Ui.Icon.CLOUD));
+
+    /**
+     * Ein Knopf des Spiels im WhiteVisuals-Stil: gleiche Stelle, Größe, Text und Wirkung (drückt den Originalknopf).
+     * „Zurück zum Spiel“ ist weiß hinterlegt.
+     */
+    public static PressableWidget restyle(net.minecraft.client.gui.widget.ButtonWidget original) {
+        String key = original.getMessage().getContent() instanceof net.minecraft.text.TranslatableTextContent content ? content.getKey() : "";
+        Button button = new Button(original.getX(), original.getY(), original.getWidth(), original.getHeight(), PAUSE_ICONS.getOrDefault(key, Ui.Icon.DOTS),
+            original.getMessage(), key.equals("menu.returnToGame"), original::onPress);
+        button.active = original.active;
+        button.visible = original.visible;
+        return button;
+    }
+
+    /**
+     * Kopf über den Knöpfen: Logo, Name, darunter Chips mit Ort (Server oder Welt), Spielern und Ping.
+     * bottom = Unterkante des Kopfes (Oberkante der Knöpfe minus Abstand).
+     */
+    public static void pauseHeader(DrawContext context, int width, int bottom) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        float appear = Math.min(1, (System.currentTimeMillis() - pauseOpened) / 260f), ease = 1 - (1 - appear) * (1 - appear);
+        int top = Math.max(6, bottom - 40);
+        Matrix3x2fStack matrices = context.getMatrices();
+        matrices.pushMatrix();
+        matrices.translate(0, (1 - ease) * -6);
+        String brand = "WhiteVisuals";
+        float bw = 16 + 4 + Ui.boldWidth(brand), bx = (width - bw) / 2f;
+        Ui.logo(context, bx, top - 2, 14);
+        Ui.bold(context, brand, bx + 20, top + 1, Ui.alpha(0xFFFFFF, ease));
+        // Ort und Werte als Chips in einer Reihe
+        java.util.List<Object[]> chips = new java.util.ArrayList<>();
+        var server = client.getCurrentServerEntry();
+        if (client.isInSingleplayer() && client.getServer() != null) {
+            chips.add(new Object[] {Ui.Icon.PERSON, Text.translatable("menu.singleplayer").getString()});
+            chips.add(new Object[] {Ui.Icon.PLANET, client.getServer().getSaveProperties().getLevelName()});
+        } else if (server != null) {
+            chips.add(new Object[] {Ui.Icon.GLOBE, server.isRealm() ? "Realms" : server.address});
+            if (client.getNetworkHandler() != null) chips.add(new Object[] {Ui.Icon.PERSON, client.getNetworkHandler().getPlayerList().size() + " " + Text.translatable("whitevisuals.pause.online").getString()});
+            var entry = client.getNetworkHandler() == null || client.player == null ? null : client.getNetworkHandler().getPlayerListEntry(client.player.getUuid());
+            if (entry != null) chips.add(new Object[] {Ui.Icon.SIGNAL, entry.getLatency() + " ms"});
+        }
+        if (client.player != null) chips.add(new Object[] {Ui.Icon.PIN, client.player.getBlockX() + " " + client.player.getBlockY() + " " + client.player.getBlockZ()});
+        float total = -6;
+        for (Object[] chip : chips) total += Ui.width((String) chip[1]) + 26 + 6;
+        float cx = (width - total) / 2f, cy = top + 17;
+        for (Object[] chip : chips) {
+            String text = (String) chip[1];
+            float w = Ui.width(text) + 26;
+            Ui.round(context, cx, cy, w, 15, 7.5f, Ui.alpha(0x0B0B10, 0.55f * ease));
+            Ui.outline(context, cx, cy, w, 15, 7.5f, Ui.alpha(0xFFFFFF, 0.14f * ease));
+            Ui.icon(context, (Ui.Icon) chip[0], cx + 7, cy + 3.5f, 8, Ui.alpha(0xFFFFFF, 0.7f * ease));
+            Ui.text(context, text, cx + 19, cy + 3.5f, Ui.alpha(0xE8E8EE, ease));
+            cx += w + 6;
+        }
+        matrices.popMatrix();
+    }
+
+    private static long pauseOpened;
+
+    /** Beim Öffnen des Esc-Menüs: Einblenden beginnt neu */
+    public static void pauseOpened() {
+        pauseOpened = System.currentTimeMillis();
+    }
+
+    /** Hintergrund des Esc-Menüs: Welt bleibt erkennbar, kühl abgedunkelt, unten etwas dunkler */
+    public static void pauseBackground(DrawContext context, int width, int height) {
+        context.fillGradient(0, 0, width, height, 0x66070B1A, 0x9907101E);
+    }
+
     /** Schmaler Knopf: Text links, Icon rechts; der erste ist weiß hinterlegt */
     private static final class Button extends PressableWidget {
-        private final Runnable action;
+        private final java.util.function.Consumer<AbstractInput> action;
         private final Ui.Icon icon;
         private final boolean primary;
         private float glow;
 
         Button(int x, int y, int width, Ui.Icon icon, Text label, boolean primary, Runnable action) {
-            super(x, y, width, 16, label);
+            this(x, y, width, 16, icon, label, primary, input -> action.run());
+        }
+
+        Button(int x, int y, int width, int height, Ui.Icon icon, Text label, boolean primary, java.util.function.Consumer<AbstractInput> action) {
+            super(x, y, width, height, label);
             this.icon = icon;
             this.primary = primary;
             this.action = action;
@@ -147,7 +231,7 @@ public final class MainMenu {
 
         @Override
         public void onPress(AbstractInput input) {
-            action.run();
+            action.accept(input);
         }
 
         @Override
@@ -176,11 +260,12 @@ public final class MainMenu {
             float squeeze = showIcon || textWidth <= withoutIcon ? 1 : withoutIcon / textWidth;
             var matrices = context.getMatrices();
             matrices.pushMatrix();
-            matrices.translate(x + 7 + 2 * glow * squeeze, y + 4);
+            float middle = y + (h - 9) / 2f + 0.5f;
+            matrices.translate(x + 7 + 2 * glow * squeeze, middle);
             matrices.scale(squeeze, 1);
             Ui.text(context, label, 0, 0, text);
             matrices.popMatrix();
-            if (showIcon) Ui.icon(context, icon, x + w - 15, y + 4, 8, primary ? 0xFF000000 : Ui.alpha(0xFFFFFF, active ? 0.6f + 0.4f * glow : 0.25f));
+            if (showIcon) Ui.icon(context, icon, x + w - 15, y + (h - 8) / 2f, 8, primary ? 0xFF000000 : Ui.alpha(0xFFFFFF, active ? 0.6f + 0.4f * glow : 0.25f));
         }
 
         @Override

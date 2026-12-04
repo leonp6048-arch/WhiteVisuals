@@ -178,16 +178,29 @@ public final class Hud {
         if (settings.enabled("bossbar")) element(context, "bossbar", () -> bossbars(context, client));
         if (settings.enabled("scoreboard")) element(context, "scoreboard", () -> scoreboard(context, client));
         matrices.popMatrix();
-        if (settings.enabled("paperdoll") && !client.player.isInvisible()) {
-            // kleine Figur links, spiegelt Laufen, Schleichen, Elytra
-            int size = Math.round(settings.number("paperdoll.size")), x1 = 8, y1 = context.getScaledWindowHeight() / 2 - size, x2 = x1 + size * 2, y2 = y1 + size * 3;
-            paperdollBack(context, x1, y1, x2, y2);
-            net.minecraft.client.gui.screen.ingame.InventoryScreen.drawEntity(context, x1, y1, x2, y2, size, 0.0625f, (x1 + x2) / 2f + 20, y1 + size * 0.8f, client.player);
-            paperdollFront(context, x1, y1, x2, y2);
-            if (settings.on("paperdoll.health")) paperdollHealth(context, client, x1, x2, y2);
-        }
+        if (settings.enabled("paperdoll") && !client.player.isInvisible()) paperdoll(context, client);
         if (settings.enabled("hitmarker")) hitmarker(context);
         PotionGlitter.hand(context, client);
+    }
+
+    /**
+     * Kleine Figur, spiegelt Laufen, Schleichen, Elytra. Verschieb- und skalierbar wie die anderen Elemente; die Figur selbst
+     * zeichnet das Spiel in Bildschirm-Koordinaten, darum hier ohne Matrix gerechnet (GUI-Einheiten).
+     */
+    private void paperdoll(DrawContext context, MinecraftClient client) {
+        int screenW = context.getScaledWindowWidth(), screenH = context.getScaledWindowHeight();
+        float k = scale("paperdoll");
+        int size = Math.round(settings.number("paperdoll.size") * k);
+        boolean health = settings.on("paperdoll.health");
+        int w = size * 2, h = size * 3 + (health ? 16 : 0);
+        int x1 = Math.round(place(settings.number("layout.paperdoll.x"), screenW, 8, w, 1));
+        int y1 = Math.round(place(settings.number("layout.paperdoll.y"), screenH, screenH / 2f - size, h, 1));
+        int x2 = x1 + w, y2 = y1 + size * 3;
+        paperdollBack(context, x1, y1, x2, y2);
+        net.minecraft.client.gui.screen.ingame.InventoryScreen.drawEntity(context, x1, y1, x2, y2, size, 0.0625f, (x1 + x2) / 2f + 20, y1 + size * 0.8f, client.player);
+        paperdollFront(context, x1, y1, x2, y2);
+        if (health) paperdollHealth(context, client, x1, x2, y2);
+        boxes.add(new Box("paperdoll", x1, y1, w, h));
     }
 
     /** Hinter der Paperdoll: weicher Schein in der Farbe von Player Glow, Feuer-Aura oder Akzent */
@@ -212,7 +225,7 @@ public final class Hud {
                 float y = snow ? y1 + ((rnd.nextFloat() + t * fall) % 1f) * h : y1 + h * (0.1f + rnd.nextFloat() * 0.85f);
                 float s = snow ? 1.4f : Math.max(0, (float) Math.sin(t * 1.6 + i)) * 3.2f;
                 if (s < 0.3f) continue;
-                int color = snow ? 0xFFD8ECFF : i % 2 == 1 ? 0xFFFFD140 : 0xFFFF80CC;
+                int color = snow ? 0xFFD8ECFF : 0xFF000000 | settings.color(i % 2 == 1 ? "aura.color" : "aura.color2");
                 if (snow) Ui.round(context, x - s / 2, y - s / 2, s, s, s / 2, color);
                 else {
                     context.fill(Math.round(x - s), Math.round(y), Math.round(x + s), Math.round(y + 1), color);
@@ -518,17 +531,49 @@ public final class Hud {
      */
     private void element(DrawContext context, String id, Element element) {
         float[] last = defaults.get(id);
-        float lx = settings.number("layout." + id + ".x"), ly = settings.number("layout." + id + ".y");
-        float dx = last != null && lx >= 0 ? Math.min(lx / 1000f * width, width - last[2]) - last[0] : 0;
-        float dy = last != null && ly >= 0 ? Math.min(ly / 1000f * height, height - last[3]) - last[1] : 0;
+        float k = scale(id);
+        // Linke obere Ecke nach dem Verschieben und Skalieren; ohne eigene Stelle wächst es von seiner Kante weg (rechts bleibt rechts)
+        float tx = 0, ty = 0;
+        if (last != null) {
+            tx = place(settings.number("layout." + id + ".x"), width, last[0], last[2], k);
+            ty = place(settings.number("layout." + id + ".y"), height, last[1], last[3], k);
+        }
         Matrix3x2fStack matrices = context.getMatrices();
         matrices.pushMatrix();
-        matrices.translate(dx, dy);
+        if (last != null) {
+            matrices.translate(tx, ty);
+            matrices.scale(k, k);
+            matrices.translate(-last[0], -last[1]);
+        }
         float[] box = element.draw();
         matrices.popMatrix();
         if (box == null || box[2] <= 0 || box[3] <= 0) return;
+        if (last == null) {
+            tx = box[0];
+            ty = box[1];
+            k = 1;
+        }
         defaults.put(id, box);
-        boxes.add(new Box(id, (box[0] + dx) * SCALE, (box[1] + dy) * SCALE, box[2] * SCALE, box[3] * SCALE));
+        boxes.add(new Box(id, tx * SCALE, ty * SCALE, box[2] * k * SCALE, box[3] * k * SCALE));
+    }
+
+    /** Größe eines Elements aus dem HUD-Editor (Mausrad), 0,5 … 2 */
+    private float scale(String id) {
+        return Math.max(0.5f, Math.min(2f, settings.number("layout." + id + ".scale") / 100f));
+    }
+
+    /**
+     * Eine Achse: gespeicherte Stelle (Promille, −1 = Standard) oder Standardstelle; beim Vergrößern wächst das Element
+     * von der nächsten Bildschirmkante weg, in der Mitte nach beiden Seiten. Bleibt immer ganz im Bild.
+     */
+    static float place(float saved, float screen, float start, float size, float k) {
+        float scaled = size * k, at;
+        if (saved >= 0) at = saved / 1000f * screen;
+        else {
+            float centre = start + size / 2, anchor = centre < screen / 3f ? 0 : centre > screen * 2 / 3f ? 1 : 0.5f;
+            at = start + size * anchor - scaled * anchor;
+        }
+        return Math.max(0, Math.min(screen - scaled, at));
     }
 
     /** Linke Spalte: Wasserzeichen, FPS, Koordinaten, Sättigung, Treffer, Wegpunkte, Abklingzeiten */
@@ -591,7 +636,7 @@ public final class Hud {
         int color = settings.color("island.color");
         float opacity = settings.number("island.opacity") / 100f;
         List<Part> top = List.of(new Part(Ui.Icon.PLANET, ""),
-            new Part(Ui.Icon.PERSON, Visuals.protectName(client.getSession().getUsername())),
+            new Part(Ui.Icon.PERSON, settings.on("nameprotect.island") ? Visuals.protectName(nickname(client)) : nickname(client)),
             new Part(Ui.Icon.FPS, client.getCurrentFps() + " fps"),
             new Part(Ui.Icon.CLOUD, ping(client) + " ms"),
             new Part(Ui.Icon.CLOCK, LocalTime.now().format(CLOCK)));
@@ -600,6 +645,11 @@ public final class Hud {
             new Part(Ui.Icon.GAUGE, String.format(Locale.ROOT, "%.1f bps", Stats.bps())));
         float wide = Math.max(bar(context, width, 4, top, color, opacity), bar(context, width, 22, bottom, color, opacity));
         return new float[] {(width - wide) / 2, 4, wide, 33};
+    }
+
+    /** Eigener Name, wie der Server ihn kennt (Profil des Spielers), sonst der Name der Anmeldung */
+    private static String nickname(MinecraftClient client) {
+        return client.player != null ? client.player.getGameProfile().name() : client.getSession().getUsername();
     }
 
     private static float partWidth(Part part) {
@@ -759,25 +809,25 @@ public final class Hud {
     private float[] keystrokes(DrawContext context, MinecraftClient client) {
         GameOptions options = client.options;
         int color = settings.color("keystrokes.color");
-        int x = width - 62, y = height - 84;
+        // Reihen ohne Überlappung: W | A S D | Maustasten (mit CPS höher) | Leertaste, je 2 Einheiten Abstand
+        boolean cps = settings.on("keystrokes.cps");
+        int mouseH = cps ? 26 : 18, total = 18 + 2 + 18 + 2 + mouseH + 2 + 18;
+        int x = width - 64, y = height - 6 - total;
         key(context, options.forwardKey, "W", x + 20, y, 18, color);
         key(context, options.leftKey, "A", x, y + 20, 18, color);
         key(context, options.backKey, "S", x + 20, y + 20, 18, color);
         key(context, options.rightKey, "D", x + 40, y + 20, 18, color);
-        boolean cps = settings.on("keystrokes.cps");
+        int mouseY = y + 40, jumpY = mouseY + mouseH + 2;
         if (cps) {
-            y -= 8;
-            mouseKey(context, options.attackKey, "LMB", Stats.cps(0), x, y + 40, color);
-            mouseKey(context, options.useKey, "RMB", Stats.cps(1), x + 30, y + 40, color);
-            key(context, options.jumpKey, "", x, y + 68, 58, color);
-            Ui.round(context, x + 19, y + 76, 20, 1.5f, 0.75f, options.jumpKey.isPressed() ? 0xFF000000 : WHITE);
-            return new float[] {x, y, 58, 86};
+            mouseKey(context, options.attackKey, "LMB", Stats.cps(0), x, mouseY, color);
+            mouseKey(context, options.useKey, "RMB", Stats.cps(1), x + 30, mouseY, color);
+        } else {
+            key(context, options.attackKey, "LMB", x, mouseY, 28, color);
+            key(context, options.useKey, "RMB", x + 30, mouseY, 28, color);
         }
-        key(context, options.attackKey, "LMB", x, y + 40, 28, color);
-        key(context, options.useKey, "RMB", x + 30, y + 40, 28, color);
-        key(context, options.jumpKey, "", x, y + 60, 58, color);
-        Ui.round(context, x + 19, y + 68, 20, 1.5f, 0.75f, options.jumpKey.isPressed() ? 0xFF000000 : WHITE);
-        return new float[] {x, y, 58, 78};
+        key(context, options.jumpKey, "", x, jumpY, 58, color);
+        Ui.round(context, x + 19, jumpY + 8, 20, 1.5f, 0.75f, options.jumpKey.isPressed() ? 0xFF000000 : WHITE);
+        return new float[] {x, y, 58, total};
     }
 
     /** Maustaste mit CPS darunter, 26 hoch */

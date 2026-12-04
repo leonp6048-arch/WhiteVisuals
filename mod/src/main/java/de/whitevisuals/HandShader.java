@@ -52,7 +52,7 @@ final class HandShader {
             int first = Ui.mix(settings.color("fireaura.color"), settings.color("fireaura.hit"), Stats.hitFade());
             int setup = (3 << 16) | (PostShader.byteOf(0.12f) << 8) | PostShader.byteOf(settings.number("fireaura.intensity") / 100f);
             int width = PostShader.byteOf(settings.number("fireaura.size") / 100f * 0.35f);
-            flame.render(client, pool, first, Ui.mix(first, 0xFFFFFF, 0.55f), setup, time | width, depth, tilt | 255);
+            flame.render(client, pool, first, settings.color("fireaura.color2"), setup, time | width, depth, tilt | 255);
         }
     }
 

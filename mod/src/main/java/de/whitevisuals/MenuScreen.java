@@ -126,15 +126,15 @@ public final class MenuScreen extends Screen {
     /** Ellipse (rx, ry) um (cx, cy): weiter Schein, naher Schein, scharfer Kern; nur der sichtbare Teil */
     private void arc(DrawContext context, float cx, float cy, float rx, float ry, float alpha, float pixel) {
         if (alpha < 0.01f) return;
-        int steps = 200;
+        // Stücke von etwa 6 Bildschirmpixeln: der Bogen bleibt rund, die Stöße sind unsichtbar
+        int steps = Math.max(48, Math.min(720, Math.round((float) (Math.PI * (rx + ry)) / (6 * pixel))));
         float px = 0, py = 0;
         for (int i = 0; i <= steps; i++) {
             double a = Math.PI * 2 * i / steps;
             float x = cx + (float) Math.cos(a) * rx, y = cy + (float) Math.sin(a) * ry;
             if (i > 0 && Math.max(x, px) > -20 && Math.min(x, px) < width + 20 && Math.max(y, py) > -20 && Math.min(y, py) < height + 20) {
-                segment(context, px, py, x, y, 20 * pixel, Ui.alpha(0xC8DCFF, 0.14f * alpha));
-                segment(context, px, py, x, y, 6 * pixel, Ui.alpha(0xDCE8FF, 0.35f * alpha));
-                segment(context, px, py, x, y, 2.4f * pixel, Ui.alpha(0xFFFFFF, Math.min(1, 1.3f * alpha)));
+                segment(context, px, py, x, y, 9 * pixel, Ui.alpha(0xD6E4FF, 0.16f * alpha));
+                segment(context, px, py, x, y, 1.6f * pixel, Ui.alpha(0xFFFFFF, Math.min(1, 1.15f * alpha)));
             }
             px = x;
             py = y;
@@ -149,8 +149,10 @@ public final class MenuScreen extends Screen {
         matrices.pushMatrix();
         matrices.translate(x0, y0);
         matrices.rotate((float) Math.atan2(dy, dx));
-        matrices.translate(-thick * 0.3f, -thick / 2); // leicht überlappen, damit keine Lücken entstehen
-        matrices.scale((length + thick * 0.6f) / 8f, thick / 64f);
+        // Nur einen halben Bildschirmpixel überlappen: keine Lücken, aber auch keine helleren Perlen an den Stößen
+        float overlap = Math.min(thick * 0.15f, 0.5f / (float) client.getWindow().getScaleFactor());
+        matrices.translate(-overlap, -thick / 2);
+        matrices.scale((length + 2 * overlap) / 8f, thick / 64f);
         context.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, LINE, 0, 0, 80, 0, 8, 64, 128, 64, argb);
         matrices.popMatrix();
     }

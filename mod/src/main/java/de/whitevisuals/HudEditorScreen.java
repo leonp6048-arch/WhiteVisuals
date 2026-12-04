@@ -45,6 +45,13 @@ public final class HudEditorScreen extends Screen {
             boolean active = dragging != null && dragging.id().equals(box.id()) || contains(box, mouseX, mouseY);
             Ui.round(context, box.x() - 2, box.y() - 2, box.width() + 4, box.height() + 4, 6, active ? 0x1FFFFFFF : 0x0AFFFFFF);
             Ui.outline(context, box.x() - 2, box.y() - 2, box.width() + 4, box.height() + 4, 6, active ? 0xE6FFFFFF : 0x59FFFFFF);
+            if (active) { // Größe als kleines Schild an der oberen Kante
+                String size = Math.round(settings.number("layout." + box.id() + ".scale")) + " %";
+                float sw = Ui.width(size) + 10, sx = Math.max(2, Math.min(width - sw - 2, box.x() + box.width() / 2 - sw / 2));
+                float sy = box.y() > 18 ? box.y() - 17 : box.y() + box.height() + 4;
+                Ui.round(context, sx, sy, sw, 12, 6, 0xE6FFFFFF);
+                Ui.text(context, size, sx + 5, sy + 2, 0xFF0B0B10);
+            }
         }
         String hint = Text.translatable("whitevisuals.editor.hint").getString();
         float w = Ui.width(hint) + 20, x = (width - w) / 2, y = height - 46;
@@ -78,6 +85,7 @@ public final class HudEditorScreen extends Screen {
             if (click.button() == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
                 settings.set("layout." + box.id() + ".x", "-1");
                 settings.set("layout." + box.id() + ".y", "-1");
+                settings.set("layout." + box.id() + ".scale", "100");
                 return true;
             }
             dragging = box;
@@ -98,6 +106,20 @@ public final class HudEditorScreen extends Screen {
         settings.set("layout." + dragging.id() + ".x", String.valueOf(Math.round(x / width * 1000)));
         settings.set("layout." + dragging.id() + ".y", String.valueOf(Math.round(y / height * 1000)));
         return true;
+    }
+
+    /** Mausrad über einem Element: Größe in 5-%-Schritten (50 … 200 %) */
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
+        for (int i = hud().boxes().size() - 1; i >= 0; i--) {
+            Hud.Box box = hud().boxes().get(i);
+            if (!contains(box, mouseX, mouseY) || vertical == 0) continue;
+            String key = "layout." + box.id() + ".scale";
+            int next = Math.max(50, Math.min(200, Math.round(settings.number(key) / 5f) * 5 + (vertical > 0 ? 5 : -5)));
+            settings.set(key, String.valueOf(next));
+            return true;
+        }
+        return false;
     }
 
     @Override

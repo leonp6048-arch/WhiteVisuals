@@ -6,7 +6,7 @@ const { PLANS, SHOP, shopItem, ITEM_PRICE, COSMETICS, planStatus, buyPlan } = re
 const FREE = {
   wings: [], item: [], back: [], mood: [], emote: [],
   cape: ['whitevisuals', 'orbit', 'raster', 'mono', 'cape_eclipse', 'cape_wave', 'cape_grid', 'cape_constellation', 'cape_split'],
-  hat: ['cone', 'catears', 'foxears', 'bandana'],
+  hat: ['cone', 'catears', 'foxears', 'bandana', 'headset_studio', 'headset_neon', 'headset_gamer', 'headset_aurora', 'headset_mono'],
   pet: ['fox', 'slime', 'spirit', 'bee', 'phantom', 'owl', 'bat'],
   petspot: ['shoulder', 'float'],
   trail: ['line', 'cubes'], particles: ['snow', 'stars'], frame: ['fine', 'corner', 'double'],

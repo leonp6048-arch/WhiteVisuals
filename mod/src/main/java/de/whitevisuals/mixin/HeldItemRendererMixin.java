@@ -60,6 +60,14 @@ abstract class HeldItemRendererMixin {
             matrices.scale(scale, scale, scale);
             matrices.translate(-px, -py, -pz);
         }
+        // Realistic Hands: Trägheit beim Umsehen und weiches Wippen beim Gehen, um die Stelle der Hand
+        float[] sway = Visuals.handSway(player, tickProgress);
+        if (sway != null) {
+            matrices.translate(sway[0], sway[1] + sway[3], 0); // beide Hände in dieselbe Richtung
+            matrices.translate(px, py, pz);
+            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(sway[2]));
+            matrices.translate(-px, -py, -pz);
+        }
         // Item Swap: nach einem Wechsel kommt der neue Gegenstand von unten-außen, dreht sich ein und federt in seine Lage
         float swap = Visuals.swapProgress(hand == Hand.MAIN_HAND, item);
         if (swap < 1) {

@@ -248,6 +248,58 @@ public final class Visuals {
         return 0;
     }
 
+    private static long motionFrame;
+    private static float motionDt = 1 / 60f;
+
+    /**
+     * Anteil des alten Bildes je Bild, unabhängig von der Bildrate: dieselbe Nachzieh-Zeit bei 30 wie bei 240 FPS.
+     * Die Bildzeit wird geglättet, damit einzelne Ruckler die Unschärfe nicht flackern lassen.
+     */
+    static float motionKeep(float strength) {
+        long now = System.nanoTime();
+        float dt = motionFrame == 0 ? 1 / 60f : Math.min(0.1f, (now - motionFrame) / 1e9f);
+        motionFrame = now;
+        motionDt += (dt - motionDt) * 0.1f;
+        // Stärke 100 % = Verlauf hält etwa 0,12 s (Halbwertszeit), 10 % kaum sichtbar
+        double half = 0.012 + 0.12 * strength * strength;
+        return (float) Math.pow(0.5, motionDt / half);
+    }
+
+    private static float swayYaw, swayPitch, swayLastYaw, swayLastPitch, swayKey = Float.NaN, swayMove, bobPhase;
+    private static long swayFrame;
+    private static final float[] sway = new float[4];
+
+    /**
+     * Realistic Hands: die Hand folgt Kopfdrehungen mit leichter Trägheit (federt nach) und wippt beim Gehen weich.
+     * Ergebnis {seitlich, hoch (Blöcke), Rollen (Grad), Wippen hoch (Blöcke)}; null = Modul aus. Einmal je Bild gerechnet.
+     */
+    public static float[] handSway(net.minecraft.client.network.AbstractClientPlayerEntity player, float tick) {
+        if (!realHands()) return null;
+        float key = player.age + tick;
+        if (key == swayKey) return sway;
+        swayKey = key;
+        long now = System.nanoTime();
+        float dt = swayFrame == 0 ? 1 / 60f : Math.max(0.001f, Math.min(0.1f, (now - swayFrame) / 1e9f));
+        boolean first = swayFrame == 0 || now - swayFrame > 300_000_000L;
+        swayFrame = now;
+        float yaw = player.getYaw(tick), pitch = player.getPitch(tick);
+        float dYaw = first ? 0 : net.minecraft.util.math.MathHelper.wrapDegrees(yaw - swayLastYaw), dPitch = first ? 0 : pitch - swayLastPitch;
+        swayLastYaw = yaw;
+        swayLastPitch = pitch;
+        float k = settings.number("realhands.sway") / 100f, decay = (float) Math.exp(-dt * 9);
+        swayYaw = Math.max(-18, Math.min(18, (swayYaw + dYaw * 0.55f * k) * decay));
+        swayPitch = Math.max(-14, Math.min(14, (swayPitch + dPitch * 0.45f * k) * decay));
+        float moving = player.isOnGround() ? (float) Math.min(1, player.getVelocity().horizontalLength() * 6) : 0;
+        swayMove += (moving - swayMove) * (1 - (float) Math.exp(-dt * 6));
+        bobPhase = (bobPhase + dt * 8.5f * swayMove) % (float) (Math.PI * 4);
+        float bob = settings.number("realhands.bob") / 100f * swayMove;
+        sway[0] = -swayYaw * 0.0035f + (float) Math.cos(bobPhase) * 0.012f * bob;
+        sway[1] = swayPitch * 0.003f;
+        sway[2] = swayYaw * 0.35f;
+        sway[3] = -Math.abs((float) Math.sin(bobPhase)) * 0.016f * bob;
+        return sway;
+    }
+
     static WorldFx effects;
     static Friends friends;
     /** Wesen-ID → Umriss-Farbe dieses Ticks (ungerades Rot = Feuer) */
@@ -302,6 +354,11 @@ public final class Visuals {
                 next.put(target.getId(), Ui.mix(base, hit, Stats.hitFade()) | 0x010000);
             }
         }
+        // Unsichtbare (Trank, Zuschauer) bekommen nie einen Umriss: sonst verriete er sie
+        next.keySet().removeIf(id -> {
+            var entity = client.world.getEntityById(id);
+            return entity == null || entity.isInvisible() || entity.isSpectator();
+        });
         outlines = next;
     }
 
@@ -325,7 +382,8 @@ public final class Visuals {
                 | PostShader.byteOf(settings.number("playerglow.brightness") / 100f),
             (PostShader.byteOf(settings.number("fireaura.size") / 200f) << 16) | (PostShader.byteOf(settings.number("fireaura.intensity") / 100f) << 8),
             PostShader.clock(),
-            settings.get("playerglow.style").equals("glow") ? 0xFF0000 : 0);
+            settings.get("playerglow.style").equals("glow") ? 0xFF0000 : 0,
+            settings.color("fireaura.color2"));
     }
 
     /** Nur die eigenen Effekte zeigen: Spiel-Partikel weglassen, die WhiteVisuals ersetzt */
@@ -711,7 +769,7 @@ public final class Visuals {
             HEAT.render(client, pool, PostShader.byteOf(heat * settings.number("heathaze.strength") / 100f) << 16,
                 PostShader.clock());
         }
-        if (on("motionblur")) MOTION.render(client, pool, PostShader.byteOf(settings.number("motionblur.strength") / 100f) << 16);
+        if (on("motionblur")) MOTION.render(client, pool, PostShader.share(motionKeep(settings.number("motionblur.strength") / 100f)));
         if (!on("shader")) return;
         int mode = switch (settings.get("shader.mode")) {
             case "cinema" -> 1;

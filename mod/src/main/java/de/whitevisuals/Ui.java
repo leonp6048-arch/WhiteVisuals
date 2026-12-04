@@ -20,8 +20,8 @@ final class Ui {
     enum Icon { PLANET, PERSON, FPS, CLOUD, CLOCK, PIN, SIGNAL, GAUGE, GLOBE, SLIDERS, GEAR, POWER, SEARCH, DOTS, HEART, LAYOUT, SPARK, SUN, HAND, SHIELD, PENCIL, EXPORT, CLOSE, QUESTION }
 
     // Schriftgrößen in Pixeln, Listen wie in assets.py
-    private static final int[] SIZES = {8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 30, 32, 34, 36, 38, 40};
-    private static final int[] BOLD_SIZES = {8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 30, 32, 34, 36, 38, 40, 44, 48, 52, 56, 60};
+    private static final int[] SIZES = {6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 30, 32, 34, 36, 38, 40};
+    private static final int[] BOLD_SIZES = {6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 30, 32, 34, 36, 38, 40, 44, 48, 52, 56, 60};
     private static final int[] ICON_SIZES = {8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 44, 48, 52, 56, 60, 64};
     /** Schriftgröße in GUI-Einheiten (Geviert) */
     private static final float EM = 7.5f;
@@ -80,7 +80,8 @@ final class Ui {
     /* y ist die Oberkante einer 9 Einheiten hohen Zeile, die Grundlinie liegt 7 darunter. */
     private static void write(DrawContext context, String value, float x, float y, int argb, boolean bold) {
         Matrix3x2fStack matrices = context.getMatrices();
-        float gui = gui(), wanted = EM * gui * matrices.m00();
+        // Schriftgröße aus der Höhe; nur waagrecht gestauchter Text (lange Namen) bleibt gleich hoch und wird schmaler
+        float gui = gui(), wanted = EM * gui * matrices.m11(), condense = matrices.m00() / matrices.m11();
         int size = nearest(bold ? BOLD_SIZES : SIZES, wanted);
         float rest = wanted / size;
         int px = Math.round((matrices.m00() * x + matrices.m20()) * gui);
@@ -89,6 +90,7 @@ final class Ui {
         matrices.identity();
         matrices.scale(1 / gui, 1 / gui);
         matrices.translate(px, baseline);
+        if (Math.abs(condense - 1) > 0.01f) matrices.scale(condense, 1);
         // Nur außerhalb der vorhandenen Größen wird nachskaliert
         if (Math.abs(rest - 1) > 0.075f) matrices.scale(rest, rest);
         context.drawText(MinecraftClient.getInstance().textRenderer, styled(value, bold, size), 0, -7, argb, false);

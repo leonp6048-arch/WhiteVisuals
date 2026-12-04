@@ -16,7 +16,7 @@ for folder in ["textures/font", "textures/gui/icons", "font"]:
 
 # --- Schrift: Manrope, für jede Pixelgröße einzeln gerastert. Das Spiel zeichnet sie 1:1, ohne zu skalieren. ---
 # Dieselbe Liste steht in Ui.java
-SIZES = list(range(8, 29)) + [30, 32, 34, 36, 38, 40]
+SIZES = list(range(6, 29)) + [30, 32, 34, 36, 38, 40]
 TITLE_SIZES = SIZES + [44, 48, 52, 56, 60]  # nur fett, für große Überschriften
 WEIGHTS = {"m": 600, "b": 780}
 latin = [chr(c) for c in range(33, 127)] + list("ÄÖÜäöüß·–—…’„“”°×∞€→←")
@@ -44,6 +44,8 @@ def atlas(name, woff, weight, size, chars):
             if glyph.getpixel((marker, 0)) == 0:
                 glyph.putpixel((marker, 0), 1)
             alpha.paste(glyph, (x * cell, y * height))
+    # Schärfer: blasse Säume weg, Kanten etwas satter (die Kantenglättung bleibt, nur mit mehr Kontrast)
+    alpha = alpha.point([0 if a < 2 else round(255 * min(1.0, max(0.0, (a / 255 - 0.05) * 1.2)) ** 0.9) for a in range(256)])
     image = Image.new("RGBA", alpha.size, (255, 255, 255, 0))
     image.putalpha(alpha)
     image.save(assets / f"textures/font/{name}.png", optimize=True)
@@ -544,7 +546,7 @@ T = {
     "whitevisuals.option.pumpkin": ["Kein Kürbis-Rahmen", "No pumpkin overlay", "Без гарбузової маски", "Без тыквенной маски"],
     "whitevisuals.key.none": ["Keine", "None", "Немає", "Нет"],
     "whitevisuals.key.press": ["Taste drücken …", "Press a key …", "Натисни клавішу …", "Нажми клавишу …"],
-    "whitevisuals.editor.hint": ["Ziehen zum Verschieben · Rechtsklick: zurück an den Standardplatz · Esc: fertig", "Drag to move · Right-click: back to default · Esc: done", "Тягни, щоб перемістити · ПКМ: на місце · Esc: готово", "Тяни, чтобы переместить · ПКМ: на место · Esc: готово"],
+    "whitevisuals.editor.hint": ["Ziehen: verschieben · Mausrad: Größe · Rechtsklick: zurücksetzen · Esc: fertig", "Drag: move · Scroll: size · Right-click: reset · Esc: done", "Тягни: перемістити · Коліщатко: розмір · ПКМ: скинути · Esc: готово", "Тяни: переместить · Колёсико: размер · ПКМ: сбросить · Esc: готово"],
     "whitevisuals.editor.reset": ["Alles zurücksetzen", "Reset all", "Скинути все", "Сбросить всё"],
     "whitevisuals.config.import": ["Aus Zwischenablage", "From clipboard", "Із буфера", "Из буфера"],
     "whitevisuals.choice.punch": ["Faustschlag", "Punch", "Удар", "Удар"],
@@ -718,7 +720,7 @@ T.update({
     "whitevisuals.desc.seasons": ["Stimmung der Welt: Licht, Nebel, Kontrast und Partikel je Jahreszeit.", "World mood: light, fog, contrast and particles per season.", "Настрій світу: світло, туман, контраст і частинки для кожної пори.", "Настроение мира: свет, туман, контраст и частицы для каждого сезона."],
     "whitevisuals.desc.freelook": ["Taste halten: frei umschauen, Figur läuft weiter geradeaus.", "Hold the key to look around freely while you keep walking straight.", "Утримуй клавішу: вільно озирайся, персонаж іде прямо.", "Держи клавишу: свободно осматривайся, персонаж идёт прямо."],
     "whitevisuals.desc.shulker": ["Shift über einer Shulker-Box zeigt alle 27 Fächer.", "Hold Shift over a shulker box to see all 27 slots.", "Shift над шалкером показує всі 27 слотів.", "Shift над шалкером показывает все 27 слотов."],
-    "whitevisuals.desc.realhands": ["Arm bleibt sichtbar, auch mit Gegenstand in der Hand.", "Your arm stays visible while holding an item.", "Рука видна, навіть із предметом.", "Рука видна, даже с предметом."],
+    "whitevisuals.desc.realhands": ["Echte Hand statt Block-Arm, bleibt mit Gegenstand sichtbar; folgt dem Umsehen mit leichter Trägheit und wippt beim Gehen.", "A real hand instead of the block arm, visible while holding items; follows your view with slight sway and bobs while walking.", "Справжня рука замість блокової, видна з предметом; м’яко відстає під час огляду й похитується при ходьбі.", "Настоящая рука вместо блочной, видна с предметом; мягко отстаёт при осмотре и покачивается при ходьбе."],
     "whitevisuals.desc.sky": ["Himmel: Farbe, Nebel, Tageszeit und Presets wie Polarlicht oder Saturn.", "Sky: colour, fog, time of day and presets like aurora or Saturn.", "Небо: колір, туман, час доби й пресети як полярне сяйво чи Сатурн.", "Небо: цвет, туман, время суток и пресеты как северное сияние или Сатурн."],
     "whitevisuals.desc.zoom": ["Weich heranzoomen mit C, Mausrad ändert die Stufe.", "Smooth zoom with C, the mouse wheel changes the level.", "Плавне наближення на C, коліщатко змінює рівень.", "Плавное приближение на C, колесо меняет уровень."],
     "whitevisuals.desc.particles": ["Sterne, Kreise, Würfel oder Rauten bei Treffern.", "Stars, circles, cubes or diamonds on hits.", "Зірки, кола, куби чи ромби при ударах.", "Звёзды, круги, кубы или ромбы при ударах."],
@@ -841,7 +843,7 @@ T.update({
     "whitevisuals.desc.hitboxes": ["Hitboxen (F3 + B) im eigenen Stil mit Augenhöhe.", "Hitboxes (F3 + B) in your style with eye height.", "Хітбокси (F3 + B) у твоєму стилі.", "Хитбоксы (F3 + B) в твоём стиле."],
     "whitevisuals.desc.weather": ["Wetter nur bei dir: klar, Regen oder Gewitter.", "Weather only for you: clear, rain or thunder.", "Погода лише в тебе.", "Погода только у тебя."],
     "whitevisuals.desc.chattweaks": ["Gleiche Zeilen als [x3], längerer Verlauf.", "Stacks repeats as [x3], longer history.", "Повтори як [x3], довша історія.", "Повторы как [x3], длиннее история."],
-    "whitevisuals.desc.nameprotect": ["Ersetzt deinen Namen im Chat und in der Leiste durch „You“.", "Replaces your name in chat and the bar with “You”.", "Замінює твоє ім’я на «You».", "Заменяет твоё имя на «You»."],
+    "whitevisuals.desc.nameprotect": ["Ersetzt deinen Namen im Chat durch „You“ (zum Streamen); die Island-Leiste nur, wenn eingeschaltet.", "Replaces your name in chat with “You” (for streaming); the island bar only if switched on.", "Замінює твоє ім’я в чаті на «You» (для стрімів); панель Island — лише якщо ввімкнено.", "Заменяет твоё имя в чате на «You» (для стримов); панель Island — только если включено."],
     "whitevisuals.desc.autogg": ["Schreibt nach Rundenende auf Servern einmal „gg“.", "Sends “gg” once after a round ends on servers.", "Пише «gg» після кінця раунду.", "Пишет «gg» после конца раунда."],
     "whitevisuals.option.server": ["Server-Adresse", "Server address", "Адреса сервера", "Адрес сервера"],
     "whitevisuals.option.numbers": ["Rote Zahlen", "Red numbers", "Червоні числа", "Красные числа"],
@@ -926,11 +928,11 @@ T.update({
     "whitevisuals.module.emotes": ["Emotes", "Emotes", "Емоції", "Эмоции"],
     "whitevisuals.module.critfx": ["Krit-Effekt", "Crit effect", "Ефект крита", "Эффект крита"],
     "whitevisuals.desc.wings": ["Flügel aus dem Shop am Rücken, schlagen sanft (nur bei dir sichtbar)", "Shop wings on your back with a gentle flap (only you see them)", "Крила з магазину на спині (бачиш лише ти)", "Крылья из магазина на спине (видишь только ты)"],
-    "whitevisuals.desc.headwear": ["Hut aus dem Shop als 3D-Modell", "Shop hat as a 3D model", "Капелюх з магазину як 3D-модель", "Шляпа из магазина как 3D-модель"],
+    "whitevisuals.desc.headwear": ["Hut als 3D-Modell; Headsets mit Leuchtringen und Noten, die aus den Muscheln steigen", "Hat as a 3D model; headsets with glowing rings and notes rising from the ear cups", "Капелюх як 3D-модель; гарнітури зі світними кільцями й нотами з навушників", "Шляпа как 3D-модель; гарнитуры со светящимися кольцами и нотами из наушников"],
     "whitevisuals.desc.backpack": ["Rucksack aus dem Shop am Rücken", "Shop backpack on your back", "Рюкзак з магазину на спині", "Рюкзак из магазина на спине"],
     "whitevisuals.desc.mood": ["Gesicht und schwebendes Symbol", "Face and floating icon", "Обличчя та символ над головою", "Лицо и парящий символ"],
     "whitevisuals.desc.helditem": ["Dreizack in der leeren Hand", "Trident in your empty hand", "Тризуб у порожній руці", "Трезубец в пустой руке"],
-    "whitevisuals.desc.aura": ["Sterne oder Flocken um dich", "Stars or flakes around you", "Зірки або сніжинки навколо", "Звёзды или хлопья вокруг"],
+    "whitevisuals.desc.aura": ["Sterne oder Flocken um dich, Sterne in zwei frei wählbaren Farben", "Stars or flakes around you, stars in two colours of your choice", "Зірки або сніжинки навколо, зірки у двох кольорах на вибір", "Звёзды или хлопья вокруг, звёзды в двух цветах на выбор"],
     "whitevisuals.desc.emotes": ["Tänze und Stimmungen, Rad mit Taste B", "Dances and moods, wheel on key B", "Танці й настрої, коло на клавіші B", "Танцы и настроения, круг на клавише B"],
     "whitevisuals.desc.critfx": ["Mehr Funken, Zeichen in der Hitbox und eigener Klang beim Krit", "More sparks, a mark in the hitbox and its own sound on crits", "Більше іскор, знак у хітбоксі та звук при криті", "Больше искр, знак в хитбоксе и звук при крите"],
     "whitevisuals.option.design": ["Design", "Design", "Дизайн", "Дизайн"],
@@ -1106,6 +1108,22 @@ T.update({
     "whitevisuals.desc.timechanger": ["Feste Tageszeit, nur bei dir", "Fixed time of day, only for you", "Фіксований час доби, лише в тебе", "Фиксированное время суток, только у тебя"],
     "whitevisuals.module.fogdistance": ["Nebel-Distanz", "Fog distance", "Відстань туману", "Дистанция тумана"],
     "whitevisuals.desc.fogdistance": ["Nebel-Anfang und -Ende getrennt einstellen", "Set fog start and end separately", "Окремо початок і кінець туману", "Отдельно начало и конец тумана"],
+    "whitevisuals.option.island": ["Auch in der Island-Leiste", "Also in the island bar", "Також у панелі Island", "Также в панели Island"],
+    "whitevisuals.option.sway": ["Trägheit beim Umsehen", "Sway when looking around", "Інерція під час огляду", "Инерция при осмотре"],
+    "whitevisuals.option.bob": ["Wippen beim Gehen", "Bob while walking", "Похитування під час ходьби", "Покачивание при ходьбе"],
+    "whitevisuals.option.motion": ["Bewegung", "Motion", "Рух", "Движение"],
+    "whitevisuals.choice.still": ["Steht und schaut dich an", "Stands and faces you", "Стоїть і дивиться на тебе", "Стоит и смотрит на тебя"],
+    "whitevisuals.choice.turn": ["Dreht sich", "Turns around", "Обертається", "Вращается"],
+    "whitevisuals.choice.walk": ["Läuft im Kreis", "Walks in a circle", "Ходить по колу", "Ходит по кругу"],
+    "whitevisuals.module.dummy": ["Übungs-Puppe", "Test dummy", "Тренувальний манекен", "Тренировочный манекен"],
+    "whitevisuals.desc.dummy": ["Eine Kopie deines Skins vor dir, nur bei dir: Umriss, Aura, Leuchten, Target HUD und Kill-Effekte gefahrlos testen. Schläge gehen nie an den Server.", "A copy of your skin in front of you, only for you: test outline, aura, glow, target HUD and kill effects safely. Hits are never sent to the server.", "Копія твого скіна перед тобою, лише для тебе: безпечно тестуй контур, ауру, сяйво, Target HUD і ефекти вбивства. Удари не йдуть на сервер.", "Копия твоего скина перед тобой, только для тебя: безопасно тестируй контур, ауру, свечение, Target HUD и эффекты убийства. Удары не уходят на сервер."],
+    "whitevisuals.choice.headset_studio": ["Headset Studio", "Studio headset", "Студійна гарнітура", "Студийная гарнитура"],
+    "whitevisuals.choice.headset_neon": ["Headset Neon", "Neon headset", "Неонова гарнітура", "Неоновая гарнитура"],
+    "whitevisuals.choice.headset_gamer": ["Gaming-Headset mit Mikro", "Gaming headset with mic", "Ігрова гарнітура з мікрофоном", "Игровая гарнитура с микрофоном"],
+    "whitevisuals.choice.headset_aurora": ["Headset Aurora", "Aurora headset", "Гарнітура Аврора", "Гарнитура Аврора"],
+    "whitevisuals.choice.headset_mono": ["Headset Mono (Schwarz-Weiß)", "Mono headset (black and white)", "Гарнітура Моно (чорно-біла)", "Гарнитура Моно (чёрно-белая)"],
+    "whitevisuals.pause.online": ["online", "online", "онлайн", "онлайн"],
+    "whitevisuals.option.firstperson": ["In Ego-Ansicht zeigen", "Show in first person", "Показувати від першої особи", "Показывать от первого лица"],
     "whitevisuals.option.health": ["Leben", "Health", "Здоров'я", "Здоровье"],
     "whitevisuals.option.armor": ["Rüstung", "Armour", "Броня", "Броня"],
     "whitevisuals.option.ping": ["Ping", "Ping", "Пінг", "Пинг"],

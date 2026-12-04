@@ -12,6 +12,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** Clean Screen und No Overlay: Kürbis, Fernrohr, Netherportal, Übelkeit, Pulverschnee */
 @Mixin(InGameHud.class)
 abstract class InGameHudMixin {
+    /** Eigene Ladebildschirme decken alles ab: kein HUD (Leben, Schnellleiste, Gegenstandsname) darüber */
+    @Inject(method = "render", at = @At("HEAD"), cancellable = true)
+    private void whitevisuals$loading(DrawContext context, net.minecraft.client.render.RenderTickCounter counter, CallbackInfo info) {
+        var screen = net.minecraft.client.MinecraftClient.getInstance().currentScreen;
+        if (screen != null && de.whitevisuals.Loading.handles(screen)) info.cancel();
+    }
+
     @Inject(method = "renderOverlay", at = @At("HEAD"), cancellable = true)
     private void whitevisuals$pumpkin(DrawContext context, Identifier texture, float opacity, CallbackInfo info) {
         if (texture.getPath().contains("pumpkinblur") && Visuals.noPumpkin()) info.cancel();

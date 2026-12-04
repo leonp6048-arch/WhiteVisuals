@@ -154,15 +154,21 @@ public final class WhiteVisualsClient implements ClientModInitializer {
                 // Krit-Effekt mit eigenem Klang ersetzt den Krit-Klang der eigenen Sounds
                 if (crit && settings.enabled("critfx") && !settings.get("critfx.sound").equals("off")) Sounds.crit(master);
                 else Sounds.event(crit ? "crit" : "hit", master);
+                // Übungs-Puppe gibt es nur hier: Schlag bleibt im eigenen Spiel, nichts geht an den Server
+                // (FAIL bricht ab, ohne zu senden; Fabric sendet bei SUCCESS den Angriff doch)
+                if (Dummy.is(entity)) Dummy.hit(crit);
             }
+            if (Dummy.is(entity)) return ActionResult.FAIL;
             return ActionResult.PASS;
         });
 
         // Block-Animation: Zielstelle merken, WorldFx prüft im nächsten Tick, ob dort wirklich ein Block steht
         net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
-            if (world.isClient() && (settings.enabled("blockanim") || settings.enabled("blockfx")) && !player.getStackInHand(hand).isEmpty()) {
+            // Nur mit einem Block in der Hand; WorldFx prüft danach, ob dort wirklich genau dieser Block entstanden ist
+            if (world.isClient() && (settings.enabled("blockanim") || settings.enabled("blockfx"))
+                && player.getStackInHand(hand).getItem() instanceof net.minecraft.item.BlockItem item) {
                 var pos = world.getBlockState(hit.getBlockPos()).isReplaceable() ? hit.getBlockPos() : hit.getBlockPos().offset(hit.getSide());
-                effects.placing(pos);
+                effects.placing(pos, world.getBlockState(pos), item);
             }
             return ActionResult.PASS;
         });
@@ -213,10 +219,15 @@ public final class WhiteVisualsClient implements ClientModInitializer {
             org.lwjgl.glfw.GLFW.GLFW_KEY_B, keys));
         KeyBinding mark = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.whitevisuals.mark", InputUtil.Type.MOUSE,
             GLFW.GLFW_MOUSE_BUTTON_MIDDLE, keys));
+        // Rechtsklick auf die Übungs-Puppe: nie an den Server
+        net.fabricmc.fabric.api.event.player.UseEntityCallback.EVENT.register((player, world, hand, entity, hit) ->
+            world.isClient() && Dummy.is(entity) ? ActionResult.FAIL : ActionResult.PASS);
+
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             Visuals.zoom(zoom.isPressed() && client.currentScreen == null);
             Visuals.hitColor(client);
             Visuals.heat(client);
+            Dummy.tick(client, settings);
             Visuals.tickOutlines(client);
             FreeLook.tick(client, settings);
             autoSprint(client, settings);

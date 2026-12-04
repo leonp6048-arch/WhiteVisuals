@@ -30,7 +30,8 @@ void main() {
     vec3 glowSetup = texelFetch(ParamsSampler, ivec2(0, 0), 0).rgb;
     vec3 fireSetup = texelFetch(ParamsSampler, ivec2(1, 0), 0).rgb;
     vec3 clock = texelFetch(ParamsSampler, ivec2(2, 0), 0).rgb;
-    bool crisp = texelFetch(ParamsSampler, ivec2(3, 0), 0).r < 0.5; // Stil „Umriss“: harte, dünne Linie statt Leuchten
+    bool crisp = texelFetch(ParamsSampler, ivec2(3, 0), 0).r < 0.5;
+    vec3 core = texelFetch(ParamsSampler, ivec2(4, 0), 0).rgb; // Feuer-Aura: Farbe der Flammenkerne // Stil „Umriss“: harte, dünne Linie statt Leuchten
     float time = (clock.r * 255.0 * 256.0 + clock.g * 255.0) / 65535.0 * 60.0;
     vec2 size = vec2(textureSize(InSampler, 0));
     vec2 px = 1.0 / size;
@@ -94,7 +95,7 @@ void main() {
     vec3 outColor = color;
     if (isFire && flame > 0.0) {
         alpha = clamp(flame * (0.6 + fireSetup.g * 1.4), 0.0, 1.0);
-        outColor = mix(color, vec3(1.0), clamp(flame * 1.2 - 0.4, 0.0, 1.0) * 0.7); // heller Kern
+        outColor = mix(color, core, clamp(flame * 1.2 - 0.4, 0.0, 1.0) * 0.7); // Kern in der zweiten Farbe
     } else if (found < 90.0 && crisp) {
         // Umriss: nur außen, volle Deckkraft bis zur Breite, ein Pixel weich auslaufend; kein Schein nach außen, keine Innenkante.
         // Liegt an dieser Stelle etwas näher zur Kamera als die Gestalt (Flügel, Umhang, Hut), bleibt es unberührt.

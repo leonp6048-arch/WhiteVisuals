@@ -75,12 +75,21 @@ final class WorldFx {
     private record Placed(BlockPos pos, long born) {}
     private final List<Placed> placed = new ArrayList<>();
     private BlockPos pending;
+    private net.minecraft.block.BlockState pendingBefore;
+    private net.minecraft.item.Item pendingBlock;
     private int pendingTicks;
 
-    /** Vom Rechtsklick auf einen Block: hier könnte gleich ein neuer Block stehen */
-    void placing(BlockPos pos) {
+    /** Vom Rechtsklick mit einem Block in der Hand: vorher dort (z. B. Gras), welcher Block entstehen soll */
+    void placing(BlockPos pos, net.minecraft.block.BlockState before, net.minecraft.item.Item block) {
         pending = pos;
+        pendingBefore = before;
+        pendingBlock = block;
         pendingTicks = 6;
+    }
+
+    /** Wirklich gesetzt: der Zustand hat sich geändert und dort steht jetzt der Block aus der Hand */
+    private static boolean placedThere(net.minecraft.block.BlockState before, net.minecraft.block.BlockState now, net.minecraft.item.Item item) {
+        return now != before && !now.isAir() && now.getBlock().asItem() == item; // Wandfackel gehört zur Fackel
     }
     private final List<Flake> flakes = new ArrayList<>();
     private Vec3d forward = new Vec3d(0, 0, 1);
@@ -249,7 +258,7 @@ final class WorldFx {
             }
         }
         // Erst wenn der Block wirklich steht, startet die Animation
-        if (pending != null && --pendingTicks >= 0 && !client.world.getBlockState(pending).isAir()) {
+        if (pending != null && --pendingTicks >= 0 && placedThere(pendingBefore, client.world.getBlockState(pending), pendingBlock)) {
             if (settings.enabled("blockanim")) placed.add(new Placed(pending, now));
             if (settings.enabled("blockfx") && settings.on("blockfx.place")) blockBurst(pending, false);
             pending = null;
@@ -387,6 +396,7 @@ final class WorldFx {
         if (settings.enabled("particles")) particles(now);
         if (settings.enabled("trails")) trails(client, tickDelta);
         if (settings.enabled("hat") && !client.options.getPerspective().isFirstPerson()) hat(client, tickDelta);
+        if (settings.enabled("headwear") && settings.on("headwear.particles") && !client.options.getPerspective().isFirstPerson()) headset(client, tickDelta, now);
         if (settings.enabled("blockoverlay") && client.crosshairTarget instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
             block(client, hit.getBlockPos(), now);
         }
@@ -1395,6 +1405,8 @@ final class WorldFx {
             // Schatten der Schrift (eine Rasterzeile versetzt, dunkel): auch vor hellem Himmel lesbar
             font.draw(text, -width / 2, -HP_FONT * 0.65f, a | (color & 0xFFFFFF), true, matrix, consumers,
                 net.minecraft.client.font.TextRenderer.TextLayerType.NORMAL, 0, 0xF000F0);
+            // Die Schrift hat den Leucht-Puffer abgeschlossen: neu holen, sonst „Not building!“
+            buffer = consumers.getBuffer(RenderLayers.eyes(GLOW));
             // Mengenstrich unter der Zahl, wächst mit dem Alter von der Mitte nach außen
             double bar = Math.min(0.5, 0.06 + amount * 0.02) * Math.min(1, age / 0.25), y = -height * 0.55;
             Vec3d mid = base.add(up.multiply(y));
@@ -2765,7 +2777,7 @@ final class WorldFx {
             } else {
                 double size = Math.max(0, Math.sin(t * 1.6 + i)) * 0.12;
                 if (size < 0.01) continue;
-                int color = i % 2 == 1 ? 0xFFD140 : 0xFF80CC;
+                int color = settings.color(i % 2 == 1 ? "aura.color" : "aura.color2");
                 Vec3d at = feet.add(Math.sin(a) * r, y / 16, Math.cos(a) * r);
                 line(at.subtract(right.multiply(size)), at.add(right.multiply(size)), 0.02, color, 1f);
                 line(at.subtract(up.multiply(size)), at.add(up.multiply(size)), 0.02, color, 1f);
@@ -3005,6 +3017,7 @@ final class WorldFx {
      */
     private void trails(MinecraftClient client, float tickDelta) {
         if (trail.size() < 2) return;
+        if (client.options.getPerspective().isFirstPerson() && !settings.on("trails.firstperson")) return;
         long now = System.currentTimeMillis();
         Paint paint = paint("trails", now);
         int first = settings.color("trails.color"), second = settings.color("trails.color2");
@@ -3216,6 +3229,32 @@ final class WorldFx {
                     if (last != null) line(last, q, 0.026, color, fade);
                     last = q;
                 }
+            }
+        }
+    }
+
+    /**
+     * Headset: Noten steigen aus beiden Muscheln, drehen sich leicht und verblassen; dazu ein leiser Schein an den Muscheln
+     * im Takt. Farbe aus der Einstellung, der Schein in der Leuchtfarbe des Headsets.
+     */
+    private void headset(MinecraftClient client, float tickDelta, long now) {
+        String design = settings.get("headwear.design");
+        int accent = Cosmetics.headsetAccent(design);
+        if (accent == 0 || client.player.isInvisible() || !Owned.has(design)) return;
+        int color = settings.color("headwear.color");
+        double yaw = Math.toRadians(client.player.getYaw(tickDelta)), t = (now % 1_000_000L) / 1000.0;
+        Vec3d side = new Vec3d(-Math.cos(yaw), 0, -Math.sin(yaw)); // nach links
+        Vec3d head = client.player.getLerpedPos(tickDelta).add(0, client.player.getStandingEyeHeight() - 0.12, 0);
+        float beat = (float) Math.pow(0.5 + 0.5 * Math.sin(t * Math.PI * 2 * 1.1), 3);
+        for (int s = -1; s <= 1; s += 2) {
+            Vec3d cup = head.add(side.multiply(s * 0.48));
+            orb(cup, 0.11 + 0.03 * beat, accent, 0.18f + 0.22f * beat);
+            for (int i = 0; i < 3; i++) {
+                double phase = (t * 0.45 + i / 3.0 + (s > 0 ? 0.17 : 0)) % 1;
+                float fade = (float) Math.sin(Math.PI * phase);
+                Vec3d at = cup.add(side.multiply(s * (0.08 + 0.18 * phase))).add(0, 0.05 + 0.55 * phase, 0)
+                    .add(Math.sin(t * 2 + i * 2.1) * 0.05, 0, Math.cos(t * 1.7 + i) * 0.05);
+                symbol(true, (int) Math.floorMod((long) (t * 0.45 + i / 3.0) * 3 + i + (s > 0 ? 7 : 0), 64L), at, 0.13, Math.sin(t * 1.3 + i) * 0.35, color, 0.9f * fade);
             }
         }
     }

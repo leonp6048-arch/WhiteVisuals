@@ -130,7 +130,7 @@ void main() {
             float a = noise(texCoord * vec2(10.0, 3.0) + vec2(lean.x * time * 0.3, -time * 3.2));
             float b = noise(texCoord * vec2(24.0, 6.0) + vec2(0.0, -time * 5.5));
             smoke = smoothstep(0.25, 0.85, a * 0.65 + b * 0.55);
-            light = mix(first, vec3(1.0), clamp(rising * 1.3 - 0.55, 0.0, 1.0) * 0.8);
+            light = mix(first, second, clamp(rising * 1.3 - 0.55, 0.0, 1.0) * 0.8); // Kern in der zweiten Farbe
         }
         vec3 add = light * clamp(rising, 0.0, 1.0) * smoke * glow * (flame ? 1.6 : 1.6) + tint * pow(halo, 1.4) * glow * (flame ? 0.6 : 0.9);
         // Weich zusammenführen statt addieren: helle Stellen laufen in die Flammenfarbe, nie in reines Weiß

@@ -21,6 +21,11 @@ abstract class MenuBackgroundMixin {
     @Inject(method = "renderBackground", at = @At("HEAD"), cancellable = true)
     private void whitevisuals$stars(DrawContext context, int mouseX, int mouseY, float delta, CallbackInfo info) {
         Object self = this;
+        // Ladebildschirme zeichnen ihren Himmel selbst (Loading)
+        if (self instanceof Screen screen && de.whitevisuals.Loading.handles(screen)) {
+            info.cancel();
+            return;
+        }
         if (MinecraftClient.getInstance().world != null || !Visuals.mainMenu() || self instanceof TitleScreen || self instanceof MenuScreen) return;
         MainMenu.sky(1.7f, 0.5f, 0.2f); // Planet außerhalb des Bildes: nur Sterne
         context.fill(0, 0, context.getScaledWindowWidth(), context.getScaledWindowHeight(), 0x33000000);
