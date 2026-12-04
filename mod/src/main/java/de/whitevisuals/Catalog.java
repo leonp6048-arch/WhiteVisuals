@@ -154,6 +154,8 @@ public final class Catalog {
             color("seasons.autumntint", "#ffb870"), slider("seasons.autumnfog", 40, 0, 100), slider("seasons.autumnparticles", 50, 0, 100), slider("seasons.autumncontrast", 55, 0, 100));
         module("heathaze", "world", slider("heathaze.strength", 60, 10, 100), slider("heathaze.range", 6, 3, 12));
         module("blockanim", "world", color("blockanim.color", "#ffffff"), slider("blockanim.duration", 400, 100, 1000));
+        // Ohne Shaderpack (im Launcher aus): Film-Look, Dunst in der Ferne, leise Lichtpunkte; mit Shaderpack wirkungslos
+        module("vanillaplus", "world", slider("vanillaplus.strength", 70, 0, 100), toggle("vanillaplus.haze", true), toggle("vanillaplus.particles", true));
         module("shader", "world", choice("shader.mode", "bloom", "bloom", "glass", "cinema", "mono", "vivid"), slider("shader.strength", 60, 0, 100),
             toggle("shader.smooth", true));
 

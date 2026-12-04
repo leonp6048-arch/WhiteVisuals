@@ -121,14 +121,67 @@ public final class MainMenu {
         // Gesperrter Mehrspielermodus (Konto oder Jugendschutz) bleibt gesperrt
         multiplayer.active = client.isMultiplayerEnabled();
         int half = (BUTTON - 4) / 2;
-        return List.of(
+        List<PressableWidget> all = new java.util.ArrayList<>(List.of(
             new Button(x, y, BUTTON, Ui.Icon.PERSON, Text.translatable("menu.singleplayer"), true, () -> client.setScreen(new SelectWorldScreen(parent))),
             multiplayer,
             new Button(x, y + 40, BUTTON, Ui.Icon.SLIDERS, Text.translatable("whitevisuals.menu.modules"), false,
                 () -> client.setScreen(new MenuScreen(Visuals.settings, parent))),
             new Button(x, y + 60, BUTTON, Ui.Icon.PENCIL, Text.translatable("whitevisuals.skin.title"), false, () -> client.setScreen(new SkinScreen(parent))),
             new Button(x, y + 80, half, Ui.Icon.GEAR, Text.translatable("menu.options"), false, () -> client.setScreen(new OptionsScreen(parent, client.options))),
-            new Button(x + half + 4, y + 80, BUTTON - half - 4, Ui.Icon.POWER, Text.translatable("menu.quit"), false, client::scheduleStop));
+            new Button(x + half + 4, y + 80, BUTTON - half - 4, Ui.Icon.POWER, Text.translatable("menu.quit"), false, client::scheduleStop)));
+        // Sprache direkt im Hauptmenü: oben links, die aktive weiß
+        for (int i = 0; i < LANGUAGES.length; i++) all.add(new Language(x + i * 28, 8, LANGUAGES[i][0], LANGUAGES[i][1])); // oben links: frei von den Knöpfen
+        return all;
+    }
+
+    /** Spielsprache und Kürzel wie auf der Website */
+    private static final String[][] LANGUAGES = {{"en_us", "EN"}, {"de_de", "DE"}, {"uk_ua", "UA"}, {"ru_ru", "RU"}};
+
+    /** Kleine Pille für eine Sprache; ein Klick stellt das Spiel um und lädt die Texte neu */
+    private static final class Language extends PressableWidget {
+        private final String code;
+
+        Language(int x, int y, String code, String label) {
+            super(x, y, 24, 15, Text.literal(label));
+            this.code = code;
+        }
+
+        private boolean current() {
+            return MinecraftClient.getInstance().getLanguageManager().getLanguage().equals(code);
+        }
+
+        @Override
+        public void onPress(AbstractInput input) {
+            MinecraftClient client = MinecraftClient.getInstance();
+            if (current()) return;
+            client.options.language = code;
+            client.getLanguageManager().setLanguage(code);
+            client.options.write();
+            client.reloadResources();
+        }
+
+        @Override
+        public void playDownSound(SoundManager sounds) {
+            Sounds.play(true, MinecraftClient.getInstance().options.getSoundVolume(SoundCategory.MASTER));
+        }
+
+        @Override
+        protected void drawIcon(DrawContext context, int mouseX, int mouseY, float delta) {
+            float x = getX(), y = getY(), w = getWidth(), h = getHeight();
+            boolean on = current(), hover = isSelected();
+            if (on) Ui.round(context, x, y, w, h, 7.5f, 0xF2FFFFFF);
+            else {
+                Ui.round(context, x, y, w, h, 7.5f, Ui.alpha(0x0B0B10, 0.55f));
+                Ui.outline(context, x, y, w, h, 7.5f, Ui.alpha(0xFFFFFF, hover ? 0.6f : 0.14f));
+            }
+            String label = getMessage().getString();
+            Ui.bold(context, label, x + (w - Ui.boldWidth(label)) / 2f, y + 3.5f, on ? 0xFF0B0B10 : Ui.alpha(0xFFFFFF, hover ? 1 : 0.7f));
+        }
+
+        @Override
+        protected void appendClickableNarrations(NarrationMessageBuilder builder) {
+            appendDefaultNarrations(builder);
+        }
     }
 
     /* ---------- Esc-Menü ---------- */

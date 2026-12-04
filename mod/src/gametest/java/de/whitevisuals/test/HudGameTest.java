@@ -556,6 +556,18 @@ public final class HudGameTest implements FabricClientGameTest {
     /** v0.1.6: Esc-Menü, Ladebildschirme, skalierbares HUD, Übungs-Puppe, Headsets, Farben, Unsichtbare ohne Umriss */
     private void features(ClientGameTestContext context) {
         context.runOnClient(client -> client.options.getEnableVsync().setValue(false));
+        // Hauptmenü mit Sprachwahl unten links; Einstellungen im eigenen Stil (auch von hier aus)
+        config("\"mainmenu\",\"vanillaplus\"", "");
+        context.waitTicks(30);
+        context.takeScreenshot("i-title-languages");
+        context.runOnClient(client -> client.setScreen(new net.minecraft.client.gui.screen.option.OptionsScreen(client.currentScreen, client.options)));
+        context.waitTicks(15);
+        context.takeScreenshot("i-options-title");
+        context.runOnClient(client -> client.setScreen(new net.minecraft.client.gui.screen.option.VideoOptionsScreen(client.currentScreen, client, client.options)));
+        context.waitTicks(15);
+        context.takeScreenshot("i-options-video");
+        context.runOnClient(client -> client.setScreen(new net.minecraft.client.gui.screen.TitleScreen()));
+        context.waitTicks(5);
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             world.getClientWorld().waitForChunksRender();
             for (String command : new String[] {"gamemode survival @a", "time set 1000", "weather clear", "gamerule doDaylightCycle false",
@@ -565,6 +577,20 @@ public final class HudGameTest implements FabricClientGameTest {
                 world.getServer().runCommand(command);
                 context.waitTicks(2);
             }
+            // Vanilla Plus (kein Shaderpack im Test): Vergleich aus und an
+            world.getServer().runCommand("tp @a ~ ~ ~ 30 2");
+            config("\"mainmenu\"", "");
+            context.waitTicks(30);
+            context.takeScreenshot("i-plus-off");
+            config("\"mainmenu\",\"vanillaplus\"", "");
+            context.waitTicks(40);
+            context.takeScreenshot("i-plus-on");
+            System.out.println("WVPLUS " + context.computeOnClient(client -> de.whitevisuals.Visuals.plus()));
+            context.runOnClient(client -> client.setScreen(new net.minecraft.client.gui.screen.option.OptionsScreen(null, client.options)));
+            context.waitTicks(15);
+            context.takeScreenshot("i-options-world");
+            context.runOnClient(client -> client.setScreen(null));
+            world.getServer().runCommand("tp @a ~ ~ ~ 0 0");
             // Esc-Menü im eigenen Stil
             config("\"mainmenu\"", "");
             context.waitTicks(10);

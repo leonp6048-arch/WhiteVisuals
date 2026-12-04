@@ -74,6 +74,9 @@ final class WorldFx {
     private Object crumbWorld;
     private record Placed(BlockPos pos, long born) {}
     private final List<Placed> placed = new ArrayList<>();
+    /** Seiten eines Würfels (Ecken-Nummern) und die drei Achsen-Bits für seine Kanten; einmal statt je Würfel */
+    private static final int[][] CUBE_FACES = {{0, 1, 3, 2}, {4, 6, 7, 5}, {0, 4, 5, 1}, {2, 3, 7, 6}, {0, 2, 6, 4}, {1, 5, 7, 3}};
+    private static final int[] CUBE_BITS = {1, 2, 4};
     private BlockPos pending;
     private net.minecraft.block.BlockState pendingBefore;
     private net.minecraft.item.Item pendingBlock;
@@ -190,8 +193,11 @@ final class WorldFx {
         // Welt-Partikel: schwebende Lichtpunkte rund um den Spieler
         long now = System.currentTimeMillis();
         boolean cubes = settings.get("worldparticles.style").equals("cubes") || !settings.enabled("worldparticles");
+        if (!settings.enabled("worldparticles") && Visuals.plus() && settings.on("vanillaplus.particles")) cubes = false;
         // Stil gewechselt: alte Partikel sofort weg, damit der neue Stil gleich zu sehen ist
-        String moteStyle = settings.enabled("worldparticles") ? settings.get("worldparticles.style") : "";
+        // Vanilla Plus ohne eigene Welt-Partikel: tags feiner Staub im Licht, nachts Glühwürmchen
+        boolean plusMotes = !settings.enabled("worldparticles") && Visuals.plus() && settings.on("vanillaplus.particles");
+        String moteStyle = settings.enabled("worldparticles") ? settings.get("worldparticles.style") : plusMotes ? (client.world.isDay() ? "dust" : "fireflies") : "";
         if (!moteStyle.equals(lastMoteStyle)) {
             motes.clear();
             lastMoteStyle = moteStyle;
@@ -199,10 +205,10 @@ final class WorldFx {
         double reach = cubes ? 80 : 20;
         motes.removeIf(mote -> now - mote.born > mote.life || mote.at.squaredDistanceTo(client.player.getEntityPos()) > reach * reach);
         boolean menu = client.currentScreen instanceof MenuScreen && settings.enabled("menuwaves");
-        int wanted = settings.enabled("worldparticles") || menu ? Math.round(settings.number("worldparticles.amount")) : 0;
+        int wanted = settings.enabled("worldparticles") || menu ? Math.round(settings.number("worldparticles.amount")) : plusMotes && !menu ? 26 : 0;
         for (int i = 0; i < 10 && motes.size() < wanted; i++) {
             if (!cubes) {
-                motes.add(ambient(client, settings.get("worldparticles.style"), now));
+                motes.add(ambient(client, moteStyle, now));
                 continue;
             }
             // Glaswürfel in allen Tiefen bis hoch in den Himmel, dazwischen Sterne und kleine Lichter
@@ -1254,9 +1260,8 @@ final class WorldFx {
             double ry = ly * Math.cos(swing) - lz * Math.sin(swing), rz = ly * Math.sin(swing) + lz * Math.cos(swing);
             c[i] = pivot.add(side.multiply(lx)).add(0, ry, 0).add(forwardDir.multiply(rz));
         }
-        int[][] faces = {{0, 1, 3, 2}, {4, 6, 7, 5}, {0, 4, 5, 1}, {2, 3, 7, 6}, {0, 2, 6, 4}, {1, 5, 7, 3}};
-        for (int[] f : faces) quad(c[f[0]], c[f[1]], c[f[2]], c[f[3]], color, 0.16f * alpha, 0.26f * alpha);
-        for (int i = 0; i < 8; i++) for (int bit : new int[] {1, 2, 4}) if ((i & bit) == 0) line(c[i], c[i | bit], 0.022, Ui.mix(color, 0xFFFFFF, 0.6f), 0.85f * alpha);
+        for (int[] f : CUBE_FACES) quad(c[f[0]], c[f[1]], c[f[2]], c[f[3]], color, 0.16f * alpha, 0.26f * alpha);
+        for (int i = 0; i < 8; i++) for (int bit : CUBE_BITS) if ((i & bit) == 0) line(c[i], c[i | bit], 0.022, Ui.mix(color, 0xFFFFFF, 0.6f), 0.85f * alpha);
     }
 
     /** Lichtsäule nach oben und drei Ringe (der bisherige Effekt) */
@@ -1554,10 +1559,9 @@ final class WorldFx {
             Vec3d local = new Vec3d((i & 1) == 0 ? -size : size, (i & 2) == 0 ? -size : size, (i & 4) == 0 ? -size : size);
             c[i] = p.add(local.rotateX((float) tilt).rotateY((float) yaw));
         }
-        int[][] faces = {{0, 1, 3, 2}, {4, 6, 7, 5}, {0, 4, 5, 1}, {2, 3, 7, 6}, {0, 2, 6, 4}, {1, 5, 7, 3}};
-        for (int[] f : faces) quad(c[f[0]], c[f[1]], c[f[2]], c[f[3]], color, 0.2f * fade, 0.3f * fade);
+        for (int[] f : CUBE_FACES) quad(c[f[0]], c[f[1]], c[f[2]], c[f[3]], color, 0.2f * fade, 0.3f * fade);
         double width = Math.max(0.008, size * 0.05);
-        for (int i = 0; i < 8; i++) for (int bit : new int[] {1, 2, 4}) if ((i & bit) == 0) line(c[i], c[i | bit], width, Ui.mix(color, 0xFFFFFF, 0.6f), 0.9f * fade);
+        for (int i = 0; i < 8; i++) for (int bit : CUBE_BITS) if ((i & bit) == 0) line(c[i], c[i | bit], width, Ui.mix(color, 0xFFFFFF, 0.6f), 0.9f * fade);
         orb(p, size * 2.6, color, 0.22f * fade);
     }
 
@@ -2182,7 +2186,7 @@ final class WorldFx {
             Box box = entityHit.getEntity().getBoundingBox().expand(0.05);
             Vec3d[] c = new Vec3d[8];
             for (int i = 0; i < 8; i++) c[i] = new Vec3d((i & 1) == 0 ? box.minX : box.maxX, (i & 2) == 0 ? box.minY : box.maxY, (i & 4) == 0 ? box.minZ : box.maxZ);
-            for (int i = 0; i < 8; i++) for (int bit : new int[] {1, 2, 4}) if ((i & bit) == 0) line(c[i], c[i | bit], 0.025, last, 0.8f);
+            for (int i = 0; i < 8; i++) for (int bit : CUBE_BITS) if ((i & bit) == 0) line(c[i], c[i | bit], 0.025, last, 0.8f);
         }
     }
 
@@ -2423,7 +2427,7 @@ final class WorldFx {
             Box box = entity.getBoundingBox().offset(at.subtract(entity.getEntityPos()));
             Vec3d[] c = new Vec3d[8];
             for (int i = 0; i < 8; i++) c[i] = new Vec3d((i & 1) == 0 ? box.minX : box.maxX, (i & 2) == 0 ? box.minY : box.maxY, (i & 4) == 0 ? box.minZ : box.maxZ);
-            for (int i = 0; i < 8; i++) for (int bit : new int[] {1, 2, 4}) if ((i & bit) == 0) line(c[i], c[i | bit], 0.02, color, 0.9f);
+            for (int i = 0; i < 8; i++) for (int bit : CUBE_BITS) if ((i & bit) == 0) line(c[i], c[i | bit], 0.02, color, 0.9f);
             if (!settings.on("hitboxes.eyes") || !(entity instanceof LivingEntity)) continue;
             double eyeY = at.y + entity.getStandingEyeHeight();
             Vec3d[] e = {new Vec3d(box.minX, eyeY, box.minZ), new Vec3d(box.maxX, eyeY, box.minZ), new Vec3d(box.maxX, eyeY, box.maxZ), new Vec3d(box.minX, eyeY, box.maxZ)};
@@ -2483,7 +2487,7 @@ final class WorldFx {
             double half = burst.broken ? 0.5 + p * 0.25 : 0.5 + (1 - p) * 0.18;
             Vec3d[] c = new Vec3d[8];
             for (int i = 0; i < 8; i++) c[i] = centre.add((i & 1) == 0 ? -half : half, (i & 2) == 0 ? -half : half, (i & 4) == 0 ? -half : half);
-            for (int i = 0; i < 8; i++) for (int bit : new int[] {1, 2, 4}) if ((i & bit) == 0) line(c[i], c[i | bit], 0.025, color, 0.9f * fade);
+            for (int i = 0; i < 8; i++) for (int bit : CUBE_BITS) if ((i & bit) == 0) line(c[i], c[i | bit], 0.025, color, 0.9f * fade);
             if (!burst.broken) {
                 orb(centre, 0.9, color, 0.18f * fade);
                 continue;
@@ -2858,9 +2862,8 @@ final class WorldFx {
             double half = 0.505 + (1 - grow) * 0.35;
             Vec3d[] c = new Vec3d[8];
             for (int i = 0; i < 8; i++) c[i] = centre.add((i & 1) == 0 ? -half : half, ((i & 2) == 0 ? -half : half) + (1 - grow) * 0.3, (i & 4) == 0 ? -half : half);
-            int[][] faces = {{0, 1, 3, 2}, {4, 6, 7, 5}, {0, 4, 5, 1}, {2, 3, 7, 6}, {0, 2, 6, 4}, {1, 5, 7, 3}};
-            for (int[] f : faces) quad(c[f[0]], c[f[1]], c[f[2]], c[f[3]], color, 0.22f * fade, 0.22f * fade);
-            for (int i = 0; i < 8; i++) for (int bit : new int[] {1, 2, 4}) if ((i & bit) == 0) line(c[i], c[i | bit], 0.03, Ui.mix(color, 0xFFFFFF, 0.6f), fade);
+                for (int[] f : CUBE_FACES) quad(c[f[0]], c[f[1]], c[f[2]], c[f[3]], color, 0.22f * fade, 0.22f * fade);
+            for (int i = 0; i < 8; i++) for (int bit : CUBE_BITS) if ((i & bit) == 0) line(c[i], c[i | bit], 0.03, Ui.mix(color, 0xFFFFFF, 0.6f), fade);
         }
     }
 
@@ -2893,7 +2896,7 @@ final class WorldFx {
                     Vec3d x = new Vec3d(Math.cos(turn), 0, Math.sin(turn)).multiply(s), z = new Vec3d(-Math.sin(turn), 0, Math.cos(turn)).multiply(s), y = new Vec3d(0, s, 0);
                     Vec3d[] c = new Vec3d[8];
                     for (int i = 0; i < 8; i++) c[i] = p.add(x.multiply((i & 1) == 0 ? -1 : 1)).add(y.multiply((i & 2) == 0 ? -1 : 1)).add(z.multiply((i & 4) == 0 ? -1 : 1));
-                    for (int i = 0; i < 8; i++) for (int bit : new int[] {1, 2, 4}) if ((i & bit) == 0) line(c[i], c[i | bit], 0.016, color, fade);
+                    for (int i = 0; i < 8; i++) for (int bit : CUBE_BITS) if ((i & bit) == 0) line(c[i], c[i | bit], 0.016, color, fade);
                 }
                 case 1 -> { // Raute
                     Vec3d x = new Vec3d(Math.cos(turn), 0, Math.sin(turn)).multiply(s), z = new Vec3d(-Math.sin(turn), 0, Math.cos(turn)).multiply(s);
@@ -3282,8 +3285,7 @@ final class WorldFx {
         float alpha = settings.number("blockoverlay.opacity") / 100f * (float) (0.85 + 0.15 * Math.sin(now / 260.0));
         Vec3d[] c = new Vec3d[8];
         for (int i = 0; i < 8; i++) c[i] = new Vec3d((i & 1) == 0 ? box.minX : box.maxX, (i & 2) == 0 ? box.minY : box.maxY, (i & 4) == 0 ? box.minZ : box.maxZ);
-        int[][] faces = {{0, 1, 3, 2}, {4, 6, 7, 5}, {0, 4, 5, 1}, {2, 3, 7, 6}, {0, 2, 6, 4}, {1, 5, 7, 3}};
-        for (int[] f : faces) quad(c[f[0]], c[f[1]], c[f[2]], c[f[3]], color, alpha, alpha);
-        for (int i = 0; i < 8; i++) for (int bit : new int[] {1, 2, 4}) if ((i & bit) == 0) line(c[i], c[i | bit], 0.012, color, 0.95f);
+        for (int[] f : CUBE_FACES) quad(c[f[0]], c[f[1]], c[f[2]], c[f[3]], color, alpha, alpha);
+        for (int i = 0; i < 8; i++) for (int bit : CUBE_BITS) if ((i & bit) == 0) line(c[i], c[i | bit], 0.012, color, 0.95f);
     }
 }

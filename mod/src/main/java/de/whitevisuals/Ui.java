@@ -56,9 +56,18 @@ final class Ui {
         return Text.literal(value).setStyle(style);
     }
 
+    /** Gemessene Breiten je Größe und Text; Text wie „111 fps“ wechselt selten, Messen kostet je Zeichen */
+    private static final Map<String, Float> WIDTHS = new HashMap<>();
+
     private static float measure(String value, boolean bold) {
         int size = nearest(bold ? BOLD_SIZES : SIZES, EM * gui());
-        return MinecraftClient.getInstance().textRenderer.getWidth(styled(value, bold, size)) * EM / size;
+        String key = (bold ? -size : size) + "|" + value;
+        Float known = WIDTHS.get(key);
+        if (known != null) return known;
+        if (WIDTHS.size() > 2048) WIDTHS.clear(); // wechselnde Zahlen: Speicher klein halten
+        float width = MinecraftClient.getInstance().textRenderer.getWidth(styled(value, bold, size)) * EM / size;
+        WIDTHS.put(key, width);
+        return width;
     }
 
     static int width(String value) {

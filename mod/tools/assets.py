@@ -1108,6 +1108,9 @@ T.update({
     "whitevisuals.desc.timechanger": ["Feste Tageszeit, nur bei dir", "Fixed time of day, only for you", "Фіксований час доби, лише в тебе", "Фиксированное время суток, только у тебя"],
     "whitevisuals.module.fogdistance": ["Nebel-Distanz", "Fog distance", "Відстань туману", "Дистанция тумана"],
     "whitevisuals.desc.fogdistance": ["Nebel-Anfang und -Ende getrennt einstellen", "Set fog start and end separately", "Окремо початок і кінець туману", "Отдельно начало и конец тумана"],
+    "whitevisuals.module.vanillaplus": ["Vanilla Plus", "Vanilla Plus", "Vanilla Plus", "Vanilla Plus"],
+    "whitevisuals.desc.vanillaplus": ["Ohne Shaderpack schöner: weicher Film-Look, Dunst zum Horizont, feiner Staub im Licht und nachts Glühwürmchen. Mit Shaderpack ohne Wirkung.", "Better looks without a shader pack: soft film look, haze towards the horizon, fine dust in the light and fireflies at night. No effect with a shader pack.", "Краще без шейдерпака: м’який кіно-вигляд, серпанок до горизонту, пил у світлі й світлячки вночі. З шейдерпаком не діє.", "Лучше без шейдерпака: мягкий кино-вид, дымка к горизонту, пыль в свете и светлячки ночью. С шейдерпаком не действует."],
+    "whitevisuals.option.haze": ["Dunst in der Ferne", "Distant haze", "Серпанок удалині", "Дымка вдали"],
     "whitevisuals.option.island": ["Auch in der Island-Leiste", "Also in the island bar", "Також у панелі Island", "Также в панели Island"],
     "whitevisuals.option.sway": ["Trägheit beim Umsehen", "Sway when looking around", "Інерція під час огляду", "Инерция при осмотре"],
     "whitevisuals.option.bob": ["Wippen beim Gehen", "Bob while walking", "Похитування під час ходьби", "Покачивание при ходьбе"],
@@ -1237,10 +1240,8 @@ T.update({
     "whitevisuals.config.saved": ["Datei gespeichert", "File saved", "Файл збережено", "Файл сохранён"],
 })
 
-# Nur Englisch ausliefern: Minecraft nimmt für jede andere Spielsprache en_us. Die anderen Texte bleiben oben für später.
-for stale in ["de_de", "uk_ua", "ru_ru"]:
-    (assets / f"lang/{stale}.json").unlink(missing_ok=True)
-for index, code in [(1, "en_us")]:
+# Alle vier Sprachen ausliefern (Umschalter im Hauptmenü); andere Spielsprachen nehmen en_us
+for index, code in [(0, "de_de"), (1, "en_us"), (2, "uk_ua"), (3, "ru_ru")]:
     (assets / f"lang/{code}.json").write_text(
         json.dumps({k: v[index] for k, v in T.items()}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 

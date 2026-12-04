@@ -25,7 +25,7 @@ import java.util.stream.Stream;
  */
 public final class Settings {
     /** Gilt, solange noch nichts gespeichert wurde. */
-    static final Set<String> DEFAULTS = Set.of("island", "targethud", "targetfx", "outline", "mainmenu", "miniitems", "lowfire", "menuwaves", "customsounds", "shulker", "freelook", "totempop", "serverguard");
+    static final Set<String> DEFAULTS = Set.of("island", "targethud", "targetfx", "outline", "mainmenu", "miniitems", "lowfire", "menuwaves", "customsounds", "shulker", "freelook", "totempop", "serverguard", "vanillaplus");
     static final int MAX_PRESETS = 12;
     private static final Pattern PRESET = Pattern.compile("[\\p{L}\\p{N}_-]([\\p{L}\\p{N} _-]{0,22}[\\p{L}\\p{N}_-])?");
     private static final long MAX_BYTES = 256 * 1024;
@@ -38,6 +38,9 @@ public final class Settings {
     private boolean dirty;
     /** Geprüfte Werte, damit get() im Bild nicht jedes Mal prüft; bei jeder Änderung geleert */
     private final Map<String, String> cache = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Schon umgewandelte Zahlen und Farben (je Bild viele Abfragen; geleert mit cache) */
+    private final Map<String, Float> numbers = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Map<String, Integer> colors = new java.util.concurrent.ConcurrentHashMap<>();
 
     Settings(Path file) {
         this.file = file;
@@ -52,7 +55,7 @@ public final class Settings {
     void testReplace(java.util.Collection<String> next, Map<String, String> settings) {
         modules = new LinkedHashSet<>(next);
         values = new TreeMap<>(settings);
-        cache.clear();
+        clearCaches();
         dirty = true;
     }
 
@@ -90,11 +93,29 @@ public final class Settings {
     }
 
     float number(String key) {
-        return Float.parseFloat(get(key));
+        Float known = numbers.get(key);
+        if (known != null) return known;
+        float value = Float.parseFloat(get(key));
+        numbers.put(key, value);
+        return value;
+    }
+
+    private void clearCaches() {
+        cache.clear();
+        numbers.clear();
+        colors.clear();
     }
 
     /** Farbe als 0xRRGGBB. „accent“ folgt der Akzentfarbe. */
     int color(String key) {
+        Integer known = colors.get(key);
+        if (known != null) return known;
+        int rgb = parseColor(key);
+        colors.put(key, rgb);
+        return rgb;
+    }
+
+    private int parseColor(String key) {
         String value = get(key);
         if (value.equals("accent")) value = key.equals(Catalog.ACCENT.key()) ? "#ffffff" : get(Catalog.ACCENT.key());
         return value.equals("accent") ? 0xFFFFFF : Integer.parseInt(value.substring(1), 16);
@@ -103,13 +124,13 @@ public final class Settings {
     void set(String key, String value) {
         if (!valid(Catalog.option(key), value)) return;
         values.put(key, value);
-        cache.clear();
+        clearCaches();
         dirty = true;
     }
 
     void reset(Catalog.Module module) {
         for (Catalog.Option option : module.options()) values.remove(option.key());
-        cache.clear();
+        clearCaches();
         dirty = true;
     }
 
@@ -155,6 +176,8 @@ public final class Settings {
             }
             // Ältere Dateien kennen den Server-Schutz noch nicht: einschalten (ausschalten bleibt danach gespeichert)
             if (!root.has("guard")) nextModules.add("serverguard");
+            // Ältere Dateien kennen Vanilla Plus noch nicht: einmal einschalten
+            if (!root.has("plus")) nextModules.add("vanillaplus");
             Map<String, String> nextValues = new TreeMap<>();
             if (root.has("settings")) {
                 for (Map.Entry<String, JsonElement> entry : root.getAsJsonObject("settings").entrySet()) {
@@ -171,7 +194,7 @@ public final class Settings {
             }
             modules = nextModules;
             values = nextValues;
-            cache.clear();
+            clearCaches();
             return true;
         } catch (IOException | RuntimeException error) {
             return false;
@@ -204,6 +227,7 @@ public final class Settings {
             values.forEach(stored::addProperty);
             root.addProperty("client", "WhiteVisuals");
             root.addProperty("guard", true);
+            root.addProperty("plus", true);
             root.addProperty("sounds2", true);
             root.add("modules", list);
             root.add("settings", stored);

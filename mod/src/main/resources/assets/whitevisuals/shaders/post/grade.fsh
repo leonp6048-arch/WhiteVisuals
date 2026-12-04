@@ -71,6 +71,14 @@ void main() {
         float grey = luma(color);
         grey = grey * grey * (3.0 - 2.0 * grey) * 0.55 + grey * 0.45;
         color = mix(start, vec3(grey) * (1.0 - dot(centred, centred) * 0.45), strength);
+    } else if (mode == 5) { // Vanilla Plus: leichtes Leuchten, sanfte S-Kurve, etwas satter, kühle Schatten, warme Lichter
+        vec3 look = start + texture(GlowSampler, texCoord).rgb * 0.45;
+        look = mix(look, look * look * (3.0 - 2.0 * look), 0.45);
+        float light = luma(look);
+        look = mix(vec3(light), look, 1.18);
+        look += vec3(-0.012, 0.0, 0.02) * (1.0 - light) + vec3(0.02, 0.01, -0.012) * light;
+        look *= 1.0 - dot(centred, centred) * 0.35;
+        color = mix(start, look, strength);
     } else { // Kräftig
         vec3 look = mix(vec3(luma(color)), color, 1.45);
         look = (look - 0.5) * 1.08 + 0.5;

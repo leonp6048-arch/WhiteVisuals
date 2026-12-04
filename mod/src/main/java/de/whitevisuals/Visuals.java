@@ -28,6 +28,16 @@ public final class Visuals {
         color.set(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, color.w);
     }
 
+    /** Vanilla Plus wirkt nur ohne Shaderpack und ohne eigenen Shader-Look (der hat Vorrang) */
+    public static boolean plus() {
+        return on("vanillaplus") && !on("shader") && !HandShader.irisPack();
+    }
+
+    /** Dunst: Nebel beginnt früher und läuft weich zum Horizont aus (nur Vanilla Plus, nur ohne eigenen Nebel) */
+    public static boolean plusFog() {
+        return plus() && settings.on("vanillaplus.haze") && !on("fogdistance");
+    }
+
     /** Fog Distance: Nebel-Anfang als Anteil des Endes und Ende als Anteil der Sichtweite; -1 = Modul aus */
     public static float fogStart() {
         return on("fogdistance") ? settings.number("fogdistance.start") / 100f : -1;
@@ -770,7 +780,11 @@ public final class Visuals {
                 PostShader.clock());
         }
         if (on("motionblur")) MOTION.render(client, pool, PostShader.share(motionKeep(settings.number("motionblur.strength") / 100f)));
-        if (!on("shader")) return;
+        if (!on("shader")) {
+            // Vanilla Plus: weicher Film-Look mit leichtem Leuchten und Kantenglättung
+            if (plus()) GRADE.render(client, pool, (5 << 16) | (PostShader.byteOf(settings.number("vanillaplus.strength") / 100f) << 8) | 255, PostShader.clock());
+            return;
+        }
         int mode = switch (settings.get("shader.mode")) {
             case "cinema" -> 1;
             case "mono" -> 2;

@@ -55,6 +55,8 @@
     "ShulkerPreviewMixin",
     "SkyRenderingMixin",
     "SoundMixin",
+    "StyledButtonMixin",
+    "StyledSliderMixin",
     "SwingSpeedMixin",
     "TeamColorMixin",
     "TitleScreenMixin",

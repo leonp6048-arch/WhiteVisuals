@@ -40,6 +40,10 @@ abstract class FogRendererMixin {
             return;
         }
         float share = Visuals.fogDistance();
+        if (share >= 1 && Visuals.plusFog() && whitevisuals$inAir(net.minecraft.client.MinecraftClient.getInstance().gameRenderer.getCamera())) {
+            args.set(5, Math.min((float) args.get(5), (float) args.get(6) * 0.55f)); // Dunst ab gut der Hälfte der Sichtweite
+            return;
+        }
         if (share >= 1) return;
         net.minecraft.client.MinecraftClient client = net.minecraft.client.MinecraftClient.getInstance();
         if (!whitevisuals$inAir(client.gameRenderer.getCamera())) return;
