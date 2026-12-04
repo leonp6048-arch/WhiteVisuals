@@ -331,7 +331,7 @@ async function scenario(injectedDb, expectedKind) {
     assert.strictEqual((await buy({ kind: 'item', id: 'floss', termsAccepted: true })).data.error, 'waiver_required');
     const pay = await buy({ ...ok, kind: 'item', id: 'floss' });
     assert.ok(pay.data.url.startsWith('https://checkout.stripe.test/'));
-    assert.strictEqual(fake.stripe.requests[0].form.get('line_items[0][price_data][unit_amount]'), '50');
+    assert.strictEqual(fake.stripe.requests[0].form.get('line_items[0][price_data][unit_amount]'), '149');
     assert.strictEqual((await api('GET', '/api/me', { token: web })).data.owned.includes('floss'), false, 'vor der Zahlung nichts');
     const event = JSON.stringify({ type: 'checkout.session.completed', data: { object: { id: pay.data.url.split('/').pop(), payment_status: 'paid' } } });
     const sign = (secret, t = Math.floor(Date.now() / 1000)) => `t=${t},v1=${crypto.createHmac('sha256', secret).update(`${t}.${event}`).digest('hex')}`;

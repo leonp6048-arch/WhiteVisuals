@@ -50,7 +50,7 @@
     return { id, slot, color: `#${hex}`, isNew: NEW_ITEMS.includes(id) };
   }));
   const shopItem = (id) => SHOP.find((s) => s.id === id);
-  const ITEM_PRICE = { cents: 50, rub: 50 };
+  const ITEM_PRICE = { cents: 149, rub: 149 };
 
   /* Alle Auswahlmöglichkeiten je Slot: kostenlose Basis plus Shop-Stücke */
   const FREE = {

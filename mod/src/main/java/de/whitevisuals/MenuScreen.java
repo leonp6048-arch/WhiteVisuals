@@ -352,6 +352,7 @@ public final class MenuScreen extends Screen {
             Safety.Risk risk = Safety.RISKS.get(editing.id());
             if (risk != null) about += " \n " + (settings.blocked(editing.id()) ? tr("whitevisuals.guard.here") + " " : "") + tr("whitevisuals.guard.reason." + risk.reason());
             if (Safety.NO_EFFECT_WITH_SHADERS.contains(editing.id()) && HandShader.irisPack()) about += " \n " + tr("whitevisuals.guard.shaderpack");
+            if (Safety.LIMITED_WITH_SHADERS.contains(editing.id()) && HandShader.irisPack()) about += " \n " + tr("whitevisuals.guard.shaderbright");
             for (String word : about.split(" ")) {
                 if (word.equals("\n")) { // neuer Absatz
                     Ui.text(context, line, paneX + 2, y, SOFT);

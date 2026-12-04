@@ -70,6 +70,11 @@ public final class Visuals {
         return on("bright") ? 15f : original;
     }
 
+    /** Fullbright mit Shaderpack: Packs rechnen ihr Licht selbst, werten aber die Nachtsicht aus. Ohne Pack bleibt alles wie bisher. */
+    public static boolean nightVision(net.minecraft.entity.LivingEntity entity) {
+        return on("bright") && HandShader.irisPack() && entity == net.minecraft.client.MinecraftClient.getInstance().player;
+    }
+
     public static Settings viewmodel() {
         return on("viewmodel") ? settings : null;
     }

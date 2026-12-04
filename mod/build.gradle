@@ -3,7 +3,7 @@ plugins {
     id 'net.fabricmc.fabric-loom-remap' version '1.14-SNAPSHOT'
 }
 
-version = '0.1.3'
+version = '0.1.4'
 group = 'de.whitevisuals'
 
 def apiArtifact = 'net.fabricmc.fabric-api:fabric-api:0.141.1+1.21.11'
@@ -130,6 +130,8 @@ tasks.register('prodClientGameTest', net.fabricmc.loom.task.prod.ClientProductio
     jvmArgs.add('-Dfabric.client.gametest.disableNetworkSynchronizer=true') // Totem-Pop im Test stört sonst den Gleichlauf
     // Kurzer Lauf nur mit Menü, Hand und Cosmetics:  gradle prodClientGameTest -Pquick
     if (project.hasProperty('quick')) jvmArgs.add('-Dwv.quick=true')
+    // Nur die neuen Funktionen (Partikel, Himmel, Vögel, Off-Hand, Pause-Menü, Auto-Respawn, Fullbright):  -Pfeatures
+    if (project.hasProperty('features')) jvmArgs.add('-Dwv.features=true')
     if (project.hasProperty('nobake')) jvmArgs.add('-Dwv.nobake=true')
     // Alle Module und jede Auswahl einzeln, dann alle zusammen:  gradle prodClientGameTest -Pall  (mit -PnoShaders für die Fassung ohne Shader)
     if (project.hasProperty('all')) jvmArgs.add('-Dwv.all=true')

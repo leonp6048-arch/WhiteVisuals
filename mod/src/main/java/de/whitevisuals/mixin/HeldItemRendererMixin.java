@@ -51,9 +51,11 @@ abstract class HeldItemRendererMixin {
             matrices.translate(px + side * Visuals.value("viewmodel.x") / 160f + (off ? side * Visuals.value("viewmodel.offx") / 160f : 0),
                 py + Visuals.value("viewmodel.y") / 160f + (off ? Visuals.value("viewmodel.offy") / 160f : 0),
                 pz + Visuals.value("viewmodel.z") / 160f + (off ? Visuals.value("viewmodel.offz") / 160f : 0));
-            matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(Visuals.value("viewmodel.rotx")));
-            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * Visuals.value("viewmodel.roty")));
-            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * Visuals.value("viewmodel.rotz")));
+            // Die Off-Hand dreht sich mit eigenen Reglern, unabhängig von der Haupthand
+            String rot = off ? "viewmodel.offrot" : "viewmodel.rot";
+            matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(Visuals.value(rot + "x")));
+            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * Visuals.value(rot + "y")));
+            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * Visuals.value(rot + "z")));
             float scale = Visuals.value("viewmodel.scale") / 100f * (off ? Visuals.value("viewmodel.offscale") / 100f : 1);
             matrices.scale(scale, scale, scale);
             matrices.translate(-px, -py, -pz);

@@ -20,6 +20,7 @@
     "FriendNameMixin",
     "FriendPanelMixin",
     "GameRendererAccessor",
+    "GameMenuMixin",
     "GameRendererMixin",
     "GhostColorMixin",
     "HandledScreenAccessor",

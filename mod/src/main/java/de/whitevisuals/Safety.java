@@ -26,11 +26,13 @@ final class Safety {
         block("damagenumbers", "info"), block("freelook", "camera"), block("bright", "sight"), block("nooverlay", "sight"),
         block("rendertweaks", "sight"), block("playerglow", "highlight"), block("fireaura", "highlight"),
         warn("targethud", "info"), warn("tnttimer", "info"), warn("zoom", "camera"), warn("autogg", "automation"),
-        warn("autosprint", "automation"), warn("shulker", "info"), warn("breadcrumbs", "info"), warn("waypoints", "info"),
+        warn("autosprint", "automation"), warn("autorespawn", "automation"), warn("shulker", "info"), warn("breadcrumbs", "info"), warn("waypoints", "info"),
         warn("fogdistance", "sight"), warn("friends", "info"), warn("online", "info"));
 
     /** Wirken mit einem Shaderpack nicht (das Pack berechnet Licht und Nebel selbst) */
-    static final Set<String> NO_EFFECT_WITH_SHADERS = Set.of("bright", "fogdistance");
+    static final Set<String> NO_EFFECT_WITH_SHADERS = Set.of("fogdistance");
+    /** Wirken mit Shaderpack nur, wenn das Pack die Nachtsicht auswertet (die meisten tun das, z. B. Complementary) */
+    static final Set<String> LIMITED_WITH_SHADERS = Set.of("bright");
 
     /** Bekannte Server mit strengen Regeln; eigene Einträge in whitevisuals/strict-servers.txt */
     static final List<String> STRICT = List.of("hypixel.net", "hypixel.io", "mccisland.net", "cubecraft.net", "wynncraft.com",

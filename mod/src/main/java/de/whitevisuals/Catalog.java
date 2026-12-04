@@ -60,8 +60,9 @@ public final class Catalog {
 
         module("targetfx", "effects", choice("targetfx.mode", "orbits", "orbits", "ghosts", "pointers", "ring", "marker", "contour", "crystals", "cube", "halo", "spiral", "brackets"),
             color("targetfx.color", "#8fc4ff"), color("targetfx.color2", "#ffffff"), color("targetfx.hit", "#ff3b50"), slider("targetfx.speed", 100, 20, 250), slider("targetfx.size", 100, 60, 160));
-        module("particles", "effects", choice("particles.shape", "mix", "mix", "shards", "arcs", "stars", "circles", "cubes", "diamonds", "hearts", "streaks", "loops", "triangles"), color("particles.color", "accent"),
-            color("particles.color2", "#8fc4ff"),
+        module("particles", "effects", choice("particles.shape", "mix", "mix", "shards", "arcs", "stars", "circles", "cubes", "diamonds", "hearts", "streaks", "loops", "triangles", "notes", "hanzi"), color("particles.color", "accent"),
+            color("particles.color2", "#8fc4ff"), color("particles.color3", "#ff8fd8"), choice("particles.colormode", "single", "single", "rainbow", "perparticle", "palette"),
+            slider("particles.saturation", 100, 0, 150), slider("particles.brightness", 100, 20, 150), slider("particles.colorspeed", 100, 0, 300),
             slider("particles.amount", 18, 4, 60), slider("particles.size", 100, 40, 250), slider("particles.spread", 100, 30, 250),
             slider("particles.gravity", 100, -50, 200), slider("particles.glow", 60, 0, 100), slider("particles.life", 900, 300, 2500));
         module("jump", "effects", choice("jump.style", "ring", "ring", "star", "cube", "hexagon", "ripples", "burst", "wavy", "fountain", "flower", "grid"), color("jump.color", "accent"),
@@ -73,7 +74,9 @@ public final class Catalog {
         module("tnttimer", "effects");
         module("killfx", "effects", choice("killfx.style", "ghost", "ghost", "pillar", "shatter", "cubes", "vortex", "lightning", "nova", "soul", "risingrings", "dissolve"), choice("killfx.who", "target", "target", "all"),
             color("killfx.color", "accent"), color("killfx.color2", "#8fc4ff"));
-        module("worldparticles", "effects", choice("worldparticles.style", "cubes", "cubes", "glow", "snow", "fireflies", "embers", "bubbles", "leaves", "petals", "sparkles", "dust"), color("worldparticles.color", "#9cc8ff"), color("worldparticles.color2", "#ffffff"),
+        module("worldparticles", "effects", choice("worldparticles.style", "cubes", "cubes", "glow", "snow", "fireflies", "embers", "bubbles", "leaves", "petals", "sparkles", "dust", "notes", "hanzi"), color("worldparticles.color", "#9cc8ff"), color("worldparticles.color2", "#ffffff"),
+            color("worldparticles.color3", "#ffd27a"), choice("worldparticles.colormode", "single", "single", "rainbow", "perparticle", "palette"),
+            slider("worldparticles.saturation", 100, 0, 150), slider("worldparticles.brightness", 100, 20, 150), slider("worldparticles.colorspeed", 100, 0, 300),
             slider("worldparticles.amount", 220, 20, 400));
         module("playerglow", "effects", choice("playerglow.scope", "target", "self", "target", "players"), color("playerglow.color", "accent"),
             slider("playerglow.width", 8, 2, 20), slider("playerglow.softness", 60, 0, 100), slider("playerglow.brightness", 70, 10, 100));
@@ -112,9 +115,14 @@ public final class Catalog {
 
         module("sky", "world", color("sky.color", "#1a1440"), color("sky.fog", "#4a3a80"), slider("sky.fogdistance", 100, 25, 100),
             choice("sky.time", "night", "server", "sunrise", "day", "sunset", "night"),
-            choice("sky.preset", "saturn", "none", "saturn", "aurora", "space", "dusk", "nebula"), slider("sky.size", 100, 50, 200), slider("sky.softness", 50, 0, 100),
+            choice("sky.preset", "saturn", "none", "saturn", "aurora", "space", "dusk", "nebula", "galaxy", "starlight", "twilight", "golden", "cyber", "void", "eclipse"), slider("sky.size", 100, 50, 200), slider("sky.softness", 50, 0, 100),
             toggle("sky.custom", false), color("sky.primary", "#ffffff"), color("sky.secondary", "#8fb4ff"), slider("sky.speed", 100, 0, 300),
-            slider("sky.brightness", 80, 10, 150), slider("sky.contrast", 50, 0, 100));
+            slider("sky.brightness", 80, 10, 150), slider("sky.contrast", 50, 0, 100), slider("sky.fade", 1500, 0, 6000));
+        // Vögel, die hoch über dem Spieler kreisen (nur Darstellung)
+        module("birds", "world", choice("birds.species", "ravens", "ravens", "crows", "gulls", "falcons", "owls", "doves", "mix"),
+            slider("birds.amount", 8, 1, 30), slider("birds.height", 24, 6, 80), slider("birds.speed", 100, 20, 300), slider("birds.radius", 18, 6, 60),
+            toggle("birds.flap", true), slider("birds.flapspeed", 100, 30, 250), choice("birds.look", "natural", "natural", "mono"), color("birds.color", "#ffffff"));
+        // Mit Shaderpack zusätzlich über die Nachtsicht des Packs (siehe GameRendererMixin)
         module("bright", "world");
         module("aspect", "world", choice("aspect.ratio", "r43", "r43", "r54", "r1610", "r11"));
         module("motionblur", "world", slider("motionblur.strength", 45, 10, 90));
@@ -139,7 +147,8 @@ public final class Catalog {
 
         module("viewmodel", "hand", slider("viewmodel.x", 0, -100, 100), slider("viewmodel.y", 0, -100, 100), slider("viewmodel.z", 0, -100, 100),
             slider("viewmodel.scale", 100, 30, 200), slider("viewmodel.rotx", 0, -180, 180), slider("viewmodel.roty", 0, -180, 180), slider("viewmodel.rotz", 0, -180, 180),
-            slider("viewmodel.offx", 0, -100, 100), slider("viewmodel.offy", 0, -100, 100), slider("viewmodel.offz", 0, -100, 100), slider("viewmodel.offscale", 100, 30, 200));
+            slider("viewmodel.offx", 0, -100, 100), slider("viewmodel.offy", 0, -100, 100), slider("viewmodel.offz", 0, -100, 100), slider("viewmodel.offscale", 100, 30, 200),
+            slider("viewmodel.offrotx", 0, -180, 180), slider("viewmodel.offroty", 0, -180, 180), slider("viewmodel.offrotz", 0, -180, 180));
         module("swing", "hand", choice("swing.style", "smooth", "vanilla", "smooth", "oldblock", "spin", "bonk", "stab", "chop", "swirl", "push"), slider("swing.speed", 100, 40, 200));
         module("miniitems", "hand", slider("miniitems.size", 65, 30, 100));
         module("lowfire", "hand", slider("lowfire.offset", 30, 10, 100));
@@ -168,6 +177,7 @@ public final class Catalog {
         module("customsounds", "extra", sound("customsounds.critsound", "crack"), sound("customsounds.hitsound", "off"), sound("customsounds.clicksound", "glass"),
             slider("customsounds.volume", 70, 0, 100), slider("customsounds.pitch", 100, 50, 200));
         module("autosprint", "extra");
+        module("autorespawn", "extra");
         // Server-Schutz: riskante Module auf strengen Servern sperren (an, bis man ihn abschaltet)
         module("serverguard", "extra", choice("serverguard.guardscope", "strict", "strict", "everywhere"));
         // WhiteVisuals-Server: Looks, Freunde, Emotes, Wegpunkte. Aus, bis man es einschaltet (Daten gehen an den Server)

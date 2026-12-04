@@ -18,6 +18,13 @@ abstract class GameRendererMixin {
     @Shadow @Final private MinecraftClient client;
     @Shadow @Final private ObjectPool pool;
 
+    // Fullbright mit Shaderpack: Iris gibt diesen Wert als Uniform „nightVision“ an das Pack weiter
+    @Inject(method = "getNightVisionStrength", at = @At("HEAD"), cancellable = true)
+    private static void whitevisuals$nightVision(net.minecraft.entity.LivingEntity entity, float tickProgress,
+            org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Float> info) {
+        if (Visuals.nightVision(entity)) info.setReturnValue(1f);
+    }
+
     // Welt ohne Hand merken: die Glas-Hand zeigt, was dahinter liegt
     @Inject(method = "renderHand", at = @At("HEAD"))
     private void whitevisuals$beforeHand(float tickProgress, boolean sleeping, Matrix4f positionMatrix, CallbackInfo info) {

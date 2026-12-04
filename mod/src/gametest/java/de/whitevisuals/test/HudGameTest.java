@@ -43,6 +43,10 @@ public final class HudGameTest implements FabricClientGameTest {
             quick(context);
             return;
         }
+        if (Boolean.getBoolean("wv.features")) {
+            features(context);
+            return;
+        }
         // Eigenes Hauptmenü und das Modulmenü daraus
         context.waitTicks(20);
         context.takeScreenshot("title");
@@ -548,6 +552,87 @@ public final class HudGameTest implements FabricClientGameTest {
     }
 
     /** Kurzer Lauf: Hauptmenü, Hand (leer, mit Schwert, mit Hand-Shader und Feuer), Dreizack, Paperdoll, Würfel, Weltenliste */
+    /** Neue Funktionen einzeln: Partikel-Farbmodi, Noten und Schriftzeichen, Himmel, Vögel, Off-Hand, Pause-Menü, Auto-Respawn, Fullbright */
+    private void features(ClientGameTestContext context) {
+        context.runOnClient(client -> client.options.getEnableVsync().setValue(false));
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            world.getClientWorld().waitForChunksRender();
+            for (String command : new String[] {"gamemode survival @a", "time set 1000", "weather clear", "gamerule doDaylightCycle false",
+                "execute at @p run fill ~-8 ~-1 ~-8 ~8 ~-1 ~8 minecraft:smooth_stone", "execute at @p run fill ~-8 ~ ~-8 ~8 ~12 ~8 minecraft:air",
+                "effect give @a minecraft:resistance 900 4 true", "tp @a ~ ~ ~ 0 0", "item replace entity @a weapon.mainhand with minecraft:diamond_sword",
+                "execute as @p at @s run summon minecraft:zombie ^ ^ ^2.2 {NoAI:1b,Silent:1b,Invulnerable:1b,Rotation:[180f,0f]}"}) {
+                world.getServer().runCommand(command);
+                context.waitTicks(2);
+            }
+            // Treffer-Partikel: Noten und Schriftzeichen in mehreren Farbmodi
+            for (String[] c : new String[][] {{"notes", "rainbow"}, {"hanzi", "perparticle"}, {"notes", "palette"}, {"stars", "rainbow"}}) {
+                config("\"particles\"", "\"particles.shape\":\"" + c[0] + "\",\"particles.colormode\":\"" + c[1] + "\",\"particles.amount\":\"40\",\"particles.gravity\":\"10\",\"particles.life\":\"2000\"");
+                context.waitTicks(20);
+                context.getInput().pressKey(options -> options.attackKey);
+                context.waitTicks(8);
+                context.takeScreenshot("f-hit-" + c[0] + "-" + c[1]);
+            }
+            world.getServer().runCommand("kill @e[type=minecraft:zombie]");
+            // Welt-Partikel
+            for (String[] c : new String[][] {{"notes", "perparticle"}, {"hanzi", "rainbow"}, {"fireflies", "palette"}, {"cubes", "single"}}) {
+                config("\"worldparticles\"", "\"worldparticles.style\":\"" + c[0] + "\",\"worldparticles.colormode\":\"" + c[1] + "\",\"worldparticles.amount\":\"260\"");
+                context.waitTicks(80);
+                context.takeScreenshot("f-world-" + c[0] + "-" + c[1]);
+            }
+            // Himmel: Blickrichtung je Preset (Gierwinkel = Azimut − 90)
+            String[][] skies = {{"aurora", "160", "-22"}, {"galaxy", "-20", "-36"}, {"starlight", "0", "-45"}, {"twilight", "160", "-18"},
+                {"golden", "110", "-8"}, {"cyber", "90", "-10"}, {"void", "0", "-55"}, {"eclipse", "50", "-32"}};
+            for (String[] sky : skies) {
+                config("\"sky\"", "\"sky.preset\":\"" + sky[0] + "\",\"sky.time\":\"night\",\"sky.fade\":\"0\"");
+                world.getServer().runCommand("tp @a ~ ~ ~ " + sky[1] + " " + sky[2]);
+                context.waitTicks(40);
+                context.takeScreenshot("f-sky-" + sky[0]);
+            }
+            // Vögel je Art, dann gemischt in Schwarz-Weiß
+            world.getServer().runCommand("tp @a ~ ~ ~ 0 -35");
+            for (String species : new String[] {"ravens", "crows", "gulls", "falcons", "owls", "doves", "mix"}) {
+                config("\"birds\"", "\"birds.species\":\"" + species + "\",\"birds.height\":\"9\",\"birds.radius\":\"7\",\"birds.amount\":\"10\",\"birds.look\":\""
+                    + (species.equals("mix") ? "mono" : "natural") + "\",\"birds.color\":\"#e8e8e8\"");
+                context.waitTicks(30);
+                context.takeScreenshot("f-birds-" + species);
+            }
+            // Off-Hand mit eigener Drehung
+            world.getServer().runCommand("tp @a ~ ~ ~ 0 10");
+            world.getServer().runCommand("item replace entity @a weapon.offhand with minecraft:shield");
+            config("\"viewmodel\"", "\"viewmodel.offrotz\":\"40\",\"viewmodel.offroty\":\"-30\"");
+            context.waitTicks(20);
+            context.takeScreenshot("f-offhand-rotated");
+            config("\"viewmodel\"", "");
+            context.waitTicks(20);
+            context.takeScreenshot("f-offhand-default");
+            // Pause-Menü mit „Neu verbinden“ (im Einzelspieler ausgegraut)
+            context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+            context.waitTicks(10);
+            context.takeScreenshot("f-pause-menu");
+            context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+            context.waitForScreen(null);
+            // Auto-Respawn: nach dem Tod kein Todesbildschirm
+            config("\"autorespawn\"", "");
+            context.waitTicks(10);
+            world.getServer().runCommand("kill @a");
+            context.waitTicks(40);
+            boolean skipped = context.computeOnClient(client -> !(client.currentScreen instanceof net.minecraft.client.gui.screen.DeathScreen)
+                && client.player != null && client.player.isAlive());
+            if (!skipped) throw new AssertionError("Auto-Respawn hat den Todesbildschirm nicht übersprungen");
+            context.takeScreenshot("f-respawned");
+            // Fullbright bei Nacht im Dunkeln, aus und an (mit Shaderpack über die Nachtsicht)
+            world.getServer().runCommand("time set 18000");
+            world.getServer().runCommand("execute at @p run fill ~-6 ~6 ~-6 ~6 ~6 ~6 minecraft:stone");
+            world.getServer().runCommand("tp @a ~ ~ ~ 0 20");
+            config("", "");
+            context.waitTicks(40);
+            context.takeScreenshot("f-bright-off");
+            config("\"bright\"", "");
+            context.waitTicks(40);
+            context.takeScreenshot("f-bright-on");
+        }
+    }
+
     private void quick(ClientGameTestContext context) {
         context.waitTicks(20);
         context.takeScreenshot("q-title");
