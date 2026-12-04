@@ -20,6 +20,11 @@ public final class Ghost {
 
     /** Gestalt an pos (Füße), um yaw gedreht; false, wenn das Wesen keine eigene Figur hat (dann zeichnet WorldFx Blöcke) */
     static boolean draw(WorldRenderContext context, LivingEntity entity, Vec3d pos, float yaw, int rgb, float alpha) {
+        return draw(context, entity, pos, yaw, rgb, alpha, false);
+    }
+
+    /** lying: auf der Seite liegend wie am Ende der Todes-Animation (für das Grab) */
+    static boolean draw(WorldRenderContext context, LivingEntity entity, Vec3d pos, float yaw, int rgb, float alpha, boolean lying) {
         if (entity == null || alpha <= 0.01f || context.commandQueue() == null) return false;
         MinecraftClient client = MinecraftClient.getInstance();
         var manager = client.getEntityRenderDispatcher();
@@ -27,7 +32,7 @@ public final class Ghost {
         EntityRenderState state = manager.getAndUpdateRenderState(entity, tickDelta);
         if (!(state instanceof LivingEntityRenderState living)) return false;
         // Aufrecht und unverletzt, wie im Leben; durchsichtig über den Weg, den das Spiel für Unsichtbare nimmt
-        living.deathTime = 0;
+        living.deathTime = lying ? 20 : 0;
         living.hurt = false;
         living.bodyYaw = yaw;
         living.invisible = true;

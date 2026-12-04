@@ -107,6 +107,11 @@
                     "target": "near"
                 },
                 {
+                    "sampler_name": "Depth",
+                    "target": "minecraft:main",
+                    "use_depth_buffer": true
+                },
+                {
                     "sampler_name": "Params",
                     "location": "whitevisuals:entityfx_params",
                     "width": 8,

@@ -324,7 +324,8 @@ public final class Visuals {
             (PostShader.byteOf(settings.number("playerglow.width") / 20f) << 16) | (PostShader.byteOf(settings.number("playerglow.softness") / 100f) << 8)
                 | PostShader.byteOf(settings.number("playerglow.brightness") / 100f),
             (PostShader.byteOf(settings.number("fireaura.size") / 200f) << 16) | (PostShader.byteOf(settings.number("fireaura.intensity") / 100f) << 8),
-            PostShader.clock());
+            PostShader.clock(),
+            settings.get("playerglow.style").equals("glow") ? 0xFF0000 : 0);
     }
 
     /** Nur die eigenen Effekte zeigen: Spiel-Partikel weglassen, die WhiteVisuals ersetzt */

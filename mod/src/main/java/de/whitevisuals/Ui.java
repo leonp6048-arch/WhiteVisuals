@@ -50,7 +50,7 @@ final class Ui {
 
     /* ---------- Schrift ---------- */
 
-    private static Text styled(String value, boolean bold, int size) {
+    static Text styled(String value, boolean bold, int size) {
         Style style = FONTS.computeIfAbsent(bold ? -size : size,
             key -> Style.EMPTY.withFont(new StyleSpriteSource.Font(id((bold ? "b" : "m") + size))));
         return Text.literal(value).setStyle(style);

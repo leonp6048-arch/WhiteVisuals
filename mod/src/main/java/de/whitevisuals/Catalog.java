@@ -53,7 +53,7 @@ public final class Catalog {
         module("compass", "hud", color("compass.color", "accent"), toggle("compass.server", true));
         module("scoreboard", "hud", color("scoreboard.color", "accent"), toggle("scoreboard.numbers", false), slider("scoreboard.size", 100, 50, 150));
         module("bossbar", "hud", choice("bossbar.mode", "compact", "compact", "hide"), color("bossbar.color", "accent"), slider("bossbar.size", 80, 50, 130));
-        module("paperdoll", "hud", slider("paperdoll.size", 30, 15, 60));
+        module("paperdoll", "hud", slider("paperdoll.size", 30, 15, 60), toggle("paperdoll.health", true));
         module("hitmarker", "hud", color("hitmarker.color", "#ffffff"));
         module("crosshair", "hud", color("crosshair.color", "accent"), choice("crosshair.shape", "cross", "cross", "dot", "ring"),
             slider("crosshair.size", 4, 2, 12));
@@ -67,26 +67,32 @@ public final class Catalog {
             slider("particles.gravity", 100, -50, 200), slider("particles.glow", 60, 0, 100), slider("particles.life", 900, 300, 2500));
         module("jump", "effects", choice("jump.style", "ring", "ring", "star", "cube", "hexagon", "ripples", "burst", "wavy", "fountain", "flower", "grid"), color("jump.color", "accent"),
             color("jump.color2", "#8fc4ff"), slider("jump.radius", 18, 8, 40));
-        module("trails", "cosmetics", choice("trails.style", "ribbon", "ribbon", "line", "wave", "dots", "stars", "cubes", "helix", "flame", "rainbow", "hoops"), choice("trails.position", "behind", "behind", "feet", "hands"), color("trails.color", "#8f7bff"),
-            color("trails.color2", "#4fe3ff"), slider("trails.length", 30, 8, 80));
+        module("trails", "cosmetics", choice("trails.style", "ribbon", "ribbon", "line", "comet", "wave", "double", "dots", "stars", "circles", "cubes", "sparkle", "notes", "hanzi",
+                "helix", "flame", "rainbow", "hoops"), choice("trails.position", "behind", "behind", "feet", "hands"), color("trails.color", "#8f7bff"),
+            color("trails.color2", "#4fe3ff"), color("trails.color3", "#ffd27a"), choice("trails.colormode", "single", "single", "rainbow", "perparticle", "palette"),
+            slider("trails.saturation", 100, 0, 150), slider("trails.brightness", 100, 20, 150), slider("trails.colorspeed", 100, 0, 300),
+            slider("trails.length", 30, 8, 80), slider("trails.width", 100, 40, 200));
         module("hat", "cosmetics", color("hat.color", "accent"), slider("hat.size", 55, 30, 90));
         module("hitcolor", "effects", color("hitcolor.color", "#ff3b50"));
         module("tnttimer", "effects");
-        module("killfx", "effects", choice("killfx.style", "ghost", "ghost", "pillar", "shatter", "cubes", "vortex", "lightning", "nova", "soul", "risingrings", "dissolve"), choice("killfx.who", "target", "target", "all"),
+        module("killfx", "effects", choice("killfx.style", "ghost", "ghost", "pillar", "shatter", "cubes", "vortex", "lightning", "nova", "soul", "risingrings", "dissolve", "grave", "confetti", "implode"), choice("killfx.who", "target", "target", "all"),
             color("killfx.color", "accent"), color("killfx.color2", "#8fc4ff"));
         module("worldparticles", "effects", choice("worldparticles.style", "cubes", "cubes", "glow", "snow", "fireflies", "embers", "bubbles", "leaves", "petals", "sparkles", "dust", "notes", "hanzi"), color("worldparticles.color", "#9cc8ff"), color("worldparticles.color2", "#ffffff"),
             color("worldparticles.color3", "#ffd27a"), choice("worldparticles.colormode", "single", "single", "rainbow", "perparticle", "palette"),
             slider("worldparticles.saturation", 100, 0, 150), slider("worldparticles.brightness", 100, 20, 150), slider("worldparticles.colorspeed", 100, 0, 300),
             slider("worldparticles.amount", 220, 20, 400));
-        module("playerglow", "effects", choice("playerglow.scope", "target", "self", "target", "players"), color("playerglow.color", "accent"),
+        module("playerglow", "effects", choice("playerglow.scope", "target", "self", "target", "players"), choice("playerglow.style", "outline", "outline", "glow"), color("playerglow.color", "accent"),
             slider("playerglow.width", 8, 2, 20), slider("playerglow.softness", 60, 0, 100), slider("playerglow.brightness", 70, 10, 100));
         module("fireaura", "effects", color("fireaura.color", "#b9c8ff"), color("fireaura.hit", "#ff3b50"), toggle("fireaura.hand", true),
             choice("fireaura.who", "target", "off", "target", "players"), slider("fireaura.size", 100, 50, 200), slider("fireaura.intensity", 80, 10, 100));
         module("crystalaura", "effects", choice("crystalaura.style", "halo", "halo", "prism", "pulse"), color("crystalaura.color", "#c8a8ff"),
             color("crystalaura.color2", "#ffffff"), slider("crystalaura.size", 100, 50, 200),
             toggle("crystalaura.burst", true));
+        // Tränke funkeln im Inventar und in der Hand
+        module("potionfx", "hand", toggle("potionfx.slots", true), toggle("potionfx.hand", true), slider("potionfx.amount", 100, 30, 250));
         module("itemswap", "hand", slider("itemswap.speed", 100, 40, 250));
-        module("cape", "cosmetics", choice("cape.design", "whitevisuals", "whitevisuals", "orbit", "raster", "cape_mono", "cape_blade", "cape_night", "cape_silver"));
+        module("cape", "cosmetics", choice("cape.design", "whitevisuals", "whitevisuals", "orbit", "raster", "cape_mono", "cape_blade", "cape_night", "cape_silver",
+            "cape_eclipse", "cape_wave", "cape_grid", "cape_constellation", "cape_split"));
         // Cosmetics der Website (Shop und Launcher), als Voxel-Modelle am eigenen Spieler
         module("wings", "cosmetics", choice("wings.design", "verdant", "verdant", "sunstrike", "nightshade", "crimson", "raven", "basalt", "glacier", "blossom", "seraph", "obsidian", "sapphire"), toggle("wings.flap", true));
         module("headwear", "cosmetics", choice("headwear.design", "halo", "catears", "foxears", "bandana", "pumpkinwitch", "voidcap", "limeslime", "springfruit", "halo", "stoneguard", "desertmask", "deepsea", "bearcap", "rustplate", "capybara", "chicken", "frogking", "sheep",
@@ -95,7 +101,7 @@ public final class Catalog {
         module("mood", "cosmetics", choice("mood.design", "mood_happy", "mood_happy", "mood_angry", "mood_sad", "mood_love", "mood_wow", "mood_cool"), toggle("mood.icon", true));
         module("helditem", "cosmetics", choice("helditem.design", "tidebreaker", "tidebreaker"));
         module("skin", "cosmetics", choice("skin.model", "classic", "classic", "slim"));
-        module("pet", "cosmetics", choice("pet.type", "fox", "fox", "slime", "spirit", "bee"), choice("pet.spot", "shoulder", "shoulder", "float"));
+        module("pet", "cosmetics", choice("pet.type", "fox", "fox", "slime", "spirit", "bee", "phantom", "owl", "bat"), choice("pet.spot", "shoulder", "shoulder", "float"));
         module("aura", "cosmetics", choice("aura.style", "stars", "stars", "snow"));
         module("emotes", "cosmetics", color("emotes.color", "accent"), toggle("emotes.camera", true));
         // Krit-Effekt: mehr Funken, ein Zeichen in der Mitte der Hitbox und ein eigener Klang
@@ -108,6 +114,9 @@ public final class Catalog {
             toggle("totempop.anim", true), slider("totempop.tilt", 22, 5, 45), slider("totempop.speed", 100, 50, 200), slider("totempop.stay", 180, 100, 300),
             color("totempop.color", "#ffd23f"), color("totempop.color2", "#4dff88"), sound("totempop.sound", "shimmer"), toggle("totempop.flash", true),
             color("totempop.flashcolor", "#ffd23f"));
+        // Andere Spieler in eigenem Look (nur Darstellung, Tiefentest bleibt)
+        module("playerstyle", "effects", choice("playerstyle.style", "ghost", "ghost", "phantom", "shadow", "glass", "hologram", "statue", "gold", "custom"),
+            choice("playerstyle.who", "all", "all", "others", "friends"), slider("playerstyle.opacity", 100, 20, 100), color("playerstyle.color", "#9fb4ff"));
         module("damagenumbers", "effects", color("damagenumbers.color", "accent"), toggle("damagenumbers.heal", true), color("damagenumbers.healcolor", "#4dff88"));
         module("healthbar", "effects", color("healthbar.color", "#ff4d5e"), choice("healthbar.show", "target", "target", "players"));
         module("blockfx", "effects", toggle("blockfx.break", true), toggle("blockfx.place", true), color("blockfx.color", "accent"));
@@ -117,7 +126,9 @@ public final class Catalog {
             choice("sky.time", "night", "server", "sunrise", "day", "sunset", "night"),
             choice("sky.preset", "saturn", "none", "saturn", "aurora", "space", "dusk", "nebula", "galaxy", "starlight", "twilight", "golden", "cyber", "void", "eclipse"), slider("sky.size", 100, 50, 200), slider("sky.softness", 50, 0, 100),
             toggle("sky.custom", false), color("sky.primary", "#ffffff"), color("sky.secondary", "#8fb4ff"), slider("sky.speed", 100, 0, 300),
-            slider("sky.brightness", 80, 10, 150), slider("sky.contrast", 50, 0, 100), slider("sky.fade", 1500, 0, 6000));
+            slider("sky.brightness", 80, 10, 150), slider("sky.contrast", 50, 0, 100), slider("sky.fade", 1500, 0, 6000),
+            color("sky.tint", "#ffffff"), slider("sky.tintstrength", 0, 0, 100), slider("sky.saturation", 100, 0, 200), slider("sky.stars", 100, 0, 200),
+            slider("sky.starsize", 100, 40, 250));
         // Vögel, die hoch über dem Spieler kreisen (nur Darstellung)
         module("birds", "world", choice("birds.species", "ravens", "ravens", "crows", "gulls", "falcons", "owls", "doves", "mix"),
             slider("birds.amount", 8, 1, 30), slider("birds.height", 24, 6, 80), slider("birds.speed", 100, 20, 300), slider("birds.radius", 18, 6, 60),

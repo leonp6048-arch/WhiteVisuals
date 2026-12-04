@@ -85,7 +85,7 @@ public final class MainMenu {
 
     /** Unten rechts: Glas-Chip mit Logo, Name, Version und Spielversion; oben rechts der Hinweis auf das Modulmenü */
     private static void version(DrawContext context, int width, int height) {
-        String name = "WhiteVisuals", own = "v0.1.4", game = "Minecraft 1.21.11";
+        String name = "WhiteVisuals", own = "v" + UpdateCheck.current(), game = "Minecraft 1.21.11";
         float w = 30 + Ui.boldWidth(name) + Ui.width(own) + 15 + Ui.width(game), h = 17, x = width - 8 - w, y = height - 8 - h;
         Ui.round(context, x, y, w, h, 8.5f, 0x8C0B0B10);
         Ui.outline(context, x, y, w, h, 8.5f, 0x26FFFFFF);
@@ -97,6 +97,14 @@ public final class MainMenu {
         cx += Ui.width(own) + 6;
         Ui.round(context, cx, y + 7.5f, 2, 2, 1, 0x66FFFFFF);
         Ui.text(context, game, cx + 7, y + 4, 0xFF8A8A94);
+        String newer = UpdateCheck.newer;
+        if (newer != null) { // signierte neuere Version gefunden: Hinweis über dem Chip
+            String note = Text.translatable("whitevisuals.update.available", "v" + newer).getString();
+            float nw = Ui.width(note) + 26, nx = width - 8 - nw, ny = y - h - 4;
+            Ui.round(context, nx, ny, nw, h, 8.5f, 0xE6FFFFFF);
+            Ui.icon(context, Ui.Icon.GLOBE, nx + 7, ny + 4.5f, 8, 0xFF0B0B10);
+            Ui.text(context, note, nx + 19, ny + 4, 0xFF0B0B10);
+        }
         String hint = Text.translatable("whitevisuals.menu.hint").getString();
         float hw = Ui.width(hint) + 30, hx = width - 8 - hw, hy = 8; // oben rechts, frei von den Knöpfen
         Ui.round(context, hx, hy, hw, h, 8.5f, 0x8C0B0B10);

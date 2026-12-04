@@ -558,78 +558,125 @@ public final class HudGameTest implements FabricClientGameTest {
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             world.getClientWorld().waitForChunksRender();
             for (String command : new String[] {"gamemode survival @a", "time set 1000", "weather clear", "gamerule doDaylightCycle false",
-                "execute at @p run fill ~-8 ~-1 ~-8 ~8 ~-1 ~8 minecraft:smooth_stone", "execute at @p run fill ~-8 ~ ~-8 ~8 ~12 ~8 minecraft:air",
-                "effect give @a minecraft:resistance 900 4 true", "tp @a ~ ~ ~ 0 0", "item replace entity @a weapon.mainhand with minecraft:diamond_sword",
-                "execute as @p at @s run summon minecraft:zombie ^ ^ ^2.2 {NoAI:1b,Silent:1b,Invulnerable:1b,Rotation:[180f,0f]}"}) {
+                "execute at @p run fill ~-12 ~-1 ~-12 ~12 ~-1 ~12 minecraft:smooth_stone", "execute at @p run fill ~-12 ~ ~-12 ~12 ~12 ~12 minecraft:air",
+                "effect give @a minecraft:resistance 900 1 true", "tp @a ~ ~ ~ 0 0", "item replace entity @a weapon.mainhand with minecraft:diamond_sword"}) {
                 world.getServer().runCommand(command);
                 context.waitTicks(2);
             }
-            // Treffer-Partikel: Noten und Schriftzeichen in mehreren Farbmodi
-            for (String[] c : new String[][] {{"notes", "rainbow"}, {"hanzi", "perparticle"}, {"notes", "palette"}, {"stars", "rainbow"}}) {
-                config("\"particles\"", "\"particles.shape\":\"" + c[0] + "\",\"particles.colormode\":\"" + c[1] + "\",\"particles.amount\":\"40\",\"particles.gravity\":\"10\",\"particles.life\":\"2000\"");
-                context.waitTicks(20);
-                context.getInput().pressKey(options -> options.attackKey);
-                context.waitTicks(8);
-                context.takeScreenshot("f-hit-" + c[0] + "-" + c[1]);
-            }
-            world.getServer().runCommand("kill @e[type=minecraft:zombie]");
-            // Welt-Partikel
-            for (String[] c : new String[][] {{"notes", "perparticle"}, {"hanzi", "rainbow"}, {"fireflies", "palette"}, {"cubes", "single"}}) {
-                config("\"worldparticles\"", "\"worldparticles.style\":\"" + c[0] + "\",\"worldparticles.colormode\":\"" + c[1] + "\",\"worldparticles.amount\":\"260\"");
-                context.waitTicks(80);
-                context.takeScreenshot("f-world-" + c[0] + "-" + c[1]);
-            }
-            // Himmel: Blickrichtung je Preset (Gierwinkel = Azimut − 90)
-            String[][] skies = {{"aurora", "160", "-22"}, {"galaxy", "-20", "-36"}, {"starlight", "0", "-45"}, {"twilight", "160", "-18"},
-                {"golden", "110", "-8"}, {"cyber", "90", "-10"}, {"void", "0", "-55"}, {"eclipse", "50", "-32"}};
-            for (String[] sky : skies) {
-                config("\"sky\"", "\"sky.preset\":\"" + sky[0] + "\",\"sky.time\":\"night\",\"sky.fade\":\"0\"");
-                world.getServer().runCommand("tp @a ~ ~ ~ " + sky[1] + " " + sky[2]);
-                context.waitTicks(40);
-                context.takeScreenshot("f-sky-" + sky[0]);
-            }
-            // Vögel je Art, dann gemischt in Schwarz-Weiß
-            world.getServer().runCommand("tp @a ~ ~ ~ 0 -35");
-            for (String species : new String[] {"ravens", "crows", "gulls", "falcons", "owls", "doves", "mix"}) {
-                config("\"birds\"", "\"birds.species\":\"" + species + "\",\"birds.height\":\"9\",\"birds.radius\":\"7\",\"birds.amount\":\"10\",\"birds.look\":\""
-                    + (species.equals("mix") ? "mono" : "natural") + "\",\"birds.color\":\"#e8e8e8\"");
-                context.waitTicks(30);
-                context.takeScreenshot("f-birds-" + species);
-            }
-            // Off-Hand mit eigener Drehung
-            world.getServer().runCommand("tp @a ~ ~ ~ 0 10");
-            world.getServer().runCommand("item replace entity @a weapon.offhand with minecraft:shield");
-            config("\"viewmodel\"", "\"viewmodel.offrotz\":\"40\",\"viewmodel.offroty\":\"-30\"");
+            // Lebensänderung: ruhige Zahl über dem Wesen; Paperdoll mit Lebensleiste nach eigenem Schaden
+            world.getServer().runCommand("execute as @p at @s run summon minecraft:zombie ^ ^ ^2.2 {NoAI:1b,Silent:1b,Health:60f,attributes:[{id:\"minecraft:max_health\",base:60}],Rotation:[180f,0f]}");
+            config("\"damagenumbers\",\"paperdoll\"", "\"paperdoll.size\":\"34\"");
             context.waitTicks(20);
-            context.takeScreenshot("f-offhand-rotated");
-            config("\"viewmodel\"", "");
-            context.waitTicks(20);
-            context.takeScreenshot("f-offhand-default");
-            // Pause-Menü mit „Neu verbinden“ (im Einzelspieler ausgegraut)
-            context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
-            context.waitTicks(10);
-            context.takeScreenshot("f-pause-menu");
-            context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
-            context.waitForScreen(null);
-            // Auto-Respawn: nach dem Tod kein Todesbildschirm
-            config("\"autorespawn\"", "");
-            context.waitTicks(10);
-            world.getServer().runCommand("kill @a");
-            context.waitTicks(40);
-            boolean skipped = context.computeOnClient(client -> !(client.currentScreen instanceof net.minecraft.client.gui.screen.DeathScreen)
-                && client.player != null && client.player.isAlive());
-            if (!skipped) throw new AssertionError("Auto-Respawn hat den Todesbildschirm nicht übersprungen");
-            context.takeScreenshot("f-respawned");
-            // Fullbright bei Nacht im Dunkeln, aus und an (mit Shaderpack über die Nachtsicht)
-            world.getServer().runCommand("time set 18000");
-            world.getServer().runCommand("execute at @p run fill ~-6 ~6 ~-6 ~6 ~6 ~6 minecraft:stone");
-            world.getServer().runCommand("tp @a ~ ~ ~ 0 20");
+            world.getServer().runCommand("damage @p 7 minecraft:generic");
+            context.getInput().pressKey(options -> options.attackKey);
+            context.waitTicks(6);
+            context.takeScreenshot("g-hp-popup-paperdoll");
+            // Kill-Effekte: Grab, Konfetti, Implosion
+            for (String style : new String[] {"grave", "confetti", "implode"}) {
+                world.getServer().runCommand("kill @e[type=minecraft:zombie]");
+                world.getServer().runCommand("execute as @p at @s run summon minecraft:zombie ^ ^ ^3 {NoAI:1b,Silent:1b,Rotation:[180f,0f]}");
+                config("\"killfx\"", "\"killfx.style\":\"" + style + "\",\"killfx.who\":\"all\"");
+                context.waitTicks(10);
+                world.getServer().runCommand("kill @e[type=minecraft:zombie]");
+                context.waitTicks(style.equals("grave") ? 48 : 14); // Grab erst nach der Rauchwolke des Spiels
+                context.takeScreenshot("g-kill-" + style);
+            }
+            context.waitTicks(60);
+            // Trails: Spieler läuft eine Kurve; je Stil ein Bild von hinten
+            context.runOnClient(client -> client.options.setPerspective(Perspective.THIRD_PERSON_BACK));
+            for (String[] t : new String[][] {{"ribbon", "single"}, {"comet", "rainbow"}, {"double", "palette"}, {"notes", "perparticle"}, {"sparkle", "rainbow"},
+                {"circles", "single"}, {"stars", "palette"}}) {
+                config("\"trails\"", "\"trails.style\":\"" + t[0] + "\",\"trails.colormode\":\"" + t[1] + "\",\"trails.length\":\"50\"");
+                world.getServer().runCommand("tp @a 0.5 ~ 0.5 0 20");
+                for (int step = 0; step < 40; step++) {
+                    double a = step * 0.09;
+                    world.getServer().runCommand(String.format(java.util.Locale.ROOT, "tp @a %.3f ~ %.3f %.1f 20", Math.sin(a) * 6, -Math.cos(a) * 6 + 6, Math.toDegrees(a) - 90));
+                    context.waitTicks(1);
+                }
+                context.waitTicks(2);
+                context.takeScreenshot("g-trail-" + t[0] + "-" + t[1]);
+            }
             config("", "");
+            // Haustiere mit Flügelschlag, Umhänge (Schwarz-Weiß), Umriss ohne Schein
+            world.getServer().runCommand("tp @a 0.5 ~ 0.5 0 10");
+            context.runOnClient(client -> client.options.setPerspective(Perspective.THIRD_PERSON_FRONT));
+            for (String pet : new String[] {"phantom", "owl", "bat"}) {
+                config("\"pet\"", "\"pet.type\":\"" + pet + "\"");
+                context.waitTicks(25);
+                context.takeScreenshot("g-pet-" + pet);
+            }
+            context.runOnClient(client -> client.options.setPerspective(Perspective.THIRD_PERSON_BACK));
+            for (String cape : new String[] {"whitevisuals", "cape_eclipse", "cape_constellation"}) {
+                config("\"cape\"", "\"cape.design\":\"" + cape + "\"");
+                context.waitTicks(25);
+                context.takeScreenshot("g-cape-" + cape);
+            }
+            config("\"playerglow\",\"wings\"", "\"playerglow.scope\":\"self\",\"playerglow.color\":\"#ffffff\"");
+            context.waitTicks(25);
+            context.takeScreenshot("g-outline-crisp");
+            config("\"playerglow\",\"wings\"", "\"playerglow.scope\":\"self\",\"playerglow.style\":\"glow\"");
+            context.waitTicks(25);
+            context.takeScreenshot("g-outline-glow");
+            // Spieler-Look an einer Schaufensterpuppe (gleiches Modell wie Spieler)
+            context.runOnClient(client -> client.options.setPerspective(Perspective.FIRST_PERSON));
+            world.getServer().runCommand("execute as @p at @s run summon minecraft:mannequin ^-0.8 ^ ^3 {Rotation:[180f,0f]}");
+            world.getServer().runCommand("execute as @p at @s run summon minecraft:mannequin ^0.8 ^ ^3 {Rotation:[180f,0f]}");
+            for (String style : new String[] {"ghost", "hologram", "shadow", "gold"}) {
+                config("\"playerstyle\"", "\"playerstyle.style\":\"" + style + "\"");
+                context.waitTicks(20);
+                context.takeScreenshot("g-playerstyle-" + style);
+            }
+            world.getServer().runCommand("kill @e[type=!player]");
+            // Himmel mit Tönung und mehr Sternen
+            world.getServer().runCommand("time set 18000");
+            world.getServer().runCommand("tp @a ~ ~ ~ -20 -36");
+            config("\"sky\"", "\"sky.preset\":\"galaxy\",\"sky.fade\":\"0\",\"sky.tint\":\"#ff9a5a\",\"sky.tintstrength\":\"70\",\"sky.stars\":\"180\",\"sky.starsize\":\"160\"");
             context.waitTicks(40);
-            context.takeScreenshot("f-bright-off");
-            config("\"bright\"", "");
-            context.waitTicks(40);
-            context.takeScreenshot("f-bright-on");
+            context.takeScreenshot("g-sky-tinted");
+            config("\"sky\"", "\"sky.preset\":\"galaxy\",\"sky.fade\":\"0\",\"sky.saturation\":\"0\"");
+            context.waitTicks(30);
+            context.takeScreenshot("g-sky-mono");
+            world.getServer().runCommand("time set 1000");
+            // Trank-Glitzer in der Hand und im Inventar
+            world.getServer().runCommand("tp @a ~ ~ ~ 0 10");
+            world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:potion[potion_contents={potion:\"minecraft:strength\"}]");
+            world.getServer().runCommand("item replace entity @a hotbar.2 with minecraft:splash_potion[potion_contents={potion:\"minecraft:swiftness\"}]");
+            world.getServer().runCommand("item replace entity @a inventory.4 with minecraft:potion[potion_contents={potion:\"minecraft:healing\"}]");
+            config("\"potionfx\"", "\"potionfx.amount\":\"200\"");
+            context.waitTicks(20);
+            context.takeScreenshot("g-potion-hand");
+            context.getInput().pressKey(options -> options.inventoryKey);
+            context.waitTicks(10);
+            context.takeScreenshot("g-potion-inventory");
+            context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+            context.waitTicks(5);
+            // Cosmetics-Vorschau rechts im Modul-Fenster
+            config("\"pet\",\"cape\",\"headwear\",\"wings\"", "\"pet.type\":\"phantom\",\"headwear.design\":\"crown\"");
+            context.runOnClient(client -> {
+                try {
+                    var settingsField = de.whitevisuals.Visuals.class.getDeclaredField("settings");
+                    settingsField.setAccessible(true);
+                    Object settings = settingsField.get(null);
+                    var make = de.whitevisuals.MenuScreen.class.getDeclaredConstructor(settings.getClass(), net.minecraft.client.gui.screen.Screen.class);
+                    make.setAccessible(true);
+                    de.whitevisuals.MenuScreen menu = make.newInstance(settings, null);
+                    var field = de.whitevisuals.MenuScreen.class.getDeclaredField("editing");
+                    field.setAccessible(true);
+                    var module = de.whitevisuals.Catalog.class.getDeclaredField("MODULES");
+                    module.setAccessible(true);
+                    field.set(menu, ((java.util.Map<?, ?>) module.get(null)).get("pet"));
+                    client.setScreen(menu);
+                } catch (ReflectiveOperationException error) {
+                    throw new RuntimeException(error);
+                }
+            });
+            context.waitTicks(30);
+            context.takeScreenshot("g-cosmetics-preview");
+            // Mitgelieferte Configs liegen im Ordner
+            boolean seeded = context.computeOnClient(client -> java.nio.file.Files.exists(net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir()
+                .resolve("whitevisuals/configs/cfg-BedWars.json")));
+            if (!seeded) throw new AssertionError("Mitgelieferte Configs fehlen");
+            context.runOnClient(client -> client.setScreen(null));
         }
     }
 

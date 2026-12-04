@@ -280,17 +280,7 @@ for size in ICON_SIZES:
         strip.paste(master.resize((size, size), Image.LANCZOS), (i * size, 0))
     white(strip).save(assets / f"textures/gui/icons/{size}.png", optimize=True)
 
-# Umhang (64×32 wie im Spiel): schwarz, feiner weißer Rand, kleiner Saturn vorn und hinten
-cape = Image.new("RGBA", (64, 32), (0, 0, 0, 0))
-cd = ImageDraw.Draw(cape)
-cd.rectangle([0, 0, 21, 16], fill=(10, 10, 12, 255))
-for left in (1, 12):  # Rückseite (sichtbar hinten) und Vorderseite
-    cd.rectangle([left, 1, left + 9, 16], outline=(235, 235, 240, 255))
-planet = icon("planet").resize((8, 8), Image.LANCZOS)
-for left in (2, 13):
-    cape.paste((255, 255, 255, 255), (left, 5), planet)
-(assets / "textures/cape").mkdir(parents=True, exist_ok=True)
-cape.save(assets / "textures/cape/whitevisuals.png")
+# Umhang „whitevisuals“: tools/capes.py (256×128, Schwarz-Weiß)
 
 # Zwinker-Totem: nur das Lid über dem rechten Auge (Bildpunkte 9–10, Zeilen 5–6) als eigene Ebene.
 # Der Totem selbst kommt zur Laufzeit aus dem Spiel; die Mod verteilt keine Minecraft-Dateien.
@@ -604,6 +594,38 @@ T = {
     "whitevisuals.reconnect.status": ["Verbinde neu …", "Reconnecting …", "Перепідключення …", "Переподключение …"],
     "whitevisuals.reconnect.none": ["Nur auf Servern: kein Server zum Neuverbinden gespeichert.", "Servers only: no server to reconnect to.", "Лише на серверах: немає сервера для перепідключення.", "Только на серверах: нет сервера для переподключения."],
     "whitevisuals.guard.shaderbright": ["Mit Shaderpack über die Nachtsicht des Packs. Packs, die sie nicht auswerten, bleiben dunkel.", "With a shader pack via the pack's night vision. Packs that ignore it stay dark.", "Зі шейдерпаком через нічне бачення пака. Паки, що його ігнорують, лишаються темними.", "С шейдерпаком через ночное зрение пака. Паки, которые его игнорируют, остаются тёмными."],
+    "whitevisuals.choice.bat": ["Fledermaus", "Bat", "Кажан", "Летучая мышь"],
+    "whitevisuals.choice.owl": ["Eule", "Owl", "Сова", "Сова"],
+    "whitevisuals.choice.phantom": ["Phantom", "Phantom", "Фантом", "Фантом"],
+    "whitevisuals.choice.cape_constellation": ["Sternbild", "Constellation", "Сузір'я", "Созвездие"],
+    "whitevisuals.choice.cape_eclipse": ["Finsternis", "Eclipse", "Затемнення", "Затмение"],
+    "whitevisuals.choice.cape_grid": ["Raster", "Grid", "Сітка", "Сетка"],
+    "whitevisuals.choice.cape_split": ["Geteilt", "Split", "Навпіл", "Пополам"],
+    "whitevisuals.choice.cape_wave": ["Wellen", "Waves", "Хвилі", "Волны"],
+    "whitevisuals.choice.comet": ["Komet", "Comet", "Комета", "Комета"],
+    "whitevisuals.choice.double": ["Doppelband", "Twin ribbon", "Подвійна стрічка", "Двойная лента"],
+    "whitevisuals.choice.confetti": ["Konfetti", "Confetti", "Конфеті", "Конфетти"],
+    "whitevisuals.choice.grave": ["Grab", "Grave", "Могила", "Могила"],
+    "whitevisuals.choice.implode": ["Implosion", "Implode", "Імплозія", "Имплозия"],
+    "whitevisuals.choice.custom": ["Eigene Farbe", "Custom colour", "Свій колір", "Свой цвет"],
+    "whitevisuals.choice.friends": ["Nur Freunde", "Friends only", "Лише друзі", "Только друзья"],
+    "whitevisuals.choice.others": ["Alle außer Freunden", "Everyone but friends", "Усі, крім друзів", "Все, кроме друзей"],
+    "whitevisuals.choice.gold": ["Gold", "Gold", "Золото", "Золото"],
+    "whitevisuals.choice.hologram": ["Hologramm", "Hologram", "Голограма", "Голограмма"],
+    "whitevisuals.choice.shadow": ["Schatten", "Shadow", "Тінь", "Тень"],
+    "whitevisuals.choice.statue": ["Statue", "Statue", "Статуя", "Статуя"],
+    "whitevisuals.module.playerstyle": ["Spieler-Look", "Player Style", "Вигляд гравців", "Вид игроков"],
+    "whitevisuals.desc.playerstyle": ["Andere Spieler als Geist, Phantom, Schatten, Glas, Hologramm, Statue oder Gold. Nur Darstellung: Wände verdecken sie weiter.", "Show other players as ghost, phantom, shadow, glass, hologram, statue or gold. Visual only: walls still hide them.", "Інші гравці як привид, фантом, тінь, скло, голограма, статуя або золото. Лише візуально: стіни їх і далі ховають.", "Другие игроки как призрак, фантом, тень, стекло, голограмма, статуя или золото. Только визуально: стены их по-прежнему скрывают."],
+    "whitevisuals.module.potionfx": ["Trank-Glitzer", "Potion Sparkle", "Блиск зілль", "Блеск зелий"],
+    "whitevisuals.desc.potionfx": ["Tränke funkeln in ihrer Farbe, im Inventar, in der Schnellleiste und in der Hand.", "Potions sparkle in their colour in the inventory, hotbar and hand.", "Зілля виблискують своїм кольором в інвентарі, на панелі та в руці.", "Зелья сверкают своим цветом в инвентаре, на панели и в руке."],
+    "whitevisuals.option.slots": ["Im Inventar", "In inventory", "В інвентарі", "В инвентаре"],
+    "whitevisuals.option.stars": ["Sterne", "Stars", "Зірки", "Звёзды"],
+    "whitevisuals.option.starsize": ["Sterngröße", "Star size", "Розмір зірок", "Размер звёзд"],
+    "whitevisuals.option.tint": ["Tönung", "Tint", "Відтінок", "Оттенок"],
+    "whitevisuals.option.tintstrength": ["Stärke der Tönung", "Tint strength", "Сила відтінку", "Сила оттенка"],
+    "whitevisuals.update.available": ["Update %s verfügbar · Launcher neu starten", "Update %s available · restart the launcher", "Доступне оновлення %s · перезапусти лаунчер", "Доступно обновление %s · перезапусти лаунчер"],
+    "whitevisuals.preview": ["Vorschau", "Preview", "Перегляд", "Просмотр"],
+    "whitevisuals.preview.hint": ["Ziehen zum Drehen", "Drag to rotate", "Тягни, щоб обернути", "Тяни, чтобы повернуть"],
     "whitevisuals.owned.none": ["Noch keine Stücke. Im Launcher oder auf der Website freischalten.", "No items yet. Unlock them in the launcher or on the website.", "Ще немає предметів. Відкрий їх у лаунчері або на сайті.", "Пока нет предметов. Открой их в лаунчере или на сайте."],
     "whitevisuals.cloud.unavailable": ["Cloud: kein Server eingetragen", "Cloud: no server configured", "Хмара: сервер не вказано", "Облако: сервер не указан"],
     "whitevisuals.cloud.offline": ["Cloud: Modul „Online“ einschalten", "Cloud: turn on the “Online” module", "Хмара: увімкни модуль «Онлайн»", "Облако: включи модуль «Онлайн»"],

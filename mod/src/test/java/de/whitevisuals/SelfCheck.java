@@ -29,6 +29,14 @@ public final class SelfCheck {
 
         // Server-Schutz
         for (String module : Safety.RISKS.keySet()) assert Catalog.MODULES.containsKey(module) : module;
+        BuiltinConfigs.check();
+        assert UpdateCheck.compare("0.1.10", "0.1.9") > 0 && UpdateCheck.compare("0.1.5", "0.1.5") == 0 && UpdateCheck.compare("0.1.4", "0.2.0") < 0;
+        java.nio.file.Path manifest = java.nio.file.Path.of("../releases/manifest.json");
+        if (java.nio.file.Files.exists(manifest)) { // echte, unterschriebene Liste: Unterschrift muss passen, verfälschte nicht
+            String text = java.nio.file.Files.readString(manifest);
+            assert UpdateCheck.verified(text) != null : "manifest signature";
+            assert UpdateCheck.verified(text.replace("\\\"minecraft\\\":\\\"1.21.11", "\\\"minecraft\\\":\\\"1.21.12")) == null : "tampered manifest";
+        }
         assert Safety.host("Play.Hypixel.net.:25565").equals("play.hypixel.net");
         assert Safety.strict("mc.hypixel.net", java.util.List.of()) && !Safety.strict("nothypixel.net", java.util.List.of());
         assert !Safety.strict("hypixel.net.evil.example", java.util.List.of());

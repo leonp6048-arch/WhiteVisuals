@@ -103,6 +103,7 @@ public final class WhiteVisualsClient implements ClientModInitializer {
     public void onInitializeClient() {
         Settings settings = new Settings(FabricLoader.getInstance().getGameDir().resolve("whitevisuals").resolve("config.json"));
         settings.reload();
+        BuiltinConfigs.seed(FabricLoader.getInstance().getGameDir().resolve("whitevisuals").resolve("configs"));
         Visuals.settings = settings;
         Visuals.handShader = new HandShader(settings);
         Waypoints waypoints = new Waypoints(FabricLoader.getInstance().getGameDir().resolve("whitevisuals").resolve("waypoints.json"));
@@ -110,6 +111,7 @@ public final class WhiteVisualsClient implements ClientModInitializer {
         Hud hud = new Hud(settings, waypoints);
         Owned.init(FabricLoader.getInstance().getGameDir().resolve("whitevisuals"), Online.normalize(Online.address()));
         OnlineClient.init(settings);
+        UpdateCheck.start();
         Visuals.hud = hud;
         HudElementRegistry.addLast(Identifier.of("whitevisuals", "hud"), (context, tickCounter) -> hud.render(context));
         // Eigenes Fadenkreuz und eigene Schnellleiste ersetzen die normalen

@@ -6,6 +6,7 @@
 uniform sampler2D InSampler;
 uniform sampler2D ParamsSampler;
 uniform sampler2D NearSampler; // grobe Maske aus entity_mask/entity_spread
+uniform sampler2D DepthSampler; // Tiefe der Welt: was vor der Gestalt liegt (Flügel, Umhang), bekommt keinen Rand
 
 in vec2 texCoord;
 
@@ -29,6 +30,7 @@ void main() {
     vec3 glowSetup = texelFetch(ParamsSampler, ivec2(0, 0), 0).rgb;
     vec3 fireSetup = texelFetch(ParamsSampler, ivec2(1, 0), 0).rgb;
     vec3 clock = texelFetch(ParamsSampler, ivec2(2, 0), 0).rgb;
+    bool crisp = texelFetch(ParamsSampler, ivec2(3, 0), 0).r < 0.5; // Stil „Umriss“: harte, dünne Linie statt Leuchten
     float time = (clock.r * 255.0 * 256.0 + clock.g * 255.0) / 65535.0 * 60.0;
     vec2 size = vec2(textureSize(InSampler, 0));
     vec2 px = 1.0 / size;
@@ -45,8 +47,9 @@ void main() {
     }
 
     // Nächste Gestalt in Ringen suchen: Abstand zum Umriss und ihre Farbe
-    float width = (2.0 + glowSetup.r * 28.0) * scale;
+    float width = (crisp ? 1.0 + glowSetup.r * 5.0 : 2.0 + glowSetup.r * 28.0) * scale;
     float found = 99.0;
+    vec2 foundAt = texCoord;
     vec3 color = here.rgb;
     for (int ring = 1; ring <= 8 && (inside > 0.5 || near.r > 0.5); ring++) {
         float r = width * float(ring) / 8.0;
@@ -55,6 +58,7 @@ void main() {
             vec4 s = texture(InSampler, texCoord + vec2(cos(a), sin(a)) * r * px);
             if ((s.a > 0.5) != (inside > 0.5) && found > 90.0) {
                 found = r;
+                foundAt = texCoord + vec2(cos(a), sin(a)) * r * px;
                 if (inside < 0.5) color = s.rgb;
             }
         }
@@ -91,6 +95,14 @@ void main() {
     if (isFire && flame > 0.0) {
         alpha = clamp(flame * (0.6 + fireSetup.g * 1.4), 0.0, 1.0);
         outColor = mix(color, vec3(1.0), clamp(flame * 1.2 - 0.4, 0.0, 1.0) * 0.7); // heller Kern
+    } else if (found < 90.0 && crisp) {
+        // Umriss: nur außen, volle Deckkraft bis zur Breite, ein Pixel weich auslaufend; kein Schein nach außen, keine Innenkante.
+        // Liegt an dieser Stelle etwas näher zur Kamera als die Gestalt (Flügel, Umhang, Hut), bleibt es unberührt.
+        float front = texture(DepthSampler, texCoord).r, body = texture(DepthSampler, foundAt).r;
+        if (inside < 0.5 && front >= body - 0.000004) {
+            alpha = clamp(width + scale - found, 0.0, scale) / scale;
+            outColor = color;
+        }
     } else if (found < 90.0) {
         float edge = found <= 1.5 * scale ? 1.0 : 0.0;
         if (inside > 0.5) {

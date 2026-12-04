@@ -184,8 +184,10 @@ public final class Hud {
             paperdollBack(context, x1, y1, x2, y2);
             net.minecraft.client.gui.screen.ingame.InventoryScreen.drawEntity(context, x1, y1, x2, y2, size, 0.0625f, (x1 + x2) / 2f + 20, y1 + size * 0.8f, client.player);
             paperdollFront(context, x1, y1, x2, y2);
+            if (settings.on("paperdoll.health")) paperdollHealth(context, client, x1, x2, y2);
         }
         if (settings.enabled("hitmarker")) hitmarker(context);
+        PotionGlitter.hand(context, client);
     }
 
     /** Hinter der Paperdoll: weicher Schein in der Farbe von Player Glow, Feuer-Aura oder Akzent */
@@ -227,6 +229,38 @@ public final class Hud {
                 Ui.round(context, x - s / 2, y - s / 2, s, s, s / 2, Ui.alpha(Ui.mix(0xFFFFFF, color, phase), 0.85f * (1 - phase)));
             }
         }
+    }
+
+    private float dollHealth = -1, dollTrail = -1;
+    private long dollFrame;
+
+    /**
+     * Leben unter der Paperdoll: feine Leiste, Verlust läuft hell nach, Absorption als goldene Linie darüber, Wert in Zahlen darunter.
+     * Unter 30 % pulsiert die Leiste leicht rot.
+     */
+    private void paperdollHealth(DrawContext context, MinecraftClient client, int x1, int x2, int y2) {
+        float max = Math.max(1, client.player.getMaxHealth()), health = Math.max(0, client.player.getHealth()), extra = client.player.getAbsorptionAmount();
+        long now = System.currentTimeMillis();
+        float dt = dollFrame == 0 ? 1 : Math.min(1, (now - dollFrame) / 1000f);
+        dollFrame = now;
+        if (dollHealth < 0) dollHealth = dollTrail = health;
+        dollHealth += (health - dollHealth) * (1 - (float) Math.exp(-dt * 14));
+        dollTrail = health >= dollTrail ? dollHealth : dollTrail + (health - dollTrail) * (1 - (float) Math.exp(-dt * 2.2));
+        float w = (x2 - x1) * 0.66f, x = (x1 + x2 - w) / 2f, y = y2 + 3;
+        boolean low = health / max <= 0.3f;
+        int fill = low ? Ui.mix(0xFFFFFF, 0xFF5050, 0.55f + 0.45f * (float) Math.sin(now / 160.0)) : 0xFFFFFF;
+        Ui.round(context, x, y, w, 2, 1, 0x2EFFFFFF);
+        Ui.round(context, x, y, w * Math.min(1, dollTrail / max), 2, 1, 0x80FF6A6A);
+        Ui.round(context, x, y, Math.max(2, w * Math.min(1, dollHealth / max)), 2, 1, Ui.alpha(fill, 0.95f));
+        if (extra > 0) Ui.round(context, x, y - 2.5f, Math.max(2, w * Math.min(1, extra / max)), 1, 0.5f, 0xE6FFD166);
+        String value = number(health) + (extra > 0 ? " +" + number(extra) : ""), cap = " / " + number(max);
+        float tw = Ui.boldWidth(value) + Ui.width(cap), tx = (x1 + x2 - tw) / 2f;
+        Ui.bold(context, value, tx, y + 4, low ? Ui.alpha(fill, 1) : 0xFFFFFFFF);
+        Ui.text(context, cap, tx + Ui.boldWidth(value), y + 4, 0x99FFFFFF);
+    }
+
+    private static String number(float value) {
+        return Math.abs(value - Math.round(value)) < 0.05f ? String.valueOf(Math.round(value)) : String.format(java.util.Locale.ROOT, "%.1f", value);
     }
 
     /** Eigener Totem-Pop: Bildschirm leuchtet kurz in der gewählten Farbe auf, stärker am Rand (Vignette) */

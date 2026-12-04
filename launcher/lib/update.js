@@ -70,13 +70,18 @@ function openManifest(text, publicKey) {
 async function fetchManifest(release, fetchImpl = fetch) {
   if (!release.updateUrl || !release.publicKey) throw failure('disabled');
   let text;
-  try {
-    const response = await fetchImpl(release.updateUrl, { signal: AbortSignal.timeout(15000), headers: { 'User-Agent': 'whitevisuals-launcher' } });
-    if (response.status === 404) return {};
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    text = await response.text();
-  } catch (error) {
-    throw failure('offline', error.message);
+  /* Der Server schläft nach Pausen und braucht beim Aufwachen bis zu einer Minute: langes Zeitlimit, ein zweiter Versuch */
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const response = await fetchImpl(release.updateUrl, { signal: AbortSignal.timeout(70000), headers: { 'User-Agent': 'whitevisuals-launcher' } });
+      if (response.status === 404) return {};
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      text = await response.text();
+      break;
+    } catch (error) {
+      if (attempt >= 1) throw failure('offline', error.message);
+      await new Promise((resolve) => setTimeout(resolve, fetchImpl === fetch ? 4000 : 0));
+    }
   }
   if (text.length > 200000) throw failure('manifest');
   return openManifest(text, release.publicKey);

@@ -260,9 +260,62 @@ public final class MenuScreen extends Screen {
         context.getMatrices().popMatrix();
     }
 
+    /** Breite der Vorschau rechts neben den Einstellungen eines Cosmetics */
+    private static final int PREVIEW = 112;
+    private float previewYaw = 200, dragAnchor;
+    private long lastDrag, lastFrame;
+
+    private boolean previewing() {
+        return !presetsOpen && editing != null && editing != DESIGN && editing.category().equals("cosmetics") && client.player != null;
+    }
+
+    /**
+     * Vorschau: der eigene Spieler mit Skin und allen angelegten Cosmetics, dreht sich langsam; Ziehen dreht ihn von Hand.
+     * Gezeichnet wird der echte Spieler über den Weg des Inventars, darum erscheint alles genau wie im Spiel.
+     */
+    private void preview(DrawContext context, float appear) {
+        float x = W + 6;
+        Ui.card(context, x, 0, PREVIEW, H, 14, 0xFFFFFF, 0.95f * appear);
+        Ui.bold(context, tr("whitevisuals.preview"), x + 12, 11, WHITE);
+        String hint = tr("whitevisuals.preview.hint");
+        Ui.text(context, hint, x + PREVIEW / 2f - Ui.width(hint) / 2f, H - 16, SOFT);
+        Ui.round(context, x + PREVIEW * 0.2f, H - 30, PREVIEW * 0.6f, 3, 1.5f, 0x1AFFFFFF); // Boden
+        spot(x, 27, PREVIEW, H - 27, true, (px, py, button) -> {
+            long now = System.currentTimeMillis();
+            if (now - lastDrag > 120) dragAnchor = px;
+            previewYaw += (px - dragAnchor) * 2.4f;
+            dragAnchor = px;
+            lastDrag = now;
+        });
+        long now = System.currentTimeMillis();
+        float dt = lastFrame == 0 ? 0 : Math.min(0.1f, (now - lastFrame) / 1000f);
+        lastFrame = now;
+        if (now - lastDrag > 1800) previewYaw += dt * 24; // nach dem Loslassen dreht er sich weiter
+    }
+
+    /** Spieler in die Vorschau (Bildschirm-Koordinaten, nach dem Zurücksetzen der Matrix) */
+    private void previewFigure(DrawContext context) {
+        var player = client.player;
+        int x1 = Math.round(originX + (W + 10) * scale), x2 = Math.round(originX + (W + 2 + PREVIEW) * scale);
+        int y1 = Math.round(originY + 30 * scale), y2 = Math.round(originY + (H - 26) * scale);
+        var state = client.getEntityRenderDispatcher().getAndUpdateRenderState(player, 1f);
+        if (state instanceof net.minecraft.client.render.entity.state.LivingEntityRenderState living) {
+            living.bodyYaw = previewYaw;
+            living.relativeHeadYaw = 0;
+            living.pitch = 0;
+            living.displayName = null;
+            living.invisible = false;
+        }
+        float size = (y2 - y1) / 2.35f;
+        org.joml.Quaternionf turn = new org.joml.Quaternionf().rotateZ((float) Math.PI).rotateX((float) Math.toRadians(-8));
+        context.addEntity(state, size / player.getScale(), new org.joml.Vector3f(0, player.getHeight() / 2 + 0.0625f, 0), turn,
+            new org.joml.Quaternionf().rotateX((float) Math.toRadians(8)), x1, y1, x2, y2);
+    }
+
     /** Fenster für Einstellungen eines Moduls und für Configs */
     private void detail(DrawContext context, int mouseX, int mouseY, float appear) {
-        place(W, H, appear, mouseX, mouseY);
+        boolean preview = previewing();
+        place(preview ? W + 6 + PREVIEW : W, H, appear, mouseX, mouseY);
         paneX = 12;
         paneW = W - 24;
         paneTop = 30;
@@ -294,7 +347,9 @@ public final class MenuScreen extends Screen {
             float bar = room * room / contentHeight, at = paneTop + (room - bar) * scroll / (contentHeight - room);
             Ui.round(context, W - 5, at, 2, bar, 1, 0x40FFFFFF);
         }
+        if (preview) preview(context, appear);
         context.getMatrices().popMatrix();
+        if (preview) previewFigure(context);
     }
 
     private void back() {

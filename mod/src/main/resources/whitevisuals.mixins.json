@@ -23,6 +23,7 @@
     "GameMenuMixin",
     "GameRendererMixin",
     "GhostColorMixin",
+    "PotionGlitterMixin",
     "HandledScreenAccessor",
     "HeldItemRendererMixin",
     "HitboxMixin",
