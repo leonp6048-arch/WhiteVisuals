@@ -298,6 +298,7 @@ ipcMain.on('window', (event, action) => {
 function createWindow() {
   win = new BrowserWindow({
     width: 1180, height: 740, minWidth: 940, minHeight: 620, frame: false, show: false, backgroundColor: '#000000', title: 'WhiteVisuals Launcher',
+    icon: path.join(__dirname, 'ui', 'icon.png'), // Taskleiste beim Start aus dem Quellordner; die .exe hat build/icon.ico
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
   win.once('ready-to-show', () => win.show());

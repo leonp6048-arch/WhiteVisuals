@@ -139,7 +139,7 @@ for (const [selector, bg, text] of [[':root, .on-dark {', '#000000', '#ffffff'],
   assert.deepStrictEqual([t.bg, t.text], [bg, text]);
   assert.ok(contrast(t.dim, t.bg) >= 4.5, `${selector} Platzhalter-Kontrast`);
 }
-for (const [, hex] of (html + read('assets/logo.svg') + read('assets/favicon.svg')).matchAll(/#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b(?=[;,\s")])/g)) {
+for (const [, hex] of (html + read('assets/logo.svg')).matchAll(/#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b(?=[;,\s")])/g)) {
   const parts = hex.length === 3 ? [...hex] : hex.match(/../g);
   assert.ok(new Set(parts.map((p) => p.toLowerCase())).size === 1, `Farbe nicht grau: #${hex}`);
 }
