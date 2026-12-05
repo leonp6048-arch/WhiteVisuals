@@ -97,6 +97,7 @@ public final class FriendsScreen extends Screen {
         String state = tr("whitevisuals.online.state." + (OnlineClient.online == null || !OnlineClient.online.configured() ? "none"
             : OnlineClient.online.state().name().toLowerCase(Locale.ROOT)));
         Ui.text(context, state, x + W - 12 - Ui.width(state), y + 12, connected ? 0xFF4DFF88 : DIM);
+        if (connected) button(context, mouseX, mouseY, x + W - 74 - Ui.width(state), y + 8, 56, tr("whitevisuals.group.title"), () -> client.setScreen(new GroupScreen(this)), 14);
         context.fill(Math.round(x + 12), Math.round(y + 27), Math.round(x + W - 12), Math.round(y + 28), 0x14FFFFFF);
 
         float fy = y + 36, fx = x + 12;

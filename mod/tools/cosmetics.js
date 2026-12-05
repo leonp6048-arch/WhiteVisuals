@@ -21,9 +21,9 @@ for (const id of rigs.ids) {
 }
 for (const id of models.MOODS) voxels[`icon:${id}`] = flat(models.icon(id));
 const art = {};
-// Shop-Flügel und -Gegenstände plus die kostenlosen Gegenstände der Mod (server/src/catalog.js FREE.item)
+// Shop-Flügel und -Gegenstände plus die kostenlosen der Mod (server/src/catalog.js FREE.item und FREE.wings)
 const { FREE } = require(path.join(root, 'server', 'src', 'catalog.js'));
-for (const item of [...SHOP.filter((s) => s.slot === 'wings' || s.slot === 'item'), ...FREE.item.map((id) => ({ id }))]) {
+for (const item of [...SHOP.filter((s) => s.slot === 'wings' || s.slot === 'item'), ...FREE.item.map((id) => ({ id })), ...FREE.wings.map((id) => ({ id }))]) {
   const sprite = sprites.sprite(item.id);
   art[item.id] = { origin: sprite.origin, px: sprite.pixels.flatMap((p) => [p.x, p.y, Math.round(p.depth * 10), (p.color[0] << 16) | (p.color[1] << 8) | p.color[2]]) };
 }

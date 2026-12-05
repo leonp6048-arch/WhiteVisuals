@@ -4,7 +4,7 @@ const { PLANS, SHOP, shopItem, ITEM_PRICE, COSMETICS, planStatus, buyPlan } = re
 
 /* Kostenlose Stücke je Slot (Website-Grundauswahl plus die eingebauten Stücke der Mod) */
 const FREE = {
-  wings: [], back: [], mood: [], emote: [],
+  wings: ['wing_dragon', 'wing_phoenix', 'wing_butterfly', 'wing_mecha'], back: [], mood: [], emote: [],
   item: ['item_lantern', 'item_staff', 'item_katana', 'item_torch', 'item_rose', 'item_wand'],
   cape: ['whitevisuals', 'orbit', 'raster', 'mono', 'cape_eclipse', 'cape_wave', 'cape_grid', 'cape_constellation', 'cape_split'],
   hat: ['cone', 'catears', 'foxears', 'bandana', 'headset_studio', 'headset_neon', 'headset_gamer', 'headset_aurora', 'headset_mono'],

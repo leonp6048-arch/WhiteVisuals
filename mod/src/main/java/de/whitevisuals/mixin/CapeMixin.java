@@ -33,7 +33,7 @@ abstract class CapeMixin {
 
     /** Andere WhiteVisuals-Spieler: ihr Umhang; Freunde zusätzlich mit ihrem hochgeladenen Skin */
     private static void whitevisuals$others(AbstractClientPlayerEntity player, CallbackInfoReturnable<SkinTextures> info) {
-        AssetInfo.TextureAsset cape = de.whitevisuals.OnlineClient.capeOf(player.getUuid());
+        AssetInfo.TextureAsset cape = de.whitevisuals.OnlineClient.capeOf(player);
         String name = player.getGameProfile().name();
         AssetInfo.TextureAsset body = de.whitevisuals.OnlineClient.skinOf(name);
         if (cape == null && body == null) return;

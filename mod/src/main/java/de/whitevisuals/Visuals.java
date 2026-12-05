@@ -153,6 +153,11 @@ public final class Visuals {
         if (effects != null) effects.blockBurst(pos, broken);
     }
 
+    /** Für den Spieltest: Spieler als Freund eintragen */
+    public static void testFriend(String name) {
+        if (friends != null) friends.add(name, "");
+    }
+
     /** Für den Spieltest: eigenen Wegpunkt setzen */
     public static void testWaypoint(net.minecraft.util.math.BlockPos pos) {
         if (waypoints != null) waypoints.add(net.minecraft.client.MinecraftClient.getInstance(), pos);
@@ -362,15 +367,25 @@ public final class Visuals {
         boolean firstPerson = client.options.getPerspective().isFirstPerson();
         net.minecraft.entity.LivingEntity target = Stats.target();
         if (on("playerglow")) {
-            int glow = settings.color("playerglow.color") & 0xFEFFFF; // gerades Rot
             switch (settings.get("playerglow.scope")) {
-                case "self" -> { if (!firstPerson) next.put(client.player.getId(), glow); }
+                case "self" -> { if (!firstPerson) next.put(client.player.getId(), glowColor(client.player) & 0xFEFFFF); } // gerades Rot
                 case "players" -> {
                     for (var player : client.world.getPlayers()) {
-                        if (player == client.player ? !firstPerson : player.squaredDistanceTo(client.player) < 48 * 48 && visible(client, player)) next.put(player.getId(), glow);
+                        if (player == client.player ? !firstPerson : player.squaredDistanceTo(client.player) < 48 * 48 && visible(client, player)) next.put(player.getId(), glowColor(player) & 0xFEFFFF);
                     }
                 }
-                default -> { if (target instanceof net.minecraft.entity.player.PlayerEntity && target != client.player) next.put(target.getId(), glow); }
+                default -> { if (target instanceof net.minecraft.entity.player.PlayerEntity && target != client.player) next.put(target.getId(), glowColor(target) & 0xFEFFFF); }
+            }
+        }
+        // Freunde-Leuchten: nur sichtbare Freunde (Sichtlinie), Gruppe auf Wunsch in ihrer Farbe
+        if (on("friendglow")) {
+            for (var player : client.world.getPlayers()) {
+                if (player == client.player || player.squaredDistanceTo(client.player) > 64 * 64) continue;
+                String name = player.getGameProfile().name();
+                boolean member = OnlineClient.online != null && OnlineClient.online.groupMember(name) != null && settings.on("friendglow.group");
+                if (!member && !(friends != null && friends.isFriend(name)) && !OnlineClient.close(player)) continue;
+                if (!visible(client, player)) continue;
+                next.put(player.getId(), friendColor(player, member) & 0xFEFFFF);
             }
         }
         if (on("fireaura")) {
@@ -393,6 +408,34 @@ public final class Visuals {
         outlines = next;
     }
 
+    /** Spieler-Leuchten: Basic (weiß), eigene Farbe, Regenbogen (läuft), Teamfarbe (sonst eigene) */
+    private static int glowColor(net.minecraft.entity.Entity entity) {
+        return switch (settings.get("playerglow.colormode")) {
+            case "basic" -> 0xFFFFFF;
+            case "rainbow" -> java.awt.Color.HSBtoRGB((System.currentTimeMillis() % 4000) / 4000f + entity.getId() * 0.13f, 0.75f, 1f) & 0xFFFFFF;
+            case "team" -> entity.getTeamColorValue() != 0xFFFFFF ? entity.getTeamColorValue() : settings.color("playerglow.color");
+            default -> settings.color("playerglow.color");
+        };
+    }
+
+    /** Freunde: eigene Farbe, atmend, Regenbogen; Gruppenmitglieder in der Gruppenfarbe */
+    private static int friendColor(net.minecraft.entity.Entity entity, boolean member) {
+        int color = settings.color("friendglow.color");
+        if (member) {
+            try {
+                color = Integer.parseInt(OnlineClient.online.group.color().substring(1), 16);
+            } catch (RuntimeException keep) {
+                // eigene Farbe
+            }
+        }
+        long now = System.currentTimeMillis();
+        return switch (settings.get("friendglow.style")) {
+            case "breathe" -> Ui.mix(color, 0x000000, 0.45f * (0.5f + 0.5f * (float) Math.sin(now / 300.0)));
+            case "rainbow" -> java.awt.Color.HSBtoRGB((now % 4000) / 4000f + entity.getId() * 0.13f, 0.7f, 1f) & 0xFFFFFF;
+            default -> color;
+        };
+    }
+
     /** 0 = kein eigener Umriss */
     public static int outlineColor(net.minecraft.entity.Entity entity) {
         Integer color = outlines.get(entity.getId());
@@ -408,12 +451,14 @@ public final class Visuals {
     static void entityParams(net.minecraft.client.MinecraftClient client) {
         if (outlines.isEmpty()) return;
         ensureEntityParams(client);
+        // Leucht-Stil: Spieler-Leuchten bestimmt ihn, sonst Freunde-Leuchten
+        boolean glow = on("playerglow") ? settings.get("playerglow.style").equals("glow") : on("friendglow") && !settings.get("friendglow.style").equals("outline");
         entityParams.set(
             (PostShader.byteOf(settings.number("playerglow.width") / 20f) << 16) | (PostShader.byteOf(settings.number("playerglow.softness") / 100f) << 8)
                 | PostShader.byteOf(settings.number("playerglow.brightness") / 100f),
             (PostShader.byteOf(settings.number("fireaura.size") / 200f) << 16) | (PostShader.byteOf(settings.number("fireaura.intensity") / 100f) << 8),
             PostShader.clock(),
-            settings.get("playerglow.style").equals("glow") ? 0xFF0000 : 0,
+            glow ? 0xFF0000 : 0,
             settings.color("fireaura.color2"));
     }
 

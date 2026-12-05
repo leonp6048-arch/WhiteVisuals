@@ -5,6 +5,7 @@ const S = require('./security.js');
 const P = require('./players.js');
 const { cleanLook, publish } = require('./catalog.js');
 const configs = require('./configs.js');
+const groups = require('./groups.js');
 
 const MAX_FRIENDS = 200;
 const MAX_INBOX = 50;
@@ -215,12 +216,19 @@ module.exports = function mcRoutes(db, config, hub) {
     res.json({ friends: await friendList(req.subject) });
   });
 
+  /* ---------- Gruppen ---------- */
+
+  groups.routes(router, db, hub, auth, byPlayer);
+
   /* ---------- Geteilte Wegpunkte ---------- */
 
   router.post('/mc/waypoints', auth, byPlayer(20, 60e3), async (req, res) => {
     const { to, x, y, z, dimension, server, label } = req.body || {};
-    const target = S.uuid(to);
-    if (!target || !await P.areFriends(db, req.subject, target)) return res.status(403).json({ error: 'not_friends' });
+    // an einen Freund oder („group“) an alle anderen Mitglieder der eigenen Gruppe
+    const group = to === 'group' ? await groups.groupOf(db, req.subject) : null;
+    const targets = group ? (await groups.membersOf(db, group.id)).filter((m) => m !== req.subject) : [S.uuid(to)];
+    if (to === 'group' && !group) return res.status(409).json({ error: 'no_group' });
+    if (!group && (!targets[0] || !await P.areFriends(db, req.subject, targets[0]))) return res.status(403).json({ error: 'not_friends' });
     const point = {
       x: S.int(x, -30000000, 30000000), y: S.int(y, -2048, 2048), z: S.int(z, -30000000, 30000000),
       dimension: S.str(dimension, 80), server: S.str(server, 80, 0) ?? '', label: S.str(label, 32, 0) ?? '',
@@ -229,12 +237,15 @@ module.exports = function mcRoutes(db, config, hub) {
       return res.status(400).json({ error: 'waypoint' });
     }
     await db.query('DELETE FROM waypoints WHERE created < $1', [Date.now() - WAYPOINT_DAYS * 86400e3]);
-    const inbox = await db.query('SELECT id FROM waypoints WHERE to_uuid = $1', [target]);
-    if (inbox.length >= MAX_INBOX) return res.status(409).json({ error: 'inbox_full' });
-    const id = S.randomId(8);
     const sender = await playerOf(req.subject);
-    await db.query('INSERT INTO waypoints (id, from_uuid, to_uuid, data, created) VALUES ($1, $2, $3, $4, $5)', [id, req.subject, target, JSON.stringify(point), Date.now()]);
-    hub.notify(target, { type: 'waypoint', id, from: req.subject, name: sender.name, ...point });
+    let id = null;
+    for (const target of targets) {
+      const inbox = await db.query('SELECT id FROM waypoints WHERE to_uuid = $1', [target]);
+      if (inbox.length >= MAX_INBOX) { if (!group) return res.status(409).json({ error: 'inbox_full' }); continue; }
+      id = S.randomId(8);
+      await db.query('INSERT INTO waypoints (id, from_uuid, to_uuid, data, created) VALUES ($1, $2, $3, $4, $5)', [id, req.subject, target, JSON.stringify(point), Date.now()]);
+      hub.notify(target, { type: 'waypoint', id, from: req.subject, name: sender.name, group: Boolean(group), ...point });
+    }
     res.status(201).json({ id });
   });
 

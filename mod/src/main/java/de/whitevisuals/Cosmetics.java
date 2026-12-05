@@ -398,18 +398,41 @@ public final class Cosmetics {
 
     /** Ein Modell mit local (Modell-Einheiten → Teil-Koordinaten in Blöcken) in den Befehlsstrom des Spiels */
     static void draw(MatrixStack matrices, OrderedRenderCommandQueue queue, Mesh mesh, Matrix4f local, int light) {
+        draw(matrices, queue, mesh, local, light, 0);
+    }
+
+    /** tint: Farbe mit Stärke im Alpha-Byte (0 = Originalfarben) */
+    static void draw(MatrixStack matrices, OrderedRenderCommandQueue queue, Mesh mesh, Matrix4f local, int light, int tint) {
         if (mesh == null) return;
         RenderLayer layer = RenderLayers.entityCutoutNoCull(mesh.texture != null ? mesh.texture : WHITE);
         Matrix3f normal = new Matrix3f(local).invert().transpose();
-        queue.submitCustom(matrices, layer, (entry, consumer) -> emit(entry, consumer, mesh, local, normal, light));
+        queue.submitCustom(matrices, layer, (entry, consumer) -> emit(entry, consumer, mesh, local, normal, light, tint));
     }
 
-    private static void emit(MatrixStack.Entry entry, VertexConsumer consumer, Mesh mesh, Matrix4f local, Matrix3f normalMatrix, int light) {
+    /** Eigene Einfärbung eines Cosmetic-Moduls: Farbe und Stärke (Modul.tint, Modul.tintstrength); 0 = aus */
+    static int tint(Settings settings, String module) {
+        float amount = settings.number(module + ".tintstrength") / 100f;
+        return amount <= 0 ? 0 : Math.round(amount * 255) << 24 | settings.color(module + ".tint");
+    }
+
+    /**
+     * Färbt um, ohne Hell und Dunkel zu verlieren: Helligkeit der Originalfarbe mal Zielfarbe, mit der Stärke gemischt.
+     * Texturierte Modelle (Hüte, Rucksäcke) haben weiße Eckfarben: dort wirkt dasselbe als Multiplikation.
+     */
+    private static int recolor(int rgb, int tint) {
+        int amount = tint >>> 24;
+        if (amount == 0) return rgb;
+        float lum = (0.3f * (rgb >> 16 & 0xFF) + 0.59f * (rgb >> 8 & 0xFF) + 0.11f * (rgb & 0xFF)) / 255f * 1.25f;
+        int r = Math.min(255, Math.round((tint >> 16 & 0xFF) * lum)), g = Math.min(255, Math.round((tint >> 8 & 0xFF) * lum)), b = Math.min(255, Math.round((tint & 0xFF) * lum));
+        return Ui.mix(rgb, r << 16 | g << 8 | b, amount / 255f);
+    }
+
+    private static void emit(MatrixStack.Entry entry, VertexConsumer consumer, Mesh mesh, Matrix4f local, Matrix3f normalMatrix, int light, int tint) {
         Vector3f p = new Vector3f(), n = new Vector3f();
         float[] c = mesh.corners, ns = mesh.normals;
         for (int face = 0; face < mesh.colors.length; face++) {
             n.set(ns[face * 3], ns[face * 3 + 1], ns[face * 3 + 2]).mul(normalMatrix).normalize();
-            int argb = 0xFF000000 | mesh.colors[face];
+            int argb = 0xFF000000 | (tint == 0 ? mesh.colors[face] : recolor(mesh.colors[face], tint));
             for (int k = 0; k < 4; k++) {
                 int i = face * 12 + k * 3;
                 local.transformPosition(c[i], c[i + 1], c[i + 2], p);
@@ -473,18 +496,22 @@ public final class Cosmetics {
                 var entity = client.world == null ? null : client.world.getEntityById(state.id);
                 if (!(entity instanceof net.minecraft.entity.player.PlayerEntity player)) return;
                 if (self(state)) {
-                    draw(Worn.own(settings), player, matrices, queue, light, state);
+                    draw(Worn.own(settings), player, matrices, queue, light, state, true);
                 } else {
-                    Map<String, String> look = OnlineClient.look(player.getUuid());
-                    if (look != null) draw(Worn.remote(look), player, matrices, queue, light, state);
+                    Map<String, String> look = OnlineClient.look(player);
+                    if (look != null) draw(Worn.remote(look), player, matrices, queue, light, state, false);
                 }
             } catch (RuntimeException error) {
                 Visuals.error("cosmetics", error); // ein kaputtes Modell soll nie den Spieler unsichtbar machen
             }
         }
 
-        private void draw(Worn worn, net.minecraft.entity.player.PlayerEntity player, MatrixStack matrices, OrderedRenderCommandQueue queue, int light, PlayerEntityRenderState state) {
+        private void draw(Worn worn, net.minecraft.entity.player.PlayerEntity player, MatrixStack matrices, OrderedRenderCommandQueue queue, int light, PlayerEntityRenderState state, boolean own) {
             PlayerEntityModel model = getContextModel();
+            // eigene Einfärbung nur am eigenen Spieler (andere sehen die Originalfarben)
+            Settings settings = Visuals.settings;
+            int hatTint = own ? tint(settings, "headwear") : 0, backTint = own ? tint(settings, "backpack") : 0, wingTint = own ? tint(settings, "wings") : 0;
+            int petTint = own ? tint(settings, "pet") : 0, itemTint = own ? tint(settings, "helditem") : 0;
             float t = (System.currentTimeMillis() % 1_000_000L) / 1000f;
             boolean walking = state.limbSwingAmplitude > 0.15f;
             boolean packed = worn.back() != null;
@@ -496,7 +523,7 @@ public final class Cosmetics {
                 model.head.applyTransform(matrices);
                 Matrix4f onHead = figure(0, 0).translate(0, 28, 0).scale(0.5f);
                 if (mood != null) Cosmetics.draw(matrices, queue, voxels(mood), onHead, light);
-                if (hat != null) Cosmetics.draw(matrices, queue, voxels(hat), onHead, light);
+                if (hat != null) Cosmetics.draw(matrices, queue, voxels(hat), onHead, light, hatTint);
                 if (hat != null && HEADSETS.containsKey(hat)) Cosmetics.draw(matrices, queue, voxels(hat + "_glow"), onHead, 0xF000F0); // Leuchtringe
                 matrices.pop();
             }
@@ -509,14 +536,14 @@ public final class Cosmetics {
             if (packed || worn.wings() != null) {
                 matrices.push();
                 model.body.applyTransform(matrices);
-                if (packed) Cosmetics.draw(matrices, queue, voxels(worn.back()), figure(0, 0).translate(0, 17.5f, -2.1f).scale(0.5f), light);
+                if (packed) Cosmetics.draw(matrices, queue, voxels(worn.back()), figure(0, 0).translate(0, 17.5f, -2.1f).scale(0.5f), light, backTint);
                 if (worn.wings() != null) {
                     Mesh wing = sprite(worn.wings());
                     float speed = walking ? 5 : 2.2f;
                     float flap = worn.flap() ? 0.42f + (float) Math.sin(t * speed) * 0.26f : 0.42f;
                     for (int side = -1; side <= 1; side += 2) {
                         Matrix4f at = figure(0, 0).translate(side * 1.4f, 20.5f, packed ? -8 : -3.6f).scale(side * 0.66f, 0.66f, 0.66f).rotateY(flap);
-                        Cosmetics.draw(matrices, queue, wing, at, light);
+                        Cosmetics.draw(matrices, queue, wing, at, light, wingTint);
                     }
                 }
                 matrices.pop();
@@ -537,7 +564,7 @@ public final class Cosmetics {
                 // Atmen und leichtes Wiegen; beim Laufen hält es sich fester (weniger Wiegen)
                 float sway = (walking ? 0.025f : 0.06f) * (float) Math.sin(t * 1.3);
                 at.rotateZ(sway).rotateX(0.04f * (float) Math.sin(t * 0.7)).scale(1, 1 + 0.03f * (float) Math.sin(t * 2.4), 1);
-                Cosmetics.draw(matrices, queue, voxels(pet), at, glow);
+                Cosmetics.draw(matrices, queue, voxels(pet), at, glow, petTint);
                 PetWings wings = PET_WINGS.get(pet);
                 if (wings != null) {
                     // Flügelschlag: schnell hoch, langsamer runter; beim Laufen etwas kräftiger
@@ -545,7 +572,7 @@ public final class Cosmetics {
                     float lift = wings.rest() + wings.swing() * (float) (Math.sin(beat) + 0.25 * Math.sin(beat * 2 - 0.6));
                     for (int side = -1; side <= 1; side += 2) {
                         Matrix4f wing = new Matrix4f(at).translate(side * wings.x(), wings.y(), wings.z()).rotateZ(side * lift).scale(side, 1, 1);
-                        Cosmetics.draw(matrices, queue, voxels(wings.mesh()), wing, glow);
+                        Cosmetics.draw(matrices, queue, voxels(wings.mesh()), wing, glow, petTint);
                     }
                     if (wings.eyes() != null) Cosmetics.draw(matrices, queue, voxels(wings.eyes()), at, 0xF000F0); // leuchtende Augen
                 }
@@ -558,7 +585,7 @@ public final class Cosmetics {
                 // Faust: unteres Ende des Arms (Teil-Pixel x −1 / schmal −0,5, y 10), Stiel knapp vor dem Arm
                 boolean slim = state.skinTextures.model() == net.minecraft.entity.player.PlayerSkinType.SLIM;
                 Matrix4f held = new Matrix4f().scale(1 / 16f).translate(slim ? -0.5f : -1, 9.6f, -2.4f).scale(1, -1, -1).rotateX(0.1f).rotateY(0.6f).scale(0.85f);
-                Cosmetics.draw(matrices, queue, sprite(worn.item()), held, light);
+                Cosmetics.draw(matrices, queue, sprite(worn.item()), held, light, itemTint);
                 matrices.pop();
             }
         }

@@ -72,8 +72,9 @@ public final class Emotes {
         if (client.player != null && client.player.getId() == entityId) return playing == null ? null : new Online.Emote(playing, started);
         if (OnlineClient.online == null || client.world == null || OnlineClient.online.emotes.isEmpty()) return null;
         if (!(client.world.getEntityById(entityId) instanceof net.minecraft.entity.player.PlayerEntity player)) return null;
-        if (OnlineClient.look(player.getUuid()) == null && !OnlineClient.online.emotes.containsKey(player.getUuid().toString())) return null;
-        Online.Emote emote = OnlineClient.online.emotes.get(player.getUuid().toString());
+        String account = OnlineClient.account(player).toString();
+        if (OnlineClient.look(player) == null && !OnlineClient.online.emotes.containsKey(account)) return null;
+        Online.Emote emote = OnlineClient.online.emotes.get(account);
         return emote != null && System.currentTimeMillis() - emote.at() < 60_000 && Visuals.settings.on("online.cosmetics") ? emote : null;
     }
 

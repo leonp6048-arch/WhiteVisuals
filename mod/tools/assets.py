@@ -270,11 +270,87 @@ def icon(name):
         dot(128, 220, 16)
     elif name == "shield":
         d.polygon([(128, 18), (222, 54), (214, 150), (128, 238), (42, 150), (34, 54)], outline=255, width=W)
+    elif name == "eye":
+        d.arc([20, 54, 236, 254], 210, 330, fill=255, width=W)
+        d.arc([20, 2, 236, 202], 30, 150, fill=255, width=W)
+        dot(128, 128, 36)
+    elif name == "star":
+        pts = [(128 + math.cos(-math.pi / 2 + math.pi * i / 5) * (112 if i % 2 == 0 else 48), 136 + math.sin(-math.pi / 2 + math.pi * i / 5) * (112 if i % 2 == 0 else 48)) for i in range(10)]
+        d.polygon(pts, outline=255, width=W)
+    elif name == "cube":
+        d.polygon([(128, 24), (224, 76), (128, 128), (32, 76)], outline=255, width=W)
+        line((32, 76), (32, 180), (128, 232), (224, 180), (224, 76))
+        line((128, 128), (128, 232))
+    elif name == "wing":
+        for i, (x, y) in enumerate([(232, 40), (220, 104), (196, 162), (160, 214)]):
+            line((40, 196), (x, y), w=W - 2 * i)
+        line((40, 196), (232, 40), w=W + 4)
+    elif name == "crown":
+        d.polygon([(30, 200), (30, 70), (88, 130), (128, 50), (168, 130), (226, 70), (226, 200)], outline=255, width=W)
+    elif name == "sword":
+        line((70, 186), (222, 34), w=W + 4)
+        line((44, 136), (120, 212), w=W + 2)
+        line((70, 186), (30, 226), w=W + 8)
+    elif name == "drop":
+        d.arc([44, 92, 212, 244], 0, 360, fill=255, width=W)
+        line((60, 140), (128, 16), (196, 140))
+    elif name == "wave":
+        for y in (84, 172):
+            pts = [(20 + i * 6, y + math.sin(i * 0.35) * 28) for i in range(37)]
+            d.line(pts, fill=255, width=W, joint="curve")
+    elif name == "bolt":
+        d.polygon([(150, 14), (52, 146), (122, 146), (104, 242), (204, 104), (134, 104)], fill=255)
+    elif name == "target":
+        circle(128, 128, 104)
+        circle(128, 128, 52)
+        dot(128, 128, 18)
+    elif name == "chest":
+        d.rounded_rectangle([28, 60, 228, 224], radius=24, outline=255, width=W)
+        line((28, 124), (228, 124))
+        d.rectangle([110, 108, 146, 156], fill=255)
+    elif name == "mic":
+        d.rounded_rectangle([86, 20, 170, 160], radius=42, outline=255, width=W)
+        d.arc([48, 70, 208, 200], 0, 180, fill=255, width=W)
+        line((128, 200), (128, 238))
+    elif name == "chat":
+        d.rounded_rectangle([24, 34, 232, 186], radius=40, outline=255, width=W)
+        d.polygon([(70, 180), (70, 236), (126, 180)], fill=255)
+    elif name == "paw":
+        d.ellipse([72, 120, 184, 222], fill=255)
+        for x, y in [(52, 92), (100, 52), (156, 52), (204, 92)]:
+            dot(x, y, 26)
+    elif name == "palette":
+        d.ellipse([20, 28, 236, 228], outline=255, width=W)
+        for x, y in [(80, 92), (134, 70), (182, 110)]:
+            dot(x, y, 18)
+        d.ellipse([110, 150, 170, 210], fill=0)
+        d.ellipse([110, 150, 170, 210], outline=255, width=W - 6)
+    elif name == "steps":
+        for x, y in [(70, 180), (160, 76)]:
+            d.ellipse([x - 34, y - 52, x + 34, y + 30], fill=255)
+            dot(x, y + 56, 22)
+    elif name == "fire":
+        d.polygon([(128, 18), (196, 120), (204, 176), (168, 232), (88, 232), (52, 176), (70, 110), (104, 140)], outline=255, width=W)
+    elif name == "note":
+        line((96, 196), (96, 40), (204, 22), (204, 168))
+        dot(70, 200, 36)
+        dot(178, 172, 36)
+    elif name == "camera":
+        d.rounded_rectangle([20, 70, 236, 220], radius=30, outline=255, width=W)
+        circle(128, 146, 46)
+        d.rectangle([84, 42, 156, 74], fill=255)
+    elif name == "key":
+        circle(76, 128, 52)
+        line((128, 128), (236, 128))
+        line((200, 128), (200, 176))
+        line((228, 128), (228, 166))
     return img
 
 
 ICONS = ["planet", "person", "fps", "cloud", "clock", "pin", "signal", "gauge", "globe", "sliders", "gear", "power",
-         "search", "dots", "heart", "layout", "spark", "sun", "hand", "shield", "pencil", "export", "close", "question"]
+         "search", "dots", "heart", "layout", "spark", "sun", "hand", "shield", "pencil", "export", "close", "question",
+         "eye", "star", "cube", "wing", "crown", "sword", "drop", "wave", "bolt", "target", "chest", "mic", "chat", "paw",
+         "palette", "steps", "fire", "note", "camera", "key"]
 masters = [icon(name) for name in ICONS]
 for size in ICON_SIZES:
     strip = Image.new("L", (size * len(ICONS), size), 0)
@@ -1281,6 +1357,70 @@ T.update({
     "whitevisuals.choice.item_torch": ["Fackel", "Torch", "Смолоскип", "Факел"],
     "whitevisuals.choice.item_rose": ["Rose", "Rose", "Троянда", "Роза"],
     "whitevisuals.choice.item_wand": ["Sternenstab", "Star wand", "Зоряна паличка", "Звёздная палочка"],
+})
+
+# v0.1.9: Gruppen, Freunde-Leuchten, Mob-Cosmetics, Schwerter, Flügel, Einfärbung, Block-Rahmen-Stile, Orbit-Kristalle, Icons, Thema
+T.update({
+    "whitevisuals.module.group": ["Gruppe", "Group", "Група", "Группа"],
+    "whitevisuals.desc.group": ["Gruppe aus Freunden: Chat (Nachricht mit # beginnen) und Sprache (Taste halten). Sprache und Chat laufen nur über den WhiteVisuals-Server an die Gruppe und werden nicht gespeichert.", "Group of friends: chat (start a message with #) and voice (hold the key). Voice and chat only pass through the WhiteVisuals server to the group and are not stored.", "Група друзів: чат (повідомлення з #) і голос (утримуй клавішу). Голос і чат лише проходять через сервер WhiteVisuals до групи й не зберігаються.", "Группа друзей: чат (сообщение с #) и голос (удерживай клавишу). Голос и чат только проходят через сервер WhiteVisuals к группе и не сохраняются."],
+    "whitevisuals.option.talk": ["Sprechen (halten)", "Talk (hold)", "Говорити (утримувати)", "Говорить (удерживать)"],
+    "whitevisuals.option.mic": ["Mikrofon", "Microphone", "Мікрофон", "Микрофон"],
+    "whitevisuals.option.friendlooks": ["Looks von Freunden und Gruppe", "Friends' and group looks", "Вигляд друзів і групи", "Вид друзей и группы"],
+    "whitevisuals.group.title": ["Gruppe", "Group", "Група", "Группа"],
+    "whitevisuals.group.name": ["Name der Gruppe", "Group name", "Назва групи", "Название группы"],
+    "whitevisuals.group.invites": ["Einladungen", "Invites", "Запрошення", "Приглашения"],
+    "whitevisuals.group.noinvites": ["Keine. Erstelle eine Gruppe und lade Freunde ein.", "None. Create a group and invite friends.", "Немає. Створи групу й запроси друзів.", "Нет. Создай группу и пригласи друзей."],
+    "whitevisuals.group.join": ["Beitreten", "Join", "Приєднатися", "Вступить"],
+    "whitevisuals.group.invite": ["Einladen", "Invite", "Запросити", "Пригласить"],
+    "whitevisuals.group.invited": ["Einladung in die Gruppe %s", "Invite to group %s", "Запрошення до групи %s", "Приглашение в группу %s"],
+    "whitevisuals.group.sent": ["Einladung gesendet", "Invite sent", "Запрошення надіслано", "Приглашение отправлено"],
+    "whitevisuals.group.message": ["Nachricht an die Gruppe", "Message to the group", "Повідомлення групі", "Сообщение группе"],
+    "whitevisuals.group.send": ["Senden", "Send", "Надіслати", "Отправить"],
+    "whitevisuals.group.sharepos": ["Position teilen", "Share position", "Поділитися місцем", "Поделиться местом"],
+    "whitevisuals.group.leave": ["Verlassen", "Leave", "Вийти", "Выйти"],
+    "whitevisuals.group.talkhint": ["Sprechen: %s halten  ·  Chat: # vor der Nachricht", "Talk: hold %s  ·  Chat: start with #", "Говорити: утримуй %s  ·  Чат: # на початку", "Говорить: удерживай %s  ·  Чат: # в начале"],
+    "whitevisuals.group.moduleoff": ["Modul „Gruppe“ einschalten für Sprache und Chat", "Turn on the Group module for voice and chat", "Увімкни модуль «Група» для голосу й чату", "Включи модуль «Группа» для голоса и чата"],
+    "whitevisuals.group.nomic": ["Kein Mikrofon gefunden oder gesperrt", "No microphone found or access blocked", "Мікрофон не знайдено або заблоковано", "Микрофон не найден или заблокирован"],
+    "whitevisuals.online.error.no_group": ["Du bist in keiner Gruppe", "You are not in a group", "Ти не в групі", "Ты не в группе"],
+    "whitevisuals.online.error.group_full": ["Gruppe ist voll (höchstens 8)", "Group is full (at most 8)", "Група заповнена (макс. 8)", "Группа заполнена (макс. 8)"],
+    "whitevisuals.online.error.no_invite": ["Einladung abgelaufen", "Invite expired", "Запрошення застаріло", "Приглашение истекло"],
+    "whitevisuals.online.error.not_friends": ["Nur angenommene Freunde", "Only accepted friends", "Лише прийняті друзі", "Только принятые друзья"],
+    "whitevisuals.online.error.name": ["Bitte einen Namen eingeben", "Please enter a name", "Введи назву", "Введи название"],
+    "whitevisuals.module.friendglow": ["Freunde-Leuchten", "Friends glow", "Сяйво друзів", "Свечение друзей"],
+    "whitevisuals.desc.friendglow": ["Freunde (und deine Gruppe in ihrer Farbe) leuchten in deiner Farbe, nur wenn du sie direkt siehst.", "Friends (and your group in its colour) glow in your colour, only when you can see them directly.", "Друзі (і група своїм кольором) світяться твоїм кольором, лише коли ти їх бачиш.", "Друзья (и группа своим цветом) светятся твоим цветом, только когда ты их видишь."],
+    "whitevisuals.option.group": ["Gruppe in ihrer Farbe", "Group in its colour", "Група своїм кольором", "Группа своим цветом"],
+    "whitevisuals.choice.shine": ["Leuchten", "Glow", "Сяйво", "Свечение"],
+    "whitevisuals.choice.breathe": ["Atmen", "Breathing", "Дихання", "Дыхание"],
+    "whitevisuals.choice.basic": ["Basic (weiß)", "Basic (white)", "Базовий (білий)", "Базовый (белый)"],
+    "whitevisuals.choice.team": ["Teamfarbe", "Team colour", "Колір команди", "Цвет команды"],
+    "whitevisuals.module.mobcosmetics": ["Mob-Cosmetics", "Mob cosmetics", "Косметика мобів", "Косметика мобов"],
+    "whitevisuals.desc.mobcosmetics": ["Hüte auf Mobs, nur bei dir: benannte Mobs, alle Tiere oder alle. Mit Größe und Farbe.", "Hats on mobs, only for you: named mobs, all animals or all. With size and colour.", "Капелюхи на мобах, лише в тебе: названі, усі тварини або всі. З розміром і кольором.", "Шляпы на мобах, только у тебя: названные, все животные или все. С размером и цветом."],
+    "whitevisuals.option.mobs": ["Welche Mobs", "Which mobs", "Які моби", "Какие мобы"],
+    "whitevisuals.option.hat": ["Hut", "Hat", "Капелюх", "Шляпа"],
+    "whitevisuals.choice.named": ["Benannte (Namensschild)", "Named (name tag)", "Названі (бирка)", "Названные (бирка)"],
+    "whitevisuals.choice.animals": ["Alle Tiere", "All animals", "Усі тварини", "Все животные"],
+    "whitevisuals.module.swords": ["Schwert-Designs", "Sword designs", "Дизайни мечів", "Дизайны мечей"],
+    "whitevisuals.desc.swords": ["Eigenes Aussehen für deine Schwerter (nur Aussehen, nur bei dir). Andere Spieler sehen ihre normalen Schwerter.", "Own look for your swords (looks only, only for you). Other players see their normal swords.", "Власний вигляд твоїх мечів (лише вигляд, лише в тебе).", "Свой вид твоих мечей (только вид, только у тебя)."],
+    "whitevisuals.choice.inferno": ["Inferno", "Inferno", "Інферно", "Инферно"],
+    "whitevisuals.choice.frostbite": ["Frostbiss", "Frostbite", "Морозна", "Морозный"],
+    "whitevisuals.choice.voidblade": ["Leerenklinge", "Void blade", "Клинок порожнечі", "Клинок пустоты"],
+    "whitevisuals.choice.royal": ["Königlich", "Royal", "Королівський", "Королевский"],
+    "whitevisuals.choice.laser": ["Laser", "Laser", "Лазер", "Лазер"],
+    "whitevisuals.choice.jade": ["Jade", "Jade", "Нефрит", "Нефрит"],
+    "whitevisuals.choice.wing_dragon": ["Drachenflügel (rot)", "Dragon wings (red)", "Крила дракона (червоні)", "Крылья дракона (красные)"],
+    "whitevisuals.choice.wing_phoenix": ["Phönix", "Phoenix", "Фенікс", "Феникс"],
+    "whitevisuals.choice.wing_butterfly": ["Schmetterling", "Butterfly", "Метелик", "Бабочка"],
+    "whitevisuals.choice.wing_mecha": ["Mecha", "Mecha", "Меха", "Меха"],
+    "whitevisuals.choice.minicubes": ["Kleine Würfel mit Sternen", "Small cubes with stars", "Малі кубики із зірками", "Маленькие кубики со звёздами"],
+    "whitevisuals.choice.starfield": ["Sternenhimmel", "Starfield", "Зоряне небо", "Звёздное небо"],
+    "whitevisuals.choice.orbitcrystals": ["Orbit-Kristalle", "Orbit crystals", "Кристали на орбіті", "Кристаллы на орбите"],
+    "whitevisuals.option.count": ["Anzahl", "Count", "Кількість", "Количество"],
+    "whitevisuals.option.spin": ["Drehung", "Spin", "Обертання", "Вращение"],
+    "whitevisuals.choice.energy": ["Energie", "Energy", "Енергія", "Энергия"],
+    "whitevisuals.choice.dashed": ["Laufende Striche", "Marching dashes", "Біжучі штрихи", "Бегущие штрихи"],
+    "whitevisuals.choice.corners": ["Ecken", "Corners", "Кути", "Углы"],
+    "whitevisuals.option.glasscolor": ["Glas-Tönung", "Glass tint", "Відтінок скла", "Оттенок стекла"],
+    "whitevisuals.option.icons": ["Modul-Icons", "Module icons", "Іконки модулів", "Иконки модулей"],
 })
 
 # Alle vier Sprachen ausliefern (Umschalter im Hauptmenü); andere Spielsprachen nehmen en_us

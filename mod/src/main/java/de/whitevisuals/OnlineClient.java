@@ -54,6 +54,78 @@ public final class OnlineClient {
         online.linkFile = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("whitevisuals").resolve("link.txt");
         online.notices = notice -> client.execute(() -> SystemToast.add(client.getToastManager(), SystemToast.Type.PERIODIC_NOTIFICATION,
             Text.literal("WhiteVisuals"), Text.translatable(notice[0], notice[1])));
+        online.voice = Voice::receive;
+        online.groupChat = message -> client.execute(() -> showGroupChat(client, message));
+    }
+
+    /* ---------- Gruppe: Chat ---------- */
+
+    /** Eingehende Gruppen-Nachricht im Chat, in der Farbe der Gruppe */
+    private static void showGroupChat(MinecraftClient client, String[] message) {
+        Online.Group group = online == null ? null : online.group;
+        if (group == null || !settings.enabled("group") || !settings.on("group.chat") || client.inGameHud == null) return;
+        log(groupLine(group, message[1], message[2]));
+        client.inGameHud.getChatHud().addMessage(LOG.getLast());
+    }
+
+    private static final java.util.LinkedList<Text> LOG = new java.util.LinkedList<>();
+
+    private static void log(Text line) {
+        LOG.add(line);
+        if (LOG.size() > 20) LOG.removeFirst();
+    }
+
+    /** Letzte Gruppen-Nachrichten für das Gruppen-Menü (Spiel-Thread) */
+    static List<Text> groupLog() {
+        return List.copyOf(LOG);
+    }
+
+    private static Text groupLine(Online.Group group, String name, String text) {
+        int color = 0x4DFF88;
+        try {
+            color = Integer.parseInt(group.color().substring(1), 16);
+        } catch (RuntimeException keep) {
+            // Standardfarbe
+        }
+        return Text.literal("[" + group.name() + "] ").withColor(color).append(Text.literal(name + ": ").withColor(0xE8E8EE)).append(Text.literal(text).withColor(0xFFFFFF));
+    }
+
+    /** Chat-Eingabe mit # am Anfang geht an die Gruppe statt an den Server; true = erledigt */
+    static boolean sendGroupChat(MinecraftClient client, String message) {
+        Online.Group group = online == null || !online.online() ? null : online.group;
+        if (group == null || !settings.enabled("group") || !settings.on("group.chat") || !message.startsWith("#") || message.length() < 2) return false;
+        String text = message.substring(1).strip();
+        online.groupChat(text);
+        log(groupLine(group, client.getSession().getUsername(), text));
+        client.inGameHud.getChatHud().addMessage(LOG.getLast());
+        return true;
+    }
+
+    /* ---------- Freunde und Gruppe: wer ist wer ---------- */
+
+    /**
+     * Konto hinter einem Spieler: bei Freunden und Gruppenmitgliedern über den Namen (auch auf Servern ohne Mojang-Prüfung,
+     * wo die UUID eine andere ist), sonst die UUID im Spiel
+     */
+    static UUID account(PlayerEntity player) {
+        if (online != null) {
+            String name = player.getGameProfile().name();
+            Online.Friend friend = online.friend(name);
+            String id = friend != null && friend.state().equals("accepted") ? friend.uuid() : null;
+            if (id == null && online.groupMember(name) != null) id = online.groupMember(name).uuid();
+            if (id != null) {
+                try {
+                    return UUID.fromString(id);
+                } catch (IllegalArgumentException odd) {
+                    // dann die im Spiel
+                }
+            }
+        }
+        return player.getUuid();
+    }
+
+    static boolean close(PlayerEntity player) {
+        return online != null && account(player) != player.getUuid();
     }
 
     static void tick(MinecraftClient client) {
@@ -68,11 +140,15 @@ public final class OnlineClient {
         }
         if (ticks % 40 == 5) {
             List<UUID> visible = new ArrayList<>();
-            if (client.world != null && settings.on("online.cosmetics")) {
+            if (client.world != null && (settings.on("online.cosmetics") || settings.on("online.friendlooks"))) {
                 for (PlayerEntity player : client.world.getPlayers()) {
-                    if (player != client.player && player.getUuid().version() == 4 && visible.size() < 100) visible.add(player.getUuid()); // NPCs haben andere UUIDs
+                    if (player == client.player || visible.size() >= 100) continue;
+                    boolean friend = close(player);
+                    // NPCs haben andere UUIDs; Freunde und Gruppe über ihren Namen auch auf Servern ohne Mojang-Prüfung
+                    if (friend ? settings.on("online.friendlooks") : settings.on("online.cosmetics") && player.getUuid().version() == 4) visible.add(account(player));
                 }
             }
+            if (ticks % 600 == 5) online.forgetEmpty(visible); // Freunde, die WhiteVisuals inzwischen nutzen
             if (!visible.equals(watched) || ticks % 600 == 5) {
                 watched = visible;
                 online.watch(visible);
@@ -163,14 +239,16 @@ public final class OnlineClient {
     }
 
     /** Veröffentlichter Look eines anderen Spielers oder null (offline, ausgeschaltet, nutzt WhiteVisuals nicht) */
-    static Map<String, String> look(UUID player) {
-        if (online == null || !online.online() || !settings.on("online.cosmetics")) return null;
-        Map<String, String> look = online.looks.get(player.toString());
+    static Map<String, String> look(PlayerEntity player) {
+        if (online == null || !online.online()) return null;
+        boolean friend = close(player);
+        if (!(friend ? settings.on("online.friendlooks") : settings.on("online.cosmetics"))) return null;
+        Map<String, String> look = online.looks.get(account(player).toString());
         return look == null || look.isEmpty() ? null : look;
     }
 
     /** Umhang eines anderen Spielers: nur bekannte Designs */
-    public static AssetInfo.TextureAsset capeOf(UUID player) {
+    public static AssetInfo.TextureAsset capeOf(PlayerEntity player) {
         Map<String, String> look = look(player);
         if (look == null) return null;
         String design = look.getOrDefault("cape", "none");

@@ -33,10 +33,13 @@ abstract class FogRendererMixin {
     private void whitevisuals$distance(Args args) {
         float ownEnd = Visuals.fogEnd(), start = Visuals.fogStart();
         if (ownEnd > 0 && whitevisuals$inAir(net.minecraft.client.MinecraftClient.getInstance().gameRenderer.getCamera())) {
-            // Fog Distance: eigenes Ende (Anteil der Sichtweite) und eigener Anfang (Anteil des Endes)
+            // Fog Distance: eigenes Ende (Anteil der Sichtweite) und eigener Anfang (Anteil des Endes).
+            // Auch der Umgebungs-Nebel (Biom, Wetter, Dimension) folgt, sonst überdeckt er die Einstellung.
             float far = (float) args.get(6) * Math.min(ownEnd, Visuals.fogDistance());
             args.set(6, far);
             args.set(5, far * start);
+            args.set(4, far);
+            args.set(3, far * start);
             return;
         }
         float share = Visuals.fogDistance();

@@ -161,6 +161,56 @@
       for (const y of [20, 23, 26, 33]) c.stroke([5, y], [7, y], 1.4, 1.4, () => rgb('#14403a'), 2.4);
       return c.done([6, 23]); // Griffpunkt
     },
+    /* Kostenlose Flügel der Mod: Drache (rot, Hautsegel zwischen Knochen), Phönix (Federn mit Flammenspitzen),
+       Schmetterling (zwei Flügelpaare mit Augenflecken), Mecha (Metallplatten mit Leuchtfugen) */
+    wing_dragon() {
+      const c = canvas();
+      const bones = [[[1, 14], [12, 3], [33, 2]], [[12, 3], [24, 14], [30, 24]], [[12, 3], [16, 18], [17, 30]], [[12, 3], [9, 18], [6, 28]]];
+      // Hautsegel: Flächen zwischen den Fingerknochen, zum Rand hin dunkler
+      c.polygon([[1, 14], [12, 3], [33, 2], [30, 9], [30, 24], [24, 21], [17, 30], [12, 24], [6, 28], [4, 20], [1, 17]],
+        (x, y) => ramp(['#ff5a3d', '#c8141f', '#6a0610'], Math.hypot(x - 12, y - 3) / 30), 0.7);
+      for (const [x, y] of [[30, 9], [24, 21], [12, 24], [4, 20]]) c.stroke([x, y], [x - 1, y - 2], 1.6, 0.4, () => rgb('#3a0308'), 1.1); // Einbuchtungen
+      for (const [a, b, d] of bones) c.curve(a, b, d, 2.2, 0.8, (t, side) => ramp(['#2a0a0e', '#5a1418', '#8a2a2a'], t + (side > 0 ? 0.2 : 0)), 1.8);
+      c.stroke([12, 3], [13, -1], 2, 0.4, () => rgb('#e8d8c0'), 2); // Kralle
+      return c.done([1, 14]);
+    },
+    wing_phoenix() {
+      const c = canvas();
+      for (let i = 0; i < 9; i++) {
+        const base = bezier([1, 16], [12, 4], [26, 6], i / 8);
+        const tip = [base[0] + 4 + i * 0.7, base[1] + 12 - i * 0.6];
+        c.stroke(base, tip, 4, 0.6, (t) => ramp(['#5a0a08', '#d8261a', '#ff8a1f', '#ffe066'], t), 1 + (i % 2) * 0.4);
+        c.stroke(tip, [tip[0] + 1, tip[1] + 3], 1.6, 0.3, (t) => ramp(['#ffe066', '#fff8d0'], t), 1.4); // Flammenspitze
+      }
+      c.curve([1, 16], [12, 2], [28, 5], 3.4, 1, (t) => ramp(['#3a0606', '#a8140e', '#ffb02e'], t), 2.4);
+      return c.done([1, 16]);
+    },
+    wing_butterfly() {
+      const c = canvas();
+      const upper = (x, y) => ramp(['#1a1a3a', '#4a2ac8', '#4fd8ff'], Math.hypot(x - 2, y - 14) / 26);
+      c.polygon([[1, 14], [6, 3], [18, 0], [30, 3], [31, 10], [22, 15], [1, 16]], upper, 1);
+      c.polygon([[1, 16], [12, 17], [22, 22], [20, 30], [10, 31], [3, 24]], (x, y) => ramp(['#2a1a5a', '#8a3ad8', '#ff74d4'], Math.hypot(x - 2, y - 16) / 18), 0.9);
+      for (const [x, y, r] of [[22, 7, 2.6], [13, 24, 2.2]]) { // Augenflecken
+        c.stroke([x, y], [x, y], r * 2, r * 2, () => rgb('#ffd23f'), 1.4);
+        c.stroke([x, y], [x, y], r, r, () => rgb('#14102a'), 1.6);
+      }
+      c.curve([1, 14], [14, 4], [30, 3], 1, 0.6, () => rgb('#0e0a20'), 1.6);
+      return c.done([1, 15]);
+    },
+    wing_mecha() {
+      const c = canvas();
+      // sechs kantige Metallfedern fächern vom Gelenk aus, jede mit Leuchtfuge
+      for (let i = 5; i >= 0; i--) {
+        const a = -0.35 + i * 0.3, len = 31 - i * 2.6, w = 3.4 - i * 0.2;
+        const from = [2 + i * 0.6, 13 + i * 0.4], dir = [Math.cos(a), Math.sin(a)], side = [-dir[1], dir[0]];
+        const tip = [from[0] + dir[0] * len, from[1] + dir[1] * len];
+        const p = (t, k) => [from[0] + dir[0] * len * t + side[0] * w * k, from[1] + dir[1] * len * t + side[1] * w * k];
+        c.polygon([p(0, -0.6), p(0.85, -1), tip, p(0.85, 0.6), p(0, 0.6)], (x, y) => ramp(['#3a3e48', '#8a90a0', '#dfe3ec'], 0.3 + 0.5 * ((x + y) % 7) / 7 + (i % 2) * 0.15), 1.2 + (i % 2) * 0.3);
+        c.stroke(p(0.1, 0), p(0.8, 0), 0.8, 0.6, () => rgb('#4fe3ff'), 1.9);
+      }
+      c.stroke([1, 13], [3, 15], 4, 4, () => rgb('#2a2d35'), 2.4); // Gelenk
+      return c.done([1, 14]);
+    },
     /* Kostenlose Stücke der Mod (Held Item): Griffpunkt jeweils dort, wo die Faust greift */
     item_lantern() {
       const c = canvas();

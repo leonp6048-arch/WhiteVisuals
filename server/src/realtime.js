@@ -1,5 +1,6 @@
 'use strict';
-/* Echtzeit über WebSocket (/ws): Anwesenheit, Emotes, geänderte Looks, geteiltes Inventar.
+/* Echtzeit über WebSocket (/ws): Anwesenheit, Emotes, geänderte Looks, geteiltes Inventar, Gruppen-Chat und -Sprache.
+   Chat und Sprache werden nur weitergereicht, nie gespeichert.
    Anmeldung mit der ersten Nachricht {type:'auth', token}, damit das Token nie in Adressen oder Logs steht. */
 const { WebSocketServer } = require('ws');
 const { findSession, uuid: cleanUuid } = require('./security.js');
@@ -7,6 +8,8 @@ const { areFriends, friendIds, ownedByPlayer } = require('./players.js');
 const { mayEmote } = require('./catalog.js');
 
 const MAX_WATCH = 100;
+const MAX_VOICE = 4000; // Bytes je Sprachpaket (40 ms µ-law sind 640)
+const VOICE_PER_SECOND = 30;
 const ITEM_ID = /^[a-z0-9_.-]+:[a-z0-9_./-]+$/;
 
 /* Inventar eines Freundes: höchstens 41 Fächer, nur Gegenstand, Anzahl, Haltbarkeit */
@@ -35,7 +38,27 @@ function createHub(db, { heartbeat = 30000 } = {}) {
     }
   }
 
+  /* Gruppe je Verbindung (Mitglieder-UUIDs), für Chat und Sprache ohne Datenbank-Abfrage je Paket */
+  const groups = new Map(); // groupId -> Set(uuid)
+  function setGroup(uuids, groupId) {
+    for (const [id, members] of groups) for (const u of uuids) members.delete(u);
+    if (groupId) groups.set(groupId, new Set(uuids));
+    for (const [id, members] of groups) if (!members.size) groups.delete(id);
+  }
+  const groupmates = (uuid) => {
+    for (const members of groups.values()) if (members.has(uuid)) return [...members].filter((m) => m !== uuid);
+    return [];
+  };
+
   const HANDLERS = {
+    /* Gruppen-Chat: höchstens 256 Zeichen, nur an Mitglieder */
+    async 'group-chat'(socket, m) {
+      const text = typeof m.text === 'string' ? m.text.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 256) : '';
+      const mates = groupmates(socket.uuid);
+      if (!text || !mates.length) return;
+      const name = (await db.one('SELECT name FROM players WHERE uuid = $1', [socket.uuid]))?.name ?? '?';
+      for (const other of mates) notify(other, { type: 'group-chat', uuid: socket.uuid, name, text });
+    },
     async status(socket, m) {
       socket.server = typeof m.server === 'string' && m.server.length <= 80 ? m.server : null;
       await presence(socket, true);
@@ -75,12 +98,22 @@ function createHub(db, { heartbeat = 30000 } = {}) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
 
   wss.on('connection', (socket) => {
-    Object.assign(socket, { uuid: null, server: null, watch: new Set(), invWatch: new Set(), alive: true, budget: 40, queue: Promise.resolve() });
-    const refill = setInterval(() => (socket.budget = Math.min(40, socket.budget + 20)), 1000);
+    Object.assign(socket, { uuid: null, server: null, watch: new Set(), invWatch: new Set(), alive: true, budget: 40, voice: VOICE_PER_SECOND, queue: Promise.resolve() });
+    const refill = setInterval(() => {
+      socket.budget = Math.min(40, socket.budget + 20);
+      socket.voice = VOICE_PER_SECOND;
+    }, 1000);
     const deadline = setTimeout(() => { if (!socket.uuid) socket.close(4001, 'auth'); }, 10000);
     socket.on('pong', () => (socket.alive = true));
     socket.on('error', () => socket.terminate());
-    socket.on('message', (data) => {
+    socket.on('message', (data, binary) => {
+      // Sprache: Binärpaket an alle Gruppenmitglieder, vorne die UUID des Sprechers (36 Zeichen); eigenes Budget
+      if (binary) {
+        if (!socket.uuid || --socket.voice < 0 || data.length > MAX_VOICE) return;
+        const frame = Buffer.concat([Buffer.from(socket.uuid, 'latin1'), data]);
+        for (const other of groupmates(socket.uuid)) { const target = online.get(other); if (target?.readyState === 1) target.send(frame, { binary: true }); }
+        return;
+      }
       if (--socket.budget < 0) return socket.close(4008, 'rate');
       // der Reihe nach verarbeiten
       socket.queue = socket.queue.then(async () => {
@@ -94,6 +127,10 @@ function createHub(db, { heartbeat = 30000 } = {}) {
           online.get(subject)?.close(4000, 'replaced');
           online.set(subject, socket);
           send(socket, { type: 'ready' });
+          const member = await db.one('SELECT group_id FROM group_members WHERE uuid = $1', [subject]);
+          if (member && !groupmates(subject).length) {
+            setGroup((await db.query('SELECT uuid FROM group_members WHERE group_id = $1', [member.group_id])).map((r) => r.uuid), member.group_id);
+          }
           return presence(socket, true);
         }
         if (Object.hasOwn(HANDLERS, message?.type)) await HANDLERS[message.type](socket, message);
@@ -127,6 +164,7 @@ function createHub(db, { heartbeat = 30000 } = {}) {
       });
     },
     notify,
+    setGroup,
     isOnline: (uuid) => online.has(uuid),
     serverOf: (uuid) => online.get(uuid)?.server ?? null,
     /* geänderten Look an alle schicken, die den Spieler gerade sehen */

@@ -75,7 +75,9 @@ function socket(base, token) {
   const ws = new WebSocket(`${base.replace('http', 'ws')}/ws`);
   const inbox = [];
   const waiting = [];
-  ws.on('message', (data) => {
+  const voice = [];
+  ws.on('message', (data, binary) => {
+    if (binary) return voice.push(data);
     const message = JSON.parse(data);
     const i = waiting.findIndex((w) => w.match(message));
     if (i >= 0) waiting.splice(i, 1)[0].resolve(message); else inbox.push(message);
@@ -88,7 +90,7 @@ function socket(base, token) {
     waiting.push({ match: fits, resolve: (m) => { clearTimeout(timer); resolve(m); } });
   });
   ws.on('open', () => ws.send(JSON.stringify({ type: 'auth', token })));
-  return { ws, inbox, next, send: (m) => ws.send(JSON.stringify(m)), closed: new Promise((r) => ws.on('close', (code) => r(code))) };
+  return { ws, inbox, voice, next, send: (m) => ws.send(JSON.stringify(m)), closed: new Promise((r) => ws.on('close', (code) => r(code))) };
 }
 
 const settle = () => new Promise((r) => setTimeout(r, 150));
@@ -256,6 +258,38 @@ async function scenario(injectedDb, expectedKind) {
     assert.strictEqual((await api('GET', '/api/mc/waypoints', { token: b.token })).data.waypoints.length, 1, 'nur der Empfänger löscht');
     await api('DELETE', `/api/mc/waypoints/${sent.data.id}`, { token: b.token });
     assert.strictEqual((await api('GET', '/api/mc/waypoints', { token: b.token })).data.waypoints.length, 0);
+
+    /* Gruppen: nur Freunde einladen, beitreten mit Einladung, Chat und Sprache nur an Mitglieder */
+    assert.strictEqual((await api('POST', '/api/mc/group/invite', { token: a.token, body: { uuid: b.uuid } })).data.error, 'no_group');
+    let group = (await api('POST', '/api/mc/group', { token: a.token, body: { name: 'Crew', color: '#ff3b50' } })).data;
+    assert.deepStrictEqual([group.group.name, group.group.color, group.group.members.length], ['Crew', '#ff3b50', 1]);
+    assert.strictEqual((await api('POST', '/api/mc/group/invite', { token: a.token, body: { uuid: 'f'.repeat(32) } })).status, 403);
+    await api('POST', '/api/mc/group/invite', { token: a.token, body: { uuid: b.uuid } });
+    assert.strictEqual((await wb.next('group-invite')).name, 'Crew');
+    const invites = (await api('GET', '/api/mc/group', { token: b.token })).data.invites;
+    assert.deepStrictEqual(invites.map((i) => [i.name, i.from]), [['Crew', ALICE.name]]);
+    assert.strictEqual((await api('POST', '/api/mc/group/join', { token: b.token, body: { id: 'nope' } })).status, 404);
+    group = (await api('POST', '/api/mc/group/join', { token: b.token, body: { id: invites[0].id } })).data;
+    assert.deepStrictEqual(group.group.members.map((m) => m.name), [ALICE.name, 'Bob_2']);
+    await wa.next('group-changed');
+    wb.send({ type: 'group-chat', text: '  hallo crew  ' });
+    assert.deepStrictEqual(await wa.next('group-chat').then((m) => [m.name, m.text]), ['Bob_2', 'hallo crew']);
+    wa.ws.send(Buffer.from([1, 2, 3, 4]), { binary: true });
+    await settle();
+    assert.strictEqual(wb.voice.length, 1);
+    assert.deepStrictEqual([wb.voice[0].toString('latin1', 0, 36), [...wb.voice[0].subarray(36)]], [a.uuid, [1, 2, 3, 4]]);
+    assert.strictEqual(wa.voice.length, 0, 'eigene Sprache kommt nicht zurück');
+    assert.strictEqual((await api('POST', '/api/mc/waypoints', { token: a.token, body: { to: 'group', x: 5, y: 70, z: 5, dimension: 'minecraft:overworld' } })).status, 201);
+    assert.strictEqual((await wb.next('waypoint')).group, true);
+    await api('DELETE', `/api/mc/waypoints/${(await api('GET', '/api/mc/waypoints', { token: b.token })).data.waypoints[0].id}`, { token: b.token });
+    group = (await api('POST', '/api/mc/group/leave', { token: a.token })).data;
+    assert.strictEqual(group.group, null);
+    const left = (await api('GET', '/api/mc/group', { token: b.token })).data.group;
+    assert.deepStrictEqual([left.owner, left.members.length], [b.uuid, 1], 'Besitz geht weiter');
+    wa.ws.send(Buffer.from([9]), { binary: true });
+    await settle();
+    assert.strictEqual(wb.voice.length, 1, 'nach dem Austritt keine Sprache mehr');
+    await api('POST', '/api/mc/group/leave', { token: b.token });
 
     /* Skins: nur gültige 64×64, nur für Freunde */
     assert.strictEqual((await api('PUT', '/api/mc/skin', { token: a.token, body: { png: png(32, 32).toString('base64') } })).status, 400);

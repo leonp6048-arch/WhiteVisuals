@@ -192,7 +192,10 @@ final class WorldFx {
         }
         // Welt-Partikel: schwebende Lichtpunkte rund um den Spieler
         long now = System.currentTimeMillis();
-        boolean cubes = settings.get("worldparticles.style").equals("cubes") || !settings.enabled("worldparticles");
+        String worldStyle = settings.get("worldparticles.style");
+        // „minicubes“ und „starfield“: dieselbe weite Verteilung wie die Würfel, nur kleiner bzw. nur Sterne
+        boolean cubes = worldStyle.equals("cubes") || worldStyle.equals("minicubes") || worldStyle.equals("starfield") || !settings.enabled("worldparticles");
+        double mini = worldStyle.equals("minicubes") ? 0.32 : worldStyle.equals("starfield") ? 0.9 : 1;
         if (!settings.enabled("worldparticles") && Visuals.plus() && settings.on("vanillaplus.particles")) cubes = false;
         // Stil gewechselt: alte Partikel sofort weg, damit der neue Stil gleich zu sehen ist
         // Vanilla Plus ohne eigene Welt-Partikel: tags feiner Staub im Licht, nachts Glühwürmchen
@@ -205,7 +208,7 @@ final class WorldFx {
         double reach = cubes ? 80 : 20;
         motes.removeIf(mote -> now - mote.born > mote.life || mote.at.squaredDistanceTo(client.player.getEntityPos()) > reach * reach);
         boolean menu = client.currentScreen instanceof MenuScreen && settings.enabled("menuwaves");
-        int wanted = settings.enabled("worldparticles") || menu ? Math.round(settings.number("worldparticles.amount")) : plusMotes && !menu ? 26 : 0;
+        int wanted = settings.enabled("worldparticles") || menu ? Math.round(settings.number("worldparticles.amount") * (mini < 0.5 ? 1.6f : 1)) : plusMotes && !menu ? 26 : 0; // kleine Würfel: mehr davon
         for (int i = 0; i < 10 && motes.size() < wanted; i++) {
             if (!cubes) {
                 motes.add(ambient(client, moteStyle, now));
@@ -213,10 +216,11 @@ final class WorldFx {
             }
             // Glaswürfel in allen Tiefen bis hoch in den Himmel, dazwischen Sterne und kleine Lichter
             int roll = random.nextInt(10), kind = roll < 4 ? 1 : roll < 8 ? 2 : 0; // 40 % Würfel, 40 % Sternchen, 20 % Lichter
+            if (mini < 1) kind = worldStyle.equals("starfield") ? (roll < 8 ? 2 : 0) : roll < 5 ? 1 : roll < 9 ? 2 : 0; // kleine Würfel mit vielen Sternen bzw. nur Sterne
             Vec3d at = client.player.getEntityPos().add((random.nextDouble() - 0.5) * 110, 4 + random.nextDouble() * 56, (random.nextDouble() - 0.5) * 110);
             // weiter weg größer, damit auch ferne Würfel gut zu sehen sind
             double far = Math.min(1, at.subtract(client.player.getEntityPos()).horizontalLength() / 55);
-            double size = (kind == 1 ? 0.15 + Math.pow(random.nextDouble(), 1.5) * 0.65 : 0.1 + random.nextDouble() * 0.12) * (1 + far * 1.4);
+            double size = (kind == 1 ? 0.15 + Math.pow(random.nextDouble(), 1.5) * 0.65 : 0.1 + random.nextDouble() * 0.12) * (1 + far * 1.4) * mini;
             // Würfel mit Abstand zueinander: nie in- oder dicht aneinander (Drift über die ganze Lebenszeit eingerechnet)
             if (kind == 1 && crowded(at, size, now)) continue;
             motes.add(new Mote(at, new Vec3d(random.nextGaussian() * 0.05, 0.02 + random.nextDouble() * 0.06, random.nextGaussian() * 0.05), now, 7000 + random.nextInt(8000), kind, size));
@@ -881,6 +885,22 @@ final class WorldFx {
                     }
                 }
             }
+            case "orbitcrystals" -> { // facettierte Splitter auf gekippten Bahnen, drehen sich selbst, mit Schein und Funkeln
+                int count = Math.round(settings.number("targetfx.count"));
+                double reach = settings.number("targetfx.height") / 100.0, spin = settings.number("targetfx.spin") / 100.0;
+                boolean glow = settings.on("targetfx.glow");
+                for (int i = 0; i < count; i++) {
+                    double lane = (i * 0.618) % 1, tilt = 0.25 + lane * 0.5, a = time * (0.55 + lane * 0.35) + i * Math.PI * 2 / count;
+                    double far = radius * (1.35 + 0.35 * lane);
+                    Vec3d orbit = new Vec3d(Math.cos(a) * far, Math.sin(a * 2 + i) * 0.12, Math.sin(a) * far).rotateX((float) (tilt * (i % 2 == 0 ? 1 : -1)));
+                    Vec3d centre = base.add(0, height * (0.15 + 0.75 * lane) * reach, 0).add(orbit);
+                    double turn = time * 1.7 * spin + i;
+                    Vec3d axis = new Vec3d(Math.sin(turn) * 0.35, 1, Math.cos(turn) * 0.35).normalize();
+                    int tone = Ui.mix(color, second, (float) lane);
+                    shard(centre, axis, turn, (0.2 + 0.12 * ((i * 0.37) % 1)) * size, tone, glow);
+                    if (glow && (now / 90 + i * 7) % 23 == 0) orb(centre.add(axis.multiply(0.25 * size)), 0.12 * size, 0xFFFFFF, 0.9f); // Funkeln
+                }
+            }
             case "crystals" -> {
                 for (int i = 0; i < 8; i++) {
                     double a = time * 0.7 + i * Math.PI * 2 / 8;
@@ -1499,6 +1519,7 @@ final class WorldFx {
 
     private void motes(long now) {
         int color = settings.color("worldparticles.color"), color2 = settings.color("worldparticles.color2");
+        boolean starfield = settings.enabled("worldparticles") && settings.get("worldparticles.style").equals("starfield");
         Paint paint = paint("worldparticles", now);
         if (paint.mode() == 0) { // eine Farbe: wie bisher, nur Sättigung und Helligkeit
             color = adjust(color, paint.saturation(), paint.lightness());
@@ -1519,8 +1540,11 @@ final class WorldFx {
                 double s = mote.size * (1.2 + 0.6 * twinkle), turn = Math.sin(age * 0.6 + mote.born % 13) * 0.3;
                 Vec3d a = right.multiply(Math.cos(turn)).add(up.multiply(Math.sin(turn))), b = up.multiply(Math.cos(turn)).subtract(right.multiply(Math.sin(turn)));
                 int tone = tint >= 0 ? tint : Ui.mix(color, color2, (float) ((mote.born % 100) / 100.0));
-                line(p.subtract(a.multiply(s)), p.add(a.multiply(s)), 0.02, 0xFFFFFF, 0.9f * twinkle);
-                line(p.subtract(b.multiply(s)), p.add(b.multiply(s)), 0.02, 0xFFFFFF, 0.9f * twinkle);
+                // Sternenhimmel: Strahlen in der Partikelfarbe und kräftiger Schein, damit sie auch am Taghimmel leuchten
+                int ray = starfield ? Ui.mix(tone, 0xFFFFFF, 0.35f) : 0xFFFFFF;
+                line(p.subtract(a.multiply(s)), p.add(a.multiply(s)), 0.02, ray, 0.9f * twinkle);
+                line(p.subtract(b.multiply(s)), p.add(b.multiply(s)), 0.02, ray, 0.9f * twinkle);
+                if (starfield) orb(p, s * 2.2, tone, 0.22f * fade);
                 Vec3d c = a.add(b).normalize(), d = a.subtract(b).normalize();
                 line(p.subtract(c.multiply(s * 0.4)), p.add(c.multiply(s * 0.4)), 0.014, tone, 0.6f * twinkle);
                 line(p.subtract(d.multiply(s * 0.4)), p.add(d.multiply(s * 0.4)), 0.014, tone, 0.6f * twinkle);
@@ -1594,7 +1618,7 @@ final class WorldFx {
             c[i] = p.add(local.rotateX((float) tilt).rotateY((float) yaw));
         }
         for (int[] f : CUBE_FACES) quad(c[f[0]], c[f[1]], c[f[2]], c[f[3]], color, 0.2f * fade, 0.3f * fade);
-        double width = Math.max(0.008, size * 0.05);
+        double width = Math.max(size < 0.12 ? 0.004 : 0.008, size * 0.05); // kleine Würfel: feinere Kanten, bleiben scharf
         for (int i = 0; i < 8; i++) for (int bit : CUBE_BITS) if ((i & bit) == 0) line(c[i], c[i | bit], width, Ui.mix(color, 0xFFFFFF, 0.6f), 0.9f * fade);
         orb(p, size * 2.6, color, 0.22f * fade);
     }
@@ -2301,6 +2325,35 @@ final class WorldFx {
         double r = 1.3 * size, y = base.y + 0.02; // Kristall steht auf der Blockoberseite
         textured(new Vec3d(base.x - r, y, base.z - r), new Vec3d(base.x + r, y, base.z - r), new Vec3d(base.x + r, y, base.z + r), new Vec3d(base.x - r, y, base.z + r),
             first, 0.45f * breathe, 0f, 0f, 0.5f, 1f);
+    }
+
+    /**
+     * Langer Kristall-Splitter: sechseckige Doppelpyramide, Flächen je nach Lage heller oder dunkler, helle Kanten,
+     * innen ein Kern; dreht sich um die eigene Achse (turn)
+     */
+    private void shard(Vec3d centre, Vec3d axis, double turn, double size, int color, boolean glow) {
+        Vec3d side = axis.crossProduct(new Vec3d(0, 0, 1));
+        if (side.lengthSquared() < 1e-6) side = new Vec3d(1, 0, 0);
+        side = side.normalize();
+        Vec3d other = axis.crossProduct(side).normalize();
+        Vec3d tip = centre.add(axis.multiply(size * 1.6)), tail = centre.subtract(axis.multiply(size * 0.9));
+        Vec3d[] ring = new Vec3d[6];
+        for (int k = 0; k < 6; k++) {
+            double a = turn + Math.PI * k / 3, r = size * (k % 2 == 0 ? 0.36 : 0.3);
+            ring[k] = centre.add(side.multiply(Math.cos(a) * r)).add(other.multiply(Math.sin(a) * r));
+        }
+        Vec3d light = up.add(right).normalize();
+        for (int k = 0; k < 6; k++) {
+            Vec3d a = ring[k], b = ring[(k + 1) % 6];
+            Vec3d facing = a.add(b).multiply(0.5).subtract(centre).normalize();
+            float shade = 0.35f + 0.45f * (float) Math.max(0, facing.dotProduct(light)); // Licht von oben rechts
+            quad(tip, tip, a, b, Ui.mix(color, 0xFFFFFF, shade * 0.4f), 0.55f + shade * 0.3f, 0.3f);
+            quad(tail, tail, b, a, color, 0.45f, 0.25f);
+            line(a, tip, size * 0.035, Ui.mix(color, 0xFFFFFF, 0.7f), 0.85f);
+            line(a, b, size * 0.025, Ui.mix(color, 0xFFFFFF, 0.5f), 0.6f);
+        }
+        orb(centre.add(axis.multiply(size * 0.3)), size * 0.35, 0xFFFFFF, 0.45f); // heller Kern
+        if (glow) orb(centre, size * 2.2, color, 0.16f);
     }
 
     private void crystal(Vec3d centre, Vec3d axis, double size, int color) {
@@ -3580,19 +3633,83 @@ final class WorldFx {
         for (int i = 0; i < 8; i++) for (int bit : CUBE_BITS) if ((i & bit) == 0) line(c[i], c[i | bit], 0.012, color, 0.95f);
     }
 
-    /** Feiner Rahmen entlang jeder Kante der Form (Treppe = zwei Kästen), auf Wunsch mit weichem Schein */
+    /**
+     * Rahmen entlang jeder Kante der Form (Treppe = zwei Kästen). Stile: Linie, Energie (Farbverlauf läuft die Kanten
+     * entlang, Flächen schimmern innen), Neon (doppelter Schein), Striche (wandern), Ecken, Puls, Regenbogen.
+     */
     private void outline(MinecraftClient client, BlockPos pos) {
         var shape = client.world.getBlockState(pos).getOutlineShape(client.world, pos);
         if (shape.isEmpty()) return;
-        int color = settings.color("blockoutline.color");
+        String style = settings.get("blockoutline.style");
+        int first = settings.color("blockoutline.color"), second = settings.color("blockoutline.color2");
         double width = 0.0075 * settings.number("blockoutline.width") / 100;
         boolean glow = settings.on("blockoutline.glow");
+        double t = (System.currentTimeMillis() % 1_000_000L) / 1000.0;
+        Vec3d centre = Vec3d.ofCenter(pos);
+        if (style.equals("energy")) { // Flächen leicht nach innen versetzt, schimmern im Takt
+            Box box = shape.getBoundingBox().offset(pos).expand(0.002);
+            Vec3d[] c = new Vec3d[8];
+            for (int i = 0; i < 8; i++) c[i] = new Vec3d((i & 1) == 0 ? box.minX : box.maxX, (i & 2) == 0 ? box.minY : box.maxY, (i & 4) == 0 ? box.minZ : box.maxZ);
+            for (int f = 0; f < CUBE_FACES.length; f++) {
+                int[] q = CUBE_FACES[f];
+                float shimmer = 0.06f + 0.05f * (float) Math.sin(t * 2.6 + f * 1.1);
+                quad(c[q[0]], c[q[1]], c[q[2]], c[q[3]], Ui.mix(first, second, 0.5f + 0.5f * (float) Math.sin(t + f)), shimmer, shimmer * 0.5f);
+            }
+        }
+        int[] index = {0};
         shape.forEachEdge((x1, y1, z1, x2, y2, z2) -> {
             Vec3d a = new Vec3d(pos.getX() + x1, pos.getY() + y1, pos.getZ() + z1), b = new Vec3d(pos.getX() + x2, pos.getY() + y2, pos.getZ() + z2);
-            // minimal nach außen, damit die Kante nicht im Block flimmert
-            Vec3d out = a.add(b).multiply(0.5).subtract(Vec3d.ofCenter(pos)).multiply(0.004);
-            if (glow) line(a.add(out), b.add(out), width * 4, color, 0.16f);
-            line(a.add(out), b.add(out), width, Ui.mix(color, 0xFFFFFF, 0.15f), 1f);
+            Vec3d out = a.add(b).multiply(0.5).subtract(centre).multiply(0.004); // minimal nach außen gegen Flimmern
+            a = a.add(out);
+            b = b.add(out);
+            int edge = index[0]++;
+            switch (style) {
+                case "energy" -> { // Abschnitte mit wanderndem Farbverlauf, heller Kern, breiter Schein
+                    int parts = 8;
+                    for (int k = 0; k < parts; k++) {
+                        Vec3d from = a.lerp(b, k / (double) parts), to = a.lerp(b, (k + 1) / (double) parts);
+                        float wave = 0.5f + 0.5f * (float) Math.sin((k / (double) parts + edge * 0.37) * Math.PI * 2 - t * 3.2);
+                        int color = Ui.mix(first, second, wave);
+                        line(from, to, width * 5, color, 0.14f + 0.1f * wave);
+                        line(from, to, width * 1.3, Ui.mix(color, 0xFFFFFF, 0.35f * wave), 0.95f);
+                    }
+                }
+                case "neon" -> {
+                    line(a, b, width * 7, first, 0.09f);
+                    line(a, b, width * 3.5, first, 0.25f);
+                    line(a, b, width * 0.9, Ui.mix(first, 0xFFFFFF, 0.6f), 1f);
+                }
+                case "dashed" -> { // Striche laufen die Kante entlang
+                    double length = a.distanceTo(b), dash = 0.12, shift = (t * 0.35) % (dash * 2);
+                    for (double d = -shift; d < length; d += dash * 2) {
+                        double from = Math.max(0, d), to = Math.min(length, d + dash);
+                        if (to > from) line(a.lerp(b, from / length), a.lerp(b, to / length), width * 1.2, first, 1f);
+                    }
+                }
+                case "corners" -> { // nur Ecken: je Kante ein Stück an beiden Enden
+                    double length = a.distanceTo(b), part = Math.min(0.22, length * 0.3) / Math.max(1e-4, length);
+                    line(a, a.lerp(b, part), width * 1.6, first, 1f);
+                    line(b, b.lerp(a, part), width * 1.6, first, 1f);
+                    if (glow) {
+                        line(a, a.lerp(b, part), width * 5, first, 0.15f);
+                        line(b, b.lerp(a, part), width * 5, first, 0.15f);
+                    }
+                }
+                case "breathe" -> {
+                    float beat = 0.5f + 0.5f * (float) Math.sin(t * 4);
+                    line(a, b, width * (3 + 4 * beat), first, 0.1f + 0.15f * beat);
+                    line(a, b, width, Ui.mix(first, 0xFFFFFF, 0.3f * beat), 1f);
+                }
+                case "rainbow" -> {
+                    int color = java.awt.Color.HSBtoRGB((float) ((t * 0.25 + edge * 0.08) % 1), 0.75f, 1f) & 0xFFFFFF;
+                    if (glow) line(a, b, width * 4, color, 0.16f);
+                    line(a, b, width, color, 1f);
+                }
+                default -> {
+                    if (glow) line(a, b, width * 4, first, 0.16f);
+                    line(a, b, width, Ui.mix(first, 0xFFFFFF, 0.15f), 1f);
+                }
+            }
         });
     }
 

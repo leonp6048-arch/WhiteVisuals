@@ -136,9 +136,12 @@ public final class WhiteVisualsClient implements ClientModInitializer {
                 lastError = System.currentTimeMillis();
             }
         });
+        // Schwert-Designs: Eigenschaft für die Item-Modelle aller Schwerter (vor dem ersten Laden der Ressourcen)
+        de.whitevisuals.mixin.SelectPropertiesAccessor.whitevisuals$ids().put(net.minecraft.util.Identifier.of("whitevisuals", "sword"), SwordLook.TYPE);
         // Cosmetics am eigenen Spieler (Flügel, Hut, Rucksack, Gesicht, Gegenstand)
         net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
             if (renderer instanceof net.minecraft.client.render.entity.PlayerEntityRenderer<?> player) helper.register(new Cosmetics.Feature(player));
+            else MobCosmetics.register(renderer, helper); // Kopf wird beim Zeichnen gesucht (Teil „head“)
         });
         AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
             // Nur beobachten: Der Angriff läuft unverändert weiter
@@ -174,6 +177,8 @@ public final class WhiteVisualsClient implements ClientModInitializer {
         });
 
         // Commands Safe
+        // Gruppen-Chat: Nachrichten mit # vorne gehen nur an die eigene Gruppe, nie an den Server
+        ClientSendMessageEvents.ALLOW_CHAT.register(message -> !OnlineClient.sendGroupChat(net.minecraft.client.MinecraftClient.getInstance(), message));
         ClientSendMessageEvents.ALLOW_COMMAND.register(command -> {
             String name = command.split(" ", 2)[0].toLowerCase(java.util.Locale.ROOT);
             if (name.contains(":")) name = name.substring(name.indexOf(':') + 1);
@@ -229,6 +234,7 @@ public final class WhiteVisualsClient implements ClientModInitializer {
             Visuals.heat(client);
             Dummy.tick(client, settings);
             HoldMyItems.tick(client, settings);
+            Voice.tick(client, settings);
             Visuals.tickOutlines(client);
             FreeLook.tick(client, settings);
             autoSprint(client, settings);

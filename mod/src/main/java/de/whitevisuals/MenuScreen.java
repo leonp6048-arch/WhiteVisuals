@@ -25,7 +25,33 @@ public final class MenuScreen extends Screen {
     private static final int W = 252, H = 214;
     private static final int WHITE = 0xFFFFFFFF, SOFT = 0xFF9C9CA6, FAINT = 0x14FFFFFF;
     private static final String[] SWATCHES = {"accent", "#ffffff", "#ff4d5e", "#ff9a3d", "#ffd23f", "#4dff88", "#4fe3ff", "#8fc4ff", "#8f7bff", "#ff74d4"};
-    private static final Catalog.Module DESIGN = new Catalog.Module("design", "design", List.of(Catalog.ACCENT));
+    private static final Catalog.Module DESIGN = new Catalog.Module("design", "design", Catalog.THEME);
+    /** Icon je Modul; sonst das der Kategorie */
+    private static final Map<String, Ui.Icon> MODULE_ICONS = Map.ofEntries(
+        Map.entry("island", Ui.Icon.LAYOUT), Map.entry("hud", Ui.Icon.LAYOUT), Map.entry("hotbar", Ui.Icon.LAYOUT), Map.entry("scoreboard", Ui.Icon.LAYOUT), Map.entry("bossbar", Ui.Icon.LAYOUT),
+        Map.entry("paperdoll", Ui.Icon.LAYOUT), Map.entry("inventory", Ui.Icon.LAYOUT), Map.entry("invstyle", Ui.Icon.LAYOUT), Map.entry("targethud", Ui.Icon.PERSON), Map.entry("nametags", Ui.Icon.PERSON),
+        Map.entry("friends", Ui.Icon.PERSON), Map.entry("selfnametag", Ui.Icon.PERSON), Map.entry("skin", Ui.Icon.PERSON), Map.entry("playerstyle", Ui.Icon.PERSON), Map.entry("dummy", Ui.Icon.PERSON),
+        Map.entry("mainmenu", Ui.Icon.PLANET), Map.entry("menuwaves", Ui.Icon.WAVE), Map.entry("motionblur", Ui.Icon.WAVE), Map.entry("heathaze", Ui.Icon.WAVE), Map.entry("watermark", Ui.Icon.PENCIL),
+        Map.entry("fps", Ui.Icon.FPS), Map.entry("cps", Ui.Icon.FPS), Map.entry("coords", Ui.Icon.PIN), Map.entry("waypoints", Ui.Icon.PIN), Map.entry("compass", Ui.Icon.PIN),
+        Map.entry("keystrokes", Ui.Icon.KEY), Map.entry("commandsafe", Ui.Icon.KEY), Map.entry("potions", Ui.Icon.DROP), Map.entry("potionfx", Ui.Icon.DROP), Map.entry("fogdistance", Ui.Icon.DROP),
+        Map.entry("armorwarn", Ui.Icon.SHIELD), Map.entry("armorhud", Ui.Icon.SHIELD), Map.entry("serverguard", Ui.Icon.SHIELD), Map.entry("saturation", Ui.Icon.HEART), Map.entry("lowhp", Ui.Icon.HEART),
+        Map.entry("healthbar", Ui.Icon.HEART), Map.entry("eathelper", Ui.Icon.HEART), Map.entry("cooldowns", Ui.Icon.CLOCK), Map.entry("timechanger", Ui.Icon.CLOCK), Map.entry("tnttimer", Ui.Icon.CLOCK),
+        Map.entry("hitcounter", Ui.Icon.TARGET), Map.entry("targetfx", Ui.Icon.TARGET), Map.entry("hitmarker", Ui.Icon.TARGET), Map.entry("crosshair", Ui.Icon.TARGET), Map.entry("hitcolor", Ui.Icon.TARGET),
+        Map.entry("hitboxes", Ui.Icon.TARGET), Map.entry("effectnotify", Ui.Icon.SPARK), Map.entry("particles", Ui.Icon.SPARK), Map.entry("critfx", Ui.Icon.SPARK), Map.entry("totempop", Ui.Icon.SPARK),
+        Map.entry("chestview", Ui.Icon.CHEST), Map.entry("shulker", Ui.Icon.CHEST), Map.entry("lootbox", Ui.Icon.CHEST), Map.entry("streak", Ui.Icon.FIRE), Map.entry("killfx", Ui.Icon.FIRE),
+        Map.entry("fireaura", Ui.Icon.FIRE), Map.entry("lowfire", Ui.Icon.FIRE), Map.entry("totems", Ui.Icon.STAR), Map.entry("worldparticles", Ui.Icon.STAR), Map.entry("aura", Ui.Icon.STAR),
+        Map.entry("crystalaura", Ui.Icon.STAR), Map.entry("speed", Ui.Icon.GAUGE), Map.entry("optimizations", Ui.Icon.GAUGE), Map.entry("jump", Ui.Icon.BOLT), Map.entry("weather", Ui.Icon.BOLT),
+        Map.entry("autosprint", Ui.Icon.BOLT), Map.entry("trails", Ui.Icon.STEPS), Map.entry("breadcrumbs", Ui.Icon.STEPS), Map.entry("hat", Ui.Icon.CROWN), Map.entry("headwear", Ui.Icon.CROWN),
+        Map.entry("mobcosmetics", Ui.Icon.CROWN), Map.entry("cape", Ui.Icon.WING), Map.entry("wings", Ui.Icon.WING), Map.entry("playerglow", Ui.Icon.EYE), Map.entry("friendglow", Ui.Icon.EYE),
+        Map.entry("bright", Ui.Icon.EYE), Map.entry("nooverlay", Ui.Icon.EYE), Map.entry("zoom", Ui.Icon.EYE), Map.entry("freelook", Ui.Icon.EYE), Map.entry("nameprotect", Ui.Icon.EYE),
+        Map.entry("itemswap", Ui.Icon.HAND), Map.entry("viewmodel", Ui.Icon.HAND), Map.entry("swing", Ui.Icon.HAND), Map.entry("miniitems", Ui.Icon.HAND), Map.entry("nohurtcam", Ui.Icon.HAND),
+        Map.entry("equipsmooth", Ui.Icon.HAND), Map.entry("holdmyitems", Ui.Icon.HAND), Map.entry("realhands", Ui.Icon.HAND), Map.entry("outline", Ui.Icon.HAND), Map.entry("helditem", Ui.Icon.HAND),
+        Map.entry("swords", Ui.Icon.SWORD), Map.entry("itemphysics", Ui.Icon.CUBE), Map.entry("blockfx", Ui.Icon.CUBE), Map.entry("blockoutline", Ui.Icon.CUBE), Map.entry("blockoverlay", Ui.Icon.CUBE),
+        Map.entry("blockanim", Ui.Icon.CUBE), Map.entry("backpack", Ui.Icon.CUBE), Map.entry("sounds", Ui.Icon.NOTE), Map.entry("customsounds", Ui.Icon.NOTE), Map.entry("pet", Ui.Icon.PAW),
+        Map.entry("mood", Ui.Icon.PALETTE), Map.entry("shader", Ui.Icon.PALETTE), Map.entry("vanillaplus", Ui.Icon.PALETTE), Map.entry("sky", Ui.Icon.SUN), Map.entry("seasons", Ui.Icon.SUN),
+        Map.entry("aspect", Ui.Icon.CAMERA), Map.entry("rendertweaks", Ui.Icon.CAMERA), Map.entry("chathelper", Ui.Icon.CHAT), Map.entry("chattweaks", Ui.Icon.CHAT), Map.entry("autogg", Ui.Icon.CHAT),
+        Map.entry("emotes", Ui.Icon.CHAT), Map.entry("damagenumbers", Ui.Icon.CHAT), Map.entry("group", Ui.Icon.MIC), Map.entry("online", Ui.Icon.GLOBE), Map.entry("discord", Ui.Icon.GLOBE),
+        Map.entry("trajectories", Ui.Icon.GLOBE), Map.entry("autorespawn", Ui.Icon.POWER), Map.entry("birds", Ui.Icon.WING));
     private static final Map<String, Ui.Icon> CATEGORY_ICONS = Map.of("hud", Ui.Icon.LAYOUT, "effects", Ui.Icon.SPARK, "world", Ui.Icon.SUN, "hand", Ui.Icon.HAND, "cosmetics", Ui.Icon.HEART, "extra", Ui.Icon.GEAR);
 
     /** Klickbare Fläche des zuletzt gezeichneten Bildes */
@@ -72,6 +98,15 @@ public final class MenuScreen extends Screen {
 
     private int accent() {
         return settings.color(Catalog.ACCENT.key());
+    }
+
+    /** ClickGUI-Thema: Tönung der Glasflächen und ihre Deckkraft (Design-Menü) */
+    private int panel() {
+        return settings.color("design.glasscolor");
+    }
+
+    private float glass() {
+        return settings.number("design.opacity") / 92f;
     }
 
     private boolean over(float x, float y, float w, float h) {
@@ -189,13 +224,13 @@ public final class MenuScreen extends Screen {
         float brandW = Ui.boldWidth("WhiteVisuals") + 32, configW = Ui.width("Configs") + 30, editorW = Ui.width(editorLabel) + 30, pointsW = Ui.width(pointsLabel) + 30;
         float friendsW = Ui.width(friendsLabel) + 30;
         float left = total / 2 - (brandW + configW + 18 + editorW + pointsW + friendsW + 20) / 2;
-        Ui.card(context, left, 0, brandW, 18, 9, 0xFFFFFF, 0.9f * appear);
+        Ui.card(context, left, 0, brandW, 18, 9, panel(), 0.9f * glass() * appear);
         Ui.icon(context, Ui.Icon.PLANET, left + 9, 4, 10, WHITE);
         Ui.bold(context, "WhiteVisuals", left + 23, 5, WHITE);
         float cx = left + brandW + 4;
         pill(context, cx, configW, Ui.Icon.SLIDERS, "Configs", appear, this::showConfigs);
         cx += configW + 4;
-        Ui.card(context, cx, 0, 18, 18, 9, 0xFFFFFF, 0.9f * appear);
+        Ui.card(context, cx, 0, 18, 18, 9, panel(), 0.9f * glass() * appear);
         Ui.round(context, cx + 4, 4, 10, 10, 5, 0xFF000000 | accent());
         if (over(cx, 0, 18, 18)) Ui.outline(context, cx, 0, 18, 18, 9, 0x99FFFFFF);
         spot(cx, 0, 18, 18, false, (px, py, b) -> {
@@ -212,7 +247,7 @@ public final class MenuScreen extends Screen {
         float x = 0;
         String needle = search.toLowerCase(Locale.ROOT);
         for (String id : Catalog.CATEGORIES) {
-            Ui.card(context, x, top, COLUMN, columnHeight, 11, 0xFFFFFF, 0.92f * appear);
+            Ui.card(context, x, top, COLUMN, columnHeight, 11, panel(), 0.92f * glass() * appear);
             Ui.bold(context, tr("whitevisuals.category." + id), x + 9, top + 7, WHITE);
             List<Catalog.Module> modules = Catalog.inCategory(id);
             String enabled = String.valueOf(modules.stream().filter(m -> settings.chosen(m.id())).count());
@@ -254,7 +289,7 @@ public final class MenuScreen extends Screen {
 
         // Suche
         float sy = top + columnHeight + 6, sw = 130;
-        Ui.card(context, total / 2 - sw / 2, sy, sw, 16, 8, 0xFFFFFF, 0.92f * appear);
+        Ui.card(context, total / 2 - sw / 2, sy, sw, 16, 8, panel(), 0.92f * glass() * appear);
         if (!search.isEmpty()) Ui.outline(context, total / 2 - sw / 2, sy, sw, 16, 8, 0x80FFFFFF);
         Ui.icon(context, Ui.Icon.SEARCH, total / 2 - sw / 2 + 7, sy + 4, 8, SOFT);
         String shown = search.isEmpty() ? tr("whitevisuals.search") : search + (System.currentTimeMillis() / 500 % 2 == 0 ? "_" : "");
@@ -277,7 +312,7 @@ public final class MenuScreen extends Screen {
      */
     private void preview(DrawContext context, float appear) {
         float x = W + 6;
-        Ui.card(context, x, 0, PREVIEW, H, 14, 0xFFFFFF, 0.95f * appear);
+        Ui.card(context, x, 0, PREVIEW, H, 14, panel(), 0.95f * glass() * appear);
         Ui.bold(context, tr("whitevisuals.preview"), x + 12, 11, WHITE);
         String hint = tr("whitevisuals.preview.hint");
         Ui.text(context, hint, x + PREVIEW / 2f - Ui.width(hint) / 2f, H - 16, SOFT);
@@ -326,7 +361,7 @@ public final class MenuScreen extends Screen {
         context.getMatrices().pushMatrix();
         context.getMatrices().translate(originX, originY);
         context.getMatrices().scale(scale, scale);
-        Ui.card(context, 0, 0, W, H, 14, 0xFFFFFF, 0.95f * appear);
+        Ui.card(context, 0, 0, W, H, 14, panel(), 0.95f * glass() * appear);
         String title = presetsOpen ? "Configs" : editing == DESIGN ? tr("whitevisuals.design") : moduleName(editing.id());
         Ui.bold(context, title, paneX + 2, 11, WHITE);
         button(context, W - 58, 7, 46, tr("whitevisuals.back"), this::back);
@@ -375,8 +410,14 @@ public final class MenuScreen extends Screen {
         switches.put(module.id(), progress);
         boolean hasOptions = !module.options().isEmpty();
         float room = w - (hasOptions ? 46 : 30) - (risk != null ? 11 : 0);
+        boolean icons = settings.on("design.icons");
+        if (icons) {
+            Ui.icon(context, MODULE_ICONS.getOrDefault(module.id(), CATEGORY_ICONS.get(module.category())), x + 5, y + 3.5f, 8,
+                locked ? 0xFF6C6C76 : on ? 0xFF000000 | Ui.mix(accent(), 0xFFFFFF, 0.35f) : hover ? WHITE : SOFT);
+            room -= 12;
+        }
         context.getMatrices().pushMatrix();
-        context.getMatrices().translate(x + 6, 0);
+        context.getMatrices().translate(x + (icons ? 17 : 6), 0);
         context.getMatrices().scale(Math.min(1, room / Ui.width(name)), 1);
         Ui.text(context, name, 0, y + 3.5f, locked ? 0xFF6C6C76 : on || hover ? WHITE : SOFT);
         context.getMatrices().popMatrix();
@@ -761,7 +802,7 @@ public final class MenuScreen extends Screen {
 
     /** Pille der Kopfzeile: Icon und Text, Breite passt zum Text */
     private void pill(DrawContext context, float x, float width, Ui.Icon icon, String label, float appear, Runnable action) {
-        Ui.card(context, x, 0, width, 18, 9, 0xFFFFFF, 0.9f * appear);
+        Ui.card(context, x, 0, width, 18, 9, panel(), 0.9f * glass() * appear);
         if (over(x, 0, width, 18)) Ui.outline(context, x, 0, width, 18, 9, 0x99FFFFFF);
         Ui.icon(context, icon, x + 9, 5, 8, WHITE);
         Ui.text(context, label, x + 21, 5, WHITE);

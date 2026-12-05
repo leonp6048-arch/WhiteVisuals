@@ -46,6 +46,14 @@ final class Online {
     record Emote(String id, long at) {}
     /** Config in der Cloud; json = {"modules": [...], "settings": {...}} */
     record CloudConfig(String id, String name, String json) {}
+    record Member(String uuid, String name, boolean online) {}
+    /** Eigene Gruppe: Name, Farbe (#rrggbb), Besitzer, Mitglieder */
+    record Group(String id, String name, String color, String owner, List<Member> members) {
+        boolean has(String uuid) {
+            return members.stream().anyMatch(m -> m.uuid().equals(uuid));
+        }
+    }
+    record Invite(String id, String name, String from) {}
 
     enum State { OFF, CONNECTING, ONLINE, OFFLINE, UNVERIFIED }
 
@@ -77,6 +85,14 @@ final class Online {
     volatile List<String> locked = List.of();
     /** Wie viele Freunde gerade das eigene Inventar sehen wollen */
     volatile int inventoryWanted;
+    volatile Group group;
+    final List<Invite> invites = new CopyOnWriteArrayList<>();
+    /** Gruppen-Chat: [uuid, Name, Text] (Netz-Thread) */
+    volatile Consumer<String[]> groupChat = m -> {};
+    /** Sprache aus der Gruppe: Sprecher-UUID und µ-law-Daten (Netz-Thread) */
+    volatile java.util.function.BiConsumer<String, byte[]> voice = (u, b) -> {};
+    /** Alle Sendungen nacheinander: Javas WebSocket erlaubt nur eine gleichzeitig */
+    private java.util.concurrent.CompletableFuture<?> outgoing = java.util.concurrent.CompletableFuture.completedFuture(null);
     /** Kurze Meldungen an den Spieler: Textschlüssel und Zusatz */
     volatile Consumer<String[]> notices = n -> {};
     /** Look kam von der Website: auf die eigenen Einstellungen anwenden */
@@ -255,6 +271,25 @@ final class Online {
             return null;
         }
 
+        private final java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+
+        /** Sprache: 36 Zeichen Sprecher-UUID, dann µ-law */
+        @Override
+        public CompletionStage<?> onBinary(WebSocket ws, java.nio.ByteBuffer data, boolean last) {
+            if (bytes.size() < 8192) {
+                byte[] chunk = new byte[data.remaining()];
+                data.get(chunk);
+                bytes.writeBytes(chunk);
+            }
+            if (last) {
+                byte[] all = bytes.toByteArray();
+                bytes.reset();
+                if (attempt == generation && all.length > 36) voice.accept(new String(all, 0, 36, StandardCharsets.ISO_8859_1), java.util.Arrays.copyOfRange(all, 36, all.length));
+            }
+            ws.request(1);
+            return null;
+        }
+
         @Override
         public CompletionStage<?> onClose(WebSocket ws, int code, String reason) {
             run(() -> { if (ws == socket) retry(generation); });
@@ -284,7 +319,14 @@ final class Online {
                 }
                 refreshFriends();
                 refreshWaypoints();
+                refreshGroup();
             }
+            case "group-changed" -> refreshGroup();
+            case "group-invite" -> {
+                refreshGroup();
+                notices.accept(new String[] {"whitevisuals.group.invited", text(m, "name")});
+            }
+            case "group-chat" -> groupChat.accept(new String[] {text(m, "uuid"), text(m, "name"), text(m, "text")});
             case "friends-changed" -> refreshFriends();
             case "presence" -> refreshFriends();
             case "waypoint" -> {
@@ -582,10 +624,88 @@ final class Online {
     /* ---------- Echtzeit ---------- */
 
     private void message(JsonObject message) {
-        run(() -> {
+        String text = message.toString();
+        push(open -> open.sendText(text, true));
+    }
+
+    /** Hinten an die Sende-Kette; ein Fehler bricht die Kette nicht ab */
+    private synchronized void push(java.util.function.Function<WebSocket, CompletionStage<?>> send) {
+        outgoing = outgoing.handle((r, e) -> null).thenCompose(x -> {
             WebSocket open = socket;
-            if (open != null && online()) open.sendText(message.toString(), true).get(8, TimeUnit.SECONDS);
+            return open != null && online() ? send.apply(open).toCompletableFuture() : java.util.concurrent.CompletableFuture.completedFuture(null);
         });
+    }
+
+    /** Ein Sprachpaket an die Gruppe; zu viele wartende werden verworfen statt nachzuhinken */
+    void sendVoice(byte[] frame) {
+        if (group == null || !online() || pendingVoice.get() > 3) return;
+        pendingVoice.incrementAndGet();
+        java.nio.ByteBuffer data = java.nio.ByteBuffer.wrap(frame);
+        push(open -> open.sendBinary(data, true).whenComplete((r, e) -> pendingVoice.decrementAndGet()));
+    }
+
+    private final java.util.concurrent.atomic.AtomicInteger pendingVoice = new java.util.concurrent.atomic.AtomicInteger();
+
+    /* ---------- Gruppe ---------- */
+
+    private void refreshGroup() throws IOException, InterruptedException {
+        readGroup(send("GET", "/api/mc/group", null, true));
+    }
+
+    private void readGroup(JsonObject result) {
+        JsonElement g = result.get("group");
+        if (g == null || g.isJsonNull()) {
+            group = null;
+        } else {
+            JsonObject o = g.getAsJsonObject();
+            List<Member> members = new ArrayList<>();
+            for (JsonElement e : o.getAsJsonArray("members")) {
+                JsonObject m = e.getAsJsonObject();
+                members.add(new Member(text(m, "uuid"), text(m, "name"), m.get("online").getAsBoolean()));
+            }
+            group = new Group(text(o, "id"), text(o, "name"), text(o, "color"), text(o, "owner"), List.copyOf(members));
+        }
+        List<Invite> next = new ArrayList<>();
+        for (JsonElement e : result.getAsJsonArray("invites")) {
+            JsonObject i = e.getAsJsonObject();
+            next.add(new Invite(text(i, "id"), text(i, "name"), text(i, "from")));
+        }
+        invites.clear();
+        invites.addAll(next);
+    }
+
+    void createGroup(String groupName, String color) {
+        action(() -> readGroup(send("POST", "/api/mc/group", object("name", groupName, "color", color), true)));
+    }
+
+    void inviteToGroup(String friend) {
+        action(() -> {
+            readGroup(send("POST", "/api/mc/group/invite", object("uuid", friend), true));
+            notices.accept(new String[] {"whitevisuals.group.sent", ""});
+        });
+    }
+
+    void joinGroup(String id) {
+        action(() -> readGroup(send("POST", "/api/mc/group/join", object("id", id), true)));
+    }
+
+    void declineGroup(String id) {
+        action(() -> readGroup(send("DELETE", "/api/mc/group/invite/" + id.replaceAll("[^0-9a-f]", ""), null, true)));
+    }
+
+    void leaveGroup() {
+        action(() -> readGroup(send("POST", "/api/mc/group/leave", new JsonObject(), true)));
+    }
+
+    void groupChat(String text) {
+        if (group != null) message(object("type", "group-chat", "text", text));
+    }
+
+    /** Gruppenmitglied mit diesem Namen (für Looks und Leuchten auch ohne direkte Freundschaft) */
+    Member groupMember(String memberName) {
+        Group g = group;
+        if (g != null) for (Member m : g.members()) if (m.name().equalsIgnoreCase(memberName)) return m;
+        return null;
     }
 
     /** Server, auf dem man spielt, an Freunde (null = nicht teilen); nur bei Änderung */
@@ -616,6 +736,14 @@ final class Online {
                 looks.put(text(player, "uuid"), map(player.getAsJsonObject("look")));
             }
         });
+    }
+
+    /** Leer gemerkte Looks (Spieler nutzte WhiteVisuals noch nicht) erneut abfragen */
+    void forgetEmpty(List<UUID> players) {
+        for (UUID id : players) {
+            Map<String, String> look = looks.get(id.toString());
+            if (look != null && look.isEmpty()) looks.remove(id.toString());
+        }
     }
 
     void emote(String id) {

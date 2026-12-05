@@ -168,6 +168,12 @@ public final class SelfCheck {
         Settings missing = new Settings(file);
         missing.reload();
         assert missing.enabled("island") && missing.enabled("targethud") && !missing.enabled("fps");
+        // Gruppen-Sprache: µ-law hin und zurück bleibt nah am Original (Fehler wächst mit der Lautstärke, wie bei G.711)
+        for (int sample = -32768; sample <= 32767; sample += 97) {
+            int back = Voice.decode(Voice.encode(sample));
+            assert Math.abs(back - sample) <= Math.abs(sample) / 16 + 16 : sample + " → " + back;
+        }
+        assert Voice.decode(Voice.encode(0)) == 0;
         System.out.println("Mod: alle Prüfungen bestanden.");
     }
 }

@@ -1,0 +1,134 @@
+"""Eigene Schwert-Designs (nur Aussehen): 32x32-Texturen, Modelle und die Item-Modelle aller Schwerter.
+
+Die Schwerter des Spiels bekommen ein Item-Modell mit der Eigenschaft whitevisuals:sword (SwordLook.java): ist das Modul
+an, zeigt es das gewählte Design, sonst wie immer das Modell des Spiels. Aufruf aus WhiteVisuals/: python mod/tools/swords.py
+"""
+import json
+import math
+from pathlib import Path
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[1] / "src/main/resources/assets"
+MATERIALS = ["wooden", "stone", "copper", "iron", "golden", "diamond", "netherite"]
+SIZE = 32
+HILT, TIP = (9.0, 23.0), (29.0, 3.0)  # Griff unten links, Spitze oben rechts wie im Spiel
+
+
+def hexrgb(h):
+    return tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
+
+
+def ramp(colors, t):
+    t = min(0.999, max(0.0, t)) * (len(colors) - 1)
+    i = int(t)
+    a, b = hexrgb(colors[i]), hexrgb(colors[min(i + 1, len(colors) - 1)])
+    return tuple(round(a[k] + (b[k] - a[k]) * (t - i)) for k in range(3))
+
+
+# Klinge (Verlauf vom Griff zur Spitze, Mitte zu Kante), Kante, Parierstange, Griff, Knauf, Breite, Kantenform
+DESIGNS = {
+    "inferno": dict(blade=["#ff3b1f", "#ff9a1f", "#fff2a0"], core="#fffbe6", edge="#7a1408", guard=["#3a2418", "#d9a441"],
+                  grip=["#5a1010", "#2a0808"], pommel="#d9a441", width=2.6, wave=1.0),
+    "frostbite": dict(blade=["#2a6fd6", "#7fd8ff", "#e8fcff"], core="#ffffff", edge="#163a7a", guard=["#c9d6e8", "#7f8fa8"],
+                  grip=["#2a3a5a", "#16203a"], pommel="#bfefff", width=2.5, facets=True),
+    "voidblade": dict(blade=["#1a0b2e", "#5a2aa8", "#b98cff"], core="#e6ccff", edge="#0a0414", guard=["#141018", "#3a2a4a"],
+                 grip=["#241830", "#100818"], pommel="#b98cff", width=2.4),
+    "royal": dict(blade=["#b8c2d4", "#eef2f8", "#ffffff"], core="#ffffff", edge="#c9a24a", guard=["#f2cf5c", "#a87c22"],
+                  grip=["#1f3a8a", "#10204a"], pommel="#4fa3ff", width=2.4),
+    "laser": dict(blade=["#4fe3ff", "#9ff0ff", "#ffffff"], core="#ffffff", edge=None, guard=["#8a8f9c", "#4a4e58"],
+                  grip=["#2a2c33", "#5a5e68"], pommel="#ff3b50", width=2.0, glow=True),
+    "jade": dict(blade=["#0f5a34", "#2fbf6a", "#bfffd8"], core="#eafff2", edge="#073a20", guard=["#d9b45a", "#7a5a1a"],
+                 grip=["#3a2a1a", "#1a120a"], pommel="#4dff88", width=2.6, facets=True),
+}
+
+
+def draw(design):
+    d = DESIGNS[design]
+    img = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
+    px = img.load()
+    ax, ay = HILT
+    bx, by = TIP
+    dx, dy = bx - ax, by - ay
+    length = math.hypot(dx, dy)
+    ux, uy = dx / length, dy / length
+    nx, ny = -uy, ux
+    blade = set()
+    for y in range(SIZE):
+        for x in range(SIZE):
+            cx, cy = x + 0.5 - ax, y + 0.5 - ay
+            t = (cx * ux + cy * uy) / length
+            side = cx * nx + cy * ny
+            if t < 0.04 or t > 1:
+                continue
+            w = d["width"] * min(1.0, (1 - t) * 5)  # spitz zulaufend
+            if d.get("wave"):
+                w += 0.6 * math.sin(t * 18) * (1 - t)  # Flammenkante
+            if abs(side) > w:
+                continue
+            across = abs(side) / max(w, 0.01)
+            if d.get("facets"):  # Facetten: Licht auf einer Seite
+                light = 0.25 if side > 0 else -0.1
+            else:
+                light = 0.15 * (1 - across)
+            color = ramp(d["blade"], t * 0.75 + (1 - across) * 0.25 + light)
+            if across < 0.28 and t > 0.08:
+                color = tuple(round(c + (v - c) * 0.6) for c, v in zip(color, hexrgb(d["core"])))  # heller Kern
+            px[x, y] = color + (255,)
+            blade.add((x, y))
+    # Kante: ein Pixel Umriss um die Klinge
+    if d["edge"]:
+        for x, y in list(blade):
+            for ox, oy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                nx_, ny_ = x + ox, y + oy
+                if 0 <= nx_ < SIZE and 0 <= ny_ < SIZE and (nx_, ny_) not in blade and px[nx_, ny_][3] == 0:
+                    px[nx_, ny_] = hexrgb(d["edge"]) + (255,)
+    elif d.get("glow"):  # Laser: weicher Schein statt Kante
+        for x, y in list(blade):
+            for ox in range(-2, 3):
+                for oy in range(-2, 3):
+                    nx_, ny_ = x + ox, y + oy
+                    if 0 <= nx_ < SIZE and 0 <= ny_ < SIZE and px[nx_, ny_][3] == 0:
+                        dist = math.hypot(ox, oy)
+                        px[nx_, ny_] = hexrgb(d["blade"][0]) + (max(40, 150 - int(dist * 45)),)
+
+    def stroke(a, b, width, colors, stripes=False):
+        sx, sy = a
+        ex, ey = b
+        ln = math.hypot(ex - sx, ey - sy) or 1
+        for y in range(SIZE):
+            for x in range(SIZE):
+                cx, cy = x + 0.5 - sx, y + 0.5 - sy
+                t = max(0.0, min(1.0, (cx * (ex - sx) + cy * (ey - sy)) / (ln * ln)))
+                dist = math.hypot(sx + (ex - sx) * t - x - 0.5, sy + (ey - sy) * t - y - 0.5)
+                if dist <= width / 2:
+                    k = (int(t * ln) % 2) if stripes else (dist / (width / 2))
+                    px[x, y] = ramp(colors, k) + (255,)
+
+    # Griff, Parierstange, Knauf
+    stroke((ax, ay), (ax - 5.2, ay + 5.2), 2.2, d["grip"], stripes=True)
+    stroke((ax - nx * 4.4, ay - ny * 4.4), (ax + nx * 4.4, ay + ny * 4.4), 2.0, d["guard"])
+    stroke((ax - 6.2, ay + 6.2), (ax - 6.2, ay + 6.2), 2.6, [d["pommel"], d["pommel"]])
+    return img
+
+
+def main():
+    textures = ROOT / "whitevisuals/textures/item"
+    models = ROOT / "whitevisuals/models/item"
+    items = ROOT / "minecraft/items"
+    for folder in (textures, models, items):
+        folder.mkdir(parents=True, exist_ok=True)
+    for design in DESIGNS:
+        draw(design).save(textures / f"sword_{design}.png")
+        (models / f"sword_{design}.json").write_text(json.dumps(
+            {"parent": "minecraft:item/handheld", "textures": {"layer0": f"whitevisuals:item/sword_{design}"}}, indent=2) + "\n", encoding="utf-8")
+    for material in MATERIALS:
+        model = {"model": {
+            "type": "minecraft:select", "property": "whitevisuals:sword",
+            "cases": [{"when": design, "model": {"type": "minecraft:model", "model": f"whitevisuals:item/sword_{design}"}} for design in DESIGNS],
+            "fallback": {"type": "minecraft:model", "model": f"minecraft:item/{material}_sword"}}}
+        (items / f"{material}_sword.json").write_text(json.dumps(model, indent=2) + "\n", encoding="utf-8")
+    print("ok", len(DESIGNS), "Designs,", len(MATERIALS), "Schwerter")
+
+
+if __name__ == "__main__":
+    main()

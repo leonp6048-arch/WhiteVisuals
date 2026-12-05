@@ -43,6 +43,10 @@ public final class HudGameTest implements FabricClientGameTest {
             quick(context);
             return;
         }
+        if (Boolean.getBoolean("wv.v19")) {
+            v19(context);
+            return;
+        }
         if (Boolean.getBoolean("wv.v18")) {
             v18(context);
             return;
@@ -552,6 +556,111 @@ public final class HudGameTest implements FabricClientGameTest {
             context.getInput().releaseKey(GLFW.GLFW_KEY_LEFT_SHIFT);
             context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
             context.waitTicks(5);
+        }
+    }
+
+    /** v0.1.9: Nebel, Mini-Würfel, Block-Rahmen-Stile, Schwerter, Flügel, Einfärbung, Mob-Hüte, Freunde-Leuchten, Orbit-Kristalle, Menü mit Icons und Thema, Gruppe */
+    private void v19(ClientGameTestContext context) {
+        context.runOnClient(client -> client.options.getEnableVsync().setValue(false));
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            world.getClientWorld().waitForChunksRender();
+            for (String command : new String[] {"gamemode creative @a", "time set 6000", "weather clear", "gamerule doDaylightCycle false",
+                "execute at @p run fill ~-16 ~-1 ~-16 ~16 ~-1 ~16 minecraft:smooth_stone", "execute at @p run fill ~-16 ~ ~-16 ~16 ~12 ~16 minecraft:air",
+                "tp @a ~ ~ ~ 0 0", "item replace entity @a weapon.mainhand with minecraft:diamond_sword"}) {
+                world.getServer().runCommand(command);
+                context.waitTicks(2);
+            }
+            int[] home = new int[3];
+            context.runOnClient(client -> {
+                home[0] = (int) Math.floor(client.player.getX());
+                home[1] = (int) client.player.getY();
+                home[2] = (int) Math.floor(client.player.getZ());
+            });
+            String at = home[0] + ".5 " + home[1] + " " + home[2] + ".5";
+            // Nebel-Distanz: nah (Ende 20 %) gegen aus
+            world.getServer().runCommand("tp @a " + at + " 0 5");
+            config("", "");
+            context.waitTicks(30);
+            context.takeScreenshot("v19-fog-off");
+            config("\"fogdistance\"", "\"fogdistance.start\":\"0\",\"fogdistance.end\":\"20\"");
+            context.waitTicks(30);
+            context.takeScreenshot("v19-fog-near");
+            // Schwerter in der Hand
+            for (String design : new String[] {"inferno", "frostbite", "voidblade", "royal", "laser", "jade"}) {
+                config("\"swords\"", "\"swords.design\":\"" + design + "\"");
+                context.waitTicks(30);
+                context.takeScreenshot("v19-sword-" + design);
+            }
+            config("\"swords\"", "\"swords.design\":\"laser\"");
+            context.waitTicks(30);
+            context.getInput().pressKey(options -> options.inventoryKey);
+            context.waitTicks(10);
+            context.takeScreenshot("v19-sword-inventory");
+            context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+            context.waitTicks(5);
+            // Block-Rahmen-Stile an einer Treppe
+            world.getServer().runCommand(String.format(java.util.Locale.ROOT, "setblock %d %d %d minecraft:oak_stairs", home[0], home[1], home[2] + 2));
+            world.getServer().runCommand("tp @a " + at + " 0 35");
+            for (String style : new String[] {"energy", "neon", "dashed", "corners", "breathe", "rainbow"}) {
+                config("\"blockoutline\"", "\"blockoutline.style\":\"" + style + "\"");
+                context.waitTicks(30);
+                context.takeScreenshot("v19-outline-" + style);
+            }
+            world.getServer().runCommand(String.format(java.util.Locale.ROOT, "setblock %d %d %d minecraft:air", home[0], home[1], home[2] + 2));
+            // Mini-Würfel und Sternenhimmel
+            world.getServer().runCommand("tp @a " + at + " 0 -30");
+            for (String style : new String[] {"minicubes", "starfield"}) {
+                config("\"worldparticles\"", "\"worldparticles.style\":\"" + style + "\"");
+                context.waitTicks(80);
+                context.takeScreenshot("v19-world-" + style);
+            }
+            // Mob-Hüte: benanntes Schwein, Zombie, Kuh
+            world.getServer().runCommand("tp @a " + at + " 0 15");
+            world.getServer().runCommand(String.format(java.util.Locale.ROOT, "summon minecraft:pig %d.5 %d %d.5 {NoAI:1b,CustomName:\"Bacon\",Rotation:[180f,0f]}", home[0] - 1, home[1], home[2] + 3));
+            world.getServer().runCommand(String.format(java.util.Locale.ROOT, "summon minecraft:zombie %d.5 %d %d.5 {NoAI:1b,Silent:1b,Invulnerable:1b,Rotation:[180f,0f]}", home[0] + 1, home[1], home[2] + 4));
+            world.getServer().runCommand(String.format(java.util.Locale.ROOT, "summon minecraft:cow %d.5 %d %d.5 {NoAI:1b,Rotation:[160f,0f]}", home[0] + 3, home[1], home[2] + 3));
+            config("\"mobcosmetics\"", "\"mobcosmetics.mobs\":\"all\",\"mobcosmetics.hat\":\"crown\"");
+            context.waitTicks(30);
+            context.takeScreenshot("v19-mob-crowns");
+            config("\"mobcosmetics\"", "\"mobcosmetics.mobs\":\"named\",\"mobcosmetics.hat\":\"wizard\",\"mobcosmetics.tintstrength\":\"80\",\"mobcosmetics.tint\":\"#4dff88\"");
+            context.waitTicks(30);
+            context.takeScreenshot("v19-mob-named-tint");
+            world.getServer().runCommand("kill @e[type=!player]");
+            // Übungs-Puppe als Freund: Freunde-Leuchten, Spieler-Leuchten Regenbogen, Orbit-Kristalle
+            context.runOnClient(client -> de.whitevisuals.Visuals.testFriend("Dummy"));
+            config("\"dummy\",\"friendglow\"", "\"friendglow.style\":\"shine\"");
+            context.waitTicks(40);
+            context.takeScreenshot("v19-friendglow");
+            config("\"dummy\",\"targetfx\"", "\"targetfx.mode\":\"orbitcrystals\",\"targetfx.color\":\"#8fd8ff\",\"targetfx.color2\":\"#ffffff\"");
+            context.waitTicks(20);
+            context.runOnClient(client -> client.world.getPlayers().forEach(p -> { if (p != client.player) de.whitevisuals.Visuals.testTarget(p); }));
+            context.waitTicks(10);
+            context.takeScreenshot("v19-orbitcrystals");
+            config("\"dummy\",\"playerglow\"", "\"playerglow.scope\":\"players\",\"playerglow.colormode\":\"rainbow\",\"playerglow.style\":\"glow\"");
+            context.waitTicks(30);
+            context.takeScreenshot("v19-playerglow-rainbow");
+            // Flügel neu, eingefärbt; von hinten
+            world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:air");
+            context.runOnClient(client -> client.options.setPerspective(Perspective.THIRD_PERSON_BACK));
+            for (String wing : new String[] {"wing_dragon", "wing_phoenix", "wing_butterfly", "wing_mecha"}) {
+                config("\"wings\"", "\"wings.design\":\"" + wing + "\"");
+                context.waitTicks(30);
+                context.takeScreenshot("v19-" + wing);
+            }
+            config("\"wings\"", "\"wings.design\":\"seraph\",\"wings.tint\":\"#ff3b50\",\"wings.tintstrength\":\"85\"");
+            context.waitTicks(30);
+            context.takeScreenshot("v19-wing-tint");
+            context.runOnClient(client -> client.options.setPerspective(Perspective.FIRST_PERSON));
+            // Modulmenü mit Icons und eigenem Thema; Gruppen-Menü
+            config("\"mainmenu\"", "\"design.glasscolor\":\"#4fe3ff\",\"design.accent\":\"#4dff88\"");
+            context.waitTicks(20);
+            context.runOnClient(client -> client.setScreen(MenuScreen.testOpen(null)));
+            context.waitTicks(25);
+            context.takeScreenshot("v19-menu-icons-theme");
+            context.runOnClient(client -> client.setScreen(new de.whitevisuals.GroupScreen(null)));
+            context.waitTicks(15);
+            context.takeScreenshot("v19-group-screen");
+            context.runOnClient(client -> client.setScreen(null));
         }
     }
 

@@ -1,0 +1,54 @@
+{
+  "model": {
+    "type": "minecraft:select",
+    "property": "whitevisuals:sword",
+    "cases": [
+      {
+        "when": "inferno",
+        "model": {
+          "type": "minecraft:model",
+          "model": "whitevisuals:item/sword_inferno"
+        }
+      },
+      {
+        "when": "frostbite",
+        "model": {
+          "type": "minecraft:model",
+          "model": "whitevisuals:item/sword_frostbite"
+        }
+      },
+      {
+        "when": "voidblade",
+        "model": {
+          "type": "minecraft:model",
+          "model": "whitevisuals:item/sword_voidblade"
+        }
+      },
+      {
+        "when": "royal",
+        "model": {
+          "type": "minecraft:model",
+          "model": "whitevisuals:item/sword_royal"
+        }
+      },
+      {
+        "when": "laser",
+        "model": {
+          "type": "minecraft:model",
+          "model": "whitevisuals:item/sword_laser"
+        }
+      },
+      {
+        "when": "jade",
+        "model": {
+          "type": "minecraft:model",
+          "model": "whitevisuals:item/sword_jade"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "minecraft:item/golden_sword"
+    }
+  }
+}

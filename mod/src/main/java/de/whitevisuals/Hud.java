@@ -158,6 +158,7 @@ public final class Hud {
         trajectoryInfo(context);
         if (settings.enabled("crosshair") && client.options.getPerspective().isFirstPerson()) crosshair(context);
         if (settings.enabled("armorhud")) armor(context, client);
+        if (settings.enabled("group")) speakers(context, client);
 
         boxes.clear();
         Matrix3x2fStack matrices = context.getMatrices();
@@ -985,6 +986,30 @@ public final class Hud {
                 context.fill(x, y - size - 1, x + 1, y - 1, color);
                 context.fill(x, y + 2, x + 1, y + size + 2, color);
             }
+        }
+    }
+
+    /** Gruppen-Sprache: wer gerade spricht (und das eigene Mikrofon), rechts oben untereinander */
+    private void speakers(DrawContext context, MinecraftClient client) {
+        Online online = OnlineClient.online;
+        Online.Group group = online == null ? null : online.group;
+        if (group == null) return;
+        int color = 0x4DFF88;
+        try {
+            color = Integer.parseInt(group.color().substring(1), 16);
+        } catch (RuntimeException keep) {
+            // Standardfarbe
+        }
+        float y = 6;
+        String me = client.getSession().getUsername();
+        for (Online.Member member : group.members()) {
+            boolean own = member.name().equalsIgnoreCase(me);
+            if (!(own ? Voice.talking() : Voice.speaking(member.uuid()))) continue;
+            float w = Ui.width(member.name()) + 24, x = context.getScaledWindowWidth() - w - 6;
+            Ui.card(context, x, y, w, 15, 7.5f, color, 0.85f);
+            Ui.icon(context, Ui.Icon.MIC, x + 6, y + 3.5f, 8, 0xFF000000 | color);
+            Ui.text(context, member.name(), x + 17, y + 4, 0xFFFFFFFF);
+            y += 18;
         }
     }
 }
