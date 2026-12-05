@@ -43,6 +43,10 @@ public final class HudGameTest implements FabricClientGameTest {
             quick(context);
             return;
         }
+        if (Boolean.getBoolean("wv.v20")) {
+            v20(context);
+            return;
+        }
         if (Boolean.getBoolean("wv.v19")) {
             v19(context);
             return;
@@ -557,6 +561,159 @@ public final class HudGameTest implements FabricClientGameTest {
             context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
             context.waitTicks(5);
         }
+    }
+
+    /** v0.2.0: FT Helper, Item Scroller, ViewModel (leere Hand, Essen), Freunde-Leuchten vor Feuer, Bilder für die Website */
+    private void v20(ClientGameTestContext context) {
+        context.runOnClient(client -> client.options.getEnableVsync().setValue(false));
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            world.getClientWorld().waitForChunksRender();
+            for (String command : new String[] {"gamemode creative @a", "time set 6000", "weather clear", "gamerule doDaylightCycle false",
+                "execute at @p run fill ~-16 ~-1 ~-16 ~16 ~-1 ~16 minecraft:smooth_stone", "execute at @p run fill ~-16 ~ ~-16 ~16 ~12 ~16 minecraft:air",
+                "tp @a ~ ~ ~ 0 0", "item replace entity @a weapon.mainhand with minecraft:air"}) {
+                world.getServer().runCommand(command);
+                context.waitTicks(2);
+            }
+            int[] home = new int[3];
+            context.runOnClient(client -> {
+                home[0] = (int) Math.floor(client.player.getX());
+                home[1] = (int) client.player.getY();
+                home[2] = (int) Math.floor(client.player.getZ());
+            });
+            String at = home[0] + ".5 " + home[1] + " " + home[2] + ".5";
+            // FT Helper: Ankündigungen wie im Chat, eigener Timer, Wechsel der Anarchie
+            de.whitevisuals.FtHelper.testServer = true;
+            config("\"fthelper\"", "");
+            context.waitTicks(30);
+            context.runOnClient(client -> {
+                var chat = client.inGameHud.getChatHud();
+                chat.addMessage(net.minecraft.text.Text.literal("[Анархия-212] Мистический сундук появится через 4 минуты"));
+                chat.addMessage(net.minecraft.text.Text.literal("[Анархия-212] Вулкан начнётся через 0:45 на координатах 120 64 -340"));
+                chat.addMessage(net.minecraft.text.Text.literal("[Анархия-212] Маяк-убийца появился! x: 15 y: 70 z: -900"));
+                de.whitevisuals.FtHelper.command("fth add 12 Мой сундук");
+            });
+            context.waitTicks(10);
+            context.takeScreenshot("v20-fthelper");
+            context.runOnClient(client -> {
+                de.whitevisuals.FtHelper.command("an305");
+                client.inGameHud.getChatHud().addMessage(net.minecraft.text.Text.literal("Аирдроп через 9 минут"));
+            });
+            config("\"fthelper\"", "\"fthelper.allanarchies\":\"true\"");
+            context.waitTicks(30);
+            context.takeScreenshot("v20-fthelper-all");
+            // Events-Menü aus dem Modulmenü
+            context.runOnClient(client -> client.setScreen(MenuScreen.testOpen(null)));
+            context.waitTicks(25);
+            context.takeScreenshot("v20-menu-events-pill");
+            context.runOnClient(client -> client.setScreen(new de.whitevisuals.EventsScreen(null)));
+            context.waitTicks(15);
+            context.takeScreenshot("v20-events-menu");
+            context.runOnClient(client -> client.setScreen(null));
+            de.whitevisuals.FtHelper.testServer = false;
+            config("\"fthelper\"", "");
+            context.waitTicks(30);
+            context.takeScreenshot("v20-fthelper-offserver");
+            // Item Scroller: Shift gedrückt über fünf Inventarfächer ziehen, alle landen in der Hotbar
+            world.getServer().runCommand("gamemode survival @a"); // Überlebens-Inventar statt Kreativ-Tabs
+            for (int i = 0; i < 5; i++) world.getServer().runCommand("item replace entity @a inventory." + i + " with minecraft:oak_log 16");
+            config("\"itemscroller\"", "");
+            context.waitTicks(30);
+            context.getInput().pressKey(options -> options.inventoryKey);
+            context.waitTicks(10);
+            context.runOnClient(client -> {
+                var screen = (net.minecraft.client.gui.screen.ingame.HandledScreen<?>) client.currentScreen;
+                var box = (de.whitevisuals.mixin.HandledScreenAccessor) screen;
+                java.util.function.IntFunction<net.minecraft.client.gui.Click> over = id -> {
+                    var slot = screen.getScreenHandler().getSlot(id);
+                    return new net.minecraft.client.gui.Click(box.whitevisuals$x() + slot.x + 8, box.whitevisuals$y() + slot.y + 8,
+                        new net.minecraft.client.input.MouseInput(0, GLFW.GLFW_MOD_SHIFT));
+                };
+                screen.mouseClicked(over.apply(9), false);
+                for (int id = 9; id <= 13; id++) screen.mouseDragged(over.apply(id), 0, 0);
+                screen.mouseReleased(over.apply(13));
+            });
+            context.waitTicks(10);
+            context.takeScreenshot("v20-itemscroller");
+            context.runOnClient(client -> {
+                int moved = 0; // 5 × 16 Stämme stapeln sich in der Hotbar
+                for (int i = 0; i < 9; i++) if (client.player.getInventory().getStack(i).isOf(net.minecraft.item.Items.OAK_LOG)) moved += client.player.getInventory().getStack(i).getCount();
+                if (moved != 80) throw new AssertionError("Item Scroller: " + moved + " von 80 in der Hotbar");
+            });
+            context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+            context.waitTicks(5);
+            // Inventar-HUD mit Stapel-Zahlen (Pfeile, Enderperlen, Erfahrungsfläschchen)
+            for (String command : new String[] {"item replace entity @a inventory.5 with minecraft:arrow 37", "item replace entity @a inventory.6 with minecraft:ender_pearl 16",
+                "item replace entity @a inventory.7 with minecraft:experience_bottle 64", "item replace entity @a inventory.8 with minecraft:golden_apple 3"}) world.getServer().runCommand(command);
+            config("\"inventory\"", "");
+            context.waitTicks(30);
+            context.takeScreenshot("v20-inventory-counts");
+            world.getServer().runCommand("clear @a");
+            world.getServer().runCommand("gamemode creative @a");
+            // ViewModel: stark verschoben; leere Hand bleibt wie im Spiel, mit Schwert verschoben, beim Essen zurück zum Mund
+            world.getServer().runCommand("tp @a " + at + " 0 10");
+            config("\"viewmodel\"", "\"viewmodel.x\":\"-60\",\"viewmodel.y\":\"30\",\"viewmodel.rotz\":\"35\",\"viewmodel.scale\":\"140\"");
+            context.waitTicks(30);
+            context.takeScreenshot("v20-viewmodel-empty");
+            world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:diamond_sword");
+            context.waitTicks(20);
+            context.takeScreenshot("v20-viewmodel-sword");
+            for (String command : new String[] {"gamemode survival @a", "effect give @a minecraft:hunger 3 255", "item replace entity @a weapon.mainhand with minecraft:cooked_beef 8"}) {
+                world.getServer().runCommand(command);
+            }
+            context.waitTicks(70);
+            context.takeScreenshot("v20-viewmodel-beef");
+            context.getInput().holdKey(options -> options.useKey);
+            context.waitTicks(16);
+            context.takeScreenshot("v20-viewmodel-eat");
+            context.getInput().releaseKey(options -> options.useKey);
+            world.getServer().runCommand("gamemode creative @a");
+            world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:air");
+            // Freund mit Feuer-Leuchten auf allen Spielern: Freunde-Leuchten bleibt sichtbar
+            world.getServer().runCommand("tp @a " + at + " 0 15");
+            context.runOnClient(client -> de.whitevisuals.Visuals.testFriend("Dummy"));
+            config("\"dummy\",\"friendglow\",\"fireaura\"", "\"friendglow.style\":\"shine\",\"friendglow.color\":\"#4dff88\",\"fireaura.who\":\"players\"");
+            context.waitTicks(40);
+            context.takeScreenshot("v20-friend-over-fire");
+            config("\"dummy\",\"fireaura\"", "\"fireaura.who\":\"players\"");
+            context.waitTicks(30);
+            context.takeScreenshot("v20-fire-only");
+            world.getServer().runCommand("kill @e[type=!player]");
+            // Bilder für die Website (groß, Dämmerung, Säulen für Tiefe): Figur mit Flügeln und Aura, Glühwürmchen-Weg, HUD
+            context.getInput().resizeWindow(1920, 1080);
+            world.getServer().runCommand("time set 13000");
+            for (int i = -3; i <= 3; i++) {
+                if (i == 0) continue;
+                world.getServer().runCommand(String.format(java.util.Locale.ROOT, "fill %d %d %d %d %d %d minecraft:polished_deepslate",
+                    home[0] + i * 3, home[1], home[2] + 7, home[0] + i * 3, home[1] + 2 + Math.abs(i), home[2] + 7));
+            }
+            world.getServer().runCommand("tp @a " + at + " 180 5");
+            context.runOnClient(client -> client.options.setPerspective(Perspective.THIRD_PERSON_FRONT));
+            config("\"wings\",\"aura\",\"worldparticles\"", "\"wings.design\":\"seraph\",\"aura.style\":\"galaxy\",\"worldparticles.style\":\"fireflies\"");
+            context.waitTicks(80);
+            context.takeScreenshot("site-visuals");
+            context.runOnClient(client -> client.options.setPerspective(Perspective.FIRST_PERSON));
+            world.getServer().runCommand("tp @a " + at + " 0 8");
+            config("\"worldparticles\",\"breadcrumbs\"", "\"worldparticles.style\":\"starfield\"");
+            context.waitTicks(80);
+            context.takeScreenshot("site-smooth");
+            world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:diamond_sword");
+            config("\"island\",\"keystrokes\",\"potions\",\"compass\",\"armorhud\",\"worldparticles\"", "\"worldparticles.style\":\"fireflies\"");
+            world.getServer().runCommand("effect give @a minecraft:speed 600 1");
+            world.getServer().runCommand("effect give @a minecraft:night_vision 600 0");
+            context.waitTicks(40);
+            context.takeScreenshot("site-hud");
+            config("\"mainmenu\"", ""); // Einstellungen lädt das HUD neu: vor dem Verlassen der Welt setzen
+            context.waitTicks(30);
+        }
+        // Verbinden mit einem Server, der nicht antwortet: Ladebildschirm mit Abbrechen-Knopf im Glas-Stil
+        context.getInput().resizeWindow(854, 480);
+        context.waitTicks(10);
+        context.runOnClient(client -> net.minecraft.client.gui.screen.multiplayer.ConnectScreen.connect(new net.minecraft.client.gui.screen.TitleScreen(), client,
+            net.minecraft.client.network.ServerAddress.parse("10.255.255.1"), new net.minecraft.client.network.ServerInfo("Test", "10.255.255.1", net.minecraft.client.network.ServerInfo.ServerType.OTHER), false, null));
+        context.waitTicks(20);
+        context.takeScreenshot("v20-connect-cancel");
+        context.runOnClient(client -> client.setScreen(new net.minecraft.client.gui.screen.TitleScreen()));
+        context.waitTicks(10);
     }
 
     /** v0.1.9: Nebel, Mini-Würfel, Block-Rahmen-Stile, Schwerter, Flügel, Einfärbung, Mob-Hüte, Freunde-Leuchten, Orbit-Kristalle, Menü mit Icons und Thema, Gruppe */

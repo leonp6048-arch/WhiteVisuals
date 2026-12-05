@@ -180,6 +180,7 @@ public final class WhiteVisualsClient implements ClientModInitializer {
         // Gruppen-Chat: Nachrichten mit # vorne gehen nur an die eigene Gruppe, nie an den Server
         ClientSendMessageEvents.ALLOW_CHAT.register(message -> !OnlineClient.sendGroupChat(net.minecraft.client.MinecraftClient.getInstance(), message));
         ClientSendMessageEvents.ALLOW_COMMAND.register(command -> {
+            if (FtHelper.command(command)) return false; // /fth bleibt im Spiel, /an<Nummer> merkt sich die Anarchie
             String name = command.split(" ", 2)[0].toLowerCase(java.util.Locale.ROOT);
             if (name.contains(":")) name = name.substring(name.indexOf(':') + 1);
             if (!settings.enabled("commandsafe") || !RISKY.contains(name)) return true;

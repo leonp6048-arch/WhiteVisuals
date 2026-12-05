@@ -174,6 +174,8 @@ public final class SelfCheck {
             assert Math.abs(back - sample) <= Math.abs(sample) / 16 + 16 : sample + " → " + back;
         }
         assert Voice.decode(Voice.encode(0)) == 0;
+        // FT Helper: Ankündigungen aus dem Chat (Zeit „через 5 минут“, „2:30“, Koordinaten, Anarchie-Nummer)
+        FtHelper.check();
         System.out.println("Mod: alle Prüfungen bestanden.");
     }
 }

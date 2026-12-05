@@ -1423,6 +1423,28 @@ T.update({
     "whitevisuals.option.icons": ["Modul-Icons", "Module icons", "Іконки модулів", "Иконки модулей"],
 })
 
+# v0.2.0: Item Scroller, FT Helper (nur FunTime)
+T.update({
+    "whitevisuals.module.itemscroller": ["Item Scroller", "Item Scroller", "Item Scroller", "Item Scroller"],
+    "whitevisuals.desc.itemscroller": ["Shift + linke Maustaste halten und über Fächer ziehen: jedes überfahrene Fach wird einmal wie mit Shift-Klick verschoben.", "Hold Shift + left mouse and drag over slots: every slot you pass is moved once, like a Shift-click.", "Утримуй Shift + ліву кнопку й веди по слотах: кожен слот переміщується один раз, як Shift-клік.", "Удерживай Shift + левую кнопку и веди по слотам: каждый слот перемещается один раз, как Shift-клик."],
+    "whitevisuals.module.fthelper": ["FT Helper", "FT Helper", "FT Helper", "FT Helper"],
+    "whitevisuals.desc.fthelper": ["Nur auf FunTime: Ereignisse der Anarchie aus dem Chat mit Countdown und Koordinaten. Eigene Timer: /fth add <Minuten> <Name>, /fth clear. Reine Anzeige.", "FunTime only: anarchy events from chat with countdown and coordinates. Own timers: /fth add <minutes> <name>, /fth clear. Display only.", "Лише на FunTime: івенти анархії з чату з таймером і координатами. Свої таймери: /fth add <хвилини> <назва>, /fth clear. Лише показ.", "Только на FunTime: ивенты анархии из чата с таймером и координатами. Свои таймеры: /fth add <минуты> <название>, /fth clear. Только отображение."],
+    "whitevisuals.option.eventcoords": ["Koordinaten und Entfernung", "Coordinates and distance", "Координати й відстань", "Координаты и расстояние"],
+    "whitevisuals.option.allanarchies": ["Alle Anarchien zeigen", "Show all anarchies", "Показувати всі анархії", "Показывать все анархии"],
+    "whitevisuals.ft.anarchy": ["Anarchie %s", "Anarchy %s", "Анархія %s", "Анархия %s"],
+    "whitevisuals.ft.running": ["läuft", "running", "триває", "идёт"],
+    "whitevisuals.events.title": ["Events", "Events", "Івенти", "Ивенты"],
+    "whitevisuals.events.offline": ["Nur auf FunTime aktiv: Chat-Ereignisse kommen erst dort an", "Active on FunTime only: chat events arrive there", "Працює лише на FunTime: івенти з чату приходять там", "Работает только на FunTime: ивенты из чата приходят там"],
+    "whitevisuals.events.name": ["Name", "Name", "Назва", "Название"],
+    "whitevisuals.events.minutes": ["Min.", "Min", "Хв", "Мин"],
+    "whitevisuals.events.current": ["Diese Anarchie", "This anarchy", "Ця анархія", "Эта анархия"],
+    "whitevisuals.events.all": ["Alle", "All", "Усі", "Все"],
+    "whitevisuals.events.own": ["Eigener Timer", "Own timer", "Свій таймер", "Свой таймер"],
+    "whitevisuals.events.chat": ["Aus dem Chat", "From chat", "З чату", "Из чата"],
+    "whitevisuals.events.clear": ["Eigene Timer löschen", "Clear own timers", "Видалити свої таймери", "Удалить свои таймеры"],
+    "whitevisuals.ft.empty": ["Warte auf Ankündigungen im Chat", "Waiting for announcements in chat", "Чекаю на оголошення в чаті", "Жду объявлений в чате"],
+})
+
 # Alle vier Sprachen ausliefern (Umschalter im Hauptmenü); andere Spielsprachen nehmen en_us
 for index, code in [(0, "de_de"), (1, "en_us"), (2, "uk_ua"), (3, "ru_ru")]:
     (assets / f"lang/{code}.json").write_text(

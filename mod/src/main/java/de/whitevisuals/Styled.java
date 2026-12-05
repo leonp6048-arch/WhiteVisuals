@@ -18,7 +18,8 @@ public final class Styled {
     /** Gilt für das Einstellungsmenü und alle seine Unterseiten (Grafik, Steuerung, Klang …) */
     public static boolean active() {
         Screen screen = MinecraftClient.getInstance().currentScreen;
-        return Visuals.mainMenu() && (screen instanceof OptionsScreen || screen instanceof GameOptionsScreen);
+        // Auch der Abbrechen-Knopf auf den eigenen Ladebildschirmen (Verbinden, Welt betreten) im Glas-Stil
+        return Visuals.mainMenu() && (screen instanceof OptionsScreen || screen instanceof GameOptionsScreen || Loading.handles(screen));
     }
 
     public static void button(DrawContext context, ClickableWidget widget) {

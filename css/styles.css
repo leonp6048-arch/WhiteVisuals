@@ -560,3 +560,74 @@ input[aria-invalid="true"] { border-width: 3px; border-style: dashed; }
 .legal-form textarea { width: 100%; padding: 12px; border: 1px solid var(--text); border-radius: 14px; background: var(--bg); color: var(--text); font: inherit; }
 .legal-foot { margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--text); font-size: .82rem; }
 .legal td, .legal th { text-align: left; vertical-align: top; padding: 8px 12px 8px 0; }
+
+/* ============ v0.2.0: Präzision, Gefühl, Bänder, Zahlen, Schluss ============ */
+.glass { background: color-mix(in srgb, var(--bg) 58%, transparent); border: 1px solid color-mix(in srgb, var(--text) 26%, transparent); backdrop-filter: blur(18px) saturate(1.1); -webkit-backdrop-filter: blur(18px) saturate(1.1); }
+.eyebrow { display: flex; gap: 8px; }
+.eyebrow span { border: 1px solid var(--text); border-radius: 99px; padding: 3px 12px; font-size: .74rem; font-weight: 700; }
+.section img { filter: grayscale(1); }
+
+.bento { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: var(--gap); }
+.bento > li { position: relative; overflow: hidden; min-height: 300px; border: 1px solid var(--text); border-radius: var(--radius); }
+.bento-big { color: var(--text); background: #000; }
+.bento-big img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .7; transition: scale .8s var(--ease); }
+.bento-big:hover img { scale: 1.04; }
+.bento-text { position: absolute; inset: auto 0 0; display: grid; gap: 12px; padding: var(--pad); background: linear-gradient(0deg, rgba(0,0,0,.9), transparent); }
+.bento-card { display: grid; align-content: end; gap: 10px; padding: var(--pad); background: var(--bg); transition: background-color .3s, color .3s; }
+.bento-card:hover { background: var(--text); color: var(--bg); }
+.bento-num { position: absolute; top: 18px; left: var(--pad); font-weight: 800; font-size: 2.6rem; letter-spacing: -.04em; opacity: .55; }
+
+.feel { display: grid; grid-template-columns: 1fr 1.15fr; gap: clamp(28px, 5vw, 64px); align-items: center; }
+.feel-text { display: grid; gap: 22px; }
+.feel-text .accordion { max-width: none; margin: 0; }
+.accordion-sm summary { padding: 14px 20px; font-size: .95rem; }
+.accordion-sm details p { padding: 0 20px 16px; font-size: .92rem; }
+.feel-shot { position: relative; margin: 0; overflow: hidden; border: 1px solid var(--text); border-radius: var(--radius); background: #000; color: var(--text); aspect-ratio: 4 / 3; }
+.feel-shot img { width: 100%; height: 100%; object-fit: cover; opacity: .75; }
+.feel-shot figcaption { position: absolute; left: 18px; right: 18px; bottom: 18px; padding: 16px 20px; border-radius: var(--radius-sm); font-weight: 800; font-size: 1.15rem; line-height: 1.3; }
+
+.band { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center; min-height: min(92svh, 760px); margin-top: clamp(72px, 10vw, 128px); background: #000; color: var(--text); }
+.band + .band { margin-top: 0; }
+.band-bg { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; filter: grayscale(1) contrast(1.05); opacity: .55; scale: 1.06; transition: scale 1.6s var(--ease); }
+.band:hover .band-bg { scale: 1.02; }
+.band::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, #000 0, transparent 22%, transparent 70%, #000 100%), radial-gradient(ellipse 60% 70% at var(--fx, 25%) 50%, rgba(0,0,0,.72), transparent 75%); }
+.band-in { display: grid; gap: 22px; max-width: 1180px; padding: 96px 0; text-shadow: 0 2px 18px #000; }
+.band-in h2 { font-size: clamp(2rem, 5vw, 3.8rem); max-width: 14ch; }
+.band-in .btn { width: fit-content; text-shadow: none; }
+.band-left { justify-items: start; }
+.band-center { justify-items: center; text-align: center; }
+#fluessig { --fx: 50%; }
+.band-right { justify-items: end; text-align: right; }
+#spektrum { --fx: 75%; }
+.band-facts { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: .88rem; font-weight: 700; }
+.band-facts li::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 8px; border-radius: 50%; background: currentColor; vertical-align: middle; }
+.band-stats { display: flex; gap: clamp(20px, 5vw, 56px); margin: 0; }
+.band-stats div { display: grid; gap: 2px; }
+.band-stats dt { font-size: .76rem; font-weight: 700; opacity: .7; text-transform: uppercase; letter-spacing: .08em; }
+.band-stats dd { margin: 0; font-weight: 800; }
+
+.scores-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); }
+.score-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); }
+.score-tiles li, .score-bars { border: 1px solid var(--text); border-radius: var(--radius); padding: var(--pad); }
+.score-tiles li { display: grid; gap: 4px; align-content: end; min-height: 140px; }
+.score-tiles b { font-size: clamp(2rem, 4vw, 3rem); font-weight: 800; letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+.score-tiles span { font-size: .9rem; font-weight: 700; }
+.score-bars { display: grid; gap: 26px; align-content: center; }
+.score-bars li { display: grid; grid-template-columns: 1fr auto; gap: 10px; font-weight: 700; }
+.score-bars b { font-variant-numeric: tabular-nums; }
+.score-bars i { grid-column: 1 / -1; height: 8px; border: 1px solid var(--text); border-radius: 99px; background: linear-gradient(var(--text) 0 0) left / calc(var(--v) * 1%) 100% no-repeat; }
+.score-bars.reveal i { animation: bar-in 1.4s .2s var(--ease) backwards; }
+@keyframes bar-in { from { background-size: 0 100%; } }
+
+.final { position: relative; overflow: hidden; margin-top: clamp(72px, 10vw, 128px); padding: clamp(96px, 14vw, 180px) 0; text-align: center; background: radial-gradient(ellipse 70% 90% at 50% 120%, color-mix(in srgb, var(--text) 22%, transparent), transparent 70%); }
+.final-in { display: grid; gap: 22px; justify-items: center; }
+.final-in h2 { font-size: clamp(2.4rem, 7vw, 5rem); }
+
+@media (max-width: 900px) {
+  .bento, .feel, .scores-grid { grid-template-columns: 1fr; }
+  .bento > li { min-height: 220px; }
+  .band-right, .band-center { justify-items: start; text-align: left; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .band-bg, .bento-big img { transition: none; scale: 1; }
+}

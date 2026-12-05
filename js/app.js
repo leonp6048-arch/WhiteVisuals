@@ -654,6 +654,7 @@
     window.WShowcase.build();
     buildAccordion('docs', 'docs', 5);
     buildAccordion('faq', 'support', 4);
+    buildAccordion('feelFaq', 'feel', 3);
     $('#menuTabs').innerHTML = tabButtons('menuTab', Object.entries(MENU).map(([id, [key]]) => [id, t(key)]), () => 'menuBody');
     $$('#home [data-wardrobe]').forEach(buildWardrobe);
     setAuthMode(authMode);
@@ -1014,11 +1015,12 @@
 
   const startHash = location.hash; // vor dem ersten route(): das ersetzt #konto, solange niemand angemeldet ist
   $('#year').textContent = new Date().getFullYear();
+  $('#scCosmetics').textContent = SHOP.length;
   applyLanguage(recall('wv-lang') ?? 'en');
   route();
   if (observer) {
     $$('[data-split]').forEach((el) => observer.observe(el));
-    $$('.slider, #showcase, .module-grid, .wardrobe, .shop-grid, .clientmenu, .cards, .accordion, .contact, .pricing').forEach((el) => observer.observe(el));
+    $$('.slider, #showcase, .module-grid, .wardrobe, .shop-grid, .clientmenu, .cards, .accordion, .contact, .pricing, .bento > li, .feel-shot, .band-in, .score-tiles, .score-bars, .final-in').forEach((el) => observer.observe(el));
   } else {
     $$('[data-split]').forEach((el) => el.classList.add('play'));
   }

@@ -28,6 +28,7 @@ abstract class ChatMixin {
     private Text whitevisuals$line(Text message) {
         Visuals.autoGg(message);
         String raw = message.getString();
+        de.whitevisuals.FtHelper.chat(raw);
         if (Visuals.chatStack() && raw.equals(whitevisuals$last) && !messages.isEmpty()) {
             whitevisuals$count++;
             messages.remove(0); // neueste Zeile steht vorn

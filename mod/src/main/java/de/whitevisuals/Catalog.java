@@ -16,7 +16,7 @@ public final class Catalog {
     public static final List<String> CATEGORIES = List.of("hud", "effects", "world", "hand", "cosmetics", "extra");
     public static final Map<String, Module> MODULES = new LinkedHashMap<>();
     /** Elemente, die der HUD-Editor verschieben kann */
-    public static final List<String> LAYOUT = List.of("island", "column", "potions", "keystrokes", "inventory", "targethud", "compass", "bossbar", "scoreboard", "paperdoll");
+    public static final List<String> LAYOUT = List.of("island", "column", "potions", "keystrokes", "inventory", "targethud", "compass", "bossbar", "scoreboard", "paperdoll", "fthelper");
     /** Gilt für alles, was keine eigene Farbe hat. */
     public static final Option ACCENT = color("design.accent", "#ffffff");
     /** ClickGUI-Thema: Akzent, Tönung und Deckkraft der Glasflächen, Modul-Icons */
@@ -200,6 +200,10 @@ public final class Catalog {
         module("zoom", "extra", slider("zoom.level", 4, 2, 10), toggle("zoom.scroll", true), toggle("zoom.sensitivity", true), toggle("zoom.cinematic", false));
         module("freelook", "extra", key("freelook.hold", 342), slider("freelook.return", 100, 30, 300));
         module("shulker", "extra");
+        // Shift + linke Maustaste gedrückt über Fächer ziehen: jedes Fach einmal wie Shift-Klick (Komfort, nur was du selbst überfährst)
+        module("itemscroller", "extra");
+        // Nur auf FunTime (funtime.su): Ereignisse der Anarchien aus dem Chat und eigene Timer, reine Anzeige
+        module("fthelper", "hud", color("fthelper.color", "accent"), toggle("fthelper.eventcoords", true), toggle("fthelper.allanarchies", false));
         module("trajectories", "extra", color("trajectories.color", "#ffffff"), color("trajectories.color2", "#8fc4ff"), toggle("trajectories.marker", true), toggle("trajectories.info", true));
         module("waypoints", "extra", color("waypoints.color", "#4fe3ff"), toggle("waypoints.labels", true), toggle("waypoints.friends", true), color("waypoints.friendcolor", "#7fb2ff"));
         module("chathelper", "extra");

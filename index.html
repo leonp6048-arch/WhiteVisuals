@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#000000">
   <!-- Adresse des WhiteVisuals-Servers; leer = dieselbe Adresse wie diese Seite -->
   <meta name="wv-api" content="">
-  <meta name="wv-download" content="releases/v0.1.9/WhiteVisuals-Setup.exe">
+  <meta name="wv-download" content="releases/v0.2.0/WhiteVisuals-Setup.exe">
   <title>WhiteVisuals – Fabric 1.21.11 Visual-Mod für Minecraft</title>
   <meta name="description" content="WhiteVisuals ist eine reine Visual-Mod für Minecraft (Fabric 1.21.11): Optik, HUD und Animationen. Keine Cheats.">
   <link rel="icon" href="assets/icon-64.png" type="image/png">
@@ -85,6 +85,93 @@
           <a class="btn btn-lg" href="#doku" data-i18n="hero.docs">Dokumentation</a>
         </div>
         <p class="chip" data-i18n="hero.chip">legaler Cheat-Mod</p>
+      </div>
+    </section>
+
+    <!-- Präzision: Bento-Karten -->
+    <section class="section" id="praezision">
+      <div class="wrap">
+        <header class="section-head">
+          <p class="eyebrow"><span data-i18n="pr.eye1">HUD</span><span data-i18n="pr.eye2">Komfort</span></p>
+          <h2 data-i18n="pr.title" data-split>Gebaut für Präzision, abgestimmt auf Kontrolle</h2>
+          <p data-i18n="pr.sub">Ein Menü, klare Regler, jede Anzeige dort, wo du sie willst.</p>
+        </header>
+        <ul class="bento">
+          <li class="bento-big on-dark">
+            <img src="assets/shots/hud.jpg" alt="" loading="lazy" width="1600" height="900">
+            <div class="bento-text"><h3 data-i18n="pr.big">Das HUD fühlt sich an wie ein Teil des Spiels.</h3><ul class="tags"><li>Island</li><li>Keystrokes</li><li>Compass</li></ul></div>
+          </li>
+          <li class="bento-card"><span class="bento-num" aria-hidden="true">01</span><h3 data-i18n="pr.c1">Komfort</h3><p data-i18n="pr.c1t">Item Scroller, Chest View, Zoom und Freelook sparen Klicks, nicht Fairness.</p></li>
+          <li class="bento-card"><span class="bento-num" aria-hidden="true">02</span><h3 data-i18n="pr.c2">Keine Cheats</h3><p data-i18n="pr.c2t">Kein Reach, kein ESP, keine Bots. Nur Optik, HUD und Komfort.</p></li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Gefühl: kurze Fragen und Menü-Vorschau -->
+    <section class="section" id="gefuehl">
+      <div class="wrap feel">
+        <div class="feel-text">
+          <h2 data-i18n="feel.title" data-split>Fühlt sich so an, wie es aussieht</h2>
+          <p data-i18n="feel.sub">Ein ruhiges Menü in Schwarz und Weiß: du findest jede Einstellung, ohne zu suchen.</p>
+          <div class="accordion accordion-sm" id="feelFaq"></div>
+          <div class="row"><button class="btn btn-solid" type="button" data-action="register" data-i18n="hero.cta">Konto erstellen</button><a class="link" href="#support" data-i18n="feel.more">Alle Fragen</a></div>
+        </div>
+        <figure class="feel-shot on-dark">
+          <img src="assets/shots/visuals.jpg" alt="" loading="lazy" width="1600" height="717">
+          <figcaption data-i18n="feel.card">Jedes Element passt du an: Farbe, Lage, Größe.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- Bänder über die ganze Breite -->
+    <section class="band on-dark" id="visuals">
+      <img class="band-bg" src="assets/shots/visuals.jpg" alt="" loading="lazy" width="1600" height="717">
+      <div class="wrap band-in band-left">
+        <h2 data-i18n="b1.title" data-split>Atemberaubende Visuals</h2>
+        <p data-i18n="b1.text">Flügel, Auren, Partikel und Leuchten. Jeder Effekt ist nur Optik und gibt keinen Vorteil.</p>
+        <ul class="band-facts"><li data-i18n="b1.f1">Eigene Farben</li><li data-i18n="b1.f2">Shader inklusive</li><li data-i18n="b1.f3">Für Freunde sichtbar</li></ul>
+        <a class="btn btn-solid" href="#cosmetics" data-i18n="b1.cta">Cosmetics ansehen</a>
+      </div>
+    </section>
+    <section class="band on-dark" id="fluessig">
+      <img class="band-bg" src="assets/shots/smooth.jpg" alt="" loading="lazy" width="1600" height="717">
+      <div class="wrap band-in band-center">
+        <h2 data-i18n="b2.title" data-split>Flüssig, wo es früher ruckelte</h2>
+        <p data-i18n="b2.text">Weiche Kamera, sanfte Animationen und Leistung im Blick: FPS, Ping und Bildzeit direkt im HUD.</p>
+        <dl class="band-stats"><div><dt data-i18n="b2.s1">Leistung</dt><dd data-i18n="b2.s1v">FPS &amp; Bildzeit</dd></div><div><dt data-i18n="b2.s2">Bewegung</dt><dd data-i18n="b2.s2v">Flüssige Animationen</dd></div></dl>
+        <a class="btn btn-solid" href="#tarife" data-i18n="b2.cta">Laufzeit wählen</a>
+      </div>
+    </section>
+    <section class="band on-dark" id="spektrum">
+      <img class="band-bg" src="assets/shots/hud.jpg" alt="" loading="lazy" width="1600" height="900">
+      <div class="wrap band-in band-right">
+        <h2 data-i18n="b3.title" data-split>Ein breites Spektrum an Funktionen</h2>
+        <p data-i18n="b3.text">Über 100 Module für HUD, Welt, Hand und Komfort. Ein Menü, alle Einstellungen.</p>
+        <ul class="band-facts"><li data-i18n="b3.f1">HUD-Editor</li><li data-i18n="b3.f2">Configs in der Cloud</li><li data-i18n="b3.f3">Freunde &amp; Gruppen</li></ul>
+        <a class="btn btn-solid" href="#funktionen" data-i18n="b3.cta">Module ansehen</a>
+      </div>
+    </section>
+
+    <!-- Zahlen -->
+    <section class="section" id="zahlen">
+      <div class="wrap scores">
+        <header class="section-head">
+          <h2 data-i18n="sc.title" data-split>Schneller. Leichter. Ohne Kompromisse.</h2>
+          <p data-i18n="sc.sub">Was WhiteVisuals ist und was es nie sein wird.</p>
+        </header>
+        <div class="scores-grid">
+          <ul class="score-tiles">
+            <li><b>100+</b><span data-i18n="sc.modules">Module</span></li>
+            <li><b id="scCosmetics">61</b><span data-i18n="sc.cosmetics">Cosmetics</span></li>
+            <li><b>4</b><span data-i18n="sc.langs">Sprachen</span></li>
+            <li><b>1.21.11</b><span>Fabric</span></li>
+          </ul>
+          <ul class="score-bars">
+            <li style="--v:100"><span data-i18n="sc.bar1">Optik &amp; HUD</span><b>100%</b><i></i></li>
+            <li style="--v:100"><span data-i18n="sc.bar2">Komfort</span><b>100%</b><i></i></li>
+            <li style="--v:0"><span data-i18n="sc.bar3">Spielvorteile</span><b>0%</b><i></i></li>
+          </ul>
+        </div>
       </div>
     </section>
 
@@ -222,6 +309,14 @@
           <div class="proscons panel" id="proscons" aria-live="polite"></div>
         </div>
         <p class="note" data-i18n="pricing.note">Demo-Website: Es ist keine Zahlung angebunden, es wird nichts abgebucht.</p>
+      </div>
+    </section>
+    <!-- Schluss -->
+    <section class="final" id="los">
+      <div class="wrap final-in">
+        <h2 data-i18n="cta.title" data-split>Dein Spiel. Dein Look.</h2>
+        <p data-i18n="cta.sub">Konto erstellen, Laufzeit wählen, Launcher laden.</p>
+        <button class="btn btn-solid btn-lg" type="button" data-action="register" data-i18n="hero.cta">Konto erstellen</button>
       </div>
     </section>
   </main>

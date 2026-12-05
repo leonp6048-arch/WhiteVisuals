@@ -12,7 +12,7 @@ public final class Visuals {
 
     private Visuals() {}
 
-    private static boolean on(String module) {
+    public static boolean on(String module) {
         return settings != null && settings.enabled(module);
     }
 
@@ -378,6 +378,7 @@ public final class Visuals {
             }
         }
         // Freunde-Leuchten: nur sichtbare Freunde (Sichtlinie), Gruppe auf Wunsch in ihrer Farbe
+        java.util.Set<Integer> glowingFriends = new java.util.HashSet<>();
         if (on("friendglow")) {
             for (var player : client.world.getPlayers()) {
                 if (player == client.player || player.squaredDistanceTo(client.player) > 64 * 64) continue;
@@ -386,17 +387,19 @@ public final class Visuals {
                 if (!member && !(friends != null && friends.isFriend(name)) && !OnlineClient.close(player)) continue;
                 if (!visible(client, player)) continue;
                 next.put(player.getId(), friendColor(player, member) & 0xFEFFFF);
+                glowingFriends.add(player.getId());
             }
         }
+        // Feuer-Leuchten lässt leuchtende Freunde aus, sonst überdeckt es ihr Freunde-Leuchten
         if (on("fireaura")) {
             int base = settings.color("fireaura.color"), hit = settings.color("fireaura.hit");
             if (settings.get("fireaura.who").equals("players")) {
                 for (var player : client.world.getPlayers()) {
-                    if (player != client.player && player.squaredDistanceTo(client.player) < 40 * 40 && visible(client, player)) {
+                    if (player != client.player && !glowingFriends.contains(player.getId()) && player.squaredDistanceTo(client.player) < 40 * 40 && visible(client, player)) {
                         next.put(player.getId(), (player == target ? Ui.mix(base, hit, Stats.hitFade()) : base) | 0x010000);
                     }
                 }
-            } else if (settings.get("fireaura.who").equals("target") && target != null && target != client.player) {
+            } else if (settings.get("fireaura.who").equals("target") && target != null && target != client.player && !glowingFriends.contains(target.getId())) {
                 next.put(target.getId(), Ui.mix(base, hit, Stats.hitFade()) | 0x010000);
             }
         }

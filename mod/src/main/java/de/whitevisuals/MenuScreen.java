@@ -44,7 +44,7 @@ public final class MenuScreen extends Screen {
         Map.entry("autosprint", Ui.Icon.BOLT), Map.entry("trails", Ui.Icon.STEPS), Map.entry("breadcrumbs", Ui.Icon.STEPS), Map.entry("hat", Ui.Icon.CROWN), Map.entry("headwear", Ui.Icon.CROWN),
         Map.entry("mobcosmetics", Ui.Icon.CROWN), Map.entry("cape", Ui.Icon.WING), Map.entry("wings", Ui.Icon.WING), Map.entry("playerglow", Ui.Icon.EYE), Map.entry("friendglow", Ui.Icon.EYE),
         Map.entry("bright", Ui.Icon.EYE), Map.entry("nooverlay", Ui.Icon.EYE), Map.entry("zoom", Ui.Icon.EYE), Map.entry("freelook", Ui.Icon.EYE), Map.entry("nameprotect", Ui.Icon.EYE),
-        Map.entry("itemswap", Ui.Icon.HAND), Map.entry("viewmodel", Ui.Icon.HAND), Map.entry("swing", Ui.Icon.HAND), Map.entry("miniitems", Ui.Icon.HAND), Map.entry("nohurtcam", Ui.Icon.HAND),
+        Map.entry("itemswap", Ui.Icon.HAND), Map.entry("viewmodel", Ui.Icon.HAND), Map.entry("itemscroller", Ui.Icon.CHEST), Map.entry("fthelper", Ui.Icon.CLOCK), Map.entry("swing", Ui.Icon.HAND), Map.entry("miniitems", Ui.Icon.HAND), Map.entry("nohurtcam", Ui.Icon.HAND),
         Map.entry("equipsmooth", Ui.Icon.HAND), Map.entry("holdmyitems", Ui.Icon.HAND), Map.entry("realhands", Ui.Icon.HAND), Map.entry("outline", Ui.Icon.HAND), Map.entry("helditem", Ui.Icon.HAND),
         Map.entry("swords", Ui.Icon.SWORD), Map.entry("itemphysics", Ui.Icon.CUBE), Map.entry("blockfx", Ui.Icon.CUBE), Map.entry("blockoutline", Ui.Icon.CUBE), Map.entry("blockoverlay", Ui.Icon.CUBE),
         Map.entry("blockanim", Ui.Icon.CUBE), Map.entry("backpack", Ui.Icon.CUBE), Map.entry("sounds", Ui.Icon.NOTE), Map.entry("customsounds", Ui.Icon.NOTE), Map.entry("pet", Ui.Icon.PAW),
@@ -223,7 +223,9 @@ public final class MenuScreen extends Screen {
         String pointsLabel = tr("whitevisuals.module.waypoints"), friendsLabel = tr("whitevisuals.module.friends");
         float brandW = Ui.boldWidth("WhiteVisuals") + 32, configW = Ui.width("Configs") + 30, editorW = Ui.width(editorLabel) + 30, pointsW = Ui.width(pointsLabel) + 30;
         float friendsW = Ui.width(friendsLabel) + 30;
-        float left = total / 2 - (brandW + configW + 18 + editorW + pointsW + friendsW + 20) / 2;
+        String eventsLabel = tr("whitevisuals.events.title");
+        float eventsW = Ui.width(eventsLabel) + 30;
+        float left = total / 2 - (brandW + configW + 18 + editorW + pointsW + friendsW + eventsW + 24) / 2;
         Ui.card(context, left, 0, brandW, 18, 9, panel(), 0.9f * glass() * appear);
         Ui.icon(context, Ui.Icon.PLANET, left + 9, 4, 10, WHITE);
         Ui.bold(context, "WhiteVisuals", left + 23, 5, WHITE);
@@ -243,6 +245,8 @@ public final class MenuScreen extends Screen {
         if (client.world != null) pill(context, cx, pointsW, Ui.Icon.PIN, pointsLabel, appear, () -> client.setScreen(new WaypointScreen(this)));
         cx += pointsW + 4;
         pill(context, cx, friendsW, Ui.Icon.PERSON, friendsLabel, appear, () -> client.setScreen(new FriendsScreen(this)));
+        cx += friendsW + 4;
+        pill(context, cx, eventsW, Ui.Icon.CLOCK, eventsLabel, appear, () -> client.setScreen(new EventsScreen(this)));
 
         float x = 0;
         String needle = search.toLowerCase(Locale.ROOT);

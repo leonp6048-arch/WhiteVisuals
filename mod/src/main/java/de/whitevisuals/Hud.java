@@ -178,6 +178,7 @@ public final class Hud {
         if (settings.enabled("compass")) element(context, "compass", () -> compass(context, client));
         if (settings.enabled("bossbar")) element(context, "bossbar", () -> bossbars(context, client));
         if (settings.enabled("scoreboard")) element(context, "scoreboard", () -> scoreboard(context, client));
+        if (FtHelper.active()) element(context, "fthelper", () -> ftHelper(context, client));
         matrices.popMatrix();
         if (settings.enabled("paperdoll") && !client.player.isInvisible()) paperdoll(context, client);
         if (settings.enabled("hitmarker")) hitmarker(context);
@@ -765,8 +766,21 @@ public final class Hud {
             Ui.round(context, cx + 0.5f, cy + 0.5f, cell - 1, cell - 1, 3, 0x12FFFFFF);
             // Fach: cx+0.5 … cx+cell-0.5; Gegenstand 11 px groß, genau in der Mitte
             if (!stack.isEmpty()) itemAt(context, stack, cx + (cell - 11) / 2f, cy + (cell - 11) / 2f, 11 / 16f);
+            if (stack.getCount() > 1) count(context, String.valueOf(stack.getCount()), cx + cell - 0.5f, cy + cell - 0.5f);
         }
         return new float[] {x - 4, y - 4, 9 * cell + 8, 3 * cell + 8};
+    }
+
+    /** Stapel-Anzahl unten rechts im Fach, klein mit dunklem Schatten, damit sie auf jedem Gegenstand lesbar bleibt */
+    private static void count(DrawContext context, String value, float right, float bottom) {
+        Matrix3x2fStack matrices = context.getMatrices();
+        matrices.pushMatrix();
+        matrices.translate(right, bottom);
+        matrices.scale(0.72f, 0.72f);
+        float w = Ui.boldWidth(value);
+        Ui.bold(context, value, -w + 0.8f, -8.2f, 0xD0000000);
+        Ui.bold(context, value, -w, -9, WHITE);
+        matrices.popMatrix();
     }
 
     /** Rüstung mit Haltbarkeit links neben der Schnellleiste (nicht verkleinert) */
@@ -987,6 +1001,48 @@ public final class Hud {
                 context.fill(x, y + 2, x + 1, y + size + 2, color);
             }
         }
+    }
+
+    /** FT Helper: Ereignisse der Anarchie mit Countdown oder „läuft“, darunter die vom Server genannten Koordinaten und Entfernung */
+    private float[] ftHelper(DrawContext context, MinecraftClient client) {
+        int color = settings.color("fthelper.color");
+        long now = System.currentTimeMillis();
+        boolean all = settings.on("fthelper.allanarchies"), coords = settings.on("fthelper.eventcoords");
+        List<FtHelper.Entry> list = FtHelper.shown(all, now);
+        String title = "FT Helper", where = Text.translatable("whitevisuals.ft.anarchy", FtHelper.anarchy).getString();
+        String running = Text.translatable("whitevisuals.ft.running").getString();
+        float w = Math.max(150, Ui.boldWidth(title) + Ui.width(where) + 26);
+        for (FtHelper.Entry e : list) {
+            String time = FtHelper.countdown(e, now);
+            w = Math.max(w, Ui.width((all ? "#" + e.anarchy() + " " : "") + e.name()) + Ui.boldWidth(time == null ? running : time) + 30);
+        }
+        float h = 20;
+        for (FtHelper.Entry e : list) h += coords && e.at() != null ? 25 : 15;
+        if (list.isEmpty()) h += 15;
+        float x = 5, y = height / 2f - h / 2;
+        Ui.card(context, x, y, w, h, 8, color, 0.85f);
+        Ui.icon(context, Ui.Icon.CLOCK, x + 7, y + 5.5f, 9, 0xFF000000 | color);
+        Ui.bold(context, title, x + 20, y + 6, WHITE);
+        Ui.text(context, where, x + w - 8 - Ui.width(where), y + 6, SOFT);
+        float row = y + 21;
+        if (list.isEmpty()) Ui.text(context, Text.translatable("whitevisuals.ft.empty").getString(), x + 8, row, SOFT);
+        for (FtHelper.Entry e : list) {
+            String time = FtHelper.countdown(e, now);
+            boolean soon = time != null && e.start() - now < 60_000;
+            Ui.round(context, x + 8, row + 2.5f, 4, 4, 2, time == null ? 0xFF4DFF88 : soon ? 0xFFFFC34D : 0xFF000000 | color);
+            Ui.text(context, (all ? "#" + e.anarchy() + " " : "") + e.name(), x + 16, row, e.own() ? SOFT : WHITE);
+            String right = time == null ? running : time;
+            Ui.bold(context, right, x + w - 8 - Ui.boldWidth(right), row, time == null ? 0xFF4DFF88 : 0xFF000000 | color);
+            if (coords && e.at() != null) {
+                int[] at = e.at();
+                double dx = at[0] - client.player.getX(), dz = at[2] - client.player.getZ();
+                Ui.text(context, at[0] + " " + at[1] + " " + at[2] + "  ·  " + Math.round(Math.sqrt(dx * dx + dz * dz)) + " m", x + 16, row + 10, SOFT);
+                row += 25;
+            } else {
+                row += 15;
+            }
+        }
+        return new float[] {x, y, w, h};
     }
 
     /** Gruppen-Sprache: wer gerade spricht (und das eigene Mikrofon), rechts oben untereinander */

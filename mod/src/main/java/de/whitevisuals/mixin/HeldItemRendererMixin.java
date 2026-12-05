@@ -8,6 +8,7 @@ import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.consume.UseAction;
 import net.minecraft.util.Arm;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.RotationAxis;
@@ -16,9 +17,11 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Ego-Hand verschieben, drehen und skalieren (beide Hände gespiegelt). */
+/** Ego-Hand verschieben, drehen und skalieren (beide Hände gespiegelt), nur mit Gegenstand und nicht beim Essen. */
 @Mixin(HeldItemRenderer.class)
 abstract class HeldItemRendererMixin {
+    /** Wie stark der ViewModel gerade wirkt, je Hand (0 = Lage des Spiels), wird pro Bild weich nachgeführt */
+    @org.spongepowered.asm.mixin.Unique private final float[] whitevisuals$blend = new float[2];
     private static final String ITEM = "renderItem(Lnet/minecraft/entity/LivingEntity;Lnet/minecraft/item/ItemStack;"
         + "Lnet/minecraft/item/ItemDisplayContext;Lnet/minecraft/client/util/math/MatrixStack;"
         + "Lnet/minecraft/client/render/command/OrderedRenderCommandQueue;I)V";
@@ -46,17 +49,24 @@ abstract class HeldItemRendererMixin {
         float side = arm == Arm.RIGHT ? 1 : -1;
         // Gedreht und skaliert wird um die Stelle, an der die Hand sitzt
         float px = 0.56f * side, py = -0.52f, pz = -0.72f;
-        if (Visuals.viewmodel() != null) {
-            boolean off = hand == Hand.OFF_HAND;
-            matrices.translate(px + side * Visuals.value("viewmodel.x") / 160f + (off ? side * Visuals.value("viewmodel.offx") / 160f : 0),
-                py + Visuals.value("viewmodel.y") / 160f + (off ? Visuals.value("viewmodel.offy") / 160f : 0),
-                pz + Visuals.value("viewmodel.z") / 160f + (off ? Visuals.value("viewmodel.offz") / 160f : 0));
+        // ViewModel nur mit Gegenstand in der Hand; beim Essen und Trinken gleitet er weich zurück auf die Lage des Spiels,
+        // damit die Ess-Animation zum Mund unverändert bleibt
+        boolean off = hand == Hand.OFF_HAND;
+        boolean eating = player.isUsingItem() && player.getActiveHand() == hand
+            && (item.getUseAction() == UseAction.EAT || item.getUseAction() == UseAction.DRINK);
+        int index = off ? 1 : 0;
+        whitevisuals$blend[index] += ((Visuals.viewmodel() != null && !item.isEmpty() && !eating ? 1 : 0) - whitevisuals$blend[index]) * 0.25f;
+        float w = whitevisuals$blend[index] < 0.002f ? 0 : whitevisuals$blend[index];
+        if (w > 0) {
+            matrices.translate(px + w * (side * Visuals.value("viewmodel.x") / 160f + (off ? side * Visuals.value("viewmodel.offx") / 160f : 0)),
+                py + w * (Visuals.value("viewmodel.y") / 160f + (off ? Visuals.value("viewmodel.offy") / 160f : 0)),
+                pz + w * (Visuals.value("viewmodel.z") / 160f + (off ? Visuals.value("viewmodel.offz") / 160f : 0)));
             // Die Off-Hand dreht sich mit eigenen Reglern, unabhängig von der Haupthand
             String rot = off ? "viewmodel.offrot" : "viewmodel.rot";
-            matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(Visuals.value(rot + "x")));
-            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * Visuals.value(rot + "y")));
-            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * Visuals.value(rot + "z")));
-            float scale = Visuals.value("viewmodel.scale") / 100f * (off ? Visuals.value("viewmodel.offscale") / 100f : 1);
+            matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(w * Visuals.value(rot + "x")));
+            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(w * side * Visuals.value(rot + "y")));
+            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(w * side * Visuals.value(rot + "z")));
+            float scale = 1 + w * (Visuals.value("viewmodel.scale") / 100f * (off ? Visuals.value("viewmodel.offscale") / 100f : 1) - 1);
             matrices.scale(scale, scale, scale);
             matrices.translate(-px, -py, -pz);
         }
