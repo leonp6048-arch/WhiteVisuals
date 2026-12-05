@@ -20,7 +20,7 @@ public final class Catalog {
     /** Gilt für alles, was keine eigene Farbe hat. */
     public static final Option ACCENT = color("design.accent", "#ffffff");
     /** ClickGUI-Thema: Akzent, Tönung und Deckkraft der Glasflächen, Modul-Icons */
-    public static final List<Option> THEME = List.of(ACCENT, color("design.glasscolor", "#ffffff"), slider("design.opacity", 92, 40, 100), toggle("design.icons", true));
+    public static final List<Option> THEME = List.of(ACCENT, color("design.glasscolor", "#000000"), slider("design.opacity", 92, 40, 100), toggle("design.icons", true), toggle("design.stars", true), color("design.starcolor", "#ffffff"));
     /** Namen der eingebauten Klänge, in Sounds.java erzeugt (vor dem static-Block, der sie braucht) */
     /** Zuerst die aufgenommenen Klänge aus dem Spiel (Sounds.RECORDED), dann die im Code erzeugten */
     public static final List<String> SOUNDS = List.of("punch", "smack", "slice", "ding", "xp", "crystal", "crack", "heavy", "metal", "glass", "bubble", "pop", "chime", "kalimba", "marimba", "coin", "boop", "sparkle", "drop", "duck", "strike", "slash", "shimmer", "thud");
@@ -29,7 +29,7 @@ public final class Catalog {
         module("island", "hud", color("island.color", "accent"), slider("island.opacity", 82, 20, 100));
         module("targethud", "hud", color("targethud.color", "accent"), color("targethud.bar", "#ff4d5e"), slider("targethud.size", 100, 60, 160), toggle("targethud.extra", true));
         module("mainmenu", "hud");
-        module("menuwaves", "hud", slider("menuwaves.opacity", 70, 5, 100), slider("menuwaves.speed", 100, 30, 250));
+        module("menuwaves", "hud", slider("menuwaves.opacity", 45, 5, 100), slider("menuwaves.speed", 100, 30, 250));
         module("watermark", "hud", color("watermark.color", "accent"));
         module("fps", "hud", color("fps.color", "accent"));
         module("coords", "hud", color("coords.color", "accent"));
@@ -119,6 +119,9 @@ public final class Catalog {
         module("skin", "cosmetics", choice("skin.model", "classic", "classic", "slim"));
         module("pet", "cosmetics", choice("pet.type", "fox", "fox", "slime", "spirit", "bee", "phantom", "owl", "bat"), choice("pet.spot", "shoulder", "shoulder", "float"), color("pet.tint", "#8fc4ff"), slider("pet.tintstrength", 0, 0, 100));
         module("aura", "cosmetics", choice("aura.style", "stars", "stars", "snow", "orbit", "embers", "runes", "hearts", "galaxy", "bubbles"), color("aura.color", "#ffd140"), color("aura.color2", "#ff80cc"));
+        module("armorfx", "cosmetics", choice("armorfx.style", "glow", "glow", "energy", "glint", "shimmer", "wave"), color("armorfx.color", "accent"),
+            color("armorfx.color2", "#ffffff"), slider("armorfx.intensity", 55, 10, 100), slider("armorfx.speed", 100, 30, 250),
+            color("armorfx.tint", "accent"), slider("armorfx.tintstrength", 0, 0, 100), choice("armorfx.who", "self", "self", "players"));
         module("emotes", "cosmetics", color("emotes.color", "accent"), toggle("emotes.camera", true));
         // Krit-Effekt: mehr Funken, ein Zeichen in der Mitte der Hitbox und ein eigener Klang
         module("critfx", "effects", choice("critfx.style", "star", "star", "claws", "slash", "burst", "cross", "bolt", "shards", "flare", "spiral", "comic"), color("critfx.color", "#ffd23f"),

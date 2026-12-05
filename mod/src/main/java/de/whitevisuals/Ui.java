@@ -209,21 +209,33 @@ final class Ui {
     /** Durchscheinendes Glas: dunkle Fläche, feiner Rand, heller Lichtstreif oben */
     /** Glaskarte: dunkles, durchscheinendes Glas mit Glanz oben, hellem Lichtrand und weichem Schatten */
     static void card(DrawContext context, float x, float y, float width, float height, float radius, int accent, float opacity) {
-        round(context, x - 0.5f, y + 1, width + 1, height + 0.5f, radius, alpha(0x000000, 0.18f * opacity));        // Schatten
-        round(context, x, y, width, height, radius, alpha(0x0E0F16, opacity * 0.5f));                                 // Glaskörper
-        round(context, x, y, width, height, radius, alpha(mix(0xFFFFFF, accent, 0.25f), 0.06f * opacity));          // Milchglas
-        round(context, x + 1, y + 1, width - 2, height * 0.45f, Math.max(0, radius - 1), alpha(0xFFFFFF, 0.06f * opacity)); // Glanz oben
-        outline(context, x, y, width, height, radius, alpha(mix(0xFFFFFF, accent, 0.4f), 0.2f * Math.min(1, opacity * 1.25f)));
-        round(context, x + radius * 0.8f, y, width - radius * 1.6f, 0.6f, 0, alpha(0xFFFFFF, 0.45f * opacity));    // Lichtkante
+        round(context, x - 0.5f, y + 1, width + 1, height + 0.5f, radius, alpha(0x000000, 0.22f * opacity));        // Schatten
+        round(context, x, y, width, height, radius, alpha(base(), 0.72f * opacity));                                  // schwarze Grundfläche
+        round(context, x, y, width, height, radius, alpha(accent, 0.035f * opacity));                                // Hauch der Elementfarbe
+        round(context, x + 1, y + 1, width - 2, height * 0.45f, Math.max(0, radius - 1), alpha(0xFFFFFF, 0.03f * opacity)); // Glanz oben
+        outline(context, x, y, width, height, radius, alpha(mix(0xFFFFFF, accent, 0.4f), 0.16f * Math.min(1, opacity * 1.25f)));
+        round(context, x + radius * 0.8f, y, width - radius * 1.6f, 0.6f, 0, alpha(0xFFFFFF, 0.35f * opacity));    // Lichtkante
+        sky(context, x, y, width, height, radius, opacity);
+    }
+
+    /** Grundfarbe aller Flächen: Schwarz, mit der Tönung aus dem Design-Menü (design.glasscolor) leicht eingefärbt */
+    static int base() {
+        return mix(0x050507, Visuals.settings == null ? 0 : Visuals.settings.color("design.glasscolor"), 0.12f);
+    }
+
+    /** Leise Sterne in der Fläche, mit Abstand zu den runden Ecken (design.stars) */
+    private static void sky(DrawContext context, float x, float y, float width, float height, float radius, float opacity) {
+        if (Stars.enabled()) Stars.inside(context, x + radius * 0.6f, y + radius * 0.6f, width - radius * 1.2f, height - radius * 1.2f, opacity * fade);
     }
 
     /** Schwarzes Glas fürs Modulmenü: fast deckend schwarz, haarfeiner Rand, leise Lichtkante; tint färbt nur den Rand */
     static void black(DrawContext context, float x, float y, float width, float height, float radius, int tint, float opacity) {
         round(context, x - 0.5f, y + 1, width + 1, height + 0.5f, radius, alpha(0x000000, 0.3f * opacity));          // Schatten
-        round(context, x, y, width, height, radius, alpha(0x040405, 0.9f * opacity));                                // Körper
+        round(context, x, y, width, height, radius, alpha(mix(0x040405, tint, 0.1f), 0.9f * opacity));               // Körper, leicht getönt
         round(context, x + 1, y + 1, width - 2, height * 0.4f, Math.max(0, radius - 1), alpha(0xFFFFFF, 0.02f * opacity)); // Glanz oben
         outline(context, x, y, width, height, radius, alpha(mix(0xFFFFFF, tint, 0.3f), 0.1f * Math.min(1, opacity * 1.25f)));
         round(context, x + radius * 0.8f, y, width - radius * 1.6f, 0.6f, 0, alpha(0xFFFFFF, 0.25f * opacity));     // Lichtkante
+        sky(context, x, y, width, height, radius, opacity);
     }
 
     static void toggle(DrawContext context, float x, float y, int accent, float progress) {

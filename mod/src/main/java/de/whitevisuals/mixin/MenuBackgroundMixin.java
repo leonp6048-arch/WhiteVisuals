@@ -31,4 +31,10 @@ abstract class MenuBackgroundMixin {
         context.fill(0, 0, context.getScaledWindowWidth(), context.getScaledWindowHeight(), 0x33000000);
         info.cancel();
     }
+
+    /** Eigene Menüs im Spiel (Events, Freunde, Wegpunkte …): leise Sterne über dem abgedunkelten Hintergrund */
+    @Inject(method = "renderBackground", at = @At("TAIL"))
+    private void whitevisuals$ownStars(DrawContext context, int mouseX, int mouseY, float delta, CallbackInfo info) {
+        if (MinecraftClient.getInstance().world != null && getClass().getName().startsWith("de.whitevisuals")) de.whitevisuals.Stars.draw(context, 0.8f);
+    }
 }

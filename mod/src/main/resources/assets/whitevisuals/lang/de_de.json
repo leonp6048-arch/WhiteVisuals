@@ -934,5 +934,9 @@
   "whitevisuals.events.search": "Suche",
   "whitevisuals.events.anarchy": "Anarchie",
   "whitevisuals.events.clearshort": "Eigene löschen",
-  "whitevisuals.ft.empty": "Warte auf Ankündigungen im Chat"
+  "whitevisuals.ft.empty": "Warte auf Ankündigungen im Chat",
+  "whitevisuals.option.starcolor": "Sternfarbe",
+  "whitevisuals.module.armorfx": "Rüstungs-Effekte",
+  "whitevisuals.desc.armorfx": "Leuchten, Energie, farbiger Glanz, Schimmer oder Wellen auf der Rüstung, dazu eine Tönung; für dich oder alle Spieler",
+  "whitevisuals.choice.glint": "Glanz"
 }

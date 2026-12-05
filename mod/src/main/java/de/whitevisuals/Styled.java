@@ -43,7 +43,7 @@ public final class Styled {
     }
 
     private static void glass(DrawContext context, float x, float y, float w, float h, boolean hover) {
-        Ui.round(context, x, y, w, h, 6, Ui.alpha(0x0B0B10, 0.6f));
+        Ui.round(context, x, y, w, h, 6, Ui.alpha(Ui.base(), 0.72f));
         Ui.round(context, x, y, w, h, 6, Ui.alpha(0xFFFFFF, hover ? 0.1f : 0.03f));
         Ui.outline(context, x, y, w, h, 6, Ui.alpha(0xFFFFFF, hover ? 0.55f : 0.13f));
     }

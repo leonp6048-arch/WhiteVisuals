@@ -600,9 +600,13 @@ public final class HudGameTest implements FabricClientGameTest {
             });
             context.waitTicks(30);
             context.takeScreenshot("v20-fthelper-all");
-            // Events-Menü aus dem Modulmenü
+            // Events-Menü aus dem Modulmenü; mit Menü-Wellen, einmal mitten im Aufgehen
+            config("\"fthelper\",\"menuwaves\"", "");
+            context.waitTicks(30);
             context.runOnClient(client -> client.setScreen(MenuScreen.testOpen(null)));
-            context.waitTicks(25);
+            context.waitTicks(2);
+            context.takeScreenshot("v20-menu-opening");
+            context.waitTicks(23);
             context.takeScreenshot("v20-menu-events-pill");
             context.runOnClient(client -> {
                 var chat = client.inGameHud.getChatHud();
@@ -654,6 +658,36 @@ public final class HudGameTest implements FabricClientGameTest {
             config("\"fthelper\"", "");
             context.waitTicks(30);
             context.takeScreenshot("v20-fthelper-offserver");
+            // Rüstungs-Effekte (dritte Person) und Vorschau mit Aura und Hut
+            for (String slot : new String[] {"head with minecraft:iron_helmet", "chest with minecraft:iron_chestplate", "legs with minecraft:iron_leggings", "feet with minecraft:iron_boots"}) {
+                world.getServer().runCommand("item replace entity @a armor." + slot);
+            }
+            context.runOnClient(client -> {
+                client.options.setPerspective(Perspective.THIRD_PERSON_FRONT);
+                client.inGameHud.getChatHud().clear(false);
+            });
+            for (String style : new String[] {"energy", "glow", "shimmer"}) {
+                config("\"armorfx\",\"aura\",\"hat\"", "\"armorfx.style\":\"" + style + "\",\"armorfx.color\":\"#ff4fd8\",\"armorfx.color2\":\"#8f7bff\",\"armorfx.tint\":\"#8f7bff\",\"armorfx.tintstrength\":\"40\",\"aura.style\":\"orbit\"");
+                context.waitTicks(30);
+                context.takeScreenshot("v20-armorfx-" + style);
+            }
+            // dasselbe ohne Shaderpack
+            shaders(context, false);
+            context.waitTicks(20);
+            context.takeScreenshot("v20-armorfx-shimmer-vanilla");
+            shaders(context, true);
+            context.waitTicks(20);
+            context.runOnClient(client -> client.options.setPerspective(Perspective.FIRST_PERSON));
+            MenuScreen[] cosmetics = new MenuScreen[1];
+            context.runOnClient(client -> client.setScreen(cosmetics[0] = MenuScreen.testOpen(null)));
+            context.runOnClient(client -> cosmetics[0].testEdit("aura"));
+            context.waitTicks(25);
+            context.takeScreenshot("v20-preview-aura");
+            context.runOnClient(client -> client.setScreen(null));
+            world.getServer().runCommand("item replace entity @a armor.head with minecraft:air");
+            world.getServer().runCommand("item replace entity @a armor.chest with minecraft:air");
+            world.getServer().runCommand("item replace entity @a armor.legs with minecraft:air");
+            world.getServer().runCommand("item replace entity @a armor.feet with minecraft:air");
             // Item Scroller: Shift gedrückt über fünf Inventarfächer ziehen, alle landen in der Hotbar
             world.getServer().runCommand("gamemode survival @a"); // Überlebens-Inventar statt Kreativ-Tabs
             for (int i = 0; i < 5; i++) world.getServer().runCommand("item replace entity @a inventory." + i + " with minecraft:oak_log 16");
@@ -1630,6 +1664,19 @@ public final class HudGameTest implements FabricClientGameTest {
         } catch (IOException error) {
             throw new UncheckedIOException(error);
         }
+    }
+
+    /** Iris-Shaderpack an oder aus (öffentliche Iris-API, per Reflexion) */
+    private static void shaders(ClientGameTestContext context, boolean on) {
+        context.runOnClient(client -> {
+            try {
+                Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
+                Object config = api.getMethod("getConfig").invoke(api.getMethod("getInstance").invoke(null));
+                config.getClass().getMethod("setShadersEnabledAndApply", boolean.class).invoke(config, on);
+            } catch (ReflectiveOperationException error) {
+                throw new IllegalStateException(error);
+            }
+        });
     }
 
     private void config(String modules, String settings) {

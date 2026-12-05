@@ -934,5 +934,9 @@
   "whitevisuals.events.search": "Search",
   "whitevisuals.events.anarchy": "Anarchy",
   "whitevisuals.events.clearshort": "Clear own",
-  "whitevisuals.ft.empty": "Waiting for announcements in chat"
+  "whitevisuals.ft.empty": "Waiting for announcements in chat",
+  "whitevisuals.option.starcolor": "Star colour",
+  "whitevisuals.module.armorfx": "Armour effects",
+  "whitevisuals.desc.armorfx": "Glow, energy, coloured glint, shimmer or waves on armour, plus a tint; for you or every player",
+  "whitevisuals.choice.glint": "Glint"
 }

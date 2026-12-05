@@ -6,8 +6,9 @@ import net.minecraft.client.gui.DrawContext;
 import org.joml.Matrix3x2fStack;
 
 /**
- * Leiser Sternenhimmel für Modulmenü und Startbildschirm: feste Zufallspositionen, langsames Driften nach links
- * (nahe Sterne schneller), sanftes Funkeln. In echten Bildschirmpixeln, nur fill-Aufrufe: keine Textur, kein Tick, kaum Kosten.
+ * Leiser Sternenhimmel für Menüs, Startbildschirm und das Innere aller Karten: feste Zufallspositionen, langsames Driften
+ * nach links (nahe Sterne schneller), sanftes Funkeln. Farbe und An/Aus im Design-Menü (design.starcolor, design.stars).
+ * In echten Bildschirmpixeln, nur fill-Aufrufe: keine Textur, kein Tick, kaum Kosten.
  */
 public final class Stars {
     private static final int COUNT = 160;
@@ -29,25 +30,48 @@ public final class Stars {
 
     private Stars() {}
 
+    /** Im Design-Menü eingeschaltet (vor dem Laden der Einstellungen, z. B. beim Spielstart: an) */
+    static boolean enabled() {
+        return Visuals.settings == null || Visuals.settings.on("design.stars");
+    }
+
+    private static int color() {
+        return Visuals.settings == null ? 0xFFFFFF : Visuals.settings.color("design.starcolor");
+    }
+
+    /** Ganzer Bildschirm */
     public static void draw(DrawContext context, float alpha) {
-        if (alpha < 0.01f) return;
+        if (!enabled()) return;
         var window = MinecraftClient.getInstance().getWindow();
-        int w = window.getFramebufferWidth(), h = window.getFramebufferHeight();
-        float gui = (float) window.getScaleFactor();
-        int small = Math.max(1, Math.round(gui * 0.5f)), big = Math.max(2, Math.round(gui * 0.8f));
+        sky(context, 0, 0, window.getFramebufferWidth(), window.getFramebufferHeight(), COUNT, alpha, true);
+    }
+
+    /** In einer Fläche (GUI-Einheiten, auch unter verschobener/skalierter Matrix): etwa ein Stern je 40 × 40 Pixel, gedämpft */
+    static void inside(DrawContext context, float x, float y, float width, float height, float alpha) {
+        if (width <= 0 || height <= 0) return;
+        Matrix3x2fStack m = context.getMatrices();
+        float gui = (float) MinecraftClient.getInstance().getWindow().getScaleFactor();
+        float left = (m.m00() * x + m.m20()) * gui, top = (m.m11() * y + m.m21()) * gui, w = m.m00() * width * gui, h = m.m11() * height * gui;
+        sky(context, left, top, w, h, Math.min(COUNT, Math.round(w * h / 1600f)), alpha * 0.45f, false);
+    }
+
+    private static void sky(DrawContext context, float left, float top, float w, float h, int count, float alpha, boolean big) {
+        if (alpha < 0.01f || count <= 0) return;
+        float gui = (float) MinecraftClient.getInstance().getWindow().getScaleFactor();
+        int small = Math.max(1, Math.round(gui * 0.5f)), large = big ? Math.max(2, Math.round(gui * 0.8f)) : small, rgb = color();
         double t = System.currentTimeMillis() / 1000.0;
         Matrix3x2fStack matrices = context.getMatrices();
         matrices.pushMatrix();
         matrices.identity();
         matrices.scale(1 / gui, 1 / gui);
-        for (int i = 0; i < COUNT; i++) {
+        for (int i = 0; i < count; i++) {
             float twinkle = 0.6f + 0.4f * (float) Math.sin(t * (0.7 + SPEED[i] * 150) + PHASE[i]);
-            int a = (int) (255 * alpha * BRIGHT[i] * twinkle);
+            int a = (int) (255 * Math.min(1, alpha) * BRIGHT[i] * twinkle);
             if (a < 3) continue;
-            float fx = (float) ((X[i] - t * SPEED[i]) % 1.0);
+            float fx = (float) ((X[i] - t * SPEED[i] * (big ? 1 : 0.4)) % 1.0);
             if (fx < 0) fx += 1;
-            int x = (int) (fx * w), y = (int) (Y[i] * h), s = BIG[i] ? big : small;
-            context.fill(x, y, x + s, y + s, a << 24 | 0xFFFFFF);
+            int x = (int) (left + fx * (w - large)), y = (int) (top + Y[i] * (h - large)), s = BIG[i] ? large : small;
+            context.fill(x, y, x + s, y + s, a << 24 | rgb);
         }
         matrices.popMatrix();
     }

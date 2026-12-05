@@ -20,7 +20,7 @@ import org.lwjgl.glfw.GLFW;
  * Links die Kategorien, rechts Module, Einstellungen oder Configs (scrollbar).
  */
 public final class MenuScreen extends Screen {
-    private static final int ROW = 16, COLUMN = 108, GAP = 5, HEAD = 22, VISIBLE = 12;
+    private static final int ROW = 15, COLUMN = 108, GAP = 5, HEAD = 22, VISIBLE = 10;
     /** Fenster für Einstellungen und Configs */
     private static final int W = 252, H = 214;
     private static final int WHITE = 0xFFFFFFFF, SOFT = 0xFF9C9CA6, FAINT = 0x14FFFFFF;
@@ -51,7 +51,7 @@ public final class MenuScreen extends Screen {
         Map.entry("mood", Ui.Icon.PALETTE), Map.entry("shader", Ui.Icon.PALETTE), Map.entry("vanillaplus", Ui.Icon.PALETTE), Map.entry("sky", Ui.Icon.SUN), Map.entry("seasons", Ui.Icon.SUN),
         Map.entry("aspect", Ui.Icon.CAMERA), Map.entry("rendertweaks", Ui.Icon.CAMERA), Map.entry("chathelper", Ui.Icon.CHAT), Map.entry("chattweaks", Ui.Icon.CHAT), Map.entry("autogg", Ui.Icon.CHAT),
         Map.entry("emotes", Ui.Icon.CHAT), Map.entry("damagenumbers", Ui.Icon.CHAT), Map.entry("group", Ui.Icon.MIC), Map.entry("online", Ui.Icon.GLOBE), Map.entry("discord", Ui.Icon.GLOBE),
-        Map.entry("trajectories", Ui.Icon.GLOBE), Map.entry("autorespawn", Ui.Icon.POWER), Map.entry("birds", Ui.Icon.WING));
+        Map.entry("trajectories", Ui.Icon.GLOBE), Map.entry("autorespawn", Ui.Icon.POWER), Map.entry("birds", Ui.Icon.WING), Map.entry("armorfx", Ui.Icon.SHIELD));
     private static final Map<String, Ui.Icon> CATEGORY_ICONS = Map.of("hud", Ui.Icon.LAYOUT, "effects", Ui.Icon.SPARK, "world", Ui.Icon.SUN, "hand", Ui.Icon.HAND, "cosmetics", Ui.Icon.HEART, "extra", Ui.Icon.GEAR);
 
     /** Klickbare Fläche des zuletzt gezeichneten Bildes */
@@ -64,8 +64,8 @@ public final class MenuScreen extends Screen {
     private final List<Spot> spots = new ArrayList<>();
     private final Map<String, Float> switches = new HashMap<>();
     private final long opened = System.currentTimeMillis();
-    /** Öffnen und Schließen: Einblenden, leichtes Wachsen und Gleiten (easeOutQuart), dreht bei schnellem Hin und Her sauber um */
-    private final Anim shown = new Anim(260, 0, true);
+    /** Öffnen und Schließen: Einblenden und kräftiges Wachsen aus der Bildmitte (easeOutQuart), dreht bei schnellem Hin und Her sauber um */
+    private final Anim shown = new Anim(280, 0, true);
     private boolean closing;
     private final Screen parent;
     private String category = Catalog.CATEGORIES.get(0);
@@ -120,10 +120,12 @@ public final class MenuScreen extends Screen {
     @Override
     public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
         if (client.world == null) MainMenu.sky(0.5f, 0.5f, 0.17f); // aus dem Hauptmenü geöffnet
-        if (client.world == null) applyBlur(context); // im Hauptmenü weich hinter dem Saturn
-        // Fast schwarz statt grau, unten einen Hauch heller; darüber leise driftende Sterne, mit dem Menü ein- und ausgeblendet
-        context.fillGradient(0, 0, width, height, 0xEB000000, 0xDC030305);
-        Stars.draw(context, shown.value());
+        // Unschärfe statt schwerer Abdunklung: Welt bzw. Saturn bleiben als weicher Hintergrund erkennbar, nur leicht schwarz getönt;
+        // darüber leise driftende Sterne, mit dem Menü ein- und ausgeblendet
+        float appear = shown.value();
+        applyBlur(context);
+        context.fillGradient(0, 0, width, height, Ui.alpha(Ui.base(), 0.5f * appear), Ui.alpha(Ui.base(), 0.32f * appear));
+        Stars.draw(context, appear);
         if (settings.enabled("menuwaves")) waves(context);
     }
 
@@ -141,9 +143,9 @@ public final class MenuScreen extends Screen {
         double clock = (System.currentTimeMillis() - opened) / 1000.0 * speed;
         // Mittelpunkt (Anteil von Breite/Höhe), Radius (Anteil der Diagonale), Phase
         // kleinere Radien als vorher, damit die Krümmung sichtbar ist (wie in der Vorlage)
-        float[][] arcs = {{-0.12f, 0.55f, 0.55f, 0f}, {1.12f, 0.15f, 0.58f, 2.1f}, {0.72f, 1.32f, 0.66f, 4.2f}, {0.3f, -0.42f, 0.72f, 5.3f}};
+        float[][] arcs = {{-0.35f, 0.6f, 0.85f, 0f}, {1.3f, 0.2f, 0.9f, 2.1f}, {0.6f, 1.75f, 1.05f, 4.2f}};
         for (float[] arc : arcs) {
-            double drift = clock * 0.35 + arc[3];
+            double drift = clock * 0.22 + arc[3];
             float cx = width * (arc[0] + 0.04f * (float) Math.sin(drift)), cy = height * (arc[1] + 0.03f * (float) Math.cos(drift * 0.8));
             float r = diagonal * arc[2] * (1 + 0.035f * (float) Math.sin(drift * 1.3));
             float alpha = opacity * appear * (0.6f + 0.4f * (float) Math.sin(drift * 0.9 + 1));
@@ -152,7 +154,7 @@ public final class MenuScreen extends Screen {
         // leise Ringe, die von der Mitte nach außen laufen
         for (int k = 0; k < 2; k++) {
             float phase = (float) ((clock / 3.6 + k / 2.0) % 1.0);
-            float alpha = opacity * appear * 0.5f * (float) Math.pow(1 - phase, 1.8) * Math.min(1, phase * 8);
+            float alpha = opacity * appear * 0.3f * (float) Math.pow(1 - phase, 1.8) * Math.min(1, phase * 8);
             float r = 10 + phase * diagonal * 0.4f;
             arc(context, width / 2f, height / 2f, r, r * 0.55f, alpha, pixel);
         }
@@ -168,8 +170,8 @@ public final class MenuScreen extends Screen {
             double a = Math.PI * 2 * i / steps;
             float x = cx + (float) Math.cos(a) * rx, y = cy + (float) Math.sin(a) * ry;
             if (i > 0 && Math.max(x, px) > -20 && Math.min(x, px) < width + 20 && Math.max(y, py) > -20 && Math.min(y, py) < height + 20) {
-                segment(context, px, py, x, y, 9 * pixel, Ui.alpha(0xD6E4FF, 0.16f * alpha));
-                segment(context, px, py, x, y, 1.6f * pixel, Ui.alpha(0xFFFFFF, Math.min(1, 1.15f * alpha)));
+                segment(context, px, py, x, y, 14 * pixel, Ui.alpha(0xD6E4FF, 0.07f * alpha));
+                segment(context, px, py, x, y, 1.1f * pixel, Ui.alpha(0xFFFFFF, Math.min(1, 0.6f * alpha)));
             }
             px = x;
             py = y;
@@ -211,10 +213,12 @@ public final class MenuScreen extends Screen {
     }
 
     private void place(float w, float h, float appear, int mouseX, int mouseY) {
-        // Kompakt: höchstens 80 % der GUI-Größe, auf kleinen Fenstern passend verkleinert
-        scale = Math.min(0.8f, Math.min((width - 14f) / w, (height - 14f) / h)) * (0.96f + 0.04f * appear);
+        // Kompakt und mittig: höchstens 68 % der GUI-Größe, Rand von mindestens 9 % rundum frei
+        // Öffnen wächst von 86 % mit einem kleinen Überschwinger auf 100 %, Schließen schrumpft ohne Überschwinger zurück
+        float pop = 0.86f + 0.14f * appear + (closing ? 0 : 0.035f * (float) Math.sin(Math.PI * appear));
+        scale = Math.min(0.68f, Math.min(width * 0.82f / w, height * 0.82f / h)) * pop;
         originX = (width - w * scale) / 2;
-        originY = (height - h * scale) / 2 + (float) Math.pow(1 - appear, 3) * 10;
+        originY = (height - h * scale) / 2;
         pointerX = (mouseX - originX) / scale;
         pointerY = (mouseY - originY) / scale;
     }
@@ -358,9 +362,33 @@ public final class MenuScreen extends Screen {
             living.invisible = false;
         }
         float size = (y2 - y1) / 2.35f;
+        // Welt-Cosmetics (Aura, Hut, Kopfhörer-Funken) flach dazu: Hinteres vor der Figur zeichnen, Vorderes danach darüber
+        float[] quads = Visuals.effects == null ? new float[0] : Visuals.effects.previewQuads(client, player.getYaw() - previewYaw);
+        float cx = (x1 + x2) / 2f, cy = (y1 + y2) / 2f, middle = player.getHeight() / 2 + 0.0625f;
+        float[] back = new float[quads.length], front = new float[quads.length];
+        int backEnd = 0, frontEnd = 0;
+        for (int q = 0; q + 28 <= quads.length; q += 28) {
+            float depth = (quads[q + 2] + quads[q + 9] + quads[q + 16] + quads[q + 23]) / 4;
+            float[] target = depth > 0 ? back : front;
+            int at = depth > 0 ? backEnd : frontEnd;
+            for (int k = 0; k < 28; k += 7) {
+                target[at + k] = cx + quads[q + k] * size;
+                target[at + k + 1] = cy - (quads[q + k + 1] - middle) * size;
+                System.arraycopy(quads, q + k + 2, target, at + k + 2, 5);
+            }
+            if (depth > 0) backEnd += 28; else frontEnd += 28;
+        }
+        // nur im Vorschaufenster, nie über dessen Rand
+        var clip = new net.minecraft.client.gui.ScreenRect(Math.round(originX + (W + 7) * scale), Math.round(originY + 28 * scale),
+            Math.round((PREVIEW - 2) * scale), Math.round((H - 32) * scale));
+        FlatQuads.add(context, back, 0, backEnd, Ui.fade, clip);
         org.joml.Quaternionf turn = new org.joml.Quaternionf().rotateZ((float) Math.PI).rotateX((float) Math.toRadians(-8));
         context.addEntity(state, size / player.getScale(), new org.joml.Vector3f(0, player.getHeight() / 2 + 0.0625f, 0), turn,
             new org.joml.Quaternionf().rotateX((float) Math.toRadians(8)), x1, y1, x2, y2);
+        if (frontEnd > 0) {
+            context.createNewRootLayer();
+            FlatQuads.add(context, front, 0, frontEnd, Ui.fade, clip);
+        }
     }
 
     /** Fenster für Einstellungen eines Moduls und für Configs */

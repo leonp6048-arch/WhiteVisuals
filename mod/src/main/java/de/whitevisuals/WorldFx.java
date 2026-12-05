@@ -3010,6 +3010,49 @@ final class WorldFx {
         orb(c, 0.3 * scale * (1 - p * 0.5), color2, 0.8f * fade);
     }
 
+    /* ---------- Vorschau im Modulmenü ---------- */
+
+    /**
+     * Welt-Cosmetics des eigenen Spielers (Aura, Hut, Kopfhörer-Funken) für die Vorschau, die sonst nur in der Welt erscheinen:
+     * einmal je Bild als Vierecke aufnehmen, gesehen aus Blickrichtung yaw (Grad, wie die Kamera). Je Ecke 7 Werte: x nach rechts,
+     * y nach oben (Blöcke ab den Füßen), Tiefe (positiv = hinter dem Spieler), rgb, alpha, u, v. Nichts wird in die Welt gezeichnet.
+     */
+    float[] previewQuads(MinecraftClient client, float yaw) {
+        if (client.player == null) return new float[0];
+        float tickDelta = client.getRenderTickCounter().getTickProgress(false);
+        Vec3d feet = client.player.getLerpedPos(tickDelta), savedEye = eye, savedRight = right, savedUp = up, savedForward = forward;
+        boolean savedGraded = skyGraded;
+        double a = Math.toRadians(yaw);
+        forward = new Vec3d(-Math.sin(a), 0, Math.cos(a));
+        right = new Vec3d(-Math.cos(a), 0, -Math.sin(a));
+        up = new Vec3d(0, 1, 0);
+        eye = feet.subtract(forward.multiply(30)); // Kamera weit vor der Figur: Linien und Punkte drehen sich zu ihr
+        recording = new float[1 << 12];
+        recorded = 0;
+        skyGraded = false;
+        try {
+            long now = System.currentTimeMillis();
+            if (settings.enabled("aura")) aura(client, tickDelta, now);
+            if (settings.enabled("hat")) hat(client, tickDelta);
+            if (settings.enabled("headwear") && settings.on("headwear.particles")) headset(client, tickDelta, now);
+            float[] out = java.util.Arrays.copyOf(recording, recorded);
+            for (int i = 0; i < recorded; i += 7) {
+                double x = recording[i] + eye.x - feet.x, z = recording[i + 2] + eye.z - feet.z;
+                out[i] = (float) (x * right.x + z * right.z);
+                out[i + 1] = (float) (recording[i + 1] + eye.y - feet.y);
+                out[i + 2] = (float) (x * forward.x + z * forward.z);
+            }
+            return out;
+        } finally {
+            recording = null;
+            eye = savedEye;
+            right = savedRight;
+            up = savedUp;
+            forward = savedForward;
+            skyGraded = savedGraded;
+        }
+    }
+
     /* ---------- Aura (Cosmetic) ---------- */
 
     /** Aura um den eigenen Spieler; Sterne und Schnee wie auf der Website (28 Punkte, Maße in Pixeln / 16) */

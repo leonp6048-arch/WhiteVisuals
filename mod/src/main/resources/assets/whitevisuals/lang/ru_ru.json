@@ -934,5 +934,9 @@
   "whitevisuals.events.search": "Поиск",
   "whitevisuals.events.anarchy": "Анархия",
   "whitevisuals.events.clearshort": "Удалить свои",
-  "whitevisuals.ft.empty": "Жду объявлений в чате"
+  "whitevisuals.ft.empty": "Жду объявлений в чате",
+  "whitevisuals.option.starcolor": "Цвет звёзд",
+  "whitevisuals.module.armorfx": "Эффекты брони",
+  "whitevisuals.desc.armorfx": "Свечение, энергия, цветной блеск, мерцание или волны на броне и оттенок; для тебя или всех игроков",
+  "whitevisuals.choice.glint": "Блеск"
 }

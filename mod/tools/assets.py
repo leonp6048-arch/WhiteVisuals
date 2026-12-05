@@ -1423,6 +1423,10 @@ T.update({
     "whitevisuals.choice.corners": ["Ecken", "Corners", "Кути", "Углы"],
     "whitevisuals.option.glasscolor": ["Glas-Tönung", "Glass tint", "Відтінок скла", "Оттенок стекла"],
     "whitevisuals.option.icons": ["Modul-Icons", "Module icons", "Іконки модулів", "Иконки модулей"],
+    "whitevisuals.option.starcolor": ["Sternfarbe", "Star colour", "Колір зірок", "Цвет звёзд"],
+    "whitevisuals.module.armorfx": ["Rüstungs-Effekte", "Armour effects", "Ефекти броні", "Эффекты брони"],
+    "whitevisuals.desc.armorfx": ["Leuchten, Energie, farbiger Glanz, Schimmer oder Wellen auf der Rüstung, dazu eine Tönung; für dich oder alle Spieler", "Glow, energy, coloured glint, shimmer or waves on armour, plus a tint; for you or every player", "Сяйво, енергія, кольоровий блиск, мерехтіння або хвилі на броні та відтінок; для тебе або всіх гравців", "Свечение, энергия, цветной блеск, мерцание или волны на броне и оттенок; для тебя или всех игроков"],
+    "whitevisuals.choice.glint": ["Glanz", "Glint", "Блиск", "Блеск"],
 })
 
 # v0.2.0: Item Scroller, FT Helper (nur FunTime)
