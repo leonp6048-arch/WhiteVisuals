@@ -133,6 +133,8 @@ public final class Cosmetics {
     /** Voxel-Modell (Hut, Rucksack, Gesicht, Symbol): nur Seiten ohne Nachbarn, Einheit = halber Skin-Pixel */
     static Mesh voxels(String id) {
         return MESHES.computeIfAbsent("v:" + id, key -> {
+            Mesh model = smooth(id);
+            if (model != null) return model;
             Mesh rigged = rig(id);
             if (rigged != null) return rigged;
             JsonObject all = data().getAsJsonObject("voxels");
@@ -244,106 +246,6 @@ public final class Cosmetics {
                 box(cells, -4, -1, -15, -1, 3, -13, 0xD92C3A);
                 box(cells, 1, -2, -15, 4, 2, -13, 0xD92C3A);
             }
-            case "pet:fox" -> {
-                box(cells, -3, 2, -5, 3, 7, 4, 0xE0782A);   // Körper
-                box(cells, -3, 6, 3, 3, 11, 8, 0xE0782A);   // Kopf
-                box(cells, -1, 6, 8, 1, 8, 10, 0xF3E3D0);   // Schnauze
-                box(cells, -1, 7, 10, 1, 8, 11, 0x1C1208);  // Nase
-                box(cells, -2, 9, 8, -1, 10, 9, 0x1C1208);  // Augen
-                box(cells, 1, 9, 8, 2, 10, 9, 0x1C1208);
-                box(cells, -3, 11, 4, -1, 13, 6, 0xE0782A); // Ohren
-                box(cells, 1, 11, 4, 3, 13, 6, 0xE0782A);
-                box(cells, -1, 4, -9, 1, 6, -5, 0xE0782A);  // Schwanz
-                box(cells, -1, 4, -11, 1, 6, -9, 0xF3E3D0);
-                for (int x : new int[] {-3, 1}) for (int z : new int[] {-4, 2}) box(cells, x, 0, z, x + 2, 2, z + 2, 0x2B1A10); // Beine
-            }
-            case "pet:slime" -> {
-                box(cells, -4, 0, -4, 4, 8, 4, 0x6FD13A);
-                box(cells, -3, 1, -3, 3, 7, 3, 0x4AA824);
-                box(cells, -3, 4, 4, -1, 6, 5, 0x1F3A18);
-                box(cells, 1, 4, 4, 3, 6, 5, 0x1F3A18);
-                box(cells, -1, 2, 4, 1, 3, 5, 0x1F3A18);
-            }
-            case "pet:spirit" -> {
-                for (int x = -4; x <= 4; x++) for (int y = -4; y <= 4; y++) for (int z = -4; z <= 4; z++) {
-                    double r = Math.sqrt(x * x + y * y + z * z);
-                    if (r <= 4.2) cells.put(pack(x, y + 6, z), r < 2.5 ? 0xFFFFFF : 0x8FE3FF);
-                }
-                box(cells, -2, 6, 4, -1, 8, 5, 0x1C2A44);
-                box(cells, 1, 6, 4, 2, 8, 5, 0x1C2A44);
-            }
-            case "pet:bee" -> {
-                box(cells, -3, 2, -4, 3, 8, 4, 0xFFD23F);
-                box(cells, -3, 2, -1, 3, 8, 0, 0x2B1A10); // Streifen
-                box(cells, -3, 2, 2, 3, 8, 3, 0x2B1A10);
-                box(cells, -2, 5, 4, -1, 7, 5, 0x1C1208); // Augen
-                box(cells, 1, 5, 4, 2, 7, 5, 0x1C1208);
-                box(cells, -6, 8, -2, -1, 9, 2, 0xE8F4FF); // Flügel
-                box(cells, 1, 8, -2, 6, 9, 2, 0xE8F4FF);
-                box(cells, 0, 4, -5, 1, 5, -4, 0x2B1A10);  // Stachel
-                box(cells, -2, 8, 3, -1, 10, 4, 0x1C1208); // Fühler
-                box(cells, 1, 8, 3, 2, 10, 4, 0x1C1208);
-            }
-            case "pet:phantom" -> { // flacher, langer Körper, Rückenkamm, gegabelter Schwanz
-                box(cells, -2, 4, -6, 2, 7, 5, 0x3A4A8C);
-                box(cells, -1, 7, -4, 1, 8, 3, 0x5A6CB8);   // Kamm
-                box(cells, -3, 4, 5, 3, 8, 9, 0x43559A);    // Kopf
-                box(cells, -3, 3, 7, 3, 4, 9, 0x2E3A70);    // Kiefer
-                box(cells, -1, 5, -9, 1, 6, -6, 0x34427E);  // Schwanz
-                box(cells, -2, 5, -12, 0, 6, -9, 0x2E3A70);
-                box(cells, 0, 5, -12, 2, 6, -9, 0x2E3A70);
-                box(cells, -3, 6, 9, -1, 7, 10, 0x101428);  // Augenhöhlen (Leuchten: pet:phantom_eyes)
-                box(cells, 1, 6, 9, 3, 7, 10, 0x101428);
-            }
-            case "pet:phantom_eyes" -> {
-                box(cells, -3, 6, 9, -1, 7, 11, 0x9CFF6A);
-                box(cells, 1, 6, 9, 3, 7, 11, 0x9CFF6A);
-            }
-            case "pet:phantom_wing" -> { // Haut zwischen zwei Knochen, Spitze heller
-                box(cells, 0, 0, -4, 7, 1, 3, 0x3A4A8C);
-                box(cells, 7, 0, -3, 12, 1, 1, 0x4C5EA6);
-                box(cells, 12, 0, -2, 15, 1, 0, 0x6A7CC8);
-                box(cells, 0, 1, 2, 11, 2, 3, 0xA8B6F0);    // Vorderknochen
-            }
-            case "pet:owl" -> {
-                box(cells, -3, 2, -3, 3, 9, 3, 0x8A6A45);   // Körper
-                box(cells, -2, 2, 3, 2, 7, 4, 0xE6D2B0);    // Bauch
-                box(cells, -2, 3, 4, -1, 4, 5, 0xC9B38E);   // Federmuster
-                box(cells, 1, 5, 4, 2, 6, 5, 0xC9B38E);
-                box(cells, -3, 9, -3, 3, 14, 3, 0x9B7B55);  // Kopf
-                box(cells, -3, 10, 3, 3, 13, 4, 0xE6D2B0);  // Gesichtsschleier
-                box(cells, -3, 11, 4, -1, 13, 5, 0xFFC83A); // Augen
-                box(cells, 1, 11, 4, 3, 13, 5, 0xFFC83A);
-                box(cells, -2, 11, 5, -1, 12, 6, 0x111111);
-                box(cells, 1, 11, 5, 2, 12, 6, 0x111111);
-                box(cells, -1, 10, 4, 1, 11, 6, 0x4A3A22);  // Schnabel
-                box(cells, -3, 14, -1, -2, 16, 1, 0x7A5A38); // Federohren
-                box(cells, 2, 14, -1, 3, 16, 1, 0x7A5A38);
-                box(cells, -2, 0, 0, -1, 2, 2, 0xE0B040);   // Krallen
-                box(cells, 1, 0, 0, 2, 2, 2, 0xE0B040);
-                box(cells, -1, 2, -5, 1, 4, -3, 0x7A5A38);  // Schwanz
-            }
-            case "pet:owl_wing" -> {
-                box(cells, 0, -6, -3, 1, 0, 3, 0x7A5A38);
-                box(cells, 0, -7, -3, 1, -6, 0, 0x5E4428);
-            }
-            case "pet:bat" -> {
-                box(cells, -2, 3, -2, 2, 7, 2, 0x3A2E2A);
-                box(cells, -2, 7, -2, 2, 10, 2, 0x4A3A34);
-                box(cells, -2, 10, 0, -1, 12, 1, 0x3A2E2A); // Ohren
-                box(cells, 1, 10, 0, 2, 12, 1, 0x3A2E2A);
-                box(cells, -2, 8, 2, -1, 9, 3, 0xFFFFFF);   // Augen
-                box(cells, 1, 8, 2, 2, 9, 3, 0xFFFFFF);
-                box(cells, -1, 7, 2, 1, 8, 3, 0xF0A0A0);    // Nase
-                box(cells, -1, 1, -1, 0, 3, 0, 0x2A201C);   // Füße
-                box(cells, 0, 1, -1, 1, 3, 0, 0x2A201C);
-            }
-            case "pet:bat_wing" -> { // Knochenkante oben, Haut mit gewelltem Rand
-                box(cells, 0, 0, -2, 7, 1, 2, 0x4A3A34);
-                box(cells, 0, 1, 1, 8, 2, 2, 0x2A201C);
-                box(cells, 0, 0, -3, 2, 1, -2, 0x4A3A34);
-                box(cells, 4, 0, -3, 6, 1, -2, 0x4A3A34);
-            }
             default -> {
                 return false;
             }
@@ -351,13 +253,82 @@ public final class Cosmetics {
         return true;
     }
 
-    /** Flügel eines Haustiers: Modell, Gelenk (halbe Pixel), Ruhewinkel, Ausschlag, Tempo; Augen leuchten (oder null) */
-    private record PetWings(String mesh, float x, float y, float z, float rest, float swing, float speed, String eyes) {}
+    /**
+     * Bewegung eines Haustiers: Flügel (Ruhewinkel, Ausschlag, Tempo), Schwanz (Ausschlag, Tempo), leuchtende Augen.
+     * Welche Teile es gibt und wo ihr Gelenk sitzt, steht in pets.json (tools/pets.py).
+     */
+    private record PetMotion(float rest, float swing, float speed, float wag, float wagSpeed, boolean glowingEyes) {}
 
-    private static final Map<String, PetWings> PET_WINGS = Map.of(
-        "pet:phantom", new PetWings("pet:phantom_wing", 2, 6, 0, 0.05f, 0.55f, 3.2f, "pet:phantom_eyes"),
-        "pet:bat", new PetWings("pet:bat_wing", 2, 7, 0, 0.25f, 0.75f, 11f, null),
-        "pet:owl", new PetWings("pet:owl_wing", 3, 8, 0, 0.02f, 0.08f, 1.4f, null));
+    private static final PetMotion STILL = new PetMotion(0, 0, 0, 0, 0, false);
+    private static final Map<String, PetMotion> PET_MOTION = Map.of(
+        "pet:fox", new PetMotion(0, 0, 0, 0.35f, 2.4f, false),
+        "pet:cat", new PetMotion(0, 0, 0, 0.22f, 1.3f, false),
+        "pet:spirit", new PetMotion(0, 0, 0, 0.3f, 1.6f, false),
+        "pet:bee", new PetMotion(0.15f, 0.45f, 30f, 0, 0, false),
+        "pet:phantom", new PetMotion(0.05f, 0.55f, 3.2f, 0, 0, true),
+        "pet:owl", new PetMotion(0.02f, 0.08f, 1.4f, 0, 0, false),
+        "pet:bat", new PetMotion(0.25f, 0.75f, 11f, 0, 0, false),
+        "pet:dragon", new PetMotion(0.35f, 0.4f, 2.6f, 0.25f, 1.8f, true),
+        "pet:penguin", new PetMotion(0.05f, 0.3f, 3.5f, 0, 0, false),
+        "pet:axolotl", new PetMotion(0, 0, 0, 0.45f, 3.2f, false));
+
+    /* ---------- Glatte Haustier-Modelle (pets.json, tools/pets.py) ---------- */
+
+    private static JsonObject pets;
+
+    private static JsonObject pets() {
+        if (pets == null) {
+            try (var stream = Cosmetics.class.getResourceAsStream("/assets/whitevisuals/pets.json")) {
+                pets = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
+            } catch (Exception error) {
+                pets = new JsonObject();
+            }
+        }
+        return pets;
+    }
+
+    /** Modell aus pets.json: Vierecke (12 Werte), Farbe je Viereck; Normalen aus den Ecken */
+    private static Mesh smooth(String id) {
+        JsonObject entry = pets().getAsJsonObject(id);
+        if (entry == null) return null;
+        JsonArray q = entry.getAsJsonArray("q"), c = entry.getAsJsonArray("c");
+        float[] corners = new float[q.size()], normals = new float[c.size() * 3];
+        int[] colors = new int[c.size()];
+        for (int i = 0; i < corners.length; i++) corners[i] = q.get(i).getAsFloat();
+        Vector3f a = new Vector3f(), b = new Vector3f(), n = new Vector3f();
+        for (int f = 0; f < colors.length; f++) {
+            colors[f] = c.get(f).getAsInt();
+            int o = f * 12;
+            // Diagonalen (bei Dreiecken mit doppelter Ecke: zwei Kanten)
+            a.set(corners[o + 6] - corners[o], corners[o + 7] - corners[o + 1], corners[o + 8] - corners[o + 2]);
+            b.set(corners[o + 9] - corners[o + 3], corners[o + 10] - corners[o + 4], corners[o + 11] - corners[o + 5]);
+            a.cross(b, n);
+            if (n.lengthSquared() < 1e-12f) {
+                a.set(corners[o + 3] - corners[o], corners[o + 4] - corners[o + 1], corners[o + 5] - corners[o + 2]);
+                b.set(corners[o + 6] - corners[o], corners[o + 7] - corners[o + 1], corners[o + 8] - corners[o + 2]);
+                a.cross(b, n);
+            }
+            n.normalize();
+            normals[f * 3] = n.x;
+            normals[f * 3 + 1] = n.y;
+            normals[f * 3 + 2] = n.z;
+        }
+        return new Mesh(corners, normals, colors);
+    }
+
+    /** Gelenk eines beweglichen Teils (Schwanz, rechter Flügel) */
+    private static Vector3f pivot(String id) {
+        JsonObject entry = pets().getAsJsonObject(id);
+        JsonArray p = entry == null ? null : entry.getAsJsonArray("p");
+        return p == null ? new Vector3f() : new Vector3f(p.get(0).getAsFloat(), p.get(1).getAsFloat(), p.get(2).getAsFloat());
+    }
+
+    /** Mitte eines Modells (Augen blinzeln um ihre Mitte) */
+    private static Vector3f centre(Mesh mesh) {
+        Vector3f sum = new Vector3f();
+        for (int i = 0; i < mesh.corners.length; i += 3) sum.add(mesh.corners[i], mesh.corners[i + 1], mesh.corners[i + 2]);
+        return sum.div(Math.max(1, mesh.corners.length / 3));
+    }
 
     private static long pack(int x, int y, int z) {
         return ((long) (x + 512) << 40) | ((long) (y + 512) << 20) | (z + 512);
@@ -565,16 +536,33 @@ public final class Cosmetics {
                 float sway = (walking ? 0.025f : 0.06f) * (float) Math.sin(t * 1.3);
                 at.rotateZ(sway).rotateX(0.04f * (float) Math.sin(t * 0.7)).scale(1, 1 + 0.03f * (float) Math.sin(t * 2.4), 1);
                 Cosmetics.draw(matrices, queue, voxels(pet), at, glow, petTint);
-                PetWings wings = PET_WINGS.get(pet);
-                if (wings != null) {
+                PetMotion motion = PET_MOTION.getOrDefault(pet, STILL);
+                Mesh wing = voxels(pet + "_wing");
+                if (wing != null) {
                     // Flügelschlag: schnell hoch, langsamer runter; beim Laufen etwas kräftiger
-                    double beat = t * wings.speed() * (walking ? 1.3 : 1);
-                    float lift = wings.rest() + wings.swing() * (float) (Math.sin(beat) + 0.25 * Math.sin(beat * 2 - 0.6));
+                    Vector3f joint = pivot(pet + "_wing");
+                    double beat = t * motion.speed() * (walking ? 1.3 : 1);
+                    float lift = motion.rest() + motion.swing() * (float) (Math.sin(beat) + 0.25 * Math.sin(beat * 2 - 0.6));
                     for (int side = -1; side <= 1; side += 2) {
-                        Matrix4f wing = new Matrix4f(at).translate(side * wings.x(), wings.y(), wings.z()).rotateZ(side * lift).scale(side, 1, 1);
-                        Cosmetics.draw(matrices, queue, voxels(wings.mesh()), wing, glow, petTint);
+                        Matrix4f m = new Matrix4f(at).translate(side * joint.x, joint.y, joint.z).rotateZ(side * lift).scale(side, 1, 1);
+                        Cosmetics.draw(matrices, queue, wing, m, glow, petTint);
                     }
-                    if (wings.eyes() != null) Cosmetics.draw(matrices, queue, voxels(wings.eyes()), at, 0xF000F0); // leuchtende Augen
+                }
+                Mesh tail = voxels(pet + "_tail");
+                if (tail != null) {
+                    // Wedeln zur Seite, dazu leichtes Heben; beim Laufen schneller
+                    float wag = motion.wag() * (float) Math.sin(t * motion.wagSpeed() * (walking ? 1.6 : 1));
+                    Matrix4f m = new Matrix4f(at).translate(pivot(pet + "_tail")).rotateY(wag).rotateX(0.08f * (float) Math.sin(t * 1.1));
+                    Cosmetics.draw(matrices, queue, tail, m, glow, petTint);
+                }
+                Mesh eyes = voxels(pet + "_eyes");
+                if (eyes != null) {
+                    // alle gut 4 Sekunden kurz blinzeln (Lider zu, wieder auf), je Tier versetzt
+                    double cycle = (t + Math.floorMod(pet.hashCode(), 7)) % 4.2;
+                    float open = cycle < 0.14 ? Math.max(0.1f, (float) Math.abs(cycle / 0.07 - 1)) : 1;
+                    Vector3f c = centre(eyes);
+                    Matrix4f m = new Matrix4f(at).translate(c).scale(1, open, 1).translate(-c.x, -c.y, -c.z);
+                    Cosmetics.draw(matrices, queue, eyes, m, motion.glowingEyes() ? 0xF000F0 : glow, 0);
                 }
                 if (!floating) matrices.pop();
             }

@@ -600,6 +600,14 @@ public final class HudGameTest implements FabricClientGameTest {
             });
             context.waitTicks(30);
             context.takeScreenshot("v20-fthelper-all");
+            // Countdown nur in einer Bossleiste (nicht im Chat): landet ebenfalls in der Liste
+            world.getServer().runCommand("bossbar add wv:event \"[Анархия-404] Метеорит через 06:30\"");
+            world.getServer().runCommand("bossbar set wv:event players @a");
+            context.waitTicks(30);
+            context.runOnClient(client -> {
+                if (!de.whitevisuals.FtHelper.testHas("Метеорит", "404")) throw new AssertionError("Bossleiste nicht gelesen");
+            });
+            world.getServer().runCommand("bossbar remove wv:event");
             // Events-Menü aus dem Modulmenü; mit Menü-Wellen, einmal mitten im Aufgehen
             config("\"fthelper\",\"menuwaves\"", "");
             context.waitTicks(30);
@@ -683,6 +691,16 @@ public final class HudGameTest implements FabricClientGameTest {
             context.runOnClient(client -> cosmetics[0].testEdit("aura"));
             context.waitTicks(25);
             context.takeScreenshot("v20-preview-aura");
+            // Haustiere in der Vorschau (Schulter), einige der neuen Modelle
+            for (String type : new String[] {"fox", "dragon", "owl", "axolotl"}) {
+                config("\"pet\"", "\"pet.type\":\"" + type + "\"");
+                context.runOnClient(client -> client.setScreen(null));
+                context.waitTicks(30);
+                context.runOnClient(client -> client.setScreen(cosmetics[0] = MenuScreen.testOpen(null)));
+                context.runOnClient(client -> cosmetics[0].testEdit("pet"));
+                context.waitTicks(20);
+                context.takeScreenshot("v20-pet-" + type);
+            }
             context.runOnClient(client -> client.setScreen(null));
             world.getServer().runCommand("item replace entity @a armor.head with minecraft:air");
             world.getServer().runCommand("item replace entity @a armor.chest with minecraft:air");

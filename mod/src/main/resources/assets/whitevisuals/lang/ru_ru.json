@@ -938,5 +938,10 @@
   "whitevisuals.option.starcolor": "Цвет звёзд",
   "whitevisuals.module.armorfx": "Эффекты брони",
   "whitevisuals.desc.armorfx": "Свечение, энергия, цветной блеск, мерцание или волны на броне и оттенок; для тебя или всех игроков",
-  "whitevisuals.choice.glint": "Блеск"
+  "whitevisuals.choice.glint": "Блеск",
+  "whitevisuals.choice.cat": "Кот",
+  "whitevisuals.choice.dragon": "Дракон",
+  "whitevisuals.choice.penguin": "Пингвин",
+  "whitevisuals.choice.axolotl": "Аксолотль",
+  "whitevisuals.choice.frog": "Лягушка"
 }

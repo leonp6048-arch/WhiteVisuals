@@ -117,11 +117,11 @@ public final class Catalog {
             "sheep", "wizard", "mushroom", "headphones", "cowboy", "astronaut", "headset_studio", "headset_neon"), slider("mobcosmetics.size", 100, 50, 200),
             color("mobcosmetics.tint", "#ffd23f"), slider("mobcosmetics.tintstrength", 0, 0, 100));
         module("skin", "cosmetics", choice("skin.model", "classic", "classic", "slim"));
-        module("pet", "cosmetics", choice("pet.type", "fox", "fox", "slime", "spirit", "bee", "phantom", "owl", "bat"), choice("pet.spot", "shoulder", "shoulder", "float"), color("pet.tint", "#8fc4ff"), slider("pet.tintstrength", 0, 0, 100));
+        module("pet", "cosmetics", choice("pet.type", "fox", "fox", "cat", "slime", "spirit", "bee", "phantom", "owl", "bat", "dragon", "penguin", "axolotl", "frog"), choice("pet.spot", "shoulder", "shoulder", "float"), color("pet.tint", "#8fc4ff"), slider("pet.tintstrength", 0, 0, 100));
         module("aura", "cosmetics", choice("aura.style", "stars", "stars", "snow", "orbit", "embers", "runes", "hearts", "galaxy", "bubbles"), color("aura.color", "#ffd140"), color("aura.color2", "#ff80cc"));
         module("armorfx", "cosmetics", choice("armorfx.style", "glow", "glow", "energy", "glint", "shimmer", "wave"), color("armorfx.color", "accent"),
             color("armorfx.color2", "#ffffff"), slider("armorfx.intensity", 55, 10, 100), slider("armorfx.speed", 100, 30, 250),
-            color("armorfx.tint", "accent"), slider("armorfx.tintstrength", 0, 0, 100), choice("armorfx.who", "self", "self", "players"));
+            color("armorfx.tint", "accent"), slider("armorfx.tintstrength", 25, 0, 100), choice("armorfx.who", "players", "self", "players"));
         module("emotes", "cosmetics", color("emotes.color", "accent"), toggle("emotes.camera", true));
         // Krit-Effekt: mehr Funken, ein Zeichen in der Mitte der Hitbox und ein eigener Klang
         module("critfx", "effects", choice("critfx.style", "star", "star", "claws", "slash", "burst", "cross", "bolt", "shards", "flare", "spiral", "comic"), color("critfx.color", "#ffd23f"),

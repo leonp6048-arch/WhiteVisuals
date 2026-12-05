@@ -75,6 +75,10 @@ public final class FtHelper {
     private static Object world;
     /** Per /an<Nummer> angefragte Anarchie: gilt nach dem Weltwechsel, auch wenn die Seitenleiste keine Nummer zeigt */
     private static String requested;
+    /** Seitenleiste oder TAB-Liste nennen FunTime (auch bei einer IP-Adresse statt des Namens) */
+    private static volatile boolean hinted;
+    /** Zuletzt gelesener Text je Quelle (Bossleiste, Actionbar, TAB-Zeile) */
+    private static final Map<String, String> lastTexts = new java.util.HashMap<>();
     /** Nur für den Spieltest: FunTime vortäuschen */
     public static boolean testServer;
 
@@ -92,10 +96,10 @@ public final class FtHelper {
     static boolean active() {
         if (!Visuals.on("fthelper")) return false;
         if (testServer) return true;
+        if (hinted) return true;
         var server = MinecraftClient.getInstance().getCurrentServerEntry();
-        if (server == null) return false;
-        String host = server.address.toLowerCase(Locale.ROOT).replaceAll(":\\d+$", "");
-        return host.equals("funtime.su") || host.endsWith(".funtime.su");
+        // jede Adresse mit „funtime“ (funtime.su, mc.funtime.su, play.funtime.me …); sonst erkennt die Seitenleiste/TAB den Server
+        return server != null && server.address.toLowerCase(Locale.ROOT).contains("funtime");
     }
 
     /**
@@ -104,23 +108,57 @@ public final class FtHelper {
      * und überschreiben nicht die Einträge der vorigen.
      */
     static void tick(MinecraftClient client) {
-        if (client.world == null || !active()) return;
+        if (client.world == null || !Visuals.on("fthelper")) return;
         boolean switched = client.world != world;
         world = client.world;
         if (switched) {
             // Meldungen bis zur nächsten Nummer landen unter „?“ und ziehen dann um, statt die alte Anarchie zu überschreiben
-            anarchy = requested != null ? requested : "?";
+            if (active()) anarchy = requested != null ? requested : "?";
             requested = null;
         } else if (client.world.getTime() % 20 != 0) return;
+        var hud = client.inGameHud;
+        var tab = (de.whitevisuals.mixin.PlayerListHudAccessor) hud.getPlayerListHud();
+        String header = text(tab.whitevisuals$header()), footer = text(tab.whitevisuals$footer());
+        String board = sidebar(client) + header + '\n' + footer;
+        hinted = board.toLowerCase(Locale.ROOT).contains("funtime");
+        if (!active()) return;
+        fromBoard(board); // Seitenleiste zuerst, sonst die TAB-Liste
+        // Countdowns in Bossleisten, der Zeile über der Hotbar und der TAB-Liste: nur geänderte Texte auswerten,
+        // sonst würde ein gleichbleibendes „через 5 минут“ den Start jede Sekunde nach hinten schieben
+        long now = System.currentTimeMillis();
+        java.util.Set<String> live = new java.util.HashSet<>();
+        for (var bar : ((de.whitevisuals.mixin.BossBarHudAccessor) hud.getBossBarHud()).whitevisuals$bars().entrySet()) {
+            seen("boss:" + bar.getKey(), bar.getValue().getName().getString(), now, live);
+        }
+        var overlay = (de.whitevisuals.mixin.InGameHudAccessor) hud;
+        if (overlay.whitevisuals$overlayRemaining() > 0) seen("actionbar", text(overlay.whitevisuals$overlay()), now, live);
+        int line = 0;
+        for (String part : (header + '\n' + footer).split("\n")) seen("tab:" + line++, part, now, live);
+        lastTexts.keySet().retainAll(live);
+    }
+
+    /** Text einer Quelle auswerten, wenn er sich seit der letzten Sekunde geändert hat */
+    private static void seen(String source, String text, long now, java.util.Set<String> live) {
+        live.add(source);
+        if (text.isBlank() || text.equals(lastTexts.put(source, text))) return;
+        parse(text.toLowerCase(Locale.ROOT), now);
+    }
+
+    private static String text(net.minecraft.text.Text text) {
+        return text == null ? "" : text.getString();
+    }
+
+    /** Titel und Zeilen der Seitenleiste */
+    private static String sidebar(MinecraftClient client) {
         var board = client.world.getScoreboard();
         var sidebar = board.getObjectiveForSlot(net.minecraft.scoreboard.ScoreboardDisplaySlot.SIDEBAR);
-        if (sidebar == null) return;
+        if (sidebar == null) return "";
         StringBuilder text = new StringBuilder(sidebar.getDisplayName().getString()).append('\n');
         for (var entry : board.getScoreboardEntries(sidebar)) {
             if (entry.hidden()) continue;
             text.append(net.minecraft.scoreboard.Team.decorateName(board.getScoreHolderTeam(entry.owner()), entry.name()).getString()).append('\n');
         }
-        fromBoard(text.toString());
+        return text.toString();
     }
 
     /** Anarchie-Nummer aus dem Text der Seitenleiste übernehmen (getrennt testbar) */
@@ -312,6 +350,11 @@ public final class FtHelper {
             || !find(list, "Шахта", "305").mine()) throw new IllegalStateException("FT Helper Zeiten");
         entries.clear();
         anarchy = "?";
+    }
+
+    /** Für den Spieltest: gibt es ein Ereignis name auf Anarchie where? */
+    public static boolean testHas(String name, String where) {
+        return all(true, System.currentTimeMillis()).stream().anyMatch(e -> e.name().startsWith(name) && e.anarchy().equals(where));
     }
 
     private static Entry find(List<Entry> list, String name, String where) {

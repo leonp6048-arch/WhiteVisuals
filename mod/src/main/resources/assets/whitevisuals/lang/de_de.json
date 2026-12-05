@@ -938,5 +938,10 @@
   "whitevisuals.option.starcolor": "Sternfarbe",
   "whitevisuals.module.armorfx": "Rüstungs-Effekte",
   "whitevisuals.desc.armorfx": "Leuchten, Energie, farbiger Glanz, Schimmer oder Wellen auf der Rüstung, dazu eine Tönung; für dich oder alle Spieler",
-  "whitevisuals.choice.glint": "Glanz"
+  "whitevisuals.choice.glint": "Glanz",
+  "whitevisuals.choice.cat": "Katze",
+  "whitevisuals.choice.dragon": "Drache",
+  "whitevisuals.choice.penguin": "Pinguin",
+  "whitevisuals.choice.axolotl": "Axolotl",
+  "whitevisuals.choice.frog": "Frosch"
 }

@@ -3,7 +3,7 @@ plugins {
     id 'net.fabricmc.fabric-loom-remap' version '1.14-SNAPSHOT'
 }
 
-version = '0.2.4'
+version = '0.2.5'
 group = 'de.whitevisuals'
 
 def apiArtifact = 'net.fabricmc.fabric-api:fabric-api:0.141.1+1.21.11'
@@ -29,7 +29,8 @@ dependencies {
     shaderMods 'maven.modrinth:iris:ka9PDlsN'
     hmiMod 'maven.modrinth:hold-my-items:KZm1qTcU'
     // Nur für den eigenen Gebrauch: alles in einer Datei (gradle allInOne). Nicht weiterverteilen (Lizenzen von Sodium und Iris).
-    if (project.hasProperty('allInOne')) {
+    // Mit -PnoShaders dieselbe Datei ohne Sodium und Iris.
+    if (project.hasProperty('allInOne') && !project.hasProperty('noShaders')) {
         include 'maven.modrinth:sodium:rkdTcxoT'
         include 'maven.modrinth:iris:ka9PDlsN'
     }
@@ -80,8 +81,9 @@ tasks.register('onlineCheck', JavaExec) {
 }
 
 // Eine Datei mit Fabric API, Sodium und Iris für den eigenen mods-Ordner (Complementary lädt die Mod beim ersten Start):
-//   gradle allInOne -PallInOne   → ../mods-fertig/whitevisuals-<version>-allinone.jar
-if (project.hasProperty('allInOne')) tasks.named('remapJar') { archiveClassifier = 'allinone' }
+//   gradle allInOne -PallInOne               → ../mods-fertig/whitevisuals-<version>-allinone.jar
+//   gradle allInOne -PallInOne -PnoShaders   → ../mods-fertig/whitevisuals-<version>-allinone-noshader.jar (ohne Sodium und Iris)
+if (project.hasProperty('allInOne')) tasks.named('remapJar') { archiveClassifier = project.hasProperty('noShaders') ? 'allinone-noshader' : 'allinone' }
 tasks.register('allInOne', Copy) {
     from tasks.named('remapJar')
     into '../mods-fertig'

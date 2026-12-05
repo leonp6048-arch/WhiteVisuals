@@ -1427,6 +1427,11 @@ T.update({
     "whitevisuals.module.armorfx": ["Rüstungs-Effekte", "Armour effects", "Ефекти броні", "Эффекты брони"],
     "whitevisuals.desc.armorfx": ["Leuchten, Energie, farbiger Glanz, Schimmer oder Wellen auf der Rüstung, dazu eine Tönung; für dich oder alle Spieler", "Glow, energy, coloured glint, shimmer or waves on armour, plus a tint; for you or every player", "Сяйво, енергія, кольоровий блиск, мерехтіння або хвилі на броні та відтінок; для тебе або всіх гравців", "Свечение, энергия, цветной блеск, мерцание или волны на броне и оттенок; для тебя или всех игроков"],
     "whitevisuals.choice.glint": ["Glanz", "Glint", "Блиск", "Блеск"],
+    "whitevisuals.choice.cat": ["Katze", "Cat", "Кіт", "Кот"],
+    "whitevisuals.choice.dragon": ["Drache", "Dragon", "Дракон", "Дракон"],
+    "whitevisuals.choice.penguin": ["Pinguin", "Penguin", "Пінгвін", "Пингвин"],
+    "whitevisuals.choice.axolotl": ["Axolotl", "Axolotl", "Аксолотль", "Аксолотль"],
+    "whitevisuals.choice.frog": ["Frosch", "Frog", "Жаба", "Лягушка"],
 })
 
 # v0.2.0: Item Scroller, FT Helper (nur FunTime)

@@ -20,7 +20,7 @@ import org.lwjgl.glfw.GLFW;
  * Links die Kategorien, rechts Module, Einstellungen oder Configs (scrollbar).
  */
 public final class MenuScreen extends Screen {
-    private static final int ROW = 15, COLUMN = 108, GAP = 5, HEAD = 22, VISIBLE = 10;
+    private static final int ROW = 15, COLUMN = 96, GAP = 4, HEAD = 22, VISIBLE = 9;
     /** Fenster für Einstellungen und Configs */
     private static final int W = 252, H = 214;
     private static final int WHITE = 0xFFFFFFFF, SOFT = 0xFF9C9CA6, FAINT = 0x14FFFFFF;
@@ -213,10 +213,10 @@ public final class MenuScreen extends Screen {
     }
 
     private void place(float w, float h, float appear, int mouseX, int mouseY) {
-        // Kompakt und mittig: höchstens 68 % der GUI-Größe, Rand von mindestens 9 % rundum frei
+        // Kompakt und mittig: höchstens 68 % der GUI-Größe und nie breiter als 58 % des Bildes, oben und unten mindestens 9 % frei
         // Öffnen wächst von 86 % mit einem kleinen Überschwinger auf 100 %, Schließen schrumpft ohne Überschwinger zurück
         float pop = 0.86f + 0.14f * appear + (closing ? 0 : 0.035f * (float) Math.sin(Math.PI * appear));
-        scale = Math.min(0.68f, Math.min(width * 0.82f / w, height * 0.82f / h)) * pop;
+        scale = Math.min(0.68f, Math.min(width * 0.58f / w, height * 0.82f / h)) * pop;
         originX = (width - w * scale) / 2;
         originY = (height - h * scale) / 2;
         pointerX = (mouseX - originX) / scale;
@@ -299,8 +299,15 @@ public final class MenuScreen extends Screen {
             columnScroll.put(id + "#goal", goal);
             columnScroll.put(id, scroll + (goal - scroll) * 0.35f);
             if (content > room) {
-                float bar = room * room / content, at = paneTop + (room - bar) * scroll / (content - room);
-                Ui.round(context, x + COLUMN - 3, at, 1.5f, bar, 0.75f, 0x40FFFFFF);
+                // Weiche Kanten: oben, sobald gescrollt ist, unten, solange noch mehr folgt; dazu eine schmale Leiste (heller über der Spalte)
+                int edge = Ui.alpha(Ui.base(), 0.9f * appear), clear = Ui.alpha(Ui.base(), 0);
+                float fadeTop = Math.min(1, scroll / 8), fadeBottom = Math.min(1, (content - room - scroll) / 8);
+                if (fadeTop > 0.02f) context.fillGradient(Math.round(paneX), Math.round(paneTop), Math.round(paneX + paneW), Math.round(paneTop + 8 * fadeTop), edge, clear);
+                if (fadeBottom > 0.02f) context.fillGradient(Math.round(paneX), Math.round(paneBottom - 8 * fadeBottom), Math.round(paneX + paneW), Math.round(paneBottom), clear, edge);
+                float bar = Math.max(10, room * room / content), at = paneTop + (room - bar) * scroll / (content - room);
+                boolean near = pointerX >= x && pointerX < x + COLUMN && pointerY >= top && pointerY < top + columnHeight;
+                Ui.round(context, x + COLUMN - 3.5f, paneTop, 1.5f, room, 0.75f, 0x0DFFFFFF);
+                Ui.round(context, x + COLUMN - 3.5f, at, 1.5f, bar, 0.75f, near ? 0x8CFFFFFF : 0x40FFFFFF);
             }
             x += COLUMN + GAP;
         }

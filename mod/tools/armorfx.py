@@ -1,4 +1,4 @@
-"""Kacheln für Rüstungs-Effekte (ArmorFx): graustufig und nahtlos, das Spiel färbt sie ein und lässt sie über die Rüstung wandern.
+"""Kacheln für Rüstungs-Effekte (ArmorFx): weiß, das Muster steckt in der Deckkraft, nahtlos; das Spiel färbt sie ein und lässt sie über die Rüstung wandern.
 
 energy  = weiche Zellen wie Plasma, glint = schräge Glanzstreifen, shimmer = ein breiter heller Lichtstreif, wave = Wellenbänder.
 Aufruf aus WhiteVisuals/: python mod/tools/armorfx.py
@@ -37,7 +37,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     for name, f in (("energy", energy), ("glint", glint), ("shimmer", shimmer), ("wave", wave)):
         img = Image.new("RGBA", (N, N))
-        img.putdata([(g, g, g, 255) for y in range(N) for x in range(N) for g in [min(255, round(255 * f(x, y)))]])
+        img.putdata([(255, 255, 255, g) for y in range(N) for x in range(N) for g in [min(255, round(255 * f(x, y)))]])
         img.save(OUT / f"{name}.png")
     print("ok 4 Kacheln")
 
