@@ -1007,14 +1007,14 @@ public final class Hud {
     private float[] ftHelper(DrawContext context, MinecraftClient client) {
         int color = settings.color("fthelper.color");
         long now = System.currentTimeMillis();
-        boolean all = settings.on("fthelper.allanarchies"), coords = settings.on("fthelper.eventcoords");
-        List<FtHelper.Entry> list = FtHelper.shown(all, now);
+        boolean coords = settings.on("fthelper.eventcoords");
+        List<FtHelper.Entry> list = FtHelper.shown(now);
         String title = "FT Helper", where = Text.translatable("whitevisuals.ft.anarchy", FtHelper.anarchy).getString();
         String running = Text.translatable("whitevisuals.ft.running").getString();
         float w = Math.max(150, Ui.boldWidth(title) + Ui.width(where) + 26);
         for (FtHelper.Entry e : list) {
             String time = FtHelper.countdown(e, now);
-            w = Math.max(w, Ui.width((all ? "#" + e.anarchy() + " " : "") + e.name()) + Ui.boldWidth(time == null ? running : time) + 42);
+            w = Math.max(w, Ui.width("#" + e.anarchy() + " " + e.name()) + Ui.boldWidth(time == null ? running : time) + 42);
         }
         float h = 20;
         for (FtHelper.Entry e : list) h += coords && e.at() != null ? 25 : 15;
@@ -1030,7 +1030,8 @@ public final class Hud {
             String time = FtHelper.countdown(e, now);
             boolean soon = time != null && e.start() - now < 60_000;
             Ui.round(context, x + 8, row + 2.5f, 4, 4, 2, time == null ? 0xFF4DFF88 : soon ? 0xFFFFC34D : 0xFF000000 | color);
-            Ui.text(context, (all ? "#" + e.anarchy() + " " : "") + e.name(), x + 16, row, e.own() ? SOFT : WHITE);
+            // eigene Anarchie hell, andere gedämpft, eigene Timer am leisesten
+            Ui.text(context, "#" + e.anarchy() + " " + e.name(), x + 16, row, e.own() ? 0xFF6C6C76 : e.anarchy().equals(FtHelper.anarchy) ? WHITE : SOFT);
             String right = time == null ? running : time;
             Ui.bold(context, right, x + w - 8 - Ui.boldWidth(right), row, time == null ? 0xFF4DFF88 : 0xFF000000 | color);
             if (coords && e.at() != null) {

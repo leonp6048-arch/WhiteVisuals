@@ -15,7 +15,7 @@ import net.minecraft.client.MinecraftClient;
  * Jedes Ereignis wird unter Anarchie + Name (+ Stufe) gespeichert: Ankündigungen anderer Anarchien überschreiben sich
  * nicht gegenseitig, eine neue Meldung zum selben Ereignis aktualisiert nur dessen Eintrag.
  * Eigene Timer: Events-Menü oder /fth add <Minuten> <Name>, /fth clear. Die eigene Anarchie kommt aus /an<Nummer>
- * oder einer Beitritts-Meldung. Reine Anzeige: nichts wird gesendet, gewechselt oder automatisch getan.
+ * oder einer Beitritts-Meldung oder der Seitenleiste; nach einem Weltwechsel ist sie unbekannt („?“), bis eine davon sie nennt. Reine Anzeige: nichts wird gesendet, gewechselt oder automatisch getan.
  */
 public final class FtHelper {
     /** Name im HUD → Muster im Chat (Kleinbuchstaben); Шахта vor dem allgemeinen „Ивент“ */
@@ -47,7 +47,7 @@ public final class FtHelper {
     private static final Pattern CLOCK = Pattern.compile("(?<![\\d:])(\\d{1,2}):(\\d{2})(?![\\d:])");
     private static final Pattern STARTED = Pattern.compile("начал|появил|открыл|открыт|стартовал|запущен|приземлил|started|spawned|opened|landed");
     private static final Pattern COORDS = Pattern.compile("(-?\\d{1,7})[\\s,;]+(-?\\d{1,3})[\\s,;]+(-?\\d{1,7})|x\\W*(-?\\d+)\\D+?y\\W*(-?\\d+)\\D+?z\\W*(-?\\d+)");
-    private static final Pattern ANARCHY = Pattern.compile("анархи[а-я]*[\\s#№:-]*(\\d{1,4})|anarchy[\\s#:-]*(\\d{1,4})");
+    private static final Pattern ANARCHY = Pattern.compile("анархи[а-я]*[\\s#№:-]*(\\d{1,4})|anarchy[\\s#:-]*(\\d{1,4})|\\ban[-#]?(\\d{1,4})\\b");
     /** Beitritt zu einer Anarchie (die eigene wechselt hier, per /an oder aus der Seitenleiste) */
     private static final Pattern JOINED = Pattern.compile("(подключ|перемещ|переход|вы\\s+на|телепорт)\\S*.*?анархи[а-я]*[\\s#№:-]*(\\d{1,4})");
     private static final Pattern SWITCH = Pattern.compile("^an(\\d{1,4})\\b");
@@ -71,6 +71,10 @@ public final class FtHelper {
     /** Steigt bei jeder Änderung: Anzeigen rechnen ihre Liste nur dann neu */
     static volatile int version;
     private static long pruned;
+    /** Welt beim letzten Tick: ein Wechsel (Anarchie über den Proxy) macht die eigene Nummer unbekannt, bis die Seitenleiste sie nennt */
+    private static Object world;
+    /** Per /an<Nummer> angefragte Anarchie: gilt nach dem Weltwechsel, auch wenn die Seitenleiste keine Nummer zeigt */
+    private static String requested;
     /** Nur für den Spieltest: FunTime vortäuschen */
     public static boolean testServer;
 
@@ -100,7 +104,14 @@ public final class FtHelper {
      * und überschreiben nicht die Einträge der vorigen.
      */
     static void tick(MinecraftClient client) {
-        if (client.world == null || client.world.getTime() % 20 != 0 || !active()) return;
+        if (client.world == null || !active()) return;
+        boolean switched = client.world != world;
+        world = client.world;
+        if (switched) {
+            // Meldungen bis zur nächsten Nummer landen unter „?“ und ziehen dann um, statt die alte Anarchie zu überschreiben
+            anarchy = requested != null ? requested : "?";
+            requested = null;
+        } else if (client.world.getTime() % 20 != 0) return;
         var board = client.world.getScoreboard();
         var sidebar = board.getObjectiveForSlot(net.minecraft.scoreboard.ScoreboardDisplaySlot.SIDEBAR);
         if (sidebar == null) return;
@@ -115,7 +126,27 @@ public final class FtHelper {
     /** Anarchie-Nummer aus dem Text der Seitenleiste übernehmen (getrennt testbar) */
     static void fromBoard(String text) {
         Matcher m = ANARCHY.matcher(text.toLowerCase(Locale.ROOT));
-        if (m.find()) anarchy = m.group(1) != null ? m.group(1) : m.group(2);
+        if (m.find()) here(number(m));
+    }
+
+    /** Eigene Anarchie setzen; was seit dem Wechsel ohne Nummer kam (unter „?“), zieht mit dorthin */
+    private static void here(String found) {
+        if (anarchy.equals("?")) {
+            // Was seit dem Wechsel ohne Nummer kam, gehört zu dieser Anarchie
+            synchronized (entries) {
+                List<Entry> moved = new ArrayList<>();
+                entries.values().removeIf(e -> e.anarchy().equals("?") && moved.add(e));
+                for (Entry e : moved) entries.put(key(e.own(), found, e.name()), new Entry(found, e.name(), e.start(), e.seen(), e.at(), e.own()));
+                if (!moved.isEmpty()) version++;
+            }
+        }
+        anarchy = found;
+    }
+
+    /** Erste gefundene Gruppe des ANARCHY-Musters */
+    private static String number(Matcher m) {
+        for (int g = 1; g <= m.groupCount(); g++) if (m.group(g) != null) return m.group(g);
+        return "?";
     }
 
     /** Jede Chatzeile (ChatMixin) */
@@ -129,7 +160,7 @@ public final class FtHelper {
         if (!active()) return false;
         String lower = command.toLowerCase(Locale.ROOT).trim();
         Matcher go = SWITCH.matcher(lower);
-        if (go.find()) anarchy = go.group(1); // Wechsel auf eine Anarchie: der Befehl geht normal an den Server
+        if (go.find()) here(requested = go.group(1)); // Wechsel auf eine Anarchie: der Befehl geht normal an den Server
         if (!lower.startsWith("fth")) return false;
         String[] parts = command.trim().split("\\s+", 4);
         if (parts.length >= 2 && parts[1].equalsIgnoreCase("clear")) clearOwn();
@@ -178,16 +209,17 @@ public final class FtHelper {
         }
     }
 
-    /** Für das HUD: höchstens 6 */
-    static List<Entry> shown(boolean every, long now) {
-        List<Entry> list = all(every, now);
+    /** Für das HUD: alle Anarchien, höchstens 6; Countdowns vor laufenden, damit Bevorstehende anderer Anarchien nicht verdrängt werden */
+    static List<Entry> shown(long now) {
+        List<Entry> list = all(true, now);
+        list.sort((a, b) -> Boolean.compare(a.running(now), b.running(now))); // stabil: innerhalb bleibt „bald zuerst“
         return list.size() > 6 ? list.subList(0, 6) : list;
     }
 
     /** Eine Zeile (klein geschrieben) auswerten; getrennt testbar */
     static void parse(String line, long now) {
         Matcher joined = JOINED.matcher(line);
-        if (joined.find()) anarchy = joined.group(2);
+        if (joined.find()) here(joined.group(2));
         String name = null;
         for (var event : EVENTS.entrySet()) {
             if (event.getValue().matcher(line).find()) {
@@ -204,7 +236,7 @@ public final class FtHelper {
         }
         // Anarchie der Meldung; ohne Angabe die eigene. Die eigene ändert sich dadurch nicht.
         Matcher where = ANARCHY.matcher(line);
-        String place = where.find() ? (where.group(1) != null ? where.group(1) : where.group(2)) : anarchy;
+        String place = where.find() ? number(where) : anarchy;
         long start = -1;
         Matcher in = IN.matcher(line);
         Matcher clock = CLOCK.matcher(line);
@@ -257,6 +289,14 @@ public final class FtHelper {
         fromBoard("FunTime\n Анархия: #305\n Онлайн: 120");
         parse("вулкан начнётся через 3 минуты", now); // ohne Nummer: jetzt unter 305, der Vulkan von 212 bleibt
         if (!anarchy.equals("305") || find(all(true, now), "Вулкан", "212").at() == null) throw new IllegalStateException("FT Helper: Seitenleiste");
+        anarchy = "?"; // Wechsel: Nummer noch unbekannt
+        parse("[анархия-305] элитный аирдроп через 8 минут", now);
+        parse("метеорит упадёт через 9 минут", now); // ohne Nummer: erst „?“, dann nach 118
+        fromBoard("Сервер: an118");
+        if (!anarchy.equals("118") || find(all(true, now), "Метеорит", "118").start() != now + 540_000) throw new IllegalStateException("FT Helper: Wechsel");
+        if (shown(now).get(0).running(now)) throw new IllegalStateException("FT Helper: HUD-Reihenfolge");
+        entries.remove(key(false, "118", "Метеорит"));
+        entries.remove(key(false, "305", "Аирдроп • Элитный"));
         anarchy = "212";
         parse("игрок написал привет", now);
         var list = all(true, now);

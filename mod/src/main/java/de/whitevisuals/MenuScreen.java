@@ -20,7 +20,7 @@ import org.lwjgl.glfw.GLFW;
  * Links die Kategorien, rechts Module, Einstellungen oder Configs (scrollbar).
  */
 public final class MenuScreen extends Screen {
-    private static final int ROW = 16, COLUMN = 104, GAP = 5, HEAD = 22, VISIBLE = 12;
+    private static final int ROW = 16, COLUMN = 108, GAP = 5, HEAD = 22, VISIBLE = 12;
     /** Fenster für Einstellungen und Configs */
     private static final int W = 252, H = 214;
     private static final int WHITE = 0xFFFFFFFF, SOFT = 0xFF9C9CA6, FAINT = 0x14FFFFFF;
@@ -120,13 +120,10 @@ public final class MenuScreen extends Screen {
     @Override
     public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
         if (client.world == null) MainMenu.sky(0.5f, 0.5f, 0.17f); // aus dem Hauptmenü geöffnet
-        if (client.world == null) {
-            applyBlur(context); // im Hauptmenü weich hinter dem Saturn
-            context.fill(0, 0, width, height, 0x66000000);
-        } else {
-            // Im Spiel: Welt bleibt scharf, nur kühl abgedunkelt, oben etwas mehr; die Glaswürfel schweben dahinter
-            context.fillGradient(0, 0, width, height, 0x7A070B1A, 0x5507101E);
-        }
+        if (client.world == null) applyBlur(context); // im Hauptmenü weich hinter dem Saturn
+        // Fast schwarz statt grau, unten einen Hauch heller; darüber leise driftende Sterne, mit dem Menü ein- und ausgeblendet
+        context.fillGradient(0, 0, width, height, 0xEB000000, 0xDC030305);
+        Stars.draw(context, shown.value());
         if (settings.enabled("menuwaves")) waves(context);
     }
 
@@ -239,13 +236,13 @@ public final class MenuScreen extends Screen {
         String eventsLabel = tr("whitevisuals.events.title");
         float eventsW = Ui.width(eventsLabel) + 30;
         float left = total / 2 - (brandW + configW + 18 + editorW + pointsW + friendsW + eventsW + 24) / 2;
-        Ui.card(context, left, 0, brandW, 18, 9, panel(), 0.9f * glass() * appear);
+        Ui.black(context, left, 0, brandW, 18, 9, panel(), 0.9f * glass() * appear);
         Ui.icon(context, Ui.Icon.PLANET, left + 9, 4, 10, WHITE);
         Ui.bold(context, "WhiteVisuals", left + 23, 5, WHITE);
         float cx = left + brandW + 4;
         pill(context, cx, configW, Ui.Icon.SLIDERS, "Configs", appear, this::showConfigs);
         cx += configW + 4;
-        Ui.card(context, cx, 0, 18, 18, 9, panel(), 0.9f * glass() * appear);
+        Ui.black(context, cx, 0, 18, 18, 9, panel(), 0.9f * glass() * appear);
         Ui.round(context, cx + 4, 4, 10, 10, 5, 0xFF000000 | accent());
         if (over(cx, 0, 18, 18)) Ui.outline(context, cx, 0, 18, 18, 9, 0x99FFFFFF);
         spot(cx, 0, 18, 18, false, (px, py, b) -> {
@@ -264,7 +261,7 @@ public final class MenuScreen extends Screen {
         float x = 0;
         String needle = search.toLowerCase(Locale.ROOT);
         for (String id : Catalog.CATEGORIES) {
-            Ui.card(context, x, top, COLUMN, columnHeight, 11, panel(), 0.92f * glass() * appear);
+            Ui.black(context, x, top, COLUMN, columnHeight, 11, panel(), 0.92f * glass() * appear);
             Ui.bold(context, tr("whitevisuals.category." + id), x + 9, top + 7, WHITE);
             List<Catalog.Module> modules = Catalog.inCategory(id);
             String enabled = String.valueOf(modules.stream().filter(m -> settings.chosen(m.id())).count());
@@ -306,7 +303,7 @@ public final class MenuScreen extends Screen {
 
         // Suche
         float sy = top + columnHeight + 6, sw = 130;
-        Ui.card(context, total / 2 - sw / 2, sy, sw, 16, 8, panel(), 0.92f * glass() * appear);
+        Ui.black(context, total / 2 - sw / 2, sy, sw, 16, 8, panel(), 0.92f * glass() * appear);
         if (!search.isEmpty()) Ui.outline(context, total / 2 - sw / 2, sy, sw, 16, 8, 0x80FFFFFF);
         Ui.icon(context, Ui.Icon.SEARCH, total / 2 - sw / 2 + 7, sy + 4, 8, SOFT);
         String shown = search.isEmpty() ? tr("whitevisuals.search") : search + (System.currentTimeMillis() / 500 % 2 == 0 ? "_" : "");
@@ -329,7 +326,7 @@ public final class MenuScreen extends Screen {
      */
     private void preview(DrawContext context, float appear) {
         float x = W + 6;
-        Ui.card(context, x, 0, PREVIEW, H, 14, panel(), 0.95f * glass() * appear);
+        Ui.black(context, x, 0, PREVIEW, H, 14, panel(), 0.95f * glass() * appear);
         Ui.bold(context, tr("whitevisuals.preview"), x + 12, 11, WHITE);
         String hint = tr("whitevisuals.preview.hint");
         Ui.text(context, hint, x + PREVIEW / 2f - Ui.width(hint) / 2f, H - 16, SOFT);
@@ -378,7 +375,7 @@ public final class MenuScreen extends Screen {
         context.getMatrices().pushMatrix();
         context.getMatrices().translate(originX, originY);
         context.getMatrices().scale(scale, scale);
-        Ui.card(context, 0, 0, W, H, 14, panel(), 0.95f * glass() * appear);
+        Ui.black(context, 0, 0, W, H, 14, panel(), 0.95f * glass() * appear);
         String title = presetsOpen ? "Configs" : editing == DESIGN ? tr("whitevisuals.design") : moduleName(editing.id());
         Ui.bold(context, title, paneX + 2, 11, WHITE);
         button(context, W - 58, 7, 46, tr("whitevisuals.back"), this::back);
@@ -419,37 +416,37 @@ public final class MenuScreen extends Screen {
         boolean locked = settings.blocked(module.id());
         Safety.Risk risk = Safety.RISKS.get(module.id());
         float w = paneW;
-        boolean hover = over(x, y, w, ROW - 2);
-        if (on) Ui.round(context, x, y, w, ROW - 2, 5, hover ? 0x1FFFFFFF : 0x12FFFFFF);
-        else if (hover) Ui.round(context, x, y, w, ROW - 2, 5, 0x0BFFFFFF);
+        float h = ROW - 2, mid = y + h / 2; // Mittellinie: Icon, Text, Schild und Schalter sitzen darauf
+        boolean hover = over(x, y, w, h);
+        if (on || hover) Ui.round(context, x, y, w, h, 4, on ? (hover ? 0x1AFFFFFF : 0x10FFFFFF) : 0x09FFFFFF);
+        if (on) Ui.round(context, x, mid - 3, 1.5f, 6, 0.75f, 0xFF000000 | accent()); // feiner Akzentstrich links
         float progress = switches.getOrDefault(module.id(), on ? 1f : 0f);
         progress += ((on ? 1 : 0) - progress) * 0.28f;
         switches.put(module.id(), progress);
         boolean hasOptions = !module.options().isEmpty();
-        float room = w - (hasOptions ? 46 : 30) - (risk != null ? 11 : 0);
-        boolean icons = settings.on("design.icons");
-        if (icons) {
-            Ui.icon(context, MODULE_ICONS.getOrDefault(module.id(), CATEGORY_ICONS.get(module.category())), x + 5, y + 3.5f, 8,
+        // Rechts der Schalter; die Optionen-Punkte erscheinen links davon nur beim Überfahren, sonst gehört der Platz dem Namen
+        float toggleX = x + w - 20, dotsX = toggleX - 12;
+        float textX = x + 6, textEnd = (hasOptions && hover ? dotsX : toggleX) - 4;
+        if (settings.on("design.icons")) {
+            Ui.icon(context, MODULE_ICONS.getOrDefault(module.id(), CATEGORY_ICONS.get(module.category())), x + 6, mid - 4, 8,
                 locked ? 0xFF6C6C76 : on ? 0xFF000000 | Ui.mix(accent(), 0xFFFFFF, 0.35f) : hover ? WHITE : SOFT);
-            room -= 12;
+            textX += 13;
         }
-        context.getMatrices().pushMatrix();
-        context.getMatrices().translate(x + (icons ? 17 : 6), 0);
-        context.getMatrices().scale(Math.min(1, room / Ui.width(name)), 1);
-        Ui.text(context, name, 0, y + 3.5f, locked ? 0xFF6C6C76 : on || hover ? WHITE : SOFT);
-        context.getMatrices().popMatrix();
-        // Schild: gelb = auf manchen Servern verboten, rot = hier gerade gesperrt
+        String label = Ui.fit(name, textEnd - textX - (risk != null ? 10 : 0));
+        Ui.text(context, label, textX, mid - 4.5f, locked ? 0xFF6C6C76 : on || hover ? WHITE : SOFT);
+        // Schild direkt hinter dem Namen: gelb = auf manchen Servern verboten, rot = hier gerade gesperrt
         if (risk != null) {
-            Ui.icon(context, Ui.Icon.SHIELD, x + w - (hasOptions ? 43 : 30), y + 3.5f, 7, locked ? 0xFFFF4D5E : risk.level() == Safety.Level.BLOCK ? 0xFFFFB020 : 0xFF8A7A50);
+            Ui.icon(context, Ui.Icon.SHIELD, textX + Ui.width(label) + 3, mid - 3.5f, 7, locked ? 0xFFFF4D5E : risk.level() == Safety.Level.BLOCK ? 0xFFFFB020 : 0xFF8A7A50);
         }
-        Ui.toggle(context, x + w - 20, y + 3, accent(), progress);
-        spot(x, y, w, ROW - 2, false, (px, py, button) -> {
+        Ui.toggle(context, toggleX, mid - 4.5f, accent(), progress);
+        spot(x, y, w, h, false, (px, py, button) -> {
             if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && hasOptions) edit(module);
             else toggle(module.id());
         });
         if (hasOptions) {
-            Ui.icon(context, Ui.Icon.DOTS, x + w - 33, y + 3, 8, over(x + w - 36, y, 13, ROW - 2) ? WHITE : 0xFF5C5C66);
-            spot(x + w - 36, y, 13, ROW - 2, false, (px, py, button) -> edit(module));
+            boolean overDots = over(dotsX - 2, y, 12, h);
+            if (hover) Ui.icon(context, Ui.Icon.DOTS, dotsX, mid - 4, 8, overDots ? WHITE : 0xFF5C5C66);
+            spot(dotsX - 2, y, 12, h, false, (px, py, button) -> edit(module));
         }
     }
 
@@ -819,7 +816,7 @@ public final class MenuScreen extends Screen {
 
     /** Pille der Kopfzeile: Icon und Text, Breite passt zum Text */
     private void pill(DrawContext context, float x, float width, Ui.Icon icon, String label, float appear, Runnable action) {
-        Ui.card(context, x, 0, width, 18, 9, panel(), 0.9f * glass() * appear);
+        Ui.black(context, x, 0, width, 18, 9, panel(), 0.9f * glass() * appear);
         if (over(x, 0, width, 18)) Ui.outline(context, x, 0, width, 18, 9, 0x99FFFFFF);
         Ui.icon(context, icon, x + 9, 5, 8, WHITE);
         Ui.text(context, label, x + 21, 5, WHITE);

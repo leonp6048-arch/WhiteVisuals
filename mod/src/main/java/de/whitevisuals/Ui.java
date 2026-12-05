@@ -78,6 +78,14 @@ final class Ui {
         return (int) Math.ceil(measure(value, true));
     }
 
+    /** Kürzt value mit „…“, bis er in max passt (statt ihn zu stauchen) */
+    static String fit(String value, float max) {
+        if (measure(value, false) <= max) return value;
+        String cut = value;
+        while (cut.length() > 1 && measure(cut + "…", false) > max) cut = cut.substring(0, cut.length() - 1);
+        return cut.stripTrailing() + "…";
+    }
+
     static void text(DrawContext context, String value, float x, float y, int argb) {
         write(context, value, x, y, argb, false);
     }
@@ -207,6 +215,15 @@ final class Ui {
         round(context, x + 1, y + 1, width - 2, height * 0.45f, Math.max(0, radius - 1), alpha(0xFFFFFF, 0.06f * opacity)); // Glanz oben
         outline(context, x, y, width, height, radius, alpha(mix(0xFFFFFF, accent, 0.4f), 0.2f * Math.min(1, opacity * 1.25f)));
         round(context, x + radius * 0.8f, y, width - radius * 1.6f, 0.6f, 0, alpha(0xFFFFFF, 0.45f * opacity));    // Lichtkante
+    }
+
+    /** Schwarzes Glas fürs Modulmenü: fast deckend schwarz, haarfeiner Rand, leise Lichtkante; tint färbt nur den Rand */
+    static void black(DrawContext context, float x, float y, float width, float height, float radius, int tint, float opacity) {
+        round(context, x - 0.5f, y + 1, width + 1, height + 0.5f, radius, alpha(0x000000, 0.3f * opacity));          // Schatten
+        round(context, x, y, width, height, radius, alpha(0x040405, 0.9f * opacity));                                // Körper
+        round(context, x + 1, y + 1, width - 2, height * 0.4f, Math.max(0, radius - 1), alpha(0xFFFFFF, 0.02f * opacity)); // Glanz oben
+        outline(context, x, y, width, height, radius, alpha(mix(0xFFFFFF, tint, 0.3f), 0.1f * Math.min(1, opacity * 1.25f)));
+        round(context, x + radius * 0.8f, y, width - radius * 1.6f, 0.6f, 0, alpha(0xFFFFFF, 0.25f * opacity));     // Lichtkante
     }
 
     static void toggle(DrawContext context, float x, float y, int accent, float progress) {

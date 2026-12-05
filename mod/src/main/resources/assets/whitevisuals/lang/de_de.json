@@ -917,7 +917,6 @@
   "whitevisuals.module.fthelper": "FT Helper",
   "whitevisuals.desc.fthelper": "Nur auf FunTime: Ereignisse der Anarchie aus dem Chat mit Countdown und Koordinaten. Eigene Timer: /fth add <Minuten> <Name>, /fth clear. Reine Anzeige.",
   "whitevisuals.option.eventcoords": "Koordinaten und Entfernung",
-  "whitevisuals.option.allanarchies": "Alle Anarchien zeigen",
   "whitevisuals.ft.anarchy": "Anarchie %s",
   "whitevisuals.ft.running": "läuft",
   "whitevisuals.events.title": "Events",

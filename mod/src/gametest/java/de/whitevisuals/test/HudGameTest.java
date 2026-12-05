@@ -598,7 +598,6 @@ public final class HudGameTest implements FabricClientGameTest {
                 de.whitevisuals.FtHelper.command("an305");
                 client.inGameHud.getChatHud().addMessage(net.minecraft.text.Text.literal("Аирдроп через 9 минут"));
             });
-            config("\"fthelper\"", "\"fthelper.allanarchies\":\"true\"");
             context.waitTicks(30);
             context.takeScreenshot("v20-fthelper-all");
             // Events-Menü aus dem Modulmenü
@@ -633,6 +632,12 @@ public final class HudGameTest implements FabricClientGameTest {
             context.takeScreenshot("v20-menu-closing");
             context.waitTicks(10);
             context.runOnClient(client -> { if (client.currentScreen != null) throw new AssertionError("ClickGUI nicht geschlossen"); });
+            // Startbildschirm: beim Neuladen der Ressourcen erscheint er wie beim Spielstart
+            context.runOnClient(client -> client.reloadResources());
+            context.waitTicks(14); // nach dem Einblenden (500 ms)
+            context.takeScreenshot("v20-splash");
+            context.waitFor(client -> client.getOverlay() == null);
+            context.waitTicks(10);
             // TAB-Liste (mit Punkte-Anzeige auch allein sichtbar): mitten im Aufrollen und offen
             world.getServer().runCommand("scoreboard objectives add wvtab dummy");
             world.getServer().runCommand("scoreboard objectives setdisplay list wvtab");

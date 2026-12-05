@@ -1432,7 +1432,6 @@ T.update({
     "whitevisuals.module.fthelper": ["FT Helper", "FT Helper", "FT Helper", "FT Helper"],
     "whitevisuals.desc.fthelper": ["Nur auf FunTime: Ereignisse der Anarchie aus dem Chat mit Countdown und Koordinaten. Eigene Timer: /fth add <Minuten> <Name>, /fth clear. Reine Anzeige.", "FunTime only: anarchy events from chat with countdown and coordinates. Own timers: /fth add <minutes> <name>, /fth clear. Display only.", "Лише на FunTime: івенти анархії з чату з таймером і координатами. Свої таймери: /fth add <хвилини> <назва>, /fth clear. Лише показ.", "Только на FunTime: ивенты анархии из чата с таймером и координатами. Свои таймеры: /fth add <минуты> <название>, /fth clear. Только отображение."],
     "whitevisuals.option.eventcoords": ["Koordinaten und Entfernung", "Coordinates and distance", "Координати й відстань", "Координаты и расстояние"],
-    "whitevisuals.option.allanarchies": ["Alle Anarchien zeigen", "Show all anarchies", "Показувати всі анархії", "Показывать все анархии"],
     "whitevisuals.ft.anarchy": ["Anarchie %s", "Anarchy %s", "Анархія %s", "Анархия %s"],
     "whitevisuals.ft.running": ["läuft", "running", "триває", "идёт"],
     "whitevisuals.events.title": ["Events", "Events", "Івенти", "Ивенты"],

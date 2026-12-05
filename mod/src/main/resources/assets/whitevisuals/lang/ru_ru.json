@@ -917,7 +917,6 @@
   "whitevisuals.module.fthelper": "FT Helper",
   "whitevisuals.desc.fthelper": "Только на FunTime: ивенты анархии из чата с таймером и координатами. Свои таймеры: /fth add <минуты> <название>, /fth clear. Только отображение.",
   "whitevisuals.option.eventcoords": "Координаты и расстояние",
-  "whitevisuals.option.allanarchies": "Показывать все анархии",
   "whitevisuals.ft.anarchy": "Анархия %s",
   "whitevisuals.ft.running": "идёт",
   "whitevisuals.events.title": "Ивенты",
