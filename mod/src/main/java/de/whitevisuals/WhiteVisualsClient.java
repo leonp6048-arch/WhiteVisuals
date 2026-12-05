@@ -254,6 +254,7 @@ public final class WhiteVisualsClient implements ClientModInitializer {
             moduleKeys(client, settings);
             Emotes.tick(client);
             OnlineClient.tick(client);
+            FtHelper.tick(client); // eigene Anarchie aus der Seitenleiste, einmal je Sekunde
             guard(client, settings);
             while (emotes.wasPressed()) {
                 if (client.currentScreen == null && client.player != null && settings.enabled("emotes")) client.setScreen(new EmoteScreen());

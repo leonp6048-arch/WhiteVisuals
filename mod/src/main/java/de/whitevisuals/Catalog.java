@@ -203,7 +203,7 @@ public final class Catalog {
         // Shift + linke Maustaste gedrückt über Fächer ziehen: jedes Fach einmal wie Shift-Klick (Komfort, nur was du selbst überfährst)
         module("itemscroller", "extra");
         // Nur auf FunTime (funtime.su): Ereignisse der Anarchien aus dem Chat und eigene Timer, reine Anzeige
-        module("fthelper", "hud", color("fthelper.color", "accent"), toggle("fthelper.eventcoords", true), toggle("fthelper.allanarchies", false));
+        module("fthelper", "hud", color("fthelper.color", "accent"), toggle("fthelper.eventcoords", true), toggle("fthelper.allanarchies", true));
         module("trajectories", "extra", color("trajectories.color", "#ffffff"), color("trajectories.color2", "#8fc4ff"), toggle("trajectories.marker", true), toggle("trajectories.info", true));
         module("waypoints", "extra", color("waypoints.color", "#4fe3ff"), toggle("waypoints.labels", true), toggle("waypoints.friends", true), color("waypoints.friendcolor", "#7fb2ff"));
         module("chathelper", "extra");

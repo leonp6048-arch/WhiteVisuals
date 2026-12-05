@@ -47,9 +47,9 @@ public final class FtHelper {
     private static final Pattern CLOCK = Pattern.compile("(?<![\\d:])(\\d{1,2}):(\\d{2})(?![\\d:])");
     private static final Pattern STARTED = Pattern.compile("начал|появил|открыл|открыт|стартовал|запущен|приземлил|started|spawned|opened|landed");
     private static final Pattern COORDS = Pattern.compile("(-?\\d{1,7})[\\s,;]+(-?\\d{1,3})[\\s,;]+(-?\\d{1,7})|x\\W*(-?\\d+)\\D+?y\\W*(-?\\d+)\\D+?z\\W*(-?\\d+)");
-    private static final Pattern ANARCHY = Pattern.compile("анархи[а-я]*\\s*[#№-]?\\s*(\\d{1,4})|anarchy\\s*[#-]?\\s*(\\d{1,4})");
-    /** Beitritt zu einer Anarchie (die eigene wechselt nur hier oder per /an) */
-    private static final Pattern JOINED = Pattern.compile("(подключ|перемещ|переход|вы\\s+на|телепорт)\\S*.*?анархи[а-я]*\\s*[#№-]?\\s*(\\d{1,4})");
+    private static final Pattern ANARCHY = Pattern.compile("анархи[а-я]*[\\s#№:-]*(\\d{1,4})|anarchy[\\s#:-]*(\\d{1,4})");
+    /** Beitritt zu einer Anarchie (die eigene wechselt hier, per /an oder aus der Seitenleiste) */
+    private static final Pattern JOINED = Pattern.compile("(подключ|перемещ|переход|вы\\s+на|телепорт)\\S*.*?анархи[а-я]*[\\s#№:-]*(\\d{1,4})");
     private static final Pattern SWITCH = Pattern.compile("^an(\\d{1,4})\\b");
     /** Wie lange ein laufendes Ereignis noch angezeigt wird */
     private static final long SHOWN_RUNNING = 10 * 60_000L;
@@ -92,6 +92,30 @@ public final class FtHelper {
         if (server == null) return false;
         String host = server.address.toLowerCase(Locale.ROOT).replaceAll(":\\d+$", "");
         return host.equals("funtime.su") || host.endsWith(".funtime.su");
+    }
+
+    /**
+     * Jede Sekunde (Client-Tick): die eigene Anarchie aus der Seitenleiste (Titel und Zeilen) lesen. So stimmt sie auch nach
+     * einem Wechsel über das Server-Menü, nicht nur nach /an; Meldungen ohne Nummer landen dann unter der richtigen Anarchie
+     * und überschreiben nicht die Einträge der vorigen.
+     */
+    static void tick(MinecraftClient client) {
+        if (client.world == null || client.world.getTime() % 20 != 0 || !active()) return;
+        var board = client.world.getScoreboard();
+        var sidebar = board.getObjectiveForSlot(net.minecraft.scoreboard.ScoreboardDisplaySlot.SIDEBAR);
+        if (sidebar == null) return;
+        StringBuilder text = new StringBuilder(sidebar.getDisplayName().getString()).append('\n');
+        for (var entry : board.getScoreboardEntries(sidebar)) {
+            if (entry.hidden()) continue;
+            text.append(net.minecraft.scoreboard.Team.decorateName(board.getScoreHolderTeam(entry.owner()), entry.name()).getString()).append('\n');
+        }
+        fromBoard(text.toString());
+    }
+
+    /** Anarchie-Nummer aus dem Text der Seitenleiste übernehmen (getrennt testbar) */
+    static void fromBoard(String text) {
+        Matcher m = ANARCHY.matcher(text.toLowerCase(Locale.ROOT));
+        if (m.find()) anarchy = m.group(1) != null ? m.group(1) : m.group(2);
     }
 
     /** Jede Chatzeile (ChatMixin) */
@@ -230,9 +254,13 @@ public final class FtHelper {
         parse("[анархия-202] элитный аирдроп через 4 минуты", now);
         parse("[анархия-201] элитный аирдроп через 6 минут", now); // gleiche Anarchie: nur aktualisieren
         parse("[анархия-305] шахта откроется через 10 минут", now);
+        fromBoard("FunTime\n Анархия: #305\n Онлайн: 120");
+        parse("вулкан начнётся через 3 минуты", now); // ohne Nummer: jetzt unter 305, der Vulkan von 212 bleibt
+        if (!anarchy.equals("305") || find(all(true, now), "Вулкан", "212").at() == null) throw new IllegalStateException("FT Helper: Seitenleiste");
+        anarchy = "212";
         parse("игрок написал привет", now);
         var list = all(true, now);
-        if (list.size() != 6 || !anarchy.equals("212")) throw new IllegalStateException("FT Helper: " + list);
+        if (list.size() != 7 || !anarchy.equals("212")) throw new IllegalStateException("FT Helper: " + list);
         if (all(false, now).size() != 3) throw new IllegalStateException("FT Helper: eigene Anarchie");
         Entry chest = find(list, "Мист", "212");
         Entry volcano = find(list, "Вулкан", "212");

@@ -1014,7 +1014,7 @@ public final class Hud {
         float w = Math.max(150, Ui.boldWidth(title) + Ui.width(where) + 26);
         for (FtHelper.Entry e : list) {
             String time = FtHelper.countdown(e, now);
-            w = Math.max(w, Ui.width((all ? "#" + e.anarchy() + " " : "") + e.name()) + Ui.boldWidth(time == null ? running : time) + 30);
+            w = Math.max(w, Ui.width((all ? "#" + e.anarchy() + " " : "") + e.name()) + Ui.boldWidth(time == null ? running : time) + 42);
         }
         float h = 20;
         for (FtHelper.Entry e : list) h += coords && e.at() != null ? 25 : 15;
