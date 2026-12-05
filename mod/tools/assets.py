@@ -344,13 +344,15 @@ def icon(name):
         line((128, 128), (236, 128))
         line((200, 128), (200, 176))
         line((228, 128), (228, 166))
+    elif name == "play":
+        d.polygon([(70, 40), (70, 216), (214, 128)], fill=255)
     return img
 
 
 ICONS = ["planet", "person", "fps", "cloud", "clock", "pin", "signal", "gauge", "globe", "sliders", "gear", "power",
          "search", "dots", "heart", "layout", "spark", "sun", "hand", "shield", "pencil", "export", "close", "question",
          "eye", "star", "cube", "wing", "crown", "sword", "drop", "wave", "bolt", "target", "chest", "mic", "chat", "paw",
-         "palette", "steps", "fire", "note", "camera", "key"]
+         "palette", "steps", "fire", "note", "camera", "key", "play"]
 masters = [icon(name) for name in ICONS]
 for size in ICON_SIZES:
     strip = Image.new("L", (size * len(ICONS), size), 0)
@@ -1442,6 +1444,12 @@ T.update({
     "whitevisuals.events.own": ["Eigener Timer", "Own timer", "Свій таймер", "Свой таймер"],
     "whitevisuals.events.chat": ["Aus dem Chat", "From chat", "З чату", "Из чата"],
     "whitevisuals.events.clear": ["Eigene Timer löschen", "Clear own timers", "Видалити свої таймери", "Удалить свои таймеры"],
+    "whitevisuals.events.tab.current": ["Laufend", "Current", "Поточні", "Текущие"],
+    "whitevisuals.events.tab.upcoming": ["Bevorstehend", "Upcoming", "Майбутні", "Предстоящие"],
+    "whitevisuals.events.tab.mines": ["Minen", "Mines", "Шахти", "Шахты"],
+    "whitevisuals.events.search": ["Suche", "Search", "Пошук", "Поиск"],
+    "whitevisuals.events.anarchy": ["Anarchie", "Anarchy", "Анархія", "Анархия"],
+    "whitevisuals.events.clearshort": ["Eigene löschen", "Clear own", "Видалити свої", "Удалить свои"],
     "whitevisuals.ft.empty": ["Warte auf Ankündigungen im Chat", "Waiting for announcements in chat", "Чекаю на оголошення в чаті", "Жду объявлений в чате"],
 })
 

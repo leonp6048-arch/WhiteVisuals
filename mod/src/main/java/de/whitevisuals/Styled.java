@@ -15,11 +15,13 @@ import org.joml.Matrix3x2fStack;
 public final class Styled {
     private Styled() {}
 
-    /** Gilt für das Einstellungsmenü und alle seine Unterseiten (Grafik, Steuerung, Klang …) */
+    /** Gilt für das Einstellungsmenü mit Unterseiten, Ladebildschirme, Server- und Weltenliste */
     public static boolean active() {
         Screen screen = MinecraftClient.getInstance().currentScreen;
-        // Auch der Abbrechen-Knopf auf den eigenen Ladebildschirmen (Verbinden, Welt betreten) im Glas-Stil
-        return Visuals.mainMenu() && (screen instanceof OptionsScreen || screen instanceof GameOptionsScreen || Loading.handles(screen));
+        // Auch der Abbrechen-Knopf auf den eigenen Ladebildschirmen (Verbinden, Welt betreten) sowie Server- und Weltenliste im Glas-Stil
+        return Visuals.mainMenu() && (screen instanceof OptionsScreen || screen instanceof GameOptionsScreen || Loading.handles(screen)
+            || screen instanceof net.minecraft.client.gui.screen.multiplayer.MultiplayerScreen
+            || screen instanceof net.minecraft.client.gui.screen.world.SelectWorldScreen);
     }
 
     public static void button(DrawContext context, ClickableWidget widget) {

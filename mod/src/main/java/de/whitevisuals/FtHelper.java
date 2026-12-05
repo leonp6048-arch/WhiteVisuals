@@ -11,12 +11,14 @@ import net.minecraft.client.MinecraftClient;
 
 /**
  * FT Helper (Modul „fthelper“), nur auf FunTime (funtime.su): liest Ankündigungen der Anarchie-Ereignisse aus dem Chat
- * (Mystische Truhe, Vulkan, Leuchtturm …) und zeigt Countdown, „läuft“ und die vom Server genannten Koordinaten.
- * Eigene Timer: /fth add <Minuten> <Name>, /fth clear. Die aktuelle Anarchie kommt aus /an<Nummer> oder dem Chat.
- * Reine Anzeige: nichts wird gesendet, gewechselt oder automatisch getan.
+ * (Аирдроп, Мистический сундук, Вулкан, Шахта …) und zeigt Countdown, „läuft“ und die vom Server genannten Koordinaten.
+ * Jedes Ereignis wird unter Anarchie + Name (+ Stufe) gespeichert: Ankündigungen anderer Anarchien überschreiben sich
+ * nicht gegenseitig, eine neue Meldung zum selben Ereignis aktualisiert nur dessen Eintrag.
+ * Eigene Timer: Events-Menü oder /fth add <Minuten> <Name>, /fth clear. Die eigene Anarchie kommt aus /an<Nummer>
+ * oder einer Beitritts-Meldung. Reine Anzeige: nichts wird gesendet, gewechselt oder automatisch getan.
  */
 public final class FtHelper {
-    /** Name im HUD → Muster im Chat (Kleinbuchstaben) */
+    /** Name im HUD → Muster im Chat (Kleinbuchstaben); Шахта vor dem allgemeinen „Ивент“ */
     private static final Map<String, Pattern> EVENTS = new LinkedHashMap<>();
     static {
         event("Мистический сундук", "мистическ\\S*\\s+сундук|mystic\\S*\\s+chest");
@@ -26,23 +28,49 @@ public final class FtHelper {
         event("Метеорит", "метеорит|meteor");
         event("Аирдроп", "а[иэ]рдроп|airdrop");
         event("Воздушный корабль", "воздушн\\S*\\s+корабл|airship");
+        event("Шахта", "шахт|\\bmine\\b");
         event("Босс", "босс|boss");
         event("Ивент", "ивент|event");
+    }
+    /** Stufe des Ereignisses (Wortanfang → Anzeige) */
+    private static final Map<String, String> TIERS = new LinkedHashMap<>();
+    static {
+        TIERS.put("обычн", "Обычный");
+        TIERS.put("редк", "Редкий");
+        TIERS.put("солидн", "Солидный");
+        TIERS.put("элитн", "Элитный");
+        TIERS.put("эпическ", "Эпический");
+        TIERS.put("мифическ", "Мифический");
+        TIERS.put("легендарн", "Легендарный");
     }
     private static final Pattern IN = Pattern.compile("через\\s+(\\d+)\\s*(сек|с\\b|мин|м\\b|час|ч\\b)|in\\s+(\\d+)\\s*(sec|s\\b|min|m\\b|hour|h\\b)");
     private static final Pattern CLOCK = Pattern.compile("(?<![\\d:])(\\d{1,2}):(\\d{2})(?![\\d:])");
     private static final Pattern STARTED = Pattern.compile("начал|появил|открыл|открыт|стартовал|запущен|приземлил|started|spawned|opened|landed");
     private static final Pattern COORDS = Pattern.compile("(-?\\d{1,7})[\\s,;]+(-?\\d{1,3})[\\s,;]+(-?\\d{1,7})|x\\W*(-?\\d+)\\D+?y\\W*(-?\\d+)\\D+?z\\W*(-?\\d+)");
     private static final Pattern ANARCHY = Pattern.compile("анархи[а-я]*\\s*[#№-]?\\s*(\\d{1,4})|anarchy\\s*[#-]?\\s*(\\d{1,4})");
+    /** Beitritt zu einer Anarchie (die eigene wechselt nur hier oder per /an) */
+    private static final Pattern JOINED = Pattern.compile("(подключ|перемещ|переход|вы\\s+на|телепорт)\\S*.*?анархи[а-я]*\\s*[#№-]?\\s*(\\d{1,4})");
     private static final Pattern SWITCH = Pattern.compile("^an(\\d{1,4})\\b");
     /** Wie lange ein laufendes Ereignis noch angezeigt wird */
     private static final long SHOWN_RUNNING = 10 * 60_000L;
 
     /** Ein Ereignis auf einer Anarchie: Start (ms, 0 = läuft, Zeit unbekannt), Koordinaten oder null, eigener Timer */
-    record Entry(String anarchy, String name, long start, long seen, int[] at, boolean own) {}
+    record Entry(String anarchy, String name, long start, long seen, int[] at, boolean own) {
+        boolean mine() {
+            return name.startsWith("Шахта");
+        }
 
-    private static final List<Entry> entries = new ArrayList<>();
-    static String anarchy = "?";
+        boolean running(long now) {
+            return start <= now;
+        }
+    }
+
+    /** Schlüssel „own|chat : Anarchie : Name“ → Eintrag; Reihenfolge egal, sortiert wird beim Lesen */
+    private static final Map<String, Entry> entries = new LinkedHashMap<>();
+    static volatile String anarchy = "?";
+    /** Steigt bei jeder Änderung: Anzeigen rechnen ihre Liste nur dann neu */
+    static volatile int version;
+    private static long pruned;
     /** Nur für den Spieltest: FunTime vortäuschen */
     public static boolean testServer;
 
@@ -50,6 +78,10 @@ public final class FtHelper {
 
     private static void event(String name, String regex) {
         EVENTS.put(name, Pattern.compile(regex));
+    }
+
+    private static String key(boolean own, String where, String name) {
+        return (own ? "own" : "chat") + ':' + where + ':' + name;
     }
 
     /** An, wenn das Modul an ist und die Verbindung zu funtime.su (oder einer Unteradresse) besteht */
@@ -86,39 +118,52 @@ public final class FtHelper {
     /** Eigener Timer (Events-Menü, /fth add): ersetzt einen gleichnamigen auf derselben Anarchie */
     static void add(String where, String name, int minutes) {
         long now = System.currentTimeMillis();
-        synchronized (entries) {
-            entries.removeIf(e -> e.own() && e.name().equals(name) && e.anarchy().equals(where));
-            entries.add(new Entry(where, name, now + minutes * 60_000L, now, null, true));
-        }
+        put(new Entry(where, name, now + minutes * 60_000L, now, null, true));
     }
 
     static void remove(Entry entry) {
         synchronized (entries) {
-            entries.remove(entry);
+            if (entries.remove(key(entry.own(), entry.anarchy(), entry.name())) != null) version++;
         }
     }
 
     static void clearOwn() {
         synchronized (entries) {
-            entries.removeIf(Entry::own);
+            if (entries.values().removeIf(Entry::own)) version++;
         }
     }
 
-    /** Alle Einträge für das Events-Menü (ohne Grenze von 6) */
+    private static void put(Entry entry) {
+        synchronized (entries) {
+            entries.put(key(entry.own(), entry.anarchy(), entry.name()), entry);
+            version++;
+        }
+    }
+
+    /** Alle Einträge (eigene Anarchie oder alle), bald zuerst; Abgelaufene fliegen höchstens einmal je Sekunde raus */
     static List<Entry> all(boolean every, long now) {
         synchronized (entries) {
-            entries.removeIf(e -> now - Math.max(e.start(), e.seen()) > SHOWN_RUNNING);
+            if (now - pruned > 1000) {
+                pruned = now;
+                if (entries.values().removeIf(e -> now - Math.max(e.start(), e.seen()) > SHOWN_RUNNING)) version++;
+            }
             List<Entry> list = new ArrayList<>();
-            for (Entry e : entries) if (every || e.anarchy().equals(anarchy)) list.add(e);
+            for (Entry e : entries.values()) if (every || e.anarchy().equals(anarchy)) list.add(e);
             list.sort((a, b) -> Long.compare(a.start(), b.start()));
             return list;
         }
     }
 
+    /** Für das HUD: höchstens 6 */
+    static List<Entry> shown(boolean every, long now) {
+        List<Entry> list = all(every, now);
+        return list.size() > 6 ? list.subList(0, 6) : list;
+    }
+
     /** Eine Zeile (klein geschrieben) auswerten; getrennt testbar */
     static void parse(String line, long now) {
-        Matcher where = ANARCHY.matcher(line);
-        if (where.find()) anarchy = where.group(1) != null ? where.group(1) : where.group(2);
+        Matcher joined = JOINED.matcher(line);
+        if (joined.find()) anarchy = joined.group(2);
         String name = null;
         for (var event : EVENTS.entrySet()) {
             if (event.getValue().matcher(line).find()) {
@@ -127,6 +172,15 @@ public final class FtHelper {
             }
         }
         if (name == null) return;
+        for (var tier : TIERS.entrySet()) {
+            if (line.contains(tier.getKey())) {
+                name += " • " + tier.getValue();
+                break;
+            }
+        }
+        // Anarchie der Meldung; ohne Angabe die eigene. Die eigene ändert sich dadurch nicht.
+        Matcher where = ANARCHY.matcher(line);
+        String place = where.find() ? (where.group(1) != null ? where.group(1) : where.group(2)) : anarchy;
         long start = -1;
         Matcher in = IN.matcher(line);
         Matcher clock = CLOCK.matcher(line);
@@ -147,20 +201,13 @@ public final class FtHelper {
             at = new int[] {Integer.parseInt(c.group(g)), Integer.parseInt(c.group(g + 1)), Integer.parseInt(c.group(g + 2))};
         }
         if (start < 0 && at == null) return; // nur ein Wort, keine Zeit und kein Ort
+        Entry old;
         synchronized (entries) {
-            Entry old = null;
-            for (Entry e : entries) if (!e.own() && e.name().equals(name) && e.anarchy().equals(anarchy)) old = e;
-            if (old != null) entries.remove(old);
-            // Koordinaten kommen oft in einer eigenen Zeile nach der Ankündigung: Zeit bzw. Ort vom alten Eintrag behalten
-            long keepStart = start >= 0 ? start : old != null ? old.start() : 0;
-            entries.add(new Entry(anarchy, name, keepStart, now, at != null ? at : old != null ? old.at() : null, false));
+            old = entries.get(key(false, place, name));
         }
-    }
-
-    /** Für das HUD: höchstens 6 */
-    static List<Entry> shown(boolean every, long now) {
-        List<Entry> list = all(every, now);
-        return list.size() > 6 ? list.subList(0, 6) : list;
+        // Koordinaten kommen oft in einer eigenen Zeile nach der Ankündigung: Zeit bzw. Ort vom alten Eintrag behalten
+        long keepStart = start >= 0 ? start : old != null ? old.start() : 0;
+        put(new Entry(place, name, keepStart, now, at != null ? at : old != null ? old.at() : null, false));
     }
 
     /** „04:31“ bis zum Start, sonst null (läuft) */
@@ -175,18 +222,31 @@ public final class FtHelper {
         entries.clear();
         anarchy = "?";
         long now = 1_000_000;
+        parse("вы подключились к анархии 212", now);
         parse("[анархия-212] мистический сундук появится через 5 минут", now);
         parse("вулкан начнётся через 2:30 на координатах 120 64 -340", now);
         parse("маяк-убийца появился! x: 15 y: 70 z: -900", now);
+        parse("[анархия-201] элитный аирдроп через 7 минут", now);
+        parse("[анархия-202] элитный аирдроп через 4 минуты", now);
+        parse("[анархия-201] элитный аирдроп через 6 минут", now); // gleiche Anarchie: nur aktualisieren
+        parse("[анархия-305] шахта откроется через 10 минут", now);
         parse("игрок написал привет", now);
-        var list = shown(true, now);
-        if (list.size() != 3 || !anarchy.equals("212")) throw new IllegalStateException("FT Helper: " + list);
-        Entry chest = list.stream().filter(e -> e.name().startsWith("Мист")).findFirst().orElseThrow();
-        Entry volcano = list.stream().filter(e -> e.name().equals("Вулкан")).findFirst().orElseThrow();
-        Entry beacon = list.stream().filter(e -> e.name().startsWith("Маяк")).findFirst().orElseThrow();
+        var list = all(true, now);
+        if (list.size() != 6 || !anarchy.equals("212")) throw new IllegalStateException("FT Helper: " + list);
+        if (all(false, now).size() != 3) throw new IllegalStateException("FT Helper: eigene Anarchie");
+        Entry chest = find(list, "Мист", "212");
+        Entry volcano = find(list, "Вулкан", "212");
+        Entry beacon = find(list, "Маяк", "212");
+        Entry drop201 = find(list, "Аирдроп • Элитный", "201");
         if (chest.start() != now + 300_000 || volcano.start() != now + 150_000 || volcano.at()[2] != -340
-            || beacon.start() != 0 || beacon.at()[0] != 15 || !"02:30".equals(countdown(volcano, now))) throw new IllegalStateException("FT Helper Zeiten");
+            || beacon.start() != 0 || beacon.at()[0] != 15 || !"02:30".equals(countdown(volcano, now))
+            || drop201.start() != now + 360_000 || find(list, "Аирдроп • Элитный", "202").start() != now + 240_000
+            || !find(list, "Шахта", "305").mine()) throw new IllegalStateException("FT Helper Zeiten");
         entries.clear();
         anarchy = "?";
+    }
+
+    private static Entry find(List<Entry> list, String name, String where) {
+        return list.stream().filter(e -> e.name().startsWith(name) && e.anarchy().equals(where)).findFirst().orElseThrow();
     }
 }

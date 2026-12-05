@@ -31,6 +31,7 @@
     "HeldItemRendererMixin",
     "HitboxMixin",
     "ItemScrollerMixin",
+    "TabListMixin",
     "InGameHudMixin",
     "InventoryStyleMixin",
     "InventoryTitleMixin",

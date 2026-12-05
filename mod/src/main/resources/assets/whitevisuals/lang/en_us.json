@@ -929,5 +929,11 @@
   "whitevisuals.events.own": "Own timer",
   "whitevisuals.events.chat": "From chat",
   "whitevisuals.events.clear": "Clear own timers",
+  "whitevisuals.events.tab.current": "Current",
+  "whitevisuals.events.tab.upcoming": "Upcoming",
+  "whitevisuals.events.tab.mines": "Mines",
+  "whitevisuals.events.search": "Search",
+  "whitevisuals.events.anarchy": "Anarchy",
+  "whitevisuals.events.clearshort": "Clear own",
   "whitevisuals.ft.empty": "Waiting for announcements in chat"
 }

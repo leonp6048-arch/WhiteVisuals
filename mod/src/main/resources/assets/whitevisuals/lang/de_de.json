@@ -929,5 +929,11 @@
   "whitevisuals.events.own": "Eigener Timer",
   "whitevisuals.events.chat": "Aus dem Chat",
   "whitevisuals.events.clear": "Eigene Timer löschen",
+  "whitevisuals.events.tab.current": "Laufend",
+  "whitevisuals.events.tab.upcoming": "Bevorstehend",
+  "whitevisuals.events.tab.mines": "Minen",
+  "whitevisuals.events.search": "Suche",
+  "whitevisuals.events.anarchy": "Anarchie",
+  "whitevisuals.events.clearshort": "Eigene löschen",
   "whitevisuals.ft.empty": "Warte auf Ankündigungen im Chat"
 }

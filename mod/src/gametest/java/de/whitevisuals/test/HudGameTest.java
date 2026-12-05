@@ -605,10 +605,46 @@ public final class HudGameTest implements FabricClientGameTest {
             context.runOnClient(client -> client.setScreen(MenuScreen.testOpen(null)));
             context.waitTicks(25);
             context.takeScreenshot("v20-menu-events-pill");
-            context.runOnClient(client -> client.setScreen(new de.whitevisuals.EventsScreen(null)));
+            context.runOnClient(client -> {
+                var chat = client.inGameHud.getChatHud();
+                for (String line : new String[] {"[Анархия-202] Элитный аирдроп через 4 минуты", "[Анархия-201] Элитный аирдроп через 7 минут",
+                    "[Анархия-201] Элитный аирдроп через 6 минут", "[Анархия-203] Элитный аирдроп появился", "[Анархия-305] Шахта откроется через 10 минут",
+                    "[Анархия-118] Шахта открыта! 400 30 -120"}) chat.addMessage(net.minecraft.text.Text.literal(line));
+            });
+            de.whitevisuals.EventsScreen[] eventsScreen = new de.whitevisuals.EventsScreen[1];
+            context.runOnClient(client -> client.setScreen(eventsScreen[0] = new de.whitevisuals.EventsScreen(null)));
             context.waitTicks(15);
-            context.takeScreenshot("v20-events-menu");
+            context.takeScreenshot("v20-events-current");
+            context.runOnClient(client -> eventsScreen[0].testTab(1, ""));
+            context.waitTicks(3);
+            context.takeScreenshot("v20-events-upcoming");
+            context.runOnClient(client -> eventsScreen[0].testTab(2, ""));
+            context.waitTicks(3);
+            context.takeScreenshot("v20-events-mines");
+            context.runOnClient(client -> eventsScreen[0].testTab(1, "201"));
+            context.waitTicks(3);
+            context.takeScreenshot("v20-events-search");
             context.runOnClient(client -> client.setScreen(null));
+            // ClickGUI: mitten im Ausblenden
+            context.runOnClient(client -> client.setScreen(MenuScreen.testOpen(null)));
+            context.waitTicks(20);
+            context.runOnClient(client -> client.currentScreen.close());
+            context.waitTicks(2);
+            context.takeScreenshot("v20-menu-closing");
+            context.waitTicks(10);
+            context.runOnClient(client -> { if (client.currentScreen != null) throw new AssertionError("ClickGUI nicht geschlossen"); });
+            // TAB-Liste (mit Punkte-Anzeige auch allein sichtbar): mitten im Aufrollen und offen
+            world.getServer().runCommand("scoreboard objectives add wvtab dummy");
+            world.getServer().runCommand("scoreboard objectives setdisplay list wvtab");
+            context.getInput().holdKey(options -> options.playerListKey);
+            context.waitTicks(1);
+            context.takeScreenshot("v20-tab-opening");
+            context.waitTicks(10);
+            context.takeScreenshot("v20-tab-open");
+            context.getInput().releaseKey(options -> options.playerListKey);
+            context.waitTicks(2);
+            context.takeScreenshot("v20-tab-closing");
+            world.getServer().runCommand("scoreboard objectives remove wvtab");
             de.whitevisuals.FtHelper.testServer = false;
             config("\"fthelper\"", "");
             context.waitTicks(30);
@@ -712,6 +748,15 @@ public final class HudGameTest implements FabricClientGameTest {
             net.minecraft.client.network.ServerAddress.parse("10.255.255.1"), new net.minecraft.client.network.ServerInfo("Test", "10.255.255.1", net.minecraft.client.network.ServerInfo.ServerType.OTHER), false, null));
         context.waitTicks(20);
         context.takeScreenshot("v20-connect-cancel");
+        // Server- und Weltenliste: Knöpfe im Glas-Stil, Spielen-Symbol der Einträge
+        context.runOnClient(client -> client.setScreen(new net.minecraft.client.gui.screen.multiplayer.MultiplayerScreen(new net.minecraft.client.gui.screen.TitleScreen())));
+        context.waitTicks(20);
+        context.takeScreenshot("v20-server-list");
+        context.runOnClient(client -> client.setScreen(new net.minecraft.client.gui.screen.world.SelectWorldScreen(new net.minecraft.client.gui.screen.TitleScreen())));
+        context.waitTicks(20);
+        context.getInput().setCursorPos(190, 140); // über dem Bild des ersten Eintrags
+        context.waitTicks(5);
+        context.takeScreenshot("v20-world-list");
         context.runOnClient(client -> client.setScreen(new net.minecraft.client.gui.screen.TitleScreen()));
         context.waitTicks(10);
     }

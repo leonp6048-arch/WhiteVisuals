@@ -17,7 +17,7 @@ import org.joml.Matrix3x2fStack;
  */
 final class Ui {
     /** Reihenfolge wie in assets.py */
-    enum Icon { PLANET, PERSON, FPS, CLOUD, CLOCK, PIN, SIGNAL, GAUGE, GLOBE, SLIDERS, GEAR, POWER, SEARCH, DOTS, HEART, LAYOUT, SPARK, SUN, HAND, SHIELD, PENCIL, EXPORT, CLOSE, QUESTION, EYE, STAR, CUBE, WING, CROWN, SWORD, DROP, WAVE, BOLT, TARGET, CHEST, MIC, CHAT, PAW, PALETTE, STEPS, FIRE, NOTE, CAMERA, KEY }
+    enum Icon { PLANET, PERSON, FPS, CLOUD, CLOCK, PIN, SIGNAL, GAUGE, GLOBE, SLIDERS, GEAR, POWER, SEARCH, DOTS, HEART, LAYOUT, SPARK, SUN, HAND, SHIELD, PENCIL, EXPORT, CLOSE, QUESTION, EYE, STAR, CUBE, WING, CROWN, SWORD, DROP, WAVE, BOLT, TARGET, CHEST, MIC, CHAT, PAW, PALETTE, STEPS, FIRE, NOTE, CAMERA, KEY, PLAY }
 
     // Schriftgrößen in Pixeln, Listen wie in assets.py
     private static final int[] SIZES = {6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 30, 32, 34, 36, 38, 40};
@@ -88,6 +88,7 @@ final class Ui {
 
     /* y ist die Oberkante einer 9 Einheiten hohen Zeile, die Grundlinie liegt 7 darunter. */
     private static void write(DrawContext context, String value, float x, float y, int argb, boolean bold) {
+        if ((faded(argb) >>> 24) < 4) return; // fast unsichtbar: das Spiel würde so blassen Text sonst deckend zeichnen
         Matrix3x2fStack matrices = context.getMatrices();
         // Schriftgröße aus der Höhe; nur waagrecht gestauchter Text (lange Namen) bleibt gleich hoch und wird schmaler
         float gui = gui(), wanted = EM * gui * matrices.m11(), condense = matrices.m00() / matrices.m11();
@@ -102,11 +103,19 @@ final class Ui {
         if (Math.abs(condense - 1) > 0.01f) matrices.scale(condense, 1);
         // Nur außerhalb der vorhandenen Größen wird nachskaliert
         if (Math.abs(rest - 1) > 0.075f) matrices.scale(rest, rest);
-        context.drawText(MinecraftClient.getInstance().textRenderer, styled(value, bold, size), 0, -7, argb, false);
+        context.drawText(MinecraftClient.getInstance().textRenderer, styled(value, bold, size), 0, -7, faded(argb), false);
         matrices.popMatrix();
     }
 
     /* ---------- Farben ---------- */
+
+    /** Deckkraft für alles, was Ui zeichnet (Ein- und Ausblenden ganzer Menüs); 1 = unverändert */
+    static float fade = 1;
+
+    private static int faded(int argb) {
+        if (fade >= 1) return argb;
+        return (Math.round((argb >>> 24) * Math.max(0, fade)) << 24) | (argb & 0xFFFFFF);
+    }
 
     static int alpha(int rgb, float alpha) {
         return (Math.round(Math.max(0, Math.min(1, alpha)) * 255) << 24) | (rgb & 0xFFFFFF);
@@ -145,7 +154,8 @@ final class Ui {
     }
 
     /** Gefülltes Rechteck mit glatten runden Ecken */
-    static void round(DrawContext context, float x, float y, float width, float height, float radius, int argb) {
+    static void round(DrawContext context, float x, float y, float width, float height, float radius, int color) {
+        int argb = faded(color);
         snapped(context, x, y, width, height, (w, h, k) -> {
             int r = Math.min(Math.min(Math.round(radius * k), 64), Math.min(w, h) / 2);
             if (r <= 0) {
@@ -160,7 +170,8 @@ final class Ui {
     }
 
     /** Nur der Rand */
-    static void outline(DrawContext context, float x, float y, float width, float height, float radius, int argb) {
+    static void outline(DrawContext context, float x, float y, float width, float height, float radius, int color) {
+        int argb = faded(color);
         snapped(context, x, y, width, height, (w, h, k) -> {
             int line = Math.max(1, Math.min(3, Math.round(k * 0.45f)));
             int r = Math.min(Math.min(Math.round(radius * k), 64), Math.min(w, h) / 2);
@@ -183,7 +194,7 @@ final class Ui {
     /** Verlaufsbild (256×1) auf ein Rechteck gezogen */
     static void gradient(DrawContext context, Identifier texture, float x, float y, float width, float height, int argb) {
         snapped(context, x, y, width, height,
-            (w, h, k) -> context.drawTexture(RenderPipelines.GUI_TEXTURED, texture, 0, 0, 0, 0, w, h, 256, 1, 256, 1, argb));
+            (w, h, k) -> context.drawTexture(RenderPipelines.GUI_TEXTURED, texture, 0, 0, 0, 0, w, h, 256, 1, 256, 1, faded(argb)));
     }
 
     /** Schwarzes Feld mit feinem Rand: Grundform aller Anzeigen */
@@ -217,7 +228,7 @@ final class Ui {
         matrices.identity();
         matrices.scale(1 / gui, 1 / gui);
         matrices.translate(left, top);
-        context.drawTexture(RenderPipelines.GUI_TEXTURED, id("textures/gui/logo/" + px + ".png"), 0, 0, 0, 0, px, px, px, px, 0xFFFFFFFF);
+        context.drawTexture(RenderPipelines.GUI_TEXTURED, id("textures/gui/logo/" + px + ".png"), 0, 0, 0, 0, px, px, px, px, faded(0xFFFFFFFF));
         matrices.popMatrix();
     }
 
@@ -232,7 +243,7 @@ final class Ui {
         matrices.scale(1 / gui, 1 / gui);
         matrices.translate(left, top);
         context.drawTexture(RenderPipelines.GUI_TEXTURED, id("textures/gui/icons/" + px + ".png"), 0, 0,
-            icon.ordinal() * px, 0, px, px, px * Icon.values().length, px, argb);
+            icon.ordinal() * px, 0, px, px, px * Icon.values().length, px, faded(argb));
         matrices.popMatrix();
     }
 }

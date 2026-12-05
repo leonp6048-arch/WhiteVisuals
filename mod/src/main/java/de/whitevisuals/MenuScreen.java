@@ -64,6 +64,9 @@ public final class MenuScreen extends Screen {
     private final List<Spot> spots = new ArrayList<>();
     private final Map<String, Float> switches = new HashMap<>();
     private final long opened = System.currentTimeMillis();
+    /** Öffnen und Schließen: Einblenden, leichtes Wachsen und Gleiten (easeOutQuart), dreht bei schnellem Hin und Her sauber um */
+    private final Anim shown = new Anim(260, 0, true);
+    private boolean closing;
     private final Screen parent;
     private String category = Catalog.CATEGORIES.get(0);
     private Catalog.Module editing;
@@ -195,9 +198,19 @@ public final class MenuScreen extends Screen {
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         spots.clear();
-        float appear = Math.min(1, (System.currentTimeMillis() - opened) / 220f);
-        if (presetsOpen || editing != null) detail(context, mouseX, mouseY, appear);
-        else board(context, mouseX, mouseY, appear);
+        shown.target(closing ? 0 : 1);
+        float appear = shown.value();
+        if (closing && shown.done()) {
+            client.setScreen(parent);
+            return;
+        }
+        Ui.fade = appear;
+        try {
+            if (presetsOpen || editing != null) detail(context, mouseX, mouseY, appear);
+            else board(context, mouseX, mouseY, appear);
+        } finally {
+            Ui.fade = 1;
+        }
     }
 
     private void place(float w, float h, float appear, int mouseX, int mouseY) {
@@ -851,6 +864,7 @@ public final class MenuScreen extends Screen {
 
     @Override
     public boolean mouseClicked(Click click, boolean doubled) {
+        if (closing) return true; // beim Ausblenden nichts mehr anklicken
         float x = (float) ((click.x() - originX) / scale), y = (float) ((click.y() - originY) / scale);
         // Zuletzt Gezeichnetes liegt oben
         for (int i = spots.size() - 1; i >= 0; i--) {
@@ -897,6 +911,10 @@ public final class MenuScreen extends Screen {
     @Override
     public boolean keyPressed(KeyInput input) {
         int key = input.key();
+        if (closing) {
+            if (key == GLFW.GLFW_KEY_ESCAPE) close();
+            return true;
+        }
         if (binding != null) {
             // Esc oder Rücktaste: keine Taste
             // Modul-Schalter: Umschalt, Strg, Alt, Super nicht annehmen (sonst schaltet Schleichen das Modul um)
@@ -931,6 +949,7 @@ public final class MenuScreen extends Screen {
 
     @Override
     public boolean charTyped(CharInput input) {
+        if (closing) return true;
         if (presetsOpen) {
             // Nur Zeichen annehmen, aus denen ein gültiger Name werden kann
             String next = presetName + input.asString();
@@ -945,7 +964,9 @@ public final class MenuScreen extends Screen {
 
     @Override
     public void close() {
-        client.setScreen(parent);
+        // Erst ausblenden; ein zweites Schließen während der Animation geht sofort
+        if (closing) client.setScreen(parent);
+        else closing = true;
     }
 
     /** Für den Spieltest: Farbfeld einer Einstellung aufklappen */

@@ -929,5 +929,11 @@
   "whitevisuals.events.own": "Свій таймер",
   "whitevisuals.events.chat": "З чату",
   "whitevisuals.events.clear": "Видалити свої таймери",
+  "whitevisuals.events.tab.current": "Поточні",
+  "whitevisuals.events.tab.upcoming": "Майбутні",
+  "whitevisuals.events.tab.mines": "Шахти",
+  "whitevisuals.events.search": "Пошук",
+  "whitevisuals.events.anarchy": "Анархія",
+  "whitevisuals.events.clearshort": "Видалити свої",
   "whitevisuals.ft.empty": "Чекаю на оголошення в чаті"
 }
