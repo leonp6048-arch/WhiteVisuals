@@ -25,6 +25,12 @@ abstract class GameRendererMixin {
         if (Visuals.nightVision(entity)) info.setReturnValue(1f);
     }
 
+    // Chest View: während der Kamerafahrt keine Hand (vor beforeHand, damit beide Hälften entfallen)
+    @Inject(method = "renderHand", at = @At("HEAD"), cancellable = true)
+    private void whitevisuals$noHand(float tickProgress, boolean sleeping, Matrix4f positionMatrix, CallbackInfo info) {
+        if (de.whitevisuals.ChestView.camera() > 0) info.cancel();
+    }
+
     // Welt ohne Hand merken: die Glas-Hand zeigt, was dahinter liegt
     @Inject(method = "renderHand", at = @At("HEAD"))
     private void whitevisuals$beforeHand(float tickProgress, boolean sleeping, Matrix4f positionMatrix, CallbackInfo info) {

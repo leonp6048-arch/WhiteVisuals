@@ -19,12 +19,17 @@ public final class InvStyle {
 
     /** Titelfarbe: auf dunklen Stilen hell; „light“ behält das Grau des Spiels */
     public static int titleColor(int color) {
+        if (ChestView.active(net.minecraft.client.MinecraftClient.getInstance().currentScreen)) return ChestView.lightPanel() ? color : 0xFFE8E8EE;
         if (!on() || Visuals.settings.get("invstyle.style").equals("light")) return color;
         return 0xFFE8E8EE;
     }
 
     /** true = gezeichnet, Spiel-Textur weglassen */
     public static boolean draw(DrawContext context, HandledScreen<?> screen) {
+        if (ChestView.active(screen)) {
+            ChestView.panel(context, screen);
+            return true;
+        }
         if (!on()) return false;
         HandledScreenAccessor at = (HandledScreenAccessor) screen;
         int x = at.whitevisuals$x(), y = at.whitevisuals$y(), w = at.whitevisuals$width(), h = at.whitevisuals$height();

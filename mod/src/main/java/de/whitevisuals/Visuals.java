@@ -148,6 +148,16 @@ public final class Visuals {
         if (effects != null) effects.crit(entity);
     }
 
+    /** Für den Spieltest: Abbau- oder Setz-Effekt an einem Block */
+    public static void testBurst(net.minecraft.util.math.BlockPos pos, boolean broken) {
+        if (effects != null) effects.blockBurst(pos, broken);
+    }
+
+    /** Für den Spieltest: eigenen Wegpunkt setzen */
+    public static void testWaypoint(net.minecraft.util.math.BlockPos pos) {
+        if (waypoints != null) waypoints.add(net.minecraft.client.MinecraftClient.getInstance(), pos);
+    }
+
     /** null = Schwung des Spiels */
     public static String swingStyle() {
         if (!on("swing")) return null;
@@ -201,6 +211,10 @@ public final class Visuals {
         return on("bossbar");
     }
 
+    public static boolean blockOutline() {
+        return on("blockoutline");
+    }
+
     public static boolean chatStack() {
         return on("chattweaks") && settings.on("chattweaks.stack");
     }
@@ -209,23 +223,30 @@ public final class Visuals {
         return on("chattweaks") && settings.on("chattweaks.history") ? 1000 : original;
     }
 
-    /** Name Protect: eigener Name wird überall in Chat-Text ersetzt */
+    /** Name Protect: eigener Name als ganzes Wort durch „You“ ersetzt (Island-Leiste) */
     public static String protectName(String text) {
         if (!on("nameprotect") || text == null) return text;
         String name = net.minecraft.client.MinecraftClient.getInstance().getSession().getUsername();
-        return name.isEmpty() ? text : text.replace(name, "You");
+        return name.isEmpty() ? text : ownName(name).matcher(text).replaceAll("You");
     }
 
+    /** Im Chat nur mit „Auch im Chat“; sonst bleiben eigene Nachrichten und Server-Meldungen unverändert */
     public static net.minecraft.text.Text protect(net.minecraft.text.Text message) {
-        if (!on("nameprotect")) return message;
+        if (!on("nameprotect") || !settings.on("nameprotect.chat")) return message;
         String name = net.minecraft.client.MinecraftClient.getInstance().getSession().getUsername();
-        if (name.isEmpty() || !message.getString().contains(name)) return message;
+        if (name.isEmpty() || !ownName(name).matcher(message.getString()).find()) return message;
+        java.util.regex.Pattern pattern = ownName(name);
         net.minecraft.text.MutableText out = net.minecraft.text.Text.empty();
         message.visit((style, part) -> {
-            out.append(net.minecraft.text.Text.literal(part.replace(name, "You")).setStyle(style));
+            out.append(net.minecraft.text.Text.literal(pattern.matcher(part).replaceAll("You")).setStyle(style));
             return java.util.Optional.empty();
         }, net.minecraft.text.Style.EMPTY);
         return out;
+    }
+
+    /** Nur der ganze Name: „Leon“ trifft nicht „Leonie“ */
+    private static java.util.regex.Pattern ownName(String name) {
+        return java.util.regex.Pattern.compile("(?<![A-Za-z0-9_])" + java.util.regex.Pattern.quote(name) + "(?![A-Za-z0-9_])");
     }
 
     private static long ggAt;

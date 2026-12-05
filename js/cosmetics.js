@@ -161,6 +161,67 @@
       for (const y of [20, 23, 26, 33]) c.stroke([5, y], [7, y], 1.4, 1.4, () => rgb('#14403a'), 2.4);
       return c.done([6, 23]); // Griffpunkt
     },
+    /* Kostenlose Stücke der Mod (Held Item): Griffpunkt jeweils dort, wo die Faust greift */
+    item_lantern() {
+      const c = canvas();
+      const iron = (t, side) => rgb(side > 0 ? '#8a8f9c' : '#4a4e58');
+      c.curve([5, 7], [8, -1], [11, 7], 1.3, 1.3, iron, 1.4);
+      c.stroke([4, 8], [12, 8], 2, 2, iron, 2.2);
+      c.polygon([[5, 9], [12, 9], [12, 18], [5, 18]], (x, y) => ramp(['#fff3c0', '#ffc04a', '#ff8a1f'], Math.hypot(x - 8.5, y - 13) / 6), 2);
+      for (const x of [5, 11]) c.stroke([x, 9], [x, 18], 1.2, 1.2, iron, 2.6);
+      c.stroke([4, 19], [12, 19], 2, 2, iron, 2.4);
+      c.set(8, 13, rgb('#ffffff'), 2.2);
+      return c.done([8, 2]);
+    },
+    item_staff() {
+      const c = canvas();
+      c.stroke([8, 11], [8, 35], 2.2, 2.2, (t, side) => rgb(side > 0 ? '#a7744a' : '#6b4526'), 1.6);
+      for (const y of [16, 26]) c.stroke([7, y], [9, y], 1.4, 1.4, () => rgb('#d9b45a'), 2.2);
+      c.stroke([8, 12], [4, 5], 1.4, 0.8, () => rgb('#d9b45a'), 1.8);
+      c.stroke([8, 12], [12, 5], 1.4, 0.8, () => rgb('#d9b45a'), 1.8);
+      c.stroke([8, 6], [8, 6], 7, 7, (t) => ramp(['#6a3cff', '#b98cff'], t), 2.2);
+      c.stroke([7, 5], [7, 5], 3, 3, () => rgb('#efe4ff'), 2.6);
+      return c.done([8, 26]);
+    },
+    item_katana() {
+      const c = canvas();
+      c.curve([6, 22], [6, 8], [12, 0], 2.4, 1, (t, side) => rgb(side > 0 ? '#f2f5fa' : '#9aa3b4'), 1);
+      c.curve([7, 21], [7, 9], [12, 1], 0.8, 0.5, () => rgb('#ffffff'), 1.2);
+      c.stroke([3, 23], [9, 23], 2, 2, () => rgb('#c9a24a'), 2.2);
+      c.stroke([6, 24], [6, 34], 2.4, 2.4, (t) => rgb(Math.floor(t * 8) % 2 ? '#1c1c24' : '#7a1f2b'), 1.8);
+      c.set(6, 35, rgb('#c9a24a'), 2);
+      return c.done([6, 29]);
+    },
+    item_torch() {
+      const c = canvas();
+      c.stroke([6, 14], [6, 31], 2.2, 2, (t, side) => rgb(side > 0 ? '#a7744a' : '#6b4526'), 1.6);
+      c.stroke([6, 13], [6, 3], 5, 1, (t) => ramp(['#ff5a1f', '#ffb020', '#fff2a0'], t), 1.8);
+      c.stroke([6, 12], [6, 7], 2, 0.6, () => rgb('#fffbe6'), 2.2);
+      return c.done([6, 25]);
+    },
+    item_rose() {
+      const c = canvas();
+      const green = (t, side) => rgb(side > 0 ? '#5fbf4a' : '#2f7a2a');
+      c.curve([6, 34], [5, 22], [7, 13], 1.4, 1.2, green, 1.2);
+      c.polygon([[5, 22], [1, 19], [2, 24]], () => rgb('#3f9a35'), 1.4);
+      c.polygon([[6, 26], [10, 24], [9, 28]], () => rgb('#3f9a35'), 1.4);
+      c.stroke([7, 9], [7, 9], 7.5, 7.5, (t) => ramp(['#ff4060', '#b0102c'], t), 2);
+      c.curve([5, 8], [7, 6], [9, 9], 1, 1, () => rgb('#7a0a20'), 2.4);
+      c.set(7, 9, rgb('#ff8aa0'), 2.4);
+      return c.done([6, 27]);
+    },
+    item_wand() {
+      const c = canvas();
+      c.stroke([6, 14], [6, 31], 1.8, 1.6, (t, side) => rgb(side > 0 ? '#3c3460' : '#1e1a33'), 1.4);
+      c.stroke([5, 26], [7, 26], 1.2, 1.2, () => rgb('#e8c25a'), 1.8);
+      const star = [];
+      for (let i = 0; i < 10; i++) {
+        const a = -Math.PI / 2 + (Math.PI * i) / 5, r = i % 2 ? 2.2 : 5.5;
+        star.push([6 + Math.cos(a) * r, 9 + Math.sin(a) * r]);
+      }
+      c.polygon(star, (x, y) => ramp(['#fff8d0', '#ffd23f', '#ff9a1f'], Math.hypot(x - 6, y - 9) / 5.5), 1.8);
+      return c.done([6, 26]);
+    },
   };
 
   const cache = new Map();

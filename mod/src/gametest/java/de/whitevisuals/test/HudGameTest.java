@@ -43,6 +43,10 @@ public final class HudGameTest implements FabricClientGameTest {
             quick(context);
             return;
         }
+        if (Boolean.getBoolean("wv.v18")) {
+            v18(context);
+            return;
+        }
         if (Boolean.getBoolean("wv.features")) {
             features(context);
             return;
@@ -548,6 +552,148 @@ public final class HudGameTest implements FabricClientGameTest {
             context.getInput().releaseKey(GLFW.GLFW_KEY_LEFT_SHIFT);
             context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
             context.waitTicks(5);
+        }
+    }
+
+    /** v0.1.8: Breadcrumbs-Stile, Auren, Block-Rahmen, Block-Animationen, Chest View, Gegenstände, Wegpunkt-Schrift, Hold My Items, Name Protect */
+    private void v18(ClientGameTestContext context) {
+        context.runOnClient(client -> client.options.getEnableVsync().setValue(false));
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            world.getClientWorld().waitForChunksRender();
+            for (String command : new String[] {"gamemode creative @a", "time set 6000", "weather clear", "gamerule doDaylightCycle false",
+                "execute at @p run fill ~-16 ~-1 ~-16 ~16 ~-1 ~16 minecraft:smooth_stone", "execute at @p run fill ~-16 ~ ~-16 ~16 ~12 ~16 minecraft:air",
+                "tp @a ~ ~ ~ 0 0", "item replace entity @a weapon.mainhand with minecraft:air"}) {
+                world.getServer().runCommand(command);
+                context.waitTicks(2);
+            }
+            double[] home = new double[3];
+            context.runOnClient(client -> {
+                home[0] = client.player.getX();
+                home[1] = client.player.getY();
+                home[2] = client.player.getZ();
+            });
+            String at = String.format(java.util.Locale.ROOT, "%.2f %.2f %.2f", home[0], home[1], home[2]);
+            // Breadcrumbs: Weg als Bogen ablaufen (Teleport in kleinen Schritten), dann von oben schräg ansehen
+            for (String style : new String[] {"line", "ribbon", "dots", "arrows", "dashes", "footsteps", "wave", "sparkle"}) {
+                config("\"breadcrumbs\"", "\"breadcrumbs.style\":\"" + style + "\"");
+                context.waitTicks(30);
+                for (int i = 0; i <= 40; i++) {
+                    double a = Math.PI * i / 40;
+                    world.getServer().runCommand(String.format(java.util.Locale.ROOT, "tp @a %.2f %.2f %.2f", home[0] + Math.cos(a) * 5, home[1], home[2] + 4 + Math.sin(a) * 5));
+                    context.waitTicks(1);
+                }
+                world.getServer().runCommand(String.format(java.util.Locale.ROOT, "tp @a %.2f %.2f %.2f 0 45", home[0], home[1] + 3, home[2] - 2));
+                context.waitTicks(8);
+                context.takeScreenshot("v18-crumbs-" + style);
+                config("", "");
+                context.waitTicks(30);
+            }
+            world.getServer().runCommand("tp @a " + at + " 0 10");
+            // Auren von vorn
+            context.runOnClient(client -> client.options.setPerspective(Perspective.THIRD_PERSON_FRONT));
+            for (String style : new String[] {"orbit", "embers", "runes", "hearts", "galaxy", "bubbles"}) {
+                config("\"aura\"", "\"aura.style\":\"" + style + "\"");
+                context.waitTicks(30);
+                context.takeScreenshot("v18-aura-" + style);
+            }
+            // Gegenstände in der Hand (leere Hand)
+            for (String item : new String[] {"item_lantern", "item_staff", "item_katana", "item_torch", "item_rose", "item_wand"}) {
+                config("\"helditem\"", "\"helditem.design\":\"" + item + "\"");
+                context.waitTicks(30);
+                context.takeScreenshot("v18-held-" + item);
+            }
+            context.runOnClient(client -> client.options.setPerspective(Perspective.FIRST_PERSON));
+            // Block-Rahmen an einer Treppe (Form aus zwei Kästen)
+            world.getServer().runCommand("tp @a " + at + " 0 35");
+            world.getServer().runCommand(String.format(java.util.Locale.ROOT, "setblock %d %d %d minecraft:oak_stairs", (int) Math.floor(home[0]), (int) home[1], (int) Math.floor(home[2]) + 2));
+            config("\"blockoutline\"", "");
+            context.waitTicks(30);
+            context.takeScreenshot("v18-outline-stairs");
+            config("", "");
+            context.waitTicks(30);
+            context.takeScreenshot("v18-outline-vanilla");
+            world.getServer().runCommand(String.format(java.util.Locale.ROOT, "setblock %d %d %d minecraft:air", (int) Math.floor(home[0]), (int) home[1], (int) Math.floor(home[2]) + 2));
+            // Block-Effekte: Abbau- und Setz-Stile mitten in der Animation
+            net.minecraft.util.math.BlockPos block = new net.minecraft.util.math.BlockPos((int) Math.floor(home[0]), (int) home[1], (int) Math.floor(home[2]) + 3);
+            world.getServer().runCommand("tp @a " + at + " 0 20");
+            for (String style : new String[] {"shatter", "implode", "rings", "dust"}) {
+                config("\"blockfx\"", "\"blockfx.breakstyle\":\"" + style + "\"");
+                context.waitTicks(30);
+                context.runOnClient(client -> de.whitevisuals.Visuals.testBurst(block, true));
+                context.waitTicks(5);
+                context.takeScreenshot("v18-break-" + style);
+            }
+            for (String style : new String[] {"fall", "ripple", "flash", "scan"}) {
+                config("\"blockfx\"", "\"blockfx.placestyle\":\"" + style + "\"");
+                context.waitTicks(30);
+                world.getServer().runCommand(String.format(java.util.Locale.ROOT, "setblock %d %d %d minecraft:stone", block.getX(), block.getY(), block.getZ()));
+                context.runOnClient(client -> de.whitevisuals.Visuals.testBurst(block, false));
+                context.waitTicks(5);
+                context.takeScreenshot("v18-place-" + style);
+                world.getServer().runCommand(String.format(java.util.Locale.ROOT, "setblock %d %d %d minecraft:air", block.getX(), block.getY(), block.getZ()));
+            }
+            // Wegpunkt mit Name und Entfernung
+            config("\"waypoints\"", "");
+            context.runOnClient(client -> de.whitevisuals.Visuals.testWaypoint(block.add(2, 0, 8)));
+            world.getServer().runCommand("tp @a " + at + " 0 0");
+            context.waitTicks(20);
+            context.takeScreenshot("v18-waypoint-label");
+            // Chest View: Truhe vor dir öffnen, alle Looks
+            world.getServer().runCommand(String.format(java.util.Locale.ROOT, "setblock %d %d %d minecraft:chest", block.getX(), block.getY(), block.getZ()));
+            world.getServer().runCommand(String.format(java.util.Locale.ROOT, "data merge block %d %d %d {Items:[{Slot:0b,id:\"minecraft:diamond\",count:12},{Slot:5b,id:\"minecraft:ender_pearl\",count:16},{Slot:13b,id:\"minecraft:golden_apple\",count:3}]}", block.getX(), block.getY(), block.getZ()));
+            world.getServer().runCommand(String.format(java.util.Locale.ROOT, "tp @a %d.5 %d %d.5 0 30", block.getX(), block.getY(), block.getZ() - 2));
+            for (String style : new String[] {"frost", "glass", "smoke", "outline"}) {
+                config("\"chestview\"", "\"chestview.style\":\"" + style + "\"");
+                context.waitTicks(30);
+                context.getInput().pressKey(options -> options.useKey);
+                context.waitTicks(15);
+                context.takeScreenshot("v18-chest-" + style);
+                context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+                context.waitTicks(5);
+            }
+            // Kamerafahrt: mitten in der Fahrt, Seitenansicht, beim Zurückgleiten
+            config("\"chestview\"", "");
+            context.waitTicks(30);
+            context.getInput().pressKey(options -> options.useKey);
+            context.waitTicks(4);
+            context.takeScreenshot("v18-chest-anim-mid");
+            context.waitTicks(20);
+            context.takeScreenshot("v18-chest-side");
+            context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+            context.waitTicks(3);
+            context.takeScreenshot("v18-chest-closing");
+            context.waitTicks(20);
+            context.takeScreenshot("v18-chest-closed");
+            config("\"chestview\"", "\"chestview.side\":\"center\"");
+            context.waitTicks(30);
+            context.getInput().pressKey(options -> options.useKey);
+            context.waitTicks(15);
+            context.takeScreenshot("v18-chest-center");
+            context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+            context.waitTicks(5);
+            // Name Protect an, „Auch im Chat“ aus: eigener Name bleibt im Chat
+            config("\"nameprotect\"", "");
+            context.waitTicks(30);
+            world.getServer().runCommand("say hello @p, welcome back");
+            context.waitTicks(10);
+            context.takeScreenshot("v18-chat-name");
+            System.out.println("WVCHAT " + context.computeOnClient(client -> client.inGameHud.getChatHud().getMessageHistory().size()));
+            // Hold My Items: Paket folgt dem Modul
+            world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:diamond_sword");
+            config("\"holdmyitems\"", "");
+            context.waitTicks(60);
+            context.waitFor(client -> client.getOverlay() == null); // Paket umschalten lädt die Ressourcen neu
+            context.waitTicks(40);
+            context.takeScreenshot("v18-hmi-on");
+            System.out.println("WVHMI loaded=" + net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("holdmyitems") + " packs="
+                + context.computeOnClient(client -> client.getResourcePackManager().getEnabledIds().toString()) + " all="
+                + context.computeOnClient(client -> client.getResourcePackManager().getIds().stream().filter(id -> id.contains("hold")).toList().toString()));
+            config("", "");
+            context.waitTicks(60);
+            context.waitFor(client -> client.getOverlay() == null); // Paket umschalten lädt die Ressourcen neu
+            context.waitTicks(40);
+            context.takeScreenshot("v18-hmi-off");
+            System.out.println("WVHMI off packs=" + context.computeOnClient(client -> client.getResourcePackManager().getEnabledIds().toString()));
         }
     }
 

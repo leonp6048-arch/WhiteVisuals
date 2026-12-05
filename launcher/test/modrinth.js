@@ -69,4 +69,22 @@ module.exports = async function modrinth(root) {
   } finally {
     original.forEach((f, i) => Object.assign(mc.MODRINTH[i], f));
   }
+
+  // Hold My Items: nur mit eingeschaltetem Modul, sonst entfernt; Ladefehler verhindern das Spielen nicht
+  const hmi = path.join(root, 'hmi');
+  fs.mkdirSync(path.join(hmi, 'mods'), { recursive: true });
+  fs.writeFileSync(path.join(hmi, 'mods', 'HMI 5.0 (1.21.11).jar'), 'alt');
+  assert.strictEqual(await mc.installHmi(hmi, async () => assert.fail('ohne Modul geladen')), false);
+  assert.deepStrictEqual(fs.readdirSync(path.join(hmi, 'mods')), []);
+  fs.mkdirSync(path.join(hmi, 'whitevisuals'), { recursive: true });
+  fs.writeFileSync(path.join(hmi, 'whitevisuals', 'config.json'), JSON.stringify({ modules: ['holdmyitems'] }));
+  assert.strictEqual(await mc.installHmi(hmi, async () => { throw new Error('offline'); }), false);
+  const data = Buffer.alloc(mc.HMI.size, 'h'), saved = { ...mc.HMI };
+  Object.assign(mc.HMI, { sha1: crypto.createHash('sha1').update(data).digest('hex'), sha512: crypto.createHash('sha512').update(data).digest('hex') });
+  try {
+    assert.strictEqual(await mc.installHmi(hmi, async (url) => { if (url.includes('api.modrinth.com')) throw new Error('API'); return data; }), true);
+    assert.deepStrictEqual(fs.readdirSync(path.join(hmi, 'mods')), [mc.HMI.name]);
+  } finally {
+    Object.assign(mc.HMI, saved);
+  }
 };

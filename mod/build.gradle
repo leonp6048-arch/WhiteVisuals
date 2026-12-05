@@ -3,7 +3,7 @@ plugins {
     id 'net.fabricmc.fabric-loom-remap' version '1.14-SNAPSHOT'
 }
 
-version = '0.1.7'
+version = '0.1.8'
 group = 'de.whitevisuals'
 
 def apiArtifact = 'net.fabricmc.fabric-api:fabric-api:0.141.1+1.21.11'
@@ -11,6 +11,7 @@ def apiArtifact = 'net.fabricmc.fabric-api:fabric-api:0.141.1+1.21.11'
 configurations {
     bundled { transitive = false } // Jars, die der Launcher mit installiert
     shaderMods { transitive = false } // nur für Spieltests; Spieler bekommen sie vom Launcher direkt von Modrinth
+    hmiMod { transitive = false } // Hold My Items nur für Spieltests; Spieler bekommen sie vom Launcher von Modrinth
 }
 
 // Sodium und Iris von Modrinth (Maven): nicht in der Mod-Datei, nur zum Testen
@@ -26,6 +27,7 @@ dependencies {
     // Dieselben Versionen trägt launcher/lib/minecraft.js ein (MODRINTH) und lädt sie mit Prüfsumme von Modrinth.
     shaderMods 'maven.modrinth:sodium:rkdTcxoT'
     shaderMods 'maven.modrinth:iris:ka9PDlsN'
+    hmiMod 'maven.modrinth:hold-my-items:KZm1qTcU'
     // Nur für den eigenen Gebrauch: alles in einer Datei (gradle allInOne). Nicht weiterverteilen (Lizenzen von Sodium und Iris).
     if (project.hasProperty('allInOne')) {
         include 'maven.modrinth:sodium:rkdTcxoT'
@@ -132,6 +134,9 @@ tasks.register('prodClientGameTest', net.fabricmc.loom.task.prod.ClientProductio
     if (project.hasProperty('quick')) jvmArgs.add('-Dwv.quick=true')
     // Nur die neuen Funktionen (Partikel, Himmel, Vögel, Off-Hand, Pause-Menü, Auto-Respawn, Fullbright):  -Pfeatures
     if (project.hasProperty('features')) jvmArgs.add('-Dwv.features=true')
+    // v0.1.8 allein; mit -Phmi zusätzlich Hold My Items (von Modrinth, nur im Test)
+    if (project.hasProperty('v18')) jvmArgs.add('-Dwv.v18=true')
+    if (project.hasProperty('hmi')) mods.from(configurations.hmiMod)
     if (project.hasProperty('nobake')) jvmArgs.add('-Dwv.nobake=true')
     // Alle Module und jede Auswahl einzeln, dann alle zusammen:  gradle prodClientGameTest -Pall  (mit -PnoShaders für die Fassung ohne Shader)
     if (project.hasProperty('all')) jvmArgs.add('-Dwv.all=true')

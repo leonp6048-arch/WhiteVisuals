@@ -231,6 +231,7 @@ handle('play', async () => {
     try { account.writeLinkCode(instance, (await api('POST', '/api/me/link-code')).code); } catch (error) { log('Verknüpfungscode:', error.code || ''); }
     progress(50);
     await mc.installShaders(instance, settings); // Sodium, Iris und Complementary von Modrinth (je nach Variante)
+    await mc.installHmi(instance); // Hold My Items nur mit eingeschaltetem Modul
     progress(90);
   } catch (error) {
     log('Spielstart:', error.code || '', error.message);

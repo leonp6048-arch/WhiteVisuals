@@ -1240,6 +1240,49 @@ T.update({
     "whitevisuals.config.saved": ["Datei gespeichert", "File saved", "Файл збережено", "Файл сохранён"],
 })
 
+# v0.1.8: Freundes-Wegpunkte, Block-Rahmen, Hold My Items, Breadcrumbs, Block-Animationen, Auren, Chest View, Gegenstände
+T.update({
+    "whitevisuals.option.labels": ["Name und Entfernung", "Name and distance", "Назва й відстань", "Название и расстояние"],
+    "whitevisuals.option.friends": ["Wegpunkte von Freunden", "Friends' waypoints", "Мітки друзів", "Метки друзей"],
+    "whitevisuals.option.friendcolor": ["Farbe für Freunde", "Friends' colour", "Колір друзів", "Цвет друзей"],
+    "whitevisuals.waypoint.shared": ["An Freunde gesendet", "Sent to friends", "Надіслано друзям", "Отправлено друзьям"],
+    "whitevisuals.desc.waypoints": ["Mausrad-Klick setzt einen Wegpunkt; in der Liste (Teilen-Symbol) an Freunde senden. Wegpunkte von Freunden erscheinen in ihrer Farbe mit Name und Entfernung.", "Middle-click sets a waypoint; share it with friends from the list (share icon). Friends' waypoints show in their colour with name and distance.", "Клік коліщатком ставить мітку; поділитися з друзями — у списку (значок). Мітки друзів видно їхнім кольором з назвою й відстанню.", "Клик колёсиком ставит метку; поделиться с друзьями — в списке (значок). Метки друзей видны их цветом с названием и расстоянием."],
+    "whitevisuals.option.chat": ["Auch im Chat", "Also in chat", "Також у чаті", "Также в чате"],
+    "whitevisuals.desc.nameprotect": ["Ersetzt deinen Namen durch „You“ (zum Streamen): im Chat und in der Island-Leiste nur, wenn eingeschaltet. Sonst bleiben Nachrichten unverändert.", "Replaces your name with “You” (for streaming): in chat and in the island bar only when switched on. Otherwise messages stay untouched.", "Замінює твоє ім’я на «You» (для стрімів): у чаті й панелі Island лише якщо ввімкнено. Інакше повідомлення не змінюються.", "Заменяет твоё имя на «You» (для стримов): в чате и панели Island только если включено. Иначе сообщения не меняются."],
+    "whitevisuals.module.blockoutline": ["Block-Rahmen", "Block outline", "Рамка блока", "Рамка блока"],
+    "whitevisuals.desc.blockoutline": ["Feiner farbiger Rahmen um den anvisierten Block statt des schwarzen; folgt der Form (Treppen, Stufen).", "Fine coloured outline around the targeted block instead of the black one; follows its shape (stairs, slabs).", "Тонка кольорова рамка навколо блока в прицілі замість чорної; повторює форму.", "Тонкая цветная рамка вокруг блока в прицеле вместо чёрной; повторяет форму."],
+    "whitevisuals.module.holdmyitems": ["Hold My Items", "Hold My Items", "Hold My Items", "Hold My Items"],
+    "whitevisuals.desc.holdmyitems": ["Realistische Hand- und Gegenstands-Animationen der Mod Hold My Items (von sapling, eigenständig, von Modrinth). Der Launcher lädt sie beim nächsten Start, solange das Modul an ist.", "Realistic hand and item animations from the Hold My Items mod (by sapling, separate project, from Modrinth). The launcher downloads it on the next start while this module is on.", "Реалістичні анімації рук і предметів з мода Hold My Items (автор sapling, окремий проєкт, з Modrinth). Лаунчер завантажить його під час наступного запуску, поки модуль увімкнено.", "Реалистичные анимации рук и предметов из мода Hold My Items (автор sapling, отдельный проект, с Modrinth). Лаунчер загрузит его при следующем запуске, пока модуль включён."],
+    "whitevisuals.option.breakstyle": ["Abbauen", "Breaking", "Ламання", "Ломание"],
+    "whitevisuals.option.placestyle": ["Setzen", "Placing", "Встановлення", "Установка"],
+    "whitevisuals.choice.edges": ["Kanten", "Edges", "Ребра", "Рёбра"],
+    "whitevisuals.choice.rings": ["Ringe", "Rings", "Кільця", "Кольца"],
+    "whitevisuals.choice.fall": ["Fällt ein", "Drops in", "Падає", "Падает"],
+    "whitevisuals.choice.ripple": ["Wellen am Boden", "Ground ripple", "Хвилі на землі", "Волны по земле"],
+    "whitevisuals.choice.flash": ["Aufleuchten", "Flash", "Спалах", "Вспышка"],
+    "whitevisuals.choice.scan": ["Scan", "Scan", "Сканування", "Сканирование"],
+    "whitevisuals.choice.arrows": ["Pfeile", "Arrows", "Стрілки", "Стрелки"],
+    "whitevisuals.choice.dashes": ["Striche", "Dashes", "Штрихи", "Штрихи"],
+    "whitevisuals.choice.footsteps": ["Fußspuren", "Footsteps", "Сліди", "Следы"],
+    "whitevisuals.choice.runes": ["Runenkreis", "Rune circle", "Коло рун", "Круг рун"],
+    "whitevisuals.module.chestview": ["Chest View", "Chest view", "Вигляд скрині", "Вид сундука"],
+    "whitevisuals.desc.chestview": ["Truhen, Fässer und Shulker-Kisten ohne abgedunkelte Welt: die Kamera fährt in die Seitenansicht, das Fenster schwebt neben der Truhe, eigener Look, die geöffnete Truhe leuchtet.", "Chests, barrels and shulker boxes without a darkened world: the camera glides to a side view, the window floats next to the chest, own look, the open chest glows.", "Скрині, бочки й шалкери без затемнення світу: камера від'їжджає вбік, вікно ширяє біля скрині, власний вигляд, відкрита скриня світиться.", "Сундуки, бочки и шалкеры без затемнения мира: камера отъезжает в сторону, окно парит рядом с сундуком, свой вид, открытый сундук светится."],
+    "whitevisuals.option.side": ["Seite", "Side", "Сторона", "Сторона"],
+    "whitevisuals.option.sideview": ["Kamera zur Seite (Fahrt)", "Camera glides to the side", "Камера від'їжджає вбік", "Камера отъезжает в сторону"],
+    "whitevisuals.option.highlight": ["Truhe leuchtet", "Chest glows", "Скриня світиться", "Сундук светится"],
+    "whitevisuals.choice.frost": ["Milchglas", "Frosted", "Матове скло", "Матовое стекло"],
+    "whitevisuals.choice.smoke": ["Rauchglas", "Smoked", "Димчасте скло", "Дымчатое стекло"],
+    "whitevisuals.choice.left": ["Links", "Left", "Ліворуч", "Слева"],
+    "whitevisuals.choice.center": ["Mitte", "Centre", "По центру", "По центру"],
+    "whitevisuals.choice.right": ["Rechts", "Right", "Праворуч", "Справа"],
+    "whitevisuals.choice.item_lantern": ["Laterne", "Lantern", "Ліхтар", "Фонарь"],
+    "whitevisuals.choice.item_staff": ["Kristallstab", "Crystal staff", "Кришталевий посох", "Хрустальный посох"],
+    "whitevisuals.choice.item_katana": ["Katana", "Katana", "Катана", "Катана"],
+    "whitevisuals.choice.item_torch": ["Fackel", "Torch", "Смолоскип", "Факел"],
+    "whitevisuals.choice.item_rose": ["Rose", "Rose", "Троянда", "Роза"],
+    "whitevisuals.choice.item_wand": ["Sternenstab", "Star wand", "Зоряна паличка", "Звёздная палочка"],
+})
+
 # Alle vier Sprachen ausliefern (Umschalter im Hauptmenü); andere Spielsprachen nehmen en_us
 for index, code in [(0, "de_de"), (1, "en_us"), (2, "uk_ua"), (3, "ru_ru")]:
     (assets / f"lang/{code}.json").write_text(

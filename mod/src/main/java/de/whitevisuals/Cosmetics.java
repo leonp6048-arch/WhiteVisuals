@@ -372,7 +372,7 @@ public final class Cosmetics {
             int size = data().get("size").getAsInt();
             int ox = sprite.getAsJsonArray("origin").get(0).getAsInt(), oy = sprite.getAsJsonArray("origin").get(1).getAsInt();
             JsonArray flat = sprite.getAsJsonArray("px");
-            boolean wing = !id.equals("tidebreaker");
+            boolean wing = !id.equals("tidebreaker") && !id.startsWith("item_"); // Gegenstände bleiben gerade
             Map<Long, Float> depth = new HashMap<>();
             for (int i = 0; i + 3 < flat.size(); i += 4) depth.put(pack(flat.get(i).getAsInt(), flat.get(i + 1).getAsInt(), 0), flat.get(i + 2).getAsInt() / 10f);
             Builder builder = new Builder();

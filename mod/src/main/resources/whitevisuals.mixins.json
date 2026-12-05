@@ -4,6 +4,8 @@
   "compatibilityLevel": "JAVA_21",
   "client": [
     "BlockBreakMixin",
+    "BlockOutlineMixin",
+    "ChestViewMixin",
     "BossBarMixin",
     "CameraMixin",
     "CapeMixin",
@@ -25,6 +27,7 @@
     "GhostColorMixin",
     "PotionGlitterMixin",
     "HandledScreenAccessor",
+    "HandledScreenInvoker",
     "HeldItemRendererMixin",
     "HitboxMixin",
     "InGameHudMixin",

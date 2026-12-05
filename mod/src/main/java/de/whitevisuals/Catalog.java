@@ -45,6 +45,9 @@ public final class Catalog {
         module("lowhp", "hud", color("lowhp.color", "#ff3b50"), slider("lowhp.threshold", 6, 2, 14));
         module("hotbar", "hud", choice("hotbar.style", "glass", "glass", "slots", "minimal", "solid", "pill"), color("hotbar.color", "accent"));
         // Eigenes Aussehen für Inventar, Truhen und Shulker-Kisten
+        // Truhen, Fässer, Shulker: Welt bleibt sichtbar, Fenster seitlich, eigener Look, die geöffnete Truhe leuchtet
+        module("chestview", "hud", choice("chestview.style", "frost", "frost", "glass", "smoke", "outline"), choice("chestview.side", "right", "center", "right", "left"),
+            toggle("chestview.sideview", true), toggle("chestview.highlight", true), color("chestview.color", "accent"));
         module("invstyle", "hud", choice("invstyle.style", "glass", "glass", "dark", "light", "neon", "minimal"), color("invstyle.color", "accent"));
         module("cps", "hud", color("cps.color", "accent"));
         module("streak", "hud", color("streak.color", "accent"));
@@ -100,15 +103,16 @@ public final class Catalog {
             toggle("headwear.particles", true), color("headwear.color", "#8fc4ff"));
         module("backpack", "cosmetics", choice("backpack.design", "pack_silver", "pack_silver", "pack_moon", "pack_bolt", "pack_signal", "pack_flame", "pack_jungle", "pack_zigzag", "pack_star", "pack_saturn", "pack_heart"));
         module("mood", "cosmetics", choice("mood.design", "mood_happy", "mood_happy", "mood_angry", "mood_sad", "mood_love", "mood_wow", "mood_cool"), toggle("mood.icon", true));
-        module("helditem", "cosmetics", choice("helditem.design", "tidebreaker", "tidebreaker"));
+        module("helditem", "cosmetics", choice("helditem.design", "tidebreaker", "tidebreaker", "item_lantern", "item_staff", "item_katana", "item_torch", "item_rose", "item_wand"));
         module("skin", "cosmetics", choice("skin.model", "classic", "classic", "slim"));
         module("pet", "cosmetics", choice("pet.type", "fox", "fox", "slime", "spirit", "bee", "phantom", "owl", "bat"), choice("pet.spot", "shoulder", "shoulder", "float"));
-        module("aura", "cosmetics", choice("aura.style", "stars", "stars", "snow"), color("aura.color", "#ffd140"), color("aura.color2", "#ff80cc"));
+        module("aura", "cosmetics", choice("aura.style", "stars", "stars", "snow", "orbit", "embers", "runes", "hearts", "galaxy", "bubbles"), color("aura.color", "#ffd140"), color("aura.color2", "#ff80cc"));
         module("emotes", "cosmetics", color("emotes.color", "accent"), toggle("emotes.camera", true));
         // Krit-Effekt: mehr Funken, ein Zeichen in der Mitte der Hitbox und ein eigener Klang
         module("critfx", "effects", choice("critfx.style", "star", "star", "claws", "slash", "burst", "cross", "bolt", "shards", "flare", "spiral", "comic"), color("critfx.color", "#ffd23f"),
             color("critfx.color2", "#ffffff"), slider("critfx.size", 100, 50, 200), sound("critfx.sound", "crystal"), toggle("critfx.particles", true));
-        module("breadcrumbs", "effects", color("breadcrumbs.color", "#8fc4ff"), slider("breadcrumbs.length", 800, 100, 3000), slider("breadcrumbs.lifetime", 30, 5, 300));
+        module("breadcrumbs", "effects", choice("breadcrumbs.style", "line", "line", "ribbon", "dots", "arrows", "dashes", "footsteps", "wave", "sparkle"),
+            color("breadcrumbs.color", "#8fc4ff"), slider("breadcrumbs.length", 800, 100, 3000), slider("breadcrumbs.lifetime", 30, 5, 300));
         module("itemphysics", "effects");
         module("hitboxes", "effects", color("hitboxes.color", "#ffffff"), toggle("hitboxes.eyes", true));
         module("totempop", "effects", toggle("totempop.small", true), slider("totempop.size", 35, 15, 80), toggle("totempop.burst", true),
@@ -120,7 +124,10 @@ public final class Catalog {
             choice("playerstyle.who", "all", "all", "others", "friends"), slider("playerstyle.opacity", 100, 20, 100), color("playerstyle.color", "#9fb4ff"));
         module("damagenumbers", "effects", color("damagenumbers.color", "accent"), toggle("damagenumbers.heal", true), color("damagenumbers.healcolor", "#4dff88"));
         module("healthbar", "effects", color("healthbar.color", "#ff4d5e"), choice("healthbar.show", "target", "target", "players"));
-        module("blockfx", "effects", toggle("blockfx.break", true), toggle("blockfx.place", true), color("blockfx.color", "accent"));
+        module("blockfx", "effects", toggle("blockfx.break", true), choice("blockfx.breakstyle", "edges", "edges", "shatter", "implode", "rings", "dust"),
+            toggle("blockfx.place", true), choice("blockfx.placestyle", "edges", "edges", "fall", "ripple", "flash", "scan"), color("blockfx.color", "accent"));
+        // Eigener Rahmen um den anvisierten Block statt des schwarzen des Spiels: folgt der Form (Treppen, Stufen …)
+        module("blockoutline", "effects", color("blockoutline.color", "#ff5a36"), slider("blockoutline.width", 100, 50, 300), toggle("blockoutline.glow", true));
         module("blockoverlay", "effects", color("blockoverlay.color", "accent"), slider("blockoverlay.opacity", 22, 5, 70));
 
         module("sky", "world", color("sky.color", "#1a1440"), color("sky.fog", "#4a3a80"), slider("sky.fogdistance", 100, 25, 100),
@@ -169,6 +176,8 @@ public final class Catalog {
         module("nohurtcam", "hand", slider("nohurtcam.strength", 0, 0, 100));
         module("equipsmooth", "hand");
         module("selfnametag", "hand");
+        // Hold My Items (eigenständige Mod von sapling, von Modrinth geladen): ein/aus über ihr Ressourcenpaket
+        module("holdmyitems", "hand");
         module("realhands", "hand", slider("realhands.height", 0, -100, 100), slider("realhands.sway", 100, 0, 250), slider("realhands.bob", 100, 0, 200));
         module("outline", "hand", choice("outline.mode", "glass", "glass", "flow", "outline", "aura"), color("outline.color", "#b58cff"),
             color("outline.color2", "#4fd8ff"), slider("outline.fill", 45, 0, 100), slider("outline.width", 3, 1, 8), slider("outline.glow", 70, 0, 100));
@@ -177,12 +186,12 @@ public final class Catalog {
         module("freelook", "extra", key("freelook.hold", 342), slider("freelook.return", 100, 30, 300));
         module("shulker", "extra");
         module("trajectories", "extra", color("trajectories.color", "#ffffff"), color("trajectories.color2", "#8fc4ff"), toggle("trajectories.marker", true), toggle("trajectories.info", true));
-        module("waypoints", "extra", color("waypoints.color", "#4fe3ff"));
+        module("waypoints", "extra", color("waypoints.color", "#4fe3ff"), toggle("waypoints.labels", true), toggle("waypoints.friends", true), color("waypoints.friendcolor", "#7fb2ff"));
         module("chathelper", "extra");
         module("eathelper", "extra");
         module("friends", "extra", color("friends.color", "#7fb2ff"), toggle("friends.panel", true));
         module("chattweaks", "extra", toggle("chattweaks.stack", true), toggle("chattweaks.history", true));
-        module("nameprotect", "extra", toggle("nameprotect.island", false));
+        module("nameprotect", "extra", toggle("nameprotect.chat", false), toggle("nameprotect.island", false));
         module("autogg", "extra");
         module("commandsafe", "extra");
         module("lootbox", "extra");

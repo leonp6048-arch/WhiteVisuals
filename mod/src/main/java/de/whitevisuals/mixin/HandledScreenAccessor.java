@@ -8,7 +8,9 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 @Mixin(HandledScreen.class)
 public interface HandledScreenAccessor {
     @Accessor("x") int whitevisuals$x();
+    @Accessor("x") void whitevisuals$setX(int x);
     @Accessor("y") int whitevisuals$y();
+    @Accessor("y") void whitevisuals$setY(int y);
     @Accessor("backgroundWidth") int whitevisuals$width();
     @Accessor("backgroundHeight") int whitevisuals$height();
 }

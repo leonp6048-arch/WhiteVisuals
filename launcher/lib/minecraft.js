@@ -203,6 +203,26 @@ async function fetchModrinth(instance, file, get) {
   fs.renameSync(`${target}.tmp`, target);
 }
 
+/* Hold My Items (von sapling, alle Rechte vorbehalten): nie mitgeliefert, nur direkt von Modrinth geladen und nur, wenn das
+   Modul „holdmyitems“ in der Mod an ist; sonst wird die Datei entfernt. Ohne Netz startet das Spiel ohne HMI. */
+const HMI = { project: 'Hold My Items', version: 'KZm1qTcU', dir: 'mods', name: 'HMI 5.1.1 (1.21.11).jar', size: 860881,
+  url: 'https://cdn.modrinth.com/data/AP8rDDLS/versions/KZm1qTcU/HMI%205.1.1%20%281.21.11%29.jar',
+  sha1: 'cb8c8301fcd51ed255a3d77bfcb85a0426d1a222',
+  sha512: '205053d28fad6af61ad34b550759dae30fc886c84456d8984fff58f7cc0a5a73f7e04dc9b52aa042fd13f4451d8621f898cf6d43a09d2333b6e84748d37d3fd3' };
+const HMI_JARS = /^HMI .*\.jar$/;
+
+function wantsHmi(instance) {
+  try { return JSON.parse(fs.readFileSync(path.join(instance, 'whitevisuals', 'config.json'), 'utf8')).modules?.includes('holdmyitems') === true; } catch { return false; }
+}
+
+async function installHmi(instance, get = fetchBytes) {
+  const wanted = wantsHmi(instance);
+  const mods = path.join(instance, 'mods');
+  if (fs.existsSync(mods)) for (const name of fs.readdirSync(mods)) if (HMI_JARS.test(name) && !(wanted && name === HMI.name)) fs.rmSync(path.join(mods, name));
+  if (!wanted) return false;
+  try { await fetchModrinth(instance, HMI, get); return true; } catch { return false; }
+}
+
 /* Eine Zeile „key=value“ in iris.properties setzen, alle anderen Zeilen bleiben */
 function setIris(config, key, value) {
   let lines = [];
@@ -291,4 +311,4 @@ function findLauncher(env = process.env, exists = fs.existsSync, location = stor
   return broken ? { broken: true } : null;
 }
 
-module.exports = { BUNDLE, modVersion, saveBackend, MODRINTH, installShaders, MOD_MC, FABRIC, instanceDir, bundleJars, installMod, installFabric, prepare, FOLDERS, defaultGameDir, listVersions, maxRam, cleanSettings, readSettings, writeJson, saveProfile, saveClientConfig, findLauncher };
+module.exports = { BUNDLE, modVersion, saveBackend, MODRINTH, HMI, installShaders, installHmi, MOD_MC, FABRIC, instanceDir, bundleJars, installMod, installFabric, prepare, FOLDERS, defaultGameDir, listVersions, maxRam, cleanSettings, readSettings, writeJson, saveProfile, saveClientConfig, findLauncher };

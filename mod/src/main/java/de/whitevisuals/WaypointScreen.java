@@ -93,8 +93,9 @@ public final class WaypointScreen extends Screen {
             Ui.text(context, text, x + 27, ly + 4.5f, WHITE);
             if (client.player != null) {
                 String distance = Math.round(Math.sqrt(p.getSquaredDistance(client.player.getEntityPos()))) + " m";
-                Ui.text(context, distance, x + W - 40 - Ui.width(distance), ly + 4.5f, SOFT);
+                Ui.text(context, distance, x + W - 56 - Ui.width(distance), ly + 4.5f, SOFT);
             }
+            if (friends() != null) Ui.icon(context, Ui.Icon.EXPORT, x + W - 42, ly + 4, 8, over ? WHITE : SOFT); // an Freunde senden
             Ui.icon(context, Ui.Icon.CLOSE, x + W - 26, ly + 4, 8, over ? WHITE : SOFT);
             ly += ROW;
         }
@@ -127,9 +128,32 @@ public final class WaypointScreen extends Screen {
                 Sounds.play(false, volume());
                 return true;
             }
+            if (friends() != null && over(click.x(), click.y(), x + W - 48, ly, 16, ROW - 2)) {
+                share(p);
+                return true;
+            }
             ly += ROW;
         }
         return super.mouseClicked(click, doubled);
+    }
+
+    /** Verbunden und mindestens ein Freund: sonst kein Teilen-Knopf */
+    private static Online friends() {
+        Online online = OnlineClient.online;
+        return online != null && online.online() && !online.friends.isEmpty() ? online : null;
+    }
+
+    /** Wegpunkt an alle Freunde; Serveradresse nur mit „Server mit Freunden teilen“ */
+    private void share(BlockPos p) {
+        Online online = friends();
+        if (online == null || client.world == null) return;
+        var server = client.getCurrentServerEntry();
+        String address = server != null && Visuals.settings.on("online.presence") ? server.address : "";
+        String dimension = client.world.getRegistryKey().getValue().toString();
+        for (Online.Friend friend : online.friends) online.share(friend.uuid(), p.getX(), p.getY(), p.getZ(), dimension, address, "");
+        notice = Text.translatable("whitevisuals.waypoint.shared").getString();
+        noticeAt = System.currentTimeMillis();
+        Sounds.play(true, volume());
     }
 
     private void add() {
