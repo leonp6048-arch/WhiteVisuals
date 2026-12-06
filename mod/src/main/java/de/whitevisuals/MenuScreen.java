@@ -21,7 +21,7 @@ import org.lwjgl.glfw.GLFW;
  * Links die Kategorien, rechts Module, Einstellungen oder Configs (scrollbar).
  */
 public final class MenuScreen extends Screen {
-    private static final int ROW = 15, COLUMN = 96, GAP = 4, HEAD = 22, VISIBLE = 9;
+    private static final int ROW = 15, COLUMN = 108, GAP = 5, HEAD = 22, VISIBLE = 10;
     /** Fenster für Einstellungen und Configs */
     private static final int W = 252, H = 214;
     private static final int WHITE = 0xFFFFFFFF, SOFT = 0xFF9C9CA6, FAINT = 0x14FFFFFF;
@@ -216,10 +216,10 @@ public final class MenuScreen extends Screen {
     }
 
     private void place(float w, float h, float appear, int mouseX, int mouseY) {
-        // Kompakt und mittig: höchstens 68 % der GUI-Größe und nie breiter als 58 % des Bildes, oben und unten mindestens 9 % frei
+        // Mittig: höchstens 68 % der GUI-Größe, links und rechts und oben und unten mindestens 9 % frei
         // Öffnen wächst von 86 % mit einem kleinen Überschwinger auf 100 %, Schließen schrumpft ohne Überschwinger zurück
         float pop = 0.86f + 0.14f * appear + (closing ? 0 : 0.035f * (float) Math.sin(Math.PI * appear));
-        scale = Math.min(0.68f, Math.min(width * 0.58f / w, height * 0.82f / h)) * pop;
+        scale = Math.min(0.68f, Math.min(width * 0.82f / w, height * 0.82f / h)) * pop;
         originX = (width - w * scale) / 2;
         originY = (height - h * scale) / 2;
         pointerX = (mouseX - originX) / scale;
@@ -229,9 +229,11 @@ public final class MenuScreen extends Screen {
     /** Spalten wie in der Vorlage: je Kategorie eine Karte, Suche darunter */
     private void board(DrawContext context, int mouseX, int mouseY, float appear) {
         int count = Catalog.CATEGORIES.size();
-        // Höchstens SHOWN Spalten nebeneinander, mittig; der Rest scrollt waagerecht (Shift + Mausrad, Touchpad, Pfeile)
+        // Alle Spalten in voller Breite, mittig. Nur wenn das Bild dafür zu schmal ist (sie würden unter MIN_SCALE schrumpfen),
+        // zeigt es so viele ganze Spalten wie passen; der Rest scrollt waagerecht (Shift + Mausrad, Touchpad, Pfeile)
         float wide = count * COLUMN + (count - 1) * GAP, columnHeight = HEAD + VISIBLE * ROW + 6, top = 24;
-        float total = Math.min(wide, SHOWN * COLUMN + (SHOWN - 1) * GAP);
+        int fit = Math.max(2, (int) ((width * 0.82f / MIN_SCALE + GAP) / (COLUMN + GAP)));
+        float total = Math.min(wide, fit * COLUMN + (fit - 1) * GAP);
         sideMax = wide - total;
         sideGoal = Math.max(0, Math.min(sideGoal, sideMax));
         side += (sideGoal - side) * 0.3f;
@@ -349,8 +351,8 @@ public final class MenuScreen extends Screen {
         context.getMatrices().popMatrix();
     }
 
-    /** Sichtbare Spalten der Modulauswahl; waagerechte Verschiebung (aktuell, Ziel, höchstens) */
-    private static final int SHOWN = 4;
+    /** Kleinste Größe der Spalten, bevor waagerecht gescrollt wird; waagerechte Verschiebung (aktuell, Ziel, höchstens) */
+    private static final float MIN_SCALE = 0.5f;
     private float side, sideGoal, sideMax;
 
     /** Waagerechter Verlauf (links → rechts) */
