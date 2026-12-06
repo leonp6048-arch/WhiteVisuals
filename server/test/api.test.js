@@ -377,8 +377,19 @@ async function scenario(injectedDb, expectedKind) {
     const after = (await api('GET', '/api/me', { token: web })).data;
     assert.strictEqual(after.owned.filter((i) => i === 'floss').length, 1);
     assert.strictEqual(after.purchases.filter((p) => p.ref === 'floss').length, 1);
+    /* Promo-Codes: prüfen, rabattierter Betrag bei Stripe, 100 % ohne Zahlung, unbekannter Code bricht ab */
+    config.promoCodes = new Map([['HALB', 50], ['GRATIS', 100]]);
+    const check = (body) => api('POST', '/api/shop/promo', { token: web, body });
+    assert.strictEqual((await check({ code: 'nope', kind: 'item', id: 'wave' })).status, 404);
+    assert.deepStrictEqual((await check({ code: 'halb', kind: 'item', id: 'wave' })).data, { code: 'HALB', percent: 50, original: 149, cents: 75 });
+    assert.strictEqual((await buy({ ...ok, kind: 'item', id: 'wave', promo: 'falsch' })).data.error, 'invalid_code');
+    await buy({ ...ok, kind: 'item', id: 'wave', promo: 'Halb' });
+    assert.strictEqual(fake.stripe.requests.at(-1).form.get('line_items[0][price_data][unit_amount]'), '75');
+    assert.strictEqual((await buy({ ...ok, kind: 'item', id: 'wave', promo: 'GRATIS' })).data.done, true);
+    assert.ok((await api('GET', '/api/me', { token: web })).data.owned.includes('wave'));
+    config.promoCodes = new Map();
     Object.assign(config, { stripeKey: '', stripeWebhookSecret: '' });
-    assert.strictEqual((await buy({ ...ok, kind: 'item', id: 'wave' })).data.error, 'payments_disabled');
+    assert.strictEqual((await buy({ ...ok, kind: 'item', id: 'robot' })).data.error, 'payments_disabled');
 
     /* Auskunft und Löschung */
     assert.strictEqual((await api('GET', '/api/me/export', { token: web })).data.players.length, 2); // Alice_1 und das per Microsoft verknüpfte Carol_3

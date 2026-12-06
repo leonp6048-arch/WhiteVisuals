@@ -30,7 +30,12 @@ public final class ChestView {
     private static float closedFrom;
 
     public static boolean active(Screen screen) {
-        return Visuals.settings != null && Visuals.settings.enabled("chestview") && (screen instanceof GenericContainerScreen || screen instanceof ShulkerBoxScreen);
+        return Visuals.settings != null && Visuals.settings.enabled("chestview") && container(screen);
+    }
+
+    /** Kisten-Fenster: Truhe, Doppeltruhe, Fass, Endertruhe, Shulker-Kiste. Gehören nur zur Kistenansicht, nie zum Inventar-Stil */
+    static boolean container(Screen screen) {
+        return screen instanceof GenericContainerScreen || screen instanceof ShulkerBoxScreen;
     }
 
     /** Geöffneter Block, solange sein Fenster offen ist */

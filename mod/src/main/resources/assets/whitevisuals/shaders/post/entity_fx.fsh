@@ -69,7 +69,8 @@ void main() {
     // Feuer: Flammen steigen vom Umriss auf, wellen sich und laufen spitz aus
     float flame = 0.0;
     if (inside < 0.5 && (isFire || found > 90.0)) {
-        float reach = (0.07 + fireSetup.r * 0.13);
+        // Flammenhöhe folgt der Größe der Gestalt im Bild (Blau = ihre Höhe); fest in Bildanteilen stiegen sie weit weg turmhoch auf
+        float reach = min(0.07 + fireSetup.r * 0.13, max(0.012, fireSetup.b * (0.22 + fireSetup.r * 0.4)));
         float dither = fract(sin(dot(texCoord * size, vec2(12.9898, 78.233))) * 43758.5453);
         vec3 flameColor = vec3(0.0);
         for (int i = 1; i <= 10; i++) {

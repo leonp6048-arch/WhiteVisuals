@@ -194,6 +194,40 @@ def paint(design):
         ImageDraw.Draw(disc).ellipse([(cx - r) * S, (cy - r) * S, (cx + r) * S, (cy + r) * S], fill=255)
         from PIL import ImageChops
         img.paste((255, 255, 255), (X, Y), ImageChops.multiply(half, disc))
+    elif design == "cape_aurora":  # Polarlicht: weiche Bänder von Grün über Türkis zu Violett
+        gradient(img, X, Y, 40 * S, 64 * S, "#03140f", "#0a0420")
+        for k, color in enumerate(["#4dff9a", "#5cffc8", "#6ad8ff", "#b070ff"]):
+            pts = []
+            for i in range(81):
+                x = i / 80 * 40
+                pts.append((X + x * S, Y + (14 + k * 9 + math.sin(x * 0.18 + k * 1.3) * 4) * S))
+            d.line(pts, fill=hexc(color), width=round((2.6 - k * 0.4) * S), joint="curve")
+        for x, y in [(6, 6), (33, 9), (12, 52), (29, 58), (21, 4)]:
+            rect(x, y, 0.8, 0.8, "#ffffff")
+    elif design == "cape_sunset":  # Verlauf in vier Farben mit tief stehender Sonne und Streifen
+        top, bottom = Image.new("RGB", (40 * S, 32 * S)), Image.new("RGB", (40 * S, 32 * S))
+        gradient(top, 0, 0, 40 * S, 32 * S, "#1a0a3a", "#ff3d7a")
+        gradient(bottom, 0, 0, 40 * S, 32 * S, "#ff6a3d", "#ffd23f")
+        img.paste(top, (X, Y)); img.paste(bottom, (X, Y + 32 * S))
+        d.ellipse([X + 10 * S, Y + 22 * S, X + 30 * S, Y + 42 * S], fill=hexc("#fff2c8"))
+        for i, y in enumerate([34, 37, 40, 43]):
+            rect(8, y, 24, 0.6 + i * 0.25, "#ff5a6a")
+    elif design == "cape_circuit":  # Leiterbahnen: dunkel mit leuchtenden Linien und Knoten
+        rect(0, 0, 40, 64, "#05070a")
+        rnd = random.Random(7)
+        for _ in range(16):
+            x, y = rnd.randrange(3, 37), rnd.randrange(3, 61)
+            pts = [(x, y)]
+            for _ in range(3):
+                if rnd.random() < 0.5:
+                    x = max(2, min(38, x + rnd.choice([-1, 1]) * rnd.randrange(4, 10)))
+                else:
+                    y = max(2, min(62, y + rnd.choice([-1, 1]) * rnd.randrange(4, 12)))
+                pts.append((x, y))
+            d.line([(X + a * S, Y + b * S) for a, b in pts], fill=hexc("#4fe3ff"), width=max(1, round(0.5 * S)))
+            for a, b in (pts[0], pts[-1]):
+                d.ellipse([X + (a - 0.9) * S, Y + (b - 0.9) * S, X + (a + 0.9) * S, Y + (b + 0.9) * S], fill=hexc("#e8fcff"))
+        frame("#4fe3ff", 1, 0.5)
     else:  # cape_silver
         frame("#e9edf6", 1.5, 2)
         def star(x, y, r, color):
@@ -212,7 +246,7 @@ def paint(design):
 
 OUT.mkdir(parents=True, exist_ok=True)
 for design in ["whitevisuals", "orbit", "raster", "cape_mono", "cape_blade", "cape_night", "cape_silver", "cape_eclipse", "cape_wave", "cape_grid",
-               "cape_constellation", "cape_split"]:
+               "cape_constellation", "cape_split", "cape_aurora", "cape_sunset", "cape_circuit"]:
     paint(design).save(OUT / f"{design}.png")
 # weiße Fläche für Voxel-Cosmetics (Farbe kommt aus den Ecken)
 Image.new("RGBA", (16, 16), (255, 255, 255, 255)).save(OUT.parent / "effect" / "white.png")

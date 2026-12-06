@@ -173,6 +173,12 @@ module.exports = function webRoutes(db, config, hub) {
     items: SHOP.map((s) => ({ id: s.id, slot: s.slot })),
   }));
 
+  // eng begrenzt: Codes lassen sich so nicht durchprobieren
+  router.post('/shop/promo', auth, S.rateLimit(10, 10 * 60e3, (r) => r.subject), async (req, res) => {
+    const result = await payments.promo(db, config, await userOf(req), req.body);
+    res.status(result.status).json(result.body);
+  });
+
   router.post('/shop/checkout', auth, S.rateLimit(20, 10 * 60e3, (r) => r.subject), async (req, res) => {
     const result = await payments.checkout(db, config, await userOf(req), req.body);
     res.status(result.status).json(result.body);

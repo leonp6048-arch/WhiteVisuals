@@ -13,6 +13,7 @@ import net.minecraft.client.input.CharInput;
 import net.minecraft.client.input.KeyInput;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.text.Text;
+import net.minecraft.client.util.InputUtil;
 import org.lwjgl.glfw.GLFW;
 
 /**
@@ -72,6 +73,8 @@ public final class MenuScreen extends Screen {
     private Catalog.Module editing;
     private boolean presetsOpen;
     private String presetName = "", deleting;
+    /** Config, die gerade direkt in ihrer Zeile umbenannt wird (Stift, nach jedem Import sofort), und der neue Name */
+    private String renaming, renameText = "";
     private List<String> presets = List.of();
     private Spot dragging;
     private String search = "";
@@ -226,7 +229,12 @@ public final class MenuScreen extends Screen {
     /** Spalten wie in der Vorlage: je Kategorie eine Karte, Suche darunter */
     private void board(DrawContext context, int mouseX, int mouseY, float appear) {
         int count = Catalog.CATEGORIES.size();
-        float total = count * COLUMN + (count - 1) * GAP, columnHeight = HEAD + VISIBLE * ROW + 6, top = 24;
+        // Höchstens SHOWN Spalten nebeneinander, mittig; der Rest scrollt waagerecht (Shift + Mausrad, Touchpad, Pfeile)
+        float wide = count * COLUMN + (count - 1) * GAP, columnHeight = HEAD + VISIBLE * ROW + 6, top = 24;
+        float total = Math.min(wide, SHOWN * COLUMN + (SHOWN - 1) * GAP);
+        sideMax = wide - total;
+        sideGoal = Math.max(0, Math.min(sideGoal, sideMax));
+        side += (sideGoal - side) * 0.3f;
         place(total, top + columnHeight + 24, appear, mouseX, mouseY);
         context.getMatrices().pushMatrix();
         context.getMatrices().translate(originX, originY);
@@ -264,6 +272,10 @@ public final class MenuScreen extends Screen {
 
         float x = 0;
         String needle = search.toLowerCase(Locale.ROOT);
+        context.enableScissor(-2, Math.round(top), Math.round(total + 2), Math.round(top + columnHeight));
+        context.getMatrices().pushMatrix();
+        context.getMatrices().translate(-side, 0);
+        pointerX += side;
         for (String id : Catalog.CATEGORIES) {
             Ui.black(context, x, top, COLUMN, columnHeight, 11, panel(), 0.92f * glass() * appear);
             Ui.bold(context, tr("whitevisuals.category." + id), x + 9, top + 7, WHITE);
@@ -311,6 +323,21 @@ public final class MenuScreen extends Screen {
             }
             x += COLUMN + GAP;
         }
+        pointerX -= side;
+        context.getMatrices().popMatrix();
+        context.disableScissor();
+        if (sideMax > 0) {
+            // weiche Ränder, wo noch Spalten folgen, und runde Pfeil-Knöpfe außen
+            int edge = Ui.alpha(Ui.base(), 0.85f * appear), clear = Ui.alpha(Ui.base(), 0);
+            if (side > 1) {
+                fillSide(context, 0, top, 14, columnHeight, edge, clear);
+                arrow(context, -16, top + columnHeight / 2 - 7, true, appear);
+            }
+            if (side < sideMax - 1) {
+                fillSide(context, total - 14, top, 14, columnHeight, clear, edge);
+                arrow(context, total + 2, top + columnHeight / 2 - 7, false, appear);
+            }
+        }
 
         // Suche
         float sy = top + columnHeight + 6, sw = 130;
@@ -320,6 +347,31 @@ public final class MenuScreen extends Screen {
         String shown = search.isEmpty() ? tr("whitevisuals.search") : search + (System.currentTimeMillis() / 500 % 2 == 0 ? "_" : "");
         Ui.text(context, shown, total / 2 - sw / 2 + 19, sy + 4, search.isEmpty() ? 0xFF6C6C76 : WHITE);
         context.getMatrices().popMatrix();
+    }
+
+    /** Sichtbare Spalten der Modulauswahl; waagerechte Verschiebung (aktuell, Ziel, höchstens) */
+    private static final int SHOWN = 4;
+    private float side, sideGoal, sideMax;
+
+    /** Waagerechter Verlauf (links → rechts) */
+    private static void fillSide(DrawContext context, float x, float y, float w, float h, int from, int to) {
+        int steps = 7;
+        for (int i = 0; i < steps; i++) {
+            int color = Ui.alpha(from, 0) | (Math.round(((from >>> 24) + ((to >>> 24) - (from >>> 24)) * (i + 0.5f) / steps)) << 24);
+            context.fill(Math.round(x + w * i / steps), Math.round(y), Math.round(x + w * (i + 1) / steps), Math.round(y + h), color);
+        }
+    }
+
+    /** Runder Pfeil-Knopf neben den Spalten: eine Spalte weiter */
+    private void arrow(DrawContext context, float x, float y, boolean back, float appear) {
+        boolean hover = over(x, y, 14, 14);
+        Ui.black(context, x, y, 14, 14, 7, panel(), 0.92f * glass() * appear);
+        Ui.outline(context, x, y, 14, 14, 7, hover ? 0x99FFFFFF : 0x26FFFFFF);
+        for (int k = 0; k < 3; k++) {
+            float px = back ? x + 9 - k : x + 5 + k; // Spitze zeigt nach außen
+            context.fill(Math.round(px), Math.round(y + 4 + k), Math.round(px + 1), Math.round(y + 10 - k), WHITE);
+        }
+        spot(x, y, 14, 14, false, (px, py, b) -> sideGoal += (back ? -1 : 1) * (COLUMN + GAP));
     }
 
     /** Breite der Vorschau rechts neben den Einstellungen eines Cosmetics */
@@ -368,7 +420,8 @@ public final class MenuScreen extends Screen {
             living.displayName = null;
             living.invisible = false;
         }
-        float size = (y2 - y1) / 2.35f;
+        // Figur so klein, dass Hut, Flügel, Haustier, Aura und Gegenstand ganz ins Fenster passen (vorher füllte sie es und wurde abgeschnitten)
+        float size = Math.min((y2 - y1) / 3.4f, (x2 - x1) / 1.9f);
         // Welt-Cosmetics (Aura, Hut, Kopfhörer-Funken) flach dazu: Hinteres vor der Figur zeichnen, Vorderes danach darüber
         float[] quads = Visuals.effects == null ? new float[0] : Visuals.effects.previewQuads(client, player.getYaw() - previewYaw);
         float cx = (x1 + x2) / 2f, cy = (y1 + y2) / 2f, middle = player.getHeight() / 2 + 0.0625f;
@@ -664,19 +717,21 @@ public final class MenuScreen extends Screen {
             y += 14;
         }
         for (String name : presets) {
-            Ui.round(context, paneX, y, paneW, 17, 6, over(paneX, y, paneW, 17) ? 0x1AFFFFFF : 0x0DFFFFFF);
-            Ui.text(context, name, paneX + 8, y + 4.5f, WHITE);
-            spot(paneX, y, paneW - 156, 17, false, (px, py, b) -> presetName = name);
+            boolean edit = name.equals(renaming);
+            Ui.round(context, paneX, y, paneW, 17, 6, edit ? 0x22FFFFFF : over(paneX, y, paneW, 17) ? 0x1AFFFFFF : 0x0DFFFFFF);
+            if (edit) {
+                Ui.outline(context, paneX, y, paneW - 154, 17, 6, 0xB3FFFFFF);
+                Ui.text(context, renameText + cursor, paneX + 8, y + 4.5f, WHITE);
+            } else {
+                Ui.text(context, Ui.fit(name, paneW - 164), paneX + 8, y + 4.5f, WHITE);
+                spot(paneX, y, paneW - 156, 17, false, (px, py, b) -> startRename(name)); // Klick auf den Namen: umbenennen
+            }
             button(context, paneX + paneW - 152, y + 0.5f, 44, tr("whitevisuals.config.load"), () -> Sounds.play(settings.loadPreset(name), volume()));
             button(context, paneX + paneW - 106, y + 0.5f, 30, tr("whitevisuals.config.file"), () -> exportFile(name));
-            // Umbenennen in den Namen aus dem Feld
+            // Stift: direkt in der Zeile umbenennen; im Umbenennen bestätigt er
             iconButton(context, paneX + paneW - 72, y + 0.5f, Ui.Icon.PENCIL, () -> {
-                boolean done = settings.renamePreset(name, presetName.trim());
-                if (done) {
-                    presetName = "";
-                    presets = settings.presets();
-                }
-                Sounds.play(done, volume());
+                if (edit) finishRename();
+                else startRename(name);
             });
             iconButton(context, paneX + paneW - 48, y + 0.5f, Ui.Icon.EXPORT, () -> {
                 String json = settings.exportPreset(name);
@@ -756,6 +811,22 @@ public final class MenuScreen extends Screen {
         return y + 4;
     }
 
+    private void startRename(String name) {
+        renaming = name;
+        renameText = name;
+    }
+
+    /** Neuen Namen übernehmen; unverändert oder ungültig: nichts tun */
+    private void finishRename() {
+        String to = renameText.trim();
+        boolean done = renaming != null && (to.equals(renaming) || settings.renamePreset(renaming, to));
+        if (done) {
+            renaming = null;
+            presets = settings.presets();
+        }
+        Sounds.play(done, volume());
+    }
+
     private void imported(String json) {
         imported(json, "Import");
     }
@@ -766,6 +837,7 @@ public final class MenuScreen extends Screen {
         notice(name == null ? tr("whitevisuals.config.failed") : Text.translatable("whitevisuals.config.imported", name).getString());
         presets = settings.presets();
         Sounds.play(name != null, volume());
+        if (name != null) startRename(name); // gleich einen eigenen Namen geben statt „Import 2“
     }
 
     /* Datei-Dialoge des Systems (blockieren kurz, wie jeder Datei-Dialog) */
@@ -930,6 +1002,13 @@ public final class MenuScreen extends Screen {
             return true;
         }
         float x = (float) ((mouseX - originX) / scale), y = (float) ((mouseY - originY) / scale);
+        // waagerecht: Touchpad seitwärts oder Shift + Mausrad
+        boolean shift = InputUtil.isKeyPressed(client.getWindow(), GLFW.GLFW_KEY_LEFT_SHIFT) || InputUtil.isKeyPressed(client.getWindow(), GLFW.GLFW_KEY_RIGHT_SHIFT);
+        if (sideMax > 0 && (horizontal != 0 || shift)) {
+            sideGoal = Math.max(0, Math.min(sideMax, sideGoal - (float) (horizontal != 0 ? horizontal : vertical) * (COLUMN + GAP) / 2));
+            return true;
+        }
+        x += side;
         for (Map.Entry<String, float[]> area : columnArea.entrySet()) {
             float[] r = area.getValue();
             if (x >= r[0] && x < r[0] + r[2] && y >= r[1] && y < r[1] + r[3]) {
@@ -954,6 +1033,12 @@ public final class MenuScreen extends Screen {
             settings.set(binding, key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_BACKSPACE ? "0" : String.valueOf(key));
             binding = null;
             Sounds.play(true, volume());
+            return true;
+        }
+        if (presetsOpen && renaming != null) {
+            if (key == GLFW.GLFW_KEY_ESCAPE) renaming = null;
+            else if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) finishRename();
+            else if (key == GLFW.GLFW_KEY_BACKSPACE && !renameText.isEmpty()) renameText = renameText.substring(0, renameText.length() - 1);
             return true;
         }
         if (presetsOpen) {
@@ -982,6 +1067,11 @@ public final class MenuScreen extends Screen {
     @Override
     public boolean charTyped(CharInput input) {
         if (closing) return true;
+        if (presetsOpen && renaming != null) {
+            String next = renameText + input.asString();
+            if (next.length() <= 24 && Settings.validPreset(next.stripTrailing())) renameText = next;
+            return true;
+        }
         if (presetsOpen) {
             // Nur Zeichen annehmen, aus denen ein gültiger Name werden kann
             String next = presetName + input.asString();

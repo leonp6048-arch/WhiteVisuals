@@ -1,37 +1,24 @@
 package de.whitevisuals;
 
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.item.property.select.SelectProperty;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
+import net.minecraft.registry.tag.ItemTags;
+import net.minecraft.util.HeldItemContext;
+import net.minecraft.util.Identifier;
 
 /**
- * Item-Modell-Eigenschaft „whitevisuals:sword“ (assets/minecraft/items/*_sword.json, erzeugt von tools/swords.py):
- * gewähltes Schwert-Design, wenn das Modul an ist, sonst „none“ = Modell des Spiels. Nur Aussehen, nur eigene Schwerter
- * (in der Hand, im Inventar); andere Spieler behalten ihr Aussehen. Wechsel ohne Neuladen der Ressourcen.
+ * Eigene Schwert-Designs (Modul „swords“, Texturen und Modelle aus tools/swords.py): jedes Schwert (Holz bis Netherite und
+ * Schwerter mit eigenem Modell vom Server) zeigt das gewählte Design. Umgeleitet wird das Item-Modell selbst (SwordModelMixin),
+ * nicht die Definition minecraft:items/*_sword: die ersetzen Server-Ressourcenpakete (FunTime u. a.) gern, dann griff das Design
+ * bei Netherite-Schwertern nicht. Nur Aussehen, nur eigene Schwerter (Hand, Inventar); andere Spieler behalten ihr Aussehen.
  */
-public record SwordLook() implements SelectProperty<String> {
-    public static final SelectProperty.Type<SwordLook, String> TYPE = SelectProperty.Type.create(MapCodec.unit(new SwordLook()), Codec.STRING);
+public final class SwordLook {
+    private SwordLook() {}
 
-    @Override
-    public String getValue(ItemStack stack, ClientWorld world, LivingEntity entity, int seed, ItemDisplayContext context) {
+    public static Identifier model(ItemStack stack, HeldItemContext holder, Identifier original) {
         Settings settings = Visuals.settings;
-        if (settings == null || !settings.enabled("swords")) return "none";
-        if (entity != null && entity != MinecraftClient.getInstance().player) return "none";
-        return settings.get("swords.design");
-    }
-
-    @Override
-    public Codec<String> valueCodec() {
-        return Codec.STRING;
-    }
-
-    @Override
-    public SelectProperty.Type<SwordLook, String> getType() {
-        return TYPE;
+        if (original == null || settings == null || !settings.enabled("swords") || !stack.isIn(ItemTags.SWORDS)) return original;
+        if (holder != null && holder.getEntity() != null && holder.getEntity() != MinecraftClient.getInstance().player) return original;
+        return Identifier.of("whitevisuals", "sword_" + settings.get("swords.design"));
     }
 }

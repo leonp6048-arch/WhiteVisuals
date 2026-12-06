@@ -51,6 +51,8 @@ public final class FtHelper {
     /** Beitritt zu einer Anarchie (die eigene wechselt hier, per /an oder aus der Seitenleiste) */
     private static final Pattern JOINED = Pattern.compile("(подключ|перемещ|переход|вы\\s+на|телепорт)\\S*.*?анархи[а-я]*[\\s#№:-]*(\\d{1,4})");
     private static final Pattern SWITCH = Pattern.compile("^an(\\d{1,4})\\b");
+    /** Titel eines Ereignis-Menüs (/event) */
+    private static final Pattern EVENT_MENU = Pattern.compile("ивент|событи|event");
     /** Wie lange ein laufendes Ereignis noch angezeigt wird */
     private static final long SHOWN_RUNNING = 10 * 60_000L;
 
@@ -79,6 +81,9 @@ public final class FtHelper {
     private static volatile boolean hinted;
     /** Zuletzt gelesener Text je Quelle (Bossleiste, Actionbar, TAB-Zeile) */
     private static final Map<String, String> lastTexts = new java.util.HashMap<>();
+    /** Zuletzt genannte Anarchie einer Zeile ohne Ereignis („Анархия #212:“ über einer /event-Liste) und wann */
+    private static String context;
+    private static long contextAt;
     /** Nur für den Spieltest: FunTime vortäuschen */
     public static boolean testServer;
 
@@ -134,6 +139,18 @@ public final class FtHelper {
         if (overlay.whitevisuals$overlayRemaining() > 0) seen("actionbar", text(overlay.whitevisuals$overlay()), now, live);
         int line = 0;
         for (String part : (header + '\n' + footer).split("\n")) seen("tab:" + line++, part, now, live);
+        // /event (und andere Ereignis-Menüs): Name und Beschreibung jedes Gegenstands als eine Zeile
+        if (client.currentScreen instanceof net.minecraft.client.gui.screen.ingame.HandledScreen<?> menu
+            && EVENT_MENU.matcher(menu.getTitle().getString().toLowerCase(Locale.ROOT)).find()) {
+            int slot = 0;
+            for (var stack : menu.getScreenHandler().getStacks()) {
+                if (stack.isEmpty()) { slot++; continue; }
+                StringBuilder item = new StringBuilder(stack.getName().getString());
+                var lore = stack.get(net.minecraft.component.DataComponentTypes.LORE);
+                if (lore != null) for (var row : lore.lines()) item.append(' ').append(row.getString());
+                seen("menu:" + slot++, item.toString(), now, live);
+            }
+        }
         lastTexts.keySet().retainAll(live);
     }
 
@@ -257,7 +274,8 @@ public final class FtHelper {
     /** Eine Zeile (klein geschrieben) auswerten; getrennt testbar */
     static void parse(String line, long now) {
         Matcher joined = JOINED.matcher(line);
-        if (joined.find()) here(joined.group(2));
+        boolean join = joined.find();
+        if (join) here(joined.group(2));
         String name = null;
         for (var event : EVENTS.entrySet()) {
             if (event.getValue().matcher(line).find()) {
@@ -265,7 +283,16 @@ public final class FtHelper {
                 break;
             }
         }
-        if (name == null) return;
+        Matcher where = ANARCHY.matcher(line);
+        boolean named = where.find();
+        if (name == null) {
+            // Überschrift einer Liste: die folgenden Zeilen ohne eigene Nummer gehören zu dieser Anarchie
+            if (named && !join) {
+                context = number(where);
+                contextAt = now;
+            }
+            return;
+        }
         for (var tier : TIERS.entrySet()) {
             if (line.contains(tier.getKey())) {
                 name += " • " + tier.getValue();
@@ -273,8 +300,7 @@ public final class FtHelper {
             }
         }
         // Anarchie der Meldung; ohne Angabe die eigene. Die eigene ändert sich dadurch nicht.
-        Matcher where = ANARCHY.matcher(line);
-        String place = where.find() ? number(where) : anarchy;
+        String place = named ? number(where) : context != null && now - contextAt < 3000 ? context : anarchy;
         long start = -1;
         Matcher in = IN.matcher(line);
         Matcher clock = CLOCK.matcher(line);
@@ -340,6 +366,12 @@ public final class FtHelper {
         var list = all(true, now);
         if (list.size() != 7 || !anarchy.equals("212")) throw new IllegalStateException("FT Helper: " + list);
         if (all(false, now).size() != 3) throw new IllegalStateException("FT Helper: eigene Anarchie");
+        // /event-Liste: Überschrift mit Nummer, darunter Ereignisse ohne
+        parse("анархия #415:", now);
+        parse("вулкан через 12 минут", now);
+        if (find(all(true, now), "Вулкан", "415").start() != now + 720_000) throw new IllegalStateException("FT Helper: /event");
+        entries.remove(key(false, "415", "Вулкан"));
+        context = null;
         Entry chest = find(list, "Мист", "212");
         Entry volcano = find(list, "Вулкан", "212");
         Entry beacon = find(list, "Маяк", "212");

@@ -11,17 +11,63 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
 
-/** Eigene Markierungen je Welt bzw. Server und Dimension, gespeichert in whitevisuals/waypoints.json */
+/**
+ * Markierungen je Welt bzw. Server und Dimension.
+ * Lange Wegpunkte (Menü, Shift + Mausrad-Klick) bleiben in whitevisuals/waypoints.json, bis man sie löscht.
+ * Schnelle Wegpunkte (Mausrad-Klick) liegen nur im Speicher und verschwinden nach 6 Sekunden.
+ * Punkte sind frei im Raum: auf einer Fläche genau am Treffpunkt, ins Leere geklickt schwebend vor einem.
+ */
 final class Waypoints {
     private static final int LIMIT = 30;
+    static final long QUICK_MS = 6000;
+    /** Arten mit eigener Farbe und eigenem Symbol; „mark“ nutzt die eingestellte Wegpunkt-Farbe */
+    static final String[] TYPES = {"mark", "loot", "help", "danger", "home", "meet"};
+
+    record Point(double x, double y, double z, String type) {
+        Vec3d pos() {
+            return new Vec3d(x, y, z);
+        }
+
+        int color() {
+            return Waypoints.color(type);
+        }
+    }
+
+    /** Schneller Wegpunkt: wo, welche Welt, wann gesetzt */
+    record Quick(Point point, String key, long at) {}
+
     private final Path file;
     private JsonObject all;
+    private final List<Quick> quick = new CopyOnWriteArrayList<>();
 
     Waypoints(Path file) {
         this.file = file;
+    }
+
+    static int color(String type) {
+        return switch (type) {
+            case "loot" -> 0xFFD23F;
+            case "help" -> 0xFF3B50;
+            case "danger" -> 0xFF8A2A;
+            case "home" -> 0x4DFF88;
+            case "meet" -> 0xB58CFF;
+            default -> Visuals.settings == null ? 0x4FE3FF : Visuals.settings.color("waypoints.color");
+        };
+    }
+
+    static Ui.Icon icon(String type) {
+        return switch (type) {
+            case "loot" -> Ui.Icon.CHEST;
+            case "help" -> Ui.Icon.QUESTION;
+            case "danger" -> Ui.Icon.FIRE;
+            case "home" -> Ui.Icon.STAR;
+            case "meet" -> Ui.Icon.PERSON;
+            default -> Ui.Icon.PIN;
+        };
     }
 
     private JsonObject all() {
@@ -40,48 +86,86 @@ final class Waypoints {
         return place + "|" + client.world.getRegistryKey().getValue();
     }
 
-    List<BlockPos> list(MinecraftClient client) {
-        List<BlockPos> result = new ArrayList<>();
+    /** Lange Wegpunkte dieser Welt; alte Einträge [x, y, z] (ganze Blöcke) gelten als Blockmitte, Art „mark“ */
+    List<Point> list(MinecraftClient client) {
+        List<Point> result = new ArrayList<>();
         if (client.world == null || !all().has(key(client))) return result;
         for (JsonElement entry : all().getAsJsonArray(key(client))) {
             JsonArray p = entry.getAsJsonArray();
-            result.add(new BlockPos(p.get(0).getAsInt(), p.get(1).getAsInt(), p.get(2).getAsInt()));
+            boolean old = p.size() == 3 && p.get(0).getAsDouble() == Math.floor(p.get(0).getAsDouble());
+            double x = p.get(0).getAsDouble() + (old ? 0.5 : 0), y = p.get(1).getAsDouble(), z = p.get(2).getAsDouble() + (old ? 0.5 : 0);
+            result.add(new Point(x, y, z, p.size() > 3 ? p.get(3).getAsString() : "mark"));
         }
         return result;
     }
 
-    /** Setzt eine Markierung; steht schon eine in der Nähe, wird sie entfernt. Liefert true beim Setzen. */
-    boolean toggle(MinecraftClient client, BlockPos at) {
-        List<BlockPos> points = list(client);
-        boolean removed = points.removeIf(p -> p.getSquaredDistance(at) <= 9);
-        if (!removed && points.size() < LIMIT) points.add(at);
+    /** Schnelle Wegpunkte dieser Welt, die noch nicht abgelaufen sind */
+    List<Quick> quick(MinecraftClient client) {
+        if (client.world == null) return List.of();
+        long now = System.currentTimeMillis();
+        quick.removeIf(q -> now - q.at() > QUICK_MS);
+        String key = key(client);
+        return quick.stream().filter(q -> q.key().equals(key)).toList();
+    }
+
+    /** Alle sichtbaren Punkte (lang und schnell) für Pfeile am Fadenkreuz */
+    List<Point> active(MinecraftClient client) {
+        List<Point> result = new ArrayList<>(list(client));
+        for (Quick q : quick(client)) result.add(q.point());
+        return result;
+    }
+
+    void addQuick(MinecraftClient client, Vec3d at) {
+        quick.add(new Quick(new Point(at.x, at.y, at.z, "mark"), key(client), System.currentTimeMillis()));
+    }
+
+    /** Setzt einen langen Wegpunkt; steht schon einer in der Nähe, wird er entfernt. Liefert true beim Setzen. */
+    boolean toggle(MinecraftClient client, Vec3d at, String type) {
+        List<Point> points = list(client);
+        boolean removed = points.removeIf(p -> p.pos().squaredDistanceTo(at) <= 2.25);
+        if (!removed && points.size() < LIMIT) points.add(new Point(at.x, at.y, at.z, type));
         store(client, points);
         return !removed;
     }
 
     /** Genau an diesen Koordinaten; false wenn das Limit erreicht ist */
-    boolean add(MinecraftClient client, BlockPos at) {
-        List<BlockPos> points = list(client);
-        if (points.contains(at)) return true;
+    boolean add(MinecraftClient client, Vec3d at, String type) {
+        List<Point> points = list(client);
+        if (points.stream().anyMatch(p -> p.pos().squaredDistanceTo(at) < 0.01)) return true;
         if (points.size() >= LIMIT) return false;
-        points.add(at);
+        points.add(new Point(at.x, at.y, at.z, type));
         store(client, points);
         return true;
     }
 
-    void remove(MinecraftClient client, BlockPos at) {
-        List<BlockPos> points = list(client);
-        points.remove(at);
+    void remove(MinecraftClient client, Point point) {
+        List<Point> points = list(client);
+        points.remove(point);
         store(client, points);
     }
 
-    private void store(MinecraftClient client, List<BlockPos> points) {
+    /** Art eines Punkts ändern (Menü: Klick auf das Symbol schaltet weiter) */
+    void retype(MinecraftClient client, Point point, String type) {
+        List<Point> points = list(client);
+        int i = points.indexOf(point);
+        if (i < 0) return;
+        points.set(i, new Point(point.x(), point.y(), point.z(), type));
+        store(client, points);
+    }
+
+    static String next(String type) {
+        for (int i = 0; i < TYPES.length; i++) if (TYPES[i].equals(type)) return TYPES[(i + 1) % TYPES.length];
+        return TYPES[0];
+    }
+
+    private void store(MinecraftClient client, List<Point> points) {
         JsonArray stored = new JsonArray();
-        for (BlockPos p : points) {
+        for (Point p : points) {
             JsonArray xyz = new JsonArray();
-            xyz.add(p.getX());
-            xyz.add(p.getY());
-            xyz.add(p.getZ());
+            xyz.add(Math.round(p.x() * 100) / 100.0);
+            xyz.add(Math.round(p.y() * 100) / 100.0);
+            xyz.add(Math.round(p.z() * 100) / 100.0);
+            xyz.add(p.type());
             stored.add(xyz);
         }
         all().add(key(client), stored);

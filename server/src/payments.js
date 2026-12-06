@@ -18,6 +18,26 @@ async function ownedSet(db, userId) {
 
 const planOf = (user) => (user.plan ? { id: user.plan, start: user.plan_start, end: user.plan_end } : betaAll ? { id: 'life', start: user.created, end: null, beta: true } : null);
 
+/* Rabatt eines Promo-Codes in Prozent, 0 = unbekannt */
+const promoPercent = (config, code) => (typeof code === 'string' && config.promoCodes?.get(code.trim().toUpperCase())) || 0;
+
+/* Rabattierter Preis; Stripe nimmt nicht unter 50 Cent, 100 % ist kostenlos */
+const discounted = (cents, percent) => {
+  const rest = Math.round(cents * (100 - percent) / 100);
+  return rest === 0 ? 0 : Math.max(50, rest);
+};
+
+/* Promo-Code prüfen (Website, vor dem Kauf): neuer Preis oder Fehler */
+async function promo(db, config, user, body) {
+  const { code, kind, id: ref } = body || {};
+  const percent = promoPercent(config, code);
+  if (!percent) return { status: 404, body: { error: 'invalid_code' } };
+  const offer = await price(db, user, kind, ref);
+  if (offer.error) return { status: 400, body: { error: offer.error } };
+  const cents = mode(config) === 'beta' ? 0 : offer.cents;
+  return { status: 200, body: { code: code.trim().toUpperCase(), percent, original: cents, cents: discounted(cents, percent) } };
+}
+
 /* Preis in Cent oder Fehlerschlüssel; prüft, ob der Kauf überhaupt möglich ist */
 async function price(db, user, kind, ref) {
   if (kind === 'item') {
@@ -51,15 +71,23 @@ async function grant(db, { id, userId, kind, ref, cents, provider }) {
 
 /* AGB immer Pflicht; bei echter Zahlung auch die Zustimmung zum sofortigen Beginn mit Verlust des Widerrufsrechts (§ 356 Abs. 5 BGB) */
 async function checkout(db, config, user, body) {
-  const { kind, id: ref, waiverAccepted, termsAccepted } = body || {};
+  const { kind, id: ref, waiverAccepted, termsAccepted, promo: code } = body || {};
   if (termsAccepted !== true) return { status: 400, body: { error: 'terms_required' } };
   if (mode(config) === 'stripe' && waiverAccepted !== true) return { status: 400, body: { error: 'waiver_required' } };
   const offer = await price(db, user, kind, ref);
   if (offer.error) return { status: 400, body: { error: offer.error } };
+  // ein angegebener, aber unbekannter Code bricht ab: sonst zahlt man unbemerkt den vollen Preis
+  const percent = code ? promoPercent(config, code) : 0;
+  if (code && !percent) return { status: 400, body: { error: 'invalid_code' } };
+  if (percent) offer.cents = discounted(offer.cents, percent);
   const now = Date.now();
   if (mode(config) === 'off') return { status: 503, body: { error: 'payments_disabled' } };
   if (mode(config) === 'beta') {
     await grant(db, { id: `beta_${randomId()}`, userId: user.id, kind, ref, cents: 0, provider: 'beta' });
+    return { status: 200, body: { done: true } };
+  }
+  if (offer.cents === 0) { // 100 %-Code: ohne Zahlung gutschreiben
+    await grant(db, { id: `promo_${randomId()}`, userId: user.id, kind, ref, cents: 0, provider: 'promo' });
     return { status: 200, body: { done: true } };
   }
   if (!config.publicUrl) return { status: 503, body: { error: 'public_url_missing' } };
@@ -115,4 +143,4 @@ async function webhook(db, event) {
   await db.query('UPDATE checkouts SET done = $1 WHERE session_id = $2 AND done IS NULL', [Date.now(), session.id]);
 }
 
-module.exports = { mode, configure, checkout, webhook, verifySignature, grant, ownedSet, planOf };
+module.exports = { mode, configure, checkout, promo, webhook, verifySignature, grant, ownedSet, planOf };

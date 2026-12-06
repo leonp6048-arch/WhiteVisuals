@@ -31,7 +31,7 @@
   let server = null; // Antwort von /api/health, sobald ein Server da ist
   let serverLook = {}; // Look, wie ihn der Server kennt (auch Stücke, die nur die Mod hat)
   const ERRORS = { exists: 'auth.errExists', login: 'auth.errLogin', name: 'auth.errName', email: 'auth.errEmail', password: 'auth.errPassword', terms_required: 'auth.errTerms',
-    rate_limited: 'server.rate', offline: 'server.offline', unauthorized: 'server.expired', payments_disabled: 'shop.closed', plan_required: 'cloud.locked', already_owned: 'server.owned' };
+    rate_limited: 'server.rate', offline: 'server.offline', unauthorized: 'server.expired', payments_disabled: 'shop.closed', plan_required: 'cloud.locked', already_owned: 'server.owned', invalid_code: 'promo.invalid' };
   const errorText = (error) => t(ERRORS[error.code] || 'server.error');
 
   /* Konto vom Server übernehmen (nur im Speicher, die Demo-Daten im Browser bleiben unberührt) */
@@ -367,10 +367,28 @@
   const orderHint = () => t(!server ? 'order.hint' : server.payments === 'stripe' ? 'order.live' : beta() ? 'beta.note' : 'order.testmode');
   const confirmText = (demo) => t(server?.payments === 'stripe' ? 'order.pay' : beta() ? 'beta.unlock' : demo);
 
+  /* Promo-Code im Kaufdialog (nur mit Server): prüfen, neuen Preis zeigen, beim Kauf mitschicken */
+  let promoCode = '';
+  const promoField = (kind, id) => (server ? `<div class="inline-form promo"><label class="field">${t('promo.label')}<input id="promoCode" maxlength="24" autocomplete="off" spellcheck="false"></label>
+      <button class="btn" type="button" data-action="checkPromo" data-kind="${kind}" data-id="${id}">${t('promo.apply')}</button></div><p class="hint" id="promoInfo" role="status" hidden></p>` : '');
+  async function checkPromo(kind, id) {
+    const code = $('#promoCode').value.trim(), info = $('#promoInfo');
+    promoCode = '';
+    if (!code) return (info.hidden = true);
+    try {
+      const result = await api.promo({ code, kind, id });
+      promoCode = result.code;
+      info.textContent = t('promo.applied', { percent: result.percent, price: money(result.cents), before: money(result.original) });
+    } catch (error) {
+      info.textContent = errorText(error);
+    }
+    info.hidden = false;
+  }
+
   /* Auf dem Server kaufen: weiter zur Zahlung oder (Testbetrieb) sofort gutschreiben */
   function serverBuy(kind, id, done) {
     remote(async () => {
-      const result = await api.checkout({ kind, id, termsAccepted: true, waiverAccepted: !beta() });
+      const result = await api.checkout({ kind, id, termsAccepted: true, waiverAccepted: !beta(), ...(promoCode ? { promo: promoCode } : {}) });
       if (result.url) {
         if (!/^https:\/\//.test(result.url)) throw Object.assign(new Error('url'), { code: 'error' });
         location.assign(result.url);
@@ -388,8 +406,9 @@
     if (!account()) return openAuth('register', () => buyItem(id));
     if (owns(id)) return wear(shopItem(id).slot, id);
     if (server?.payments === 'off') return openInfo(t('shop.confirmTitle'), `<p>${t('shop.closed')}</p>`);
+    promoCode = '';
     openInfo(t(beta() ? 'beta.title' : 'shop.confirmTitle'), `<ul class="list"><li><span>${t('shop.article')}</span><b>${itemTitle(id)}</b></li><li><span>${t('order.price')}</span><b>${beta() ? money(0) : itemPrice()}</b></li></ul>
-      <p class="hint">${orderHint()}</p>${consent()}
+      <p class="hint">${orderHint()}</p>${promoField('item', id)}${consent()}
       <button class="btn btn-solid btn-lg" type="button" data-action="confirmItem" data-id="${id}">${confirmText('shop.confirm')}</button>`);
   }
 
@@ -474,8 +493,9 @@
     }
     if (server?.payments === 'off') return openInfo(t('order.title'), `<p>${t('shop.closed')}</p>`);
     const extend = hasPlan() && p.days ? `<p>${t('order.extend')}</p>` : '';
+    promoCode = '';
     openInfo(t(beta() ? 'beta.title' : 'order.title'), `<ul class="list"><li><span>${t('order.plan')}</span><b>${planName(id)}</b></li><li><span>${t('order.price')}</span><b>${money(beta() ? 0 : p.cents)}</b></li></ul>${extend}
-      <p class="hint">${orderHint()}</p>${consent()}
+      <p class="hint">${orderHint()}</p>${promoField('plan', id)}${consent()}
       <button class="btn btn-solid btn-lg" type="button" data-action="confirmBuy" data-id="${id}">${confirmText('order.confirm')}</button>`);
   }
 
@@ -779,6 +799,7 @@
     },
     shopFilter(button) { shopFilter = button.dataset.id; buildShop(); },
     buyItem(button) { buyItem(button.dataset.id); },
+    checkPromo(button) { checkPromo(button.dataset.kind, button.dataset.id); },
     shopMain(button) {
       const { id } = button.dataset;
       if (!owns(id)) return buyItem(id);

@@ -97,6 +97,27 @@ public final class Hud {
                 Ui.round(context, sx, y, 20, 22, 10, Ui.alpha(color, 0.3f));
                 Ui.outline(context, sx, y, 20, 22, 10, 0xE6FFFFFF);
             }
+            case "neon" -> { // schwarz mit leuchtendem Rand, Auswahl als hell glühendes Fach
+                Hud.glow(context, x, y, 182, 22, 8, color, 0.45f);
+                Ui.round(context, x, y, 182, 22, 8, 0xF4050507);
+                Ui.outline(context, x, y, 182, 22, 8, Ui.alpha(color, 0.75f));
+                Hud.glow(context, sx + 1, y + 1, 18, 20, 6, color, 0.6f);
+                Ui.outline(context, sx + 1, y + 2, 18, 18, 6, 0xFF000000 | color);
+            }
+            case "dock" -> { // schwebendes Dock: Fächer frei, gewähltes hebt sich an und hat einen Punkt darunter
+                Ui.black(context, x - 3, y + 4, 188, 18, 9, color, 0.85f);
+                Ui.round(context, sx + 1, y - 1, 18, 18, 6, Ui.alpha(color, 0.28f));
+                Ui.outline(context, sx + 1, y - 1, 18, 18, 6, 0xCCFFFFFF);
+                Ui.round(context, sx + 8.5f, y + 18.5f, 3, 3, 1.5f, 0xFFFFFFFF);
+            }
+            case "split" -> { // zwei Hälften mit Spalt in der Mitte, Auswahl als Klammern
+                Ui.card(context, x, y, 99, 22, 8, color, 0.85f);
+                Ui.card(context, x + 102, y, 80, 22, 8, color, 0.85f);
+                for (int i = 0; i < 2; i++) {
+                    float bx = sx + 1 + i * 17;
+                    Ui.round(context, bx, y + 2, 2, 18, 1, 0xFF000000 | color);
+                }
+            }
             default -> { // glass
                 Ui.card(context, x, y, 182, 22, 8, color, 0.85f);
                 Ui.round(context, sx, y + 1, 20, 20, 7, Ui.alpha(color, 0.16f));
@@ -157,6 +178,7 @@ public final class Hud {
         popFlash(context);
         trajectoryInfo(context);
         if (settings.enabled("crosshair") && client.options.getPerspective().isFirstPerson()) crosshair(context);
+        if (settings.enabled("waypoints") && settings.on("waypoints.arrows") && client.options.getPerspective().isFirstPerson()) waypointArrows(context, client);
         if (settings.enabled("armorhud")) armor(context, client);
         if (settings.enabled("group")) speakers(context, client);
 
@@ -349,11 +371,20 @@ public final class Hud {
         Settings settings = Visuals.settings;
         MinecraftClient client = MinecraftClient.getInstance();
         if (settings == null || !settings.enabled("friends") || !settings.on("friends.panel") || Visuals.friends == null || client.world == null) return;
-        var all = Visuals.friends.all();
+        // angenommene Freunde vom Server zuerst (auch wenn sie in der eigenen Liste fehlen), dann die eigene Liste ohne Konto
+        java.util.Map<String, String> all = new java.util.LinkedHashMap<>();
+        if (OnlineClient.online != null && OnlineClient.online.online()) {
+            for (Online.Friend f : OnlineClient.online.friends) {
+                if (!f.state().equals("accepted")) continue;
+                String nick = Visuals.friends.nick(f.name());
+                all.put(f.name().toLowerCase(Locale.ROOT), nick == null ? "" : nick);
+            }
+        } else {
+            all.putAll(Visuals.friends.all());
+        }
         int accent = settings.color("friends.color");
-        int w = 168, x = 0, y = 0;
-        int rows = Math.max(1, Math.min(4, all.size()));
-        int h = 22 + rows * 88;
+        int w = 152, rows = Math.max(1, Math.min(5, all.size()));
+        int h = 20 + rows * ROW_FRIEND;
         context.createNewRootLayer();
         // rechts neben den Knöpfen des Spiels (204 breit, mittig): so verkleinert, dass nichts überlappt
         float room = (context.getScaledWindowWidth() - 214) / 2f - 8, fit = Math.min(1, Math.min(room / w, (context.getScaledWindowHeight() - 16f) / h));
@@ -368,59 +399,62 @@ public final class Hud {
         }
     }
 
+    /** Höhe einer Freundes-Zeile im Esc-Menü */
+    private static final int ROW_FRIEND = 52;
+
     private static void drawFriends(DrawContext context, MinecraftClient client, java.util.Map<String, String> all, int accent, int w, int h) {
-        int x = 0, y = 0;
-        glow(context, x, y, w, h, 10, accent, 0.3f);
-        Ui.card(context, x, y, w, h, 10, 0xFFFFFF, 0.95f);
-        Ui.icon(context, Ui.Icon.PERSON, x + 9, y + 7, 8, WHITE);
-        Ui.bold(context, Text.translatable("whitevisuals.module.friends").getString(), x + 21, y + 7.5f, WHITE);
+        Ui.black(context, 0, 0, w, h, 10, accent, 0.95f);
+        Ui.icon(context, Ui.Icon.PERSON, 8, 6, 8, WHITE);
+        Ui.bold(context, Text.translatable("whitevisuals.module.friends").getString(), 20, 6.5f, WHITE);
         if (all.isEmpty()) {
-            Ui.text(context, Text.translatable("whitevisuals.friends.empty").getString(), x + 9, y + 28, SOFT);
+            Ui.text(context, Text.translatable("whitevisuals.friends.empty").getString(), 8, 24, SOFT);
             return;
         }
-        int fy = y + 22, shown = 0;
+        int fy = 18, shown = 0;
         for (var entry : all.entrySet()) {
-            if (shown++ == 4) break;
+            if (shown++ == 5) break;
             String name = entry.getKey(), nick = entry.getValue().isEmpty() ? name : entry.getValue();
             AbstractClientPlayerEntity friend = null;
             for (var player : client.world.getPlayers()) if (player.getGameProfile().name().equalsIgnoreCase(name)) friend = player;
-            Ui.round(context, x + 6, fy, w - 12, 82, 7, 0x0DFFFFFF);
-            if (friend != null) PlayerSkinDrawer.draw(context, friend.getSkin(), x + 11, fy + 5, 14);
-            else Ui.round(context, x + 11, fy + 5, 14, 14, 4, 0xFF2A2A30);
-            Ui.bold(context, nick, x + 30, fy + 5, 0xFF000000 | accent);
-            Online.Friend presence = OnlineClient.online == null ? null : OnlineClient.online.friend(name);
-            String where = friend != null ? String.format(Locale.ROOT, "%.0f m", client.player.distanceTo(friend))
-                : presence != null && presence.online() ? (presence.server().isEmpty() ? "Online" : presence.server()) : Text.translatable("whitevisuals.friends.offline").getString();
-            Ui.text(context, where, x + 30, fy + 14, SOFT);
-            // Rüstung, Haupthand, Zweithand
-            EquipmentSlot[] slots = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND};
-            for (int i = 0; i < slots.length; i++) {
-                int sx = x + 11 + i * 25, sy = fy + 26;
-                Ui.round(context, sx, sy, 20, 20, 5, 0x14FFFFFF);
-                if (friend != null) {
-                    ItemStack stack = friend.getEquippedStack(slots[i]);
-                    if (!stack.isEmpty()) context.drawItem(stack, sx + 2, sy + 2);
-                }
-            }
-            // Schnellleiste: nur wenn der Freund sein Inventar teilt (Server); sonst leere Felder
             Online.Friend remote = OnlineClient.online == null ? null : OnlineClient.online.friend(name);
             java.util.List<Online.Item> shared = remote == null ? null : OnlineClient.online.inventories.get(remote.uuid());
-            for (int i = 0; i < 9; i++) Ui.round(context, x + 11 + i * 16.5f, fy + 52, 14, 14, 3, 0x0AFFFFFF);
+            Ui.round(context, 5, fy, w - 10, ROW_FRIEND - 4, 7, 0x0DFFFFFF);
+            // Kopfzeile: Gesicht, Name, Ort bzw. Zustand
+            boolean online = friend != null || remote != null && remote.online();
+            if (friend != null) PlayerSkinDrawer.draw(context, friend.getSkin(), 9, fy + 4, 10);
+            else Ui.round(context, 9, fy + 4, 10, 10, 3, 0xFF2A2A30);
+            Ui.round(context, 17, fy + 12, 3, 3, 1.5f, online ? 0xFF4DFF88 : 0xFF55555E);
+            String shownName = Ui.fit(nick, 62);
+            Ui.bold(context, shownName, 24, fy + 5, 0xFF000000 | accent);
+            String where = friend != null ? String.format(Locale.ROOT, "%.0f m", client.player.distanceTo(friend))
+                : remote == null ? Text.translatable("whitevisuals.friends.local").getString()
+                : !remote.online() ? Text.translatable("whitevisuals.friends.offline").getString()
+                : shared == null ? Text.translatable("whitevisuals.friends.noshare").getString() : remote.server().isEmpty() ? "Online" : remote.server();
+            Ui.text(context, Ui.fit(where, w - 34 - Ui.boldWidth(shownName)), 28 + Ui.boldWidth(shownName), fy + 5, SOFT);
+            // Rüstung, Haupt- und Zweithand: in der Nähe aus der Welt, sonst aus der Übertragung
+            ItemStack[] gear = new ItemStack[6];
+            EquipmentSlot[] slots = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND};
+            for (int i = 0; i < 6; i++) gear[i] = friend != null ? friend.getEquippedStack(slots[i]) : ItemStack.EMPTY;
+            ItemStack[] hotbar = new ItemStack[9];
+            java.util.Arrays.fill(hotbar, ItemStack.EMPTY);
             if (shared != null) {
                 for (Online.Item item : shared) {
                     ItemStack stack = OnlineClient.stack(item);
-                    if (stack.isEmpty()) continue;
-                    if (item.slot() < 9) itemAt(context, stack, x + 12 + item.slot() * 16.5f, fy + 53, 0.75f);
-                    else if (friend == null && item.slot() >= 36) { // nicht in der Nähe: Rüstung und Zweithand aus der Übertragung
-                        int box = item.slot() == 40 ? 5 : 39 - item.slot();
-                        if (box >= 0 && box < 6) context.drawItem(stack, x + 13 + box * 25, fy + 28);
-                    }
+                    if (item.slot() < 9) hotbar[item.slot()] = stack;
+                    else if (friend == null && (item.slot() == 40 || item.slot() >= 36 && item.slot() <= 39)) gear[item.slot() == 40 ? 5 : 39 - item.slot()] = stack;
                 }
             }
-            String info = remote == null ? "whitevisuals.friends.local" : !remote.online() ? "whitevisuals.friends.offline"
-                : shared == null ? "whitevisuals.friends.noshare" : "whitevisuals.friends.shared";
-            Ui.text(context, Text.translatable(info).getString(), x + 11, fy + 70, 0xFF6C6C76);
-            fy += 88;
+            for (int i = 0; i < 6; i++) {
+                float sx = 9 + i * 15.5f, sy = fy + 17;
+                Ui.round(context, sx, sy, 14, 14, 3, i >= 4 ? Ui.alpha(accent, 0.14f) : 0x14FFFFFF);
+                if (!gear[i].isEmpty()) itemAt(context, gear[i], sx + 1, sy + 1, 0.75f);
+            }
+            for (int i = 0; i < 9; i++) {
+                float sx = 9 + i * 15.5f, sy = fy + 32;
+                Ui.round(context, sx, sy, 14, 14, 3, 0x0AFFFFFF);
+                if (!hotbar[i].isEmpty()) itemAt(context, hotbar[i], sx + 1, sy + 1, 0.75f);
+            }
+            fy += ROW_FRIEND;
         }
     }
 
@@ -593,11 +627,10 @@ public final class Hud {
         if (settings.enabled("hitcounter")) y = chip(context, 5, y, Ui.Icon.SPARK, Text.translatable("whitevisuals.hud.hits").getString() + " " + Stats.hits()
             + "  ·  " + Text.translatable("whitevisuals.hud.combo").getString() + " " + Stats.combo(), settings.color("hitcounter.color"));
         if (settings.enabled("waypoints")) {
-            int color = settings.color("waypoints.color");
-            for (net.minecraft.util.math.BlockPos point : waypoints.list(client)) {
-                double distance = Math.sqrt(point.getSquaredDistance(client.player.getEntityPos()));
-                y = chip(context, 5, y, Ui.Icon.PIN, String.format(Locale.ROOT, "%s  %d %d %d  ·  %.0f m",
-                    Text.translatable("whitevisuals.waypoint").getString(), point.getX(), point.getY(), point.getZ(), distance), color);
+            for (Waypoints.Point point : waypoints.list(client)) {
+                double distance = point.pos().distanceTo(client.player.getEntityPos());
+                y = chip(context, 5, y, Waypoints.icon(point.type()), String.format(Locale.ROOT, "%s  %.0f %.0f %.0f  ·  %.0f m",
+                    Text.translatable("whitevisuals.waypoint." + point.type()).getString(), Math.floor(point.x()), Math.floor(point.y()), Math.floor(point.z()), distance), point.color());
                 if (y > height / 2) break;
             }
         }
@@ -613,7 +646,24 @@ public final class Hud {
         }
         if (settings.enabled("speed")) y = chip(context, 5, y, Ui.Icon.GAUGE, String.format(Locale.ROOT, "%.2f BPS", Stats.bps()), settings.color("speed.color"));
         if (settings.enabled("cooldowns")) y = cooldowns(context, client, y);
+        if (settings.enabled("enchants")) y = enchants(context, client, y);
         return new float[] {5, 5, columnWidth, y - 8};
+    }
+
+    /** Verzauberungen des Gegenstands in der Haupthand, je eine Pille; Höchststufe in der Farbe, sonst weiß */
+    private int enchants(DrawContext context, MinecraftClient client, int y) {
+        ItemStack stack = client.player.getMainHandStack();
+        var list = net.minecraft.enchantment.EnchantmentHelper.getEnchantments(stack);
+        if (list.isEmpty()) return y;
+        int color = settings.color("enchants.color"), shown = 0;
+        for (var entry : list.getEnchantmentEntries()) {
+            if (shown++ == 8) break;
+            var enchantment = entry.getKey();
+            boolean max = entry.getIntValue() >= enchantment.value().getMaxLevel();
+            String text = net.minecraft.enchantment.Enchantment.getName(enchantment, entry.getIntValue()).getString();
+            y = chip(context, 5, y, Ui.Icon.SPARK, text, max ? color : 0xBFBFC8);
+        }
+        return y;
     }
 
     private int chipWidth(String text) {
@@ -1000,6 +1050,44 @@ public final class Hud {
                 context.fill(x, y - size - 1, x + 1, y - 1, color);
                 context.fill(x, y + 2, x + 1, y + size + 2, color);
             }
+        }
+    }
+
+    /**
+     * Kleine Pfeile im Kreis um das Fadenkreuz, je Wegpunkt einer, in seine Richtung (oben = geradeaus). Liegt er fast genau
+     * vorn, verschwindet der Pfeil; nah = deutlicher. Eigene, schnelle und von Freunden geteilte Wegpunkte.
+     */
+    private void waypointArrows(DrawContext context, MinecraftClient client) {
+        List<Waypoints.Point> points = new java.util.ArrayList<>(waypoints.active(client));
+        Online online = OnlineClient.online;
+        if (online != null && settings.on("waypoints.friends")) {
+            String dimension = client.world.getRegistryKey().getValue().toString();
+            for (Online.Waypoint shared : online.waypoints) {
+                if (shared.dimension().equals(dimension)) points.add(new Waypoints.Point(shared.x() + 0.5, shared.y(), shared.z() + 0.5, "meet"));
+            }
+        }
+        if (points.isEmpty()) return;
+        var player = client.player;
+        var matrices = context.getMatrices();
+        float cx = context.getScaledWindowWidth() / 2f, cy = context.getScaledWindowHeight() / 2f;
+        for (Waypoints.Point point : points) {
+            double dx = point.x() - player.getX(), dz = point.z() - player.getZ();
+            double distance = Math.sqrt(dx * dx + dz * dz);
+            if (distance < 1.5) continue;
+            float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+            float diff = net.minecraft.util.math.MathHelper.wrapDegrees(yaw - player.getYaw());
+            float fade = Math.min(1, (Math.abs(diff) - 6) / 8f); // fast genau vorn: der Punkt selbst ist im Bild
+            if (fade <= 0) continue;
+            float alpha = fade * (float) Math.max(0.45, 1 - distance / 400);
+            int color = Ui.alpha(Ui.mix(point.color(), 0xFFFFFF, 0.55f), alpha);
+            matrices.pushMatrix();
+            matrices.translate(cx, cy);
+            matrices.rotate((float) Math.toRadians(diff));
+            // gebogene Spitze: drei Reihen, nach außen zeigend, 16 px vom Mittelpunkt
+            for (int k = 0; k < 4; k++) context.fill(-k, -19 + k, k + 1, -18 + k, color);
+            context.fill(-3, -16, -2, -15, Ui.alpha(color, alpha * 0.6f));
+            context.fill(3, -16, 4, -15, Ui.alpha(color, alpha * 0.6f));
+            matrices.popMatrix();
         }
     }
 

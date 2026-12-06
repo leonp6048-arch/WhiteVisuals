@@ -1,7 +1,7 @@
 """Eigene Schwert-Designs (nur Aussehen): 32x32-Texturen, Modelle und die Item-Modelle aller Schwerter.
 
-Die Schwerter des Spiels bekommen ein Item-Modell mit der Eigenschaft whitevisuals:sword (SwordLook.java): ist das Modul
-an, zeigt es das gewählte Design, sonst wie immer das Modell des Spiels. Aufruf aus WhiteVisuals/: python mod/tools/swords.py
+Je Design eine Item-Definition whitevisuals:sword_<design>; SwordLook.java lenkt jedes eigene Schwert (auch Netherite)
+dorthin um, wenn das Modul an ist. Aufruf aus WhiteVisuals/: python mod/tools/swords.py
 """
 import json
 import math
@@ -39,6 +39,18 @@ DESIGNS = {
                   grip=["#2a2c33", "#5a5e68"], pommel="#ff3b50", width=2.0, glow=True),
     "jade": dict(blade=["#0f5a34", "#2fbf6a", "#bfffd8"], core="#eafff2", edge="#073a20", guard=["#d9b45a", "#7a5a1a"],
                  grip=["#3a2a1a", "#1a120a"], pommel="#4dff88", width=2.6, facets=True),
+    "sakura": dict(blade=["#ff8fc4", "#ffc2de", "#fff4fa"], core="#ffffff", edge="#a83a6a", guard=["#2a1a20", "#5a3a48"],
+                   grip=["#f2f2f2", "#c8c8d0"], pommel="#ff8fc4", width=2.2),
+    "storm": dict(blade=["#3a1a8a", "#8a5aff", "#fff36a"], core="#fffbd0", edge="#1a0a4a", guard=["#5a5e68", "#2a2c33"],
+                  grip=["#1a1a24", "#3a3a4a"], pommel="#fff36a", width=2.5, wave=0.6),
+    "solar": dict(blade=["#ff7a00", "#ffc23a", "#fffbe0"], core="#ffffff", edge="#8a3a00", guard=["#ffe08a", "#c98a1a"],
+                  grip=["#7a3a10", "#3a1a08"], pommel="#ffffff", width=2.8, facets=True),
+    "phantom": dict(blade=["#9aa6b8", "#dfe8f4", "#ffffff"], core="#ffffff", edge=None, guard=["#c8d0dc", "#6a7280"],
+                    grip=["#3a4048", "#1a1e24"], pommel="#bfefff", width=2.2, glow=True),
+    "crimson": dict(blade=["#4a0008", "#b0101e", "#ff5a5a"], core="#ffd0d0", edge="#1a0004", guard=["#1a1a1a", "#4a4a4a"],
+                    grip=["#2a0a0a", "#120404"], pommel="#ff3b50", width=2.4, wave=0.8),
+    "abyss": dict(blade=["#022a2e", "#0a8a8f", "#8ffff4"], core="#e0fffc", edge="#011416", guard=["#1a2a2c", "#3a5a5c"],
+                  grip=["#0a1a1c", "#1a3a3c"], pommel="#4fe3ff", width=2.5, facets=True),
 }
 
 
@@ -121,12 +133,14 @@ def main():
         draw(design).save(textures / f"sword_{design}.png")
         (models / f"sword_{design}.json").write_text(json.dumps(
             {"parent": "minecraft:item/handheld", "textures": {"layer0": f"whitevisuals:item/sword_{design}"}}, indent=2) + "\n", encoding="utf-8")
-    for material in MATERIALS:
-        model = {"model": {
-            "type": "minecraft:select", "property": "whitevisuals:sword",
-            "cases": [{"when": design, "model": {"type": "minecraft:model", "model": f"whitevisuals:item/sword_{design}"}} for design in DESIGNS],
-            "fallback": {"type": "minecraft:model", "model": f"minecraft:item/{material}_sword"}}}
-        (items / f"{material}_sword.json").write_text(json.dumps(model, indent=2) + "\n", encoding="utf-8")
+    # Item-Definition je Design im eigenen Namensraum: SwordLook lenkt jedes Schwert dorthin um
+    defs = ROOT / "whitevisuals/items"
+    defs.mkdir(parents=True, exist_ok=True)
+    for design in DESIGNS:
+        (defs / f"sword_{design}.json").write_text(json.dumps(
+            {"model": {"type": "minecraft:model", "model": f"whitevisuals:item/sword_{design}"}}, indent=2) + "\n", encoding="utf-8")
+    for material in MATERIALS:  # alte Definitionen über den Schwertern des Spiels entfernen
+        (items / f"{material}_sword.json").unlink(missing_ok=True)
     print("ok", len(DESIGNS), "Designs,", len(MATERIALS), "Schwerter")
 
 

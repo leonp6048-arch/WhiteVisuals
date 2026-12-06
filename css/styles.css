@@ -631,3 +631,5 @@ input[aria-invalid="true"] { border-width: 3px; border-style: dashed; }
 @media (prefers-reduced-motion: reduce) {
   .band-bg, .bento-big img { transition: none; scale: 1; }
 }
+.promo { margin: 4px 0 2px; }
+.promo .field input { min-height: 42px; text-transform: uppercase; letter-spacing: .04em; }

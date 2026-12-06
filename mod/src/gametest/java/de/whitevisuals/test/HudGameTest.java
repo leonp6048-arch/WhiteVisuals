@@ -701,7 +701,64 @@ public final class HudGameTest implements FabricClientGameTest {
                 context.waitTicks(20);
                 context.takeScreenshot("v20-pet-" + type);
             }
+            // v0.2.6: Vorschau mit vielen Cosmetics (passt ganz ins Fenster), Haltung des Gegenstands
+            config("\"pet\",\"aura\",\"hat\",\"wings\",\"cape\",\"helditem\"", "\"pet.type\":\"dragon\",\"aura.style\":\"petals\",\"helditem.design\":\"item_katana\"");
             context.runOnClient(client -> client.setScreen(null));
+            context.waitTicks(30);
+            context.runOnClient(client -> client.setScreen(cosmetics[0] = MenuScreen.testOpen(null)));
+            context.runOnClient(client -> cosmetics[0].testEdit("helditem"));
+            context.waitTicks(25);
+            context.takeScreenshot("v26-preview-full");
+            context.runOnClient(client -> client.setScreen(null));
+            // Statusleisten, Verzauberungen, Netherite-Schwert im Design, Hotbar-Stile
+            world.getServer().runCommand("gamemode survival @a");
+            world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:netherite_sword[enchantments={sharpness:5,unbreaking:2,fire_aspect:2}]");
+            world.getServer().runCommand("effect give @a minecraft:absorption 60 0");
+            String[] bars = {"bar", "pill", "segments", "numeric", "icons"}, hotbars = {"neon", "dock", "split", "glass", "slots"};
+            for (int i = 0; i < bars.length; i++) {
+                config("\"statusbars\",\"enchants\",\"swords\",\"hotbar\"", "\"statusbars.health\":\"" + bars[i] + "\",\"statusbars.food\":\"" + bars[i]
+                    + "\",\"statusbars.armor\":\"" + bars[i] + "\",\"swords.design\":\"storm\",\"hotbar.style\":\"" + hotbars[i] + "\"");
+                context.waitTicks(30);
+                context.takeScreenshot("v26-bars-" + bars[i]);
+            }
+            world.getServer().runCommand("gamemode creative @a");
+            // Wegpunkte: lange (Arten) und ein schneller, Pfeile am Fadenkreuz
+            config("\"waypoints\",\"crosshair\"", "");
+            context.runOnClient(client -> {
+                de.whitevisuals.Visuals.testWaypoint(new net.minecraft.util.math.BlockPos(home[0] + 12, home[1], home[2] + 4));
+                de.whitevisuals.Visuals.testQuick(new net.minecraft.util.math.Vec3d(home[0] - 9.5, home[1] + 2.3, home[2] + 6.2));
+            });
+            context.waitTicks(30);
+            context.takeScreenshot("v26-waypoints");
+            // Flugspuren: Pfeile, Dreizack, Enderperle fliegen quer durchs Bild (dritte Person)
+            config("\"flighttrails\"", "\"flighttrails.style\":\"ribbon\"");
+            context.runOnClient(client -> client.options.setPerspective(Perspective.THIRD_PERSON_BACK));
+            context.waitTicks(25);
+            for (String entity : new String[] {"arrow", "trident", "ender_pearl"}) {
+                world.getServer().runCommand("execute at @p run summon minecraft:" + entity + " ~-6 ~3 ~5 {Motion:[0.9d,0.25d,0.1d]}");
+                context.waitTicks(1);
+            }
+            context.waitTicks(7);
+            context.takeScreenshot("v26-flighttrails");
+            context.runOnClient(client -> client.options.setPerspective(Perspective.FIRST_PERSON));
+            // Himmel mit mehrfarbigem Verlauf, Blick nach oben
+            config("\"sky\"", "\"sky.preset\":\"sunsetfade\",\"sky.time\":\"night\"");
+            world.getServer().runCommand("tp @a ~ ~ ~ 0 -35");
+            context.waitTicks(40);
+            context.takeScreenshot("v26-sky-gradient");
+            world.getServer().runCommand("tp @a ~ ~ ~ 0 0");
+            // ClickGUI: vier Spalten sichtbar, dann waagerecht weitergescrollt
+            config("", "");
+            context.waitTicks(25);
+            MenuScreen[] board = new MenuScreen[1];
+            context.runOnClient(client -> client.setScreen(board[0] = MenuScreen.testOpen(null)));
+            context.waitTicks(25);
+            context.takeScreenshot("v26-menu");
+            context.runOnClient(client -> board[0].mouseScrolled(client.getWindow().getScaledWidth() / 2.0, client.getWindow().getScaledHeight() / 2.0, -2, 0));
+            context.waitTicks(20);
+            context.takeScreenshot("v26-menu-scrolled");
+            context.runOnClient(client -> client.setScreen(null));
+            world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:air");
             world.getServer().runCommand("item replace entity @a armor.head with minecraft:air");
             world.getServer().runCommand("item replace entity @a armor.chest with minecraft:air");
             world.getServer().runCommand("item replace entity @a armor.legs with minecraft:air");

@@ -151,6 +151,11 @@ public final class FriendsScreen extends Screen {
                 Visuals.friends.add(remote.name(), "");
                 Sounds.play(true, volume());
             }, 14);
+            button(context, mouseX, mouseY, ix - 104, y + 1, 48, tr("whitevisuals.friends.decline"), () -> {
+                online().remove(remote.uuid());
+                Visuals.friends.remove(remote.name());
+                Sounds.play(false, volume());
+            }, 14);
         } else if (remote.state().equals("accepted") && client.player != null) {
             icon(context, mouseX, mouseY, Ui.Icon.PIN, ix - 16, y, () -> share(remote));
         }
@@ -179,7 +184,7 @@ public final class FriendsScreen extends Screen {
             say("whitevisuals.friends.dimension", false);
             return;
         }
-        boolean added = Visuals.waypoints != null && Visuals.waypoints.add(client, new BlockPos(point.x(), point.y(), point.z()));
+        boolean added = Visuals.waypoints != null && Visuals.waypoints.add(client, net.minecraft.util.math.Vec3d.ofBottomCenter(new BlockPos(point.x(), point.y(), point.z())), "meet");
         if (added && online() != null) online().dismiss(point);
         say(added ? "whitevisuals.friends.pointadded" : "whitevisuals.friends.invalid", added);
     }

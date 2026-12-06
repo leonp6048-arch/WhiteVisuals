@@ -20,7 +20,7 @@ public final class InvStyle {
     /** Titelfarbe: auf dunklen Stilen hell; „light“ behält das Grau des Spiels */
     public static int titleColor(int color) {
         if (ChestView.active(net.minecraft.client.MinecraftClient.getInstance().currentScreen)) return ChestView.lightPanel() ? color : 0xFFE8E8EE;
-        if (!on() || Visuals.settings.get("invstyle.style").equals("light")) return color;
+        if (!on() || ChestView.container(net.minecraft.client.MinecraftClient.getInstance().currentScreen) || Visuals.settings.get("invstyle.style").equals("light")) return color;
         return 0xFFE8E8EE;
     }
 
@@ -30,7 +30,7 @@ public final class InvStyle {
             ChestView.panel(context, screen);
             return true;
         }
-        if (!on()) return false;
+        if (!on() || ChestView.container(screen)) return false; // Kisten bleiben wie im Spiel oder in der Kistenansicht
         HandledScreenAccessor at = (HandledScreenAccessor) screen;
         int x = at.whitevisuals$x(), y = at.whitevisuals$y(), w = at.whitevisuals$width(), h = at.whitevisuals$height();
         String style = Visuals.settings.get("invstyle.style");
@@ -47,6 +47,15 @@ public final class InvStyle {
                 Ui.outline(context, x, y, w, h, 10, Ui.alpha(accent, 0.9f));
             }
             case "minimal" -> { } // keine Fläche, nur Fächer
+            case "frost" -> { // helles Milchglas mit dunklen Fächern
+                Ui.round(context, x, y, w, h, 8, 0xC8C9CBD2);
+                Ui.outline(context, x, y, w, h, 8, 0xB3FFFFFF);
+            }
+            case "outline" -> Ui.outline(context, x, y, w, h, 9, Ui.alpha(accent, 0.85f)); // nur ein feiner Rahmen
+            case "carbon" -> { // tiefschwarz mit Sternen, Rand in der Farbe
+                Ui.black(context, x, y, w, h, 9, accent, 0.96f);
+                Ui.outline(context, x, y, w, h, 9, Ui.alpha(accent, 0.45f));
+            }
             default -> Ui.card(context, x, y, w, h, 10, accent, 0.92f); // glass
         }
         for (Slot slot : screen.getScreenHandler().slots) {
@@ -125,6 +134,12 @@ public final class InvStyle {
                 Ui.outline(context, x, y, 17, 17, 4, Ui.alpha(accent, 0.55f));
             }
             case "minimal" -> Ui.round(context, x, y, 17, 17, 5, 0xA0000000);
+            case "frost" -> Ui.round(context, x, y, 17, 17, 3, 0xD04A4C55);
+            case "outline" -> Ui.outline(context, x, y, 17, 17, 4, Ui.alpha(accent, 0.4f));
+            case "carbon" -> {
+                Ui.round(context, x, y, 17, 17, 4, 0xFF0E0E12);
+                Ui.outline(context, x, y, 17, 17, 4, 0x1FFFFFFF);
+            }
             default -> {
                 Ui.round(context, x, y, 17, 17, 5, 0x24FFFFFF);
                 Ui.outline(context, x, y, 17, 17, 5, 0x1FFFFFFF);

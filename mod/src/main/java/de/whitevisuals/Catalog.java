@@ -42,15 +42,22 @@ public final class Catalog {
         module("inventory", "hud", color("inventory.color", "accent"));
         module("saturation", "hud", color("saturation.color", "#ffb020"));
         module("cooldowns", "hud", color("cooldowns.color", "accent"));
+        module("flighttrails", "effects", choice("flighttrails.style", "ribbon", "ribbon", "sparks", "stars", "smoke"), color("flighttrails.color", "#9cc8ff"),
+            color("flighttrails.color2", "#ffffff"), slider("flighttrails.length", 24, 6, 60), toggle("flighttrails.trident", true), toggle("flighttrails.pearl", true),
+            toggle("flighttrails.arrow", true), toggle("flighttrails.elytra", true));
+        module("enchants", "hud", color("enchants.color", "#c8a8ff"));
+        module("statusbars", "hud", choice("statusbars.health", "bar", "vanilla", "bar", "pill", "segments", "numeric", "icons"), color("statusbars.healthcolor", "#ff4d5e"),
+            choice("statusbars.food", "bar", "vanilla", "bar", "pill", "segments", "numeric", "icons"), color("statusbars.foodcolor", "#ffb020"),
+            choice("statusbars.armor", "bar", "vanilla", "bar", "pill", "segments", "numeric", "icons"), color("statusbars.armorcolor", "#9cc8ff"));
         module("hitcounter", "hud", color("hitcounter.color", "accent"));
         module("effectnotify", "hud", color("effectnotify.color", "accent"));
         module("lowhp", "hud", color("lowhp.color", "#ff3b50"), slider("lowhp.threshold", 6, 2, 14));
-        module("hotbar", "hud", choice("hotbar.style", "glass", "glass", "slots", "minimal", "solid", "pill"), color("hotbar.color", "accent"));
+        module("hotbar", "hud", choice("hotbar.style", "glass", "glass", "slots", "minimal", "solid", "pill", "neon", "dock", "split"), color("hotbar.color", "accent"));
         // Eigenes Aussehen für Inventar, Truhen und Shulker-Kisten
         // Truhen, Fässer, Shulker: Welt bleibt sichtbar, Fenster seitlich, eigener Look, die geöffnete Truhe leuchtet
         module("chestview", "hud", choice("chestview.style", "frost", "frost", "glass", "smoke", "outline"), choice("chestview.side", "right", "center", "right", "left"),
             toggle("chestview.sideview", true), toggle("chestview.highlight", true), color("chestview.color", "accent"));
-        module("invstyle", "hud", choice("invstyle.style", "glass", "glass", "dark", "light", "neon", "minimal"), color("invstyle.color", "accent"));
+        module("invstyle", "hud", choice("invstyle.style", "glass", "glass", "dark", "light", "neon", "minimal", "frost", "outline", "carbon"), color("invstyle.color", "accent"));
         module("cps", "hud", color("cps.color", "accent"));
         module("streak", "hud", color("streak.color", "accent"));
         module("totems", "hud", color("totems.color", "#ffd23f"));
@@ -101,7 +108,7 @@ public final class Catalog {
         module("potionfx", "hand", toggle("potionfx.slots", true), toggle("potionfx.hand", true), slider("potionfx.amount", 100, 30, 250));
         module("itemswap", "hand", slider("itemswap.speed", 100, 40, 250));
         module("cape", "cosmetics", choice("cape.design", "whitevisuals", "whitevisuals", "orbit", "raster", "cape_mono", "cape_blade", "cape_night", "cape_silver",
-            "cape_eclipse", "cape_wave", "cape_grid", "cape_constellation", "cape_split"));
+            "cape_eclipse", "cape_wave", "cape_grid", "cape_constellation", "cape_split", "cape_aurora", "cape_sunset", "cape_circuit"));
         // Cosmetics der Website (Shop und Launcher), als Voxel-Modelle am eigenen Spieler
         module("wings", "cosmetics", choice("wings.design", "verdant", "verdant", "sunstrike", "nightshade", "crimson", "raven", "basalt", "glacier", "blossom", "seraph", "obsidian", "sapphire", "wing_dragon", "wing_phoenix", "wing_butterfly", "wing_mecha"), toggle("wings.flap", true),
             color("wings.tint", "#ff3b50"), slider("wings.tintstrength", 0, 0, 100));
@@ -118,7 +125,7 @@ public final class Catalog {
             color("mobcosmetics.tint", "#ffd23f"), slider("mobcosmetics.tintstrength", 0, 0, 100));
         module("skin", "cosmetics", choice("skin.model", "classic", "classic", "slim"));
         module("pet", "cosmetics", choice("pet.type", "fox", "fox", "cat", "slime", "spirit", "bee", "phantom", "owl", "bat", "dragon", "penguin", "axolotl", "frog"), choice("pet.spot", "shoulder", "shoulder", "float"), color("pet.tint", "#8fc4ff"), slider("pet.tintstrength", 0, 0, 100));
-        module("aura", "cosmetics", choice("aura.style", "stars", "stars", "snow", "orbit", "embers", "runes", "hearts", "galaxy", "bubbles"), color("aura.color", "#ffd140"), color("aura.color2", "#ff80cc"));
+        module("aura", "cosmetics", choice("aura.style", "stars", "stars", "snow", "orbit", "embers", "runes", "hearts", "galaxy", "bubbles", "petals", "lightning", "rings"), color("aura.color", "#ffd140"), color("aura.color2", "#ff80cc"));
         module("armorfx", "cosmetics", choice("armorfx.style", "glow", "glow", "energy", "glint", "shimmer", "wave"), color("armorfx.color", "accent"),
             color("armorfx.color2", "#ffffff"), slider("armorfx.intensity", 55, 10, 100), slider("armorfx.speed", 100, 30, 250),
             color("armorfx.tint", "accent"), slider("armorfx.tintstrength", 25, 0, 100), choice("armorfx.who", "players", "self", "players"));
@@ -148,7 +155,7 @@ public final class Catalog {
 
         module("sky", "world", color("sky.color", "#1a1440"), color("sky.fog", "#4a3a80"), slider("sky.fogdistance", 100, 25, 100),
             choice("sky.time", "night", "server", "sunrise", "day", "sunset", "night"),
-            choice("sky.preset", "saturn", "none", "saturn", "aurora", "space", "dusk", "nebula", "galaxy", "starlight", "twilight", "golden", "cyber", "void", "eclipse"), slider("sky.size", 100, 50, 200), slider("sky.softness", 50, 0, 100),
+            choice("sky.preset", "saturn", "none", "saturn", "aurora", "space", "dusk", "nebula", "galaxy", "starlight", "twilight", "golden", "cyber", "void", "eclipse", "sunsetfade", "ocean", "candy", "toxic", "ember", "polar"), slider("sky.size", 100, 50, 200), slider("sky.softness", 50, 0, 100),
             toggle("sky.custom", false), color("sky.primary", "#ffffff"), color("sky.secondary", "#8fb4ff"), slider("sky.speed", 100, 0, 300),
             slider("sky.brightness", 80, 10, 150), slider("sky.contrast", 50, 0, 100), slider("sky.fade", 1500, 0, 6000),
             color("sky.tint", "#ffffff"), slider("sky.tintstrength", 0, 0, 100), slider("sky.saturation", 100, 0, 200), slider("sky.stars", 100, 0, 200),
@@ -195,7 +202,7 @@ public final class Catalog {
         // Hold My Items (eigenständige Mod von sapling, von Modrinth geladen): ein/aus über ihr Ressourcenpaket
         module("holdmyitems", "hand");
         // Eigene Schwert-Designs, nur Aussehen und nur die eigenen Schwerter
-        module("swords", "hand", choice("swords.design", "inferno", "inferno", "frostbite", "voidblade", "royal", "laser", "jade"));
+        module("swords", "hand", choice("swords.design", "inferno", "inferno", "frostbite", "voidblade", "royal", "laser", "jade", "sakura", "storm", "solar", "phantom", "crimson", "abyss"));
         module("realhands", "hand", slider("realhands.height", 0, -100, 100), slider("realhands.sway", 100, 0, 250), slider("realhands.bob", 100, 0, 200));
         module("outline", "hand", choice("outline.mode", "glass", "glass", "flow", "outline", "aura"), color("outline.color", "#b58cff"),
             color("outline.color2", "#4fd8ff"), slider("outline.fill", 45, 0, 100), slider("outline.width", 3, 1, 8), slider("outline.glow", 70, 0, 100));
@@ -208,7 +215,7 @@ public final class Catalog {
         // Nur auf FunTime (funtime.su): Ereignisse der Anarchien aus dem Chat und eigene Timer, reine Anzeige
         module("fthelper", "hud", color("fthelper.color", "accent"), toggle("fthelper.eventcoords", true));
         module("trajectories", "extra", color("trajectories.color", "#ffffff"), color("trajectories.color2", "#8fc4ff"), toggle("trajectories.marker", true), toggle("trajectories.info", true));
-        module("waypoints", "extra", color("waypoints.color", "#4fe3ff"), toggle("waypoints.labels", true), toggle("waypoints.friends", true), color("waypoints.friendcolor", "#7fb2ff"));
+        module("waypoints", "extra", color("waypoints.color", "#4fe3ff"), toggle("waypoints.labels", true), toggle("waypoints.arrows", true), toggle("waypoints.friends", true), color("waypoints.friendcolor", "#7fb2ff"));
         module("chathelper", "extra");
         module("eathelper", "extra");
         module("friends", "extra", color("friends.color", "#7fb2ff"), toggle("friends.panel", true));
@@ -230,7 +237,7 @@ public final class Catalog {
         // WhiteVisuals-Server: Looks, Freunde, Emotes, Wegpunkte. Aus, bis man es einschaltet (Daten gehen an den Server)
         // Gruppe aus Freunden: Chat (# vor der Nachricht) und Sprache (Taste halten); Mitglieder im Freunde-Menü
         module("group", "extra", key("group.talk", 86), slider("group.volume", 100, 0, 200), slider("group.mic", 100, 0, 200), toggle("group.chat", true));
-        module("online", "extra", toggle("online.cosmetics", true), toggle("online.friendlooks", true), toggle("online.presence", false), toggle("online.inventory", false));
+        module("online", "extra", toggle("online.cosmetics", true), toggle("online.friendlooks", true), toggle("online.presence", false), toggle("online.inventory", true));
         module("discord", "extra", toggle("discord.server", false), toggle("discord.modules", true), toggle("discord.playtime", true));
 
         // Positionen aus dem HUD-Editor (Promille der Bildschirmgröße, -1 = Standard); erscheint nicht im Menü

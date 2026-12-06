@@ -15,11 +15,12 @@ import org.joml.Matrix3x2fStack;
 public final class Styled {
     private Styled() {}
 
-    /** Gilt für das Einstellungsmenü mit Unterseiten, Ladebildschirme, Server- und Weltenliste */
+    /** Gilt für das Einstellungsmenü mit Unterseiten, Ladebildschirme, Server- und Weltenliste und alle Menüs ohne Welt */
     public static boolean active() {
         Screen screen = MinecraftClient.getInstance().currentScreen;
         // Auch der Abbrechen-Knopf auf den eigenen Ladebildschirmen (Verbinden, Welt betreten) sowie Server- und Weltenliste im Glas-Stil
-        return Visuals.mainMenu() && (screen instanceof OptionsScreen || screen instanceof GameOptionsScreen || Loading.handles(screen)
+        // Außerhalb einer Welt jedes Menü (Direkt verbinden, Server hinzufügen, Getrennt, Bestätigen …): keine grauen Knöpfe mehr
+        return Visuals.mainMenu() && (MinecraftClient.getInstance().world == null || screen instanceof OptionsScreen || screen instanceof GameOptionsScreen || Loading.handles(screen)
             || screen instanceof net.minecraft.client.gui.screen.multiplayer.MultiplayerScreen
             || screen instanceof net.minecraft.client.gui.screen.world.SelectWorldScreen);
     }

@@ -6,9 +6,9 @@ const { PLANS, SHOP, shopItem, ITEM_PRICE, COSMETICS, planStatus, buyPlan } = re
 const FREE = {
   wings: ['wing_dragon', 'wing_phoenix', 'wing_butterfly', 'wing_mecha'], back: [], mood: [], emote: [],
   item: ['item_lantern', 'item_staff', 'item_katana', 'item_torch', 'item_rose', 'item_wand'],
-  cape: ['whitevisuals', 'orbit', 'raster', 'mono', 'cape_eclipse', 'cape_wave', 'cape_grid', 'cape_constellation', 'cape_split'],
+  cape: ['whitevisuals', 'orbit', 'raster', 'mono', 'cape_eclipse', 'cape_wave', 'cape_grid', 'cape_constellation', 'cape_split', 'cape_aurora', 'cape_sunset', 'cape_circuit'],
   hat: ['cone', 'catears', 'foxears', 'bandana', 'headset_studio', 'headset_neon', 'headset_gamer', 'headset_aurora', 'headset_mono'],
-  pet: ['fox', 'slime', 'spirit', 'bee', 'phantom', 'owl', 'bat'],
+  pet: ['fox', 'cat', 'slime', 'spirit', 'bee', 'phantom', 'owl', 'bat', 'dragon', 'penguin', 'axolotl', 'frog'],
   petspot: ['shoulder', 'float'],
   trail: ['line', 'cubes'], particles: ['snow', 'stars'], frame: ['fine', 'corner', 'double'],
 };

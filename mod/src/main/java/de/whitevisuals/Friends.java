@@ -14,7 +14,7 @@ import java.util.Map;
 
 /**
  * Freunde: Minecraft-Name → eigener Spitzname, gespeichert in whitevisuals/friends.json.
- * shortcut: nur lokal; Inventar und geteilte Wegpunkte brauchen den WhiteVisuals-Server, der später kommt.
+ * Mit Verbindung zum WhiteVisuals-Server gilt jemand erst als Freund, wenn er die Anfrage angenommen hat (Online.friends).
  */
 public final class Friends {
     private static final int LIMIT = 50;
@@ -51,8 +51,15 @@ public final class Friends {
         return trimmed.length() > 24 ? trimmed.substring(0, 24) : trimmed;
     }
 
+    /** Mit WhiteVisuals-Konto erst nach angenommener Anfrage; ohne Verbindung zählt die eigene Liste */
     boolean isFriend(String name) {
-        return name != null && all().containsKey(name.toLowerCase(Locale.ROOT));
+        if (name == null) return false;
+        Online online = OnlineClient.online;
+        if (online != null && online.online()) {
+            Online.Friend remote = online.friend(name);
+            return remote != null && remote.state().equals("accepted");
+        }
+        return all().containsKey(name.toLowerCase(Locale.ROOT));
     }
 
     /** Spitzname oder null */

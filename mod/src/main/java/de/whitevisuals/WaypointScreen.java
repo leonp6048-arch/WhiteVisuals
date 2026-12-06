@@ -11,12 +11,17 @@ import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
 import org.lwjgl.glfw.GLFW;
 
-/** Wegpunkte nach Koordinaten: X, Y, Z eintippen und hinzufügen; Liste mit Entfernen. Glaskarte im WhiteVisuals-Stil. */
+/**
+ * Lange Wegpunkte nach Koordinaten: X, Y, Z eintippen (auch Kommazahlen: frei im Raum), Art wählen und hinzufügen; Liste mit
+ * Entfernen. Klick auf das Symbol einer Zeile oder neben „Hinzufügen“ schaltet die Art weiter (Markierung, Beute, Hilfe …).
+ */
 public final class WaypointScreen extends Screen {
     private static final int W = 230, ROW = 18, WHITE = 0xFFFFFFFF, SOFT = 0xFF9C9CA6;
     private final Screen parent;
     private final String[] fields = {"", "", ""};
     private int focus = 0;
+    /** Art des nächsten Punkts */
+    private String type = "mark";
     private String notice = "";
     private long noticeAt;
     private final long opened = System.currentTimeMillis();
@@ -45,7 +50,7 @@ public final class WaypointScreen extends Screen {
         return Math.max(10, height / 2f - 90);
     }
 
-    private List<BlockPos> points() {
+    private List<Waypoints.Point> points() {
         return Visuals.waypoints == null || client.world == null ? List.of() : Visuals.waypoints.list(client);
     }
 
@@ -54,7 +59,7 @@ public final class WaypointScreen extends Screen {
         super.render(context, mouseX, mouseY, delta);
         float appear = Math.min(1, (System.currentTimeMillis() - opened) / 220f);
         float x = left(), y = top() + (1 - appear) * 8;
-        List<BlockPos> points = points();
+        List<Waypoints.Point> points = points();
         float h = 92 + Math.max(1, points.size()) * ROW;
         Hud.glow(context, x, y, W, h, 12, 0x9CC8FF, 0.35f * appear);
         Ui.card(context, x, y, W, h, 12, 0xFFFFFF, 0.95f * appear);
@@ -64,7 +69,7 @@ public final class WaypointScreen extends Screen {
 
         // Eingabe: drei Felder X Y Z und „Hinzufügen“
         String[] labels = {"X", "Y", "Z"};
-        float fx = x + 12, fy = y + 36, fw = 46;
+        float fx = x + 12, fy = y + 36, fw = 40;
         for (int i = 0; i < 3; i++) {
             boolean active = focus == i;
             Ui.round(context, fx, fy, fw, 16, 6, active ? 0x22FFFFFF : 0x12FFFFFF);
@@ -74,6 +79,11 @@ public final class WaypointScreen extends Screen {
             Ui.text(context, shown, fx + 16, fy + 4, WHITE);
             fx += fw + 4;
         }
+        // Art des neuen Punkts: Symbol in seiner Farbe, Klick schaltet weiter
+        boolean overType = over(mouseX, mouseY, fx, fy, 16, 16);
+        Ui.round(context, fx, fy, 16, 16, 6, overType ? 0x26FFFFFF : 0x12FFFFFF);
+        Ui.icon(context, Waypoints.icon(type), fx + 4, fy + 4, 8, 0xFF000000 | Waypoints.color(type));
+        fx += 20;
         float bx = fx, bw = x + W - 12 - bx;
         boolean overAdd = over(mouseX, mouseY, bx, fy, bw, 16);
         Ui.round(context, bx, fy, bw, 16, 6, overAdd ? 0xFFFFFFFF : 0xE6FFFFFF);
@@ -85,14 +95,14 @@ public final class WaypointScreen extends Screen {
         Ui.text(context, Text.translatable("whitevisuals.waypoint.list").getString(), x + 12, ly, SOFT);
         ly += 12;
         if (points.isEmpty()) Ui.text(context, Text.translatable("whitevisuals.waypoint.empty").getString(), x + 12, ly + 4, 0xFF6C6C76);
-        for (BlockPos p : points) {
+        for (Waypoints.Point p : points) {
             boolean over = over(mouseX, mouseY, x + 8, ly, W - 16, ROW - 2);
             Ui.round(context, x + 8, ly, W - 16, ROW - 2, 6, over ? 0x1AFFFFFF : 0x0DFFFFFF);
-            Ui.icon(context, Ui.Icon.PIN, x + 14, ly + 4, 8, 0xFF000000 | Visuals.settings.color("waypoints.color"));
-            String text = p.getX() + "  " + p.getY() + "  " + p.getZ();
-            Ui.text(context, text, x + 27, ly + 4.5f, WHITE);
+            Ui.icon(context, Waypoints.icon(p.type()), x + 14, ly + 4, 8, 0xFF000000 | p.color());
+            String text = Text.translatable("whitevisuals.waypoint." + p.type()).getString() + "  " + number(p.x()) + "  " + number(p.y()) + "  " + number(p.z());
+            Ui.text(context, Ui.fit(text, W - 100), x + 27, ly + 4.5f, WHITE);
             if (client.player != null) {
-                String distance = Math.round(Math.sqrt(p.getSquaredDistance(client.player.getEntityPos()))) + " m";
+                String distance = Math.round(p.pos().distanceTo(client.player.getEntityPos())) + " m";
                 Ui.text(context, distance, x + W - 56 - Ui.width(distance), ly + 4.5f, SOFT);
             }
             if (friends() != null) Ui.icon(context, Ui.Icon.EXPORT, x + W - 42, ly + 4, 8, over ? WHITE : SOFT); // an Freunde senden
@@ -100,6 +110,11 @@ public final class WaypointScreen extends Screen {
             ly += ROW;
         }
         if (System.currentTimeMillis() - noticeAt < 2500) Ui.text(context, notice, x + 12, y + h - 13, WHITE);
+    }
+
+    /** Ganze Zahl ohne Komma, sonst eine Stelle */
+    private static String number(double v) {
+        return v == Math.floor(v) ? String.valueOf((long) v) : String.format(java.util.Locale.ROOT, "%.1f", v);
     }
 
     private static boolean over(double mx, double my, float x, float y, float w, float h) {
@@ -111,18 +126,29 @@ public final class WaypointScreen extends Screen {
         float x = left(), y = top();
         float fx = x + 12, fy = y + 36;
         for (int i = 0; i < 3; i++) {
-            if (over(click.x(), click.y(), fx, fy, 46, 16)) {
+            if (over(click.x(), click.y(), fx, fy, 40, 16)) {
                 focus = i;
                 return true;
             }
-            fx += 50;
+            fx += 44;
         }
+        if (over(click.x(), click.y(), fx, fy, 16, 16)) {
+            type = Waypoints.next(type);
+            Sounds.play(true, volume());
+            return true;
+        }
+        fx += 20;
         if (over(click.x(), click.y(), fx, fy, x + W - 12 - fx, 16)) {
             add();
             return true;
         }
         float ly = y + 74;
-        for (BlockPos p : points()) {
+        for (Waypoints.Point p : points()) {
+            if (over(click.x(), click.y(), x + 10, ly, 14, ROW - 2)) {
+                Visuals.waypoints.retype(client, p, Waypoints.next(p.type()));
+                Sounds.play(true, volume());
+                return true;
+            }
             if (over(click.x(), click.y(), x + W - 32, ly, 20, ROW - 2)) {
                 Visuals.waypoints.remove(client, p);
                 Sounds.play(false, volume());
@@ -144,13 +170,17 @@ public final class WaypointScreen extends Screen {
     }
 
     /** Wegpunkt an alle Freunde; Serveradresse nur mit „Server mit Freunden teilen“ */
-    private void share(BlockPos p) {
+    private void share(Waypoints.Point point) {
+        BlockPos p = BlockPos.ofFloored(point.pos());
         Online online = friends();
         if (online == null || client.world == null) return;
         var server = client.getCurrentServerEntry();
         String address = server != null && Visuals.settings.on("online.presence") ? server.address : "";
         String dimension = client.world.getRegistryKey().getValue().toString();
-        for (Online.Friend friend : online.friends) online.share(friend.uuid(), p.getX(), p.getY(), p.getZ(), dimension, address, "");
+        String label = Text.translatable("whitevisuals.waypoint." + point.type()).getString();
+        // in einer Gruppe an die Gruppe, sonst an alle angenommenen Freunde
+        if (online.group != null) online.share("group", p.getX(), p.getY(), p.getZ(), dimension, address, label);
+        else for (Online.Friend friend : online.friends) if (friend.state().equals("accepted")) online.share(friend.uuid(), p.getX(), p.getY(), p.getZ(), dimension, address, label);
         notice = Text.translatable("whitevisuals.waypoint.shared").getString();
         noticeAt = System.currentTimeMillis();
         Sounds.play(true, volume());
@@ -158,8 +188,8 @@ public final class WaypointScreen extends Screen {
 
     private void add() {
         try {
-            BlockPos at = new BlockPos(Integer.parseInt(fields[0].trim()), Integer.parseInt(fields[1].trim()), Integer.parseInt(fields[2].trim()));
-            boolean added = Visuals.waypoints != null && Visuals.waypoints.add(client, at);
+            var at = new net.minecraft.util.math.Vec3d(Double.parseDouble(fields[0].trim()), Double.parseDouble(fields[1].trim()), Double.parseDouble(fields[2].trim()));
+            boolean added = Visuals.waypoints != null && Visuals.waypoints.add(client, at, type);
             notice = Text.translatable(added ? "whitevisuals.waypoint.added" : "whitevisuals.waypoint.full").getString();
             Sounds.play(added, volume());
         } catch (NumberFormatException wrong) {
@@ -190,7 +220,7 @@ public final class WaypointScreen extends Screen {
     public boolean charTyped(CharInput input) {
         String c = input.asString();
         // nur Zahlen und ein Minus am Anfang; höchstens 9 Zeichen
-        if (fields[focus].length() < 9 && (c.matches("\\d") || c.equals("-") && fields[focus].isEmpty())) fields[focus] += c;
+        if (fields[focus].length() < 10 && (c.equals(".") && !fields[focus].contains(".") || c.matches("\\d") || c.equals("-") && fields[focus].isEmpty())) fields[focus] += c;
         return true;
     }
 

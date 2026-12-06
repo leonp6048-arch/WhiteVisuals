@@ -136,8 +136,6 @@ public final class WhiteVisualsClient implements ClientModInitializer {
                 lastError = System.currentTimeMillis();
             }
         });
-        // Schwert-Designs: Eigenschaft für die Item-Modelle aller Schwerter (vor dem ersten Laden der Ressourcen)
-        de.whitevisuals.mixin.SelectPropertiesAccessor.whitevisuals$ids().put(net.minecraft.util.Identifier.of("whitevisuals", "sword"), SwordLook.TYPE);
         // Cosmetics am eigenen Spieler (Flügel, Hut, Rucksack, Gesicht, Gegenstand)
         net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
             if (renderer instanceof net.minecraft.client.render.entity.PlayerEntityRenderer<?> player) helper.register(new Cosmetics.Feature(player));
@@ -245,10 +243,16 @@ public final class WhiteVisualsClient implements ClientModInitializer {
             effects.tick(client);
             while (mark.wasPressed()) {
                 if (client.player != null && settings.enabled("waypoints")) {
+                    // frei im Raum: am Treffpunkt knapp vor der Fläche, ins Leere geklickt 12 Blöcke vor einem schwebend
                     var look = client.player.raycast(192, 1f, false);
-                    var at = look instanceof net.minecraft.util.hit.BlockHitResult block && look.getType() == net.minecraft.util.hit.HitResult.Type.BLOCK
-                        ? block.getBlockPos().up() : client.player.getBlockPos();
-                    Sounds.play(waypoints.toggle(client, at), client.options.getSoundVolume(net.minecraft.sound.SoundCategory.MASTER));
+                    var at = look.getType() == net.minecraft.util.hit.HitResult.Type.MISS
+                        ? client.player.getEyePos().add(client.player.getRotationVec(1f).multiply(12)) : look.getPos().add(client.player.getRotationVec(1f).multiply(-0.3));
+                    float volume = client.options.getSoundVolume(net.minecraft.sound.SoundCategory.MASTER);
+                    if (client.player.isSneaking()) Sounds.play(waypoints.toggle(client, at, "mark"), volume); // Shift: langer Wegpunkt
+                    else {
+                        waypoints.addQuick(client, at); // schneller Wegpunkt, 6 Sekunden
+                        Sounds.play(true, volume);
+                    }
                 }
             }
             moduleKeys(client, settings);

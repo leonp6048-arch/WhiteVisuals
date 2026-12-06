@@ -158,21 +158,32 @@ public final class Visuals {
         if (friends != null) friends.add(name, "");
     }
 
+    /** Für den Spieltest: schnellen Wegpunkt frei im Raum setzen */
+    public static void testQuick(net.minecraft.util.math.Vec3d at) {
+        if (waypoints != null) waypoints.addQuick(net.minecraft.client.MinecraftClient.getInstance(), at);
+    }
+
     /** Für den Spieltest: eigenen Wegpunkt setzen */
     public static void testWaypoint(net.minecraft.util.math.BlockPos pos) {
-        if (waypoints != null) waypoints.add(net.minecraft.client.MinecraftClient.getInstance(), pos);
+        if (waypoints != null) waypoints.add(net.minecraft.client.MinecraftClient.getInstance(), net.minecraft.util.math.Vec3d.ofBottomCenter(pos), "loot");
     }
 
     /** null = Schwung des Spiels */
     public static String swingStyle() {
-        if (!on("swing")) return null;
+        if (!on("swing") || emptyHand()) return null;
         String style = settings.get("swing.style");
         return style.equals("vanilla") ? null : style;
     }
 
+    /** Eigener Schwung nur mit einem Gegenstand in der Hand; mit leerer Hand schlägt die Faust wie im Spiel */
+    private static boolean emptyHand() {
+        var player = net.minecraft.client.MinecraftClient.getInstance().player;
+        return player != null && player.getMainHandStack().isEmpty() && testSwing < 0;
+    }
+
     /** Dauer eines Schwungs in Ticks; nur die Animation, Angriffe und Abklingzeit bleiben gleich */
     public static int swingDuration(int original) {
-        return on("swing") ? Math.max(1, Math.round(original * 100f / settings.number("swing.speed"))) : original;
+        return on("swing") && !emptyHand() ? Math.max(1, Math.round(original * 100f / settings.number("swing.speed"))) : original;
     }
 
     /** -1 = Wetter des Servers, sonst 0 klar, 1 Regen, 2 Gewitter (nur Anzeige) */
@@ -391,16 +402,19 @@ public final class Visuals {
             }
         }
         // Feuer-Leuchten lässt leuchtende Freunde aus, sonst überdeckt es ihr Freunde-Leuchten
+        fireHeight = 0;
         if (on("fireaura")) {
             int base = settings.color("fireaura.color"), hit = settings.color("fireaura.hit");
             if (settings.get("fireaura.who").equals("players")) {
                 for (var player : client.world.getPlayers()) {
                     if (player != client.player && !glowingFriends.contains(player.getId()) && player.squaredDistanceTo(client.player) < 40 * 40 && visible(client, player)) {
                         next.put(player.getId(), (player == target ? Ui.mix(base, hit, Stats.hitFade()) : base) | 0x010000);
+                        fireHeight = Math.max(fireHeight, apparent(client, player));
                     }
                 }
             } else if (settings.get("fireaura.who").equals("target") && target != null && target != client.player && !glowingFriends.contains(target.getId())) {
                 next.put(target.getId(), Ui.mix(base, hit, Stats.hitFade()) | 0x010000);
+                fireHeight = apparent(client, target);
             }
         }
         // Unsichtbare (Trank, Zuschauer) bekommen nie einen Umriss: sonst verriete er sie
@@ -409,6 +423,15 @@ public final class Visuals {
             return entity == null || entity.isInvisible() || entity.isSpectator();
         });
         outlines = next;
+    }
+
+    /** Höhe der größten brennenden Gestalt als Anteil der Bildhöhe: Flammen wachsen mit ihr, statt weit weg turmhoch aufzusteigen */
+    private static float fireHeight;
+
+    private static float apparent(net.minecraft.client.MinecraftClient client, net.minecraft.entity.Entity entity) {
+        double distance = Math.max(0.5, Math.sqrt(entity.squaredDistanceTo(client.gameRenderer.getCamera().getCameraPos())));
+        double fov = Math.toRadians(client.options.getFov().getValue());
+        return (float) Math.min(1, entity.getHeight() / (2 * distance * Math.tan(fov / 2)));
     }
 
     /** Spieler-Leuchten: Basic (weiß), eigene Farbe, Regenbogen (läuft), Teamfarbe (sonst eigene) */
@@ -459,7 +482,8 @@ public final class Visuals {
         entityParams.set(
             (PostShader.byteOf(settings.number("playerglow.width") / 20f) << 16) | (PostShader.byteOf(settings.number("playerglow.softness") / 100f) << 8)
                 | PostShader.byteOf(settings.number("playerglow.brightness") / 100f),
-            (PostShader.byteOf(settings.number("fireaura.size") / 200f) << 16) | (PostShader.byteOf(settings.number("fireaura.intensity") / 100f) << 8),
+            (PostShader.byteOf(settings.number("fireaura.size") / 200f) << 16) | (PostShader.byteOf(settings.number("fireaura.intensity") / 100f) << 8)
+                | PostShader.byteOf(fireHeight),
             PostShader.clock(),
             glow ? 0xFF0000 : 0,
             settings.color("fireaura.color2"));
