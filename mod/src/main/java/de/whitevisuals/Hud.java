@@ -791,9 +791,8 @@ public final class Hud {
             if (i > 0) Ui.round(context, cursor - 6, y + 4.5f, 0.6f, 6, 0, 0x2EFFFFFF);
             if (part.text().isEmpty()) Ui.icon(context, part.icon(), cursor - 0.5f, y + 1.5f, 12, 0xFF000000 | color); // Planet, taumelt langsam
             else {
-                // Icons atmen kaum merklich, versetzt nacheinander; der Text bleibt ruhig und voll lesbar
-                float breath = 0.5f + 0.5f * (float) Math.sin(System.currentTimeMillis() / 900.0 - i * 0.7);
-                Ui.icon(context, part.icon(), cursor, y + 3.5f, 8, Ui.alpha(color, 0.5f + 0.2f * breath));
+                // kleine Schleifen-Animation je Icon (tools/icons.py); der Text bleibt ruhig und voll lesbar
+                Ui.islandIcon(context, part.icon(), cursor - 0.5f, y + 3, 9, Ui.alpha(color, 0.75f));
                 Ui.text(context, part.text(), cursor + 12, y + 3.5f, 0xFFE8E8EE);
             }
             cursor += partWidth(part) + 11;

@@ -310,6 +310,71 @@ ICONS = {
 }
 
 
+# Island: sieben kleine Icons, je ISLAND_FRAMES Bilder einer ruhigen Schleife (Reihenfolge wie Ui.ISLAND)
+ISLAND_FRAMES = 16
+
+
+def island_icon(name, f):
+    """f = 0…1 durch die Schleife; Bewegungen sind klein, damit es neben Text ruhig bleibt"""
+    p = Pen()
+    t = 2 * math.pi * f
+    if name == "person":  # Kopf nickt kaum merklich, Körper als Glas
+        bob = 5 * math.sin(t)
+        p.circle(128, 78 + bob, 40, glass=True)
+        p.d.chord([52, 130, 204, 290], 180, 360, fill=GLASS, outline=255, width=W)
+    elif name == "fps":  # vier Balken wie ein Pegel, wippen versetzt
+        for i in range(4):
+            h = 60 + 90 * (0.5 + 0.5 * math.sin(t + i * 1.3))
+            x = 44 + i * 48
+            p.d.rounded_rectangle([x, 212 - h, x + 28, 212], 14, fill=GLASS * 2 if i % 2 else 255)
+    elif name == "cloud":  # Wolke mit einem Punkt, der nach oben und unten pendelt (Ping)
+        # eine Silhouette aus drei Formen, Umriss als Rand der Fläche (keine Linien innen)
+        shape = Image.new("L", (G, G), 0)
+        sd = ImageDraw.Draw(shape)
+        sd.ellipse([40, 80, 140, 180], fill=255)
+        sd.ellipse([96, 44, 212, 160], fill=255)
+        sd.rounded_rectangle([30, 124, 226, 186], 31, fill=255)
+        from PIL import ImageFilter
+        inner = shape.filter(ImageFilter.MinFilter(W + 1))
+        p.img.paste(GLASS, (0, 0), inner)
+        p.img.paste(255, (0, 0), ImageChops.subtract(shape, inner))
+        y = 214 + 14 * math.sin(t)
+        p.dot(98, y, 12)
+        p.dot(158, 228 - 14 * math.sin(t), 12, 160)
+    elif name == "clock":  # Minutenzeiger läuft einmal herum, Stundenzeiger ein Stück
+        a, b = t - math.pi / 2, t / 12 - math.pi / 3
+        p.circle(128, 128, 100, glass=True)
+        p.line((128, 128), (128 + math.cos(a) * 72, 128 + math.sin(a) * 72), w=W - 4)
+        p.line((128, 128), (128 + math.cos(b) * 46, 128 + math.sin(b) * 46))
+        p.dot(128, 128, 14)
+    elif name == "pin":  # Nadel hüpft leicht, der Ring am Boden atmet
+        hop = 10 * abs(math.sin(t))
+        p.d.chord([64, 24 - hop, 192, 152 - hop], 150, 390, fill=GLASS, outline=255, width=W)
+        p.line((74, 116 - hop), (128, 200 - hop), (182, 116 - hop))
+        p.dot(128, 86 - hop, 20)
+        r = 46 + 10 * (1 - abs(math.sin(t)))
+        p.d.ellipse([128 - r, 222 - r * 0.25, 128 + r, 222 + r * 0.25], outline=255, width=12)
+    elif name == "signal":  # vier Balken füllen sich nacheinander (TPS)
+        lit = int(f * 5) % 5
+        for i in range(4):
+            h = 50 + i * 46
+            x = 40 + i * 50
+            p.d.rounded_rectangle([x, 220 - h, x + 32, 220], 10, fill=255 if i < lit or lit == 0 else GLASS, outline=255, width=8)
+    elif name == "gauge":  # Nadel schwingt weich hin und her (BPS)
+        p.arc(128, 160, 100, 180, 360)
+        for k in range(5):
+            a = math.pi + k * math.pi / 4
+            p.line((128 + math.cos(a) * 80, 160 + math.sin(a) * 80), (128 + math.cos(a) * 96, 160 + math.sin(a) * 96), w=10)
+        a = math.pi + math.pi * (0.5 + 0.35 * math.sin(t))
+        p.d.pieslice([28, 60, 228, 260], 180, math.degrees(a), fill=GLASS)
+        p.line((128, 160), (128 + math.cos(a) * 82, 160 + math.sin(a) * 82))
+        p.dot(128, 160, 18)
+    return p.img
+
+
+ISLAND = ["person", "fps", "cloud", "clock", "pin", "signal", "gauge"]
+
+
 def module_order():
     catalog = (ROOT / "src/main/java/de/whitevisuals/Catalog.java").read_text(encoding="utf-8")
     return re.findall(r'module\("([a-z]+)"', catalog)
@@ -397,10 +462,18 @@ def main():
         for i, frame in enumerate(frames):
             strip.paste(frame.resize((size, size), Image.LANCZOS), (i * size, 0))
         white(strip).save(out / f"{size}.png", optimize=True)
+    island = [island_icon(name, f / ISLAND_FRAMES) for name in ISLAND for f in range(ISLAND_FRAMES)]
+    out = ASSETS / "island"
+    out.mkdir(parents=True, exist_ok=True)
+    for size in SIZES:
+        strip = Image.new("L", (size * len(island), size), 0)
+        for i, frame in enumerate(island):
+            strip.paste(frame.resize((size, size), Image.LANCZOS), (i * size, 0))
+        white(strip).save(out / f"{size}.png", optimize=True)
     print("ok", len(masters), "Modul-Icons,", FRAMES, "Planeten-Bilder,", len(SIZES), "Größen")
     if "--preview" in __import__("sys").argv:
-        sheet = Image.new("L", (16 * 72, ((len(masters) + 15) // 16 + 1) * 72), 0)
-        for i, master in enumerate(masters + frames[:8]):
+        sheet = Image.new("L", (16 * 72, ((len(masters) + 15) // 16 + 3) * 72), 0)
+        for i, master in enumerate(masters + frames[:8] + island[::4]):
             sheet.paste(master.resize((64, 64), Image.LANCZOS), ((i % 16) * 72 + 4, (i // 16) * 72 + 4))
         sheet.save(ROOT / "build/icons-preview.png")
 

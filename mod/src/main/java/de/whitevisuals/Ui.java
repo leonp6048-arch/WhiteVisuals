@@ -282,6 +282,22 @@ final class Ui {
         strip(context, "planet", STRIP_SIZES, frame, PLANET_FRAMES, x, y, size, argb);
     }
 
+    /** Animierte Island-Icons (tools/icons.py, ISLAND): Icon → Platz im Streifen und Dauer einer Schleife in ms */
+    private static final java.util.Map<Icon, int[]> ISLAND = java.util.Map.of(Icon.PERSON, new int[] {0, 4000}, Icon.FPS, new int[] {1, 1400},
+        Icon.CLOUD, new int[] {2, 2400}, Icon.CLOCK, new int[] {3, 8000}, Icon.PIN, new int[] {4, 1600}, Icon.SIGNAL, new int[] {5, 3000}, Icon.GAUGE, new int[] {6, 3600});
+    private static final int ISLAND_FRAMES = 16;
+
+    /** Island-Icon als ruhige Schleife (Pegel wippt, Zeiger laufen, Nadel hüpft …); ohne eigene Animation das normale Icon */
+    static void islandIcon(DrawContext context, Icon icon, float x, float y, float size, int argb) {
+        int[] spec = ISLAND.get(icon);
+        if (spec == null) {
+            icon(context, icon, x, y, size, argb);
+            return;
+        }
+        int frame = (int) (System.currentTimeMillis() % spec[1] * ISLAND_FRAMES / spec[1]);
+        strip(context, "island", STRIP_SIZES, spec[0] * ISLAND_FRAMES + frame, ISLAND.size() * ISLAND_FRAMES, x, y, size, argb);
+    }
+
     static void icon(DrawContext context, Icon icon, float x, float y, float size, int argb) {
         if (icon == Icon.PLANET) {
             planet(context, x, y, size, argb);

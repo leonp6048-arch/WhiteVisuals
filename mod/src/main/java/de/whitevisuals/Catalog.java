@@ -3,6 +3,7 @@ package de.whitevisuals;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.stream.Stream;
 import java.util.Map;
 
 /** Alle Module mit Kategorie und Einstellungen. Ohne Minecraft-Klassen. Namen stehen in den Sprachdateien. */
@@ -232,8 +233,9 @@ public final class Catalog {
         module("customsounds", "extra", sound("customsounds.critsound", "crack"), sound("customsounds.hitsound", "off"), sound("customsounds.clicksound", "glass"),
             slider("customsounds.volume", 70, 0, 100), slider("customsounds.pitch", 100, 50, 200));
         module("autosprint", "extra");
-        module("fastswap", "extra", key("fastswap.back", 0), key("fastswap.sword", 0), key("fastswap.axe", 0), key("fastswap.mace", 0), key("fastswap.pickaxe", 0),
-            key("fastswap.pearl", 0), key("fastswap.gapple", 0), key("fastswap.windcharge", 0), key("fastswap.bow", 0), key("fastswap.firework", 0), key("fastswap.totem", 0));
+        // Fast Swap: eine Taste je PvP-Gegenstand (Swaps.ITEMS), dazu „back“ = zuletzt gewähltes Fach
+        module("fastswap", "extra", Stream.of("back", "sword", "axe", "mace", "spear", "trident", "pickaxe", "pearl", "gapple", "egapple", "chorus", "potion", "drink", "xpbottle", "windcharge", "bow", "crossbow", "snowball", "rod", "cobweb", "waterbucket", "lavabucket", "flint", "obsidian", "crystal", "anchor", "glowstone", "blocks", "firework", "totem", "shield")
+            .map(item -> key("fastswap." + item, 0)).toArray(Option[]::new));
         module("fastxp", "extra", slider("fastxp.rate", 2, 1, 4), key("fastxp.hold", 0));
         module("elytraswap", "extra", key("elytraswap.swap", 71));
         module("autorespawn", "extra");

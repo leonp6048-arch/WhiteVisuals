@@ -26,19 +26,43 @@ public final class Swaps {
     private static final int CHEST_SLOT = 6, OFFHAND_BUTTON = 40;
 
     /** Gegenstände mit eigener Fast-Swap-Taste: Name der Einstellung → passt dieser Stapel? */
-    static final java.util.Map<String, Predicate<ItemStack>> ITEMS = new java.util.LinkedHashMap<>();
+    public static final java.util.Map<String, Predicate<ItemStack>> ITEMS = new java.util.LinkedHashMap<>();
     static {
         ITEMS.put("sword", s -> s.isIn(ItemTags.SWORDS));
         ITEMS.put("axe", s -> s.isIn(ItemTags.AXES));
         ITEMS.put("mace", s -> s.isOf(Items.MACE));
+        ITEMS.put("spear", s -> s.isIn(ItemTags.SPEARS));
+        ITEMS.put("trident", s -> s.isOf(Items.TRIDENT));
         ITEMS.put("pickaxe", s -> s.isIn(ItemTags.PICKAXES));
         ITEMS.put("pearl", s -> s.isOf(Items.ENDER_PEARL));
-        ITEMS.put("gapple", s -> s.isOf(Items.GOLDEN_APPLE) || s.isOf(Items.ENCHANTED_GOLDEN_APPLE));
+        ITEMS.put("gapple", s -> s.isOf(Items.GOLDEN_APPLE));
+        ITEMS.put("egapple", s -> s.isOf(Items.ENCHANTED_GOLDEN_APPLE));
+        ITEMS.put("chorus", s -> s.isOf(Items.CHORUS_FRUIT));
+        ITEMS.put("potion", s -> s.isOf(Items.SPLASH_POTION) || s.isOf(Items.LINGERING_POTION));
+        ITEMS.put("drink", s -> s.isOf(Items.POTION));
+        ITEMS.put("xpbottle", s -> s.isOf(Items.EXPERIENCE_BOTTLE));
         ITEMS.put("windcharge", s -> s.isOf(Items.WIND_CHARGE));
-        ITEMS.put("bow", s -> s.isOf(Items.BOW) || s.isOf(Items.CROSSBOW));
+        ITEMS.put("bow", s -> s.isOf(Items.BOW));
+        ITEMS.put("crossbow", s -> s.isOf(Items.CROSSBOW));
+        ITEMS.put("snowball", s -> s.isOf(Items.SNOWBALL) || s.isOf(Items.EGG));
+        ITEMS.put("rod", s -> s.isOf(Items.FISHING_ROD));
+        ITEMS.put("cobweb", s -> s.isOf(Items.COBWEB));
+        ITEMS.put("waterbucket", s -> s.isOf(Items.WATER_BUCKET));
+        ITEMS.put("lavabucket", s -> s.isOf(Items.LAVA_BUCKET));
+        ITEMS.put("flint", s -> s.isOf(Items.FLINT_AND_STEEL));
+        ITEMS.put("obsidian", s -> s.isOf(Items.OBSIDIAN));
+        ITEMS.put("crystal", s -> s.isOf(Items.END_CRYSTAL));
+        ITEMS.put("anchor", s -> s.isOf(Items.RESPAWN_ANCHOR));
+        ITEMS.put("glowstone", s -> s.isOf(Items.GLOWSTONE));
+        ITEMS.put("blocks", s -> s.getItem() instanceof net.minecraft.item.BlockItem && !s.isOf(Items.OBSIDIAN) && !s.isOf(Items.COBWEB)
+            && !s.isOf(Items.RESPAWN_ANCHOR) && !s.isOf(Items.GLOWSTONE)); // Bau-Blöcke zum Abschirmen
         ITEMS.put("firework", s -> s.isOf(Items.FIREWORK_ROCKET));
         ITEMS.put("totem", s -> s.isOf(Items.TOTEM_OF_UNDYING)); // in die Zweithand
+        ITEMS.put("shield", s -> s.isOf(Items.SHIELD)); // in die Zweithand
     }
+
+    /** Kommen in die Zweithand statt ins gewählte Fach */
+    static final java.util.Set<String> OFFHAND = java.util.Set.of("totem", "shield");
 
     private static int current = -1, previous = -1, xpReturn = -1;
     private static final java.util.Set<String> down = new java.util.HashSet<>();
@@ -55,7 +79,7 @@ public final class Swaps {
         if (free && settings.enabled("fastswap")) {
             if (pressed(client, settings, "fastswap.back") && previous >= 0 && previous < 9) player.getInventory().setSelectedSlot(previous);
             for (var item : ITEMS.entrySet()) {
-                if (pressed(client, settings, "fastswap." + item.getKey())) bring(client, item.getValue(), item.getKey().equals("totem"));
+                if (pressed(client, settings, "fastswap." + item.getKey())) bring(client, item.getValue(), OFFHAND.contains(item.getKey()));
             }
         }
         fastXp(client, settings, free);
@@ -123,7 +147,7 @@ public final class Swaps {
 
     /** Für den Spieltest: Fast-Swap-Taste eines Gegenstands wie per Druck */
     public static void testBring(MinecraftClient client, String item) {
-        bring(client, ITEMS.get(item), item.equals("totem"));
+        bring(client, ITEMS.get(item), OFFHAND.contains(item));
     }
 
     /** Für den Spieltest: ein Elytra-Tausch wie per Taste */

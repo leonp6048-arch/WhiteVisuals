@@ -800,6 +800,9 @@ public final class HudGameTest implements FabricClientGameTest {
             world.getServer().runCommand("item replace entity @a inventory.14 with minecraft:totem_of_undying");
             context.waitTicks(5);
             context.runOnClient(client -> {
+                for (String item : de.whitevisuals.Swaps.ITEMS.keySet()) { // jede Fast-Swap-Taste hat ihre Einstellung im Menü
+                    if (de.whitevisuals.Catalog.MODULES.get("fastswap").options().stream().noneMatch(o -> o.key().equals("fastswap." + item))) throw new AssertionError("Fast Swap ohne Taste: " + item);
+                }
                 de.whitevisuals.Swaps.testBring(client, "mace");
                 de.whitevisuals.Swaps.testBring(client, "totem");
             });
