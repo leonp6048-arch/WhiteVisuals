@@ -154,6 +154,8 @@ final class WorldFx {
         }
         near = client.world.getOtherEntities(null, client.player.getBoundingBox().expand(48), entity -> true);
         trackPearls(client);
+        if (settings.enabled("pixelart")) pixelTick(client);
+        else pixels.clear();
         for (Entity entity : near) if (entity instanceof LivingEntity living && living.isDead()) Visuals.forgetPops(living);
         // Kill-Effekt: das zuletzt getroffene Ziel ist gestorben
         LivingEntity target = Stats.target();
@@ -397,6 +399,7 @@ final class WorldFx {
         if (!bursts.isEmpty()) blockBursts(now);
         if (!pearls.isEmpty()) pearls(client, tickDelta);
         if (settings.enabled("flighttrails")) flightTrails(client, tickDelta);
+        if (!pixels.isEmpty()) pixelDraw(tickDelta);
         else if (!flights.isEmpty()) flights.clear();
         if (settings.enabled("aura") && !client.options.getPerspective().isFirstPerson()) aura(client, tickDelta, now);
         if (settings.enabled("breadcrumbs") && crumbs.size() > 1) breadcrumbs();
@@ -2851,6 +2854,114 @@ final class WorldFx {
         }
     }
 
+    /* ---------- Pixel-Art-Modus: beim Gehen und Elytra-Flug zerfällt der Körper in Würfel in den Farben des Skins ---------- */
+
+    /** Ein Würfel: Ort und Geschwindigkeit je Tick, Farbe, Lebensdauer und Alter in Ticks, Größe (halbe Kante) */
+    private static final class Pixel {
+        Vec3d pos, prev, vel;
+        final int rgb;
+        int life, age;
+        final double half;
+
+        Pixel(Vec3d pos, Vec3d vel, int rgb, int life, double half) {
+            this.pos = this.prev = pos;
+            this.vel = vel;
+            this.rgb = rgb;
+            this.life = life;
+            this.half = half;
+        }
+    }
+
+    private final List<Pixel> pixels = new ArrayList<>();
+    /** Farben je Skin-Textur: aus Kopf, Rumpf, Armen und Beinen gesammelt */
+    private final java.util.Map<net.minecraft.util.Identifier, int[]> skinColors = new java.util.HashMap<>();
+
+    /** Gehen (am Boden, in Bewegung) oder Elytra-Flug; sonst nichts Neues, und Vorhandenes zerfällt rasch */
+    private void pixelTick(MinecraftClient client) {
+        boolean everyone = settings.get("pixelart.who").equals("players");
+        double amount = settings.number("pixelart.amount") / 100.0, size = settings.number("pixelart.size") / 100.0;
+        java.util.Random rnd = new java.util.Random();
+        for (var player : client.world.getPlayers()) {
+            if (player != client.player && (!everyone || player.squaredDistanceTo(client.player) > 48 * 48)) continue;
+            if (player.isInvisible()) continue;
+            boolean gliding = player.isGliding() && settings.on("pixelart.elytra");
+            double speed = player.getVelocity().horizontalLength();
+            boolean walking = settings.on("pixelart.walk") && player.isOnGround() && speed > 0.04 && !player.isSneaking();
+            if (!gliding && !walking) continue;
+            int[] colors = skinColors(client, player);
+            Vec3d feet = player.getEntityPos();
+            double yaw = Math.toRadians(player.getBodyYaw());
+            Vec3d side = new Vec3d(Math.cos(yaw), 0, Math.sin(yaw)), back = player.getVelocity().multiply(-1);
+            int count = (int) Math.round((gliding ? 12 : 4 + speed * 20) * amount);
+            for (int i = 0; i < count; i++) {
+                Vec3d at;
+                if (gliding && rnd.nextFloat() < 0.6f) { // Flügel: entlang der ausgebreiteten Arme
+                    double span = (rnd.nextDouble() * 2 - 1) * 1.5;
+                    at = feet.add(side.multiply(span)).add(0, 0.3 + rnd.nextDouble() * 0.3, 0);
+                } else { // auf dem Körper, innerhalb seiner Breite und Höhe
+                    // eigene Figur in der Ich-Sicht: nur unterhalb der Kamera, sonst flimmert es vor den Augen
+                    double top = player == client.player && client.options.getPerspective().isFirstPerson() ? 1.1 : player.getHeight();
+                    at = feet.add(side.multiply((rnd.nextDouble() - 0.5) * 0.6)).add(0, rnd.nextDouble() * top, 0)
+                        .add((rnd.nextDouble() - 0.5) * 0.3, 0, (rnd.nextDouble() - 0.5) * 0.3);
+                }
+                // bleiben in der Welt stehen und treiben leicht nach hinten und unten: der Spieler läuft oder fliegt aus ihnen heraus
+                Vec3d vel = back.multiply(gliding ? 0.08 : 0.25).add((rnd.nextDouble() - 0.5) * 0.04, rnd.nextDouble() * 0.04, (rnd.nextDouble() - 0.5) * 0.04);
+                int life = gliding ? 22 + rnd.nextInt(18) : 10 + rnd.nextInt(10);
+                pixels.add(new Pixel(at, vel, colors[rnd.nextInt(colors.length)], life, (0.05 + rnd.nextDouble() * 0.04) * size));
+            }
+        }
+        for (var it = pixels.iterator(); it.hasNext();) {
+            Pixel p = it.next();
+            p.prev = p.pos;
+            p.pos = p.pos.add(p.vel);
+            p.vel = p.vel.multiply(0.92).add(0, -0.012, 0);
+            if (++p.age >= p.life) it.remove();
+        }
+        if (pixels.size() > 1500) pixels.subList(0, pixels.size() - 1500).clear(); // älteste zuerst weg
+    }
+
+    private void pixelDraw(float tickDelta) {
+        Vec3d fwd = up.crossProduct(right);
+        for (Pixel p : pixels) {
+            double k = 1 - (p.age + tickDelta) / p.life; // schrumpft bis zum Verschwinden
+            if (k <= 0) continue;
+            box(p.prev.lerp(p.pos, tickDelta), right, fwd, p.half * k, p.half * k, p.half * k, p.rgb);
+        }
+    }
+
+    /** Farbpalette eines Skins (deckende Pixel aus Kopf, Rumpf, Armen, Beinen); ohne Zugriff auf die Textur ein neutrales Grau-Blau */
+    private int[] skinColors(MinecraftClient client, net.minecraft.client.network.AbstractClientPlayerEntity player) {
+        var id = player.getSkin().body().texturePath();
+        return skinColors.computeIfAbsent(id, key -> {
+            net.minecraft.client.texture.NativeImage image = null;
+            boolean own = false;
+            if (client.getTextureManager().getTexture(key) instanceof net.minecraft.client.texture.NativeImageBackedTexture backed) image = backed.getImage();
+            if (image == null) {
+                try (var in = client.getResourceManager().open(key)) {
+                    image = net.minecraft.client.texture.NativeImage.read(in);
+                    own = true;
+                } catch (java.io.IOException | RuntimeException missing) {
+                    return new int[] {0x8A92AD, 0x4F6FA8, 0xC9CED8, 0x3A3F4A};
+                }
+            }
+            List<Integer> found = new ArrayList<>();
+            int[][] areas = {{8, 8, 16, 16}, {20, 20, 28, 32}, {44, 20, 48, 32}, {4, 20, 8, 32}}; // Kopf, Rumpf, Arm, Bein (je Vorderseite)
+            for (int[] r : areas) {
+                for (int y = r[1]; y < r[3] && y < image.getHeight(); y += 2) {
+                    for (int x = r[0]; x < r[2] && x < image.getWidth(); x += 2) {
+                        int argb = image.getColorArgb(x, y);
+                        if ((argb >>> 24) > 200) found.add(argb & 0xFFFFFF);
+                    }
+                }
+            }
+            if (own) image.close();
+            if (found.isEmpty()) return new int[] {0x8A92AD, 0x4F6FA8, 0xC9CED8, 0x3A3F4A};
+            int[] out = new int[found.size()];
+            for (int i = 0; i < out.length; i++) out[i] = found.get(i);
+            return out;
+        });
+    }
+
     /* ---------- Flugspuren: Dreizack, Enderperle, Pfeil, Elytra ---------- */
 
     /** Schlüssel (Wesen, bei Elytra je Flügelspitze) → letzte Punkte, neueste zuletzt */
@@ -2870,8 +2981,12 @@ final class WorldFx {
                 if (settings.on("flighttrails.trident") && flying) record(live, e.getId() * 2, at, length);
             } else if (e instanceof net.minecraft.entity.projectile.thrown.EnderPearlEntity) {
                 if (settings.on("flighttrails.pearl") && flying) record(live, e.getId() * 2, at.add(0, 0.12, 0), length);
+            } else if (e instanceof net.minecraft.entity.projectile.AbstractWindChargeEntity) {
+                if (settings.on("flighttrails.windcharge") && flying) record(live, e.getId() * 2, at.add(0, 0.15, 0), length);
             } else if (e instanceof net.minecraft.entity.projectile.PersistentProjectileEntity) {
                 if (settings.on("flighttrails.arrow") && flying) record(live, e.getId() * 2, at, length);
+            } else if (e instanceof net.minecraft.entity.projectile.thrown.ThrownItemEntity) { // Schneeball, Ei, Tränke, Erfahrungsfläschchen
+                if (settings.on("flighttrails.thrown") && flying) record(live, e.getId() * 2, at.add(0, 0.12, 0), length);
             } else if (e instanceof net.minecraft.entity.player.PlayerEntity player && player.isGliding() && settings.on("flighttrails.elytra")
                 && !(player == client.player && firstPerson)) {
                 // zwei Spuren an den Flügelspitzen, quer zur Flugrichtung
@@ -2890,7 +3005,7 @@ final class WorldFx {
                 if (entry.getValue().size() < 2) it.remove();
             }
         }
-        for (var points : flights.values()) flight(style, points, first, second);
+        for (var entry : flights.entrySet()) flight(style, entry.getValue(), first, second, entry.getKey());
     }
 
     private void record(java.util.Set<Integer> live, int key, Vec3d at, int length) {
@@ -2900,8 +3015,9 @@ final class WorldFx {
         while (points.size() > length) points.pollFirst();
     }
 
-    private void flight(String style, java.util.ArrayDeque<Vec3d> points, int first, int second) {
+    private void flight(String style, java.util.ArrayDeque<Vec3d> points, int first, int second, int key) {
         int n = points.size(), i = 0;
+        double time = (System.currentTimeMillis() % 1_000_000L) / 1000.0;
         Vec3d previous = null;
         for (Vec3d at : points) {
             float k = (float) i / Math.max(1, n - 1); // 0 = ältester, 1 = neuester Punkt
@@ -2921,6 +3037,41 @@ final class WorldFx {
                     }
                 }
                 case "smoke" -> orb(at, 0.05 + 0.25 * (1 - k), Ui.mix(color, 0x8A8A94, 0.5f), 0.22f * k);
+                case "spiral" -> { // zwei Fäden winden sich um die Bahn
+                    if (previous != null) {
+                        Vec3d dir = at.subtract(previous);
+                        if (dir.lengthSquared() > 1e-6) {
+                            Vec3d side = dir.crossProduct(new Vec3d(0, 1, 0));
+                            side = side.lengthSquared() < 1e-6 ? right : side.normalize();
+                            Vec3d lift = side.crossProduct(dir).normalize();
+                            for (int strand = 0; strand < 2; strand++) {
+                                double a = i * 0.9 + strand * Math.PI + time * 4;
+                                Vec3d off = side.multiply(Math.cos(a) * 0.16 * k).add(lift.multiply(Math.sin(a) * 0.16 * k));
+                                orb(at.add(off), 0.04 + 0.05 * k, strand == 0 ? first : second, 0.8f * k);
+                            }
+                        }
+                    }
+                }
+                case "pixels" -> { // kleine Würfel lösen sich von der Bahn, fallen und werden kleiner (Pixel-Stil)
+                    if (i % 2 == 0) {
+                        java.util.Random r = new java.util.Random(key * 31L + i);
+                        double age = 1 - k;
+                        Vec3d drift = new Vec3d(r.nextDouble() - 0.5, r.nextDouble() * 0.5 - age, r.nextDouble() - 0.5).multiply(0.35 * age);
+                        double half = 0.05 * (0.35 + 0.65 * k);
+                        box(at.add(drift), right, up.crossProduct(right), half, half, half, r.nextBoolean() ? first : second);
+                    }
+                }
+                case "rainbow" -> {
+                    int hue = java.awt.Color.HSBtoRGB((float) ((i * 0.04 + time * 0.3) % 1.0), 0.7f, 1f) & 0xFFFFFF;
+                    if (previous != null) line(previous, at, 0.015 + 0.05 * k, hue, 0.85f * k);
+                }
+                case "comet" -> { // heller Kopf, langer weicher Schweif
+                    if (previous != null) line(previous, at, 0.1 * k, color, 0.18f * k);
+                    if (i == n - 1) {
+                        orb(at, 0.35, first, 0.5f);
+                        orb(at, 0.12, 0xFFFFFF, 0.9f);
+                    }
+                }
                 default -> { // ribbon: Band, zum Ende schmal und durchsichtig
                     if (previous != null) {
                         line(previous, at, 0.015 + 0.06 * k, color, 0.85f * k);

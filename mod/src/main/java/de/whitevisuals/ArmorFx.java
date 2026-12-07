@@ -40,45 +40,79 @@ public final class ArmorFx {
         // Shaderpacks dämpfen durchscheinende Schichten stark: dort fließt zusätzlich die Rüstung selbst im Takt zur Effektfarbe
         if (HandShader.irisPack()) {
             double t = (System.currentTimeMillis() % 3_600_000L) / 1000.0 * s.number("armorfx.speed") / 100f;
-            float swing = 0.5f + 0.5f * (float) Math.sin(t * 1.7);
-            int effect = Ui.mix(s.color("armorfx.color"), s.color("armorfx.color2"), swing);
-            rgb = Ui.mix(rgb, mul(0xFFFFFF, effect), (0.3f + 0.45f * swing) * s.number("armorfx.intensity") / 100f);
+            Look look = look(s.get("armorfx.style"), t, s.color("armorfx.color"), s.color("armorfx.color2"));
+            rgb = Ui.mix(rgb, look.rgb(), 0.75f * look.beat() * s.number("armorfx.intensity") / 100f);
         }
         return argb & 0xFF000000 | rgb;
     }
 
     /**
-     * Leuchtschicht auf derselben Form, gleich nach dem Rüstungsteil selbst. Nur Schichten des Spiels, die Iris kennt (eigene
-     * Shader ersetzte Iris, deshalb war der Effekt mit Shaderpack unsichtbar):
-     * 1. die Rüstungstextur noch einmal, leuchtend in der Effektfarbe, im Takt des Stils: durchsichtige Stellen bleiben frei;
-     * 2. bei Mustern zusätzlich die wandernde Energie-Schicht des geladenen Creepers, außer am Helm (sie läge sonst übers Gesicht).
+     * Leuchtschicht auf derselben Form, gleich nach dem Rüstungsteil selbst. Nur Schichten des Spiels, die Iris kennt:
+     * 1. die Rüstungstextur noch einmal, leuchtend in der Effektfarbe: liegt genau auf den Pixeln der Rüstung (durchsichtige
+     *    Stellen wie das Helm-Gesicht bleiben frei), Stärke und Farbe folgen dem Stil;
+     * 2. nur bei energy, glint, wave zusätzlich ein feines wanderndes Muster (Energie-Schicht des geladenen Creepers), schwach
+     *    dosiert und nie am Helm, damit es edel statt fleckig wirkt.
      */
     public static <S> void overlay(RenderCommandQueue queue, Model<? super S> model, S state, MatrixStack matrices, Identifier texture, ItemStack stack) {
         var s = Visuals.settings;
         String style = s.get("armorfx.style");
-        float speed = s.number("armorfx.speed") / 100f, intensity = s.number("armorfx.intensity") / 100f;
-        double t = (System.currentTimeMillis() % 3_600_000L) / 1000.0 * speed;
-        float swing = 0.5f + 0.5f * (float) Math.sin(t * 1.7), phase = (float) (t * 0.25 % 1.0);
-        int rgb = Ui.mix(s.color("armorfx.color"), s.color("armorfx.color2"), swing);
-        float beat = switch (style) {
-            case "glow" -> 0.45f + 0.55f * swing;
-            case "energy" -> 0.55f + 0.45f * (float) (Math.sin(t * 5.3) * Math.sin(t * 3.1 + 1));
-            case "glint" -> 0.35f + 0.65f * (float) Math.pow(0.5 + 0.5 * Math.sin(t * 2.4), 3);
-            case "shimmer" -> 0.25f + 0.75f * (float) Math.exp(-Math.pow(phase - 0.5, 2) / 0.012);
-            default -> 0.4f + 0.6f * (0.5f + 0.5f * (float) Math.sin(t * 2.2));
-        };
-        if (texture != null) submit(queue, model, state, matrices, RenderLayers.entityTranslucentEmissive(texture), intensity * beat * 0.85f, rgb);
+        float intensity = s.number("armorfx.intensity") / 100f;
+        double t = (System.currentTimeMillis() % 3_600_000L) / 1000.0 * s.number("armorfx.speed") / 100f;
+        Look look = look(style, t, s.color("armorfx.color"), s.color("armorfx.color2"));
+        int rgb = look.rgb();
+        if (texture != null) submit(queue, model, state, matrices, RenderLayers.entityTranslucentEmissive(texture), intensity * look.beat() * 0.8f, rgb);
         var equippable = stack.get(net.minecraft.component.DataComponentTypes.EQUIPPABLE);
-        if (style.equals("glow") || equippable != null && equippable.slot() == net.minecraft.entity.EquipmentSlot.HEAD) return;
-        float scroll = (float) (t * 0.06 % 1.0);
+        boolean helmet = equippable != null && equippable.slot() == net.minecraft.entity.EquipmentSlot.HEAD;
+        if (helmet || !(style.equals("energy") || style.equals("glint") || style.equals("wave"))) return;
+        float scroll = (float) (t * 0.05 % 1.0);
         RenderLayer layer = switch (style) {
             case "energy" -> RenderLayers.energySwirl(tile("energy"), scroll, scroll * 0.7f);
             case "glint" -> RenderLayers.energySwirl(tile("glint"), scroll * 1.6f, 0);
-            case "shimmer" -> RenderLayers.energySwirl(tile("shimmer"), phase, 0);
             default -> RenderLayers.energySwirl(tile("wave"), 0, scroll * 1.5f);
         };
-        // die Energie-Schicht addiert: Farbe mit der Stärke vormultiplizieren, sonst wird helle Rüstung nur weiß
-        submit(queue, model, state, matrices, layer, 1, scale(rgb, 0.3f + 0.5f * intensity));
+        // die Energie-Schicht addiert: Farbe schwach vormultiplizieren, sonst wird helle Rüstung weiß und fleckig
+        submit(queue, model, state, matrices, layer, 1, scale(rgb, 0.12f + 0.28f * intensity));
+    }
+
+    /**
+     * Stärke (0…1) und Farbe eines Stils zur Zeit t.
+     * glow atmet · heartbeat Herzschlag · energy flackert · glint Glanz in Wellen · shimmer Lichtstreif · wave gleichmäßig ·
+     * rainbow Farbkreis · frost kühles Weißblau · ember Glut, die glimmt · duo wechselt langsam zwischen beiden Farben
+     */
+    record Look(float beat, int rgb) {}
+
+    static Look look(String style, double t, int first, int second) {
+        float swing = 0.5f + 0.5f * (float) Math.sin(t * 1.7), phase = (float) (t * 0.25 % 1.0);
+        float beat;
+        int rgb = Ui.mix(first, second, swing);
+        switch (style) {
+            case "glow" -> beat = 0.45f + 0.55f * swing;
+            case "heartbeat" -> { // zwei kurze Schläge, dann Ruhe
+                double p = t * 1.1 % 1.0;
+                beat = 0.25f + 0.75f * (float) Math.max(Math.exp(-Math.pow((p - 0.1) / 0.05, 2)), 0.7 * Math.exp(-Math.pow((p - 0.3) / 0.05, 2)));
+            }
+            case "energy" -> beat = 0.55f + 0.45f * (float) (Math.sin(t * 5.3) * Math.sin(t * 3.1 + 1));
+            case "glint" -> beat = 0.35f + 0.65f * (float) Math.pow(0.5 + 0.5 * Math.sin(t * 2.4), 3);
+            case "shimmer" -> beat = 0.25f + 0.75f * (float) Math.exp(-Math.pow(phase - 0.5, 2) / 0.012);
+            case "rainbow" -> {
+                beat = 0.75f;
+                rgb = java.awt.Color.HSBtoRGB((float) (t * 0.12 % 1.0), 0.65f, 1f) & 0xFFFFFF;
+            }
+            case "frost" -> {
+                beat = 0.5f + 0.2f * swing;
+                rgb = Ui.mix(0xBFEFFF, 0xFFFFFF, swing);
+            }
+            case "ember" -> {
+                beat = 0.45f + 0.35f * (float) (0.5 + 0.5 * Math.sin(t * 2.3) * Math.sin(t * 0.7 + 2));
+                rgb = Ui.mix(0xFF3B1F, 0xFFB23A, swing);
+            }
+            case "duo" -> {
+                beat = 0.7f;
+                rgb = Ui.mix(first, second, (float) (0.5 + 0.5 * Math.sin(t * 0.6)));
+            }
+            default -> beat = 0.4f + 0.6f * (0.5f + 0.5f * (float) Math.sin(t * 2.2)); // wave
+        }
+        return new Look(beat, rgb);
     }
 
     private static <S> void submit(RenderCommandQueue queue, Model<? super S> model, S state, MatrixStack matrices, RenderLayer layer, float alpha, int rgb) {

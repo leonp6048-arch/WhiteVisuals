@@ -674,7 +674,7 @@ public final class HudGameTest implements FabricClientGameTest {
                 client.options.setPerspective(Perspective.THIRD_PERSON_FRONT);
                 client.inGameHud.getChatHud().clear(false);
             });
-            for (String style : new String[] {"energy", "glow", "shimmer"}) {
+            for (String style : new String[] {"energy", "heartbeat", "rainbow", "ember"}) {
                 config("\"armorfx\",\"aura\",\"hat\"", "\"armorfx.style\":\"" + style + "\",\"armorfx.color\":\"#ff4fd8\",\"armorfx.color2\":\"#8f7bff\",\"armorfx.tint\":\"#8f7bff\",\"armorfx.tintstrength\":\"40\",\"aura.style\":\"orbit\"");
                 context.waitTicks(30);
                 context.takeScreenshot("v20-armorfx-" + style);
@@ -734,12 +734,29 @@ public final class HudGameTest implements FabricClientGameTest {
             config("\"flighttrails\"", "\"flighttrails.style\":\"ribbon\"");
             context.runOnClient(client -> client.options.setPerspective(Perspective.THIRD_PERSON_BACK));
             context.waitTicks(25);
-            for (String entity : new String[] {"arrow", "trident", "ender_pearl"}) {
+            for (String entity : new String[] {"arrow", "trident", "ender_pearl", "wind_charge", "snowball"}) {
                 world.getServer().runCommand("execute at @p run summon minecraft:" + entity + " ~-6 ~3 ~5 {Motion:[0.9d,0.25d,0.1d]}");
                 context.waitTicks(1);
             }
             context.waitTicks(7);
             context.takeScreenshot("v26-flighttrails");
+            config("\"flighttrails\"", "\"flighttrails.style\":\"pixels\"");
+            context.waitTicks(25);
+            for (String entity : new String[] {"wind_charge", "snowball", "arrow"}) {
+                world.getServer().runCommand("execute at @p run summon minecraft:" + entity + " ~-6 ~2.5 ~5 {Motion:[0.9d,0.2d,0.1d]}");
+                context.waitTicks(1);
+            }
+            context.waitTicks(7);
+            context.takeScreenshot("v28-flighttrails-pixels");
+            // Pixel-Art-Modus: beim Gehen zerfällt die Figur in Würfel (dritte Person von hinten)
+            config("\"pixelart\"", "");
+            context.waitTicks(25);
+            context.getInput().holdKey(options -> options.forwardKey);
+            context.waitTicks(16);
+            context.takeScreenshot("v28-pixelart-walk");
+            context.getInput().releaseKey(options -> options.forwardKey);
+            context.waitTicks(40);
+            context.takeScreenshot("v28-pixelart-still");
             context.runOnClient(client -> client.options.setPerspective(Perspective.FIRST_PERSON));
             // Himmel mit mehrfarbigem Verlauf, Blick nach oben
             config("\"sky\"", "\"sky.preset\":\"sunsetfade\",\"sky.time\":\"night\"");
@@ -758,6 +775,21 @@ public final class HudGameTest implements FabricClientGameTest {
             context.waitTicks(20);
             context.takeScreenshot("v26-menu-scrolled");
             context.runOnClient(client -> client.setScreen(null));
+            // Elytra Swap: Brustpanzer an, Elytra im Inventar; ein Tausch und zurück
+            world.getServer().runCommand("gamemode survival @a");
+            world.getServer().runCommand("item replace entity @a inventory.5 with minecraft:elytra");
+            context.waitTicks(5);
+            context.runOnClient(client -> de.whitevisuals.Swaps.testElytra(client));
+            context.waitTicks(5);
+            context.runOnClient(client -> {
+                if (!client.player.getEquippedStack(net.minecraft.entity.EquipmentSlot.CHEST).isOf(net.minecraft.item.Items.ELYTRA)) throw new AssertionError("Elytra nicht angelegt");
+                de.whitevisuals.Swaps.testElytra(client);
+            });
+            context.waitTicks(5);
+            context.runOnClient(client -> {
+                if (!client.player.getEquippedStack(net.minecraft.entity.EquipmentSlot.CHEST).isOf(net.minecraft.item.Items.IRON_CHESTPLATE)) throw new AssertionError("Brustpanzer nicht zurück");
+            });
+            world.getServer().runCommand("gamemode creative @a");
             world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:air");
             world.getServer().runCommand("item replace entity @a armor.head with minecraft:air");
             world.getServer().runCommand("item replace entity @a armor.chest with minecraft:air");

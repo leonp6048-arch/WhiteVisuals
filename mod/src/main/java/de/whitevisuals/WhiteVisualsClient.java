@@ -237,6 +237,7 @@ public final class WhiteVisualsClient implements ClientModInitializer {
             Visuals.tickOutlines(client);
             FreeLook.tick(client, settings);
             autoSprint(client, settings);
+            Swaps.tick(client, settings);
             autoRespawn(client, settings);
             discord.tick(client);
             Stats.tick(client);

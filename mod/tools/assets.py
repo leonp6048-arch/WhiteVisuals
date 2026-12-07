@@ -1481,6 +1481,24 @@ T.update({
     "whitevisuals.choice.sparks": ["Funken", "Sparks", "Іскри", "Искры"],
 })
 
+# v0.2.8: Schnell-Tasten, mehr Rüstungs-Effekte
+T.update({
+    "whitevisuals.choice.duo": ["Zwei Farben", "Two colours", "Два кольори", "Два цвета"],
+    "whitevisuals.choice.heartbeat": ["Herzschlag", "Heartbeat", "Серцебиття", "Сердцебиение"],
+    "whitevisuals.module.pixelart": ["Pixel-Art-Modus", "Pixel art mode", "Піксель-арт режим", "Режим пиксель-арт"],
+    "whitevisuals.desc.pixelart": ["Beim Gehen und im Elytra-Flug zerfällt deine Figur in kleine Würfel in den Farben deines Skins, die hinter dir zurückbleiben", "While walking and flying with elytra your figure breaks into small cubes in your skin's colours that stay behind you", "Під час ходьби й польоту на елітрах твоя фігура розсипається на кубики кольорів скіна, що лишаються позаду", "При ходьбе и полёте на элитрах фигура рассыпается на кубики цветов скина, которые остаются позади"],
+    "whitevisuals.option.walk": ["Beim Gehen", "While walking", "Під час ходьби", "При ходьбе"],
+    "whitevisuals.option.windcharge": ["Windkugel", "Wind charge", "Вітряний заряд", "Заряд ветра"],
+    "whitevisuals.option.thrown": ["Würfe (Schneeball, Ei, Tränke)", "Thrown items (snowball, egg, potions)", "Кидки (сніжка, яйце, зілля)", "Броски (снежок, яйцо, зелья)"],
+    "whitevisuals.choice.pixels": ["Pixel", "Pixels", "Пікселі", "Пиксели"],
+    "whitevisuals.module.fastswap": ["Fast Swap", "Fast Swap", "Fast Swap", "Fast Swap"],
+    "whitevisuals.desc.fastswap": ["Taste springt zum zuletzt gewählten Fach der Schnellleiste zurück", "Key jumps back to the last selected hotbar slot", "Клавіша повертає до останнього вибраного слота панелі", "Клавиша возвращает к последнему выбранному слоту хотбара"],
+    "whitevisuals.module.fastxp": ["Fast XP", "Fast XP", "Fast XP", "Fast XP"],
+    "whitevisuals.desc.fastxp": ["Taste halten: Erfahrungsfläschchen wählen und werfen, so schnell wie gehaltenes Rechtsklicken; beim Loslassen zurück zum vorigen Fach", "Hold the key: select and throw bottles o' enchanting as fast as holding right-click; release to go back to the previous slot", "Утримуй клавішу: вибирає й кидає пляшечки досвіду так само швидко, як утримання ПКМ; після відпускання повертає попередній слот", "Удерживай клавишу: выбирает и бросает пузырьки опыта так же быстро, как удержание ПКМ; после отпускания возвращает прежний слот"],
+    "whitevisuals.module.elytraswap": ["Elytra Swap", "Elytra Swap", "Elytra Swap", "Elytra Swap"],
+    "whitevisuals.desc.elytraswap": ["Taste tauscht Brustpanzer und Elytra (aus Inventar oder Schnellleiste), ein Druck = ein Tausch", "Key swaps chestplate and elytra (from inventory or hotbar), one press = one swap", "Клавіша міняє нагрудник і елітри (з інвентаря або панелі), одне натискання = одна заміна", "Клавиша меняет нагрудник и элитры (из инвентаря или хотбара), одно нажатие = одна замена"],
+})
+
 # v0.2.0: Item Scroller, FT Helper (nur FunTime)
 T.update({
     "whitevisuals.module.itemscroller": ["Item Scroller", "Item Scroller", "Item Scroller", "Item Scroller"],

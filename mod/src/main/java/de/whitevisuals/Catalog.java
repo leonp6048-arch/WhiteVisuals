@@ -42,9 +42,9 @@ public final class Catalog {
         module("inventory", "hud", color("inventory.color", "accent"));
         module("saturation", "hud", color("saturation.color", "#ffb020"));
         module("cooldowns", "hud", color("cooldowns.color", "accent"));
-        module("flighttrails", "effects", choice("flighttrails.style", "ribbon", "ribbon", "sparks", "stars", "smoke"), color("flighttrails.color", "#9cc8ff"),
+        module("flighttrails", "effects", choice("flighttrails.style", "ribbon", "ribbon", "sparks", "stars", "smoke", "spiral", "pixels", "rainbow", "comet"), color("flighttrails.color", "#9cc8ff"),
             color("flighttrails.color2", "#ffffff"), slider("flighttrails.length", 24, 6, 60), toggle("flighttrails.trident", true), toggle("flighttrails.pearl", true),
-            toggle("flighttrails.arrow", true), toggle("flighttrails.elytra", true));
+            toggle("flighttrails.arrow", true), toggle("flighttrails.windcharge", true), toggle("flighttrails.thrown", true), toggle("flighttrails.elytra", true));
         module("enchants", "hud", color("enchants.color", "#c8a8ff"));
         module("statusbars", "hud", choice("statusbars.health", "bar", "vanilla", "bar", "pill", "segments", "numeric", "icons"), color("statusbars.healthcolor", "#ff4d5e"),
             choice("statusbars.food", "bar", "vanilla", "bar", "pill", "segments", "numeric", "icons"), color("statusbars.foodcolor", "#ffb020"),
@@ -125,8 +125,10 @@ public final class Catalog {
             color("mobcosmetics.tint", "#ffd23f"), slider("mobcosmetics.tintstrength", 0, 0, 100));
         module("skin", "cosmetics", choice("skin.model", "classic", "classic", "slim"));
         module("pet", "cosmetics", choice("pet.type", "fox", "fox", "cat", "slime", "spirit", "bee", "phantom", "owl", "bat", "dragon", "penguin", "axolotl", "frog"), choice("pet.spot", "shoulder", "shoulder", "float"), color("pet.tint", "#8fc4ff"), slider("pet.tintstrength", 0, 0, 100));
+        module("pixelart", "cosmetics", toggle("pixelart.walk", true), toggle("pixelart.elytra", true), slider("pixelart.amount", 100, 30, 250),
+            slider("pixelart.size", 100, 50, 200), choice("pixelart.who", "self", "self", "players"));
         module("aura", "cosmetics", choice("aura.style", "stars", "stars", "snow", "orbit", "embers", "runes", "hearts", "galaxy", "bubbles", "petals", "lightning", "rings"), color("aura.color", "#ffd140"), color("aura.color2", "#ff80cc"));
-        module("armorfx", "cosmetics", choice("armorfx.style", "glow", "glow", "energy", "glint", "shimmer", "wave"), color("armorfx.color", "accent"),
+        module("armorfx", "cosmetics", choice("armorfx.style", "glow", "glow", "heartbeat", "energy", "glint", "shimmer", "wave", "rainbow", "frost", "ember", "duo"), color("armorfx.color", "accent"),
             color("armorfx.color2", "#ffffff"), slider("armorfx.intensity", 55, 10, 100), slider("armorfx.speed", 100, 30, 250),
             color("armorfx.tint", "accent"), slider("armorfx.tintstrength", 25, 0, 100), choice("armorfx.who", "players", "self", "players"));
         module("emotes", "cosmetics", color("emotes.color", "accent"), toggle("emotes.camera", true));
@@ -229,6 +231,9 @@ public final class Catalog {
         module("customsounds", "extra", sound("customsounds.critsound", "crack"), sound("customsounds.hitsound", "off"), sound("customsounds.clicksound", "glass"),
             slider("customsounds.volume", 70, 0, 100), slider("customsounds.pitch", 100, 50, 200));
         module("autosprint", "extra");
+        module("fastswap", "extra", key("fastswap.key", 82));
+        module("fastxp", "extra", key("fastxp.key", 88));
+        module("elytraswap", "extra", key("elytraswap.key", 71));
         module("autorespawn", "extra");
         // Übungs-Puppe: nur bei dir, eine Kopie deines Skins vor dir; Schläge gehen nie an den Server
         module("dummy", "extra", choice("dummy.motion", "still", "still", "turn", "walk"), toggle("dummy.armor", false));

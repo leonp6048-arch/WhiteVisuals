@@ -145,9 +145,11 @@ public final class FtHelper {
             int slot = 0;
             for (var stack : menu.getScreenHandler().getStacks()) {
                 if (stack.isEmpty()) { slot++; continue; }
-                StringBuilder item = new StringBuilder(stack.getName().getString());
+                // Name des Gegenstands vor jede Zeile seiner Beschreibung: „Аирдроп“ oben, „Анархия 101: 05:00“ darunter
+                String name = stack.getName().getString();
+                StringBuilder item = new StringBuilder(name);
                 var lore = stack.get(net.minecraft.component.DataComponentTypes.LORE);
-                if (lore != null) for (var row : lore.lines()) item.append(' ').append(row.getString());
+                if (lore != null) for (var row : lore.lines()) item.append('\n').append(name).append(' ').append(row.getString());
                 seen("menu:" + slot++, item.toString(), now, live);
             }
         }
@@ -158,7 +160,7 @@ public final class FtHelper {
     private static void seen(String source, String text, long now, java.util.Set<String> live) {
         live.add(source);
         if (text.isBlank() || text.equals(lastTexts.put(source, text))) return;
-        parse(text.toLowerCase(Locale.ROOT), now);
+        block(text, now);
     }
 
     private static String text(net.minecraft.text.Text text) {
@@ -207,7 +209,16 @@ public final class FtHelper {
     /** Jede Chatzeile (ChatMixin) */
     public static void chat(String line) {
         if (!active()) return;
-        parse(line.toLowerCase(Locale.ROOT), System.currentTimeMillis());
+        block(line, System.currentTimeMillis());
+    }
+
+    /**
+     * Mehrzeiliger Text (eine Chat-Nachricht von /event, Bossleiste, Menü-Beschreibung): jede Zeile und jeder mit „|“ getrennte
+     * Teil für sich. Vorher lief die ganze Nachricht als eine Zeile durch und lieferte nur ihr erstes Ereignis, alle anderen
+     * Anarchien der Liste fehlten. Überschriften „Анархия #N“ gelten für die Zeilen darunter (context).
+     */
+    static void block(String text, long now) {
+        for (String part : text.toLowerCase(Locale.ROOT).split("\\R|\\s\\|\\s")) if (!part.isBlank()) parse(part.strip(), now);
     }
 
     /** Eigene Befehle: true = abgefangen, nicht an den Server */
@@ -371,6 +382,11 @@ public final class FtHelper {
         parse("вулкан через 12 минут", now);
         if (find(all(true, now), "Вулкан", "415").start() != now + 720_000) throw new IllegalStateException("FT Helper: /event");
         entries.remove(key(false, "415", "Вулкан"));
+        // eine Nachricht mit mehreren Anarchien (Zeilen und „|“): jede landet unter ihrer Nummer
+        block("Ивенты:\nАнархия #501: Аирдроп через 3 минуты\nАнархия #502: Вулкан через 9 минут | Анархия #503: Метеорит через 1 минуту", now);
+        if (find(all(true, now), "Аирдроп", "501").start() != now + 180_000 || find(all(true, now), "Вулкан", "502").start() != now + 540_000
+            || find(all(true, now), "Метеорит", "503").start() != now + 60_000) throw new IllegalStateException("FT Helper: mehrere Anarchien in einer Nachricht");
+        entries.keySet().removeIf(k -> k.contains(":50"));
         context = null;
         Entry chest = find(list, "Мист", "212");
         Entry volcano = find(list, "Вулкан", "212");

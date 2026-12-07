@@ -650,20 +650,43 @@ public final class Hud {
         return new float[] {5, 5, columnWidth, y - 8};
     }
 
-    /** Verzauberungen des Gegenstands in der Haupthand, je eine Pille; Höchststufe in der Farbe, sonst weiß */
+    /**
+     * Verzauberungen des Gegenstands in der Haupthand als eine Karte: oben Gegenstand und Name, darunter je Verzauberung
+     * Name links und Stufe rechts; Höchststufe in der Farbe, Flüche rot.
+     */
     private int enchants(DrawContext context, MinecraftClient client, int y) {
         ItemStack stack = client.player.getMainHandStack();
         var list = net.minecraft.enchantment.EnchantmentHelper.getEnchantments(stack);
         if (list.isEmpty()) return y;
-        int color = settings.color("enchants.color"), shown = 0;
+        int color = settings.color("enchants.color");
+        List<String[]> rows = new java.util.ArrayList<>();
+        List<Integer> colors = new java.util.ArrayList<>();
+        float nameW = 0, levelW = 0;
         for (var entry : list.getEnchantmentEntries()) {
-            if (shown++ == 8) break;
+            if (rows.size() == 8) break;
             var enchantment = entry.getKey();
-            boolean max = entry.getIntValue() >= enchantment.value().getMaxLevel();
-            String text = net.minecraft.enchantment.Enchantment.getName(enchantment, entry.getIntValue()).getString();
-            y = chip(context, 5, y, Ui.Icon.SPARK, text, max ? color : 0xBFBFC8);
+            int level = entry.getIntValue();
+            String name = enchantment.value().description().getString();
+            String roman = enchantment.value().getMaxLevel() == 1 ? "" : Text.translatable("enchantment.level." + level).getString();
+            rows.add(new String[] {name, roman});
+            colors.add(enchantment.isIn(net.minecraft.registry.tag.EnchantmentTags.CURSE) ? 0xFF3B50 : level >= enchantment.value().getMaxLevel() ? color : 0xD8D8E0);
+            nameW = Math.max(nameW, Ui.width(name));
+            levelW = Math.max(levelW, Ui.boldWidth(roman));
         }
-        return y;
+        String title = Ui.fit(stack.getName().getString(), 120);
+        int w = Math.round(Math.max(Ui.boldWidth(title) + 30, nameW + levelW + 24)), h = 22 + rows.size() * 11;
+        columnWidth = Math.max(columnWidth, w);
+        Ui.card(context, 5, y, w, h, 8, color, 0.85f);
+        itemAt(context, stack, 10, y + 4, 0.75f);
+        Ui.bold(context, title, 25, y + 6, WHITE);
+        context.fill(11, y + 19, 5 + w - 6, y + 20, 0x14FFFFFF);
+        for (int i = 0; i < rows.size(); i++) {
+            float ry = y + 23 + i * 11;
+            int c = 0xFF000000 | colors.get(i);
+            Ui.text(context, rows.get(i)[0], 11, ry, c == (0xFF000000 | 0xD8D8E0) ? SOFT : c);
+            Ui.bold(context, rows.get(i)[1], 5 + w - 7 - Ui.boldWidth(rows.get(i)[1]), ry, c);
+        }
+        return y + h + 3;
     }
 
     private int chipWidth(String text) {
@@ -1068,8 +1091,9 @@ public final class Hud {
         }
         if (points.isEmpty()) return;
         var player = client.player;
-        var matrices = context.getMatrices();
         float cx = context.getScaledWindowWidth() / 2f, cy = context.getScaledWindowHeight() / 2f;
+        float[] quads = new float[points.size() * 3 * 28];
+        int used = 0;
         for (Waypoints.Point point : points) {
             double dx = point.x() - player.getX(), dz = point.z() - player.getZ();
             double distance = Math.sqrt(dx * dx + dz * dz);
@@ -1080,15 +1104,42 @@ public final class Hud {
             if (fade <= 0) continue;
             float alpha = fade * (float) Math.max(0.45, 1 - distance / 400);
             int color = Ui.alpha(Ui.mix(point.color(), 0xFFFFFF, 0.55f), alpha);
-            matrices.pushMatrix();
-            matrices.translate(cx, cy);
-            matrices.rotate((float) Math.toRadians(diff));
-            // gebogene Spitze: drei Reihen, nach außen zeigend, 16 px vom Mittelpunkt
-            for (int k = 0; k < 4; k++) context.fill(-k, -19 + k, k + 1, -18 + k, color);
-            context.fill(-3, -16, -2, -15, Ui.alpha(color, alpha * 0.6f));
-            context.fill(3, -16, 4, -15, Ui.alpha(color, alpha * 0.6f));
-            matrices.popMatrix();
+            // schlanker Winkel aus zwei geglätteten Strichen, 17 px vom Mittelpunkt, Spitze nach außen; weicher Schein darunter
+            double a = Math.toRadians(diff), ux = Math.sin(a), uy = -Math.cos(a); // Richtung nach außen
+            float tipX = (float) (cx + ux * 19), tipY = (float) (cy + uy * 19);
+            used = quad(quads, used, tipX - (float) ux * 2, tipY - (float) uy * 2, 4.5f, point.color(), alpha * 0.35f, true, 0, 0);
+            for (int side = -1; side <= 1; side += 2) {
+                double back = a + Math.PI + side * Math.toRadians(42); // vom Tip schräg zurück
+                float endX = tipX + (float) (Math.sin(back) * 5.2), endY = tipY - (float) (Math.cos(back) * 5.2);
+                used = quad(quads, used, tipX, tipY, 0.5f, color, 1, false, endX, endY);
+            }
         }
+        FlatQuads.add(context, quads, 0, used, 1, new net.minecraft.client.gui.ScreenRect(0, 0, context.getScaledWindowWidth(), context.getScaledWindowHeight()));
+    }
+
+    /**
+     * Ein Viereck für FlatQuads: orb = weicher runder Punkt um (x, y) mit Radius r; sonst ein geglätteter Strich von (x, y)
+     * nach (ex, ey) mit halber Breite r (die Textur läuft quer zum Strich weich aus, wie die Linien der Welt-Effekte).
+     */
+    private static int quad(float[] q, int at, float x, float y, float r, int argb, float alpha, boolean orb, float ex, float ey) {
+        float[][] corners;
+        if (orb) {
+            corners = new float[][] {{x - r, y - r, 0, 0}, {x + r, y - r, 0.5f, 0}, {x + r, y + r, 0.5f, 1}, {x - r, y + r, 0, 1}};
+        } else {
+            float dx = ex - x, dy = ey - y, len = (float) Math.sqrt(dx * dx + dy * dy), nx = -dy / len * r * 1.6f, ny = dx / len * r * 1.6f;
+            corners = new float[][] {{x + nx, y + ny, 0.656f, 1}, {ex + nx, ey + ny, 0.656f, 1}, {ex - nx, ey - ny, 0.656f, 0}, {x - nx, y - ny, 0.656f, 0}};
+        }
+        float a = alpha * ((argb >>> 24) == 0 ? 1 : (argb >>> 24) / 255f);
+        for (float[] c : corners) {
+            q[at++] = c[0];
+            q[at++] = c[1];
+            q[at++] = 0;
+            q[at++] = Float.intBitsToFloat(argb & 0xFFFFFF);
+            q[at++] = a;
+            q[at++] = c[2];
+            q[at++] = c[3];
+        }
+        return at;
     }
 
     /** FT Helper: Ereignisse der Anarchie mit Countdown oder „läuft“, darunter die vom Server genannten Koordinaten und Entfernung */
