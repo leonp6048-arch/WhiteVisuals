@@ -68,8 +68,10 @@ public final class Hud {
         MinecraftClient client = MinecraftClient.getInstance();
         if (!settings.enabled("hotbar") || client.player == null || client.interactionManager == null
             || client.interactionManager.getCurrentGameMode() == net.minecraft.world.GameMode.SPECTATOR) return false;
-        int color = settings.color("hotbar.color");
-        String style = settings.get("hotbar.style");
+        // Stil „chest“: Schnellleiste wie die Kistenansicht (Stil und Farbe von dort)
+        boolean chest = settings.get("hotbar.style").equals("chest");
+        int color = chest ? settings.color("chestview.color") : settings.color("hotbar.color");
+        String style = chest ? ChestView.sharedStyle() : settings.get("hotbar.style");
         int x = context.getScaledWindowWidth() / 2 - 91, y = context.getScaledWindowHeight() - 22;
         int selected = client.player.getInventory().getSelectedSlot();
         slide = slide < 0 || Math.abs(slide - selected) > 4 ? selected : slide + (selected - slide) * 0.35f;
@@ -96,6 +98,23 @@ public final class Hud {
                 Hud.glow(context, sx, y, 20, 22, 11, color, 0.4f);
                 Ui.round(context, sx, y, 20, 22, 10, Ui.alpha(color, 0.3f));
                 Ui.outline(context, sx, y, 20, 22, 10, 0xE6FFFFFF);
+            }
+            case "frost" -> { // helles Milchglas mit dunklen Fächern, wie die Kistenansicht „frost“
+                Ui.round(context, x, y, 182, 22, 7, Ui.alpha(0xC9CBD2, 0.78f));
+                Ui.outline(context, x, y, 182, 22, 7, Ui.alpha(0xFFFFFF, 0.7f));
+                for (int slot = 0; slot < 9; slot++) Ui.round(context, x + 2 + slot * 20, y + 2, 18, 18, 3, Ui.alpha(0x4A4C55, 0.82f));
+                Ui.outline(context, sx + 1, y + 1, 20, 20, 4, 0xFFFFFFFF);
+            }
+            case "smoke" -> { // dunkles Rauchglas, wie die Kistenansicht „smoke“
+                Ui.round(context, x, y, 182, 22, 9, Ui.alpha(0x0B0B10, 0.72f));
+                Ui.outline(context, x, y, 182, 22, 9, Ui.alpha(0xFFFFFF, 0.12f));
+                Ui.round(context, sx + 1, y + 2, 18, 18, 4, Ui.alpha(0xFFFFFF, 0.14f));
+                Ui.outline(context, sx + 1, y + 2, 18, 18, 4, Ui.alpha(0xFFFFFF, 0.5f));
+            }
+            case "outline" -> { // nur feine Rahmen in der Farbe
+                Ui.outline(context, x, y, 182, 22, 9, Ui.alpha(color, 0.85f));
+                for (int slot = 0; slot < 9; slot++) Ui.outline(context, x + 2 + slot * 20, y + 2, 18, 18, 4, Ui.alpha(color, 0.35f));
+                Ui.round(context, sx + 1, y + 2, 18, 18, 4, Ui.alpha(color, 0.25f));
             }
             case "neon" -> { // schwarz mit leuchtendem Rand, Auswahl als hell glühendes Fach
                 Hud.glow(context, x, y, 182, 22, 8, color, 0.45f);
@@ -383,8 +402,13 @@ public final class Hud {
             all.putAll(Visuals.friends.all());
         }
         int accent = settings.color("friends.color");
-        int w = 152, rows = Math.max(1, Math.min(5, all.size()));
-        int h = 20 + rows * ROW_FRIEND;
+        int w = 152, h = 20;
+        int shown = 0;
+        for (String name : all.keySet()) {
+            if (shown++ == 4) break;
+            h += friendHeight(client, name);
+        }
+        if (all.isEmpty()) h += 14;
         context.createNewRootLayer();
         // rechts neben den Knöpfen des Spiels (204 breit, mittig): so verkleinert, dass nichts überlappt
         float room = (context.getScaledWindowWidth() - 214) / 2f - 8, fit = Math.min(1, Math.min(room / w, (context.getScaledWindowHeight() - 16f) / h));
@@ -399,8 +423,24 @@ public final class Hud {
         }
     }
 
-    /** Höhe einer Freundes-Zeile im Esc-Menü */
-    private static final int ROW_FRIEND = 52;
+    /** Freund in der Nähe (gleiche Welt) oder null */
+    private static AbstractClientPlayerEntity nearby(MinecraftClient client, String name) {
+        for (var player : client.world.getPlayers()) if (player.getGameProfile().name().equalsIgnoreCase(name)) return player;
+        return null;
+    }
+
+    /** Geteiltes Inventar eines Freundes vom Server oder null */
+    private static List<Online.Item> sharedInventory(String name) {
+        Online.Friend remote = OnlineClient.online == null ? null : OnlineClient.online.friend(name);
+        return remote == null ? null : OnlineClient.online.inventories.get(remote.uuid());
+    }
+
+    /** Geteiltes Inventar: Kopf, Rüstung, drei Inventar-Reihen, Schnellleiste; nur in der Nähe: Kopf und Rüstung; sonst nur die Kopfzeile */
+    private static int friendHeight(MinecraftClient client, String name) {
+        return sharedInventory(name) != null ? 104 : nearby(client, name) != null ? 40 : 22;
+    }
+
+    private static final float PITCH = 15.5f;
 
     private static void drawFriends(DrawContext context, MinecraftClient client, java.util.Map<String, String> all, int accent, int w, int h) {
         Ui.black(context, 0, 0, w, h, 10, accent, 0.95f);
@@ -412,14 +452,15 @@ public final class Hud {
         }
         int fy = 18, shown = 0;
         for (var entry : all.entrySet()) {
-            if (shown++ == 5) break;
+            if (shown++ == 4) break;
             String name = entry.getKey(), nick = entry.getValue().isEmpty() ? name : entry.getValue();
-            AbstractClientPlayerEntity friend = null;
-            for (var player : client.world.getPlayers()) if (player.getGameProfile().name().equalsIgnoreCase(name)) friend = player;
+            AbstractClientPlayerEntity friend = nearby(client, name);
             Online.Friend remote = OnlineClient.online == null ? null : OnlineClient.online.friend(name);
-            java.util.List<Online.Item> shared = remote == null ? null : OnlineClient.online.inventories.get(remote.uuid());
-            Ui.round(context, 5, fy, w - 10, ROW_FRIEND - 4, 7, 0x0DFFFFFF);
-            // Kopfzeile: Gesicht, Name, Ort bzw. Zustand
+            List<Online.Item> shared = sharedInventory(name);
+            int rowH = friendHeight(client, name);
+            Ui.round(context, 5, fy, w - 10, rowH - 4, 7, 0x0DFFFFFF);
+            Ui.outline(context, 5, fy, w - 10, rowH - 4, 7, 0x12FFFFFF);
+            // Kopfzeile: Gesicht, Punkt für online, Name, Ort bzw. Zustand
             boolean online = friend != null || remote != null && remote.online();
             if (friend != null) PlayerSkinDrawer.draw(context, friend.getSkin(), 9, fy + 4, 10);
             else Ui.round(context, 9, fy + 4, 10, 10, 3, 0xFF2A2A30);
@@ -431,30 +472,38 @@ public final class Hud {
                 : !remote.online() ? Text.translatable("whitevisuals.friends.offline").getString()
                 : shared == null ? Text.translatable("whitevisuals.friends.noshare").getString() : remote.server().isEmpty() ? "Online" : remote.server();
             Ui.text(context, Ui.fit(where, w - 34 - Ui.boldWidth(shownName)), 28 + Ui.boldWidth(shownName), fy + 5, SOFT);
-            // Rüstung, Haupt- und Zweithand: in der Nähe aus der Welt, sonst aus der Übertragung
-            ItemStack[] gear = new ItemStack[6];
-            EquipmentSlot[] slots = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND};
-            for (int i = 0; i < 6; i++) gear[i] = friend != null ? friend.getEquippedStack(slots[i]) : ItemStack.EMPTY;
-            ItemStack[] hotbar = new ItemStack[9];
-            java.util.Arrays.fill(hotbar, ItemStack.EMPTY);
-            if (shared != null) {
-                for (Online.Item item : shared) {
-                    ItemStack stack = OnlineClient.stack(item);
-                    if (item.slot() < 9) hotbar[item.slot()] = stack;
-                    else if (friend == null && (item.slot() == 40 || item.slot() >= 36 && item.slot() <= 39)) gear[item.slot() == 40 ? 5 : 39 - item.slot()] = stack;
+            if (rowH > 22) {
+                // Rüstung, Haupt- und Zweithand: in der Nähe aus der Welt, sonst aus der Übertragung; Inventar 9–35, Schnellleiste 0–8
+                ItemStack[] gear = new ItemStack[6], items = new ItemStack[36];
+                java.util.Arrays.fill(items, ItemStack.EMPTY);
+                EquipmentSlot[] slots = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND};
+                for (int i = 0; i < 6; i++) gear[i] = friend != null ? friend.getEquippedStack(slots[i]) : ItemStack.EMPTY;
+                if (shared != null) {
+                    for (Online.Item item : shared) {
+                        ItemStack stack = OnlineClient.stack(item);
+                        if (item.slot() < 36) items[item.slot()] = stack;
+                        else if (friend == null && item.slot() <= 40) gear[item.slot() == 40 ? 5 : 39 - item.slot()] = stack;
+                    }
                 }
+                float gy = fy + 17;
+                for (int i = 0; i < 6; i++) slot(context, 9 + i * PITCH, gy, gear[i], i >= 4 ? Ui.alpha(accent, 0.16f) : 0x14FFFFFF);
+                if (shared != null) for (int row = 0; row < 3; row++) {
+                    for (int col = 0; col < 9; col++) slot(context, 9 + col * PITCH, gy + 18 + row * PITCH, items[9 + row * 9 + col], 0x0AFFFFFF);
+                }
+                if (shared != null) for (int col = 0; col < 9; col++) slot(context, 9 + col * PITCH, gy + 18 + 3 * PITCH + 3, items[col], 0x14FFFFFF); // Schnellleiste, leicht abgesetzt
             }
-            for (int i = 0; i < 6; i++) {
-                float sx = 9 + i * 15.5f, sy = fy + 17;
-                Ui.round(context, sx, sy, 14, 14, 3, i >= 4 ? Ui.alpha(accent, 0.14f) : 0x14FFFFFF);
-                if (!gear[i].isEmpty()) itemAt(context, gear[i], sx + 1, sy + 1, 0.75f);
-            }
-            for (int i = 0; i < 9; i++) {
-                float sx = 9 + i * 15.5f, sy = fy + 32;
-                Ui.round(context, sx, sy, 14, 14, 3, 0x0AFFFFFF);
-                if (!hotbar[i].isEmpty()) itemAt(context, hotbar[i], sx + 1, sy + 1, 0.75f);
-            }
-            fy += ROW_FRIEND;
+            fy += rowH;
+        }
+    }
+
+    /** Ein Fach der Freundes-Karte: Glasfeld, Gegenstand verkleinert, Anzahl ab 2 */
+    private static void slot(DrawContext context, float x, float y, ItemStack stack, int fill) {
+        Ui.round(context, x, y, 14, 14, 3, fill);
+        if (stack.isEmpty()) return;
+        itemAt(context, stack, x + 1, y + 1, 0.75f);
+        if (stack.getCount() > 1) {
+            String count = String.valueOf(stack.getCount());
+            Ui.text(context, count, x + 14.5f - Ui.width(count), y + 7.5f, WHITE);
         }
     }
 

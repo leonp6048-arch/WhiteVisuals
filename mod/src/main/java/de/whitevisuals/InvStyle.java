@@ -13,6 +13,16 @@ import net.minecraft.screen.slot.Slot;
 public final class InvStyle {
     private InvStyle() {}
 
+    /** Stil „chest“: wie die Kistenansicht (Stil und Farbe von dort), damit Inventar, Schnellleiste und Kisten zusammenpassen */
+    static String style() {
+        String style = Visuals.settings.get("invstyle.style");
+        return style.equals("chest") ? ChestView.sharedStyle() : style;
+    }
+
+    static int accent() {
+        return Visuals.settings.get("invstyle.style").equals("chest") ? Visuals.settings.color("chestview.color") : Visuals.settings.color("invstyle.color");
+    }
+
     private static boolean on() {
         return Visuals.settings != null && Visuals.settings.enabled("invstyle");
     }
@@ -20,7 +30,7 @@ public final class InvStyle {
     /** Titelfarbe: auf dunklen Stilen hell; „light“ behält das Grau des Spiels */
     public static int titleColor(int color) {
         if (ChestView.active(net.minecraft.client.MinecraftClient.getInstance().currentScreen)) return ChestView.lightPanel() ? color : 0xFFE8E8EE;
-        if (!on() || ChestView.container(net.minecraft.client.MinecraftClient.getInstance().currentScreen) || Visuals.settings.get("invstyle.style").equals("light")) return color;
+        if (!on() || ChestView.container(net.minecraft.client.MinecraftClient.getInstance().currentScreen) || style().equals("light") || style().equals("frost")) return color; // helle Flächen: dunkle Schrift des Spiels
         return 0xFFE8E8EE;
     }
 
@@ -33,8 +43,8 @@ public final class InvStyle {
         if (!on() || ChestView.container(screen)) return false; // Kisten bleiben wie im Spiel oder in der Kistenansicht
         HandledScreenAccessor at = (HandledScreenAccessor) screen;
         int x = at.whitevisuals$x(), y = at.whitevisuals$y(), w = at.whitevisuals$width(), h = at.whitevisuals$height();
-        String style = Visuals.settings.get("invstyle.style");
-        int accent = Visuals.settings.color("invstyle.color");
+        String style = style();
+        int accent = accent();
         switch (style) {
             case "dark" -> Ui.round(context, x, y, w, h, 8, 0xF2101014);
             case "light" -> {
@@ -52,6 +62,10 @@ public final class InvStyle {
                 Ui.outline(context, x, y, w, h, 8, 0xB3FFFFFF);
             }
             case "outline" -> Ui.outline(context, x, y, w, h, 9, Ui.alpha(accent, 0.85f)); // nur ein feiner Rahmen
+            case "smoke" -> { // wie die Kistenansicht „smoke“: dunkles Rauchglas, feiner heller Rand
+                Ui.round(context, x, y, w, h, 9, Ui.alpha(0x0B0B10, 0.72f));
+                Ui.outline(context, x, y, w, h, 9, Ui.alpha(0xFFFFFF, 0.12f));
+            }
             case "carbon" -> { // tiefschwarz mit Sternen, Rand in der Farbe
                 Ui.black(context, x, y, w, h, 9, accent, 0.96f);
                 Ui.outline(context, x, y, w, h, 9, Ui.alpha(accent, 0.45f));
@@ -75,7 +89,7 @@ public final class InvStyle {
 
     /** Kreativ: Suchfeld, Fenster der Figur (Inventar-Reiter) und Schiene des Scrollbalkens */
     public static void creative(DrawContext context, int x, int y, boolean search, boolean inventory, boolean scrollbar) {
-        String style = Visuals.settings.get("invstyle.style");
+        String style = style();
         boolean light = style.equals("light");
         if (search) {
             Ui.round(context, x + 80, y + 4, 91, 12, 4, light ? 0xFFDDDDE3 : 0xA0000000);
@@ -88,8 +102,8 @@ public final class InvStyle {
     /** Griff des Scrollbalkens; false = Spiel zeichnet seinen eigenen */
     public static boolean scroller(DrawContext context, int x, int y, int w, int h, boolean disabled) {
         if (!on()) return false;
-        int accent = Visuals.settings.color("invstyle.color");
-        boolean light = Visuals.settings.get("invstyle.style").equals("light");
+        int accent = accent();
+        boolean light = style().equals("light");
         int color = disabled ? (light ? 0xFFB8B8C0 : 0x40FFFFFF) : light ? 0xFF8A8A94 : Ui.alpha(accent, 0.85f);
         Ui.round(context, x + 1, y, w - 2, h, (w - 2) / 2f, color);
         return true;
@@ -98,8 +112,8 @@ public final class InvStyle {
     /** Reiter oben und unten; der gewählte hell und mit der Fläche verbunden */
     public static boolean tab(DrawContext context, int x, int y, int w, int h, boolean selected) {
         if (!on()) return false;
-        String style = Visuals.settings.get("invstyle.style");
-        int accent = Visuals.settings.color("invstyle.color");
+        String style = style();
+        int accent = accent();
         boolean light = style.equals("light");
         float tx = x + 1, ty = y + 2, tw = w - 2, th = h - 4;
         if (selected) {
@@ -135,6 +149,10 @@ public final class InvStyle {
             }
             case "minimal" -> Ui.round(context, x, y, 17, 17, 5, 0xA0000000);
             case "frost" -> Ui.round(context, x, y, 17, 17, 3, 0xD04A4C55);
+            case "smoke" -> {
+                Ui.round(context, x, y, 17, 17, 4, Ui.alpha(0xFFFFFF, 0.1f));
+                Ui.outline(context, x, y, 17, 17, 4, Ui.alpha(0xFFFFFF, 0.1f));
+            }
             case "outline" -> Ui.outline(context, x, y, 17, 17, 4, Ui.alpha(accent, 0.4f));
             case "carbon" -> {
                 Ui.round(context, x, y, 17, 17, 4, 0xFF0E0E12);

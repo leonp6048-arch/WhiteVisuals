@@ -41,6 +41,7 @@
     "SplashMixin",
     "ArmorFxMixin",
     "StatusBarsMixin",
+    "MinecraftClientAccessor",
     "SwordModelMixin",
     "InGameHudMixin",
     "InventoryStyleMixin",

@@ -1,29 +1,47 @@
 package de.whitevisuals;
 
+import java.util.function.Predicate;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.util.Hand;
 
 /**
- * Schnell-Tasten, jede mit eigenem Modul (aus bis zum Einschalten). Bewusst im Tempo eines Menschen, damit Anti-Cheats nichts sehen:
- * Fast Swap: Taste springt zum zuletzt gewählten Fach der Schnellleiste zurück (nur die Auswahl, kein Klick im Inventar).
- * Fast XP: solange die Taste gehalten wird, Erfahrungsfläschchen wählen und werfen, so schnell wie gehaltenes Rechtsklicken
- * im Spiel (alle 4 Ticks); beim Loslassen zurück zum vorigen Fach.
- * Elytra Swap: Taste tauscht Brustpanzer und Elytra, ein Druck = ein Tausch (drei Klicks wie von Hand, nur ohne offenes Inventar).
+ * Schnell-Tasten, jede mit eigenem Modul. Die Taste „<modul>.key“ schaltet nur das Modul ein und aus; die Aktions-Tasten
+ * haben eigene Namen (fastswap.back, fastswap.<gegenstand>, fastxp.hold, elytraswap.swap).
+ * Fast Swap: je Gegenstand eine Taste (Schwert, Axt, Streitkolben …): aus der Schnellleiste wählen, sonst aus dem Inventar in das
+ * gewählte Fach tauschen; Totem in die Zweithand. Dazu eine Taste zurück zum zuletzt gewählten Fach.
+ * Fast XP: Rechtsklick halten mit Erfahrungsfläschchen wirft jeden Tick (bis zu fastxp.rate Würfe); oder Taste halten: Fläschchen wählen und jeden Tick werfen.
+ * Elytra Swap: Tausch-Taste legt die Elytra an oder wieder ab (Brustpanzer zurück, ohne Brustpanzer ins Inventar).
  */
 public final class Swaps {
     private Swaps() {}
 
-    /** Wurfabstand in Ticks wie gehaltenes Rechtsklicken im Spiel */
-    private static final int XP_TICKS = 4;
-    /** Brustplatz im Inventar-Fenster des Spielers */
-    private static final int CHEST_SLOT = 6;
+    /** Brustplatz und Zweithand im Inventar-Fenster des Spielers */
+    private static final int CHEST_SLOT = 6, OFFHAND_BUTTON = 40;
 
-    private static int current = -1, previous = -1, xpReturn = -1, xpWait;
-    private static boolean swapDown, elytraDown;
+    /** Gegenstände mit eigener Fast-Swap-Taste: Name der Einstellung → passt dieser Stapel? */
+    static final java.util.Map<String, Predicate<ItemStack>> ITEMS = new java.util.LinkedHashMap<>();
+    static {
+        ITEMS.put("sword", s -> s.isIn(ItemTags.SWORDS));
+        ITEMS.put("axe", s -> s.isIn(ItemTags.AXES));
+        ITEMS.put("mace", s -> s.isOf(Items.MACE));
+        ITEMS.put("pickaxe", s -> s.isIn(ItemTags.PICKAXES));
+        ITEMS.put("pearl", s -> s.isOf(Items.ENDER_PEARL));
+        ITEMS.put("gapple", s -> s.isOf(Items.GOLDEN_APPLE) || s.isOf(Items.ENCHANTED_GOLDEN_APPLE));
+        ITEMS.put("windcharge", s -> s.isOf(Items.WIND_CHARGE));
+        ITEMS.put("bow", s -> s.isOf(Items.BOW) || s.isOf(Items.CROSSBOW));
+        ITEMS.put("firework", s -> s.isOf(Items.FIREWORK_ROCKET));
+        ITEMS.put("totem", s -> s.isOf(Items.TOTEM_OF_UNDYING)); // in die Zweithand
+    }
+
+    private static int current = -1, previous = -1, xpReturn = -1;
+    private static final java.util.Set<String> down = new java.util.HashSet<>();
 
     static void tick(MinecraftClient client, Settings settings) {
         var player = client.player;
@@ -34,37 +52,43 @@ public final class Swaps {
             current = selected;
         }
         boolean free = client.currentScreen == null;
-        // Fast Swap
-        boolean swap = free && settings.enabled("fastswap") && held(client, settings, "fastswap.key");
-        if (swap && !swapDown && previous >= 0 && previous < 9) player.getInventory().setSelectedSlot(previous);
-        swapDown = swap;
-        // Fast XP
-        boolean xp = free && settings.enabled("fastxp") && held(client, settings, "fastxp.key");
-        if (xp) {
-            int bottle = hotbarSlot(player, Items.EXPERIENCE_BOTTLE);
-            if (bottle >= 0) {
-                if (xpReturn < 0) xpReturn = selected;
-                player.getInventory().setSelectedSlot(bottle);
-                if (xpWait-- <= 0 && !player.getItemCooldownManager().isCoolingDown(player.getMainHandStack())) {
-                    client.interactionManager.interactItem(player, net.minecraft.util.Hand.MAIN_HAND);
-                    player.swingHand(net.minecraft.util.Hand.MAIN_HAND);
-                    xpWait = XP_TICKS - 1;
-                }
+        if (free && settings.enabled("fastswap")) {
+            if (pressed(client, settings, "fastswap.back") && previous >= 0 && previous < 9) player.getInventory().setSelectedSlot(previous);
+            for (var item : ITEMS.entrySet()) {
+                if (pressed(client, settings, "fastswap." + item.getKey())) bring(client, item.getValue(), item.getKey().equals("totem"));
             }
+        }
+        fastXp(client, settings, free);
+        if (free && settings.enabled("elytraswap") && pressed(client, settings, "elytraswap.swap")) elytraSwap(client);
+    }
+
+    /** Fast XP: mit Fläschchen in der Hand und gehaltenem Rechtsklick (oder gehaltener Taste) jeden Tick ein Wurf */
+    private static void fastXp(MinecraftClient client, Settings settings, boolean free) {
+        var player = client.player;
+        boolean key = free && settings.enabled("fastxp") && held(client, settings, "fastxp.hold");
+        if (key) {
+            if (xpReturn < 0) xpReturn = player.getInventory().getSelectedSlot();
+            if (!player.getMainHandStack().isOf(Items.EXPERIENCE_BOTTLE)) bring(client, s -> s.isOf(Items.EXPERIENCE_BOTTLE), false);
         } else if (xpReturn >= 0) {
             player.getInventory().setSelectedSlot(xpReturn);
             xpReturn = -1;
-            xpWait = 0;
         }
-        // Elytra Swap
-        boolean elytra = free && settings.enabled("elytraswap") && held(client, settings, "elytraswap.key");
-        if (elytra && !elytraDown) elytraSwap(client);
-        elytraDown = elytra;
+        boolean use = key || free && settings.enabled("fastxp") && client.options.useKey.isPressed();
+        if (use && player.getMainHandStack().isOf(Items.EXPERIENCE_BOTTLE) && !player.isUsingItem()) {
+            ((de.whitevisuals.mixin.MinecraftClientAccessor) client).whitevisuals$setItemUseCooldown(4); // das Spiel wirft nicht zusätzlich
+            int rate = Math.max(1, Math.round(settings.number("fastxp.rate")));
+            for (int i = 0; i < rate && player.getMainHandStack().isOf(Items.EXPERIENCE_BOTTLE); i++) client.interactionManager.interactItem(player, Hand.MAIN_HAND);
+            player.swingHand(Hand.MAIN_HAND);
+        }
     }
 
-    /** Für den Spieltest: ein Elytra-Tausch wie per Taste */
-    public static void testElytra(MinecraftClient client) {
-        elytraSwap(client);
+    /** Taste gerade gedrückt (Flanke): einmal je Druck */
+    private static boolean pressed(MinecraftClient client, Settings settings, String key) {
+        if (!held(client, settings, key)) {
+            down.remove(key);
+            return false;
+        }
+        return down.add(key);
     }
 
     private static boolean held(MinecraftClient client, Settings settings, String key) {
@@ -72,39 +96,72 @@ public final class Swaps {
         return code > 0 && InputUtil.isKeyPressed(client.getWindow(), code);
     }
 
-    private static int hotbarSlot(net.minecraft.entity.player.PlayerEntity player, net.minecraft.item.Item item) {
-        for (int i = 0; i < 9; i++) if (player.getInventory().getStack(i).isOf(item)) return i;
-        return -1;
+    /** Passenden Gegenstand in die Hand: aus der Schnellleiste wählen, sonst aus dem Inventar ins gewählte Fach (offhand: in die Zweithand) */
+    private static void bring(MinecraftClient client, Predicate<ItemStack> wanted, boolean offhand) {
+        PlayerEntity player = client.player;
+        var inventory = player.getInventory();
+        if (offhand && wanted.test(player.getOffHandStack())) return;
+        if (!offhand) {
+            if (wanted.test(player.getMainHandStack())) return;
+            for (int i = 0; i < 9; i++) {
+                if (wanted.test(inventory.getStack(i))) {
+                    inventory.setSelectedSlot(i);
+                    return;
+                }
+            }
+        }
+        var handler = player.playerScreenHandler;
+        if (player.currentScreenHandler != handler || !handler.getCursorStack().isEmpty()) return;
+        // Inventar 9–35 hat im Fenster dieselbe Nummer, die Schnellleiste 0–8 liegt dort bei 36–44
+        for (int i = offhand ? 0 : 9; i < 36; i++) {
+            if (!wanted.test(inventory.getStack(i))) continue;
+            int slot = i < 9 ? 36 + i : i;
+            client.interactionManager.clickSlot(handler.syncId, slot, offhand ? OFFHAND_BUTTON : inventory.getSelectedSlot(), SlotActionType.SWAP, player);
+            return;
+        }
     }
 
-    /** Elytra an, wenn ein Brustpanzer (oder nichts) getragen wird, sonst den besten Brustpanzer; aus Inventar oder Schnellleiste */
+    /** Für den Spieltest: Fast-Swap-Taste eines Gegenstands wie per Druck */
+    public static void testBring(MinecraftClient client, String item) {
+        bring(client, ITEMS.get(item), item.equals("totem"));
+    }
+
+    /** Für den Spieltest: ein Elytra-Tausch wie per Taste */
+    public static void testElytra(MinecraftClient client) {
+        elytraSwap(client);
+    }
+
+    /**
+     * Elytra an, wenn ein Brustpanzer oder nichts getragen wird; mit Elytra den besten Brustpanzer zurück, ohne Brustpanzer
+     * wandert die Elytra ins Inventar. Inventar und Schnellleiste werden durchsucht.
+     */
     private static void elytraSwap(MinecraftClient client) {
         var player = client.player;
         var handler = player.playerScreenHandler;
         if (player.currentScreenHandler != handler || !handler.getCursorStack().isEmpty()) return;
         boolean wearingElytra = player.getEquippedStack(EquipmentSlot.CHEST).isOf(Items.ELYTRA);
-        int best = -1;
-        double bestArmor = -1;
+        int best = -1, bestRank = -1;
         for (int slot = 9; slot <= 44; slot++) { // Inventar 9–35, Schnellleiste 36–44
             ItemStack stack = handler.getSlot(slot).getStack();
             if (stack.isEmpty()) continue;
-            if (!wearingElytra) {
-                if (stack.isOf(Items.ELYTRA)) {
-                    best = slot;
-                    break;
-                }
-            } else {
+            int rank;
+            if (!wearingElytra) rank = stack.isOf(Items.ELYTRA) ? 1 : -1;
+            else {
                 var equippable = stack.get(net.minecraft.component.DataComponentTypes.EQUIPPABLE);
-                if (equippable == null || equippable.slot() != EquipmentSlot.CHEST || stack.isOf(Items.ELYTRA)) continue;
-                // shortcut: Netherite > Diamant > Rest, reicht für den üblichen Tausch; bei Bedarf über Rüstungswerte vergleichen
-                double armor = stack.getItem() == Items.NETHERITE_CHESTPLATE ? 9 : stack.getItem() == Items.DIAMOND_CHESTPLATE ? 8 : 1;
-                if (armor > bestArmor) {
-                    bestArmor = armor;
-                    best = slot;
-                }
+                rank = equippable == null || equippable.slot() != EquipmentSlot.CHEST || stack.isOf(Items.ELYTRA) ? -1
+                    // shortcut: Netherite > Diamant > Rest; bei Bedarf über die Rüstungswerte vergleichen
+                    : stack.isOf(Items.NETHERITE_CHESTPLATE) ? 3 : stack.isOf(Items.DIAMOND_CHESTPLATE) ? 2 : 1;
+            }
+            if (rank > bestRank) {
+                bestRank = rank;
+                best = slot;
             }
         }
-        if (best < 0) return;
+        if (bestRank < 0) {
+            // ablegen ohne Brustpanzer: Elytra per Shift-Klick ins Inventar
+            if (wearingElytra) client.interactionManager.clickSlot(handler.syncId, CHEST_SLOT, 0, SlotActionType.QUICK_MOVE, player);
+            return;
+        }
         // wie von Hand: aufnehmen, auf den Brustplatz legen (tauscht), das Abgelegte zurück an die alte Stelle
         client.interactionManager.clickSlot(handler.syncId, best, 0, SlotActionType.PICKUP, player);
         client.interactionManager.clickSlot(handler.syncId, CHEST_SLOT, 0, SlotActionType.PICKUP, player);

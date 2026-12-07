@@ -731,10 +731,10 @@ public final class HudGameTest implements FabricClientGameTest {
             context.waitTicks(30);
             context.takeScreenshot("v26-waypoints");
             // Flugspuren: Pfeile, Dreizack, Enderperle fliegen quer durchs Bild (dritte Person)
-            config("\"flighttrails\"", "\"flighttrails.style\":\"ribbon\"");
+            config("\"flighttrails\"", "\"flighttrails.style\":\"glimmer\"");
             context.runOnClient(client -> client.options.setPerspective(Perspective.THIRD_PERSON_BACK));
             context.waitTicks(25);
-            for (String entity : new String[] {"arrow", "trident", "ender_pearl", "wind_charge", "snowball"}) {
+            for (String entity : new String[] {"arrow", "trident", "ender_pearl", "wind_charge", "snowball", "spectral_arrow", "experience_bottle", "egg"}) {
                 world.getServer().runCommand("execute at @p run summon minecraft:" + entity + " ~-6 ~3 ~5 {Motion:[0.9d,0.25d,0.1d]}");
                 context.waitTicks(1);
             }
@@ -789,6 +789,26 @@ public final class HudGameTest implements FabricClientGameTest {
             context.runOnClient(client -> {
                 if (!client.player.getEquippedStack(net.minecraft.entity.EquipmentSlot.CHEST).isOf(net.minecraft.item.Items.IRON_CHESTPLATE)) throw new AssertionError("Brustpanzer nicht zurück");
             });
+            // Fast Swap: Streitkolben aus dem Inventar ins gewählte Fach, Totem in die Zweithand
+            world.getServer().runCommand("item replace entity @a inventory.12 with minecraft:mace");
+            world.getServer().runCommand("item replace entity @a inventory.14 with minecraft:totem_of_undying");
+            context.waitTicks(5);
+            context.runOnClient(client -> {
+                de.whitevisuals.Swaps.testBring(client, "mace");
+                de.whitevisuals.Swaps.testBring(client, "totem");
+            });
+            context.waitTicks(5);
+            context.runOnClient(client -> {
+                if (!client.player.getMainHandStack().isOf(net.minecraft.item.Items.MACE)) throw new AssertionError("Fast Swap: Streitkolben nicht in der Hand");
+                if (!client.player.getOffHandStack().isOf(net.minecraft.item.Items.TOTEM_OF_UNDYING)) throw new AssertionError("Fast Swap: Totem nicht in der Zweithand");
+            });
+            // Hotbar und Inventar wie die Kistenansicht (frost)
+            config("\"hotbar\",\"invstyle\",\"chestview\"", "\"hotbar.style\":\"chest\",\"invstyle.style\":\"chest\",\"chestview.style\":\"frost\"");
+            context.waitTicks(30);
+            context.getInput().pressKey(options -> options.inventoryKey);
+            context.waitTicks(10);
+            context.takeScreenshot("v29-chest-style");
+            context.runOnClient(client -> client.setScreen(null));
             world.getServer().runCommand("gamemode creative @a");
             world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:air");
             world.getServer().runCommand("item replace entity @a armor.head with minecraft:air");

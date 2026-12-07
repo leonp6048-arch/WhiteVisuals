@@ -2973,8 +2973,10 @@ final class WorldFx {
         int length = Math.round(settings.number("flighttrails.length"));
         boolean firstPerson = client.options.getPerspective().isFirstPerson();
         java.util.Set<Integer> live = new java.util.HashSet<>();
+        boolean projectiles = settings.on("flighttrails.projectiles"); // Hauptschalter für alle Geschosse und Würfe
         for (net.minecraft.entity.Entity e : client.world.getEntities()) {
             if (e.squaredDistanceTo(eye) > 96 * 96) continue;
+            if (!projectiles && !(e instanceof net.minecraft.entity.player.PlayerEntity)) continue;
             Vec3d at = e.getLerpedPos(tickDelta);
             boolean flying = e.getVelocity().lengthSquared() > 0.004; // steckt oder liegt: keine neue Spur
             if (e instanceof net.minecraft.entity.projectile.TridentEntity) {
@@ -2987,6 +2989,9 @@ final class WorldFx {
                 if (settings.on("flighttrails.arrow") && flying) record(live, e.getId() * 2, at, length);
             } else if (e instanceof net.minecraft.entity.projectile.thrown.ThrownItemEntity) { // Schneeball, Ei, Tränke, Erfahrungsfläschchen
                 if (settings.on("flighttrails.thrown") && flying) record(live, e.getId() * 2, at.add(0, 0.12, 0), length);
+            } else if (e instanceof net.minecraft.entity.projectile.ProjectileEntity && !(e instanceof net.minecraft.entity.projectile.FishingBobberEntity)) {
+                // alles andere Geworfene oder Geschossene: Feuerwerk, Feuerbälle, Shulker-Geschosse …
+                if (settings.on("flighttrails.other") && flying) record(live, e.getId() * 2, at.add(0, e.getHeight() / 2, 0), length);
             } else if (e instanceof net.minecraft.entity.player.PlayerEntity player && player.isGliding() && settings.on("flighttrails.elytra")
                 && !(player == client.player && firstPerson)) {
                 // zwei Spuren an den Flügelspitzen, quer zur Flugrichtung
@@ -3006,6 +3011,39 @@ final class WorldFx {
             }
         }
         for (var entry : flights.entrySet()) flight(style, entry.getValue(), first, second, entry.getKey());
+    }
+
+    /**
+     * Glimmer: feiner, fast weißer Leuchtstrahl mit weichem Schein, daran funkelnde Sterne mit langem waagrechten Streif, die sich
+     * langsam von der Bahn lösen, und am Kopf ein kleiner Schwarm weicher Lichtpunkte in der zweiten Farbe.
+     */
+    private void glimmer(Vec3d previous, Vec3d at, float k, boolean head, int first, int second, double time, int key) {
+        if (previous != null) {
+            line(previous, at, 0.008 + 0.018 * k, Ui.mix(first, 0xFFFFFF, 0.4f), 0.95f * k);
+            line(previous, at, 0.1 * k, first, 0.12f * k);
+        }
+        // Stern an jedem vierten Punkt: Ort aus der Position, damit er beim Weiterwachsen der Spur nicht springt
+        long seed = Double.doubleToLongBits(Math.floor(at.x * 8) * 31 + Math.floor(at.y * 8) * 17 + Math.floor(at.z * 8)) ^ key;
+        java.util.Random r = new java.util.Random(seed);
+        if (r.nextInt(4) == 0) {
+            double drift = 0.08 + (1 - k) * 0.45;
+            Vec3d star = at.add(new Vec3d(r.nextDouble() - 0.5, r.nextDouble() - 0.5, r.nextDouble() - 0.5).multiply(drift));
+            float twinkle = (float) (0.55 + 0.45 * Math.sin(time * 9 + r.nextDouble() * 6.28)) * k;
+            double size = 0.05 + r.nextDouble() * 0.06;
+            line(star.subtract(right.multiply(size * 3)), star.add(right.multiply(size * 3)), 0.012, 0xFFFFFF, 0.8f * twinkle); // Streif
+            line(star.subtract(up.multiply(size)), star.add(up.multiply(size)), 0.012, 0xFFFFFF, 0.8f * twinkle);
+            orb(star, size * 1.6, Ui.mix(first, 0xFFFFFF, 0.5f), 0.6f * twinkle);
+        }
+        if (head) {
+            orb(at, 0.45, Ui.mix(first, 0xFFFFFF, 0.4f), 0.25f);
+            orb(at, 0.12, 0xFFFFFF, 0.9f);
+            java.util.Random swarm = new java.util.Random(key);
+            for (int j = 0; j < 7; j++) { // weiche Punkte kreisen langsam um den Kopf und pulsieren
+                double a = swarm.nextDouble() * 6.28 + time * (0.6 + swarm.nextDouble()), rr = 0.25 + swarm.nextDouble() * 0.35;
+                Vec3d dot = at.add(right.multiply(Math.cos(a) * rr)).add(up.multiply(Math.sin(a) * rr * 0.8));
+                orb(dot, 0.09 + swarm.nextDouble() * 0.06, second, (float) (0.35 + 0.3 * Math.sin(time * 5 + j)));
+            }
+        }
     }
 
     private void record(java.util.Set<Integer> live, int key, Vec3d at, int length) {
@@ -3037,6 +3075,7 @@ final class WorldFx {
                     }
                 }
                 case "smoke" -> orb(at, 0.05 + 0.25 * (1 - k), Ui.mix(color, 0x8A8A94, 0.5f), 0.22f * k);
+                case "glimmer" -> glimmer(previous, at, k, i == n - 1, first, second, time, key);
                 case "spiral" -> { // zwei Fäden winden sich um die Bahn
                     if (previous != null) {
                         Vec3d dir = at.subtract(previous);

@@ -42,9 +42,10 @@ public final class Catalog {
         module("inventory", "hud", color("inventory.color", "accent"));
         module("saturation", "hud", color("saturation.color", "#ffb020"));
         module("cooldowns", "hud", color("cooldowns.color", "accent"));
-        module("flighttrails", "effects", choice("flighttrails.style", "ribbon", "ribbon", "sparks", "stars", "smoke", "spiral", "pixels", "rainbow", "comet"), color("flighttrails.color", "#9cc8ff"),
-            color("flighttrails.color2", "#ffffff"), slider("flighttrails.length", 24, 6, 60), toggle("flighttrails.trident", true), toggle("flighttrails.pearl", true),
-            toggle("flighttrails.arrow", true), toggle("flighttrails.windcharge", true), toggle("flighttrails.thrown", true), toggle("flighttrails.elytra", true));
+        module("flighttrails", "effects", choice("flighttrails.style", "glimmer", "glimmer", "ribbon", "sparks", "stars", "smoke", "spiral", "pixels", "rainbow", "comet"),
+            color("flighttrails.color", "#9cc8ff"), color("flighttrails.color2", "#ff9ad5"), slider("flighttrails.length", 24, 6, 60), toggle("flighttrails.projectiles", true),
+            toggle("flighttrails.pearl", true), toggle("flighttrails.arrow", true), toggle("flighttrails.trident", true), toggle("flighttrails.windcharge", true),
+            toggle("flighttrails.thrown", true), toggle("flighttrails.other", true), toggle("flighttrails.elytra", true));
         module("enchants", "hud", color("enchants.color", "#c8a8ff"));
         module("statusbars", "hud", choice("statusbars.health", "bar", "vanilla", "bar", "pill", "segments", "numeric", "icons"), color("statusbars.healthcolor", "#ff4d5e"),
             choice("statusbars.food", "bar", "vanilla", "bar", "pill", "segments", "numeric", "icons"), color("statusbars.foodcolor", "#ffb020"),
@@ -52,12 +53,12 @@ public final class Catalog {
         module("hitcounter", "hud", color("hitcounter.color", "accent"));
         module("effectnotify", "hud", color("effectnotify.color", "accent"));
         module("lowhp", "hud", color("lowhp.color", "#ff3b50"), slider("lowhp.threshold", 6, 2, 14));
-        module("hotbar", "hud", choice("hotbar.style", "glass", "glass", "slots", "minimal", "solid", "pill", "neon", "dock", "split"), color("hotbar.color", "accent"));
+        module("hotbar", "hud", choice("hotbar.style", "glass", "glass", "slots", "minimal", "solid", "pill", "neon", "dock", "split", "frost", "smoke", "outline", "chest"), color("hotbar.color", "accent"));
         // Eigenes Aussehen für Inventar, Truhen und Shulker-Kisten
         // Truhen, Fässer, Shulker: Welt bleibt sichtbar, Fenster seitlich, eigener Look, die geöffnete Truhe leuchtet
         module("chestview", "hud", choice("chestview.style", "frost", "frost", "glass", "smoke", "outline"), choice("chestview.side", "right", "center", "right", "left"),
             toggle("chestview.sideview", true), toggle("chestview.highlight", true), color("chestview.color", "accent"));
-        module("invstyle", "hud", choice("invstyle.style", "glass", "glass", "dark", "light", "neon", "minimal", "frost", "outline", "carbon"), color("invstyle.color", "accent"));
+        module("invstyle", "hud", choice("invstyle.style", "glass", "glass", "dark", "light", "neon", "minimal", "frost", "outline", "carbon", "smoke", "chest"), color("invstyle.color", "accent"));
         module("cps", "hud", color("cps.color", "accent"));
         module("streak", "hud", color("streak.color", "accent"));
         module("totems", "hud", color("totems.color", "#ffd23f"));
@@ -231,9 +232,10 @@ public final class Catalog {
         module("customsounds", "extra", sound("customsounds.critsound", "crack"), sound("customsounds.hitsound", "off"), sound("customsounds.clicksound", "glass"),
             slider("customsounds.volume", 70, 0, 100), slider("customsounds.pitch", 100, 50, 200));
         module("autosprint", "extra");
-        module("fastswap", "extra", key("fastswap.key", 82));
-        module("fastxp", "extra", key("fastxp.key", 88));
-        module("elytraswap", "extra", key("elytraswap.key", 71));
+        module("fastswap", "extra", key("fastswap.back", 0), key("fastswap.sword", 0), key("fastswap.axe", 0), key("fastswap.mace", 0), key("fastswap.pickaxe", 0),
+            key("fastswap.pearl", 0), key("fastswap.gapple", 0), key("fastswap.windcharge", 0), key("fastswap.bow", 0), key("fastswap.firework", 0), key("fastswap.totem", 0));
+        module("fastxp", "extra", slider("fastxp.rate", 2, 1, 4), key("fastxp.hold", 0));
+        module("elytraswap", "extra", key("elytraswap.swap", 71));
         module("autorespawn", "extra");
         // Übungs-Puppe: nur bei dir, eine Kopie deines Skins vor dir; Schläge gehen nie an den Server
         module("dummy", "extra", choice("dummy.motion", "still", "still", "turn", "walk"), toggle("dummy.armor", false));

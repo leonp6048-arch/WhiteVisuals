@@ -26,7 +26,7 @@ final class Safety {
         block("damagenumbers", "info"), block("freelook", "camera"), block("bright", "sight"), block("nooverlay", "sight"),
         block("rendertweaks", "sight"), block("playerglow", "highlight"), block("friendglow", "highlight"), block("fireaura", "highlight"),
         warn("targethud", "info"), warn("tnttimer", "info"), warn("zoom", "camera"), warn("autogg", "automation"),
-        warn("autosprint", "automation"), warn("fastswap", "automation"), warn("fastxp", "automation"), block("elytraswap", "automation"), warn("autorespawn", "automation"), warn("shulker", "info"), warn("breadcrumbs", "info"), warn("waypoints", "info"),
+        warn("autosprint", "automation"),  warn("autorespawn", "automation"), warn("shulker", "info"), warn("breadcrumbs", "info"), warn("waypoints", "info"),
         warn("fogdistance", "sight"), warn("playerstyle", "sight"), warn("friends", "info"), warn("online", "info"));
 
     /** Wirken mit einem Shaderpack nicht (das Pack berechnet Licht und Nebel selbst) */

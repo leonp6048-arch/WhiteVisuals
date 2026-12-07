@@ -161,6 +161,11 @@ public final class ChestView {
         return new float[] {(float) Math.max(6, Math.min(screen.width - w - 6, x)), (float) Math.max(6, Math.min(screen.height - h - 6, sy - h / 2.0))};
     }
 
+    /** Stil der Kistenansicht als Inventar-/Schnellleisten-Stil (frost, glass, smoke, outline heißen dort gleich) */
+    static String sharedStyle() {
+        return Visuals.settings.get("chestview.style");
+    }
+
     /** Titel: dunkel auf „frost“, sonst hell */
     static boolean lightPanel() {
         return Visuals.settings.get("chestview.style").equals("frost");
