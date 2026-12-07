@@ -28,32 +28,8 @@ public final class MenuScreen extends Screen {
     private static final String[] SWATCHES = {"accent", "#ffffff", "#ff4d5e", "#ff9a3d", "#ffd23f", "#4dff88", "#4fe3ff", "#8fc4ff", "#8f7bff", "#ff74d4"};
     private static final Catalog.Module DESIGN = new Catalog.Module("design", "design", Catalog.THEME);
     /** Icon je Modul; sonst das der Kategorie */
-    private static final Map<String, Ui.Icon> MODULE_ICONS = Map.ofEntries(
-        Map.entry("island", Ui.Icon.LAYOUT), Map.entry("hud", Ui.Icon.LAYOUT), Map.entry("hotbar", Ui.Icon.LAYOUT), Map.entry("scoreboard", Ui.Icon.LAYOUT), Map.entry("bossbar", Ui.Icon.LAYOUT),
-        Map.entry("paperdoll", Ui.Icon.LAYOUT), Map.entry("inventory", Ui.Icon.LAYOUT), Map.entry("invstyle", Ui.Icon.LAYOUT), Map.entry("targethud", Ui.Icon.PERSON), Map.entry("nametags", Ui.Icon.PERSON),
-        Map.entry("friends", Ui.Icon.PERSON), Map.entry("selfnametag", Ui.Icon.PERSON), Map.entry("skin", Ui.Icon.PERSON), Map.entry("playerstyle", Ui.Icon.PERSON), Map.entry("dummy", Ui.Icon.PERSON),
-        Map.entry("mainmenu", Ui.Icon.PLANET), Map.entry("menuwaves", Ui.Icon.WAVE), Map.entry("motionblur", Ui.Icon.WAVE), Map.entry("heathaze", Ui.Icon.WAVE), Map.entry("watermark", Ui.Icon.PENCIL),
-        Map.entry("fps", Ui.Icon.FPS), Map.entry("cps", Ui.Icon.FPS), Map.entry("coords", Ui.Icon.PIN), Map.entry("waypoints", Ui.Icon.PIN), Map.entry("compass", Ui.Icon.PIN),
-        Map.entry("keystrokes", Ui.Icon.KEY), Map.entry("commandsafe", Ui.Icon.KEY), Map.entry("potions", Ui.Icon.DROP), Map.entry("potionfx", Ui.Icon.DROP), Map.entry("fogdistance", Ui.Icon.DROP),
-        Map.entry("armorwarn", Ui.Icon.SHIELD), Map.entry("armorhud", Ui.Icon.SHIELD), Map.entry("serverguard", Ui.Icon.SHIELD), Map.entry("saturation", Ui.Icon.HEART), Map.entry("lowhp", Ui.Icon.HEART),
-        Map.entry("healthbar", Ui.Icon.HEART), Map.entry("eathelper", Ui.Icon.HEART), Map.entry("cooldowns", Ui.Icon.CLOCK), Map.entry("timechanger", Ui.Icon.CLOCK), Map.entry("tnttimer", Ui.Icon.CLOCK),
-        Map.entry("hitcounter", Ui.Icon.TARGET), Map.entry("targetfx", Ui.Icon.TARGET), Map.entry("hitmarker", Ui.Icon.TARGET), Map.entry("crosshair", Ui.Icon.TARGET), Map.entry("hitcolor", Ui.Icon.TARGET),
-        Map.entry("hitboxes", Ui.Icon.TARGET), Map.entry("effectnotify", Ui.Icon.SPARK), Map.entry("particles", Ui.Icon.SPARK), Map.entry("critfx", Ui.Icon.SPARK), Map.entry("totempop", Ui.Icon.SPARK),
-        Map.entry("chestview", Ui.Icon.CHEST), Map.entry("shulker", Ui.Icon.CHEST), Map.entry("lootbox", Ui.Icon.CHEST), Map.entry("streak", Ui.Icon.FIRE), Map.entry("killfx", Ui.Icon.FIRE),
-        Map.entry("fireaura", Ui.Icon.FIRE), Map.entry("lowfire", Ui.Icon.FIRE), Map.entry("totems", Ui.Icon.STAR), Map.entry("worldparticles", Ui.Icon.STAR), Map.entry("aura", Ui.Icon.STAR),
-        Map.entry("crystalaura", Ui.Icon.STAR), Map.entry("speed", Ui.Icon.GAUGE), Map.entry("optimizations", Ui.Icon.GAUGE), Map.entry("jump", Ui.Icon.BOLT), Map.entry("weather", Ui.Icon.BOLT),
-        Map.entry("autosprint", Ui.Icon.BOLT), Map.entry("fastswap", Ui.Icon.HAND), Map.entry("fastxp", Ui.Icon.SPARK), Map.entry("elytraswap", Ui.Icon.WING),
-        Map.entry("enchants", Ui.Icon.SPARK), Map.entry("statusbars", Ui.Icon.HEART), Map.entry("flighttrails", Ui.Icon.STEPS), Map.entry("trails", Ui.Icon.STEPS), Map.entry("breadcrumbs", Ui.Icon.STEPS), Map.entry("hat", Ui.Icon.CROWN), Map.entry("headwear", Ui.Icon.CROWN),
-        Map.entry("mobcosmetics", Ui.Icon.CROWN), Map.entry("cape", Ui.Icon.WING), Map.entry("wings", Ui.Icon.WING), Map.entry("playerglow", Ui.Icon.EYE), Map.entry("friendglow", Ui.Icon.EYE),
-        Map.entry("bright", Ui.Icon.EYE), Map.entry("nooverlay", Ui.Icon.EYE), Map.entry("zoom", Ui.Icon.EYE), Map.entry("freelook", Ui.Icon.EYE), Map.entry("nameprotect", Ui.Icon.EYE),
-        Map.entry("itemswap", Ui.Icon.HAND), Map.entry("viewmodel", Ui.Icon.HAND), Map.entry("itemscroller", Ui.Icon.CHEST), Map.entry("fthelper", Ui.Icon.CLOCK), Map.entry("swing", Ui.Icon.HAND), Map.entry("miniitems", Ui.Icon.HAND), Map.entry("nohurtcam", Ui.Icon.HAND),
-        Map.entry("equipsmooth", Ui.Icon.HAND), Map.entry("holdmyitems", Ui.Icon.HAND), Map.entry("realhands", Ui.Icon.HAND), Map.entry("outline", Ui.Icon.HAND), Map.entry("helditem", Ui.Icon.HAND),
-        Map.entry("swords", Ui.Icon.SWORD), Map.entry("itemphysics", Ui.Icon.CUBE), Map.entry("blockfx", Ui.Icon.CUBE), Map.entry("blockoutline", Ui.Icon.CUBE), Map.entry("blockoverlay", Ui.Icon.CUBE),
-        Map.entry("blockanim", Ui.Icon.CUBE), Map.entry("backpack", Ui.Icon.CUBE), Map.entry("sounds", Ui.Icon.NOTE), Map.entry("customsounds", Ui.Icon.NOTE), Map.entry("pet", Ui.Icon.PAW),
-        Map.entry("mood", Ui.Icon.PALETTE), Map.entry("shader", Ui.Icon.PALETTE), Map.entry("vanillaplus", Ui.Icon.PALETTE), Map.entry("sky", Ui.Icon.SUN), Map.entry("seasons", Ui.Icon.SUN),
-        Map.entry("aspect", Ui.Icon.CAMERA), Map.entry("rendertweaks", Ui.Icon.CAMERA), Map.entry("chathelper", Ui.Icon.CHAT), Map.entry("chattweaks", Ui.Icon.CHAT), Map.entry("autogg", Ui.Icon.CHAT),
-        Map.entry("emotes", Ui.Icon.CHAT), Map.entry("damagenumbers", Ui.Icon.CHAT), Map.entry("group", Ui.Icon.MIC), Map.entry("online", Ui.Icon.GLOBE), Map.entry("discord", Ui.Icon.GLOBE),
-        Map.entry("trajectories", Ui.Icon.GLOBE), Map.entry("autorespawn", Ui.Icon.POWER), Map.entry("birds", Ui.Icon.WING), Map.entry("armorfx", Ui.Icon.SHIELD));
+    /** Überfahr-Fortschritt je Modul-Icon (0…1) */
+    private final Map<String, Float> iconPop = new HashMap<>();
     private static final Map<String, Ui.Icon> CATEGORY_ICONS = Map.of("hud", Ui.Icon.LAYOUT, "effects", Ui.Icon.SPARK, "world", Ui.Icon.SUN, "hand", Ui.Icon.HAND, "cosmetics", Ui.Icon.HEART, "extra", Ui.Icon.GEAR);
 
     /** Klickbare Fläche des zuletzt gezeichneten Bildes */
@@ -519,8 +495,16 @@ public final class MenuScreen extends Screen {
         float toggleX = x + w - 20, dotsX = toggleX - 12;
         float textX = x + 6, textEnd = (hasOptions && hover ? dotsX : toggleX) - 4;
         if (settings.on("design.icons")) {
-            Ui.icon(context, MODULE_ICONS.getOrDefault(module.id(), CATEGORY_ICONS.get(module.category())), x + 6, mid - 4, 8,
-                locked ? 0xFF6C6C76 : on ? 0xFF000000 | Ui.mix(accent(), 0xFFFFFF, 0.35f) : hover ? WHITE : SOFT);
+            // eigenes Icon je Modul; beim Überfahren springt es weich etwas größer, aktive atmen leise mit einem Schein dahinter
+            float pop = iconPop.getOrDefault(module.id(), 0f);
+            pop += ((hover ? 1 : 0) - pop) * 0.3f;
+            iconPop.put(module.id(), pop);
+            float size = 8 + 1.6f * pop, breath = on ? 0.5f + 0.5f * (float) Math.sin(System.currentTimeMillis() / 700.0 + module.id().hashCode()) : 0;
+            if (on) Ui.round(context, x + 4.5f, mid - 5.5f, 11, 11, 5.5f, Ui.alpha(accent(), 0.10f + 0.10f * breath));
+            int tint = locked ? 0xFF6C6C76 : on ? Ui.alpha(Ui.mix(accent(), 0xFFFFFF, 0.35f), 0.85f + 0.15f * breath) : hover ? WHITE : SOFT;
+            if (!Ui.moduleIcon(context, module.id(), x + 10 - size / 2, mid - size / 2, size, tint)) {
+                Ui.icon(context, CATEGORY_ICONS.get(module.category()), x + 6, mid - 4, 8, tint);
+            }
             textX += 13;
         }
         String label = Ui.fit(name, textEnd - textX - (risk != null ? 10 : 0));

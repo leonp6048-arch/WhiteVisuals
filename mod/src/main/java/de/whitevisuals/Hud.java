@@ -777,7 +777,7 @@ public final class Hud {
     }
 
     private static float partWidth(Part part) {
-        return part.text().isEmpty() ? 10 : 12 + Ui.width(part.text());
+        return part.text().isEmpty() ? 11 : 12 + Ui.width(part.text());
     }
 
     private static float bar(DrawContext context, int screen, int y, List<Part> parts, int color, float opacity) {
@@ -789,9 +789,11 @@ public final class Hud {
         for (int i = 0; i < parts.size(); i++) {
             Part part = parts.get(i);
             if (i > 0) Ui.round(context, cursor - 6, y + 4.5f, 0.6f, 6, 0, 0x2EFFFFFF);
-            if (part.text().isEmpty()) Ui.icon(context, part.icon(), cursor, y + 2.5f, 10, 0xFF000000 | color);
+            if (part.text().isEmpty()) Ui.icon(context, part.icon(), cursor - 0.5f, y + 1.5f, 12, 0xFF000000 | color); // Planet, taumelt langsam
             else {
-                Ui.icon(context, part.icon(), cursor, y + 3.5f, 8, Ui.alpha(color, 0.55f));
+                // Icons atmen kaum merklich, versetzt nacheinander; der Text bleibt ruhig und voll lesbar
+                float breath = 0.5f + 0.5f * (float) Math.sin(System.currentTimeMillis() / 900.0 - i * 0.7);
+                Ui.icon(context, part.icon(), cursor, y + 3.5f, 8, Ui.alpha(color, 0.5f + 0.2f * breath));
                 Ui.text(context, part.text(), cursor + 12, y + 3.5f, 0xFFE8E8EE);
             }
             cursor += partWidth(part) + 11;

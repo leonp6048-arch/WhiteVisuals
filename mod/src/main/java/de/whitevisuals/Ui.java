@@ -261,18 +261,48 @@ final class Ui {
         matrices.popMatrix();
     }
 
+    /** Größen der Modul-Icons und Planeten-Bilder (tools/icons.py) */
+    private static final int[] STRIP_SIZES = {8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 44, 48};
+    /** Reihenfolge der Modul-Icons: wie die Module in Catalog (tools/icons.py liest dieselbe Reihenfolge) */
+    private static java.util.List<String> moduleOrder;
+    static final int PLANET_FRAMES = 24;
+
+    /** Eigenes Icon eines Moduls (Glas-Stil); unbekannte Module bekommen das Icon ihrer Kategorie */
+    static boolean moduleIcon(DrawContext context, String module, float x, float y, float size, int argb) {
+        if (moduleOrder == null) moduleOrder = Catalog.MODULES.keySet().stream().filter(id -> !id.equals("layout")).toList();
+        int index = moduleOrder.indexOf(module);
+        if (index < 0) return false;
+        strip(context, "modicons", STRIP_SIZES, index, moduleOrder.size(), x, y, size, argb);
+        return true;
+    }
+
+    /** Planet mit Ring, der langsam taumelt (24 Bilder in 6 Sekunden), sonst wie ein Icon */
+    static void planet(DrawContext context, float x, float y, float size, int argb) {
+        int frame = (int) (System.currentTimeMillis() / 250 % PLANET_FRAMES);
+        strip(context, "planet", STRIP_SIZES, frame, PLANET_FRAMES, x, y, size, argb);
+    }
+
     static void icon(DrawContext context, Icon icon, float x, float y, float size, int argb) {
+        if (icon == Icon.PLANET) {
+            planet(context, x, y, size, argb);
+            return;
+        }
+        strip(context, "icons", ICON_SIZES, icon.ordinal(), Icon.values().length, x, y, size, argb);
+    }
+
+    /** Bild index aus einem Streifen je Pixelgröße, auf ganze Bildschirmpixel gesetzt: bei jeder GUI-Skalierung scharf */
+    private static void strip(DrawContext context, String folder, int[] sizes, int index, int count, float x, float y, float size, int argb) {
         Matrix3x2fStack matrices = context.getMatrices();
         float gui = gui(), wanted = size * gui * matrices.m00();
-        int px = nearest(ICON_SIZES, wanted);
+        int px = nearest(sizes, wanted);
         int left = Math.round((matrices.m00() * (x + size / 2) + matrices.m20()) * gui - px / 2f);
         int top = Math.round((matrices.m11() * (y + size / 2) + matrices.m21()) * gui - px / 2f);
         matrices.pushMatrix();
         matrices.identity();
         matrices.scale(1 / gui, 1 / gui);
         matrices.translate(left, top);
-        context.drawTexture(RenderPipelines.GUI_TEXTURED, id("textures/gui/icons/" + px + ".png"), 0, 0,
-            icon.ordinal() * px, 0, px, px, px * Icon.values().length, px, faded(argb));
+        context.drawTexture(RenderPipelines.GUI_TEXTURED, id("textures/gui/" + folder + "/" + px + ".png"), 0, 0,
+            index * px, 0, px, px, px * count, px, faded(argb));
         matrices.popMatrix();
     }
 }

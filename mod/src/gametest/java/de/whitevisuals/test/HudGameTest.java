@@ -764,8 +764,14 @@ public final class HudGameTest implements FabricClientGameTest {
             context.waitTicks(40);
             context.takeScreenshot("v26-sky-gradient");
             world.getServer().runCommand("tp @a ~ ~ ~ 0 0");
+            // Island mit taumelndem Planeten, zwei Bilder versetzt
+            config("\"island\"", "");
+            context.waitTicks(25);
+            context.takeScreenshot("v30-island-a");
+            context.waitTicks(30);
+            context.takeScreenshot("v30-island-b");
             // ClickGUI: vier Spalten sichtbar, dann waagerecht weitergescrollt
-            config("", "");
+            config("\"fps\",\"pet\",\"zoom\",\"sky\",\"swing\",\"pixelart\"", "");
             context.waitTicks(25);
             MenuScreen[] board = new MenuScreen[1];
             context.runOnClient(client -> client.setScreen(board[0] = MenuScreen.testOpen(null)));
