@@ -186,7 +186,10 @@ public final class MenuScreen extends Screen {
         Ui.fade = appear;
         try {
             if (presetsOpen || editing != null) detail(context, mouseX, mouseY, appear);
-            else board(context, mouseX, mouseY, appear);
+            else {
+                board(context, mouseX, mouseY, appear);
+                renderPanel(context, mouseX, mouseY, delta);
+            }
         } finally {
             Ui.fade = 1;
         }
@@ -196,7 +199,8 @@ public final class MenuScreen extends Screen {
         // Mittig: höchstens 68 % der GUI-Größe, links und rechts und oben und unten mindestens 9 % frei
         // Öffnen wächst von 86 % mit einem kleinen Überschwinger auf 100 %, Schließen schrumpft ohne Überschwinger zurück
         float pop = 0.86f + 0.14f * appear + (closing ? 0 : 0.035f * (float) Math.sin(Math.PI * appear));
-        scale = Math.min(0.68f, Math.min(width * 0.82f / w, height * 0.82f / h)) * pop;
+        // eingebettet (Fenster der Seitenleiste): das Fenster ist schon im Menü-Maßstab, also nur einpassen
+        scale = embedded ? Math.min(1f, Math.min(width / w, height / h)) * pop : Math.min(0.68f, Math.min(width * 0.82f / w, height * 0.82f / h)) * pop;
         originX = (width - w * scale) / 2;
         originY = (height - h * scale) / 2;
         pointerX = (mouseX - originX) / scale;
@@ -214,40 +218,22 @@ public final class MenuScreen extends Screen {
         sideMax = wide - total;
         sideGoal = Math.max(0, Math.min(sideGoal, sideMax));
         side += (sideGoal - side) * 0.3f;
-        place(total, top + columnHeight + 24, appear, mouseX, mouseY);
+        place(RAIL + GAP + total, top + columnHeight + 24, appear, mouseX, mouseY);
         context.getMatrices().pushMatrix();
         context.getMatrices().translate(originX, originY);
         context.getMatrices().scale(scale, scale);
 
-        // Kopfzeile: Marke, Configs, Akzentfarbe, HUD-Editor; jede Pille so breit wie ihr Text, mittig
-        String editorLabel = tr("whitevisuals.module.layout");
-        String pointsLabel = tr("whitevisuals.module.waypoints"), friendsLabel = tr("whitevisuals.module.friends");
-        float brandW = Ui.boldWidth("WhiteVisuals") + 32, configW = Ui.width("Configs") + 30, editorW = Ui.width(editorLabel) + 30, pointsW = Ui.width(pointsLabel) + 30;
-        float friendsW = Ui.width(friendsLabel) + 30;
-        String eventsLabel = tr("whitevisuals.events.title");
-        float eventsW = Ui.width(eventsLabel) + 30;
-        float left = total / 2 - (brandW + configW + 18 + editorW + pointsW + friendsW + eventsW + 24) / 2;
-        Ui.black(context, left, 0, brandW, 18, 9, panel(), 0.9f * glass() * appear);
-        Ui.icon(context, Ui.Icon.PLANET, left + 9, 4, 10, WHITE);
-        Ui.bold(context, "WhiteVisuals", left + 23, 5, WHITE);
-        float cx = left + brandW + 4;
-        pill(context, cx, configW, Ui.Icon.SLIDERS, "Configs", appear, this::showConfigs);
-        cx += configW + 4;
-        Ui.black(context, cx, 0, 18, 18, 9, panel(), 0.9f * glass() * appear);
-        Ui.round(context, cx + 4, 4, 10, 10, 5, 0xFF000000 | accent());
-        if (over(cx, 0, 18, 18)) Ui.outline(context, cx, 0, 18, 18, 9, 0x99FFFFFF);
-        spot(cx, 0, 18, 18, false, (px, py, b) -> {
-            back();
-            editing = DESIGN;
-        });
-        cx += 22;
-        pill(context, cx, editorW, Ui.Icon.LAYOUT, editorLabel, appear, () -> client.setScreen(new HudEditorScreen(settings, this)));
-        cx += editorW + 4;
-        if (client.world != null) pill(context, cx, pointsW, Ui.Icon.PIN, pointsLabel, appear, () -> client.setScreen(new WaypointScreen(this)));
-        cx += pointsW + 4;
-        pill(context, cx, friendsW, Ui.Icon.PERSON, friendsLabel, appear, () -> client.setScreen(new FriendsScreen(this)));
-        cx += friendsW + 4;
-        pill(context, cx, eventsW, Ui.Icon.CLOCK, eventsLabel, appear, () -> client.setScreen(new EventsScreen(this)));
+        shiftX = 0;
+        // Kopfzeile: nur die Marke, mittig über allem
+        float brandW = Ui.boldWidth("WhiteVisuals") + 32, full = RAIL + GAP + total;
+        Ui.black(context, full / 2 - brandW / 2, 0, brandW, 18, 9, panel(), 0.9f * glass() * appear);
+        Ui.icon(context, Ui.Icon.PLANET, full / 2 - brandW / 2 + 9, 4, 10, WHITE);
+        Ui.bold(context, "WhiteVisuals", full / 2 - brandW / 2 + 23, 5, WHITE);
+        rail(context, top, columnHeight, appear);
+        // Spalten rechts neben der Seitenleiste
+        context.getMatrices().translate(RAIL + GAP, 0);
+        pointerX -= RAIL + GAP;
+        shiftX = RAIL + GAP;
 
         float x = 0;
         String needle = search.toLowerCase(Locale.ROOT);
@@ -255,6 +241,7 @@ public final class MenuScreen extends Screen {
         context.getMatrices().pushMatrix();
         context.getMatrices().translate(-side, 0);
         pointerX += side;
+        shiftX -= side;
         for (String id : Catalog.CATEGORIES) {
             Ui.black(context, x, top, COLUMN, columnHeight, 11, panel(), 0.92f * glass() * appear);
             Ui.bold(context, tr("whitevisuals.category." + id), x + 9, top + 7, WHITE);
@@ -303,6 +290,7 @@ public final class MenuScreen extends Screen {
             x += COLUMN + GAP;
         }
         pointerX -= side;
+        shiftX += side;
         context.getMatrices().popMatrix();
         context.disableScissor();
         if (sideMax > 0) {
@@ -325,7 +313,150 @@ public final class MenuScreen extends Screen {
         Ui.icon(context, Ui.Icon.SEARCH, total / 2 - sw / 2 + 7, sy + 4, 8, SOFT);
         String shown = search.isEmpty() ? tr("whitevisuals.search") : search + (System.currentTimeMillis() / 500 % 2 == 0 ? "_" : "");
         Ui.text(context, shown, total / 2 - sw / 2 + 19, sy + 4, search.isEmpty() ? 0xFF6C6C76 : WHITE);
+        pointerX += RAIL + GAP;
+        shiftX = 0;
         context.getMatrices().popMatrix();
+    }
+
+    /* ---------- Seitenleiste: Configs, Design, HUD-Editor, Wegpunkte, Freunde, Events ---------- */
+
+    /** Breite der Seitenleiste links neben den Spalten; Verschiebung der gerade gezeichneten Fläche für die Klickflächen */
+    private static final int RAIL = 88;
+    private float shiftX;
+    /** Fenster, das rechts aus der Seitenleiste fährt: Inhalt, gewählter Eintrag, Höhe seines Knopfs, Ausfahr-Animation */
+    private Screen panelScreen;
+    private String panelId;
+    private float panelAnchor;
+    private Anim panelShown = new Anim(260, 0, true);
+    /** In einem Fenster der Seitenleiste eingebettet: „Zurück“ schließt das Fenster statt zur Modulauswahl zu gehen */
+    private boolean embedded, embeddedDone;
+
+    private record RailItem(String id, Ui.Icon icon, String label) {}
+
+    private List<RailItem> railItems() {
+        List<RailItem> items = new java.util.ArrayList<>(List.of(new RailItem("configs", Ui.Icon.SLIDERS, "Configs"),
+            new RailItem("design", Ui.Icon.PALETTE, "Design"), new RailItem("hud", Ui.Icon.LAYOUT, tr("whitevisuals.module.layout"))));
+        if (client.world != null) items.add(new RailItem("waypoints", Ui.Icon.PIN, tr("whitevisuals.module.waypoints")));
+        items.add(new RailItem("friends", Ui.Icon.PERSON, tr("whitevisuals.module.friends")));
+        items.add(new RailItem("events", Ui.Icon.CLOCK, tr("whitevisuals.events.title")));
+        return items;
+    }
+
+    private void rail(DrawContext context, float top, float height, float appear) {
+        Ui.black(context, 0, top, RAIL, height, 11, panel(), 0.92f * glass() * appear);
+        Ui.bold(context, "Menu", 9, top + 7, WHITE);
+        Ui.round(context, RAIL - 18, top + 7.5f, 8, 8, 4, 0xFF000000 | accent()); // Akzentfarbe auf einen Blick
+        float y = top + HEAD;
+        for (RailItem item : railItems()) {
+            boolean open = item.id().equals(panelId) && panelScreen != null, hover = over(4, y, RAIL - 8, 20);
+            Ui.round(context, 4, y, RAIL - 8, 20, 7, open ? Ui.alpha(accent(), 0.22f) : hover ? 0x1AFFFFFF : 0x0AFFFFFF);
+            if (open) Ui.round(context, 4, y + 5, 2, 10, 1, 0xFF000000 | accent());
+            Ui.icon(context, item.icon(), 11, y + 6, 8, open || hover ? WHITE : SOFT);
+            Ui.text(context, Ui.fit(item.label(), RAIL - 36), 24, y + 6, open || hover ? WHITE : SOFT);
+            Ui.text(context, "›", RAIL - 15, y + 5.5f, open ? WHITE : 0xFF55555E);
+            float anchor = y;
+            spot(4, y, RAIL - 8, 20, false, (px, py, b) -> openPanel(item.id(), anchor));
+            y += 24;
+        }
+    }
+
+    /** Eintrag öffnen: HUD-Editor als ganzer Bildschirm, alles andere als Fenster rechts vom Knopf; erneuter Klick schließt */
+    private void openPanel(String id, float anchor) {
+        Sounds.play(true, volume());
+        if (id.equals("hud")) {
+            client.setScreen(new HudEditorScreen(settings, this));
+            return;
+        }
+        if (id.equals(panelId) && panelScreen != null) {
+            closePanel();
+            return;
+        }
+        Screen screen = switch (id) {
+            case "waypoints" -> new WaypointScreen(this);
+            case "friends" -> new FriendsScreen(this);
+            case "events" -> new EventsScreen(this);
+            default -> { // Configs und Design: dieselbe Ansicht wie bisher, nur eingebettet
+                MenuScreen inner = new MenuScreen(settings, this);
+                inner.embedded = true;
+                if (id.equals("configs")) inner.showConfigs();
+                else inner.editing = DESIGN;
+                yield inner;
+            }
+        };
+        panelScreen = screen;
+        panelId = id;
+        panelAnchor = anchor;
+        panelShown = new Anim(260, 0, true);
+        panelShown.target(1);
+        float[] r = panelRect();
+        screen.init(Math.round(r[2]), Math.round(r[3])); // in Menü-Einheiten: Inhalt so groß wie die Spalten
+    }
+
+    private void closePanel() {
+        panelShown.target(0);
+    }
+
+    /** Fenster in Menü-Einheiten: direkt rechts an der Seitenleiste, so hoch wie Spalten und Suche, höchstens 330 breit */
+    private float[] panelRect() {
+        return new float[] {RAIL + 6, 24, PANEL_W, HEAD + VISIBLE * ROW + 6 + 22};
+    }
+
+    private static final int PANEL_W = 330;
+
+    /** Bildschirm-Punkt → Punkt im Fenster (Menü-Einheiten) */
+    private double[] toPanel(double x, double y) {
+        float[] r = panelRect();
+        return new double[] {(x - originX) / scale - r[0], (y - originY) / scale - r[1]};
+    }
+
+    /** Fenster zeichnen: fährt von links aus der Leiste heraus (Breite wächst, Inhalt gleitet mit und blendet ein) */
+    private void renderPanel(DrawContext context, int mouseX, int mouseY, float delta) {
+        if (panelScreen == null) return;
+        float t = panelShown.value();
+        if (t <= 0.001f && panelShown.done()) {
+            panelScreen = null;
+            panelId = null;
+            return;
+        }
+        if (panelScreen instanceof MenuScreen inner && inner.embeddedDone) {
+            inner.embeddedDone = false;
+            closePanel();
+        }
+        float[] r = panelRect();
+        context.createNewRootLayer();
+        var matrices = context.getMatrices();
+        matrices.pushMatrix();
+        matrices.translate(originX, originY);
+        matrices.scale(scale, scale);
+        matrices.translate(r[0] - (1 - t) * 24, r[1]);
+        context.enableScissor(-2, -2, Math.round(r[2] * t) + 2, Math.round(r[3]) + 2); // Breite wächst beim Ausfahren
+        float fade = Ui.fade;
+        Ui.fade = fade * t;
+        try {
+            // deckender Grund, damit die Spalten nicht durchscheinen; darauf der Inhalt
+            Hud.glow(context, 0, 0, r[2], r[3], 12, accent(), 0.18f * t);
+            Ui.round(context, 0, 0, r[2], r[3], 12, Ui.alpha(0x050507, 0.97f * t));
+            Ui.black(context, 0, 0, r[2], r[3], 12, panel(), 0.98f);
+            Ui.outline(context, 0, 0, r[2], r[3], 12, 0x1FFFFFFF);
+            double[] at = toPanel(mouseX, mouseY);
+            panelScreen.render(context, (int) Math.round(at[0]), (int) Math.round(at[1]), delta);
+        } finally {
+            Ui.fade = fade;
+            context.disableScissor();
+            matrices.popMatrix();
+        }
+    }
+
+    private boolean inPanel(double x, double y) {
+        if (panelScreen == null || panelShown.value() < 0.5f) return false;
+        float[] r = panelRect();
+        double[] at = toPanel(x, y);
+        return at[0] >= 0 && at[0] < r[2] && at[1] >= 0 && at[1] < r[3];
+    }
+
+    private Click shifted(Click click) {
+        double[] at = toPanel(click.x(), click.y());
+        return new Click(at[0], at[1], click.buttonInfo());
     }
 
     /** Kleinste Größe der Spalten, bevor waagerecht gescrollt wird; waagerechte Verschiebung (aktuell, Ziel, höchstens) */
@@ -471,6 +602,7 @@ public final class MenuScreen extends Screen {
     }
 
     private void back() {
+        if (embedded && (presetsOpen || editing != null) && binding == null) embeddedDone = true; // eingebettet: Fenster schließen
         binding = null;
         openColor = null;
         presetsOpen = false;
@@ -872,6 +1004,11 @@ public final class MenuScreen extends Screen {
     }
 
     /** Für den Spieltest: Menü über einem anderen Fenster öffnen */
+    /** Für den Spieltest: Eintrag der Seitenleiste öffnen wie per Klick */
+    public void testRail(String id) {
+        openPanel(id, 46);
+    }
+
     public static MenuScreen testOpen(net.minecraft.client.gui.screen.Screen parent) {
         return new MenuScreen(Visuals.settings, parent);
     }
@@ -909,13 +1046,6 @@ public final class MenuScreen extends Screen {
     }
 
     /** Pille der Kopfzeile: Icon und Text, Breite passt zum Text */
-    private void pill(DrawContext context, float x, float width, Ui.Icon icon, String label, float appear, Runnable action) {
-        Ui.black(context, x, 0, width, 18, 9, panel(), 0.9f * glass() * appear);
-        if (over(x, 0, width, 18)) Ui.outline(context, x, 0, width, 18, 9, 0x99FFFFFF);
-        Ui.icon(context, icon, x + 9, 5, 8, WHITE);
-        Ui.text(context, label, x + 21, 5, WHITE);
-        spot(x, 0, width, 18, false, (px, py, b) -> action.run());
-    }
 
     /** Runder Knopf mit gezeichnetem Icon statt Schriftzeichen (die fehlen in der Schrift und wirken verschwommen) */
     private void iconButton(DrawContext context, float x, float y, Ui.Icon icon, Runnable action) {
@@ -939,9 +1069,9 @@ public final class MenuScreen extends Screen {
         if (inPane) {
             float top = Math.max(y - scroll, paneTop), bottom = Math.min(y - scroll + height, paneBottom);
             if (bottom <= top) return;
-            spots.add(new Spot(x, top, width, bottom - top, draggable, action));
+            spots.add(new Spot(x + shiftX, top, width, bottom - top, draggable, action));
         } else {
-            spots.add(new Spot(x, y, width, height, draggable, action));
+            spots.add(new Spot(x + shiftX, y, width, height, draggable, action));
         }
     }
 
@@ -956,6 +1086,8 @@ public final class MenuScreen extends Screen {
     @Override
     public boolean mouseClicked(Click click, boolean doubled) {
         if (closing) return true; // beim Ausblenden nichts mehr anklicken
+        if (inPanel(click.x(), click.y())) return panelScreen.mouseClicked(shifted(click), doubled);
+        if (panelScreen != null) closePanel(); // Klick daneben schließt das Fenster (ein anderer Eintrag öffnet gleich sein eigenes)
         float x = (float) ((click.x() - originX) / scale), y = (float) ((click.y() - originY) / scale);
         // Zuletzt Gezeichnetes liegt oben
         for (int i = spots.size() - 1; i >= 0; i--) {
@@ -971,6 +1103,7 @@ public final class MenuScreen extends Screen {
 
     @Override
     public boolean mouseDragged(Click click, double deltaX, double deltaY) {
+        if (dragging == null && inPanel(click.x(), click.y())) return panelScreen.mouseDragged(shifted(click), deltaX, deltaY);
         if (dragging == null) return false;
         dragging.action.at((float) ((click.x() - originX) / scale), (float) ((click.y() - originY) / scale), click.button());
         return true;
@@ -978,12 +1111,17 @@ public final class MenuScreen extends Screen {
 
     @Override
     public boolean mouseReleased(Click click) {
+        if (panelScreen != null) panelScreen.mouseReleased(shifted(click));
         dragging = null;
         return true;
     }
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
+        if (inPanel(mouseX, mouseY)) {
+            double[] at = toPanel(mouseX, mouseY);
+            return panelScreen.mouseScrolled(at[0], at[1], horizontal, vertical);
+        }
         if (presetsOpen || editing != null) {
             scrollGoal = Math.max(0, scrollGoal - (float) vertical * ROW * 2);
             return true;
@@ -995,7 +1133,7 @@ public final class MenuScreen extends Screen {
             sideGoal = Math.max(0, Math.min(sideMax, sideGoal - (float) (horizontal != 0 ? horizontal : vertical) * (COLUMN + GAP) / 2));
             return true;
         }
-        x += side;
+        x += side - RAIL - GAP;
         for (Map.Entry<String, float[]> area : columnArea.entrySet()) {
             float[] r = area.getValue();
             if (x >= r[0] && x < r[0] + r[2] && y >= r[1] && y < r[1] + r[3]) {
@@ -1011,6 +1149,12 @@ public final class MenuScreen extends Screen {
         int key = input.key();
         if (closing) {
             if (key == GLFW.GLFW_KEY_ESCAPE) close();
+            return true;
+        }
+        // offenes Fenster der Seitenleiste bekommt die Tasten; Esc schließt es (eingebettete Configs/Design entscheiden selbst)
+        if (panelScreen != null && panelShown.value() > 0.5f) {
+            if (key == GLFW.GLFW_KEY_ESCAPE && !(panelScreen instanceof MenuScreen)) closePanel();
+            else panelScreen.keyPressed(input);
             return true;
         }
         if (binding != null) {
@@ -1054,6 +1198,7 @@ public final class MenuScreen extends Screen {
     @Override
     public boolean charTyped(CharInput input) {
         if (closing) return true;
+        if (panelScreen != null && panelShown.value() > 0.5f) return panelScreen.charTyped(input);
         if (presetsOpen && renaming != null) {
             String next = renameText + input.asString();
             if (next.length() <= 24 && Settings.validPreset(next.stripTrailing())) renameText = next;

@@ -777,6 +777,17 @@ public final class HudGameTest implements FabricClientGameTest {
             context.runOnClient(client -> client.setScreen(board[0] = MenuScreen.testOpen(null)));
             context.waitTicks(25);
             context.takeScreenshot("v26-menu");
+            // Seitenleiste: Fenster fährt rechts heraus (mitten in der Animation und offen), Events und Configs
+            context.runOnClient(client -> board[0].testRail("events"));
+            context.waitTicks(2);
+            context.takeScreenshot("v32-rail-opening");
+            context.waitTicks(15);
+            context.takeScreenshot("v32-rail-events");
+            context.runOnClient(client -> board[0].testRail("configs"));
+            context.waitTicks(15);
+            context.takeScreenshot("v32-rail-configs");
+            context.runOnClient(client -> board[0].testRail("configs")); // erneut: schließt
+            context.waitTicks(15);
             context.runOnClient(client -> board[0].mouseScrolled(client.getWindow().getScaledWidth() / 2.0, client.getWindow().getScaledHeight() / 2.0, -2, 0));
             context.waitTicks(20);
             context.takeScreenshot("v26-menu-scrolled");

@@ -1584,3 +1584,7 @@ print("ok", len(T), "Texte,", len(needed), "geprüft")
 # Farbiges Saturn-Logo (Hauptmenü, Versions-Chip): textures/gui wird oben geleert, daher hier neu erzeugen
 import runpy
 runpy.run_path(str(Path(__file__).resolve().parent / "logo_small.py"), run_name="__main__")
+
+# Modul-Icons, Island-Icons, Planet und Startbildschirm-Wortmarke liegen ebenfalls unter textures/gui (oben geleert): neu erzeugen
+for _tool in ("icons.py", "splash.py"):
+    runpy.run_path(str(Path(__file__).resolve().parent / _tool), run_name="__main__")
