@@ -123,6 +123,71 @@ def draw(design):
     return img
 
 
+# Werkzeuge im selben Design: Stiel unten links nach oben rechts wie im Spiel, Kopf oben rechts
+TOOLS = ["axe", "pickaxe", "shovel", "hoe"]
+HEADS = {
+    "axe": [(17, 9), (22, 3), (29, 4), (30, 12), (26, 17), (21, 14)],
+    "pickaxe": [(9, 6), (15, 3), (22, 3), (28, 6), (30, 12), (29, 17), (26, 11), (21, 8), (15, 8), (11, 10)],
+    "shovel": [(19, 9), (22, 4), (27, 3), (30, 6), (29, 11), (24, 14)],
+    "hoe": [(16, 6), (20, 3), (28, 3), (29, 6), (22, 8), (20, 11)],
+}
+
+
+def draw_tool(design, kind):
+    from PIL import ImageDraw
+    d = DESIGNS[design]
+    S = 4  # Überabtastung für die Form, dann pixelgenau gefärbt
+    mask = Image.new("L", (SIZE * S, SIZE * S), 0)
+    ImageDraw.Draw(mask).polygon([(x * S, y * S) for x, y in HEADS[kind]], fill=255)
+    mask = mask.resize((SIZE, SIZE), Image.LANCZOS)
+    img = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
+    px = img.load()
+
+    def stroke(a, b, width, colors, stripes=False):
+        sx, sy = a
+        ex, ey = b
+        ln = math.hypot(ex - sx, ey - sy) or 1
+        for y in range(SIZE):
+            for x in range(SIZE):
+                cx, cy = x + 0.5 - sx, y + 0.5 - sy
+                t = max(0.0, min(1.0, (cx * (ex - sx) + cy * (ey - sy)) / (ln * ln)))
+                dist = math.hypot(sx + (ex - sx) * t - x - 0.5, sy + (ey - sy) * t - y - 0.5)
+                if dist <= width / 2:
+                    k = (int(t * ln) % 2) if stripes else (dist / (width / 2))
+                    px[x, y] = ramp(colors, k) + (255,)
+
+    stroke((5, 27), (22, 10), 2.4, d["grip"], stripes=True)  # Stiel
+    stroke((4.5, 27.5), (4.5, 27.5), 2.8, [d["pommel"], d["pommel"]])
+    head = set()
+    xs = [x for x, _ in HEADS[kind]]
+    ys = [y for _, y in HEADS[kind]]
+    for y in range(SIZE):
+        for x in range(SIZE):
+            if mask.getpixel((x, y)) < 110:
+                continue
+            # Licht von oben links über den Kopf, heller Kern zur Schneide hin
+            t = ((x - min(xs)) / max(1, max(xs) - min(xs)) * 0.6 + (1 - (y - min(ys)) / max(1, max(ys) - min(ys))) * 0.4)
+            px[x, y] = ramp(d["blade"], t) + (255,)
+            head.add((x, y))
+    core = hexrgb(d["core"])
+    for x, y in list(head):  # Schliff: Pixel an der oberen/rechten Außenkante hell wie eine geschärfte Schneide
+        if (x + 1, y) not in head or (x, y - 1) not in head:
+            c = px[x, y]
+            px[x, y] = tuple(round(c[k] + (core[k] - c[k]) * 0.55) for k in range(3)) + (255,)
+        elif (x - 1, y) not in head or (x, y + 1) not in head:  # Schatten zur Gegenseite
+            c = px[x, y]
+            px[x, y] = tuple(round(v * 0.72) for v in c[:3]) + (255,)
+    for x, y in list(head):  # Schneide: dunkle Kante rund um den Kopf, bei Laser ein Schein
+        for ox, oy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            nx_, ny_ = x + ox, y + oy
+            if 0 <= nx_ < SIZE and 0 <= ny_ < SIZE and (nx_, ny_) not in head and px[nx_, ny_][3] == 0:
+                px[nx_, ny_] = (hexrgb(d["edge"]) + (255,)) if d["edge"] else (hexrgb(d["blade"][0]) + (120,))
+    hx, hy = max(head, key=lambda q: q[0] - q[1]) if head else (0, 0)  # Glanzpunkt an der Spitze
+    if head:
+        px[hx, hy] = hexrgb(d["core"]) + (255,)
+    return img
+
+
 def main():
     textures = ROOT / "whitevisuals/textures/item"
     models = ROOT / "whitevisuals/models/item"
@@ -139,6 +204,20 @@ def main():
     for design in DESIGNS:
         (defs / f"sword_{design}.json").write_text(json.dumps(
             {"model": {"type": "minecraft:model", "model": f"whitevisuals:item/sword_{design}"}}, indent=2) + "\n", encoding="utf-8")
+    for design in DESIGNS:
+        for kind in TOOLS:
+            draw_tool(design, kind).save(textures / f"{kind}_{design}.png")
+            (models / f"{kind}_{design}.json").write_text(json.dumps(
+                {"parent": "minecraft:item/handheld", "textures": {"layer0": f"whitevisuals:item/{kind}_{design}"}}, indent=2) + "\n", encoding="utf-8")
+            (defs / f"{kind}_{design}.json").write_text(json.dumps(
+                {"model": {"type": "minecraft:model", "model": f"whitevisuals:item/{kind}_{design}"}}, indent=2) + "\n", encoding="utf-8")
+    if "--preview" in __import__("sys").argv:  # Übersicht: Schwert und vier Werkzeuge je Design
+        sheet = Image.new("RGBA", (5 * 72, len(DESIGNS) * 72), (24, 24, 28, 255))
+        for row, design in enumerate(DESIGNS):
+            for col, kind in enumerate(["sword"] + TOOLS):
+                im = draw(design) if kind == "sword" else draw_tool(design, kind)
+                sheet.alpha_composite(im.resize((64, 64), Image.NEAREST), (col * 72 + 4, row * 72 + 4))
+        sheet.save(ROOT.parents[3] / "build/tools-preview.png")
     for material in MATERIALS:  # alte Definitionen über den Schwertern des Spiels entfernen
         (items / f"{material}_sword.json").unlink(missing_ok=True)
     print("ok", len(DESIGNS), "Designs,", len(MATERIALS), "Schwerter")

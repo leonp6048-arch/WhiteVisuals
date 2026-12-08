@@ -666,7 +666,7 @@ public final class Hud {
         columnWidth = 0;
         int y = 5;
         if (settings.enabled("watermark")) y = chip(context, 5, y, Ui.Icon.PLANET, "WhiteVisuals", settings.color("watermark.color"));
-        if (settings.enabled("fps")) y = chip(context, 5, y, Ui.Icon.FPS, client.getCurrentFps() + " FPS  ·  " + ping(client) + " ms", settings.color("fps.color"));
+        if (settings.enabled("fps")) y = fps(context, client, y);
         if (settings.enabled("coords")) y = chip(context, 5, y, Ui.Icon.PIN, position(client), settings.color("coords.color"));
         if (settings.enabled("saturation")) {
             var hunger = client.player.getHungerManager();
@@ -736,6 +736,50 @@ public final class Hud {
             Ui.bold(context, rows.get(i)[1], 5 + w - 7 - Ui.boldWidth(rows.get(i)[1]), ry, c);
         }
         return y + h + 3;
+    }
+
+    /** FPS-Verlauf der letzten 15 Sekunden (vier Werte je Sekunde) */
+    private final float[] fpsHistory = new float[60];
+    private int fpsHead;
+    private long fpsSampled;
+
+    /**
+     * FPS-Anzeige nach Wunsch: Beschriftung (fps, FPS, nur Zahl), Ping an/aus, Farbe nach Ziel-FPS (grün, gelb, rot) und ein
+     * kleiner Verlauf der letzten 15 Sekunden in der Pille
+     */
+    private int fps(DrawContext context, MinecraftClient client, int y) {
+        int fps = client.getCurrentFps();
+        long now = System.currentTimeMillis();
+        if (now - fpsSampled >= 250) {
+            fpsSampled = now;
+            fpsHistory[fpsHead = (fpsHead + 1) % fpsHistory.length] = fps;
+        }
+        String label = switch (settings.get("fps.label")) {
+            case "upper" -> fps + " FPS";
+            case "number" -> String.valueOf(fps);
+            default -> fps + " fps";
+        };
+        String text = label + (settings.on("fps.ping") ? "  ·  " + ping(client) + " ms" : "");
+        int color = settings.color("fps.color"), target = Math.round(settings.number("fps.target"));
+        int value = !settings.on("fps.colorcode") ? WHITE : fps >= target ? 0xFF4DFF88 : fps >= target / 2 ? 0xFFFFD23F : 0xFFFF4D5E;
+        boolean graph = settings.on("fps.graph");
+        int w = chipWidth(text) + (graph ? 36 : 0);
+        columnWidth = Math.max(columnWidth, w);
+        Ui.card(context, 5, y, w, 16, 8, color, 0.85f);
+        Ui.icon(context, Ui.Icon.FPS, 12, y + 3.5f, 9, 0xFF000000 | color);
+        Ui.text(context, label, 25, y + 4, value);
+        if (settings.on("fps.ping")) Ui.text(context, text.substring(label.length()), 25 + Ui.width(label), y + 4, WHITE);
+        if (graph) { // Verlauf: senkrechte Striche, Höhe im Verhältnis zum größten Wert
+            float max = 1;
+            for (float v : fpsHistory) max = Math.max(max, v);
+            float gx = 5 + w - 40;
+            for (int i = 0; i < 30; i++) {
+                float v = fpsHistory[Math.floorMod(fpsHead - 29 + i, fpsHistory.length)];
+                float h = Math.max(1, v / max * 9);
+                Ui.round(context, gx + i, y + 12.5f - h, 0.8f, h, 0, Ui.alpha(color, 0.35f + 0.65f * i / 29f));
+            }
+        }
+        return y + 19;
     }
 
     private int chipWidth(String text) {

@@ -32,7 +32,8 @@ public final class Catalog {
         module("mainmenu", "hud");
         module("menuwaves", "hud", slider("menuwaves.opacity", 45, 5, 100), slider("menuwaves.speed", 100, 30, 250));
         module("watermark", "hud", color("watermark.color", "accent"));
-        module("fps", "hud", color("fps.color", "accent"));
+        module("fps", "hud", color("fps.color", "accent"), choice("fps.label", "lower", "lower", "upper", "number"), toggle("fps.ping", true),
+            toggle("fps.colorcode", false), slider("fps.target", 60, 30, 240), toggle("fps.graph", false));
         module("coords", "hud", color("coords.color", "accent"));
         module("keystrokes", "hud", color("keystrokes.color", "accent"), toggle("keystrokes.cps", true));
         module("potions", "hud", color("potions.color", "accent"), toggle("potions.split", true));
@@ -141,7 +142,7 @@ public final class Catalog {
             color("breadcrumbs.color", "#8fc4ff"), slider("breadcrumbs.length", 800, 100, 3000), slider("breadcrumbs.lifetime", 30, 5, 300));
         module("itemphysics", "effects");
         module("hitboxes", "effects", color("hitboxes.color", "#ffffff"), toggle("hitboxes.eyes", true));
-        module("totempop", "effects", toggle("totempop.small", true), slider("totempop.size", 35, 15, 80), toggle("totempop.burst", true),
+        module("totempop", "effects", choice("totempop.style", "classic", "classic", "halo", "shards", "spiral", "stars", "wings"), toggle("totempop.small", true), slider("totempop.size", 35, 15, 80), toggle("totempop.burst", true),
             toggle("totempop.anim", true), slider("totempop.tilt", 22, 5, 45), slider("totempop.speed", 100, 50, 200), slider("totempop.stay", 180, 100, 300),
             color("totempop.color", "#ffd23f"), color("totempop.color2", "#4dff88"), sound("totempop.sound", "shimmer"), toggle("totempop.flash", true),
             color("totempop.flashcolor", "#ffd23f"));
@@ -155,7 +156,7 @@ public final class Catalog {
         // Eigener Rahmen um den anvisierten Block statt des schwarzen des Spiels: folgt der Form (Treppen, Stufen …)
         module("blockoutline", "effects", choice("blockoutline.style", "line", "line", "energy", "neon", "dashed", "corners", "breathe", "rainbow"),
             color("blockoutline.color", "#ff5a36"), color("blockoutline.color2", "#8fc4ff"), slider("blockoutline.width", 100, 50, 300), toggle("blockoutline.glow", true));
-        module("blockoverlay", "effects", color("blockoverlay.color", "accent"), slider("blockoverlay.opacity", 22, 5, 70));
+        module("blockoverlay", "effects", choice("blockoverlay.style", "fill", "fill", "glass", "pulse", "corners", "scan"), color("blockoverlay.color", "accent"), slider("blockoverlay.opacity", 22, 5, 70));
 
         module("sky", "world", color("sky.color", "#1a1440"), color("sky.fog", "#4a3a80"), slider("sky.fogdistance", 100, 25, 100),
             choice("sky.time", "night", "server", "sunrise", "day", "sunset", "night"),
@@ -206,8 +207,9 @@ public final class Catalog {
         // Hold My Items (eigenständige Mod von sapling, von Modrinth geladen): ein/aus über ihr Ressourcenpaket
         module("holdmyitems", "hand");
         // Eigene Schwert-Designs, nur Aussehen und nur die eigenen Schwerter
-        module("swords", "hand", choice("swords.design", "inferno", "inferno", "frostbite", "voidblade", "royal", "laser", "jade", "sakura", "storm", "solar", "phantom", "crimson", "abyss"));
-        module("realhands", "hand", slider("realhands.height", 0, -100, 100), slider("realhands.sway", 100, 0, 250), slider("realhands.bob", 100, 0, 200));
+        module("swords", "hand", choice("swords.design", "inferno", "inferno", "frostbite", "voidblade", "royal", "laser", "jade", "sakura", "storm", "solar", "phantom", "crimson", "abyss"),
+            toggle("swords.tools", true));
+        module("realhands", "hand", choice("realhands.style", "natural", "natural", "relaxed", "close", "wide", "pro"), slider("realhands.height", 0, -100, 100), slider("realhands.sway", 100, 0, 250), slider("realhands.bob", 100, 0, 200));
         module("outline", "hand", choice("outline.mode", "glass", "glass", "flow", "outline", "aura"), color("outline.color", "#b58cff"),
             color("outline.color2", "#4fd8ff"), slider("outline.fill", 45, 0, 100), slider("outline.width", 3, 1, 8), slider("outline.glow", 70, 0, 100));
 

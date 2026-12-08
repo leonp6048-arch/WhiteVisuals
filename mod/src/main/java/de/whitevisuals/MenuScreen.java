@@ -125,7 +125,7 @@ public final class MenuScreen extends Screen {
         // kleinere Radien als vorher, damit die Krümmung sichtbar ist (wie in der Vorlage)
         float[][] arcs = {{-0.35f, 0.6f, 0.85f, 0f}, {1.3f, 0.2f, 0.9f, 2.1f}, {0.6f, 1.75f, 1.05f, 4.2f}};
         for (float[] arc : arcs) {
-            double drift = clock * 0.22 + arc[3];
+            double drift = clock * 0.16 + arc[3];
             float cx = width * (arc[0] + 0.04f * (float) Math.sin(drift)), cy = height * (arc[1] + 0.03f * (float) Math.cos(drift * 0.8));
             float r = diagonal * arc[2] * (1 + 0.035f * (float) Math.sin(drift * 1.3));
             float alpha = opacity * appear * (0.6f + 0.4f * (float) Math.sin(drift * 0.9 + 1));
@@ -143,8 +143,8 @@ public final class MenuScreen extends Screen {
     /** Ellipse (rx, ry) um (cx, cy): weiter Schein, naher Schein, scharfer Kern; nur der sichtbare Teil */
     private void arc(DrawContext context, float cx, float cy, float rx, float ry, float alpha, float pixel) {
         if (alpha < 0.01f) return;
-        // Stücke von etwa 6 Bildschirmpixeln: der Bogen bleibt rund, die Stöße sind unsichtbar
-        int steps = Math.max(48, Math.min(720, Math.round((float) (Math.PI * (rx + ry)) / (6 * pixel))));
+        // Stücke von etwa 3 Bildschirmpixeln: der Bogen bleibt glatt rund, die Stöße sind unsichtbar
+        int steps = Math.max(96, Math.min(1440, Math.round((float) (Math.PI * (rx + ry)) / (3 * pixel))));
         float px = 0, py = 0;
         for (int i = 0; i <= steps; i++) {
             double a = Math.PI * 2 * i / steps;

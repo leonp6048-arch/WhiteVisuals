@@ -17,8 +17,11 @@ public final class SwordLook {
 
     public static Identifier model(ItemStack stack, HeldItemContext holder, Identifier original) {
         Settings settings = Visuals.settings;
-        if (original == null || settings == null || !settings.enabled("swords") || !stack.isIn(ItemTags.SWORDS)) return original;
+        if (original == null || settings == null || !settings.enabled("swords")) return original;
+        String kind = stack.isIn(ItemTags.SWORDS) ? "sword" : !settings.on("swords.tools") ? null : stack.isIn(ItemTags.AXES) ? "axe"
+            : stack.isIn(ItemTags.PICKAXES) ? "pickaxe" : stack.isIn(ItemTags.SHOVELS) ? "shovel" : stack.isIn(ItemTags.HOES) ? "hoe" : null;
+        if (kind == null) return original;
         if (holder != null && holder.getEntity() != null && holder.getEntity() != MinecraftClient.getInstance().player) return original;
-        return Identifier.of("whitevisuals", "sword_" + settings.get("swords.design"));
+        return Identifier.of("whitevisuals", kind + "_" + settings.get("swords.design"));
     }
 }

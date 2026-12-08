@@ -142,12 +142,22 @@ abstract class HeldItemRendererMixin {
     private void whitevisuals$arm(AbstractClientPlayerEntity player, float tickProgress, float pitch, Hand hand, float swing,
             ItemStack item, float equip, MatrixStack matrices, OrderedRenderCommandQueue queue, int light, CallbackInfo info) {
         if (!Visuals.realHands() || item.isEmpty() || player.isInvisible() || item.isOf(net.minecraft.item.Items.FILLED_MAP)) return;
+        // Bogen spannen, Armbrust laden, Schild heben, Dreizack werfen, essen: das Spiel hält den Gegenstand selbst anders,
+        // ein zusätzlicher Arm stünde dann quer durchs Bild
+        if (player.isUsingItem() && player.getActiveHand() == hand) return;
         Arm arm = hand == Hand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite();
         matrices.push();
-        // Arm wie bei leerer Hand, leicht nach innen gedreht, damit die Hand den Griff umfasst
+        // Arm wie bei leerer Hand, leicht nach innen gedreht, damit die Hand den Griff umfasst; Lage je Stil
         float side = arm == Arm.RIGHT ? 1 : -1;
-        matrices.translate(side * 0.15f, -0.07f + Visuals.value("realhands.height") / 400f, -0.02f);
-        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * -4));
+        float[] pose = switch (Visuals.realHandsStyle()) {
+            case "relaxed" -> new float[] {0.17f, -0.11f, 0.0f, -8};   // tiefer und lockerer
+            case "close" -> new float[] {0.12f, -0.05f, -0.05f, -2};    // dicht am Griff
+            case "wide" -> new float[] {0.21f, -0.08f, 0.02f, -12};    // weiter außen, stärker angewinkelt
+            case "pro" -> new float[] {0.13f, -0.09f, -0.03f, -6};     // flach wie bei PvP-Spielern
+            default -> new float[] {0.15f, -0.07f, -0.02f, -4};       // natural
+        };
+        matrices.translate(side * pose[0], pose[1] + Visuals.value("realhands.height") / 400f, pose[2]);
+        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * pose[3]));
         renderArmHoldingItem(matrices, queue, light, equip, swing, arm);
         matrices.pop();
     }

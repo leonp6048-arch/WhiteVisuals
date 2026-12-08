@@ -3536,6 +3536,69 @@ final class WorldFx {
 
     /* ---------- Totem-Pop ---------- */
 
+    /**
+     * Weitere Totem-Stile: halo (Heiligenschein steigt auf und weitet sich), shards (goldene Splitter fliegen weg und fallen),
+     * spiral (zwei Lichtfäden winden sich nach oben), stars (Sternenregen um die Figur), wings (zwei Lichtflügel schlagen einmal)
+     */
+    private void popStyle(String style, Pop pop, double age, double t, float fade, Vec3d centre, int gold, int green, boolean own) {
+        java.util.Random r = new java.util.Random(pop.born);
+        switch (style) {
+            case "halo" -> {
+                double y = pop.base.y + pop.height + age * 1.2, rad = 0.35 + age * 0.9;
+                Vec3d c = new Vec3d(pop.base.x, y, pop.base.z), prev = null;
+                for (int i = 0; i <= 48; i++) {
+                    double a = Math.PI * 2 * i / 48;
+                    Vec3d at = c.add(Math.cos(a) * rad, 0, Math.sin(a) * rad);
+                    if (prev != null) line(prev, at, 0.05, i % 2 == 0 ? gold : green, 0.9f * fade);
+                    prev = at;
+                }
+                if (!own) orb(c, rad * 1.4, gold, 0.18f * fade);
+            }
+            case "shards" -> {
+                for (int i = 0; i < 26; i++) {
+                    Vec3d dir = new Vec3d(r.nextDouble() - 0.5, r.nextDouble() * 0.8, r.nextDouble() - 0.5).normalize();
+                    double speed = 2.2 + r.nextDouble() * 2;
+                    Vec3d at = centre.add(dir.multiply(speed * age)).add(0, -4.9 * age * age * 0.6, 0);
+                    double s = 0.08 * (1 - t);
+                    quad(at.add(up.multiply(s)), at.add(right.multiply(s * 0.6)), at.subtract(up.multiply(s)), at.subtract(right.multiply(s * 0.6)), i % 3 == 0 ? green : gold, 0.95f * fade, 0.6f * fade);
+                }
+            }
+            case "spiral" -> {
+                for (int strand = 0; strand < 2; strand++) {
+                    Vec3d prev = null;
+                    for (int i = 0; i <= 40; i++) {
+                        double k = i / 40.0, a = k * Math.PI * 5 + strand * Math.PI + age * 6, rad = 0.7 * (1 - k * 0.5);
+                        Vec3d at = pop.base.add(Math.cos(a) * rad, k * pop.height * 1.6 * Math.min(1, age * 2.5), Math.sin(a) * rad);
+                        if (prev != null) line(prev, at, 0.04, strand == 0 ? gold : green, (float) (0.9 * fade * (1 - k * 0.5)));
+                        prev = at;
+                    }
+                }
+            }
+            case "stars" -> {
+                for (int i = 0; i < 22; i++) {
+                    double a = r.nextDouble() * Math.PI * 2, rad = 0.5 + r.nextDouble() * 0.8;
+                    double y = pop.height * (0.2 + r.nextDouble()) + 1.2 - age * (0.6 + r.nextDouble());
+                    Vec3d at = pop.base.add(Math.cos(a) * rad, y, Math.sin(a) * rad);
+                    double s = 0.12 * (0.5 + 0.5 * Math.sin(age * 12 + i));
+                    line(at.subtract(right.multiply(s)), at.add(right.multiply(s)), 0.02, 0xFFFFFF, fade);
+                    line(at.subtract(up.multiply(s)), at.add(up.multiply(s)), 0.02, 0xFFFFFF, fade);
+                    orb(at, s * 2, i % 2 == 0 ? gold : green, 0.6f * fade);
+                }
+            }
+            default -> { // wings
+                double flap = Math.sin(Math.min(1, age * 1.6) * Math.PI) * 0.9;
+                Vec3d back = centre.add(0, 0.2, 0);
+                for (int side = -1; side <= 1; side += 2) {
+                    for (int f = 0; f < 6; f++) {
+                        double len = 0.6 + f * 0.25, lift = 0.5 + flap * 0.6 - f * 0.08;
+                        Vec3d tip = back.add(right.multiply(side * len)).add(0, lift, 0);
+                        line(back, tip, 0.05, f % 2 == 0 ? gold : Ui.mix(gold, 0xFFFFFF, 0.5f), 0.85f * fade);
+                    }
+                }
+            }
+        }
+    }
+
     private void totemPops(long now) {
         pops.removeIf(p -> now - p.born > 2200);
         for (Pop pop : pops) {
@@ -3545,6 +3608,11 @@ final class WorldFx {
             float fade = (float) Math.min(1, (1 - t) * 2);
             Vec3d centre = pop.base.add(0, pop.height * 0.55, 0);
             boolean own = centre.squaredDistanceTo(eye) < 4; // eigener Pop: nichts direkt vor die Augen
+            String style = settings.get("totempop.style");
+            if (!pop.crystal && !style.equals("classic")) {
+                popStyle(style, pop, age, t, fade, centre, gold, green, own);
+                continue;
+            }
             // Blitz in der Mitte und Lichtsäule
             if (age < 0.35 && !own) orb(centre, pop.height * (0.8 + age * 4), 0xFFFFFF, (float) (0.7 * (1 - age / 0.35)));
             if (!own) orb(centre, pop.height * 0.9, gold, 0.25f * fade);
@@ -4026,11 +4094,42 @@ final class WorldFx {
         if (shape.isEmpty()) return;
         Box box = shape.getBoundingBox().offset(pos).expand(0.004);
         int color = settings.color("blockoverlay.color");
-        float alpha = settings.number("blockoverlay.opacity") / 100f * (float) (0.85 + 0.15 * Math.sin(now / 260.0));
+        String style = settings.get("blockoverlay.style");
+        double t = (now % 1_000_000L) / 1000.0;
+        float base = settings.number("blockoverlay.opacity") / 100f;
+        if (style.equals("pulse")) box = box.expand(0.01 + 0.012 * Math.sin(t * 4)); // atmet sichtbar
         Vec3d[] c = new Vec3d[8];
         for (int i = 0; i < 8; i++) c[i] = new Vec3d((i & 1) == 0 ? box.minX : box.maxX, (i & 2) == 0 ? box.minY : box.maxY, (i & 4) == 0 ? box.minZ : box.maxZ);
-        for (int[] f : CUBE_FACES) quad(c[f[0]], c[f[1]], c[f[2]], c[f[3]], color, alpha, alpha);
-        for (int i = 0; i < 8; i++) for (int bit : CUBE_BITS) if ((i & bit) == 0) line(c[i], c[i | bit], 0.012, color, 0.95f);
+        switch (style) {
+            case "glass" -> { // Glas: oben heller, unten klar, kräftige weiße Kanten
+                for (int[] f : CUBE_FACES) quad(c[f[0]], c[f[1]], c[f[2]], c[f[3]], Ui.mix(color, 0xFFFFFF, 0.35f), base * 0.35f, base * 1.2f);
+                for (int i = 0; i < 8; i++) for (int bit : CUBE_BITS) if ((i & bit) == 0) line(c[i], c[i | bit], 0.016, 0xFFFFFF, 0.9f);
+            }
+            case "pulse" -> {
+                float a = base * (float) (0.6 + 0.4 * Math.sin(t * 4));
+                for (int[] f : CUBE_FACES) quad(c[f[0]], c[f[1]], c[f[2]], c[f[3]], color, a, a);
+                for (int i = 0; i < 8; i++) for (int bit : CUBE_BITS) if ((i & bit) == 0) line(c[i], c[i | bit], 0.014, color, 0.95f);
+            }
+            case "corners" -> { // nur kurze Winkel an den Ecken und ein Hauch Fläche
+                for (int[] f : CUBE_FACES) quad(c[f[0]], c[f[1]], c[f[2]], c[f[3]], color, base * 0.4f, base * 0.4f);
+                for (int i = 0; i < 8; i++) for (int bit : CUBE_BITS) {
+                    Vec3d other = c[i ^ bit];
+                    line(c[i], c[i].add(other.subtract(c[i]).multiply(0.28)), 0.02, color, 1f);
+                }
+            }
+            case "scan" -> { // ein Lichtband läuft von unten nach oben über den Block
+                for (int[] f : CUBE_FACES) quad(c[f[0]], c[f[1]], c[f[2]], c[f[3]], color, base * 0.5f, base * 0.5f);
+                double y = box.minY + (box.maxY - box.minY) * (t * 0.7 % 1.0);
+                Vec3d[] ring = {new Vec3d(box.minX, y, box.minZ), new Vec3d(box.maxX, y, box.minZ), new Vec3d(box.maxX, y, box.maxZ), new Vec3d(box.minX, y, box.maxZ)};
+                for (int i = 0; i < 4; i++) line(ring[i], ring[(i + 1) % 4], 0.03, Ui.mix(color, 0xFFFFFF, 0.5f), 0.95f);
+                for (int i = 0; i < 8; i++) for (int bit : CUBE_BITS) if ((i & bit) == 0) line(c[i], c[i | bit], 0.01, color, 0.7f);
+            }
+            default -> { // fill
+                float alpha = base * (float) (0.85 + 0.15 * Math.sin(now / 260.0));
+                for (int[] f : CUBE_FACES) quad(c[f[0]], c[f[1]], c[f[2]], c[f[3]], color, alpha, alpha);
+                for (int i = 0; i < 8; i++) for (int bit : CUBE_BITS) if ((i & bit) == 0) line(c[i], c[i | bit], 0.012, color, 0.95f);
+            }
+        }
     }
 
     /**

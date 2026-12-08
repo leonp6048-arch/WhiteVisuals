@@ -596,6 +596,11 @@ public final class Visuals {
         return Math.min(1, (now - swapAt[i]) / length);
     }
 
+    /** Haltung von Realistic Hands: natural, relaxed, close, wide, pro */
+    public static String realHandsStyle() {
+        return settings.get("realhands.style");
+    }
+
     public static boolean realHands() {
         return on("realhands");
     }

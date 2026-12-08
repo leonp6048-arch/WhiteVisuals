@@ -721,6 +721,30 @@ public final class HudGameTest implements FabricClientGameTest {
                 context.waitTicks(30);
                 context.takeScreenshot("v26-bars-" + bars[i]);
             }
+            // Werkzeuge im Design, FPS mit Verlauf und Farbe, Block-Overlay „scan“
+            world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:netherite_pickaxe");
+            world.getServer().runCommand("item replace entity @a hotbar.1 with minecraft:diamond_axe");
+            world.getServer().runCommand("item replace entity @a hotbar.2 with minecraft:iron_shovel");
+            world.getServer().runCommand("execute at @p run setblock ~ ~ ~3 minecraft:stone");
+            config("\"swords\",\"fps\",\"blockoverlay\",\"realhands\"", "\"swords.design\":\"solar\",\"fps.graph\":\"on\",\"fps.colorcode\":\"on\",\"blockoverlay.style\":\"scan\",\"realhands.style\":\"relaxed\"");
+            world.getServer().runCommand("tp @a ~ ~ ~ 0 40");
+            context.waitTicks(40);
+            context.takeScreenshot("v34-tools-fps-overlay");
+            world.getServer().runCommand("tp @a ~ ~ ~ 0 0");
+            // Totem-Pop-Stile, von vorn
+            context.runOnClient(client -> client.options.setPerspective(Perspective.THIRD_PERSON_FRONT));
+            for (String style : new String[] {"halo", "wings", "spiral"}) {
+                config("\"totempop\"", "\"totempop.style\":\"" + style + "\"");
+                world.getServer().runCommand("effect clear @a minecraft:resistance");
+                world.getServer().runCommand("item replace entity @a weapon.offhand with minecraft:totem_of_undying");
+                context.waitTicks(30);
+                world.getServer().runCommand("damage @p 100 minecraft:generic");
+                context.waitTicks(10);
+                context.takeScreenshot("v34-totem-" + style);
+                world.getServer().runCommand("effect give @a minecraft:instant_health 1 5");
+                context.waitTicks(30);
+            }
+            context.runOnClient(client -> client.options.setPerspective(Perspective.FIRST_PERSON));
             world.getServer().runCommand("gamemode creative @a");
             // Wegpunkte: lange (Arten) und ein schneller, Pfeile am Fadenkreuz
             config("\"waypoints\",\"crosshair\"", "");
