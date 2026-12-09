@@ -16,21 +16,21 @@ public final class InvStyle {
     /** Stil „chest“: wie die Kistenansicht (Stil und Farbe von dort), damit Inventar, Schnellleiste und Kisten zusammenpassen */
     static String style() {
         String style = Visuals.settings.get("invstyle.style");
-        return style.equals("chest") ? ChestView.sharedStyle() : style;
+        return style.equals("chest") ? ChestView.style() : style;
     }
 
     static int accent() {
         return Visuals.settings.get("invstyle.style").equals("chest") ? Visuals.settings.color("chestview.color") : Visuals.settings.color("invstyle.color");
     }
 
-    private static boolean on() {
+    static boolean on() {
         return Visuals.settings != null && Visuals.settings.enabled("invstyle");
     }
 
     /** Titelfarbe: auf dunklen Stilen hell; „light“ behält das Grau des Spiels */
     public static int titleColor(int color) {
         if (ChestView.active(net.minecraft.client.MinecraftClient.getInstance().currentScreen)) return ChestView.lightPanel() ? color : 0xFFE8E8EE;
-        if (!on() || ChestView.container(net.minecraft.client.MinecraftClient.getInstance().currentScreen) || style().equals("light") || style().equals("frost")) return color; // helle Flächen: dunkle Schrift des Spiels
+        if (!on() || light(style())) return color; // helle Flächen: dunkle Schrift des Spiels
         return 0xFFE8E8EE;
     }
 
@@ -40,37 +40,54 @@ public final class InvStyle {
             ChestView.panel(context, screen);
             return true;
         }
-        if (!on() || ChestView.container(screen)) return false; // Kisten bleiben wie im Spiel oder in der Kistenansicht
+        if (!on()) return false; // ohne Kistenansicht bekommen auch Kisten den Inventar-Stil
+        paint(context, screen, style(), accent(), 1);
+        return true;
+    }
+
+    /** helle Stile: dunkle Schrift des Spiels bleibt lesbar */
+    static boolean light(String style) {
+        return style.equals("light") || style.equals("frost");
+    }
+
+    /** Deckkraft beim Einblenden (Kistenansicht), wirkt auf jede Farbe */
+    private static float fade = 1;
+
+    private static int f(int argb) {
+        return Math.round((argb >>> 24) * fade) << 24 | (argb & 0xFFFFFF);
+    }
+
+    /** Fläche und Fächer im Stil; gemeinsam für Inventar, Kisten und Kistenansicht */
+    static void paint(DrawContext context, HandledScreen<?> screen, String style, int accent, float opacity) {
+        fade = opacity;
         HandledScreenAccessor at = (HandledScreenAccessor) screen;
         int x = at.whitevisuals$x(), y = at.whitevisuals$y(), w = at.whitevisuals$width(), h = at.whitevisuals$height();
-        String style = style();
-        int accent = accent();
         switch (style) {
-            case "dark" -> Ui.round(context, x, y, w, h, 8, 0xF2101014);
+            case "dark" -> Ui.round(context, x, y, w, h, 8, f(0xF2101014));
             case "light" -> {
-                Ui.round(context, x, y, w, h, 8, 0xF5F2F2F6);
-                Ui.outline(context, x, y, w, h, 8, 0xFFFFFFFF);
+                Ui.round(context, x, y, w, h, 8, f(0xF5F2F2F6));
+                Ui.outline(context, x, y, w, h, 8, f(0xFFFFFFFF));
             }
             case "neon" -> {
-                Hud.glow(context, x, y, w, h, 10, accent, 0.6f);
-                Ui.round(context, x, y, w, h, 10, 0xF4050507);
-                Ui.outline(context, x, y, w, h, 10, Ui.alpha(accent, 0.9f));
+                Hud.glow(context, x, y, w, h, 10, accent, 0.6f * fade);
+                Ui.round(context, x, y, w, h, 10, f(0xF4050507));
+                Ui.outline(context, x, y, w, h, 10, Ui.alpha(accent, 0.9f * fade));
             }
             case "minimal" -> { } // keine Fläche, nur Fächer
             case "frost" -> { // helles Milchglas mit dunklen Fächern
-                Ui.round(context, x, y, w, h, 8, 0xC8C9CBD2);
-                Ui.outline(context, x, y, w, h, 8, 0xB3FFFFFF);
+                Ui.round(context, x, y, w, h, 8, f(0xC8C9CBD2));
+                Ui.outline(context, x, y, w, h, 8, f(0xB3FFFFFF));
             }
-            case "outline" -> Ui.outline(context, x, y, w, h, 9, Ui.alpha(accent, 0.85f)); // nur ein feiner Rahmen
-            case "smoke" -> { // wie die Kistenansicht „smoke“: dunkles Rauchglas, feiner heller Rand
-                Ui.round(context, x, y, w, h, 9, Ui.alpha(0x0B0B10, 0.72f));
-                Ui.outline(context, x, y, w, h, 9, Ui.alpha(0xFFFFFF, 0.12f));
+            case "outline" -> Ui.outline(context, x, y, w, h, 9, Ui.alpha(accent, 0.85f * fade)); // nur ein feiner Rahmen
+            case "smoke" -> { // dunkles Rauchglas, feiner heller Rand
+                Ui.round(context, x, y, w, h, 9, Ui.alpha(0x0B0B10, 0.72f * fade));
+                Ui.outline(context, x, y, w, h, 9, Ui.alpha(0xFFFFFF, 0.12f * fade));
             }
             case "carbon" -> { // tiefschwarz mit Sternen, Rand in der Farbe
-                Ui.black(context, x, y, w, h, 9, accent, 0.96f);
-                Ui.outline(context, x, y, w, h, 9, Ui.alpha(accent, 0.45f));
+                Ui.black(context, x, y, w, h, 9, accent, 0.96f * fade);
+                Ui.outline(context, x, y, w, h, 9, Ui.alpha(accent, 0.45f * fade));
             }
-            default -> Ui.card(context, x, y, w, h, 10, accent, 0.92f); // glass
+            default -> Ui.card(context, x, y, w, h, 10, accent, 0.92f * fade); // glass
         }
         for (Slot slot : screen.getScreenHandler().slots) {
             if (!slot.isEnabled()) continue;
@@ -79,12 +96,12 @@ public final class InvStyle {
         if (screen instanceof InventoryScreen) {
             // Fenster für die Spielerfigur und Pfeil zum Ergebnis der Werkbank
             int window = style.equals("light") ? 0xFF1C1C22 : 0xB0000000;
-            Ui.round(context, x + 26, y + 8, 49, 70, 6, window);
+            Ui.round(context, x + 26, y + 8, 49, 70, 6, f(window));
             int arrow = style.equals("light") ? 0xFF8A8A94 : Ui.alpha(accent, 0.8f);
-            context.fill(x + 135, y + 34, x + 145, y + 37, arrow);
-            for (int i = 0; i < 5; i++) context.fill(x + 145 + i, y + 31 + i, x + 146 + i, y + 40 - i, arrow);
+            context.fill(x + 135, y + 34, x + 145, y + 37, f(arrow));
+            for (int i = 0; i < 5; i++) context.fill(x + 145 + i, y + 31 + i, x + 146 + i, y + 40 - i, f(arrow));
         }
-        return true;
+        fade = 1;
     }
 
     /** Kreativ: Suchfeld, Fenster der Figur (Inventar-Reiter) und Schiene des Scrollbalkens */
@@ -138,29 +155,29 @@ public final class InvStyle {
 
     private static void slot(DrawContext context, String style, int accent, float x, float y) {
         switch (style) {
-            case "dark" -> Ui.round(context, x, y, 17, 17, 4, 0xFF1E1E25);
+            case "dark" -> Ui.round(context, x, y, 17, 17, 4, f(0xFF1E1E25));
             case "light" -> {
-                Ui.round(context, x, y, 17, 17, 4, 0xFFDDDDE3);
-                Ui.outline(context, x, y, 17, 17, 4, 0xFFC6C6CE);
+                Ui.round(context, x, y, 17, 17, 4, f(0xFFB4B4BE)); // dunkel genug für die weißen Stapelzahlen
+                Ui.outline(context, x, y, 17, 17, 4, f(0xFF9C9CA6));
             }
             case "neon" -> {
-                Ui.round(context, x, y, 17, 17, 4, 0xFF0C0C10);
-                Ui.outline(context, x, y, 17, 17, 4, Ui.alpha(accent, 0.55f));
+                Ui.round(context, x, y, 17, 17, 4, f(0xFF0C0C10));
+                Ui.outline(context, x, y, 17, 17, 4, f(Ui.alpha(accent, 0.55f)));
             }
-            case "minimal" -> Ui.round(context, x, y, 17, 17, 5, 0xA0000000);
-            case "frost" -> Ui.round(context, x, y, 17, 17, 3, 0xD04A4C55);
+            case "minimal" -> Ui.round(context, x, y, 17, 17, 5, f(0xA0000000));
+            case "frost" -> Ui.round(context, x, y, 17, 17, 3, f(0xD04A4C55));
             case "smoke" -> {
-                Ui.round(context, x, y, 17, 17, 4, Ui.alpha(0xFFFFFF, 0.1f));
-                Ui.outline(context, x, y, 17, 17, 4, Ui.alpha(0xFFFFFF, 0.1f));
+                Ui.round(context, x, y, 17, 17, 4, f(Ui.alpha(0xFFFFFF, 0.1f)));
+                Ui.outline(context, x, y, 17, 17, 4, f(Ui.alpha(0xFFFFFF, 0.1f)));
             }
-            case "outline" -> Ui.outline(context, x, y, 17, 17, 4, Ui.alpha(accent, 0.4f));
+            case "outline" -> Ui.outline(context, x, y, 17, 17, 4, f(Ui.alpha(accent, 0.4f)));
             case "carbon" -> {
-                Ui.round(context, x, y, 17, 17, 4, 0xFF0E0E12);
-                Ui.outline(context, x, y, 17, 17, 4, 0x1FFFFFFF);
+                Ui.round(context, x, y, 17, 17, 4, f(0xFF0E0E12));
+                Ui.outline(context, x, y, 17, 17, 4, f(0x1FFFFFFF));
             }
             default -> {
-                Ui.round(context, x, y, 17, 17, 5, 0x24FFFFFF);
-                Ui.outline(context, x, y, 17, 17, 5, 0x1FFFFFFF);
+                Ui.round(context, x, y, 17, 17, 5, f(0x24FFFFFF));
+                Ui.outline(context, x, y, 17, 17, 5, f(0x1FFFFFFF));
             }
         }
     }

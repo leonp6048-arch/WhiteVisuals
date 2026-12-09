@@ -58,7 +58,7 @@ public final class Catalog {
         module("hotbar", "hud", choice("hotbar.style", "glass", "glass", "slots", "minimal", "solid", "pill", "neon", "dock", "split", "frost", "smoke", "outline", "chest"), color("hotbar.color", "accent"));
         // Eigenes Aussehen für Inventar, Truhen und Shulker-Kisten
         // Truhen, Fässer, Shulker: Welt bleibt sichtbar, Fenster seitlich, eigener Look, die geöffnete Truhe leuchtet
-        module("chestview", "hud", choice("chestview.style", "frost", "frost", "glass", "smoke", "outline"), choice("chestview.side", "right", "center", "right", "left"),
+        module("chestview", "hud", choice("chestview.style", "inventory", "inventory", "frost", "glass", "smoke", "outline", "dark", "light", "neon", "minimal", "carbon"), choice("chestview.side", "right", "center", "right", "left"),
             toggle("chestview.sideview", true), toggle("chestview.highlight", true), color("chestview.color", "accent"));
         module("invstyle", "hud", choice("invstyle.style", "glass", "glass", "dark", "light", "neon", "minimal", "frost", "outline", "carbon", "smoke", "chest"), color("invstyle.color", "accent"));
         module("cps", "hud", color("cps.color", "accent"));
@@ -141,7 +141,10 @@ public final class Catalog {
         module("breadcrumbs", "effects", choice("breadcrumbs.style", "line", "line", "ribbon", "dots", "arrows", "dashes", "footsteps", "wave", "sparkle"),
             color("breadcrumbs.color", "#8fc4ff"), slider("breadcrumbs.length", 800, 100, 3000), slider("breadcrumbs.lifetime", 30, 5, 300));
         module("itemphysics", "effects");
-        module("hitboxes", "effects", color("hitboxes.color", "#ffffff"), toggle("hitboxes.eyes", true));
+        module("hitboxes", "effects", choice("hitboxes.style", "lines", "lines", "softglow", "neon", "pulse", "scan", "corners", "dashed", "hologram", "rainbow", "gradient"),
+            choice("hitboxes.show", "f3b", "f3b", "always"), choice("hitboxes.targets", "all", "all", "players", "mobs", "target"), slider("hitboxes.thickness", 4, 1, 12),
+            color("hitboxes.color", "#ffffff"), color("hitboxes.color2", "accent"), toggle("hitboxes.fill", true), color("hitboxes.fillcolor", "accent"),
+            slider("hitboxes.fillopacity", 18, 0, 80), color("hitboxes.targetcolor", "#ff4d5e"), toggle("hitboxes.eyes", true));
         module("totempop", "effects", choice("totempop.style", "classic", "classic", "halo", "shards", "spiral", "stars", "wings"), toggle("totempop.small", true), slider("totempop.size", 35, 15, 80), toggle("totempop.burst", true),
             toggle("totempop.anim", true), slider("totempop.tilt", 22, 5, 45), slider("totempop.speed", 100, 50, 200), slider("totempop.stay", 180, 100, 300),
             color("totempop.color", "#ffd23f"), color("totempop.color2", "#4dff88"), sound("totempop.sound", "shimmer"), toggle("totempop.flash", true),

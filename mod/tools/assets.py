@@ -1574,6 +1574,27 @@ T.update({
     "whitevisuals.ft.empty": ["Warte auf Ankündigungen im Chat", "Waiting for announcements in chat", "Чекаю на оголошення в чаті", "Жду объявлений в чате"],
 })
 
+
+# v0.3.6: Kiste folgt dem Inventar, eigene Hitboxen
+T.update({
+    "whitevisuals.choice.inventory": ["Wie Inventar", "Like inventory", "Як інвентар", "Как инвентарь"],
+    "whitevisuals.choice.lines": ["Linien", "Lines", "Лінії", "Линии"],
+    "whitevisuals.choice.softglow": ["Weicher Schein", "Soft glow", "М'яке сяйво", "Мягкое свечение"],
+    "whitevisuals.choice.gradient": ["Verlauf", "Gradient", "Градієнт", "Градиент"],
+    "whitevisuals.choice.f3b": ["Mit F3 + B", "With F3 + B", "З F3 + B", "С F3 + B"],
+    "whitevisuals.choice.always": ["Immer", "Always", "Завжди", "Всегда"],
+    "whitevisuals.choice.mobs": ["Mobs", "Mobs", "Моби", "Мобы"],
+    "whitevisuals.option.targets": ["Für", "For", "Для", "Для"],
+    "whitevisuals.option.thickness": ["Linienstärke", "Line thickness", "Товщина ліній", "Толщина линий"],
+    "whitevisuals.option.fillcolor": ["Füllfarbe", "Fill colour", "Колір заливки", "Цвет заливки"],
+    "whitevisuals.option.fillopacity": ["Deckkraft der Füllung", "Fill opacity", "Непрозорість заливки", "Непрозрачность заливки"],
+    "whitevisuals.option.targetcolor": ["Farbe des Ziels", "Target colour", "Колір цілі", "Цвет цели"],
+    "whitevisuals.desc.hitboxes": ["Hitboxen mit eigenem Rahmen, Füllung und animierten Stilen; mit F3 + B oder immer, nie durch Wände.",
+        "Hitboxes with your own outline, fill and animated styles; with F3 + B or always, never through walls.",
+        "Хітбокси з власною рамкою, заливкою та анімованими стилями; з F3 + B або завжди, ніколи крізь стіни.",
+        "Хитбоксы с собственной рамкой, заливкой и анимированными стилями; с F3 + B или всегда, никогда сквозь стены."],
+})
+
 # Alle vier Sprachen ausliefern (Umschalter im Hauptmenü); andere Spielsprachen nehmen en_us
 for index, code in [(0, "de_de"), (1, "en_us"), (2, "uk_ua"), (3, "ru_ru")]:
     (assets / f"lang/{code}.json").write_text(

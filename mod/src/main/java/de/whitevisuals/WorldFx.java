@@ -392,12 +392,17 @@ final class WorldFx {
         if (settings.enabled("tnttimer")) tnt(client, tickDelta);
         if (settings.enabled("waypoints")) beacons(client, now);
         if (!motes.isEmpty()) {
-            // eigene Schicht mit Tiefe: sonst malen die danach gezeichneten Wolken über die Partikel
-            buffer = consumers.getBuffer(moteLayer());
-            try {
-                motes(now);
-            } finally {
-                buffer = consumers.getBuffer(RenderLayers.eyes(GLOW));
+            motes(now); // Farbe: Leuchtschicht wie alle Effekte, weicher Schein bleibt voll erhalten
+            // danach dieselben Partikel nur in die Tiefe: Wolken und Wetter, die später kommen, malen nicht mehr darüber
+            if (!HandShader.irisPack()) {
+                buffer = consumers.getBuffer(moteDepth());
+                depthPass = true;
+                try {
+                    motes(now);
+                } finally {
+                    depthPass = false;
+                    buffer = consumers.getBuffer(RenderLayers.eyes(GLOW));
+                }
             }
         }
         if (!flakes.isEmpty()) flakes(now);
@@ -412,7 +417,7 @@ final class WorldFx {
         else if (!flights.isEmpty()) flights.clear();
         if (settings.enabled("aura") && !client.options.getPerspective().isFirstPerson()) aura(client, tickDelta, now);
         if (settings.enabled("breadcrumbs") && crumbs.size() > 1) breadcrumbs();
-        if (Visuals.customHitboxes() && now - Visuals.hitboxFrame < 250) hitboxes(client, tickDelta);
+        if (Visuals.customHitboxes() && (now - Visuals.hitboxFrame < 250 || settings.get("hitboxes.show").equals("always"))) hitboxes(client, tickDelta, now);
         if (settings.enabled("crystalaura")) crystals(client, tickDelta, now);
         Visuals.trajectoryDistance = -1;
         if (settings.enabled("trajectories")) trajectory(client, tickDelta);
@@ -625,7 +630,7 @@ final class WorldFx {
 
     /** Viereck von beiden Seiten sichtbar, mit Deckkraft je Kante (a–b und c–d) */
     private void quad(Vec3d a, Vec3d b, Vec3d c, Vec3d d, int rgb, float first, float second) {
-        if (first <= 0.002f && second <= 0.002f) return;
+        if (first <= 0.002f && second <= 0.002f || depthPass && Math.max(first, second) < 0.25f) return;
         double cx = (a.x + b.x + c.x + d.x) / 4, cy = (a.y + b.y + c.y + d.y) / 4, cz = (a.z + b.z + c.z + d.z) / 4;
         double r2 = Math.max(Math.max(sq(a, cx, cy, cz), sq(b, cx, cy, cz)), Math.max(sq(c, cx, cy, cz), sq(d, cx, cy, cz)));
         if (outside(cx, cy, cz, Math.sqrt(r2))) return;
@@ -659,7 +664,7 @@ final class WorldFx {
 
     /** Weicher, runder Leuchtpunkt zur Kamera gedreht: ein Viereck, Rundung und Auslauf kommen aus der Textur */
     private void orb(Vec3d centre, double radius, int rgb, float alpha) {
-        if (alpha <= 0.002f || outside(centre.x, centre.y, centre.z, radius * 1.42)) return;
+        if (alpha <= (depthPass ? 0.25f : 0.002f) || outside(centre.x, centre.y, centre.z, radius * 1.42)) return;
         Vec3d a = right.multiply(radius), b = up.multiply(radius);
         textured(centre.subtract(a).subtract(b), centre.add(a).subtract(b), centre.add(a).add(b), centre.subtract(a).add(b), rgb, alpha, 0f, 0f, 0.5f, 1f);
     }
@@ -1539,27 +1544,28 @@ final class WorldFx {
         return false;
     }
 
-    private static RenderLayer moteLayer;
+    private static RenderLayer moteDepth;
+    /** Tiefen-Durchgang: blasse Flächen und Scheine schreiben ohnehin nichts, gar nicht erst senden */
+    private boolean depthPass;
 
     /**
-     * Welt-Partikel schreiben Tiefe wie die Partikel des Spiels (durchsichtige Ränder werden verworfen, schreiben also nichts):
-     * Wolken und Wetter dahinter verdecken sie nicht mehr. Mit Shaderpack bleibt die Leuchtschicht des Spiels, dort zeichnet
-     * das Pack die Wolken selbst und eigene Shader ersetzt Iris.
+     * Nur Tiefe, keine Farbe: kräftige Teile der Welt-Partikel (Deckkraft ab 0.25) schreiben Tiefe wie die Partikel des
+     * Spiels, weiche Ränder nicht. Gezeichnet nach der Farbe, damit sich die Partikel nicht selbst verdecken. Mit
+     * Shaderpack nicht nötig (das Pack zeichnet die Wolken selbst, eigene Shader ersetzt Iris).
      */
-    private static RenderLayer moteLayer() {
-        if (HandShader.irisPack()) return RenderLayers.eyes(GLOW);
-        if (moteLayer == null) {
+    private static RenderLayer moteDepth() {
+        if (moteDepth == null) {
             var pipeline = com.mojang.blaze3d.pipeline.RenderPipeline.builder(de.whitevisuals.mixin.PipelinesAccessor.whitevisuals$fogSnippet())
-                .withLocation(net.minecraft.util.Identifier.of("whitevisuals", "pipeline/world_motes"))
+                .withLocation(net.minecraft.util.Identifier.of("whitevisuals", "pipeline/world_motes_depth"))
                 .withVertexShader("core/entity").withFragmentShader("core/entity")
-                .withShaderDefine("ALPHA_CUTOUT", 0.1f).withShaderDefine("EMISSIVE").withShaderDefine("NO_OVERLAY").withShaderDefine("NO_CARDINAL_LIGHTING")
-                .withSampler("Sampler0").withBlend(com.mojang.blaze3d.pipeline.BlendFunction.TRANSLUCENT).withCull(false).withDepthWrite(true)
+                .withShaderDefine("ALPHA_CUTOUT", 0.25f).withShaderDefine("EMISSIVE").withShaderDefine("NO_OVERLAY").withShaderDefine("NO_CARDINAL_LIGHTING")
+                .withSampler("Sampler0").withColorWrite(false, false).withCull(false).withDepthWrite(true)
                 .withVertexFormat(net.minecraft.client.render.VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL, com.mojang.blaze3d.vertex.VertexFormat.DrawMode.QUADS)
                 .build();
             var setup = net.minecraft.client.render.RenderSetup.builder(pipeline).texture("Sampler0", GLOW).useLightmap().useOverlay().build();
-            moteLayer = de.whitevisuals.mixin.RenderLayerInvoker.whitevisuals$of("whitevisuals_world_motes", setup);
+            moteDepth = de.whitevisuals.mixin.RenderLayerInvoker.whitevisuals$of("whitevisuals_world_motes_depth", setup);
         }
-        return moteLayer;
+        return moteDepth;
     }
 
     private void motes(long now) {
@@ -2671,24 +2677,110 @@ final class WorldFx {
         }
     }
 
-    /** Hitboxen (F3 + B) im eigenen Stil: Kasten, Augenhöhe, Blickrichtung */
-    private void hitboxes(MinecraftClient client, float tickDelta) {
-        int color = settings.color("hitboxes.color");
+    /**
+     * Hitboxen im eigenen Stil: Rahmen (Stil, Stärke, Farbe), durchscheinende Füllung, Augenhöhe und Blick; das Ziel unter
+     * dem Fadenkreuz in eigener Farbe. Wie die Hitboxen des Spiels mit Tiefentest, also nie durch Wände. Ohne F3 + B
+     * bleiben unsichtbare Wesen unsichtbar.
+     */
+    private void hitboxes(MinecraftClient client, float tickDelta, long now) {
+        boolean debug = now - Visuals.hitboxFrame < 250;
+        String targets = settings.get("hitboxes.targets"), style = settings.get("hitboxes.style");
+        Entity aimed = client.targetedEntity;
+        double t = (now % 1_000_000L) / 1000.0, width = 0.005 * settings.number("hitboxes.thickness");
+        int color = settings.color("hitboxes.color"), color2 = settings.color("hitboxes.color2"), targetColor = settings.color("hitboxes.targetcolor");
+        int fill = settings.color("hitboxes.fillcolor");
+        float fillAlpha = settings.on("hitboxes.fill") ? settings.number("hitboxes.fillopacity") / 100f : 0;
         for (Entity entity : near) {
             if (entity.isRemoved() || entity == client.player && client.options.getPerspective().isFirstPerson() || entity.squaredDistanceTo(client.player) > 48 * 48) continue;
+            if (!debug && entity.isInvisibleTo(client.player)) continue;
+            boolean isTarget = entity == aimed;
+            boolean wanted = switch (targets) {
+                case "players" -> entity instanceof net.minecraft.entity.player.PlayerEntity;
+                case "mobs" -> entity instanceof LivingEntity && !(entity instanceof net.minecraft.entity.player.PlayerEntity);
+                case "target" -> isTarget;
+                default -> true;
+            };
+            if (!wanted) continue;
             Vec3d at = entity.getLerpedPos(tickDelta);
             Box box = entity.getBoundingBox().offset(at.subtract(entity.getEntityPos()));
-            Vec3d[] c = new Vec3d[8];
-            for (int i = 0; i < 8; i++) c[i] = new Vec3d((i & 1) == 0 ? box.minX : box.maxX, (i & 2) == 0 ? box.minY : box.maxY, (i & 4) == 0 ? box.minZ : box.maxZ);
-            for (int i = 0; i < 8; i++) for (int bit : CUBE_BITS) if ((i & bit) == 0) line(c[i], c[i | bit], 0.02, color, 0.9f);
+            hitbox(box, style, t, entity.getId(), isTarget ? targetColor : color, isTarget ? Ui.mix(targetColor, 0xFFFFFF, 0.4f) : color2, width, isTarget ? targetColor : fill, fillAlpha);
             if (!settings.on("hitboxes.eyes") || !(entity instanceof LivingEntity)) continue;
             double eyeY = at.y + entity.getStandingEyeHeight();
             Vec3d[] e = {new Vec3d(box.minX, eyeY, box.minZ), new Vec3d(box.maxX, eyeY, box.minZ), new Vec3d(box.maxX, eyeY, box.maxZ), new Vec3d(box.minX, eyeY, box.maxZ)};
-            for (int i = 0; i < 4; i++) line(e[i], e[(i + 1) % 4], 0.015, 0xFF4D5E, 0.9f);
+            for (int i = 0; i < 4; i++) line(e[i], e[(i + 1) % 4], width * 0.75, 0xFF4D5E, 0.9f);
             Vec3d look = entity.getRotationVec(tickDelta);
             Vec3d from = new Vec3d(at.x, eyeY, at.z);
-            line(from, from.add(look.multiply(2)), 0.02, 0x4FA3FF, 0.9f);
+            line(from, from.add(look.multiply(2)), width, 0x4FA3FF, 0.9f);
         }
+    }
+
+    /** Ein Kasten im gewählten Stil; seed versetzt die Animation je Wesen */
+    private void hitbox(Box box, String style, double t, int seed, int color, int color2, double width, int fill, float fillAlpha) {
+        double phase = t + seed * 0.37;
+        if (style.equals("pulse")) {
+            double grow = 0.015 * Math.sin(phase * 4);
+            box = box.expand(grow);
+            fillAlpha *= (float) (0.65 + 0.35 * Math.sin(phase * 4));
+        }
+        Vec3d[] c = new Vec3d[8];
+        for (int i = 0; i < 8; i++) c[i] = new Vec3d((i & 1) == 0 ? box.minX : box.maxX, (i & 2) == 0 ? box.minY : box.maxY, (i & 4) == 0 ? box.minZ : box.maxZ);
+        // Füllung: oben etwas kräftiger, wirkt wie Glas statt flacher Farbe
+        if (fillAlpha > 0) {
+            int tone = style.equals("rainbow") ? rainbow(phase * 0.15) : fill;
+            for (int[] f : CUBE_FACES) quad(c[f[0]], c[f[1]], c[f[2]], c[f[3]], tone, fillAlpha * 0.8f, fillAlpha * 1.15f);
+        }
+        int edge = 0;
+        for (int i = 0; i < 8; i++) for (int bit : CUBE_BITS) {
+            if ((i & bit) != 0) continue;
+            Vec3d a = c[i], b = c[i | bit];
+            switch (style) {
+                case "softglow" -> { // breiter, weicher Schein unter einer feinen Linie
+                    line(a, b, width * 3.5, color2, 0.28f);
+                    line(a, b, width, color, 0.95f);
+                }
+                case "neon" -> { // Röhre: Schein in der zweiten Farbe, heller Kern
+                    line(a, b, width * 2.6, color2, 0.55f);
+                    line(a, b, width * 0.55, Ui.mix(color, 0xFFFFFF, 0.7f), 1f);
+                }
+                case "pulse" -> line(a, b, width * (1 + 0.35 * Math.sin(phase * 4)), color, 0.75f + 0.25f * (float) Math.sin(phase * 4));
+                case "corners" -> { // nur Winkel an den Ecken
+                    line(a, a.add(b.subtract(a).multiply(0.25)), width * 1.3, color, 1f);
+                    line(b, b.add(a.subtract(b).multiply(0.25)), width * 1.3, color, 1f);
+                }
+                case "dashed" -> { // Striche laufen die Kanten entlang
+                    double length = a.distanceTo(b), dash = 0.18, offset = (phase * 0.6) % (dash * 2);
+                    for (double s0 = -offset; s0 < length; s0 += dash * 2) {
+                        double from = Math.max(0, s0), to = Math.min(length, s0 + dash);
+                        if (to > from) line(a.lerp(b, from / length), a.lerp(b, to / length), width, color, 0.95f);
+                    }
+                }
+                case "rainbow" -> line(a, b, width, rainbow(phase * 0.15 + edge / 12.0), 0.95f);
+                case "gradient" -> { // senkrechte Kanten laufen von Farbe zu zweiter Farbe, oben die zweite
+                    if (bit == 2) for (int k = 0; k < 4; k++) line(a.lerp(b, k / 4.0), a.lerp(b, (k + 1) / 4.0), width, Ui.mix(color, color2, (k + 0.5f) / 4), 0.95f);
+                    else line(a, b, width, (i & 2) == 0 ? color : color2, 0.95f);
+                }
+                default -> line(a, b, width, color, style.equals("hologram") ? 0.55f : 0.95f); // lines, scan, hologram
+            }
+            edge++;
+        }
+        if (style.equals("scan")) { // Lichtband läuft von unten nach oben
+            double y = box.minY + (box.maxY - box.minY) * (phase * 0.6 % 1.0);
+            boxRing(box, y, width * 2, Ui.mix(color2, 0xFFFFFF, 0.3f), 0.95f);
+            boxRing(box, y - 0.05, width, color2, 0.35f);
+        } else if (style.equals("hologram")) { // feine Zeilen wandern nach oben und flackern leicht
+            float flicker = 0.75f + 0.25f * (float) Math.sin(phase * 23) * (float) Math.sin(phase * 7);
+            double gap = 0.16, start = (phase * 0.25) % gap;
+            for (double y = box.minY + start; y < box.maxY; y += gap) boxRing(box, y, width * 0.45, color2, 0.5f * flicker);
+        }
+    }
+
+    private void boxRing(Box box, double y, double width, int color, float alpha) {
+        Vec3d[] r = {new Vec3d(box.minX, y, box.minZ), new Vec3d(box.maxX, y, box.minZ), new Vec3d(box.maxX, y, box.maxZ), new Vec3d(box.minX, y, box.maxZ)};
+        for (int i = 0; i < 4; i++) line(r[i], r[(i + 1) % 4], width, color, alpha);
+    }
+
+    private static int rainbow(double hue) {
+        return java.awt.Color.HSBtoRGB((float) (hue % 1.0), 0.7f, 1f) & 0xFFFFFF;
     }
 
     /* ---------- Lebensbalken ---------- */

@@ -464,7 +464,7 @@
   "whitevisuals.desc.cape": "WhiteVisuals cape, only visible to you.",
   "whitevisuals.desc.breadcrumbs": "A lasting line where you have walked.",
   "whitevisuals.desc.itemphysics": "Dropped items lie flat on the ground.",
-  "whitevisuals.desc.hitboxes": "Hitboxes (F3 + B) in your style with eye height.",
+  "whitevisuals.desc.hitboxes": "Hitboxes with your own outline, fill and animated styles; with F3 + B or always, never through walls.",
   "whitevisuals.desc.weather": "Weather only for you: clear, rain or thunder.",
   "whitevisuals.desc.chattweaks": "Stacks repeats as [x3], longer history.",
   "whitevisuals.desc.nameprotect": "Replaces your name with “You” (for streaming): in chat and in the island bar only when switched on. Otherwise messages stay untouched.",
@@ -1048,5 +1048,17 @@
   "whitevisuals.events.search": "Search",
   "whitevisuals.events.anarchy": "Anarchy",
   "whitevisuals.events.clearshort": "Clear own",
-  "whitevisuals.ft.empty": "Waiting for announcements in chat"
+  "whitevisuals.ft.empty": "Waiting for announcements in chat",
+  "whitevisuals.choice.inventory": "Like inventory",
+  "whitevisuals.choice.lines": "Lines",
+  "whitevisuals.choice.softglow": "Soft glow",
+  "whitevisuals.choice.gradient": "Gradient",
+  "whitevisuals.choice.f3b": "With F3 + B",
+  "whitevisuals.choice.always": "Always",
+  "whitevisuals.choice.mobs": "Mobs",
+  "whitevisuals.option.targets": "For",
+  "whitevisuals.option.thickness": "Line thickness",
+  "whitevisuals.option.fillcolor": "Fill colour",
+  "whitevisuals.option.fillopacity": "Fill opacity",
+  "whitevisuals.option.targetcolor": "Target colour"
 }

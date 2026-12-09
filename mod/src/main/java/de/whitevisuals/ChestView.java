@@ -7,7 +7,6 @@ import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.ingame.GenericContainerScreen;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
 import net.minecraft.client.gui.screen.ingame.ShulkerBoxScreen;
-import net.minecraft.screen.slot.Slot;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.BlockPos;
@@ -161,45 +160,27 @@ public final class ChestView {
         return new float[] {(float) Math.max(6, Math.min(screen.width - w - 6, x)), (float) Math.max(6, Math.min(screen.height - h - 6, sy - h / 2.0))};
     }
 
-    /** Stil der Kistenansicht als Inventar-/Schnellleisten-Stil (frost, glass, smoke, outline heißen dort gleich) */
-    static String sharedStyle() {
-        return Visuals.settings.get("chestview.style");
+    /**
+     * Stil der Kistenansicht; „inventory“ (Standard) folgt dem Inventar-Stil, damit Kiste und Inventar gleich aussehen.
+     * Auch Inventar- und Schnellleisten-Stil „chest“ lesen ihn, darum hier nie zurück auf „chest“.
+     */
+    static String style() {
+        String style = Visuals.settings.get("chestview.style");
+        if (!style.equals("inventory")) return style;
+        String inventory = Visuals.settings.get("invstyle.style");
+        return InvStyle.on() && !inventory.equals("chest") ? inventory : "frost";
     }
 
-    /** Titel: dunkel auf „frost“, sonst hell */
+    static int accent() {
+        return Visuals.settings.get("chestview.style").equals("inventory") && InvStyle.on() ? InvStyle.accent() : Visuals.settings.color("chestview.color");
+    }
+
+    /** Titel: dunkel auf hellen Stilen, sonst hell */
     static boolean lightPanel() {
-        return Visuals.settings.get("chestview.style").equals("frost");
+        return InvStyle.light(style());
     }
 
     public static void panel(DrawContext context, HandledScreen<?> screen) {
-        HandledScreenAccessor at = (HandledScreenAccessor) screen;
-        int x = at.whitevisuals$x(), y = at.whitevisuals$y(), w = at.whitevisuals$width(), h = at.whitevisuals$height();
-        String style = Visuals.settings.get("chestview.style");
-        int accent = Visuals.settings.color("chestview.color");
-        float fade = Math.min(1, (System.currentTimeMillis() - openedAt) / 160f);
-        switch (style) {
-            case "glass" -> Ui.card(context, x, y, w, h, 10, accent, 0.9f * fade);
-            case "smoke" -> {
-                Ui.round(context, x, y, w, h, 9, Ui.alpha(0x0B0B10, 0.72f * fade));
-                Ui.outline(context, x, y, w, h, 9, Ui.alpha(0xFFFFFF, 0.12f * fade));
-            }
-            case "outline" -> Ui.outline(context, x, y, w, h, 9, Ui.alpha(accent, 0.85f * fade));
-            default -> { // frost: helles, halb durchsichtiges Glas mit dunklen Fächern
-                Ui.round(context, x, y, w, h, 7, Ui.alpha(0xC9CBD2, 0.78f * fade));
-                Ui.outline(context, x, y, w, h, 7, Ui.alpha(0xFFFFFF, 0.7f * fade));
-            }
-        }
-        for (Slot slot : screen.getScreenHandler().slots) {
-            if (!slot.isEnabled()) continue;
-            float sx = x + slot.x - 0.5f, sy = y + slot.y - 0.5f;
-            switch (style) {
-                case "frost" -> Ui.round(context, sx, sy, 17, 17, 3, Ui.alpha(0x4A4C55, 0.82f * fade));
-                case "outline" -> Ui.outline(context, sx, sy, 17, 17, 4, Ui.alpha(accent, 0.35f * fade));
-                default -> {
-                    Ui.round(context, sx, sy, 17, 17, 4, Ui.alpha(0xFFFFFF, 0.1f * fade));
-                    Ui.outline(context, sx, sy, 17, 17, 4, Ui.alpha(0xFFFFFF, 0.1f * fade));
-                }
-            }
-        }
+        InvStyle.paint(context, screen, style(), accent(), Math.min(1, (System.currentTimeMillis() - openedAt) / 160f));
     }
 }

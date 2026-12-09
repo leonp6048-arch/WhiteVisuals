@@ -581,6 +581,38 @@ public final class HudGameTest implements FabricClientGameTest {
                 home[2] = (int) Math.floor(client.player.getZ());
             });
             String at = home[0] + ".5 " + home[1] + " " + home[2] + ".5";
+            // v0.3.6: Kiste im Inventar-Stil (mit und ohne Kistenansicht)
+            String chestAt = home[0] + " " + home[1] + " " + (home[2] + 2);
+            world.getServer().runCommand("setblock " + chestAt + " minecraft:chest{Items:[{Slot:0b,id:\"minecraft:diamond\",count:12},{Slot:4b,id:\"minecraft:ender_pearl\",count:16}]}");
+            world.getServer().runCommand("tp @a " + at + " 0 30");
+            for (String[] look : new String[][] {{"dark", "\"chestview\","}, {"light", "\"chestview\","}, {"carbon", ""}}) {
+                config(look[1] + "\"invstyle\"", "\"invstyle.style\":\"" + look[0] + "\",\"chestview.sideview\":false");
+                context.waitTicks(20);
+                context.getInput().pressKey(options -> options.useKey);
+                context.waitTicks(15);
+                context.takeScreenshot("v36-chest-" + look[0]);
+                context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+                context.waitTicks(5);
+            }
+            world.getServer().runCommand("setblock " + chestAt + " minecraft:air");
+            // Hitboxen: jeder Stil an einem stillen Zombie, Ziel in eigener Farbe
+            world.getServer().runCommand("summon minecraft:zombie " + home[0] + ".5 " + home[1] + " " + (home[2] + 3) + ".5 {NoAI:1b,Silent:1b,PersistenceRequired:1b}");
+            world.getServer().runCommand("summon minecraft:zombie " + (home[0] + 2) + ".5 " + home[1] + " " + (home[2] + 4) + ".5 {NoAI:1b,Silent:1b,PersistenceRequired:1b}");
+            world.getServer().runCommand("tp @a " + at + " 0 10");
+            for (String style : new String[] {"lines", "softglow", "neon", "scan", "corners", "dashed", "hologram", "rainbow", "gradient"}) {
+                config("\"hitboxes\"", "\"hitboxes.style\":\"" + style + "\",\"hitboxes.show\":\"always\",\"hitboxes.thickness\":\"6\"");
+                context.waitTicks(15);
+                context.takeScreenshot("v36-hitbox-" + style);
+            }
+            world.getServer().runCommand("kill @e[type=minecraft:zombie]");
+            // Welt-Partikel vor Wolken: hoch fliegen, Blick in den Himmel
+            config("\"worldparticles\"", "\"worldparticles.style\":\"cubes\",\"worldparticles.amount\":\"300\"");
+            context.runOnClient(client -> client.options.getCloudRenderMode().setValue(net.minecraft.client.option.CloudRenderMode.FANCY));
+            world.getServer().runCommand("tp @a " + home[0] + " 170 " + home[2] + " 0 -25");
+            context.waitTicks(80);
+            context.takeScreenshot("v36-motes-clouds");
+            world.getServer().runCommand("tp @a " + at + " 0 0");
+            context.waitTicks(20);
             // FT Helper: Ankündigungen wie im Chat, eigener Timer, Wechsel der Anarchie
             de.whitevisuals.FtHelper.testServer = true;
             config("\"fthelper\"", "");

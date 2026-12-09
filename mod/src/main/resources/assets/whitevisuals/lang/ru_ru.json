@@ -464,7 +464,7 @@
   "whitevisuals.desc.cape": "Плащ WhiteVisuals, виден только тебе.",
   "whitevisuals.desc.breadcrumbs": "Постоянная линия твоего пути.",
   "whitevisuals.desc.itemphysics": "Предметы лежат плоско на земле.",
-  "whitevisuals.desc.hitboxes": "Хитбоксы (F3 + B) в твоём стиле.",
+  "whitevisuals.desc.hitboxes": "Хитбоксы с собственной рамкой, заливкой и анимированными стилями; с F3 + B или всегда, никогда сквозь стены.",
   "whitevisuals.desc.weather": "Погода только у тебя.",
   "whitevisuals.desc.chattweaks": "Повторы как [x3], длиннее история.",
   "whitevisuals.desc.nameprotect": "Заменяет твоё имя на «You» (для стримов): в чате и панели Island только если включено. Иначе сообщения не меняются.",
@@ -1048,5 +1048,17 @@
   "whitevisuals.events.search": "Поиск",
   "whitevisuals.events.anarchy": "Анархия",
   "whitevisuals.events.clearshort": "Удалить свои",
-  "whitevisuals.ft.empty": "Жду объявлений в чате"
+  "whitevisuals.ft.empty": "Жду объявлений в чате",
+  "whitevisuals.choice.inventory": "Как инвентарь",
+  "whitevisuals.choice.lines": "Линии",
+  "whitevisuals.choice.softglow": "Мягкое свечение",
+  "whitevisuals.choice.gradient": "Градиент",
+  "whitevisuals.choice.f3b": "С F3 + B",
+  "whitevisuals.choice.always": "Всегда",
+  "whitevisuals.choice.mobs": "Мобы",
+  "whitevisuals.option.targets": "Для",
+  "whitevisuals.option.thickness": "Толщина линий",
+  "whitevisuals.option.fillcolor": "Цвет заливки",
+  "whitevisuals.option.fillopacity": "Непрозрачность заливки",
+  "whitevisuals.option.targetcolor": "Цвет цели"
 }

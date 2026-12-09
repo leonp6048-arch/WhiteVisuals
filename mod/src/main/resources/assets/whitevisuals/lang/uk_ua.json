@@ -464,7 +464,7 @@
   "whitevisuals.desc.cape": "Плащ WhiteVisuals, видно лише тобі.",
   "whitevisuals.desc.breadcrumbs": "Постійна лінія твого шляху.",
   "whitevisuals.desc.itemphysics": "Предмети лежать пласко на землі.",
-  "whitevisuals.desc.hitboxes": "Хітбокси (F3 + B) у твоєму стилі.",
+  "whitevisuals.desc.hitboxes": "Хітбокси з власною рамкою, заливкою та анімованими стилями; з F3 + B або завжди, ніколи крізь стіни.",
   "whitevisuals.desc.weather": "Погода лише в тебе.",
   "whitevisuals.desc.chattweaks": "Повтори як [x3], довша історія.",
   "whitevisuals.desc.nameprotect": "Замінює твоє ім’я на «You» (для стрімів): у чаті й панелі Island лише якщо ввімкнено. Інакше повідомлення не змінюються.",
@@ -1048,5 +1048,17 @@
   "whitevisuals.events.search": "Пошук",
   "whitevisuals.events.anarchy": "Анархія",
   "whitevisuals.events.clearshort": "Видалити свої",
-  "whitevisuals.ft.empty": "Чекаю на оголошення в чаті"
+  "whitevisuals.ft.empty": "Чекаю на оголошення в чаті",
+  "whitevisuals.choice.inventory": "Як інвентар",
+  "whitevisuals.choice.lines": "Лінії",
+  "whitevisuals.choice.softglow": "М'яке сяйво",
+  "whitevisuals.choice.gradient": "Градієнт",
+  "whitevisuals.choice.f3b": "З F3 + B",
+  "whitevisuals.choice.always": "Завжди",
+  "whitevisuals.choice.mobs": "Моби",
+  "whitevisuals.option.targets": "Для",
+  "whitevisuals.option.thickness": "Товщина ліній",
+  "whitevisuals.option.fillcolor": "Колір заливки",
+  "whitevisuals.option.fillopacity": "Непрозорість заливки",
+  "whitevisuals.option.targetcolor": "Колір цілі"
 }

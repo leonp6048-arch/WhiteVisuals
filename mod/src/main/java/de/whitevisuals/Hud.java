@@ -70,8 +70,8 @@ public final class Hud {
             || client.interactionManager.getCurrentGameMode() == net.minecraft.world.GameMode.SPECTATOR) return false;
         // Stil „chest“: Schnellleiste wie die Kistenansicht (Stil und Farbe von dort)
         boolean chest = settings.get("hotbar.style").equals("chest");
-        int color = chest ? settings.color("chestview.color") : settings.color("hotbar.color");
-        String style = chest ? ChestView.sharedStyle() : settings.get("hotbar.style");
+        int color = chest ? ChestView.accent() : settings.color("hotbar.color");
+        String style = chest ? ChestView.style() : settings.get("hotbar.style");
         int x = context.getScaledWindowWidth() / 2 - 91, y = context.getScaledWindowHeight() - 22;
         int selected = client.player.getInventory().getSelectedSlot();
         slide = slide < 0 || Math.abs(slide - selected) > 4 ? selected : slide + (selected - slide) * 0.35f;

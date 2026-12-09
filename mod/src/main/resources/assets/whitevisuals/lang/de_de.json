@@ -464,7 +464,7 @@
   "whitevisuals.desc.cape": "WhiteVisuals-Umhang, nur für dich sichtbar.",
   "whitevisuals.desc.breadcrumbs": "Dauerhafte Linie, wo du langgelaufen bist.",
   "whitevisuals.desc.itemphysics": "Gegenstände liegen flach auf dem Boden.",
-  "whitevisuals.desc.hitboxes": "Hitboxen (F3 + B) im eigenen Stil mit Augenhöhe.",
+  "whitevisuals.desc.hitboxes": "Hitboxen mit eigenem Rahmen, Füllung und animierten Stilen; mit F3 + B oder immer, nie durch Wände.",
   "whitevisuals.desc.weather": "Wetter nur bei dir: klar, Regen oder Gewitter.",
   "whitevisuals.desc.chattweaks": "Gleiche Zeilen als [x3], längerer Verlauf.",
   "whitevisuals.desc.nameprotect": "Ersetzt deinen Namen durch „You“ (zum Streamen): im Chat und in der Island-Leiste nur, wenn eingeschaltet. Sonst bleiben Nachrichten unverändert.",
@@ -1048,5 +1048,17 @@
   "whitevisuals.events.search": "Suche",
   "whitevisuals.events.anarchy": "Anarchie",
   "whitevisuals.events.clearshort": "Eigene löschen",
-  "whitevisuals.ft.empty": "Warte auf Ankündigungen im Chat"
+  "whitevisuals.ft.empty": "Warte auf Ankündigungen im Chat",
+  "whitevisuals.choice.inventory": "Wie Inventar",
+  "whitevisuals.choice.lines": "Linien",
+  "whitevisuals.choice.softglow": "Weicher Schein",
+  "whitevisuals.choice.gradient": "Verlauf",
+  "whitevisuals.choice.f3b": "Mit F3 + B",
+  "whitevisuals.choice.always": "Immer",
+  "whitevisuals.choice.mobs": "Mobs",
+  "whitevisuals.option.targets": "Für",
+  "whitevisuals.option.thickness": "Linienstärke",
+  "whitevisuals.option.fillcolor": "Füllfarbe",
+  "whitevisuals.option.fillopacity": "Deckkraft der Füllung",
+  "whitevisuals.option.targetcolor": "Farbe des Ziels"
 }
