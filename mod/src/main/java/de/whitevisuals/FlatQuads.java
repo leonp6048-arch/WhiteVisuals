@@ -15,14 +15,19 @@ import org.joml.Matrix3x2f;
  * Vierecke mit freien Ecken im GUI (die Spiel-API kennt nur Rechtecke): für die Welt-Cosmetics in der Vorschau.
  * Ecken: je 7 Werte x, y (GUI), Tiefe, rgb, alpha, u, v; die Textur ist die Leucht-Textur der Welt-Effekte.
  */
-record FlatQuads(float[] corners, int from, int to, float alpha, ScreenRect scissorArea, ScreenRect bounds) implements SimpleGuiElementRenderState {
+record FlatQuads(float[] corners, int from, int to, float alpha, ScreenRect scissorArea, ScreenRect bounds, Identifier texture) implements SimpleGuiElementRenderState {
     private static final Identifier GLOW = Identifier.of("whitevisuals", "textures/effect/glow.png");
     private static final Matrix3x2f IDENTITY = new Matrix3x2f();
 
     /** Vierecke [from, to) (Vielfache von 28) in die Zeichenliste; innerhalb von clip */
     static void add(DrawContext context, float[] corners, int from, int to, float alpha, ScreenRect clip) {
+        add(context, corners, from, to, alpha, clip, GLOW);
+    }
+
+    /** Wie oben, mit eigener Textur (u, v über die ganze Textur, z. B. die Pfeil-Flosse am Fadenkreuz) */
+    static void add(DrawContext context, float[] corners, int from, int to, float alpha, ScreenRect clip, Identifier texture) {
         if (to <= from || alpha < 0.01f) return;
-        ((de.whitevisuals.mixin.DrawContextAccessor) context).whitevisuals$state().addSimpleElement(new FlatQuads(corners, from, to, alpha, clip, clip));
+        ((de.whitevisuals.mixin.DrawContextAccessor) context).whitevisuals$state().addSimpleElement(new FlatQuads(corners, from, to, alpha, clip, clip, texture));
     }
 
     @Override
@@ -49,7 +54,7 @@ record FlatQuads(float[] corners, int from, int to, float alpha, ScreenRect scis
 
     @Override
     public TextureSetup textureSetup() {
-        var texture = MinecraftClient.getInstance().getTextureManager().getTexture(GLOW);
-        return TextureSetup.of(texture.getGlTextureView(), texture.getSampler());
+        var image = MinecraftClient.getInstance().getTextureManager().getTexture(texture);
+        return TextureSetup.of(image.getGlTextureView(), image.getSampler());
     }
 }

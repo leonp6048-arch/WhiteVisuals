@@ -10,9 +10,9 @@ const { PLANS, MODULES, COSMETICS, CATEGORIES, DAY, HOUR, planStatus, buyPlan, s
 const { DICT, LANGS } = I18N;
 
 /* Preise */
-assert.deepStrictEqual(Object.values(PLANS).map((p) => [p.days, p.cents]), [[30, 299], [90, 499], [null, 999]]);
-assert.strictEqual(I18N.money(299).replace(/\s/g, ' '), '€2.99'); // Standard: Englisch
-assert.strictEqual(3 * PLANS.d30.cents - PLANS.d90.cents, 398);
+assert.deepStrictEqual(Object.values(PLANS).map((p) => [p.days, p.cents]), [[30, 249], [90, 419], [null, 849]]);
+assert.strictEqual(I18N.money(249).replace(/\s/g, ' '), '€2.49'); // Standard: Englisch
+assert.strictEqual(3 * PLANS.d30.cents - PLANS.d90.cents, 328);
 
 /* Tarif-Logik */
 const now = 1_800_000_000_000;
@@ -41,14 +41,14 @@ assert.strictEqual(clean.accounts['a@b.de'].configs.length, 1);
 
 const need = (key) => assert.ok(Object.hasOwn(DICT, key), `Text fehlt: ${key}`);
 
-/* Shop: jedes Stück 1,49 € / 149 ₽ mit 3D-Modell oder Pose; ungekaufte lassen sich nicht ausrüsten */
+/* Shop: jedes Stück 0,30 € / 30 ₽ mit 3D-Modell oder Pose; ungekaufte lassen sich nicht ausrüsten */
 const Models = require('../js/models.js');
 const Rigs = require('../js/rigs.js');
 const Sprites = require('../js/cosmetics.js');
 assert.strictEqual(WV.SHOP.length, 61);
 assert.strictEqual(new Set(WV.SHOP.map((s) => s.id)).size, 61);
 assert.strictEqual(WV.SHOP.filter((s) => s.slot === 'emote').length, 10);
-assert.deepStrictEqual(WV.ITEM_PRICE, { cents: 149, rub: 149 });
+assert.deepStrictEqual(WV.ITEM_PRICE, { cents: 30, rub: 30 });
 for (const s of WV.SHOP) {
   if (s.slot === 'wings' || s.slot === 'item') {
     const sprite = Sprites.sprite(s.id);

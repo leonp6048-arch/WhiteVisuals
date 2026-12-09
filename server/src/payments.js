@@ -21,10 +21,10 @@ const planOf = (user) => (user.plan ? { id: user.plan, start: user.plan_start, e
 /* Rabatt eines Promo-Codes in Prozent, 0 = unbekannt */
 const promoPercent = (config, code) => (typeof code === 'string' && config.promoCodes?.get(code.trim().toUpperCase())) || 0;
 
-/* Rabattierter Preis; Stripe nimmt nicht unter 50 Cent, 100 % ist kostenlos */
+/* Rabattierter Preis; Stripe nimmt nicht unter 50 Cent (nie mehr als der volle Preis), 100 % ist kostenlos */
 const discounted = (cents, percent) => {
   const rest = Math.round(cents * (100 - percent) / 100);
-  return rest === 0 ? 0 : Math.max(50, rest);
+  return rest === 0 ? 0 : Math.min(cents, Math.max(50, rest));
 };
 
 /* Promo-Code prüfen (Website, vor dem Kauf): neuer Preis oder Fehler */

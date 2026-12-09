@@ -375,6 +375,20 @@ def island_icon(name, f):
 ISLAND = ["person", "fps", "cloud", "clock", "pin", "signal", "gauge"]
 
 
+def fin():
+    """Pfeil am Fadenkreuz: gebogener Tropfen wie eine kleine Flosse, Spitze oben und leicht zur Seite geneigt; weich gefiltert"""
+    S = 512
+
+    def bez(p0, p1, p2, n=40):
+        return [((1 - t) ** 2 * p0[0] + 2 * (1 - t) * t * p1[0] + t * t * p2[0], (1 - t) ** 2 * p0[1] + 2 * (1 - t) * t * p1[1] + t * t * p2[1])
+                for t in (i / n for i in range(n + 1))]
+    tip, left, right = (300, 70), (150, 430), (370, 430)
+    pts = bez(left, (210, 220), tip) + bez(tip, (420, 250), right)[1:] + bez(right, (260, 470), left)[1:]  # innen hohl, außen bauchig, unten rund
+    img = Image.new("L", (S, S), 0)
+    ImageDraw.Draw(img).polygon(pts, fill=255)
+    return img.resize((64, 64), Image.LANCZOS)
+
+
 def module_order():
     catalog = (ROOT / "src/main/java/de/whitevisuals/Catalog.java").read_text(encoding="utf-8")
     return re.findall(r'module\("([a-z]+)"', catalog)
@@ -470,6 +484,8 @@ def main():
         for i, frame in enumerate(island):
             strip.paste(frame.resize((size, size), Image.LANCZOS), (i * size, 0))
         white(strip).save(out / f"{size}.png", optimize=True)
+    white(fin()).save(ASSETS / "fin.png")
+    (ASSETS / "fin.png.mcmeta").write_text('{"texture": {"blur": true}}\n', encoding="utf-8")  # weich gefiltert, auch gedreht glatt
     print("ok", len(masters), "Modul-Icons,", FRAMES, "Planeten-Bilder,", len(SIZES), "Größen")
     if "--preview" in __import__("sys").argv:
         sheet = Image.new("L", (16 * 72, ((len(masters) + 15) // 16 + 3) * 72), 0)
