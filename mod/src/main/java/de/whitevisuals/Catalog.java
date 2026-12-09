@@ -206,6 +206,8 @@ public final class Catalog {
         module("selfnametag", "hand");
         // Hold My Items (eigenständige Mod von sapling, von Modrinth geladen): ein/aus über ihr Ressourcenpaket
         module("holdmyitems", "hand");
+        // Not Enough Animations (tr7zw): der Launcher lädt die Mod beim nächsten Start von Modrinth, wenn das Modul an ist
+        module("nea", "hand");
         // Eigene Schwert-Designs, nur Aussehen und nur die eigenen Schwerter
         module("swords", "hand", choice("swords.design", "inferno", "inferno", "frostbite", "voidblade", "royal", "laser", "jade", "sakura", "storm", "solar", "phantom", "crimson", "abyss"),
             toggle("swords.tools", true));

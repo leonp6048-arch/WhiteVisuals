@@ -1016,6 +1016,8 @@
   "whitevisuals.choice.lower": "fps",
   "whitevisuals.choice.upper": "FPS",
   "whitevisuals.choice.wings": "Light wings",
+  "whitevisuals.module.nea": "Not Enough Animations",
+  "whitevisuals.desc.nea": "More natural movement in third and first person from the mod Not Enough Animations (by tr7zw, standalone, from Modrinth). The launcher downloads it on the next start while this module is on; off = removed again. Settings in the mod's own menu.",
   "whitevisuals.option.projectiles": "All projectiles and throwables",
   "whitevisuals.option.other": "Others (fireworks, fireballs …)",
   "whitevisuals.module.fastswap": "Fast Swap",

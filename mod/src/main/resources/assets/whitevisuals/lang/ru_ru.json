@@ -1016,6 +1016,8 @@
   "whitevisuals.choice.lower": "fps",
   "whitevisuals.choice.upper": "FPS",
   "whitevisuals.choice.wings": "Световые крылья",
+  "whitevisuals.module.nea": "Not Enough Animations",
+  "whitevisuals.desc.nea": "Более естественные движения от третьего и первого лица из мода Not Enough Animations (от tr7zw, отдельный, с Modrinth). Лаунчер загрузит его при следующем запуске, если модуль включён; выключено = удаляется.",
   "whitevisuals.option.projectiles": "Все снаряды и броски",
   "whitevisuals.option.other": "Прочие (фейерверк, огненные шары …)",
   "whitevisuals.module.fastswap": "Fast Swap",

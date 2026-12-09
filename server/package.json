@@ -1,6 +1,6 @@
 {
   "name": "whitevisuals-server",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "private": true,
   "description": "WhiteVisuals backend: accounts, cosmetics and skin sync, friends, shop, updates, crash reports",
   "main": "src/index.js",

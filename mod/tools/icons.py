@@ -277,6 +277,8 @@ ICONS = {
     "selfnametag": lambda p: (tag(p, 30, 150, 196, 70), person(p, 128, 90, 0.75)),
     "holdmyitems": lambda p: (p.rect(70, 110, 116, 120, 36, glass=True), [p.line((x, 110), (x, h)) for x, h in ((86, 48), (118, 30), (150, 40))], p.line((186, 150), (222, 110))),
     "swords": lambda p: sword(p, 52, 204, 214, 42),
+    "nea": lambda p: (p.circle(128, 46, 26, glass=True), p.line((128, 76), (128, 150)), p.line((128, 96), (70, 130), (52, 90)), p.line((128, 96), (186, 70)),
+                      p.line((128, 150), (90, 230)), p.line((128, 150), (170, 226)), p.arc(128, 120, 104, 300, 350), p.arc(128, 120, 104, 190, 240)),
     "realhands": lambda p: (p.rect(80, 96, 96, 130, 30, glass=True), [p.line((x, 96), (x, 40)) for x in (100, 128, 156)], p.line((80, 150), (44, 110))),
     "outline": lambda p: (sword(p, 60, 196, 196, 60), p.rect(26, 26, 204, 204, 30, width=6)),
     "zoom": lambda p: (p.circle(108, 108, 72, glass=True), p.line((160, 160), (226, 226), w=W + 8), p.line((80, 108), (136, 108)), p.line((108, 80), (108, 136))),

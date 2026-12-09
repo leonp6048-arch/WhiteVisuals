@@ -9,6 +9,7 @@ import java.util.Random;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.Camera;
+import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.RenderLayers;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.util.math.MatrixStack;
@@ -390,7 +391,15 @@ final class WorldFx {
         if (!damages.isEmpty()) damages(now);
         if (settings.enabled("tnttimer")) tnt(client, tickDelta);
         if (settings.enabled("waypoints")) beacons(client, now);
-        if (!motes.isEmpty()) motes(now);
+        if (!motes.isEmpty()) {
+            // eigene Schicht mit Tiefe: sonst malen die danach gezeichneten Wolken über die Partikel
+            buffer = consumers.getBuffer(moteLayer());
+            try {
+                motes(now);
+            } finally {
+                buffer = consumers.getBuffer(RenderLayers.eyes(GLOW));
+            }
+        }
         if (!flakes.isEmpty()) flakes(now);
         if (!placed.isEmpty()) placedBlocks(now);
         if (!pops.isEmpty()) totemPops(now);
@@ -1530,6 +1539,29 @@ final class WorldFx {
         return false;
     }
 
+    private static RenderLayer moteLayer;
+
+    /**
+     * Welt-Partikel schreiben Tiefe wie die Partikel des Spiels (durchsichtige Ränder werden verworfen, schreiben also nichts):
+     * Wolken und Wetter dahinter verdecken sie nicht mehr. Mit Shaderpack bleibt die Leuchtschicht des Spiels, dort zeichnet
+     * das Pack die Wolken selbst und eigene Shader ersetzt Iris.
+     */
+    private static RenderLayer moteLayer() {
+        if (HandShader.irisPack()) return RenderLayers.eyes(GLOW);
+        if (moteLayer == null) {
+            var pipeline = com.mojang.blaze3d.pipeline.RenderPipeline.builder(de.whitevisuals.mixin.PipelinesAccessor.whitevisuals$fogSnippet())
+                .withLocation(net.minecraft.util.Identifier.of("whitevisuals", "pipeline/world_motes"))
+                .withVertexShader("core/entity").withFragmentShader("core/entity")
+                .withShaderDefine("ALPHA_CUTOUT", 0.1f).withShaderDefine("EMISSIVE").withShaderDefine("NO_OVERLAY").withShaderDefine("NO_CARDINAL_LIGHTING")
+                .withSampler("Sampler0").withBlend(com.mojang.blaze3d.pipeline.BlendFunction.TRANSLUCENT).withCull(false).withDepthWrite(true)
+                .withVertexFormat(net.minecraft.client.render.VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL, com.mojang.blaze3d.vertex.VertexFormat.DrawMode.QUADS)
+                .build();
+            var setup = net.minecraft.client.render.RenderSetup.builder(pipeline).texture("Sampler0", GLOW).useLightmap().useOverlay().build();
+            moteLayer = de.whitevisuals.mixin.RenderLayerInvoker.whitevisuals$of("whitevisuals_world_motes", setup);
+        }
+        return moteLayer;
+    }
+
     private void motes(long now) {
         int color = settings.color("worldparticles.color"), color2 = settings.color("worldparticles.color2");
         boolean starfield = settings.enabled("worldparticles") && settings.get("worldparticles.style").equals("starfield");
@@ -1545,6 +1577,10 @@ final class WorldFx {
             Vec3d p = mote.at.add(mote.drift.multiply(age)).add(Math.sin(age * 1.3 + mote.born % 97) * 0.15, 0, Math.cos(age * 1.1 + mote.born % 53) * 0.15);
             Vec3d toward = p.subtract(eye);
             if (toward.lengthSquared() > 90 * 90 || outside(p.x, p.y, p.z, Math.max(0.6, mote.size * 3))) continue; // nicht sichtbar: nicht zeichnen
+            // dicht vor der Kamera verzerrt die Perspektive einen Würfel zum riesigen Keil: dort weich ausblenden
+            double near = toward.length() - mote.size * 2;
+            if (near < 1.5) continue;
+            fade *= (float) Math.min(1, (near - 1.5) / 3);
             int tint = paint.mode() == 0 ? -1 : paint.of(color, tone(mote));
             if (mote.kind == 1) {
                 glassCube(p, mote.size, age * 0.4 + mote.born % 360, age * 0.27 + mote.born % 17, tint >= 0 ? tint : Ui.mix(color, color2, (float) Math.min(1, mote.size / 0.8)), fade);
@@ -1632,7 +1668,10 @@ final class WorldFx {
         }
         for (int[] f : CUBE_FACES) quad(c[f[0]], c[f[1]], c[f[2]], c[f[3]], color, 0.2f * fade, 0.3f * fade);
         double width = Math.max(size < 0.12 ? 0.004 : 0.008, size * 0.05); // kleine Würfel: feinere Kanten, bleiben scharf
-        for (int i = 0; i < 8; i++) for (int bit : CUBE_BITS) if ((i & bit) == 0) line(c[i], c[i | bit], width, Ui.mix(color, 0xFFFFFF, 0.6f), 0.9f * fade);
+        // weit weg sieht man die Kanten kaum: dort nur Flächen und Schein (spart 12 Linien je Würfel)
+        if (p.squaredDistanceTo(eye) < 48 * 48) {
+            for (int i = 0; i < 8; i++) for (int bit : CUBE_BITS) if ((i & bit) == 0) line(c[i], c[i | bit], width, Ui.mix(color, 0xFFFFFF, 0.6f), 0.9f * fade);
+        }
         orb(p, size * 2.6, color, 0.22f * fade);
     }
 

@@ -211,17 +211,29 @@ const HMI = { project: 'Hold My Items', version: 'KZm1qTcU', dir: 'mods', name: 
   sha512: '205053d28fad6af61ad34b550759dae30fc886c84456d8984fff58f7cc0a5a73f7e04dc9b52aa042fd13f4451d8621f898cf6d43a09d2333b6e84748d37d3fd3' };
 const HMI_JARS = /^HMI .*\.jar$/;
 
-function wantsHmi(instance) {
-  try { return JSON.parse(fs.readFileSync(path.join(instance, 'whitevisuals', 'config.json'), 'utf8')).modules?.includes('holdmyitems') === true; } catch { return false; }
+/* Not Enough Animations (von tr7zw, tr7zw Protective License: keine Weitergabe): genauso nie mitgeliefert, nur von Modrinth
+   und nur mit eingeschaltetem Modul „nea“. Braucht nur die Fabric API, die ohnehin dabei ist. */
+const NEA = { project: 'Not Enough Animations', version: 'UXdzulF8', dir: 'mods', name: 'notenoughanimations-fabric-1.12.8-mc1.21.11.jar', size: 1889427,
+  url: 'https://cdn.modrinth.com/data/MPCX6s5C/versions/UXdzulF8/notenoughanimations-fabric-1.12.8-mc1.21.11.jar',
+  sha1: '91aa6e874b65271357d19f3d078dfb752c336770',
+  sha512: '1b5cb3fc754d1cff087c1afd81664ec2f7a75169c550586108e82d6228cb12d52a1d443c118de56805805386e1e4a5ad967e30e66ade41336df84e2b572d1792' };
+const NEA_JARS = /^notenoughanimations-.*\.jar$/;
+
+function wantsModule(instance, module) {
+  try { return JSON.parse(fs.readFileSync(path.join(instance, 'whitevisuals', 'config.json'), 'utf8')).modules?.includes(module) === true; } catch { return false; }
 }
 
-async function installHmi(instance, get = fetchBytes) {
-  const wanted = wantsHmi(instance);
+/* Fremde Mod passend zum Modul: an = genau diese Datei von Modrinth (alte Fassungen weg), aus = entfernt. Ohne Netz: ohne sie */
+async function installOptional(instance, module, file, jars, get) {
+  const wanted = wantsModule(instance, module);
   const mods = path.join(instance, 'mods');
-  if (fs.existsSync(mods)) for (const name of fs.readdirSync(mods)) if (HMI_JARS.test(name) && !(wanted && name === HMI.name)) fs.rmSync(path.join(mods, name));
+  if (fs.existsSync(mods)) for (const name of fs.readdirSync(mods)) if (jars.test(name) && !(wanted && name === file.name)) fs.rmSync(path.join(mods, name));
   if (!wanted) return false;
-  try { await fetchModrinth(instance, HMI, get); return true; } catch { return false; }
+  try { await fetchModrinth(instance, file, get); return true; } catch { return false; }
 }
+
+const installHmi = (instance, get = fetchBytes) => installOptional(instance, 'holdmyitems', HMI, HMI_JARS, get);
+const installNea = (instance, get = fetchBytes) => installOptional(instance, 'nea', NEA, NEA_JARS, get);
 
 /* Eine Zeile „key=value“ in iris.properties setzen, alle anderen Zeilen bleiben */
 function setIris(config, key, value) {
@@ -311,4 +323,4 @@ function findLauncher(env = process.env, exists = fs.existsSync, location = stor
   return broken ? { broken: true } : null;
 }
 
-module.exports = { BUNDLE, modVersion, saveBackend, MODRINTH, HMI, installShaders, installHmi, MOD_MC, FABRIC, instanceDir, bundleJars, installMod, installFabric, prepare, FOLDERS, defaultGameDir, listVersions, maxRam, cleanSettings, readSettings, writeJson, saveProfile, saveClientConfig, findLauncher };
+module.exports = { BUNDLE, modVersion, saveBackend, MODRINTH, HMI, NEA, installShaders, installHmi, installNea, MOD_MC, FABRIC, instanceDir, bundleJars, installMod, installFabric, prepare, FOLDERS, defaultGameDir, listVersions, maxRam, cleanSettings, readSettings, writeJson, saveProfile, saveClientConfig, findLauncher };

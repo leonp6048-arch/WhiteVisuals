@@ -87,4 +87,17 @@ module.exports = async function modrinth(root) {
   } finally {
     Object.assign(mc.HMI, saved);
   }
+  // Not Enough Animations: gleiche Regel, eigenes Modul; HMI bleibt dabei unberührt
+  assert.strictEqual(await mc.installNea(hmi, async () => assert.fail('ohne Modul geladen')), false);
+  fs.writeFileSync(path.join(hmi, 'mods', 'notenoughanimations-fabric-1.0-mc1.21.11.jar'), 'alt');
+  fs.writeFileSync(path.join(hmi, 'whitevisuals', 'config.json'), JSON.stringify({ modules: ['nea'] }));
+  const neaData = Buffer.alloc(mc.NEA.size, 'n'), neaSaved = { ...mc.NEA };
+  Object.assign(mc.NEA, { sha1: crypto.createHash('sha1').update(neaData).digest('hex'), sha512: crypto.createHash('sha512').update(neaData).digest('hex') });
+  try {
+    assert.strictEqual(await mc.installNea(hmi, async () => neaData), true);
+    assert.ok(fs.readdirSync(path.join(hmi, 'mods')).includes(mc.NEA.name));
+    assert.ok(!fs.readdirSync(path.join(hmi, 'mods')).includes('notenoughanimations-fabric-1.0-mc1.21.11.jar'), 'alte Fassung entfernt');
+  } finally {
+    Object.assign(mc.NEA, neaSaved);
+  }
 };

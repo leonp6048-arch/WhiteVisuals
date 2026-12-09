@@ -782,6 +782,16 @@ public final class HudGameTest implements FabricClientGameTest {
             context.waitTicks(40);
             context.takeScreenshot("v28-pixelart-still");
             context.runOnClient(client -> client.options.setPerspective(Perspective.FIRST_PERSON));
+            // Welt-Partikel (Glaswürfel) vor den Wolken, Blick schräg nach oben; ohne und mit Shaderpack
+            config("\"worldparticles\"", "\"worldparticles.style\":\"cubes\",\"worldparticles.amount\":\"120\"");
+            world.getServer().runCommand("tp @a ~ ~ ~ 0 -25");
+            shaders(context, false);
+            context.waitTicks(80);
+            context.takeScreenshot("v35-world-cubes-vanilla");
+            shaders(context, true);
+            context.waitTicks(40);
+            context.takeScreenshot("v35-world-cubes-shader");
+            world.getServer().runCommand("tp @a ~ ~ ~ 0 0");
             // Himmel mit mehrfarbigem Verlauf, Blick nach oben
             config("\"sky\"", "\"sky.preset\":\"sunsetfade\",\"sky.time\":\"night\"");
             world.getServer().runCommand("tp @a ~ ~ ~ 0 -35");

@@ -1535,6 +1535,8 @@ T.update({
     "whitevisuals.choice.lower": ["fps", "fps", "fps", "fps"],
     "whitevisuals.choice.upper": ["FPS", "FPS", "FPS", "FPS"],
     "whitevisuals.choice.wings": ["Lichtflügel", "Light wings", "Світлові крила", "Световые крылья"],
+    "whitevisuals.module.nea": ["Not Enough Animations", "Not Enough Animations", "Not Enough Animations", "Not Enough Animations"],
+    "whitevisuals.desc.nea": ["Echtere Bewegungen in der dritten Person und Ich-Sicht aus der Mod Not Enough Animations (von tr7zw, eigenständig, von Modrinth). Der Launcher lädt sie beim nächsten Start, wenn das Modul an ist; aus = wieder entfernt. Einstellungen im eigenen Menü der Mod.", "More natural movement in third and first person from the mod Not Enough Animations (by tr7zw, standalone, from Modrinth). The launcher downloads it on the next start while this module is on; off = removed again. Settings in the mod's own menu.", "Природніші рухи від третьої й першої особи з мода Not Enough Animations (від tr7zw, окремий, з Modrinth). Лаунчер завантажить його під час наступного запуску, якщо модуль увімкнено; вимкнено = видаляється.", "Более естественные движения от третьего и первого лица из мода Not Enough Animations (от tr7zw, отдельный, с Modrinth). Лаунчер загрузит его при следующем запуске, если модуль включён; выключено = удаляется."],
     "whitevisuals.option.projectiles": ["Alle Geschosse und Würfe", "All projectiles and throwables", "Усі снаряди й кидки", "Все снаряды и броски"],
     "whitevisuals.option.other": ["Sonstige (Feuerwerk, Feuerbälle …)", "Others (fireworks, fireballs …)", "Інші (феєрверк, вогняні кулі …)", "Прочие (фейерверк, огненные шары …)"],
     "whitevisuals.module.fastswap": ["Fast Swap", "Fast Swap", "Fast Swap", "Fast Swap"],

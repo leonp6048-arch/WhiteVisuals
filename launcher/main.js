@@ -232,6 +232,7 @@ handle('play', async () => {
     progress(50);
     await mc.installShaders(instance, settings); // Sodium, Iris und Complementary von Modrinth (je nach Variante)
     await mc.installHmi(instance); // Hold My Items nur mit eingeschaltetem Modul
+    await mc.installNea(instance); // Not Enough Animations ebenso
     progress(90);
   } catch (error) {
     log('Spielstart:', error.code || '', error.message);

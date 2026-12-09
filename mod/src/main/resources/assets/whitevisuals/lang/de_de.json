@@ -1016,6 +1016,8 @@
   "whitevisuals.choice.lower": "fps",
   "whitevisuals.choice.upper": "FPS",
   "whitevisuals.choice.wings": "Lichtflügel",
+  "whitevisuals.module.nea": "Not Enough Animations",
+  "whitevisuals.desc.nea": "Echtere Bewegungen in der dritten Person und Ich-Sicht aus der Mod Not Enough Animations (von tr7zw, eigenständig, von Modrinth). Der Launcher lädt sie beim nächsten Start, wenn das Modul an ist; aus = wieder entfernt. Einstellungen im eigenen Menü der Mod.",
   "whitevisuals.option.projectiles": "Alle Geschosse und Würfe",
   "whitevisuals.option.other": "Sonstige (Feuerwerk, Feuerbälle …)",
   "whitevisuals.module.fastswap": "Fast Swap",
