@@ -1,0 +1,52 @@
+#version 330
+
+// Treffer als Bildschirm-Effekt an der Stelle des Ziels: zersplittertes Glas, flüssiges Glas oder Linse mit Druckwelle.
+uniform sampler2D InSampler;
+uniform sampler2D ParamsSampler;
+
+in vec2 texCoord;
+
+out vec4 fragColor;
+
+float decode(vec3 v) {
+    return (v.r * 255.0 * 256.0 + v.g * 255.0) / 65535.0;
+}
+
+float hash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+void main() {
+    vec2 centre = vec2(decode(texelFetch(ParamsSampler, ivec2(0, 0), 0).rgb), decode(texelFetch(ParamsSampler, ivec2(1, 0), 0).rgb));
+    vec3 setup = texelFetch(ParamsSampler, ivec2(2, 0), 0).rgb; // Fortschritt, Radius, Wellenstärke
+    vec3 tint = texelFetch(ParamsSampler, ivec2(3, 0), 0).rgb;
+    vec3 setup2 = texelFetch(ParamsSampler, ivec2(4, 0), 0).rgb; // Stil (0 Glas, 1 flüssig, 2 Linse), Leuchten, Seitenverhältnis/4
+    float k = setup.r, radius = setup.g * 0.5, strength = setup.b;
+    int style = int(setup2.r * 255.0 + 0.5);
+    vec2 aspect = vec2(setup2.b * 4.0, 1.0);
+    vec2 d = (texCoord - centre) * aspect;
+    float r = length(d), fade = 1.0 - k;
+    vec2 uv = texCoord;
+    float light = 0.0;
+    if (style == 0) { // zersplittertes Glas: Scherben mit leichtem Versatz und hellen Bruchkanten
+        float inside = 1.0 - smoothstep(radius * 0.8, radius, r);
+        float angle = atan(d.y, d.x);
+        float shard = floor(angle * 3.0 + hash(vec2(floor(r * 18.0), 1.0)) * 2.0);
+        vec2 shift = vec2(hash(vec2(shard, 2.0)) - 0.5, hash(vec2(shard, 3.0)) - 0.5) * 0.02 * strength * inside * fade;
+        uv += shift;
+        float crack = 1.0 - smoothstep(0.0, 0.02, abs(fract(angle * 3.0 / 6.2831853 * 6.2831853 + 0.5) - 0.5));
+        light = (crack * 0.6 + smoothstep(0.02, 0.0, abs(r - radius * (0.3 + 0.7 * k)))) * inside * fade;
+    } else if (style == 1) { // flüssiges Glas: weiche Wellen laufen nach außen
+        float wave = sin((r - k * radius * 1.4) * 60.0) * smoothstep(radius * 1.2, 0.0, r) * fade;
+        uv += normalize(d + 1e-5) / aspect * wave * 0.008 * strength;
+        light = max(0.0, wave) * 0.35;
+    } else { // Linse: Vergrößerung in der Mitte, Druckwellen-Ring
+        float lens = smoothstep(radius, 0.0, r) * fade;
+        uv = centre + (texCoord - centre) * (1.0 - lens * 0.25 * strength);
+        float ring = smoothstep(0.03, 0.0, abs(r - k * radius * 1.3)) * fade;
+        uv += normalize(d + 1e-5) / aspect * ring * 0.01 * strength;
+        light = ring * 0.8;
+    }
+    vec3 color = texture(InSampler, uv).rgb + tint * light * setup2.g * 1.5;
+    fragColor = vec4(color, 1.0);
+}

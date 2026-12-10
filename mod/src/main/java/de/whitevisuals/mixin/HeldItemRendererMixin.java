@@ -94,8 +94,25 @@ abstract class HeldItemRendererMixin {
         float s = Visuals.testSwing >= 0 ? Visuals.testSwing : hand == player.preferredHand ? player.getHandSwingProgress(tickProgress) : 0;
         if (s <= 0) return;
         float arc = (float) Math.sin(Math.sqrt(s) * Math.PI), half = (float) Math.sin(s * Math.PI);
+        float amount = Visuals.swingAmount(); // Ausschlag (Winkel) des Schwungs
+        arc *= amount;
+        half *= amount;
         matrices.translate(px, py, pz);
+        float tilt = Visuals.swingTilt(), size = Visuals.swingItemSize();
+        if (tilt != 0) matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * tilt * (float) Math.sin(s * Math.PI)));
+        if (size != 1) matrices.scale(size, size, size);
         switch (style) {
+            case "slide" -> { // Klinge gleitet waagrecht von außen nach innen
+                matrices.translate(side * (0.2f - 0.4f * s) * half, -0.05f * half, -0.08f * half);
+                matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * 30 * half));
+            }
+            case "dive" -> { // taucht nach vorn unten ab und federt zurück
+                matrices.translate(0, -0.2f * half, -0.25f * half);
+                matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-50 * arc));
+            }
+            case "flick" -> { // schnelles Schnippen aus dem Handgelenk
+                matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * -50 * (float) Math.sin(Math.min(1, s * 2) * Math.PI) * amount));
+            }
             case "oldblock" -> { // 1.7: Klinge kippt nach innen und schlägt von oben nach unten
                 matrices.translate(side * -0.06f * arc, 0.06f * arc, 0);
                 matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * -30 * arc));

@@ -27,6 +27,7 @@ import org.lwjgl.glfw.GLFW;
 
 public final class WhiteVisualsClient implements ClientModInitializer {
     /** Befehle, die viel kaputt machen können: erst beim zweiten Senden ausgeführt */
+    private static final Set<String> LEAVE = Set.of("hub", "lobby", "l", "leave", "spawn", "an", "anarchy", "limbo", "server", "home");
     private static final Set<String> RISKY = Set.of("kill", "clear", "stop", "ban", "ban-ip", "kick", "op", "deop", "pardon", "whitelist",
         "reload", "fill", "clone", "delhome", "delwarp", "unclaim", "abandonclaim", "abandonallclaims");
     private String confirmed;
@@ -91,7 +92,9 @@ public final class WhiteVisualsClient implements ClientModInitializer {
             if (code >= GLFW.GLFW_KEY_LEFT_SHIFT && code <= GLFW.GLFW_KEY_RIGHT_SUPER) code = 0;
             boolean down = code > 0 && client.currentScreen == null && InputUtil.isKeyPressed(client.getWindow(), code);
             if (down && held.add(module.id())) {
-                Sounds.play(settings.toggle(module.id()), client.options.getSoundVolume(net.minecraft.sound.SoundCategory.MASTER));
+                boolean now = settings.toggle(module.id());
+                Sounds.play(now, client.options.getSoundVolume(net.minecraft.sound.SoundCategory.MASTER));
+                Hud.toggled(module.id(), now);
                 settings.save();
             } else if (!down) {
                 held.remove(module.id());
@@ -149,6 +152,7 @@ public final class WhiteVisualsClient implements ClientModInitializer {
                 boolean crit = entity instanceof net.minecraft.entity.LivingEntity && player.getAttackCooldownProgress(0.5f) > 0.9f
                     && player.fallDistance > 0 && !player.isOnGround() && !player.isClimbing() && !player.isTouchingWater()
                     && !player.hasStatusEffect(net.minecraft.entity.effect.StatusEffects.BLINDNESS) && !player.hasVehicle() && !player.isSprinting();
+                Stats.lastCrit = crit;
                 effects.hit(entity, crit);
                 float master = MinecraftClient.getInstance().options.getSoundVolume(net.minecraft.sound.SoundCategory.MASTER);
                 if (crit) effects.crit(entity);
@@ -181,7 +185,9 @@ public final class WhiteVisualsClient implements ClientModInitializer {
             if (FtHelper.command(command)) return false; // /fth bleibt im Spiel, /an<Nummer> merkt sich die Anarchie
             String name = command.split(" ", 2)[0].toLowerCase(java.util.Locale.ROOT);
             if (name.contains(":")) name = name.substring(name.indexOf(':') + 1);
-            if (!settings.enabled("commandsafe") || !RISKY.contains(name)) return true;
+            // Im Kampf (Treffer in den letzten 15 s): Server verlassen nur nach Bestätigung (commandsafe.pvp)
+            boolean leaving = settings.enabled("commandsafe") && settings.on("commandsafe.pvp") && LEAVE.contains(name) && System.currentTimeMillis() - Stats.lastHitTime() < 15_000;
+            if (!leaving && (!settings.enabled("commandsafe") || !RISKY.contains(name))) return true;
             if (command.equals(confirmed) && System.currentTimeMillis() - confirmedAt < 5000) {
                 confirmed = null;
                 return true;
@@ -191,6 +197,24 @@ public final class WhiteVisualsClient implements ClientModInitializer {
             MinecraftClient.getInstance().inGameHud.getChatHud()
                 .addMessage(Text.translatable("whitevisuals.confirm", "/" + command).formatted(Formatting.GRAY));
             return false;
+        });
+
+        // Eigener Mauszeiger über jedem Menü
+        net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register((client, screen, w, h) ->
+            net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.afterRender(screen).register((shown, context, mouseX, mouseY, delta) -> Cursor.draw(context, mouseX, mouseY)));
+
+        // NBT-Tooltips: alle Daten-Komponenten des Gegenstands, mit Umschalt (oder immer), lange Werte umbrochen
+        ItemTooltipCallback.EVENT.register((stack, context, type, lines) -> {
+            if (!settings.enabled("nbttooltips") || stack.isEmpty()) return;
+            if (settings.on("nbttooltips.needshift") && !MinecraftClient.getInstance().isShiftPressed()) return;
+            int width = Math.round(settings.number("nbttooltips.linelength"));
+            lines.add(Text.translatable("whitevisuals.nbttooltips.title").formatted(Formatting.WHITE));
+            for (var component : stack.getComponents()) {
+                String value = component.type() + ": " + component.value();
+                for (int i = 0; i < value.length() && i < width * 6; i += width) {
+                    lines.add(Text.literal((i == 0 ? "  " : "    ") + value.substring(i, Math.min(value.length(), i + width))).formatted(i == 0 ? Formatting.GRAY : Formatting.DARK_GRAY));
+                }
+            }
         });
 
         // Loot Box: Inhalt von Kisten-Gegenständen zusammengefasst

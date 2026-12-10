@@ -129,6 +129,20 @@ final class Ui {
         return (Math.round(Math.max(0, Math.min(1, alpha)) * 255) << 24) | (rgb & 0xFFFFFF);
     }
 
+    /** Wahrgenommene Helligkeit 0..1: entscheidet, ob Schrift auf der Farbe schwarz oder weiß sein muss */
+    static float luminance(int rgb) {
+        return (0.299f * ((rgb >> 16) & 255) + 0.587f * ((rgb >> 8) & 255) + 0.114f * (rgb & 255)) / 255f;
+    }
+
+    /** Zwei Schichten auf derselben Fläche (erst rgb1, darüber rgb2) als eine Farbe mit Deckkraft: halb so viel zu zeichnen */
+    static int over(int rgb1, float alpha1, int rgb2, float alpha2) {
+        alpha1 = Math.max(0, Math.min(1, alpha1));
+        alpha2 = Math.max(0, Math.min(1, alpha2));
+        float total = 1 - (1 - alpha1) * (1 - alpha2);
+        if (total <= 0) return 0;
+        return alpha(mix(rgb1, rgb2, alpha2 / total), total);
+    }
+
     static int mix(int a, int b, float t) {
         int r = Math.round(((a >> 16) & 255) + (((b >> 16) & 255) - ((a >> 16) & 255)) * t);
         int g = Math.round(((a >> 8) & 255) + (((b >> 8) & 255) - ((a >> 8) & 255)) * t);
@@ -210,8 +224,7 @@ final class Ui {
     /** Glaskarte: dunkles, durchscheinendes Glas mit Glanz oben, hellem Lichtrand und weichem Schatten */
     static void card(DrawContext context, float x, float y, float width, float height, float radius, int accent, float opacity) {
         round(context, x - 0.5f, y + 1, width + 1, height + 0.5f, radius, alpha(0x000000, 0.22f * opacity));        // Schatten
-        round(context, x, y, width, height, radius, alpha(base(), 0.72f * opacity));                                  // schwarze Grundfläche
-        round(context, x, y, width, height, radius, alpha(accent, 0.035f * opacity));                                // Hauch der Elementfarbe
+        round(context, x, y, width, height, radius, over(base(), 0.72f * opacity, accent, 0.035f * opacity));        // schwarze Grundfläche mit Hauch der Elementfarbe
         round(context, x + 1, y + 1, width - 2, height * 0.45f, Math.max(0, radius - 1), alpha(0xFFFFFF, 0.03f * opacity)); // Glanz oben
         outline(context, x, y, width, height, radius, alpha(mix(0xFFFFFF, accent, 0.4f), 0.16f * Math.min(1, opacity * 1.25f)));
         round(context, x + radius * 0.8f, y, width - radius * 1.6f, 0.6f, 0, alpha(0xFFFFFF, 0.35f * opacity));    // Lichtkante

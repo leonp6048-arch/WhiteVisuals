@@ -213,13 +213,21 @@ public final class Hud {
         if (settings.enabled("potions")) element(context, "potions", () -> potions(context, client));
         if (settings.enabled("inventory")) element(context, "inventory", () -> inventory(context, client));
         if (settings.enabled("enchants")) element(context, "enchants", () -> enchants(context, client));
+        if (settings.enabled("itemcounter")) element(context, "itemcounter", () -> itemCounter(context, client));
+        if (settings.enabled("debuginfo")) element(context, "debuginfo", () -> debugInfo(context, client));
+        if (settings.enabled("deathcam") && settings.on("deathcam.banner") && Visuals.deathSeconds() >= 0) deathBanner(context, client);
+        if (settings.enabled("killcards")) element(context, "killcards", () -> killCards(context, client));
+        if (settings.enabled("kithelper")) element(context, "kithelper", () -> kitHelper(context, client));
+        if (settings.enabled("hotkeys")) element(context, "hotkeys", () -> hotkeys(context, client));
+        if (settings.enabled("notifications")) notifications(context);
+        if (settings.enabled("playtime")) element(context, "playtime", () -> playtime(context, client));
         if (settings.enabled("keystrokes")) element(context, "keystrokes", () -> keystrokes(context, client));
         if (settings.enabled("armorwarn")) armorWarning(context, client);
         effectNotify(context, client);
         if (settings.enabled("targethud")) element(context, "targethud", () -> targetHud(context, client));
         if (settings.enabled("compass")) element(context, "compass", () -> compass(context, client));
-        if (settings.enabled("bossbar")) element(context, "bossbar", () -> bossbars(context, client));
-        if (settings.enabled("scoreboard")) element(context, "scoreboard", () -> scoreboard(context, client));
+        if (settings.enabled("bossbar") && !Visuals.removed("bossbar")) element(context, "bossbar", () -> bossbars(context, client));
+        if (settings.enabled("scoreboard") && !Visuals.removed("scoreboard")) element(context, "scoreboard", () -> scoreboard(context, client));
         if (FtHelper.active()) element(context, "fthelper", () -> ftHelper(context, client));
         matrices.popMatrix();
         if (settings.enabled("paperdoll") && !client.player.isInvisible()) paperdoll(context, client);
@@ -349,10 +357,34 @@ public final class Hud {
 
     /** Kurzes Kreuz am Fadenkreuz bei einem Treffer */
     private void hitmarker(DrawContext context) {
-        float t = (System.currentTimeMillis() - Stats.lastHitTime()) / 260f;
+        float t = (System.currentTimeMillis() - Stats.lastHitTime()) / settings.number("hitmarker.duration");
         if (t >= 1 || t < 0) return;
-        float s = 11 + 5 * t, cx = context.getScaledWindowWidth() / 2f, cy = context.getScaledWindowHeight() / 2f;
-        Ui.icon(context, Ui.Icon.CLOSE, cx - s / 2, cy - s / 2, s, Ui.alpha(settings.color("hitmarker.color"), 1 - t));
+        float size = settings.number("hitmarker.size") / 100f;
+        boolean crit = Stats.lastCrit;
+        int color = switch (settings.get("hitmarker.colormode")) {
+            case "accent" -> settings.color(Catalog.ACCENT.key());
+            case "health" -> { // nach Leben des Ziels: grün voll, rot fast tot
+                LivingEntity target = Stats.target();
+                float share = target == null ? 1 : Visuals.health(target) / Math.max(1, Visuals.maxHealth(target));
+                yield Ui.mix(0xFF4D5E, 0x4DFF88, Math.max(0, Math.min(1, share)));
+            }
+            default -> settings.color("hitmarker.color");
+        };
+        if (crit && settings.on("hitmarker.crit")) color = settings.color("hitmarker.critcolor");
+        float s = (11 + 5 * t) * size * (crit && settings.on("hitmarker.crit") ? 1.3f : 1), cx = context.getScaledWindowWidth() / 2f, cy = context.getScaledWindowHeight() / 2f;
+        int argb = Ui.alpha(color, 1 - t * t);
+        switch (settings.get("hitmarker.style")) {
+            case "brackets" -> { // vier Winkel, die nach außen gehen
+                float d = s * 0.5f, l = s * 0.28f;
+                for (int q = 0; q < 4; q++) {
+                    float sx = q % 2 == 0 ? -1 : 1, sy = q < 2 ? -1 : 1;
+                    Ui.round(context, cx + sx * d - (sx < 0 ? 0 : 1.2f), cy + sy * d - (sy < 0 ? 0 : l), 1.2f, l, 0.6f, argb);
+                    Ui.round(context, cx + sx * d - (sx < 0 ? 0 : l), cy + sy * d - (sy < 0 ? 0 : 1.2f), l, 1.2f, 0.6f, argb);
+                }
+            }
+            case "circle" -> Ui.outline(context, cx - s / 2, cy - s / 2, s, s, s / 2, argb);
+            default -> Ui.icon(context, Ui.Icon.CLOSE, cx - s / 2, cy - s / 2, s, argb);
+        }
     }
 
     /** Kompass oben: Himmelsrichtungen um die Blickrichtung, darunter die Server-Adresse */
@@ -735,7 +767,7 @@ public final class Hud {
         }
         String title = Ui.fit(stack.getName().getString(), 120);
         int w = Math.round(Math.max(Ui.boldWidth(title) + 30, nameW + levelW + 24)), h = 22 + rows.size() * 11;
-        float x = width / 2f + 100, y = height - h - 4; // rechts neben der Schnellleiste
+        float x = width / 2f + 96 / SCALE, y = height - h - 4; // rechts neben der Schnellleiste (91 GUI-Pixel halbe Breite)
         Hud.glow(context, x, y, w, h, 8, color, 0.2f);
         Ui.card(context, x, y, w, h, 8, color, 0.85f);
         itemAt(context, stack, x + 5, y + 4, 0.75f);
@@ -748,6 +780,241 @@ public final class Hud {
             Ui.bold(context, rows.get(i)[1], x + w - 7 - Ui.boldWidth(rows.get(i)[1]), ry, c);
         }
         return new float[] {x, y, w, h};
+    }
+
+    /**
+     * Item-Zähler links neben der Schnellleiste: wie viele vom gehaltenen Item im Inventar sind (Blöcke, Perlen, Äpfel …),
+     * mit Bogen oder Armbrust die Pfeile, mit angelegter Elytra die Raketen. Nichts zu zählen: nichts gezeigt.
+     */
+    private float[] itemCounter(DrawContext context, MinecraftClient client) {
+        var inventory = client.player.getInventory();
+        ItemStack held = client.player.getMainHandStack(), shown = held;
+        java.util.function.Predicate<ItemStack> counted = null;
+        boolean ammo = settings.on("itemcounter.ammo");
+        if (ammo && (held.isOf(net.minecraft.item.Items.BOW) || held.isOf(net.minecraft.item.Items.CROSSBOW))) {
+            counted = stack -> stack.isIn(net.minecraft.registry.tag.ItemTags.ARROWS);
+            shown = new ItemStack(net.minecraft.item.Items.ARROW);
+        } else if (ammo && client.player.getEquippedStack(net.minecraft.entity.EquipmentSlot.CHEST).isOf(net.minecraft.item.Items.ELYTRA) && (held.isEmpty() || held.isOf(net.minecraft.item.Items.FIREWORK_ROCKET))) {
+            counted = stack -> stack.isOf(net.minecraft.item.Items.FIREWORK_ROCKET);
+            shown = new ItemStack(net.minecraft.item.Items.FIREWORK_ROCKET);
+        } else if (!held.isEmpty() && held.isStackable() && (settings.on("itemcounter.blocks") || !(held.getItem() instanceof net.minecraft.item.BlockItem))) {
+            ItemStack same = held;
+            counted = stack -> ItemStack.areItemsAndComponentsEqual(stack, same);
+        }
+        boolean example = counted == null && client.currentScreen instanceof HudEditorScreen;
+        if (counted == null && !example) return null;
+        int total = 0;
+        if (example) {
+            shown = new ItemStack(net.minecraft.item.Items.ENDER_PEARL);
+            total = 48;
+        } else {
+            for (int i = 0; i < inventory.size(); i++) if (counted.test(inventory.getStack(i))) total += inventory.getStack(i).getCount(); // mit Zweithand
+        }
+        if (total <= 0 && !example) return null;
+        int color = settings.color("itemcounter.color");
+        String value = String.valueOf(total);
+        float w = Ui.boldWidth(value) + 26, h = 18, x = width / 2f - 96 / SCALE - w, y = height - h - 4; // links neben der Schnellleiste (91 GUI-Pixel halbe Breite)
+        Ui.card(context, x, y, w, h, 7, color, 0.85f);
+        itemAt(context, shown, x + 4, y + 3, 0.75f);
+        // wenig übrig: Zahl in Rot, damit es auffällt
+        Ui.bold(context, value, x + 20, y + 5, total <= 4 ? 0xFFFF4D5E : WHITE);
+        return new float[] {x, y, w, h};
+    }
+
+    /**
+     * Kompaktes F3: FPS, Ping, Koordinaten, Blickrichtung und Tempo in einer Karte, unten links über dem Chat.
+     * Ersetzt das große F3 nicht, zeigt nur das Wichtigste ruhig an.
+     */
+    private float[] debugInfo(DrawContext context, MinecraftClient client) {
+        var player = client.player;
+        java.util.List<String[]> rows = new java.util.ArrayList<>();
+        rows.add(new String[] {"FPS", String.valueOf(client.getCurrentFps())});
+        if (settings.on("debuginfo.ping")) rows.add(new String[] {"Ping", ping(client) + " ms"});
+        rows.add(new String[] {"XYZ", String.format(java.util.Locale.ROOT, "%.1f  %.1f  %.1f", player.getX(), player.getY(), player.getZ())});
+        if (settings.on("debuginfo.direction")) {
+            float yaw = net.minecraft.util.math.MathHelper.wrapDegrees(player.getYaw());
+            String facing = player.getHorizontalFacing().asString();
+            rows.add(new String[] {Text.translatable("whitevisuals.debuginfo.facing").getString(),
+                Text.translatable("whitevisuals.debuginfo." + facing).getString() + String.format(java.util.Locale.ROOT, "  %.0f°", yaw)});
+        }
+        if (settings.on("debuginfo.speed")) {
+            var v = player.getVelocity();
+            double bps = Math.sqrt((player.getX() - player.lastX) * (player.getX() - player.lastX) + (player.getZ() - player.lastZ) * (player.getZ() - player.lastZ)) * 20;
+            if (v.lengthSquared() < 1e-8 && bps < 0.01) bps = 0;
+            rows.add(new String[] {Text.translatable("whitevisuals.debuginfo.speed").getString(), String.format(java.util.Locale.ROOT, "%.2f b/s", bps)});
+        }
+        int color = settings.color("debuginfo.color");
+        float label = 0, value = 0;
+        for (String[] row : rows) {
+            label = Math.max(label, Ui.width(row[0]));
+            value = Math.max(value, Ui.boldWidth(row[1]));
+        }
+        float w = label + value + 22, h = rows.size() * 11 + 8, x = 5, y = height - h - 60 / SCALE;
+        Ui.card(context, x, y, w, h, 8, color, 0.85f);
+        float ry = y + 5;
+        for (String[] row : rows) {
+            Ui.text(context, row[0], x + 7, ry, Ui.alpha(Ui.mix(0xFFFFFF, color, 0.35f), 0.75f));
+            Ui.bold(context, row[1], x + w - 7 - Ui.boldWidth(row[1]), ry, WHITE);
+            ry += 11;
+        }
+        return new float[] {x, y, w, h};
+    }
+
+    /** Todes-Plakette: breites Band fährt von oben herein, darunter die Koordinaten des Todes */
+    private void deathBanner(DrawContext context, MinecraftClient client) {
+        float t = Visuals.deathSeconds(), k = Math.min(1, t / 0.45f), ease = 1 - (1 - k) * (1 - k) * (1 - k);
+        int color = settings.color("deathcam.color");
+        String title = Text.translatable("whitevisuals.deathcam.title").getString().toUpperCase(Locale.ROOT);
+        String where = String.format(Locale.ROOT, "%d  %d  %d", client.player.getBlockX(), client.player.getBlockY(), client.player.getBlockZ());
+        float w = Math.max(Ui.boldWidth(title) * 2 + 40, 220), h = 40, x = width / 2f - w / 2, y = 22 - (1 - ease) * 60;
+        glow(context, x, y, w, h, 6, color, 0.7f * ease);
+        Ui.card(context, x, y, w, h, 6, color, 0.95f);
+        Ui.round(context, x, y + h - 3, w * ease, 3, 1.5f, 0xFF000000 | color);
+        Matrix3x2fStack matrices = context.getMatrices();
+        matrices.pushMatrix();
+        matrices.translate(width / 2f, y + 7);
+        matrices.scale(2, 2);
+        Ui.bold(context, title, -Ui.boldWidth(title) / 2, 0, WHITE);
+        matrices.popMatrix();
+        Ui.text(context, where, width / 2f - Ui.width(where) / 2, y + h + 4, Ui.alpha(0xFFFFFF, 0.8f * ease));
+    }
+
+    /** Kit-Warnung: fehlt ein Totem, oder sind Goldäpfel, Perlen oder Tränke knapp, zeigt eine Karte über der Schnellleiste, was fehlt */
+    private float[] kitHelper(DrawContext context, MinecraftClient client) {
+        var inventory = client.player.getInventory();
+        int totems = 0, gapples = 0, pearls = 0, potions = 0;
+        for (int i = 0; i < inventory.size(); i++) {
+            ItemStack stack = inventory.getStack(i);
+            if (stack.isOf(net.minecraft.item.Items.TOTEM_OF_UNDYING)) totems += stack.getCount();
+            else if (stack.isOf(net.minecraft.item.Items.GOLDEN_APPLE) || stack.isOf(net.minecraft.item.Items.ENCHANTED_GOLDEN_APPLE)) gapples += stack.getCount();
+            else if (stack.isOf(net.minecraft.item.Items.ENDER_PEARL)) pearls += stack.getCount();
+            else if (stack.isOf(net.minecraft.item.Items.POTION) || stack.isOf(net.minecraft.item.Items.SPLASH_POTION)) potions += stack.getCount();
+        }
+        java.util.List<String> missing = new java.util.ArrayList<>();
+        if (settings.on("kithelper.totem") && totems == 0) missing.add(Text.translatable("whitevisuals.kithelper.totem").getString());
+        if (settings.on("kithelper.gapples") && gapples < settings.number("kithelper.mingapples")) missing.add(Text.translatable("whitevisuals.kithelper.gapples", gapples).getString());
+        if (settings.on("kithelper.pearls") && pearls < settings.number("kithelper.minpearls")) missing.add(Text.translatable("whitevisuals.kithelper.pearls", pearls).getString());
+        if (settings.on("kithelper.potions") && potions == 0) missing.add(Text.translatable("whitevisuals.kithelper.potions").getString());
+        if (missing.isEmpty() && client.currentScreen instanceof HudEditorScreen) missing.add(Text.translatable("whitevisuals.kithelper.totem").getString());
+        if (missing.isEmpty()) return null;
+        int color = settings.color("kithelper.color");
+        String text = String.join("  ·  ", missing);
+        float w = Ui.width(text) + 26, h = 16, x = width / 2f - w / 2, y = height - 58 / SCALE - h;
+        float pulse = 0.75f + 0.25f * (float) Math.sin(System.currentTimeMillis() / 300.0);
+        Ui.card(context, x, y, w, h, 8, color, 0.88f);
+        Ui.icon(context, Ui.Icon.SHIELD, x + 6, y + 3.5f, 9, Ui.alpha(color, pulse));
+        Ui.text(context, text, x + 19, y + 4, WHITE);
+        return new float[] {x, y, w, h};
+    }
+
+    private record Toggle(String module, boolean on, long at) {}
+    private static final java.util.ArrayDeque<Toggle> TOGGLES = new java.util.ArrayDeque<>();
+
+    /** Modul per Taste umgeschaltet: kurze Karte (Benachrichtigungen) */
+    static void toggled(String module, boolean on) {
+        TOGGLES.addFirst(new Toggle(module, on, System.currentTimeMillis()));
+        while (TOGGLES.size() > 4) TOGGLES.removeLast();
+    }
+
+    /** Benachrichtigungen unten rechts: Modulname, an (grün) oder aus (rot); gleiten herein und verblassen nach 2 s */
+    private void notifications(DrawContext context) {
+        long now = System.currentTimeMillis();
+        TOGGLES.removeIf(t -> now - t.at() > 2000);
+        float y = height - 30;
+        int accent = settings.color("notifications.color");
+        for (Toggle t : TOGGLES) {
+            float age = (now - t.at()) / 1000f, in = Math.min(1, age / 0.2f), fade = Math.min(1, (2 - age) / 0.4f);
+            String name = Text.translatable("whitevisuals.module." + t.module()).getString();
+            String state = Text.translatable(t.on() ? "whitevisuals.notifications.on" : "whitevisuals.notifications.off").getString();
+            float w = Ui.boldWidth(name) + Ui.width(state) + 30, x = width - w - 6 + (1 - in) * (1 - in) * 40;
+            Ui.card(context, x, y, w, 18, 8, accent, 0.9f * fade);
+            Ui.round(context, x + 6, y + 6, 6, 6, 3, Ui.alpha(t.on() ? 0x4DFF88 : 0xFF4D5E, fade));
+            Ui.bold(context, name, x + 17, y + 5, Ui.alpha(0xFFFFFF, fade));
+            Ui.text(context, state, x + w - 7 - Ui.width(state), y + 5, Ui.alpha(t.on() ? 0x4DFF88 : 0xFF4D5E, fade));
+            y -= 21;
+        }
+    }
+
+    /** Hotkeys: alle Module mit eigener Taste, mit Tastenname und Zustand */
+    private float[] hotkeys(DrawContext context, MinecraftClient client) {
+        java.util.List<String[]> rows = new java.util.ArrayList<>();
+        for (Catalog.Module module : Catalog.MODULES.values()) {
+            if (module.options().stream().noneMatch(o -> o.key().equals(module.id() + ".key"))) continue; // ohne eigene Taste (z. B. Layout)
+            int code = Math.round(settings.number(module.id() + ".key"));
+            if (code <= 0) continue;
+            String key = net.minecraft.client.util.InputUtil.Type.KEYSYM.createFromCode(code).getLocalizedText().getString();
+            rows.add(new String[] {Text.translatable("whitevisuals.module." + module.id()).getString(), key, settings.enabled(module.id()) ? "1" : "0"});
+        }
+        if (rows.isEmpty() && client.currentScreen instanceof HudEditorScreen) rows.add(new String[] {"Zoom", "C", "1"});
+        if (rows.isEmpty()) return null;
+        int color = settings.color("hotkeys.color");
+        float w = 0;
+        for (String[] r : rows) w = Math.max(w, Ui.width(r[0]) + Ui.boldWidth(r[1]) + 34);
+        float h = rows.size() * 12 + 18, x = 5, y = height / 2f - h / 2;
+        Ui.card(context, x, y, w, h, 8, color, 0.85f);
+        Ui.bold(context, "Hotkeys", x + 7, y + 5, WHITE);
+        float ry = y + 16;
+        for (String[] r : rows) {
+            boolean on = r[2].equals("1");
+            Ui.round(context, x + 7, ry + 3, 4, 4, 2, on ? 0xFF4DFF88 : 0xFF5A5A66);
+            Ui.text(context, r[0], x + 15, ry, on ? WHITE : 0xFF9A9AA6);
+            Ui.bold(context, r[1], x + w - 7 - Ui.boldWidth(r[1]), ry, Ui.alpha(color, 0.9f));
+            ry += 12;
+        }
+        return new float[] {x, y, w, h};
+    }
+
+    private static final long SESSION_START = System.currentTimeMillis();
+
+    /** Spielzeit: seit dem Start des Spiels und Uhrzeit */
+    private float[] playtime(DrawContext context, MinecraftClient client) {
+        long seconds = (System.currentTimeMillis() - SESSION_START) / 1000;
+        String time = String.format(Locale.ROOT, "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60);
+        String clock = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"));
+        String text = time + (settings.on("playtime.clock") ? "  ·  " + clock : "");
+        int color = settings.color("playtime.color");
+        float w = Ui.width(text) + 26, h = 16, x = 5, y = 5;
+        Ui.card(context, x, y, w, h, 8, color, 0.85f);
+        Ui.icon(context, Ui.Icon.CLOCK, x + 6, y + 3.5f, 9, 0xFF000000 | color);
+        Ui.text(context, text, x + 19, y + 4, WHITE);
+        return new float[] {x, y, w, h};
+    }
+
+    /** Letzte Kills für die Kill-Karten: Name, Waffe, Zeitpunkt */
+    private record KillCard(String name, ItemStack weapon, long at, boolean player) {}
+    private static final java.util.Deque<KillCard> KILL_CARDS = new java.util.ArrayDeque<>();
+
+    /** Aus WorldFx: das zuletzt getroffene Ziel ist gestorben */
+    static void killed(net.minecraft.entity.LivingEntity victim, ItemStack weapon) {
+        KILL_CARDS.addFirst(new KillCard(victim.getName().getString(), weapon.copy(), System.currentTimeMillis(), victim instanceof net.minecraft.entity.player.PlayerEntity));
+        while (KILL_CARDS.size() > 5) KILL_CARDS.removeLast();
+    }
+
+    /** Kill-Karten oben rechts im Stil eines Killfeeds: Waffe, Totenkopf-Strich, Name; gleiten ein und verblassen nach 6 s */
+    private float[] killCards(DrawContext context, MinecraftClient client) {
+        long now = System.currentTimeMillis();
+        KILL_CARDS.removeIf(card -> now - card.at() > 6000);
+        boolean mobs = settings.on("killcards.mobs"), glow = settings.on("killcards.glow");
+        java.util.List<KillCard> shown = new java.util.ArrayList<>();
+        for (KillCard card : KILL_CARDS) if (card.player() || mobs) shown.add(card);
+        if (shown.isEmpty() && client.currentScreen instanceof HudEditorScreen) shown.add(new KillCard("Steve", new ItemStack(net.minecraft.item.Items.NETHERITE_SWORD), now - 1000, true));
+        if (shown.isEmpty()) return null;
+        int color = settings.color("killcards.color");
+        float w = 0;
+        for (KillCard card : shown) w = Math.max(w, Ui.boldWidth(card.name()) + 44);
+        float x = width - w - 5, y = 40 / SCALE, top = y;
+        for (KillCard card : shown) {
+            float age = (now - card.at()) / 1000f;
+            float in = Math.min(1, age / 0.25f), fade = Math.min(1, (6 - age) / 0.8f), slide = (1 - in) * (1 - in) * 30;
+            if (glow) Ui.outline(context, x + slide - 1, y - 1, w + 2, 20, 9, Ui.alpha(color, 0.35f * fade));
+            Ui.card(context, x + slide, y, w, 18, 8, color, 0.9f * fade);
+            Ui.round(context, x + slide + 2, y + 4, 2, 10, 1, Ui.alpha(color, fade)); // Farbstrich links
+            itemAt(context, card.weapon(), x + slide + 6, y + 2, 0.8f);
+            Ui.icon(context, Ui.Icon.TARGET, x + slide + 21, y + 5, 8, Ui.alpha(0xFF4D5E, fade));
+            Ui.bold(context, card.name(), x + slide + 33, y + 5, Ui.alpha(0xFFFFFF, fade));
+            y += 21;
+        }
+        return new float[] {x, top, w, y - top - 3};
     }
 
     /** FPS-Verlauf der letzten 15 Sekunden (vier Werte je Sekunde) */
@@ -1065,14 +1332,14 @@ public final class Hud {
         // Im Chat und im HUD-Editor bleibt die Karte zum Anschauen sichtbar
         if (target == null && (client.currentScreen instanceof net.minecraft.client.gui.screen.ChatScreen
             || client.currentScreen instanceof HudEditorScreen)) target = client.player;
-        if (target != null && target != lastTarget) shownHealth = target.getHealth() / Math.max(1, target.getMaxHealth());
+        if (target != null && target != lastTarget) shownHealth = Visuals.health(target) / Math.max(1, Visuals.maxHealth(target));
         if (target != null) lastTarget = target;
         targetAppear += ((target != null ? 1 : 0) - targetAppear) * 0.18f;
         if (targetAppear < 0.05f || lastTarget == null) return null;
         LivingEntity shown = lastTarget;
 
         int color = settings.color("targethud.color");
-        float share = Math.max(0, Math.min(1, shown.getHealth() / Math.max(1, shown.getMaxHealth())));
+        float share = Math.max(0, Math.min(1, Visuals.health(shown) / Math.max(1, Visuals.maxHealth(shown))));
         shownHealth += (share - shownHealth) * 0.12f;
         float size = settings.number("targethud.size") / 100f;
         boolean extra = settings.on("targethud.extra");
@@ -1095,7 +1362,7 @@ public final class Hud {
                 Ui.bold(context, initial, 20 - Ui.boldWidth(initial) / 2f, 16, 0xFF000000 | color);
             }
             // Leben rechts oben, der Name bekommt den Rest der Zeile
-            String health = String.format(Locale.ROOT, "%.1f", shown.getHealth() + shown.getAbsorptionAmount());
+            String health = String.format(Locale.ROOT, "%.1f", Visuals.health(shown) + shown.getAbsorptionAmount());
             float healthX = w - 7 - Ui.boldWidth(health);
             Ui.bold(context, health, healthX, 6, WHITE);
             glow(context, healthX - 9, 6.5f, 7, 7, 3.5f, bar, 0.9f);
@@ -1166,18 +1433,34 @@ public final class Hud {
         }
     }
 
+    private float crosshairSpread;
+
+    /**
+     * Eigenes Fadenkreuz: Länge, Lücke und Stärke frei; dynamisch weitet es sich beim Laufen und nach dem Schlag (Abklingzeit)
+     * und zieht sich weich zusammen; zeigt es auf ein Wesen, wechselt es auf Wunsch die Farbe.
+     */
     private void crosshair(DrawContext context) {
-        int color = 0xFF000000 | settings.color("crosshair.color");
-        int size = Math.round(settings.number("crosshair.size"));
-        int x = context.getScaledWindowWidth() / 2, y = context.getScaledWindowHeight() / 2;
+        MinecraftClient client = MinecraftClient.getInstance();
+        boolean hover = settings.on("crosshair.hover") && client.targetedEntity != null;
+        int color = 0xFF000000 | settings.color(hover ? "crosshair.hovercolor" : "crosshair.color");
+        float size = settings.number("crosshair.size"), gap = settings.number("crosshair.gap") / 2f, thick = settings.number("crosshair.thickness") / 2f;
+        float goal = 0;
+        if (settings.on("crosshair.dynamic") && client.player != null) {
+            goal = (float) Math.min(1, client.player.getVelocity().horizontalLength() * 4) + (1 - client.player.getAttackCooldownProgress(0)) * 1.2f;
+            goal *= settings.number("crosshair.expansion") / 100f;
+        }
+        crosshairSpread += (goal - crosshairSpread) * 0.2f;
+        gap += crosshairSpread * 4;
+        float x = context.getScaledWindowWidth() / 2f, y = context.getScaledWindowHeight() / 2f;
         switch (settings.get("crosshair.shape")) {
             case "dot" -> Ui.round(context, x - size / 2f, y - size / 2f, size, size, size / 2f, color);
-            case "ring" -> Ui.outline(context, x - size, y - size, size * 2, size * 2, size, color);
+            case "ring" -> Ui.outline(context, x - size - gap, y - size - gap, (size + gap) * 2, (size + gap) * 2, size + gap, color);
             default -> {
-                context.fill(x - size - 1, y, x - 1, y + 1, color);
-                context.fill(x + 2, y, x + size + 2, y + 1, color);
-                context.fill(x, y - size - 1, x + 1, y - 1, color);
-                context.fill(x, y + 2, x + 1, y + size + 2, color);
+                float h = thick / 2;
+                Ui.round(context, x - gap - size, y - h, size, thick, 0, color);
+                Ui.round(context, x + gap, y - h, size, thick, 0, color);
+                Ui.round(context, x - h, y - gap - size, thick, size, 0, color);
+                Ui.round(context, x - h, y + gap, thick, size, 0, color);
             }
         }
     }
@@ -1200,6 +1483,7 @@ public final class Hud {
         float cx = context.getScaledWindowWidth() / 2f, cy = context.getScaledWindowHeight() / 2f;
         float[] quads = new float[points.size() * 28];
         int used = 0;
+        List<float[]> labels = new java.util.ArrayList<>(); // x, y, Entfernung, Deckkraft
         for (Waypoints.Point point : points) {
             double dx = point.x() - player.getX(), dz = point.z() - player.getZ();
             double distance = Math.sqrt(dx * dx + dz * dz);
@@ -1209,10 +1493,11 @@ public final class Hud {
             float fade = Math.min(1, (Math.abs(diff) - 6) / 8f); // fast genau vorn: der Punkt selbst ist im Bild
             if (fade <= 0) continue;
             float alpha = fade * (float) Math.max(0.45, 1 - distance / 400);
-            int color = Ui.alpha(Ui.mix(point.color(), 0xFFFFFF, 0.55f), alpha);
-            // kleine gebogene Flosse, 18 px vom Mittelpunkt, Spitze nach außen; weich gefiltert, darum auch gedreht glatt
-            double ang = Math.toRadians(diff), ux = Math.sin(ang), uy = -Math.cos(ang), half = 3.6;
-            float mx = (float) (cx + ux * 18), my = (float) (cy + uy * 18);
+            int color = Ui.alpha(Ui.mix(point.color(), 0xFFFFFF, 0.8f), alpha); // fast weiß wie ein Navigationspfeil, leicht getönt
+            // Navigationspfeil mit weichem Schein, 26 px vom Mittelpunkt, Spitze nach außen; gefiltert, darum auch gedreht glatt
+            double ang = Math.toRadians(diff), ux = Math.sin(ang), uy = -Math.cos(ang), half = 10;
+            float mx = (float) (cx + ux * 30), my = (float) (cy + uy * 30);
+            if (settings.on("waypoints.arrowdistance")) labels.add(new float[] {mx, my + 8.5f, (float) distance, alpha});
             float[][] corner = {{-1, -1, 0, 0}, {1, -1, 1, 0}, {1, 1, 1, 1}, {-1, 1, 0, 1}}; // Bild oben = außen
             for (float[] c : corner) {
                 double lx = c[0] * half, ly = c[1] * half; // erst im Bild, dann gedreht: y zeigt nach außen
@@ -1226,6 +1511,15 @@ public final class Hud {
             }
         }
         FlatQuads.add(context, quads, 0, used, 1, new net.minecraft.client.gui.ScreenRect(0, 0, context.getScaledWindowWidth(), context.getScaledWindowHeight()), FIN);
+        // Entfernung klein unter jedem Pfeil, waagrecht (wie die Beschriftung unter einem Navigationspfeil)
+        for (float[] label : labels) {
+            String text = label[2] >= 1000 ? String.format(java.util.Locale.ROOT, "%.1fk", label[2] / 1000) : Math.round(label[2]) + "m";
+            context.getMatrices().pushMatrix();
+            context.getMatrices().translate(label[0], label[1]);
+            context.getMatrices().scale(0.62f, 0.62f);
+            Ui.bold(context, text, -Ui.boldWidth(text) / 2, 0, Ui.alpha(0xFFFFFF, label[3] * 0.9f));
+            context.getMatrices().popMatrix();
+        }
     }
 
     /** FT Helper: Ereignisse der Anarchie mit Countdown oder „läuft“, darunter die vom Server genannten Koordinaten und Entfernung */

@@ -32,6 +32,38 @@ abstract class CameraMixin {
     @Shadow protected abstract void setPos(net.minecraft.util.math.Vec3d pos);
     @Shadow protected abstract void setRotation(float yaw, float pitch);
 
+    @Shadow private float cameraY;
+    @Shadow private float lastCameraY;
+    @Shadow private net.minecraft.util.math.Vec3d pos;
+    @Shadow protected abstract float clipToSpace(float distance);
+    @Shadow protected abstract void moveBy(float forward, float up, float right);
+
+    /**
+     * Kamera-Modul und Animationen: eigene Entfernung und Seitenversatz in der dritten Person (auf Wunsch ohne Anstoßen an
+     * Wänden), weicher Übergang beim Umschalten, weicher Teleport (Perle), Todes-Kamera kreist um den Körper.
+     * Läuft vor Chest View, das danach ohnehin übernimmt.
+     */
+    @Inject(method = "update", at = @At("TAIL"))
+    private void whitevisuals$camera(net.minecraft.world.World area, Entity focused, boolean third, boolean inverse, float tickProgress, CallbackInfo info) {
+        if (focused != MinecraftClient.getInstance().player) return;
+        net.minecraft.util.math.Vec3d eye = focused.getLerpedPos(tickProgress).add(0, net.minecraft.util.math.MathHelper.lerp(tickProgress, lastCameraY, cameraY), 0);
+        float[] orbit = de.whitevisuals.Visuals.deathOrbit(focused, tickProgress);
+        if (orbit != null) { // Todes-Kamera: um den Körper kreisen, auf ihn blicken
+            thirdPerson = true;
+            setPos(new net.minecraft.util.math.Vec3d(orbit[0], orbit[1], orbit[2]));
+            setRotation(orbit[3], orbit[4]);
+            return;
+        }
+        float distance = de.whitevisuals.Visuals.cameraDistance(third);
+        if (third && distance > 0) {
+            setPos(eye);
+            float d = de.whitevisuals.Visuals.cameraThroughWalls() ? distance : clipToSpace(distance);
+            moveBy(-d, 0, de.whitevisuals.Visuals.cameraOffset());
+        }
+        net.minecraft.util.math.Vec3d smoothed = de.whitevisuals.Visuals.smoothCamera(pos, eye, third);
+        if (smoothed != null) setPos(smoothed);
+    }
+
     /** Truhe offen: Kamera gleitet zur Seite, dein Spieler wird sichtbar */
     @Inject(method = "update", at = @At("TAIL"))
     private void whitevisuals$chest(net.minecraft.world.World area, Entity focused, boolean third, boolean inverse, float tickProgress, CallbackInfo info) {

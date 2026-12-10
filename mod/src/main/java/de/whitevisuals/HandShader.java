@@ -10,6 +10,8 @@ final class HandShader {
     private final PostShader shader = new PostShader("hand");
     /** zweiter Durchgang mit eigenen Werten (eigene Werte-Textur, gleiches Programm) */
     private final PostShader flame = new PostShader("hand_fire");
+    /** Hand-Shader und Feuer in einer Kette: eine Maske, ein Rückkopieren ins Bild statt zwei (liest beide Werte-Texturen) */
+    private final PostShader both = new PostShader("hand_both");
 
     HandShader(Settings settings) {
         this.settings = settings;
@@ -46,14 +48,23 @@ final class HandShader {
             };
             int setup = (mode << 16) | (PostShader.byteOf(settings.number("outline.fill") / 100f) << 8) | PostShader.byteOf(settings.number("outline.glow") / 100f);
             int width = PostShader.byteOf(settings.number("outline.width") / 10f);
-            shader.render(client, pool, settings.color("outline.color"), settings.color("outline.color2"), setup, time | width, depth, tilt);
+            int first = settings.color("outline.color"), second = settings.color("outline.color2");
+            if (settings.on("outline.rainbow")) { // Regenbogen: beide Farben wandern um den Farbkreis
+                float hue = (System.currentTimeMillis() % 100_000L) / 1000f * settings.number("outline.rainbowspeed") / 100f * 0.2f;
+                first = java.awt.Color.HSBtoRGB(hue % 1f, 0.65f, 1f) & 0xFFFFFF;
+                second = java.awt.Color.HSBtoRGB((hue + 0.33f) % 1f, 0.65f, 1f) & 0xFFFFFF;
+            }
+            if (!shader.params(client, first, second, setup, time | width, depth, tilt)) outline = false;
         }
         if (fire) { // Feuer-Aura: nach einem Treffer weich in die Trefferfarbe und zurück
             int first = Ui.mix(settings.color("fireaura.color"), settings.color("fireaura.hit"), Stats.hitFade());
             int setup = (3 << 16) | (PostShader.byteOf(0.12f) << 8) | PostShader.byteOf(settings.number("fireaura.intensity") / 100f);
             int width = PostShader.byteOf(settings.number("fireaura.size") / 100f * 0.35f);
-            flame.render(client, pool, first, settings.color("fireaura.color2"), setup, time | width, depth, tilt | 255);
+            if (!flame.params(client, first, settings.color("fireaura.color2"), setup, time | width, depth, tilt | 255)) fire = false;
         }
+        if (outline && fire && both.run(client, pool)) return; // sonst (Kette fehlt oder abgeschaltet) beide einzeln
+        if (outline) shader.run(client, pool);
+        if (fire) flame.run(client, pool);
     }
 
     private static float leanX, leanY;
@@ -75,18 +86,24 @@ final class HandShader {
     }
 
     private static Method instance, inUse;
+    private static long packChecked = Long.MIN_VALUE / 2;
+    private static boolean packInUse;
     private static boolean missing;
 
     /** Läuft gerade ein Iris-Shaderpack? Über die öffentliche Iris-API, per Reflexion (Iris ist kein Compile-Abhängigkeit) */
     static boolean irisPack() {
         if (missing) return false;
+        // viele Aufrufe je Bild: das Ergebnis höchstens 0,25 s alt (Reflexion kostet und erzeugt Müll)
+        long now = System.nanoTime();
+        if (now - packChecked < 250_000_000L) return packInUse;
+        packChecked = now;
         try {
             if (instance == null) {
                 Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
                 instance = api.getMethod("getInstance");
                 inUse = api.getMethod("isShaderPackInUse");
             }
-            return (Boolean) inUse.invoke(instance.invoke(null));
+            return packInUse = (Boolean) inUse.invoke(instance.invoke(null));
         } catch (ReflectiveOperationException | RuntimeException error) {
             missing = true; // kein Iris: immer der normale Weg
             return false;

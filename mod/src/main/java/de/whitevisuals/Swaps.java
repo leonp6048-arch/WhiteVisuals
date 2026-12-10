@@ -84,6 +84,14 @@ public final class Swaps {
         }
         fastXp(client, settings, free);
         if (free && settings.enabled("elytraswap") && pressed(client, settings, "elytraswap.swap")) elytraSwap(client);
+        // Auswahlrad für Tränke und Pfeile
+        if (free && settings.enabled("swapwheel")) {
+            for (String kind : new String[] {"potions", "arrows"}) {
+                if (!pressed(client, settings, "swapwheel." + kind)) continue;
+                SwapWheelScreen wheel = new SwapWheelScreen(kind.equals("arrows"), Math.round(settings.number("swapwheel." + kind)));
+                client.setScreen(wheel);
+            }
+        }
     }
 
     /** Fast XP: mit Fläschchen in der Hand und gehaltenem Rechtsklick (oder gehaltener Taste) jeden Tick ein Wurf */
@@ -121,7 +129,7 @@ public final class Swaps {
     }
 
     /** Passenden Gegenstand in die Hand: aus der Schnellleiste wählen, sonst aus dem Inventar ins gewählte Fach (offhand: in die Zweithand) */
-    private static void bring(MinecraftClient client, Predicate<ItemStack> wanted, boolean offhand) {
+    static void bring(MinecraftClient client, Predicate<ItemStack> wanted, boolean offhand) {
         PlayerEntity player = client.player;
         var inventory = player.getInventory();
         if (offhand && wanted.test(player.getOffHandStack())) return;

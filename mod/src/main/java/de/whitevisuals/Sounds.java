@@ -80,7 +80,7 @@ final class Sounds {
 
     /* ---------- Treffer-Klänge mit Rauschen und Filtern (für Krits) ---------- */
 
-    static final java.util.Set<String> SYNTH = java.util.Set.of("strike", "slash", "shimmer", "thud");
+    static final java.util.Set<String> SYNTH = java.util.Set.of("strike", "slash", "shimmer", "thud", "clicky", "tactile", "linear", "thock", "mouse");
 
     /** Zustandsvariablen-Filter (Chamberlin): Tief-, Band- und Hochpass in einem */
     private static final class Filter {
@@ -107,6 +107,7 @@ final class Sounds {
         double seconds = switch (name) {
             case "shimmer" -> 0.9;
             case "slash" -> 0.45;
+            case "clicky", "tactile", "linear", "thock", "mouse" -> 0.14; // Tasten: kurz
             default -> 0.6;
         } / pitch;
         seconds = Math.min(0.95, seconds); // tiefe Tonhöhe: nie länger als eine Sekunde
@@ -142,6 +143,33 @@ final class Sounds {
                     v += env(t, 0.002, 6) * (0.42 * Math.sin(phase1) + 0.14 * Math.sin(phase2) * Math.exp(-t * 6));
                     v += env(t - 0.045, 0.002, 6.5) * (0.36 * Math.sin(phase3) + 0.12 * Math.sin(phase4) * Math.exp(-t * 6));
                     v += 0.12 * env(t, 0.004, 22) * a.step(n, 7000 * pitch, 0.7)[2];
+                }
+                case "clicky" -> { // klickender Schalter: heller Klick, dann das Aufsetzen der Taste
+                    v += 0.9 * env(t, 0.0003, 260) * a.step(n, 5200 * pitch, 1.2)[2];
+                    phase1 += 2 * Math.PI * 3100 * pitch / RATE;
+                    v += 0.35 * env(t, 0.0002, 180) * Math.sin(phase1);
+                    v += 0.7 * env(t - 0.028, 0.0005, 120) * b.step(n, 1400 * pitch, 1.4)[0];
+                }
+                case "tactile" -> { // fühlbarer Druckpunkt: weicher Anschlag, satter Boden
+                    v += 0.45 * env(t, 0.0006, 150) * a.step(n, 2600 * pitch, 1.1)[2];
+                    phase1 += 2 * Math.PI * (420 + 300 * Math.exp(-t * 90)) * pitch / RATE;
+                    v += 0.8 * env(t - 0.012, 0.001, 70) * Math.sin(phase1);
+                    v += 0.4 * env(t - 0.012, 0.0005, 110) * b.step(n, 900 * pitch, 1.2)[0];
+                }
+                case "linear" -> { // gleitender Schalter: nur ein gedämpftes Aufsetzen
+                    phase1 += 2 * Math.PI * (300 + 200 * Math.exp(-t * 80)) * pitch / RATE;
+                    v += 0.9 * env(t, 0.001, 60) * Math.sin(phase1);
+                    v += 0.35 * env(t, 0.0005, 140) * b.step(n, 700 * pitch, 1.0)[0];
+                }
+                case "thock" -> { // tiefes „Thock“ schwerer Tastenkappen
+                    phase1 += 2 * Math.PI * (180 + 160 * Math.exp(-t * 60)) * pitch / RATE;
+                    v += 1.0 * env(t, 0.001, 45) * Math.sin(phase1);
+                    v += 0.3 * env(t, 0.0004, 200) * a.step(n, 1800 * pitch, 0.9)[0];
+                }
+                case "mouse" -> { // Maustaste: kurzer, trockener Klick
+                    v += 0.8 * env(t, 0.0002, 380) * a.step(n, 4200 * pitch, 1.5)[2];
+                    phase1 += 2 * Math.PI * 2200 * pitch / RATE;
+                    v += 0.3 * env(t, 0.0002, 300) * Math.sin(phase1);
                 }
                 default -> { // thud: dumpfer, satter Schlag
                     phase1 += 2 * Math.PI * (45 + 60 * Math.exp(-t * 18)) * pitch / RATE;
@@ -239,6 +267,19 @@ final class Sounds {
         String name = settings.get("customsounds." + event + "sound");
         if (name.equals("off")) return;
         start(event, name, volume * settings.number("customsounds.volume") / 100f, settings.number("customsounds.pitch") / 100f);
+    }
+
+    private static final java.util.Random KEY_VARY = new java.util.Random();
+
+    /** Tastatur- und Mausklänge (Modul keysounds): leicht schwankende Tonhöhe wie bei echten Tasten */
+    static void key(boolean mouse) {
+        Settings settings = Visuals.settings;
+        if (settings == null || !settings.enabled("keysounds")) return;
+        if (mouse ? !settings.on("keysounds.mouse") : !settings.on("keysounds.keyboard")) return;
+        String name = mouse ? "mouse" : settings.get("keysounds.switch");
+        float volume = settings.number("keysounds.volume") / 100f * (1 + settings.number("keysounds.boost") / 100f);
+        float pitch = 0.94f + KEY_VARY.nextInt(5) * 0.03f; // fünf Stufen: genug Abwechslung, wenig Rechnen
+        start(null, name, Math.min(2, volume), pitch);
     }
 
     /** Vorhören im Menü */

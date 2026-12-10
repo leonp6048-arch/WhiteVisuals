@@ -23,7 +23,7 @@ import org.lwjgl.glfw.GLFW;
 public final class MenuScreen extends Screen {
     private static final int ROW = 15, COLUMN = 108, GAP = 5, HEAD = 22, VISIBLE = 10;
     /** Fenster für Einstellungen und Configs */
-    private static final int W = 252, H = 214;
+    private static final int W = 276, H = 236;
     private static final int WHITE = 0xFFFFFFFF, SOFT = 0xFF9C9CA6, FAINT = 0x14FFFFFF;
     private static final String[] SWATCHES = {"accent", "#ffffff", "#ff4d5e", "#ff9a3d", "#ffd23f", "#4dff88", "#4fe3ff", "#8fc4ff", "#8f7bff", "#ff74d4"};
     private static final Catalog.Module DESIGN = new Catalog.Module("design", "design", Catalog.THEME);
@@ -575,8 +575,20 @@ public final class MenuScreen extends Screen {
         context.getMatrices().scale(scale, scale);
         Ui.black(context, 0, 0, W, H, 14, panel(), 0.95f * glass() * appear);
         String title = presetsOpen ? "Configs" : editing == DESIGN ? tr("whitevisuals.design") : moduleName(editing.id());
-        Ui.bold(context, title, paneX + 2, 11, WHITE);
+        float titleX = paneX + 2;
+        boolean module = !presetsOpen && editing != DESIGN;
+        if (module && Ui.moduleIcon(context, editing.id(), paneX + 1, 8, 12, WHITE)) titleX += 17;
+        Ui.bold(context, title, titleX, 11, WHITE);
         button(context, W - 58, 7, 46, tr("whitevisuals.back"), this::back);
+        if (module) { // Modul direkt hier an- und ausschalten
+            String id = editing.id();
+            boolean on = settings.chosen(id);
+            float progress = switches.getOrDefault("module:" + id, on ? 1f : 0f);
+            progress += ((on ? 1 : 0) - progress) * 0.28f;
+            switches.put("module:" + id, progress);
+            Ui.toggle(context, W - 82, 10.5f, accent(), progress);
+            spot(W - 86, 6, 24, 17, false, (px, py, b) -> toggle(id));
+        }
         context.fill(12, 27, W - 12, 28, FAINT);
 
         context.enableScissor(Math.round(paneX - 4), Math.round(paneTop), Math.round(paneX + paneW + 4), Math.round(paneBottom));
@@ -662,127 +674,180 @@ public final class MenuScreen extends Screen {
         editing = module;
     }
 
+    /** Karte hinter einer Einstellung; heller, solange die Maus darüber ist */
+    private void card(DrawContext context, float y, float h) {
+        Ui.round(context, paneX, y, paneW, h, 7, over(paneX, y, paneW, h) ? 0x14FFFFFF : 0x0AFFFFFF);
+    }
+
     private float options(DrawContext context) {
         float y = paneTop + 2;
-        // Kurze Beschreibung, auf die Fensterbreite umbrochen
-        if (editing != DESIGN) {
-            String line = "";
-            String about = tr("whitevisuals.desc." + editing.id());
-            Safety.Risk risk = Safety.RISKS.get(editing.id());
-            if (risk != null) about += " \n " + (settings.blocked(editing.id()) ? tr("whitevisuals.guard.here") + " " : "") + tr("whitevisuals.guard.reason." + risk.reason());
-            if (Safety.NO_EFFECT_WITH_SHADERS.contains(editing.id()) && HandShader.irisPack()) about += " \n " + tr("whitevisuals.guard.shaderpack");
-            if (Safety.LIMITED_WITH_SHADERS.contains(editing.id()) && HandShader.irisPack()) about += " \n " + tr("whitevisuals.guard.shaderbright");
-            for (String word : about.split(" ")) {
-                if (word.equals("\n")) { // neuer Absatz
-                    Ui.text(context, line, paneX + 2, y, SOFT);
-                    y += 9;
-                    line = "";
-                    continue;
-                }
-                String next = line.isEmpty() ? word : line + " " + word;
-                if (Ui.width(next) > paneW - 4 && !line.isEmpty()) {
-                    Ui.text(context, line, paneX + 2, y, SOFT);
-                    y += 10;
-                    next = word;
-                }
-                line = next;
-            }
-            Ui.text(context, line, paneX + 2, y, SOFT);
-            y += 16;
-        }
+        if (editing != DESIGN) y = about(context, y);
         for (Catalog.Option option : editing.options()) {
             String label = tr("whitevisuals.option." + option.key().substring(option.key().indexOf('.') + 1));
-            float start = y;
             switch (option.kind()) {
                 case SLIDER -> {
-                    Ui.text(context, label, paneX + 2, y, 0xFFD6D6DC);
+                    card(context, y, 30);
+                    Ui.text(context, label, paneX + 8, y + 6, 0xFFD6D6DC);
                     String value = String.valueOf(Math.round(settings.number(option.key())));
-                    Ui.text(context, value, paneX + paneW - 2 - Ui.width(value), y, WHITE);
-                    float share = (settings.number(option.key()) - option.min()) / (option.max() - option.min());
-                    float track = paneW - 4;
-                    Ui.round(context, paneX + 2, y + 12, track, 2, 1, 0xFF2A2A30);
-                    Ui.round(context, paneX + 2, y + 12, Math.max(2, track * share), 2, 1, 0xFF000000 | accent());
-                    slider(context, paneX + 2, y + 12, track, share,
+                    float vw = Math.max(20, Ui.width(value) + 10);
+                    Ui.round(context, paneX + paneW - 6 - vw, y + 3.5f, vw, 12, 6, 0x1AFFFFFF);
+                    Ui.text(context, value, paneX + paneW - 6 - vw / 2 - Ui.width(value) / 2f, y + 6, WHITE);
+                    float share = Math.max(0, Math.min(1, (settings.number(option.key()) - option.min()) / (option.max() - option.min())));
+                    float track = paneW - 20, tx = paneX + 10;
+                    Ui.round(context, tx, y + 21, track, 3, 1.5f, 0xFF26262C);
+                    Ui.round(context, tx, y + 21, Math.max(3, track * share), 3, 1.5f, 0xFF000000 | accent());
+                    slider(context, tx, y + 21, track, share,
                         t -> settings.set(option.key(), String.valueOf(Math.round(option.min() + t * (option.max() - option.min())))));
-                    y += 22;
+                    y += 34;
                 }
-                case CHOICE -> {
-                    Ui.text(context, label, paneX + 2, y, 0xFFD6D6DC);
-                    float cx = paneX + 2, cy = y + 11;
-                    boolean sound = option.key().startsWith("customsounds.");
-                    List<String> choices = Owned.visible(option.key(), option.choices());
-                    if (choices.isEmpty()) {
-                        Ui.text(context, tr("whitevisuals.owned.none"), paneX + 2, cy + 2, 0xFF6C6C76);
-                        cy += 14;
-                    }
-                    for (String choice : choices) {
-                        String name = tr("whitevisuals.choice." + choice);
-                        float w = Ui.width(name) + 10;
-                        if (cx + w > paneX + paneW - 2 && cx > paneX + 2) { // Chips umbrechen
-                            cx = paneX + 2;
-                            cy += 16;
-                        }
-                        boolean active = settings.get(option.key()).equals(choice);
-                        Ui.round(context, cx, cy, w, 13, 6.5f, active ? 0xFF000000 | accent() : over(cx, cy, w, 13) ? 0x2EFFFFFF : 0x14FFFFFF);
-                        Ui.text(context, name, cx + 5, cy + 2.5f, active ? 0xFF000000 : WHITE);
-                        spot(cx, cy, w, 13, false, (px, py, b) -> {
-                            settings.set(option.key(), choice);
-                            if (sound) Sounds.preview(choice, volume()); // Klang direkt vorhören
-                            else Sounds.play(true, volume());
-                        });
-                        cx += w + 3;
-                    }
-                    y = cy + 18;
-                }
+                case CHOICE -> y = choiceRow(context, option, label, y);
                 case TOGGLE -> {
                     boolean on = settings.on(option.key());
-                    Ui.text(context, label, paneX + 2, y + 1, on ? WHITE : 0xFFD6D6DC);
+                    card(context, y, 18);
+                    Ui.text(context, label, paneX + 8, y + 5, on ? WHITE : 0xFFD6D6DC);
                     float progress = switches.getOrDefault(option.key(), on ? 1f : 0f);
                     progress += ((on ? 1 : 0) - progress) * 0.28f;
                     switches.put(option.key(), progress);
-                    Ui.toggle(context, paneX + paneW - 18, y + 0.5f, accent(), progress);
-                    spot(paneX, y - 2, paneW, 13, false, (px, py, b) -> {
+                    Ui.toggle(context, paneX + paneW - 22, y + 4.5f, accent(), progress);
+                    spot(paneX, y, paneW, 18, false, (px, py, b) -> {
                         settings.set(option.key(), on ? "off" : "on");
                         Sounds.play(!on, volume());
                     });
-                    y += 16;
+                    y += 22;
                 }
                 case KEY -> {
-                    Ui.text(context, label, paneX + 2, y + 1, 0xFFD6D6DC);
+                    card(context, y, 18);
+                    Ui.text(context, label, paneX + 8, y + 5, 0xFFD6D6DC);
                     int code = Math.round(settings.number(option.key()));
                     String shown = option.key().equals(binding) ? tr("whitevisuals.key.press")
                         : code == 0 ? tr("whitevisuals.key.none") : net.minecraft.client.util.InputUtil.Type.KEYSYM.createFromCode(code).getLocalizedText().getString();
-                    float w = Math.max(34, Ui.width(shown) + 14);
+                    float w = Math.max(34, Ui.width(shown) + 14), kx = paneX + paneW - 4 - w;
                     boolean active = option.key().equals(binding);
-                    Ui.round(context, paneX + paneW - w, y - 1, w, 13, 6.5f, active ? 0xFF000000 | accent() : over(paneX + paneW - w, y - 1, w, 13) ? 0x2EFFFFFF : 0x14FFFFFF);
-                    Ui.text(context, shown, paneX + paneW - w + 7, y + 1.5f, active ? 0xFF000000 : WHITE);
-                    spot(paneX + paneW - w, y - 1, w, 13, false, (px, py, b) -> binding = option.key().equals(binding) ? null : option.key());
-                    y += 16;
+                    Ui.round(context, kx, y + 2.5f, w, 13, 6.5f, active ? 0xFF000000 | accent() : over(kx, y + 2.5f, w, 13) ? 0x33FFFFFF : 0x1AFFFFFF);
+                    Ui.text(context, shown, kx + 7, y + 5, active ? 0xFF000000 : WHITE);
+                    spot(kx, y + 2.5f, w, 13, false, (px, py, b) -> binding = option.key().equals(binding) ? null : option.key());
+                    y += 22;
                 }
                 case COLOR -> y = colorRow(context, option, label, y);
             }
-            // Feine Trennlinie zwischen den Einstellungen
-            if (y - start > 0) context.fill(Math.round(paneX + 2), Math.round(y - 3), Math.round(paneX + paneW - 2), Math.round(y - 2), 0x0DFFFFFF);
         }
-        button(context, paneX + 2, y + 2, paneW - 4, tr("whitevisuals.reset"), () -> settings.reset(editing));
+        button(context, paneX, y + 2, paneW, tr("whitevisuals.reset"), () -> settings.reset(editing));
         return y + 22;
+    }
+
+    /** Beschreibung in einer Karte; Warnungen darunter in Gelb (Rot, wenn hier gerade gesperrt) */
+    private float about(DrawContext context, float y) {
+        List<String> lines = wrap(tr("whitevisuals.desc." + editing.id()), paneW - 26); // Rand: kleine Schriftstufen laufen etwas breiter
+        List<String> warnings = new java.util.ArrayList<>();
+        Safety.Risk risk = Safety.RISKS.get(editing.id());
+        boolean blocked = settings.blocked(editing.id());
+        if (risk != null) warnings.addAll(wrap((blocked ? tr("whitevisuals.guard.here") + " " : "") + tr("whitevisuals.guard.reason." + risk.reason()), paneW - 34));
+        if (Safety.NO_EFFECT_WITH_SHADERS.contains(editing.id()) && HandShader.irisPack()) warnings.addAll(wrap(tr("whitevisuals.guard.shaderpack"), paneW - 34));
+        if (Safety.LIMITED_WITH_SHADERS.contains(editing.id()) && HandShader.irisPack()) warnings.addAll(wrap(tr("whitevisuals.guard.shaderbright"), paneW - 34));
+        float h = 8 + lines.size() * 10 + (warnings.isEmpty() ? 0 : 4 + warnings.size() * 10);
+        Ui.round(context, paneX, y, paneW, h, 7, 0x0AFFFFFF);
+        float ty = y + 5;
+        for (String line : lines) {
+            Ui.text(context, line, paneX + 8, ty, SOFT);
+            ty += 10;
+        }
+        if (!warnings.isEmpty()) {
+            ty += 4;
+            int tone = blocked ? 0xFFFF4D5E : 0xFFFFB020;
+            Ui.icon(context, Ui.Icon.SHIELD, paneX + 8, ty, 7, tone);
+            for (String line : warnings) {
+                Ui.text(context, line, paneX + 18, ty, Ui.mix(tone, 0xFFFFFF, 0.25f) | 0xFF000000);
+                ty += 10;
+            }
+        }
+        return y + h + 6;
+    }
+
+    /** Text auf eine Breite umbrechen; „ \n “ beginnt einen neuen Absatz */
+    private static List<String> wrap(String text, float width) {
+        List<String> lines = new java.util.ArrayList<>();
+        String line = "";
+        for (String word : text.split(" ")) {
+            if (word.equals("\n")) {
+                if (!line.isEmpty()) lines.add(line);
+                line = "";
+                continue;
+            }
+            String next = line.isEmpty() ? word : line + " " + word;
+            if (Ui.width(next) > width && !line.isEmpty()) {
+                lines.add(line);
+                next = word;
+            }
+            line = next;
+        }
+        if (!line.isEmpty()) lines.add(line);
+        return lines;
+    }
+
+    /**
+     * Auswahl: passen alle Werte nebeneinander, ein Segment-Schalter über die ganze Breite (die Markierung gleitet);
+     * sonst ein gleichmäßiges Raster aus Kacheln statt unterschiedlich langer Chips.
+     */
+    private float choiceRow(DrawContext context, Catalog.Option option, String label, float y) {
+        boolean sound = option.key().startsWith("customsounds.");
+        List<String> choices = Owned.visible(option.key(), option.choices());
+        float inner = paneW - 12, x0 = paneX + 6;
+        int count = Math.max(1, choices.size());
+        float widest = 0;
+        for (String choice : choices) widest = Math.max(widest, Ui.width(tr("whitevisuals.choice." + choice)) + 12);
+        boolean segmented = count <= 5 && widest * count <= inner;
+        int columns = segmented ? count : Math.max(2, Math.min(4, (int) (inner / Math.max(1, widest))));
+        int rows = choices.isEmpty() ? 1 : (count + columns - 1) / columns;
+        float cell = (inner - (segmented ? 0 : (columns - 1) * 3)) / columns, h = 20 + rows * 15 + (segmented ? 2 : 0);
+        card(context, y, h);
+        Ui.text(context, label, paneX + 8, y + 5, 0xFFD6D6DC);
+        float top = y + 17;
+        if (choices.isEmpty()) {
+            Ui.text(context, tr("whitevisuals.owned.none"), x0 + 2, top + 2, 0xFF6C6C76);
+            return y + h + 4;
+        }
+        String current = settings.get(option.key());
+        if (segmented) {
+            Ui.round(context, x0, top, inner, 14, 7, 0x14FFFFFF);
+            int index = Math.max(0, choices.indexOf(current));
+            float slide = switches.getOrDefault("seg:" + option.key(), (float) index);
+            slide += (index - slide) * 0.3f;
+            switches.put("seg:" + option.key(), slide);
+            if (choices.contains(current)) Ui.round(context, x0 + slide * cell + 1, top + 1, cell - 2, 12, 6, 0xFF000000 | accent());
+        }
+        for (int i = 0; i < choices.size(); i++) {
+            String choice = choices.get(i), name = Ui.fit(tr("whitevisuals.choice." + choice), cell - 6);
+            float cx = x0 + (i % columns) * (cell + (segmented ? 0 : 3)), cy = top + (i / columns) * 15;
+            boolean active = current.equals(choice), hover = over(cx, cy, cell, 13);
+            if (!segmented) Ui.round(context, cx, cy, cell, 13, 6.5f, active ? 0xFF000000 | accent() : hover ? 0x33FFFFFF : 0x14FFFFFF);
+            else if (hover && !active) Ui.round(context, cx + 1, cy + 1, cell - 2, 12, 6, 0x1AFFFFFF);
+            boolean dark = active && Ui.luminance(accent()) > 0.55f;
+            Ui.text(context, name, cx + cell / 2 - Ui.width(name) / 2f, cy + (segmented ? 3.5f : 3), active ? (dark ? 0xFF000000 : WHITE) : 0xFFD6D6DC);
+            spot(cx, cy, cell, 13, false, (px, py, b) -> {
+                settings.set(option.key(), choice);
+                if (sound) Sounds.preview(choice, volume()); // Klang direkt vorhören
+                else Sounds.play(true, volume());
+            });
+        }
+        return y + h + 4;
     }
 
     /** Farbe: eine Zeile mit Farbpunkt; ein Klick klappt Farbfeld, Farbton und Vorlagen auf */
     private float colorRow(DrawContext context, Catalog.Option option, String label, float y) {
         boolean open = option.key().equals(openColor);
         int current = settings.color(option.key());
-        Ui.text(context, label, paneX + 2, y + 1, open ? WHITE : 0xFFD6D6DC);
-        String value = settings.get(option.key()).equals("accent") ? "A" : String.format("#%06X", current);
-        Ui.text(context, value, paneX + paneW - 18 - Ui.width(value), y + 1, SOFT);
-        Ui.round(context, paneX + paneW - 12, y, 10, 10, 5, 0xFF000000 | current);
-        Ui.outline(context, paneX + paneW - 12, y, 10, 10, 5, open ? WHITE : 0x40FFFFFF);
-        spot(paneX, y - 2, paneW, 13, false, (px, py, b) -> openColor = open ? null : option.key());
-        y += 16;
-        if (!open) return y;
+        card(context, y, open ? 102 : 18);
+        Ui.text(context, label, paneX + 8, y + 5, open ? WHITE : 0xFFD6D6DC);
+        String value = settings.get(option.key()).equals("accent") ? tr("whitevisuals.color.accent") : String.format("#%06X", current);
+        Ui.text(context, value, paneX + paneW - 26 - Ui.width(value), y + 5, SOFT);
+        Ui.round(context, paneX + paneW - 20, y + 3, 14, 12, 4, 0xFF000000 | current);
+        Ui.outline(context, paneX + paneW - 20, y + 3, 14, 12, 4, open ? WHITE : 0x40FFFFFF);
+        spot(paneX, y, paneW, 18, false, (px, py, b) -> openColor = open ? null : option.key());
+        y += 20;
+        if (!open) return y + 2;
 
         float[] hsb = Color.RGBtoHSB((current >> 16) & 255, (current >> 8) & 255, current & 255, null);
-        float fx = paneX + 2, fw = paneW - 4, fh = 46;
+        float fx = paneX + 8, fw = paneW - 16, fh = 46;
         int hue = Color.HSBtoRGB(hsb[0], 1, 1) & 0xFFFFFF;
         // Feld: links weiß, rechts reiner Farbton, nach unten schwarz
         Ui.round(context, fx, y, fw, fh, 5, WHITE);
@@ -815,7 +880,7 @@ public final class MenuScreen extends Screen {
             spot(sx, y, 10, 10, false, (px, py, b) -> settings.set(option.key(), swatch));
             sx += 17;
         }
-        return y + 18;
+        return y + 22;
     }
 
     private float configs(DrawContext context) {
@@ -1041,7 +1106,8 @@ public final class MenuScreen extends Screen {
     /* Anfasser und Klickfläche über einer bereits gezeichneten Spur */
     private void slider(DrawContext context, float x, float y, float width, float share, Change change) {
         float knob = x + Math.max(0, Math.min(1, share)) * width;
-        Ui.round(context, knob - 4, y - 2.5f, 8, 8, 4, WHITE);
+        Ui.round(context, knob - 5, y - 3.5f, 10, 10, 5, 0xFF000000 | accent());
+        Ui.round(context, knob - 3.5f, y - 2, 7, 7, 3.5f, WHITE);
         spot(x - 5, y - 4, width + 10, 12, true, (px, py, b) -> change.to(Math.max(0, Math.min(1, (px - x) / width))));
     }
 

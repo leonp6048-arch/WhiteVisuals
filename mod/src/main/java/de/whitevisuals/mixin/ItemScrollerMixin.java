@@ -28,6 +28,7 @@ abstract class ItemScrollerMixin<T extends ScreenHandler> {
 
     /** Fächer dieses Zugs: jedes nur einmal */
     @Unique private final Set<Slot> whitevisuals$done = new HashSet<>();
+    @Unique private long whitevisuals$last;
 
     @Inject(method = "mouseClicked", at = @At("HEAD"))
     private void whitevisuals$start(Click click, boolean doubled, CallbackInfoReturnable<Boolean> info) {
@@ -40,7 +41,13 @@ abstract class ItemScrollerMixin<T extends ScreenHandler> {
     private void whitevisuals$drag(Click click, double dx, double dy, CallbackInfoReturnable<Boolean> info) {
         if (click.button() != 0 || !click.hasShift() || !Visuals.on("itemscroller") || !handler.getCursorStack().isEmpty()) return;
         Slot slot = getSlotAt(click.x(), click.y());
-        if (slot != null && slot.hasStack() && whitevisuals$done.add(slot)) onMouseClick(slot, slot.id, 0, SlotActionType.QUICK_MOVE);
+        long now = System.currentTimeMillis();
+        // Verzögerung zwischen zwei Fächern (manche Server mögen keine sehr schnellen Klicks)
+        if (slot != null && slot.hasStack() && !whitevisuals$done.contains(slot) && now - whitevisuals$last >= Visuals.scrollerDelay()) {
+            whitevisuals$done.add(slot);
+            whitevisuals$last = now;
+            onMouseClick(slot, slot.id, 0, SlotActionType.QUICK_MOVE);
+        }
         info.setReturnValue(true);
     }
 }

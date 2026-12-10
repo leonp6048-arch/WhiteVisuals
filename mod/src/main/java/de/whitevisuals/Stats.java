@@ -90,6 +90,9 @@ public final class Stats {
         }
     }
 
+    /** Der letzte eigene Schlag war ein Krit (für Treffermarker) */
+    static boolean lastCrit;
+
     static void attacked(Entity entity) {
         if (entity instanceof LivingEntity living && !living.isInvisible()) {
             // Combo zählt Treffer, zwischen denen höchstens 2 Sekunden liegen

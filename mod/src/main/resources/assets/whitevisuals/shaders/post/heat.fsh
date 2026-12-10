@@ -12,10 +12,13 @@ void main() {
     vec3 setup = texelFetch(ParamsSampler, ivec2(0, 0), 0).rgb;
     vec3 clock = texelFetch(ParamsSampler, ivec2(1, 0), 0).rgb;
     float amount = setup.r;
-    float time = (clock.r * 255.0 * 256.0 + clock.g * 255.0) / 65535.0 * 60.0;
+    float time = (clock.r * 255.0 * 256.0 + clock.g * 255.0) / 65535.0 * 60.0 * (setup.g > 0.0 ? setup.g * 2.0 : 1.0); // Wirbel-Tempo
 
     vec2 centred = texCoord - 0.5;
     float edge = 0.45 + 0.55 * smoothstep(0.05, 0.5, length(centred)); // Ränder stärker
+    // Höhe: bis wohin im Bild das Flimmern reicht (1 = ganzes Bild, kleiner = nur unten über dem Boden)
+    float reach = setup.b > 0.0 ? setup.b : 1.0;
+    edge *= 1.0 - smoothstep(reach * 0.9, reach * 0.9 + 0.15, texCoord.y);
     vec2 wobble = vec2(
         sin(texCoord.y * 38.0 + time * 4.1) + 0.5 * sin(texCoord.y * 71.0 - time * 6.3),
         cos(texCoord.x * 29.0 + time * 3.3) + 0.5 * sin(texCoord.x * 53.0 + time * 5.2));

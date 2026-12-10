@@ -76,8 +76,24 @@ public final class Visuals {
         };
     }
 
+    private static float adaptiveGamma = -1;
+
+    /**
+     * Helligkeit: „normal“ hebt alles auf die gewählte Stärke; „adaptiv“ hellt nur dunkle Orte auf, je dunkler desto mehr,
+     * und folgt dem Licht weich, damit Höhlen nicht flackern.
+     */
     public static float gamma(float original) {
-        return on("bright") ? 15f : original;
+        if (!on("bright")) return original;
+        float strength = settings.number("bright.strength") / 100f * 15f;
+        if (!settings.get("bright.mode").equals("adaptive")) return Math.max(original, strength);
+        var client = net.minecraft.client.MinecraftClient.getInstance();
+        float goal = original;
+        if (client.player != null && client.world != null) {
+            int light = client.world.getLightLevel(client.player.getBlockPos());
+            goal = Math.max(original, original + (strength - original) * (1 - light / 15f));
+        }
+        adaptiveGamma = adaptiveGamma < 0 ? goal : adaptiveGamma + (goal - adaptiveGamma) * 0.05f;
+        return adaptiveGamma;
     }
 
     /** Fullbright mit Shaderpack: Packs rechnen ihr Licht selbst, werten aber die Nachtsicht aus. Ohne Pack bleibt alles wie bisher. */
@@ -139,6 +155,24 @@ public final class Visuals {
         if (effects != null) effects.testJump(at);
     }
 
+    /** Für den Spieltest: Treffer (Welle, Partikel) und ein Wegpunkt für die Pfeile am Fadenkreuz */
+    public static void testHit(net.minecraft.entity.Entity entity) {
+        if (effects != null) effects.hit(entity, false);
+    }
+
+    /** Für den Spieltest: Benachrichtigung wie nach einem Tastendruck, Auswahlrad öffnen */
+    public static void testToggle(String module, boolean on) {
+        Hud.toggled(module, on);
+    }
+
+    public static void testWheel() {
+        net.minecraft.client.MinecraftClient.getInstance().setScreen(new SwapWheelScreen(false, 0));
+    }
+
+    public static void testWaypoint(net.minecraft.util.math.Vec3d at) {
+        if (waypoints != null) waypoints.add(net.minecraft.client.MinecraftClient.getInstance(), at, "mark");
+    }
+
     public static void testTarget(net.minecraft.entity.Entity entity) {
         Stats.attacked(entity);
     }
@@ -171,8 +205,22 @@ public final class Visuals {
     /** null = Schwung des Spiels */
     public static String swingStyle() {
         if (!on("swing") || emptyHand()) return null;
+        // „Nur bei Treffer“: eigener Schwung nur, wenn gerade ein Wesen getroffen wurde
+        if (settings.on("swing.onlyhit") && testSwing < 0 && System.currentTimeMillis() - Stats.lastHitTime() > 400) return null;
         String style = settings.get("swing.style");
         return style.equals("vanilla") ? null : style;
+    }
+
+    public static float swingAmount() {
+        return on("swing") ? settings.number("swing.angle") / 100f : 1;
+    }
+
+    public static float swingTilt() {
+        return on("swing") ? settings.number("swing.tilt") : 0;
+    }
+
+    public static float swingItemSize() {
+        return on("swing") ? settings.number("swing.itemsize") / 100f : 1;
     }
 
     /** Eigener Schwung nur mit einem Gegenstand in der Hand; mit leerer Hand schlägt die Faust wie im Spiel */
@@ -192,12 +240,19 @@ public final class Visuals {
         return switch (settings.get("weather.mode")) {
             case "rain" -> 1;
             case "thunder" -> 2;
+            case "snow" -> 3;
+            case "blizzard" -> 4;
             default -> 0;
         };
     }
 
+    /** Stärke des eigenen Wetters 0..1 (Dichte des Niederschlags) */
+    public static float weatherIntensity() {
+        return settings.number("weather.intensity") / 100f;
+    }
+
     public static boolean clearWater() {
-        return on("rendertweaks") && settings.on("rendertweaks.water");
+        return on("rendertweaks") && settings.on("rendertweaks.water") || removed("waterfog");
     }
 
     public static boolean cape() {
@@ -217,6 +272,157 @@ public final class Visuals {
 
     public static boolean customHitboxes() {
         return on("hitboxes");
+    }
+
+    /** Zeitpunkt, zu dem das Spiel zuletzt Chunk-Grenzen zeichnen wollte (F3 + G) */
+    public static long chunkFrame;
+
+    /* ---------- Kamera ---------- */
+
+    private static boolean wasThird;
+    private static long thirdSince;
+
+    /**
+     * Entfernung der Kamera in der dritten Person; 0 = wie im Spiel. Mit weichem Umschalten wächst sie nach F5 von nah
+     * auf die Zielweite (Dauer aus animations.duration).
+     */
+    public static float cameraDistance(boolean third) {
+        long now = System.currentTimeMillis();
+        if (third && !wasThird) thirdSince = now;
+        wasThird = third;
+        boolean custom = on("camera");
+        boolean smooth = on("animations") && settings.on("animations.perspective");
+        if (!custom && !smooth) return 0;
+        float target = custom ? settings.number("camera.distance") : 4;
+        if (!smooth) return target;
+        float k = Math.min(1, (now - thirdSince) / Math.max(1f, settings.number("animations.duration")));
+        float ease = 1 - (1 - k) * (1 - k) * (1 - k);
+        return 0.6f + (target - 0.6f) * ease;
+    }
+
+    public static boolean cameraThroughWalls() {
+        return on("camera") && settings.on("camera.throughwalls");
+    }
+
+    public static float cameraOffset() {
+        return on("camera") ? settings.number("camera.offset") / 10f : 0;
+    }
+
+    private static net.minecraft.util.math.Vec3d lastEye, shownCamera, teleportFrom;
+    private static long teleportAt, cameraFrame;
+
+    /**
+     * Weiche Kamera: folgt dem Spieler mit etwas Nachlauf (camera.smooth); weicher Teleport: springt der Spieler 4 bis 64
+     * Blöcke weit (Perle), gleitet die Kamera die Strecke kurz nach statt zu springen. null = Kamera bleibt.
+     */
+    public static net.minecraft.util.math.Vec3d smoothCamera(net.minecraft.util.math.Vec3d camera, net.minecraft.util.math.Vec3d eye, boolean third) {
+        long now = System.currentTimeMillis();
+        double dt = cameraFrame == 0 ? 0.016 : Math.min(0.1, (now - cameraFrame) / 1000.0);
+        cameraFrame = now;
+        net.minecraft.util.math.Vec3d previousEye = lastEye;
+        lastEye = eye;
+        net.minecraft.util.math.Vec3d result = null;
+        if (on("animations") && settings.on("animations.pearl") && previousEye != null) {
+            double jump = previousEye.distanceTo(eye);
+            if (jump > 4 && jump < 64) {
+                teleportFrom = previousEye.subtract(eye);
+                teleportAt = now;
+            }
+            float k = teleportFrom == null ? 1 : Math.min(1, (now - teleportAt) / 350f);
+            if (k < 1) result = camera.add(teleportFrom.multiply((1 - k) * (1 - k) * (1 - k)));
+        }
+        if (third && on("camera") && settings.on("camera.smooth")) { // nur in der dritten Person: in der Ich-Sicht würde Nachlauf schwindelig machen
+            net.minecraft.util.math.Vec3d goal = result != null ? result : camera;
+            if (shownCamera == null || shownCamera.squaredDistanceTo(goal) > 64 * 64) shownCamera = goal;
+            double speed = settings.number("camera.smoothspeed") / 10.0;
+            shownCamera = shownCamera.lerp(goal, 1 - Math.exp(-dt * speed));
+            return shownCamera;
+        }
+        shownCamera = null;
+        return result;
+    }
+
+    private static long deathSince;
+
+    /** Todes-Kamera: Kamera kreist um den Körper; x, y, z, Gieren, Neigen oder null */
+    public static float[] deathOrbit(net.minecraft.entity.Entity player, float tickProgress) {
+        if (!on("deathcam") || !(player instanceof net.minecraft.entity.LivingEntity living) || !living.isDead()) {
+            deathSince = 0;
+            return null;
+        }
+        long now = System.currentTimeMillis();
+        if (deathSince == 0) deathSince = now;
+        double t = (now - deathSince) / 1000.0, speed = settings.number("deathcam.speed") / 100.0, radius = settings.number("deathcam.distance");
+        double a = t * 0.6 * speed + Math.toRadians(player.getYaw());
+        net.minecraft.util.math.Vec3d body = player.getLerpedPos(tickProgress).add(0, 0.4, 0);
+        double rise = Math.min(1, t / 1.5);
+        net.minecraft.util.math.Vec3d at = body.add(Math.cos(a) * radius, 1.2 + rise * 1.5, Math.sin(a) * radius);
+        net.minecraft.util.math.Vec3d look = body.subtract(at);
+        float yaw = (float) Math.toDegrees(Math.atan2(-look.x, look.z)), pitch = (float) Math.toDegrees(-Math.atan2(look.y, look.horizontalLength()));
+        return new float[] {(float) at.x, (float) at.y, (float) at.z, yaw, pitch};
+    }
+
+    /** Größe des Inventars kurz nach dem Öffnen (weiches Herauswachsen), 1 = fertig oder aus */
+    public static float inventoryOpenScale(long opened) {
+        if (opened == 0 || !on("animations") || !settings.on("animations.inventory")) return 1;
+        float k = Math.min(1, (System.currentTimeMillis() - opened) / Math.max(1f, settings.number("animations.duration") * 0.8f));
+        float back = 1.70158f, x = k - 1; // leichtes Überschwingen
+        return 0.86f + 0.14f * (1 + (back + 1) * x * x * x + back * x * x);
+    }
+
+    /** Sekunden seit dem Tod (für die Todes-Plakette), -1 = lebt */
+    public static float deathSeconds() {
+        return deathSince == 0 ? -1 : (System.currentTimeMillis() - deathSince) / 1000f;
+    }
+
+    private static final net.minecraft.text.StyleSpriteSource.Font FONT_MEDIUM = new net.minecraft.text.StyleSpriteSource.Font(net.minecraft.util.Identifier.of("whitevisuals", "m7")),
+        FONT_BOLD = new net.minecraft.text.StyleSpriteSource.Font(net.minecraft.util.Identifier.of("whitevisuals", "b7"));
+
+    /** Eigene Schrift statt der Spielschrift (Höhe 9, Oberlänge 7 wie im Spiel) */
+    public static net.minecraft.text.StyleSpriteSource customFont(net.minecraft.text.StyleSpriteSource original) {
+        if (!on("customfont")) return original;
+        return settings.get("customfont.weight").equals("bold") ? FONT_BOLD : FONT_MEDIUM;
+    }
+
+    /** Tastenklänge: „Alle Tasten“ aus = nur Buchstaben, Zahlen und Leertaste */
+    public static void keySound(boolean mouse, int key) {
+        if (!on("keysounds")) return;
+        if (!mouse && !settings.on("keysounds.allkeys") && !(key == 32 || key >= 48 && key <= 57 || key >= 65 && key <= 90)) return;
+        Sounds.key(mouse);
+    }
+
+    /** Slot-Sperre: dieser Platz der Schnellleiste (0..8) darf nicht weggeworfen werden */
+    public static boolean lockedSlot(int index) {
+        return index >= 0 && index < 9 && on("lockslot") && settings.on("lockslot.slot" + (index + 1));
+    }
+
+    /**
+     * Leben für die Zielkarte: mit Scoreboard-HP der Wert unter dem Namen (viele Server rechnen dort das echte Leben aus,
+     * das Spiel bekommt für andere Spieler oft nur einen Platzhalter)
+     */
+    public static float health(net.minecraft.entity.LivingEntity entity) {
+        Integer score = scoreHealth(entity);
+        return score != null ? score : entity.getHealth();
+    }
+
+    /** Höchstes Leben; mit „Höchstwert anpassen“ wächst es mit, wenn der Scoreboard-Wert darüber liegt */
+    public static float maxHealth(net.minecraft.entity.LivingEntity entity) {
+        Integer score = scoreHealth(entity);
+        float max = entity.getMaxHealth();
+        return score != null && settings.on("scoreboardhp.fixmax") ? Math.max(max, score) : max;
+    }
+
+    private static Integer scoreHealth(net.minecraft.entity.LivingEntity entity) {
+        if (!on("scoreboardhp") || !(entity instanceof net.minecraft.entity.player.PlayerEntity player)) return null;
+        var scoreboard = player.getEntityWorld().getScoreboard();
+        var objective = scoreboard.getObjectiveForSlot(net.minecraft.scoreboard.ScoreboardDisplaySlot.BELOW_NAME);
+        if (objective == null) return null;
+        var score = scoreboard.getScore(player, objective);
+        return score == null ? null : score.getScore();
+    }
+
+    public static boolean customChunks() {
+        return on("chunkborders");
     }
 
     public static boolean scoreboard() {
@@ -247,14 +453,22 @@ public final class Visuals {
     }
 
     /** Im Chat nur mit „Auch im Chat“; sonst bleiben eigene Nachrichten und Server-Meldungen unverändert */
+    private static final java.util.regex.Pattern LINK = java.util.regex.Pattern.compile("(?i)\\b(https?://\\S+|www\\.\\S+|[a-z0-9-]+\\.(gg|com|net|org|ru|de|me|io|su)(/\\S*)?)\\b");
+
     public static net.minecraft.text.Text protect(net.minecraft.text.Text message) {
-        if (!on("nameprotect") || !settings.on("nameprotect.chat")) return message;
+        if (!on("nameprotect")) return message;
+        boolean names = settings.on("nameprotect.chat"), links = settings.on("nameprotect.links");
+        if (!names && !links) return message;
         String name = net.minecraft.client.MinecraftClient.getInstance().getSession().getUsername();
-        if (name.isEmpty() || !ownName(name).matcher(message.getString()).find()) return message;
-        java.util.regex.Pattern pattern = ownName(name);
+        String plain = message.getString();
+        boolean hasName = names && !name.isEmpty() && ownName(name).matcher(plain).find(), hasLink = links && LINK.matcher(plain).find();
+        if (!hasName && !hasLink) return message;
+        java.util.regex.Pattern pattern = name.isEmpty() ? null : ownName(name);
         net.minecraft.text.MutableText out = net.minecraft.text.Text.empty();
         message.visit((style, part) -> {
-            out.append(net.minecraft.text.Text.literal(pattern.matcher(part).replaceAll("You")).setStyle(style));
+            String shown = hasName && pattern != null ? pattern.matcher(part).replaceAll("You") : part;
+            if (hasLink) shown = LINK.matcher(shown).replaceAll("[link]"); // Links ausblenden (Werbung, Grief-Server)
+            out.append(net.minecraft.text.Text.literal(shown).setStyle(hasLink ? style.withClickEvent(null) : style));
             return java.util.Optional.empty();
         }, net.minecraft.text.Style.EMPTY);
         return out;
@@ -269,6 +483,23 @@ public final class Visuals {
     private static final java.util.List<String> GAME_OVER = java.util.List.of("winner", "you won", "won the game", "game over", "victory",
         "победил", "победа", "игра окончена", "gewonnen", "sieger");
 
+    public static long scrollerDelay() {
+        return Math.round(settings.number("itemscroller.delay"));
+    }
+
+    /** Auto-GG nach einem eigenen Kill (autogg.onkill) oder einem Totem-Pop des Gegners (autogg.ontotem), höchstens alle 15 s */
+    public static void autoGgFight(boolean kill) {
+        var client = net.minecraft.client.MinecraftClient.getInstance();
+        if (!on("autogg") || client.player == null || client.isInSingleplayer() || System.currentTimeMillis() - ggAt < 15_000) return;
+        if (!settings.on(kill ? "autogg.onkill" : "autogg.ontotem")) return;
+        ggAt = System.currentTimeMillis();
+        client.player.networkHandler.sendChatMessage(switch (settings.get("autogg.message")) {
+            case "ggwp" -> "gg wp";
+            case "wp" -> "wp";
+            default -> "gg";
+        });
+    }
+
     /** Auto-GG: nach Spielende auf Servern einmal „gg“, höchstens alle 15 s */
     public static void autoGg(net.minecraft.text.Text message) {
         var client = net.minecraft.client.MinecraftClient.getInstance();
@@ -277,7 +508,7 @@ public final class Visuals {
         if (text.contains(client.getSession().getUsername().toLowerCase(java.util.Locale.ROOT) + ":")) return; // eigene Nachricht
         if (GAME_OVER.stream().anyMatch(text::contains)) {
             ggAt = System.currentTimeMillis();
-            client.player.networkHandler.sendChatMessage("gg");
+            client.player.networkHandler.sendChatMessage(settings.get("autogg.message").equals("ggwp") ? "gg wp" : settings.get("autogg.message").equals("wp") ? "wp" : "gg");
         }
     }
 
@@ -559,7 +790,14 @@ public final class Visuals {
     /** Von der Netzwerk-Meldung „Totem ausgelöst“ (Status 35) für ein Wesen */
     public static void totemPop(net.minecraft.entity.Entity entity) {
         popCounts.merge(entity.getUuid(), 1, Integer::sum);
+        if (on("usetracker") && settings.on("usetracker.totems") && entity != net.minecraft.client.MinecraftClient.getInstance().player
+            && entity instanceof net.minecraft.entity.player.PlayerEntity) {
+            UseTracker.say("whitevisuals.usetracker.totem", entity.getName().getString(), popCounts.get(entity.getUuid()));
+        }
+        if (entity == Stats.target() && entity instanceof net.minecraft.entity.player.PlayerEntity) autoGgFight(false);
         if (effects != null && on("totempop") && settings.on("totempop.burst")) effects.totem(entity);
+        if (effects != null && entity != net.minecraft.client.MinecraftClient.getInstance().player && entity instanceof net.minecraft.entity.LivingEntity living) effects.killTotem(living);
+        if (effects != null) effects.particleTotem(entity);
         var client = net.minecraft.client.MinecraftClient.getInstance();
         if (entity == client.player && on("totempop")) {
             if (settings.on("totempop.flash")) popFlash = System.currentTimeMillis();
@@ -614,7 +852,7 @@ public final class Visuals {
         var window = client.getWindow();
         boolean shift = net.minecraft.client.util.InputUtil.isKeyPressed(window, org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_SHIFT)
             || net.minecraft.client.util.InputUtil.isKeyPressed(window, org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_SHIFT);
-        if (!shift) return false;
+        if (!shift && settings.on("shulker.needshift")) return false;
         java.util.List<net.minecraft.item.ItemStack> items = new java.util.ArrayList<>();
         container.stream().forEach(items::add);
         int columns = 9, rows = Math.max(3, (items.size() + 8) / 9), cell = 18, pad = 7, head = 14;
@@ -798,9 +1036,33 @@ public final class Visuals {
         return on("selfnametag");
     }
 
+    /** Removals: dieses Element (nooverlay.<name>) wird nicht gezeigt */
+    public static boolean removed(String name) {
+        return on("nooverlay") && settings.on("nooverlay." + name);
+    }
+
+    /** Stufe der Optimierung: 0 aus, 1 niedrig, 2 mittel, 3 ultra */
+    public static int optimizeLevel() {
+        if (!on("optimizations")) return 0;
+        return switch (settings.get("optimizations.mode")) {
+            case "medium" -> 2;
+            case "ultra" -> 3;
+            default -> 1;
+        };
+    }
+
+    private static int particleCounter;
+
+    /** Spiel-Partikel ausdünnen: Mittel jedes zweite, Ultra drei von vier weglassen; Removals „Abbau-Partikel“ läuft getrennt */
+    public static boolean dropParticle() {
+        int level = optimizeLevel();
+        if (level < 2) return false;
+        return ++particleCounter % (level == 3 ? 4 : 2) != 0;
+    }
+
     /** 0 = aus; sonst Sichtweite für Wesen außer Spielern */
     public static float entityDistance() {
-        return on("optimizations") ? settings.number("optimizations.distance") : 0;
+        return on("optimizations") ? settings.number("optimizations.distance") * (optimizeLevel() == 3 ? 0.6f : 1) : 0;
     }
 
     public static float soundFactor(String path) {
@@ -853,7 +1115,7 @@ public final class Visuals {
             double nearest = Double.MAX_VALUE;
             for (net.minecraft.util.math.BlockPos pos : net.minecraft.util.math.BlockPos.iterate(client.player.getBlockPos().add(-radius, -radius, -radius),
                     client.player.getBlockPos().add(radius, radius, radius))) {
-                if (client.world.getFluidState(pos).isIn(net.minecraft.registry.tag.FluidTags.LAVA)) {
+                if (heatSource(client.world, pos)) {
                     nearest = Math.min(nearest, net.minecraft.util.math.Vec3d.ofCenter(pos).squaredDistanceTo(eye));
                 }
             }
@@ -863,25 +1125,184 @@ public final class Visuals {
         heat += (heatGoal - heat) * 0.12f;
     }
 
+    /** Wärmequelle für das Hitzeflimmern: Lava, Feuer und Lagerfeuer, Magma und brennende Öfen (je schaltbar) */
+    private static boolean heatSource(net.minecraft.world.World world, net.minecraft.util.math.BlockPos pos) {
+        if (settings.on("heathaze.lava") && world.getFluidState(pos).isIn(net.minecraft.registry.tag.FluidTags.LAVA)) return true;
+        var state = world.getBlockState(pos);
+        if (settings.on("heathaze.fire") && (state.isIn(net.minecraft.registry.tag.BlockTags.FIRE)
+            || state.isIn(net.minecraft.registry.tag.BlockTags.CAMPFIRES) && state.get(net.minecraft.block.CampfireBlock.LIT))) return true;
+        return settings.on("heathaze.magma") && (state.isOf(net.minecraft.block.Blocks.MAGMA_BLOCK)
+            || state.contains(net.minecraft.block.AbstractFurnaceBlock.LIT) && state.get(net.minecraft.block.AbstractFurnaceBlock.LIT));
+    }
+
     /** Bildlook über der fertigen Welt (Modul „Shader“) */
     public static void afterWorld(net.minecraft.client.MinecraftClient client, net.minecraft.client.util.memory.ObjectAllocator pool) {
         if (client.world == null) return;
         entityParams(client);
-        if (on("seasons")) {
-            String season = settings.get("seasons." + "season");
-            SEASON.render(client, pool, settings.color("seasons." + season + "tint"),
-                PostShader.byteOf(settings.number("seasons." + season + "contrast") / 100f) << 16);
-            if (season.equals("summer")) HEAT.render(client, pool, PostShader.byteOf(0.12f) << 16, PostShader.clock());
+        // Himmel: ganze Welt in eine Farbe tönen (sky.worldtint), vor Jahreszeit und Bildlook
+        if (on("sky") && settings.number("sky.worldtintstrength") > 0) {
+            int tint = Ui.mix(0xFFFFFF, settings.color("sky.worldtint"), settings.number("sky.worldtintstrength") / 100f);
+            WORLDTINT.render(client, pool, tint, PostShader.byteOf(0.4167f) << 16); // Kontrast unverändert
         }
-        if (on("heathaze") && heat > 0.01f) {
-            HEAT.render(client, pool, PostShader.byteOf(heat * settings.number("heathaze.strength") / 100f) << 16,
-                PostShader.clock());
+        // Wenig Leben: die Welt färbt sich rot, je weniger Leben desto stärker (lowhp.tint)
+        if (on("lowhp") && settings.on("lowhp.tint") && client.player != null && !client.player.isCreative()) {
+            float limit = settings.number("lowhp.threshold") * 2, health = client.player.getHealth();
+            if (health < limit) {
+                float danger = 1 - health / limit;
+                LOWTINT.render(client, pool, Ui.mix(0xFFFFFF, settings.color("lowhp.color"), 0.25f + 0.6f * danger), PostShader.byteOf(0.45f) << 16);
+            }
         }
-        if (on("motionblur")) MOTION.render(client, pool, PostShader.share(motionKeep(settings.number("motionblur.strength") / 100f)));
+        boolean seasons = on("seasons"), summer = seasons && settings.get("seasons.season").equals("summer");
+        boolean haze = on("heathaze") && heat > 0.01f, motion = on("motionblur");
+        int grade = gradeSetup();
+        // Jahreszeit direkt vor dem Bildlook: beide in einer Kette (ein Rückkopieren ins Bild weniger), Ergebnis gleich
+        boolean colorgrade = on("colorgrade");
+        if (seasons && grade >= 0 && !summer && !haze && !motion && !colorgrade && seasonParams(client) && GRADE.params(client, grade, PostShader.clock())
+            && SEASON_GRADE.run(client, pool)) return;
+        if (seasons && seasonParams(client)) {
+            SEASON.run(client, pool);
+            if (summer) HEAT.render(client, pool, (PostShader.byteOf(0.12f) << 16) | (PostShader.byteOf(0.5f) << 8) | PostShader.byteOf(1f), PostShader.clock());
+        }
+        if (haze) {
+            HEAT.render(client, pool, (PostShader.byteOf(heat * settings.number("heathaze.strength") / 100f) << 16)
+                | (PostShader.byteOf(settings.number("heathaze.speed") / 200f) << 8) | PostShader.byteOf(settings.number("heathaze.height") / 100f), PostShader.clock());
+        }
+        if (motion) MOTION.render(client, pool, PostShader.share(motionKeep(settings.number("motionblur.strength") / 100f)));
+        if (colorgrade) {
+            COLORGRADE.render(client, pool, rgb(half("exposure"), half("contrast"), half("saturation")), rgb(half("vibrance"), half("gamma"), half("temperature")),
+                rgb(half("tint"), settings.number("colorgrade.sharpness") / 100f, settings.number("colorgrade.vignette") / 100f),
+                rgb(settings.number("colorgrade.strength") / 100f, 0, 0));
+        }
+        if (grade >= 0) GRADE.render(client, pool, grade, PostShader.clock());
+        if (on("hiteffect") && lensAt != null) hitLens(client, pool);
+    }
+
+    private static final PostShader HITLENS = new PostShader("hitlens");
+    private static net.minecraft.util.math.Vec3d lensAt;
+    private static long lensBorn;
+    private static int lensColor;
+
+    /** Treffer-Effekt „Shader“: Stelle und Farbe für den Bildschirm-Effekt merken */
+    static void lensHit(net.minecraft.util.math.Vec3d at, int color) {
+        lensAt = at;
+        lensBorn = System.currentTimeMillis();
+        lensColor = color;
+    }
+
+    private static void hitLens(net.minecraft.client.MinecraftClient client, net.minecraft.client.util.memory.ObjectAllocator pool) {
+        long duration = Math.round(settings.number("hiteffect.shaderduration"));
+        float k = (System.currentTimeMillis() - lensBorn) / (float) duration;
+        if (k >= 1) {
+            lensAt = null;
+            return;
+        }
+        var camera = client.gameRenderer.getCamera();
+        net.minecraft.util.math.Vec3d d = lensAt.subtract(camera.getCameraPos());
+        org.joml.Vector3f v = new org.joml.Vector3f((float) d.x, (float) d.y, (float) d.z);
+        new org.joml.Quaternionf(camera.getRotation()).conjugate().transform(v);
+        if (v.z > -0.2f) return; // hinter der Kamera
+        float tan = tanHalfFov(client), aspect = (float) client.getWindow().getFramebufferWidth() / Math.max(1, client.getWindow().getFramebufferHeight());
+        float sx = v.x / (-v.z * tan * aspect) * 0.5f + 0.5f, sy = v.y / (-v.z * tan) * 0.5f + 0.5f;
+        int style = switch (settings.get("hiteffect.shaderstyle")) {
+            case "liquid" -> 1;
+            case "lens" -> 2;
+            default -> 0;
+        };
+        HITLENS.render(client, pool, PostShader.share(Math.max(0, Math.min(1, sx))), PostShader.share(Math.max(0, Math.min(1, sy))),
+            rgb(k, settings.number("hiteffect.shaderradius") / 100f, settings.number("hiteffect.wavestrength") / 100f), lensColor,
+            rgb(style / 255f, settings.on("hiteffect.glow") ? 1 : 0, aspect / 4));
+    }
+
+    private static final PostShader WORLDTINT = new PostShader("worldtint"), LOWTINT = new PostShader("lowtint");
+    private static final PostShader COLORGRADE = new PostShader("colorgrade"), FOGGLOW = new PostShader("fogglow"),
+        ATMOSPHERE = new PostShader("atmosphere"), WETWORLD = new PostShader("wetworld");
+
+    /** Regler 0..200 (100 = unverändert) als Anteil 0..1 */
+    private static float half(String option) {
+        return settings.number("colorgrade." + option) / 200f;
+    }
+
+    private static int rgb(float r, float g, float b) {
+        return (PostShader.byteOf(r) << 16) | (PostShader.byteOf(g) << 8) | PostShader.byteOf(b);
+    }
+
+    private static float far(net.minecraft.client.MinecraftClient client) {
+        return Math.min(1, client.gameRenderer.getFarPlaneDistance() / 4096f);
+    }
+
+    /** Sichtweite in Blöcken als Anteil von 1024 */
+    private static float viewDistance(net.minecraft.client.MinecraftClient client) {
+        return Math.min(1, client.options.getClampedViewDistance() * 16 / 1024f);
+    }
+
+    /** Halbes senkrechtes Sichtfeld als Tangens */
+    private static float tanHalfFov(net.minecraft.client.MinecraftClient client) {
+        return (float) Math.tan(Math.toRadians(client.options.getFov().getValue()) / 2);
+    }
+
+    private static void fogGlow(net.minecraft.client.MinecraftClient client, net.minecraft.client.util.memory.ObjectAllocator pool) {
+        FOGGLOW.render(client, pool, settings.color("fogglow.color"),
+            rgb(settings.number("fogglow.start") / 100f, settings.number("fogglow.distance") / 100f, settings.number("fogglow.glow") / 100f),
+            rgb(settings.number("fogglow.softness") / 100f, far(client), viewDistance(client)));
+    }
+
+    /** Sonne aus der Tageszeit (geht im Osten auf, mittags oben), auf den Bildschirm gerechnet; Dunst und Strahlen */
+    private static void atmosphere(net.minecraft.client.MinecraftClient client, net.minecraft.client.util.memory.ObjectAllocator pool) {
+        var camera = client.gameRenderer.getCamera();
+        double angle = (client.world.getTimeOfDay() % 24000L) / 24000.0 * Math.PI * 2;
+        org.joml.Vector3f sun = new org.joml.Vector3f((float) Math.cos(angle), (float) Math.sin(angle), 0);
+        new org.joml.Quaternionf(camera.getRotation()).conjugate().transform(sun);
+        float tan = tanHalfFov(client), aspect = (float) client.getWindow().getFramebufferWidth() / Math.max(1, client.getWindow().getFramebufferHeight());
+        boolean visible = sun.z < -0.05f && Math.sin(angle) > -0.05;
+        float sx = visible ? sun.x / (-sun.z * tan * aspect) : 0, sy = visible ? sun.y / (-sun.z * tan) : 0;
+        float daylight = (float) Math.max(0.2, Math.min(1, Math.sin(angle) * 2 + 0.4));
+        int haze, rays;
+        switch (settings.get("atmosphere.palette")) {
+            case "twilight" -> { haze = 0x8A7AB8; rays = 0xC8B0FF; }
+            case "accent" -> { haze = rays = settings.color(Catalog.ACCENT.key()); }
+            case "custom" -> { haze = settings.color("atmosphere.hazecolor"); rays = settings.color("atmosphere.raycolor"); }
+            default -> { haze = 0xF3C9A0; rays = 0xFFD9A0; } // Morgenrot
+        }
+        haze = Ui.mix(0, haze, daylight);
+        String mode = settings.get("atmosphere.mode");
+        float density = mode.equals("rays") ? 0 : settings.number("atmosphere.density") / 100f;
+        float strength = mode.equals("fog") ? 0 : settings.number("atmosphere.rays") / 100f * daylight;
+        float pitch = (float) Math.toRadians(camera.getPitch());
+        ATMOSPHERE.render(client, pool, haze, rays, PostShader.share((Math.max(-1, Math.min(2, sx)) + 1) / 3), PostShader.share((Math.max(-1, Math.min(2, sy)) + 1) / 3),
+            rgb(density, settings.number("atmosphere.height") / 100f, strength),
+            rgb((float) (Math.sin(-pitch) * 0.5 + 0.5), tan / 2, visible ? 1 : 0),
+            rgb(far(client), settings.number("atmosphere.saturation") / 200f, settings.number("atmosphere.softness") / 100f),
+            rgb(viewDistance(client), 0, 0));
+    }
+
+    /** Nasse Welt: Blickrichtung „oben“, Projektion und Uhr für die Spiegelung */
+    private static void wetWorld(net.minecraft.client.MinecraftClient client, net.minecraft.client.util.memory.ObjectAllocator pool) {
+        var camera = client.gameRenderer.getCamera();
+        org.joml.Vector3f up = new org.joml.Vector3f(0, 1, 0);
+        new org.joml.Quaternionf(camera.getRotation()).conjugate().transform(up);
+        float aspect = (float) client.getWindow().getFramebufferWidth() / Math.max(1, client.getWindow().getFramebufferHeight());
+        boolean rain = client.world.getRainGradient(1) > 0.2f;
+        WETWORLD.render(client, pool,
+            rgb(settings.number("wetworld.reflection") / 100f, settings.number("wetworld.wetness") / 100f, settings.number("wetworld.softness") / 100f),
+            rgb(settings.number("wetworld.activity") / 100f, rain ? 1 : 0, settings.number("wetworld.distortion") / 100f),
+            rgb(up.x * 0.5f + 0.5f, up.y * 0.5f + 0.5f, up.z * 0.5f + 0.5f),
+            rgb(far(client), tanHalfFov(client) / 2, aspect / 4), PostShader.clock());
+    }
+
+    /** Kette aus Jahreszeit und Bildlook; liest die Werte von SEASON und GRADE */
+    private static final PostShader SEASON_GRADE = new PostShader("season_grade");
+
+    private static boolean seasonParams(net.minecraft.client.MinecraftClient client) {
+        String season = settings.get("seasons.season");
+        return SEASON.params(client, settings.color("seasons." + season + "tint"),
+            PostShader.byteOf(settings.number("seasons." + season + "contrast") / 100f) << 16);
+    }
+
+    /** Erster Wert für den Bildlook (Modus, Stärke, Glättung); -1 = kein Bildlook in diesem Bild */
+    private static int gradeSetup() {
         if (!on("shader")) {
             // Vanilla Plus: weicher Film-Look mit leichtem Leuchten und Kantenglättung
-            if (plus()) GRADE.render(client, pool, (5 << 16) | (PostShader.byteOf(settings.number("vanillaplus.strength") / 100f) << 8) | 255, PostShader.clock());
-            return;
+            return plus() ? (5 << 16) | (PostShader.byteOf(settings.number("vanillaplus.strength") / 100f) << 8) | 255 : -1;
         }
         int mode = switch (settings.get("shader.mode")) {
             case "cinema" -> 1;
@@ -890,8 +1311,7 @@ public final class Visuals {
             case "glass" -> 4;
             default -> 0;
         };
-        GRADE.render(client, pool, (mode << 16) | (PostShader.byteOf(settings.number("shader.strength") / 100f) << 8) | (settings.on("shader.smooth") ? 255 : 0),
-            PostShader.clock());
+        return (mode << 16) | (PostShader.byteOf(settings.number("shader.strength") / 100f) << 8) | (settings.on("shader.smooth") ? 255 : 0);
     }
 
     /**
@@ -900,6 +1320,13 @@ public final class Visuals {
      */
     public static void beforeHandClear(net.minecraft.client.MinecraftClient client, net.minecraft.client.util.memory.ObjectAllocator pool) {
         if (handShader != null && HandShader.irisPack()) handShader.render(client, pool, true);
+        // Tiefen-Effekte: hier steht die Welt noch im Tiefenpuffer (danach leert das Spiel ihn für die Hand);
+        // die Hand kommt erst danach und bleibt unberührt. Mit Shaderpack macht das Pack Licht und Nebel selbst.
+        if (client.world != null && !HandShader.irisPack()) {
+            if (on("wetworld") && (!settings.on("wetworld.rainonly") || client.world.getRainGradient(1) > 0.2f)) wetWorld(client, pool);
+            if (on("fogglow")) fogGlow(client, pool);
+            if (on("atmosphere")) atmosphere(client, pool);
+        }
     }
 
     /** Ohne Shaderpack: Bild hinter der Hand für die durchsichtige Glas-Hand (mit Iris ist die Hand hier schon gezeichnet) */

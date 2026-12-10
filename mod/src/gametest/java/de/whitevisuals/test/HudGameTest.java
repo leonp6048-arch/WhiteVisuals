@@ -39,6 +39,10 @@ public final class HudGameTest implements FabricClientGameTest {
             perf(context, Path.of(System.getProperty("wv.perf")));
             return;
         }
+        if (Boolean.getBoolean("wv.menu")) {
+            menu(context);
+            return;
+        }
         if (Boolean.getBoolean("wv.quick")) {
             quick(context);
             return;
@@ -1765,9 +1769,14 @@ public final class HudGameTest implements FabricClientGameTest {
             }
             String[][] variants = {{"alles", ""}, {"ohne-shader", "shader"}, {"ohne-hand", "outline"}, {"ohne-feuer", "fireaura"},
                 {"ohne-rand", "playerglow"}, {"mod-aus", "*"}, {"alles-2", ""}};
+            // eigene Gruppen: -Pbenchoff="welt:sky+seasons;hud:island+hotbar" (Name, dann die Module, die wegfallen)
+            String groups = System.getProperty("wv.benchoff");
+            if (groups != null) variants = java.util.Arrays.stream(("alles:;" + groups + ";mod-aus:*").split(";")).map(group -> group.split(":", 2)).toArray(String[][]::new);
             if (!Boolean.getBoolean("wv.compare")) for (String[] variant : variants) {
-                String text = variant[1].equals("*") ? "{\"modules\":[]}" : variant[1].isEmpty() ? full : full.replaceAll("\"" + variant[1] + "\"\\s*,?", "")
-                    .replaceAll(",\\s*]", "]");
+                String text = full;
+                if (variant[1].equals("*")) text = "{\"modules\":[]}";
+                else for (String module : variant[1].split("\\+")) if (!module.isEmpty()) text = text.replaceAll("\"" + module + "\"\\s*,?", "");
+                text = text.replaceAll(",\\s*]", "]");
                 write(text);
                 fight(context, 6);
                 int[] sum = {0};
@@ -1890,6 +1899,135 @@ public final class HudGameTest implements FabricClientGameTest {
                 throw new IllegalStateException(error);
             }
         });
+    }
+
+    /** Nur Modul-Einstellungen: jede Seite einmal, für den Blick auf das Aussehen ( -Pmenu ) */
+    private void menu(ClientGameTestContext context) {
+        context.waitForScreen(TitleScreen.class);
+        config("\"hitboxes\",\"worldparticles\",\"fps\",\"crosshair\"", "");
+        context.waitTicks(30);
+        context.runOnClient(client -> client.setScreen(MenuScreen.testOpen(new TitleScreen())));
+        context.waitTicks(15);
+        context.takeScreenshot("menu-main");
+        config("\"cursor\"", "\"cursor.style\":\"arrow\"");
+        for (String module : new String[] {"worldparticles", "hiteffect", "colorgrade", "atmosphere", "camera", "nooverlay"}) {
+            context.runOnClient(client -> ((MenuScreen) client.currentScreen).testEdit(module));
+            context.waitTicks(10);
+            context.takeScreenshot("menu-" + module);
+        }
+        context.runOnClient(client -> client.setScreen(new TitleScreen()));
+        // Neue Module im Spiel: Chunk-Grenzen in jedem Stil, Item-Zähler mit Perlen und mit Bogen
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            world.getClientWorld().waitForChunksRender();
+            for (String command : new String[] {"gamemode creative @a", "time set 6000", "weather clear", "tp @a ~ ~ ~ 30 20",
+                "item replace entity @a weapon.mainhand with minecraft:ender_pearl 16", "give @a minecraft:ender_pearl 32"}) {
+                world.getServer().runCommand(command);
+            }
+            context.waitTicks(20);
+            // Weltpartikel mit großer Reichweite
+            config("\"worldparticles\"", "\"worldparticles.reach\":\"160\"");
+            context.waitTicks(120);
+            context.takeScreenshot("world-particles-far");
+            // Neue Umgebungs-Module einzeln, dazu Debug-Panel
+            for (String module : new String[] {"cubefield", "floatcubes", "lineglyphs", "fireflies", "butterflies"}) {
+                config("\"" + module + "\",\"debuginfo\"", "");
+                context.waitTicks(module.equals("fireflies") ? 80 : 30);
+                context.takeScreenshot("world-" + module);
+            }
+            // Pfeile am Fadenkreuz: Wegpunkte links, rechts und hinten
+            config("\"waypoints\",\"crosshair\"", "");
+            context.runOnClient(client -> {
+                var p = client.player.getEntityPos();
+                de.whitevisuals.Visuals.testWaypoint(p.add(40, 0, 10));
+                de.whitevisuals.Visuals.testWaypoint(p.add(-60, 0, 30));
+                de.whitevisuals.Visuals.testWaypoint(p.add(5, 0, -120));
+            });
+            context.waitTicks(20);
+            context.takeScreenshot("world-arrows");
+            // Treffer-Welle und TNT-Druckwelle
+            world.getServer().runCommand("execute at @p run summon minecraft:husk ^ ^ ^4 {NoAI:1b,Silent:1b}");
+            config("\"hitwave\",\"tntwave\"", "");
+            context.waitTicks(10);
+            context.runOnClient(client -> {
+                for (var e : client.world.getEntities()) if (e instanceof net.minecraft.entity.mob.HuskEntity) de.whitevisuals.Visuals.testHit(e);
+            });
+            context.waitTicks(16);
+            context.takeScreenshot("world-hitwave");
+            world.getServer().runCommand("execute at @p run summon minecraft:tnt ^ ^3 ^10 {fuse:20}");
+            context.waitTicks(24);
+            context.takeScreenshot("world-tntwave");
+            // Bildschirm-Shader einzeln, ohne Shaderpack (Tiefen-Effekte wirken nur ohne Pack)
+            irisShaders(context, false);
+            for (String[] fx : new String[][] {{"colorgrade", "\"colorgrade.saturation\":\"170\",\"colorgrade.vignette\":\"60\",\"colorgrade.temperature\":\"140\""},
+                {"fogglow", "\"fogglow.start\":\"10\",\"fogglow.distance\":\"40\""}, {"atmosphere", "\"atmosphere.density\":\"80\""}}) {
+                config("\"" + fx[0] + "\"", fx[1]);
+                context.waitTicks(40);
+                context.takeScreenshot("fx-" + fx[0]);
+            }
+            world.getServer().runCommand("weather rain");
+            config("\"wetworld\"", "\"wetworld.reflection\":\"100\"");
+            context.waitTicks(60);
+            context.takeScreenshot("fx-wetworld");
+            world.getServer().runCommand("weather clear");
+            irisShaders(context, true);
+            // Himmel und Wetter
+            world.getServer().runCommand("tp @a ~ ~ ~ 30 -35");
+            for (String preset : new String[] {"storm", "rift", "pulsar"}) {
+                config("\"sky\"", "\"sky.preset\":\"" + preset + "\",\"sky.fade\":\"0\"");
+                context.waitTicks(40);
+                context.takeScreenshot("sky-" + preset);
+            }
+            world.getServer().runCommand("tp @a ~ ~ ~ 30 20");
+            config("\"weather\"", "\"weather.mode\":\"blizzard\"");
+            context.waitTicks(40);
+            context.takeScreenshot("weather-blizzard");
+            // Treffer-Effekte, Todesmarke, Kill-Spray
+            world.getServer().runCommand("kill @e[type=!minecraft:player]");
+            world.getServer().runCommand("execute at @p run summon minecraft:husk ^ ^ ^4 {NoAI:1b,Silent:1b}");
+            for (String mode : new String[] {"sphere", "marker", "fracture", "shader"}) {
+                config("\"hiteffect\"", "\"hiteffect.mode\":\"" + mode + "\",\"hiteffect.duration\":\"1500\",\"hiteffect.shaderduration\":\"1500\"");
+                context.waitTicks(40);
+                context.runOnClient(client -> {
+                    for (var e : client.world.getEntities()) if (e instanceof net.minecraft.entity.mob.HuskEntity) de.whitevisuals.Visuals.testHit(e);
+                });
+                context.waitTicks(8);
+                context.takeScreenshot("hit-" + mode);
+            }
+            // HUD: Debug, Kit-Warnung, Spielzeit, Hotkeys, Benachrichtigung, Fadenkreuz
+            config("\"debuginfo\",\"kithelper\",\"playtime\",\"hotkeys\",\"notifications\",\"crosshair\",\"hitmarker\"", "\"zoom.key\":\"67\",\"crosshair.dynamic\":\"on\"");
+            context.waitTicks(10);
+            context.runOnClient(client -> de.whitevisuals.Visuals.testToggle("zoom", true));
+            context.waitTicks(5);
+            context.takeScreenshot("hud-new");
+            // dritte Person: Bild über dem Kopf, Hut mit Verlauf
+            config("\"picture\",\"hat\",\"camera\"", "\"picture.image\":\"crown\",\"hat.mode\":\"gradient\",\"camera.distance\":\"6\"");
+            context.runOnClient(client -> client.options.setPerspective(net.minecraft.client.option.Perspective.THIRD_PERSON_BACK));
+            context.waitTicks(20);
+            context.takeScreenshot("third-picture");
+            context.runOnClient(client -> client.options.setPerspective(net.minecraft.client.option.Perspective.FIRST_PERSON));
+            // Auswahlrad mit Tränken
+            world.getServer().runCommand("give @a minecraft:splash_potion[minecraft:potion_contents={potion:\"minecraft:healing\"}] 3");
+            world.getServer().runCommand("give @a minecraft:potion[minecraft:potion_contents={potion:\"minecraft:swiftness\"}] 2");
+            context.waitTicks(5);
+            context.runOnClient(client -> de.whitevisuals.Visuals.testWheel());
+            context.waitTicks(5);
+            context.takeScreenshot("swapwheel");
+            context.runOnClient(client -> client.setScreen(null));
+        }
+    }
+
+    /** Iris-Shader an oder aus (über die öffentliche Iris-API, per Reflexion), danach kurz warten */
+    private static void irisShaders(ClientGameTestContext context, boolean on) {
+        context.runOnClient(client -> {
+            try {
+                Object api = Class.forName("net.irisshaders.iris.api.v0.IrisApi").getMethod("getInstance").invoke(null);
+                Object config = api.getClass().getMethod("getConfig").invoke(api);
+                config.getClass().getMethod("setShadersEnabledAndApply", boolean.class).invoke(config, on);
+            } catch (ReflectiveOperationException error) {
+                System.out.println("WVTEST Iris nicht schaltbar: " + error);
+            }
+        });
+        context.waitTicks(40);
     }
 
     private void config(String modules, String settings) {

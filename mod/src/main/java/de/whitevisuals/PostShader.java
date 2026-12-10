@@ -17,31 +17,57 @@ final class PostShader {
     private NativeImageBackedTexture params;
     private boolean broken;
 
+    private final Identifier id;
+
     PostShader(String name) {
         this.name = name;
+        this.id = Identifier.of("whitevisuals", name);
     }
 
     /** values: bis zu acht Werte als 0xRRGGBB */
     void render(MinecraftClient client, ObjectAllocator pool, int... values) {
-        if (broken) return;
+        if (params(client, values)) run(client, pool);
+    }
+
+    /** Nur die Werte hochladen (für eine gemeinsame Kette, die sie liest); false, wenn der Shader abgeschaltet ist */
+    boolean params(MinecraftClient client, int... values) {
+        if (broken) return false;
         try {
             if (params == null) {
                 params = new NativeImageBackedTexture("whitevisuals " + name, 8, 1, true);
                 client.getTextureManager().registerTexture(Identifier.of("whitevisuals", "textures/effect/" + name + "_params.png"), params);
             }
-            // Fehler beim Laden (z. B. durch fremde Shaderpakete) liefert null
-            PostEffectProcessor effect = client.getShaderLoader().loadPostEffect(Identifier.of("whitevisuals", name), DefaultFramebufferSet.MAIN_ONLY);
-            if (effect == null) return;
             NativeImage image = params.getImage();
             for (int i = 0; i < values.length; i++) image.setColorArgb(i, 0, 0xFF000000 | values[i]);
             params.upload();
-            effect.render(client.getFramebuffer(), pool);
+            return true;
         } catch (RuntimeException error) {
-            Visuals.error("shader " + name, error);
-            broken = true; // Lieber ohne Effekt als ein Absturz
-            System.err.println("WhiteVisuals: Shader „" + name + "“ abgeschaltet: " + error);
+            fail(error);
+            return false;
         }
     }
+
+    /** Die Kette post_effect/<name>.json über das Bild legen */
+    boolean run(MinecraftClient client, ObjectAllocator pool) {
+        if (broken) return false;
+        try {
+            // Fehler beim Laden (z. B. durch fremde Shaderpakete) liefert null
+            PostEffectProcessor effect = client.getShaderLoader().loadPostEffect(id, DefaultFramebufferSet.MAIN_ONLY);
+            if (effect == null) return false;
+            effect.render(client.getFramebuffer(), pool);
+            return true;
+        } catch (RuntimeException error) {
+            fail(error);
+            return false;
+        }
+    }
+
+    private void fail(RuntimeException error) {
+        Visuals.error("shader " + name, error);
+        broken = true; // Lieber ohne Effekt als ein Absturz
+        System.err.println("WhiteVisuals: Shader „" + name + "“ abgeschaltet: " + error);
+    }
+
 
     private static final boolean FROZEN = Boolean.getBoolean("wv.freeze");
 

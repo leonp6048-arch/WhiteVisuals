@@ -14,7 +14,7 @@ abstract class WeatherMixin {
     @Inject(method = "getRainGradient", at = @At("RETURN"), cancellable = true)
     private void whitevisuals$rain(float delta, CallbackInfoReturnable<Float> info) {
         int mode = Visuals.weather();
-        if (mode >= 0 && (Object) this instanceof ClientWorld) info.setReturnValue(mode >= 1 ? 1f : 0f);
+        if (mode >= 0 && (Object) this instanceof ClientWorld) info.setReturnValue(mode >= 1 ? Visuals.weatherIntensity() : 0f);
     }
 
     @Inject(method = "getThunderGradient", at = @At("RETURN"), cancellable = true)

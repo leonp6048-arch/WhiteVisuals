@@ -245,6 +245,41 @@ ICONS = {
     "critfx": lambda p: star(p, 128, 128, 110, points=8, inner=0.45),
     "breadcrumbs": lambda p: ([p.dot(x, y, 12) for x, y in ((40, 220), (74, 190), (108, 168), (140, 140))], p.d.chord([150, 30, 230, 110], 180, 360, outline=255, width=W), p.line((150, 70), (190, 130), (230, 70))),
     "itemphysics": lambda p: (p.poly([(80, 60), (170, 86), (150, 176), (60, 150)], glass=True), p.line((30, 220), (226, 220)), p.line((190, 40), (206, 24))),
+    "chunkborders": lambda p: (p.rect(56, 56, 144, 144, 8, glass=True), [p.line((x, 30), (x, 226)) for x in (56, 200)], p.line((56, 128), (200, 128), w=W - 6), p.line((128, 56), (128, 200), w=W - 6)),
+    "itemcounter": lambda p: (p.rect(36, 70, 116, 116, 22, glass=True), p.line((168, 96), (168, 160)), p.line((196, 96), (196, 160)), p.line((152, 112), (212, 112)), p.line((152, 144), (212, 144))),
+    "debuginfo": lambda p: (p.rect(36, 44, 184, 168, 24, glass=True), p.line((70, 96), (120, 96)), p.line((70, 128), (186, 128)), p.line((70, 160), (150, 160))),
+    "killcards": lambda p: (p.rect(28, 64, 200, 56, 18, glass=True), p.rect(60, 140, 168, 48, 16), p.line((52, 92), (96, 92))),
+    "cubefield": lambda p: (cube(p, 80, 150, 56), cube(p, 176, 150, 56), cube(p, 128, 76, 56)),
+    "floatcubes": lambda p: (cube(p, 92, 92, 70), p.poly([(170, 140), (222, 220), (118, 220)], glass=True)),
+    "lineglyphs": lambda p: (p.line((30, 90), (70, 60), (110, 90), (150, 60), (190, 90), (226, 60)), p.line((30, 190), (70, 160), (110, 190), (150, 160), (190, 190), (226, 160))),
+    "fireflies": lambda p: (p.circle(90, 110, 30, glass=True), p.dot(90, 110, 12), p.circle(176, 170, 22, glass=True), p.dot(176, 170, 9), p.dot(180, 64, 8)),
+    "butterflies": lambda p: (p.poly([(128, 128), (60, 50), (40, 130)], glass=True), p.poly([(128, 128), (196, 50), (216, 130)], glass=True), p.poly([(128, 128), (70, 200), (110, 210)], glass=True), p.poly([(128, 128), (186, 200), (146, 210)], glass=True)),
+    "bowcharge": lambda p: (p.arc(150, 128, 96, 120, 240), p.line((102, 45), (102, 211), w=W - 6), p.line((102, 128), (230, 128)), star(p, 210, 128, 30)),
+    "hitwave": lambda p: (p.circle(128, 128, 30, glass=True), p.circle(128, 128, 70), p.circle(128, 128, 108, w=W - 6)),
+    "tntwave": lambda p: (p.rect(96, 96, 64, 64, 10, glass=True), p.circle(128, 128, 76, w=W - 4), p.circle(128, 128, 112, w=W - 8)),
+    "nbttooltips": lambda p: (p.rect(40, 40, 176, 176, 22, glass=True), p.line((76, 90), (100, 128), (76, 166)), p.line((180, 90), (156, 128), (180, 166))),
+    "lockslot": lambda p: (p.rect(64, 116, 128, 100, 18, glass=True), p.arc(128, 116, 42, 180, 360), p.line((86, 116), (86, 104)), p.line((170, 116), (170, 104)), p.dot(128, 164, 12)),
+    "scoreboardhp": lambda p: (p.rect(40, 40, 176, 176, 22, glass=True), heart(p, 128, 120, 0.5), p.line((76, 190), (180, 190))),
+    "notifications": lambda p: (p.rect(40, 70, 176, 70, 26, glass=True), p.dot(80, 105, 14), p.line((110, 105), (180, 105)), p.rect(64, 160, 152, 50, 22)),
+    "hotkeys": lambda p: (p.rect(40, 60, 70, 70, 16, glass=True), p.rect(146, 60, 70, 70, 16), p.rect(40, 150, 176, 56, 16, glass=True)),
+    "playtime": lambda p: (p.circle(128, 128, 96, glass=True), p.line((128, 128), (128, 70)), p.line((128, 128), (170, 150))),
+    "kithelper": lambda p: (p.poly([(128, 28), (214, 64), (200, 160), (128, 228), (56, 160), (42, 64)], glass=True), p.line((128, 80), (128, 140)), p.dot(128, 172, 12)),
+    "hiteffect": lambda p: (p.circle(128, 128, 70, glass=True), [p.line((128 + math.cos(a) * 88, 128 + math.sin(a) * 88), (128 + math.cos(a) * 118, 128 + math.sin(a) * 118)) for a in [i * math.pi / 3 for i in range(6)]]),
+    "deathmark": lambda p: (p.line((128, 40), (128, 200)), p.line((88, 86), (168, 86)), p.d.ellipse([60, 196, 196, 236], outline=255, width=W - 6)),
+    "killspray": lambda p: (p.rect(88, 40, 60, 150, 20, glass=True), p.line((100, 40), (100, 22), (140, 22)), [p.dot(x, y, r) for x, y, r in ((190, 90, 10), (214, 130, 7), (186, 160, 12), (222, 190, 6))]),
+    "picture": lambda p: (person(p, 128, 170, 0.7), p.rect(70, 24, 116, 80, 16, glass=True), p.line((90, 84), (118, 56), (138, 76), (166, 46))),
+    "colorgrade": lambda p: (p.circle(100, 108, 62, glass=True), p.circle(156, 108, 62), p.circle(128, 156, 62)),
+    "fogglow": lambda p: (p.line((30, 90), (226, 90)), p.line((50, 130), (206, 130)), p.line((30, 170), (226, 170)), star(p, 128, 60, 26)),
+    "atmosphere": lambda p: (p.circle(128, 96, 40, glass=True), [p.line((128 + math.cos(a) * 60, 96 + math.sin(a) * 60), (128 + math.cos(a) * 100, 96 + math.sin(a) * 100)) for a in [math.pi * (0.15 + 0.14 * i) for i in range(6)]], p.line((30, 200), (226, 200))),
+    "wetworld": lambda p: (p.poly([(128, 30), (186, 120), (170, 170), (128, 190), (86, 170), (70, 120)], glass=True), p.d.ellipse([40, 206, 216, 238], outline=255, width=W - 6)),
+    "camera": lambda p: (p.rect(30, 80, 150, 110, 22, glass=True), p.poly([(180, 110), (226, 84), (226, 186), (180, 160)]), p.circle(105, 135, 30)),
+    "animations": lambda p: (p.rect(110, 60, 110, 136, 20, glass=True), p.rect(70, 80, 90, 112, 18), p.rect(36, 100, 70, 88, 16)),
+    "deathcam": lambda p: (p.d.ellipse([40, 90, 216, 190], outline=255, width=W - 4), p.circle(128, 140, 26, glass=True), p.poly([(190, 60), (226, 90), (190, 100)])),
+    "usetracker": lambda p: (p.rect(36, 50, 184, 130, 26, glass=True), p.poly([(80, 180), (80, 226), (130, 180)]), p.line((70, 100), (186, 100)), p.line((70, 136), (150, 136))),
+    "customfont": lambda p: (p.line((60, 210), (128, 46), (196, 210)), p.line((86, 150), (170, 150))),
+    "cursor": lambda p: p.poly([(70, 36), (70, 206), (114, 166), (146, 226), (172, 214), (140, 156), (200, 152)], glass=True),
+    "keysounds": lambda p: (p.rect(30, 110, 196, 90, 20, glass=True), [p.rect(x, 128, 30, 26, 6) for x in (52, 94, 136, 178)], p.arc(128, 80, 40, 200, 340), p.arc(128, 80, 66, 205, 335)),
+    "swapwheel": lambda p: (p.circle(128, 128, 100, glass=True), p.circle(128, 128, 34), [p.line((128 + math.cos(a) * 40, 128 + math.sin(a) * 40), (128 + math.cos(a) * 96, 128 + math.sin(a) * 96)) for a in [i * math.pi / 3 for i in range(6)]]),
     "hitboxes": lambda p: [p.line((x0, y0), (x1, y1), w=W - 4) for x0, y0, x1, y1 in ((40, 40, 100, 40), (156, 40, 216, 40), (40, 216, 100, 216), (156, 216, 216, 216), (40, 40, 40, 100), (40, 156, 40, 216), (216, 40, 216, 100), (216, 156, 216, 216))] and p.dot(128, 128, 18),
     "totempop": lambda p: (p.rect(96, 72, 64, 120, 16, glass=True), [p.line((128 + math.cos(a) * 92, 128 + math.sin(a) * 100), (128 + math.cos(a) * 122, 128 + math.sin(a) * 124)) for a in [i * math.pi / 4 for i in range(8)]]),
     "playerstyle": lambda p: (person(p, 128, 120, 1.25), p.fill([(128, 50), (190, 230), (128, 230)], 0)),
@@ -378,17 +413,17 @@ ISLAND = ["person", "fps", "cloud", "clock", "pin", "signal", "gauge"]
 
 
 def fin():
-    """Pfeil am Fadenkreuz: gebogener Tropfen wie eine kleine Flosse, Spitze oben und leicht zur Seite geneigt; weich gefiltert"""
-    S = 512
-
-    def bez(p0, p1, p2, n=40):
-        return [((1 - t) ** 2 * p0[0] + 2 * (1 - t) * t * p1[0] + t * t * p2[0], (1 - t) ** 2 * p0[1] + 2 * (1 - t) * t * p1[1] + t * t * p2[1])
-                for t in (i / n for i in range(n + 1))]
-    tip, left, right = (300, 70), (150, 430), (370, 430)
-    pts = bez(left, (210, 220), tip) + bez(tip, (420, 250), right)[1:] + bez(right, (260, 470), left)[1:]  # innen hohl, außen bauchig, unten rund
-    img = Image.new("L", (S, S), 0)
-    ImageDraw.Draw(img).polygon(pts, fill=255)
-    return img.resize((64, 64), Image.LANCZOS)
+    """Pfeil am Fadenkreuz: Navigationspfeil (abgerundetes Dreieck, unten eingekerbt), Spitze oben, mit weichem Schein; gefiltert"""
+    from PIL import ImageFilter
+    S = 1024
+    shape = Image.new("L", (S, S), 0)
+    # Spitze, rechte Ecke, Kerbe, linke Ecke; Ecken danach durch Weichzeichnen und Schwelle gerundet
+    ImageDraw.Draw(shape).polygon([(512, 210), (790, 800), (512, 650), (234, 800)], fill=255)
+    shape = shape.filter(ImageFilter.GaussianBlur(26)).point(lambda v: 255 if v > 150 else 0)
+    shape = shape.filter(ImageFilter.GaussianBlur(3))
+    glow = shape.filter(ImageFilter.GaussianBlur(70)).point(lambda v: min(255, int(v * 1.25)))
+    img = ImageChops.lighter(shape, glow.point(lambda v: int(v * 0.8)))
+    return img.resize((128, 128), Image.LANCZOS)
 
 
 def module_order():
