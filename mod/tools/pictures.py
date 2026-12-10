@@ -122,8 +122,46 @@ def cursors():
     m = Image.new("L", (size, size), 0); d = ImageDraw.Draw(m); d.rectangle([236, 90, 276, 422], fill=255); d.rectangle([90, 236, 422, 276], fill=255); finish(m, "cross")
 
 
+WINGS = Path(__file__).resolve().parent.parent / "src/main/resources/assets/whitevisuals/textures/effect"
+
+
+def wing():
+    """Schmetterlingsflügel (rechts, Ansatz links mittig): großer Vorderflügel, runder Hinterflügel, Adern, Augenflecken,
+    leuchtender Rand; weiß/grau, die Farbe kommt beim Zeichnen dazu (getönt)"""
+    W = 512
+    shape = Image.new("L", (W, W), 0)
+    d = ImageDraw.Draw(shape)
+    fore = [(20, 250), (120, 120), (260, 40), (420, 30), (470, 90), (430, 190), (300, 250), (160, 262)]
+    hind = [(20, 262), (150, 270), (280, 300), (360, 380), (330, 470), (220, 480), (110, 400), (30, 300)]
+    d.polygon(fore, fill=255)
+    d.polygon(hind, fill=255)
+    shape = shape.filter(ImageFilter.GaussianBlur(9)).point(lambda v: 255 if v > 120 else 0).filter(ImageFilter.GaussianBlur(1.5))
+    # Fläche: innen dunkler (Grundton), zum Rand heller
+    inner = shape.filter(ImageFilter.MinFilter(41)).filter(ImageFilter.GaussianBlur(25))
+    body = ImageChops.subtract(shape, inner.point(lambda v: int(v * 0.45)))
+    veins = Image.new("L", (W, W), 0)
+    vd = ImageDraw.Draw(veins)
+    for end in [(420, 40), (450, 110), (380, 200), (250, 240), (330, 420), (220, 470), (120, 380)]:
+        vd.line([(24, 256), end], fill=255, width=5)
+    veins = ImageChops.multiply(veins.filter(ImageFilter.GaussianBlur(1.2)), shape)
+    body = ImageChops.subtract(body, veins.point(lambda v: int(v * 0.55)))
+    spots = Image.new("L", (W, W), 0)
+    sd = ImageDraw.Draw(spots)
+    sd.ellipse([330, 70, 400, 140], fill=255)
+    sd.ellipse([230, 360, 290, 420], fill=255)
+    spots = spots.filter(ImageFilter.GaussianBlur(6))
+    body = ImageChops.lighter(body, ImageChops.multiply(spots, shape))
+    rim = ImageChops.subtract(shape, shape.filter(ImageFilter.MinFilter(13))).filter(ImageFilter.GaussianBlur(2))
+    glow = shape.filter(ImageFilter.GaussianBlur(18)).point(lambda v: int(v * 0.35))
+    alpha = ImageChops.lighter(ImageChops.lighter(shape.point(lambda v: int(v * 0.92)), glow), rim)
+    light = ImageChops.lighter(body, rim)
+    out = Image.merge("RGBA", (light, light, light, alpha))
+    out.resize((128, 128), Image.LANCZOS).save(WINGS / "wing.png")
+
+
 if __name__ == "__main__":
     cursors()
+    wing()
     OUT.mkdir(parents=True, exist_ok=True)
     for name, (make, deep, light) in SHAPES.items():
         render(make, deep, light).save(OUT / f"{name}.png")

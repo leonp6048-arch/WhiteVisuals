@@ -276,9 +276,24 @@ final class Sounds {
         Settings settings = Visuals.settings;
         if (settings == null || !settings.enabled("keysounds")) return;
         if (mouse ? !settings.on("keysounds.mouse") : !settings.on("keysounds.keyboard")) return;
-        String name = mouse ? "mouse" : settings.get("keysounds.switch");
+        String type = settings.get("keysounds.switch");
+        // Schaltertypen: Grundklang und Tonhöhe (PBT-Kappen klingen tiefer und satter als ABS)
+        String name = mouse ? "mouse" : switch (type) {
+            case "blue", "blue2", "clicky" -> "clicky";
+            case "brown", "brownpbt", "tactile" -> "tactile";
+            case "black", "red", "linear" -> "linear";
+            default -> "thock";
+        };
+        float base = mouse ? 1 : switch (type) {
+            case "blue2" -> 1.12f;
+            case "brownpbt" -> 0.86f;
+            case "black" -> 0.82f;
+            case "red" -> 1.1f;
+            case "blackpbt" -> 0.9f;
+            default -> 1f;
+        };
         float volume = settings.number("keysounds.volume") / 100f * (1 + settings.number("keysounds.boost") / 100f);
-        float pitch = 0.94f + KEY_VARY.nextInt(5) * 0.03f; // fünf Stufen: genug Abwechslung, wenig Rechnen
+        float pitch = base * (0.94f + KEY_VARY.nextInt(5) * 0.03f); // fünf Stufen: genug Abwechslung, wenig Rechnen
         start(null, name, Math.min(2, volume), pitch);
     }
 

@@ -15,6 +15,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class RemovalWorldMixin {
     @Inject(method = "renderPrecipitation", at = @At("HEAD"), cancellable = true)
     private void whitevisuals$rain(VertexConsumerProvider consumers, Vec3d camera, WeatherRenderState state, CallbackInfo info) {
-        if (Visuals.removed("rain")) info.cancel();
+        if (Visuals.removed("rain") || Visuals.customWeather()) info.cancel(); // eigenes Wetter ersetzt den Niederschlag des Spiels
     }
 }

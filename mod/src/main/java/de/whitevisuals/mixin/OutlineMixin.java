@@ -14,5 +14,7 @@ abstract class OutlineMixin {
     @Inject(method = "hasOutline", at = @At("RETURN"), cancellable = true)
     private void whitevisuals$outline(Entity entity, CallbackInfoReturnable<Boolean> info) {
         if (Visuals.outlineColor(entity) != 0) info.setReturnValue(true);
+        // Removals „Leuchten“: der Leucht-Effekt des Servers (Spektral-Pfeil, Glowing) wird nicht gezeigt, eigene Umrisse bleiben
+        else if (info.getReturnValue() && Visuals.removed("glowing")) info.setReturnValue(false);
     }
 }

@@ -1924,6 +1924,20 @@ public final class HudGameTest implements FabricClientGameTest {
                 world.getServer().runCommand(command);
             }
             context.waitTicks(20);
+            // Würfel vor den Wolken (mit Shaderpack): nach oben schauen
+            world.getServer().runCommand("time set 6000");
+            config("\"worldparticles\"", "\"worldparticles.style\":\"cubes\",\"worldparticles.amount\":\"400\"");
+            world.getServer().runCommand("tp @a ~ ~ ~ 30 -55");
+            context.waitTicks(160);
+            context.takeScreenshot("cubes-clouds");
+            world.getServer().runCommand("tp @a ~ ~ ~ 30 20");
+            // Schmetterlinge beim Laufen: zwei Bilder kurz nacheinander an verschiedenen Stellen
+            config("\"butterflies\"", "\"butterflies.density\":\"60\",\"butterflies.size\":\"180\"");
+            context.waitTicks(60);
+            context.takeScreenshot("butterflies-a");
+            world.getServer().runCommand("tp @a ~3 ~ ~ 30 20");
+            context.waitTicks(10);
+            context.takeScreenshot("butterflies-b");
             // Weltpartikel mit großer Reichweite
             config("\"worldparticles\"", "\"worldparticles.reach\":\"160\"");
             context.waitTicks(120);
@@ -2005,6 +2019,53 @@ public final class HudGameTest implements FabricClientGameTest {
             context.waitTicks(20);
             context.takeScreenshot("third-picture");
             context.runOnClient(client -> client.options.setPerspective(net.minecraft.client.option.Perspective.FIRST_PERSON));
+            // v0.3.8: neue Unterpunkte
+            config("\"jump\"", "\"jump.style\":\"wave\",\"jump.duration\":\"2500\"");
+            context.waitTicks(30);
+            context.runOnClient(client -> de.whitevisuals.Visuals.testJump(client.player.getEntityPos().add(0, 0, 3)));
+            context.waitTicks(8);
+            context.takeScreenshot("v38-jump-wave");
+            config("\"jump\"", "\"jump.style\":\"leeches\",\"jump.duration\":\"2500\"");
+            context.waitTicks(30);
+            context.runOnClient(client -> de.whitevisuals.Visuals.testJump(client.player.getEntityPos().add(0, 0, 3)));
+            context.waitTicks(8);
+            context.takeScreenshot("v38-jump-leeches");
+            world.getServer().runCommand("kill @e[type=!minecraft:player]");
+            world.getServer().runCommand("execute at @p run summon minecraft:husk ^ ^ ^4 {NoAI:1b,Silent:1b}");
+            for (String mode : new String[] {"crescent", "claws"}) {
+                config("\"hiteffect\"", "\"hiteffect.mode\":\"" + mode + "\",\"hiteffect.display\":\"1200\",\"hiteffect.slash\":\"on\",\"hiteffect.ring\":\"on\",\"hiteffect.ringtime\":\"1400\",\"hiteffect.slashtime\":\"800\"");
+                context.waitTicks(40);
+                context.runOnClient(client -> {
+                    for (var e : client.world.getEntities()) if (e instanceof net.minecraft.entity.mob.HuskEntity) de.whitevisuals.Visuals.testHit(e);
+                });
+                context.waitTicks(5);
+                context.takeScreenshot("v38-hit-" + mode);
+            }
+            config("\"killfx\"", "\"killfx.style\":\"frag\"");
+            context.waitTicks(40);
+            context.runOnClient(client -> {
+                for (var e : client.world.getEntities()) if (e instanceof net.minecraft.entity.mob.HuskEntity husk) de.whitevisuals.Visuals.testKill(husk);
+            });
+            context.waitTicks(6);
+            context.takeScreenshot("v38-kill-frag");
+            world.getServer().runCommand("kill @e[type=!minecraft:player]");
+            config("\"weather\",\"arraylist\",\"crosshair\",\"hitmarker\",\"handtrail\"", "\"weather.mode\":\"snow\",\"weather.custom\":\"on\",\"weather.lightning\":\"on\",\"weather.lightningspeed\":\"400\",\"weather.clouds\":\"on\",\"handtrail.always\":\"on\"");
+            context.waitTicks(80);
+            context.takeScreenshot("v38-weather-snow");
+            world.getServer().runCommand("tp @a ~ ~ ~ 30 -35");
+            for (String preset : new String[] {"pearl", "moonlit", "origin", "cloudnebula"}) {
+                config("\"sky\"", "\"sky.preset\":\"" + preset + "\",\"sky.fade\":\"0\"");
+                context.waitTicks(40);
+                context.takeScreenshot("v38-sky-" + preset);
+            }
+            world.getServer().runCommand("tp @a ~ ~ ~ 30 20");
+            config("\"outline\"", "\"outline.mode\":\"space\"");
+            world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:diamond_sword");
+            context.waitTicks(40);
+            context.takeScreenshot("v38-hand-space");
+            config("\"outline\"", "\"outline.mode\":\"nebula\"");
+            context.waitTicks(40);
+            context.takeScreenshot("v38-hand-nebula");
             // Auswahlrad mit Tränken
             world.getServer().runCommand("give @a minecraft:splash_potion[minecraft:potion_contents={potion:\"minecraft:healing\"}] 3");
             world.getServer().runCommand("give @a minecraft:potion[minecraft:potion_contents={potion:\"minecraft:swiftness\"}] 2");

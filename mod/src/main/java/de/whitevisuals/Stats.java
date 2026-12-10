@@ -93,8 +93,12 @@ public final class Stats {
     /** Der letzte eigene Schlag war ein Krit (für Treffermarker) */
     static boolean lastCrit;
 
+    /** Leben des Ziels beim letzten Schlag (für den Treffermarker „Text“) */
+    static float healthAtHit = -1;
+
     static void attacked(Entity entity) {
         if (entity instanceof LivingEntity living && !living.isInvisible()) {
+            healthAtHit = Visuals.health(living);
             // Combo zählt Treffer, zwischen denen höchstens 2 Sekunden liegen
             combo = System.currentTimeMillis() - lastHit < 2000 ? combo + 1 : 1;
             hits++;

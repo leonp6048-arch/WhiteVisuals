@@ -91,6 +91,26 @@ void main() {
             vec3 flow = mix(first, second, smoothstep(0.25, 0.75, n)) + vec3(pow(n, 6.0) * 0.8);
             color = mix(base.rgb, flow, fill);
             color += tint * halo * glow * 0.4;
+        } else if (mode == 4 || mode == 5) { // Weltraum (Sterne auf Schwarzblau) oder Nebel (wabernde Wolken in zwei Farben)
+            vec2 p = texCoord * vec2(size.x / size.y, 1.0) * 5.0;
+            vec3 look;
+            if (mode == 4) {
+                vec2 cell = floor(p * 6.0 + vec2(time * 0.3, 0.0));
+                float star = step(0.93, fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453));
+                float twinkle = 0.5 + 0.5 * sin(time * 3.0 + cell.x * 7.0);
+                look = mix(vec3(0.02, 0.02, 0.06), first * 0.25, 0.5) + vec3(star * twinkle);
+            } else {
+                float n = noise(p + vec2(time * 0.25, time * 0.1));
+                n = 0.6 * n + 0.4 * noise(p * 2.3 - vec2(time * 0.2, 0.0) + n * 2.0);
+                look = mix(first, second, smoothstep(0.2, 0.8, n)) * (0.55 + 0.6 * n);
+            }
+            float light = dot(base.rgb, vec3(0.299, 0.587, 0.114));
+            color = mix(base.rgb, look * (0.7 + light * 0.6), fill);
+            color += tint * halo * glow * 0.5;
+        } else if (mode == 6) { // Verlauf: sanfter Farbverlauf über die Hand
+            float light = dot(base.rgb, vec3(0.299, 0.587, 0.114));
+            color = mix(base.rgb, mix(first, second, texCoord.y) * (0.5 + light * 0.8), fill);
+            color += tint * halo * glow * 0.4;
         } else { // Umriss: Hand bleibt, nur ein Hauch Farbe
             color = mix(base.rgb, tint, fill * 0.25);
         }

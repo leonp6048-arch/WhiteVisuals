@@ -22,7 +22,8 @@ void main() {
     vec3 setup = texelFetch(ParamsSampler, ivec2(4, 0), 0).rgb;    // Dichte, Höhe, Strahlen
     vec3 view = texelFetch(ParamsSampler, ivec2(5, 0), 0).rgb;     // Blick nach oben (sin Neigung), tan halbes Sichtfeld, Sonne sichtbar
     vec3 setup2 = texelFetch(ParamsSampler, ivec2(6, 0), 0).rgb;   // Far (×4096), Sättigung, Weichheit
-    float viewDist = max(16.0, texelFetch(ParamsSampler, ivec2(7, 0), 0).r * 1024.0); // Sichtweite
+    vec3 extra = texelFetch(ParamsSampler, ivec2(7, 0), 0).rgb; // Sichtweite (×1024), Sonnenhof, Horizont-Tönung
+    float viewDist = max(16.0, extra.r * 1024.0);
     float depth = texture(InDepthSampler, texCoord).r;
     float far = max(16.0, setup2.r * 4096.0), near = 0.05, z = depth * 2.0 - 1.0;
     float linear = depth >= 1.0 ? far : (2.0 * near * far) / (far + near - z * (far - near));
@@ -53,6 +54,13 @@ void main() {
         float fall = 1.0 - smoothstep(0.0, 1.2, distance(texCoord * vec2(1.6, 1.0), sun * vec2(1.6, 1.0)));
         color += rayColor * light * setup.b * 2.6 * fall;
     }
+    // Hof um die Sonne und warmes Band über dem Horizont
+    if (view.b > 0.5 && extra.g > 0.002) {
+        vec2 sun2 = vec2(sunX, sunY) * 0.5 + 0.5;
+        float d = distance(texCoord * vec2(1.6, 1.0), sun2 * vec2(1.6, 1.0));
+        color += rayColor * exp(-d * 9.0) * extra.g * 0.8;
+    }
+    if (extra.b > 0.002) color += rayColor * extra.b * 0.35 * (1.0 - smoothstep(0.0, 0.12, abs(elevation))) * (depth >= 1.0 ? 1.0 : 0.4);
     float l = dot(color, vec3(0.299, 0.587, 0.114));
     color = mix(vec3(l), color, setup2.g * 2.0);
     fragColor = vec4(color, base.a);

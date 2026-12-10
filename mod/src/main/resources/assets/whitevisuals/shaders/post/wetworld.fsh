@@ -67,9 +67,11 @@ void main() {
     float found = 0.0;
     vec3 march = p;
     float stepLen = 0.25 + l * 0.02;
-    for (int i = 0; i < 28; i++) {
+    int steps = int(texelFetch(ParamsSampler, ivec2(5, 0), 0).r * 255.0 + 0.5); // Qualität: Schritte der Spiegelung
+    for (int i = 0; i < 48; i++) {
+        if (i >= steps) break;
         march += dir * stepLen;
-        stepLen *= 1.18;
+        stepLen *= 1.0 + 5.0 / float(max(steps, 8));
         if (march.z >= -near) break;
         vec2 uv = vec2(march.x / (-march.z * tanY * aspect), march.y / (-march.z * tanY)) * 0.5 + 0.5;
         if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) { // aus dem Bild: oben ist meist Himmel

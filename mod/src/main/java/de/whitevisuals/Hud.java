@@ -219,6 +219,7 @@ public final class Hud {
         if (settings.enabled("killcards")) element(context, "killcards", () -> killCards(context, client));
         if (settings.enabled("kithelper")) element(context, "kithelper", () -> kitHelper(context, client));
         if (settings.enabled("hotkeys")) element(context, "hotkeys", () -> hotkeys(context, client));
+        if (settings.enabled("arraylist")) element(context, "arraylist", () -> arrayList(context));
         if (settings.enabled("notifications")) notifications(context);
         if (settings.enabled("playtime")) element(context, "playtime", () -> playtime(context, client));
         if (settings.enabled("keystrokes")) element(context, "keystrokes", () -> keystrokes(context, client));
@@ -383,6 +384,16 @@ public final class Hud {
                 }
             }
             case "circle" -> Ui.outline(context, cx - s / 2, cy - s / 2, s, s, s / 2, argb);
+            case "text" -> { // Schaden als Zahl, steigt rechts vom Fadenkreuz auf
+                LivingEntity target = Stats.target();
+                float lost = target == null || Stats.healthAtHit < 0 ? 0 : Stats.healthAtHit - Visuals.health(target);
+                String text = lost > 0.05f ? String.format(Locale.ROOT, "-%.1f", lost) : crit ? "CRIT" : "HIT";
+                context.getMatrices().pushMatrix();
+                context.getMatrices().translate(cx + 8, cy - 4 - t * 10);
+                context.getMatrices().scale(size, size);
+                Ui.bold(context, text, 0, 0, argb);
+                context.getMatrices().popMatrix();
+            }
             default -> Ui.icon(context, Ui.Icon.CLOSE, cx - s / 2, cy - s / 2, s, argb);
         }
     }
@@ -962,6 +973,48 @@ public final class Hud {
             ry += 12;
         }
         return new float[] {x, y, w, h};
+    }
+
+    /** Einblenden je Modul (0..1), damit neu eingeschaltete Einträge hereingleiten und ausgeschaltete hinausgleiten */
+    private final java.util.Map<String, Float> listShown = new java.util.HashMap<>();
+    /** Module, die immer laufen oder nur Menüs betreffen: nicht in der Liste */
+    private static final java.util.Set<String> LIST_HIDDEN = java.util.Set.of("island", "mainmenu", "menuwaves", "arraylist", "serverguard", "online", "discord", "customsounds", "vanillaplus");
+
+    /** Modulliste: alle eingeschalteten Module rechts oben, nach Breite sortiert, gleiten herein und hinaus */
+    private float[] arrayList(DrawContext context) {
+        boolean left = settings.get("arraylist.side").equals("left"), rainbow = settings.on("arraylist.rainbow"), background = settings.on("arraylist.background");
+        boolean byName = settings.get("arraylist.sort").equals("name");
+        int color = settings.color("arraylist.color");
+        java.util.List<String> names = new java.util.ArrayList<>();
+        for (String id : Catalog.MODULES.keySet()) {
+            if (LIST_HIDDEN.contains(id)) continue;
+            float shown = listShown.getOrDefault(id, 0f);
+            shown += ((settings.enabled(id) ? 1 : 0) - shown) * 0.2f;
+            if (shown < 0.01f) {
+                listShown.remove(id);
+                continue;
+            }
+            listShown.put(id, shown);
+            names.add(id);
+        }
+        if (names.isEmpty()) return null;
+        java.util.Map<String, String> label = new java.util.HashMap<>();
+        for (String id : names) label.put(id, Text.translatable("whitevisuals.module." + id).getString());
+        names.sort(byName ? java.util.Comparator.comparing(label::get) : java.util.Comparator.comparing((String id) -> -Ui.width(label.get(id))));
+        float y = 4, widest = 0, top = y;
+        for (String id : names) widest = Math.max(widest, Ui.width(label.get(id)) + 10);
+        long now = System.currentTimeMillis();
+        for (int i = 0; i < names.size(); i++) {
+            String id = names.get(i), text = label.get(id);
+            float shown = listShown.get(id), w = Ui.width(text) + 10, h = 11 * shown;
+            float x = left ? 4 - (1 - shown) * w : width - 4 - w + (1 - shown) * w;
+            int tone = rainbow ? java.awt.Color.HSBtoRGB(((now / 4000f) + i * 0.06f) % 1f, 0.55f, 1f) & 0xFFFFFF : color;
+            if (background) Ui.round(context, x, y, w, h, 0, Ui.alpha(0x050507, 0.55f * shown));
+            Ui.round(context, left ? x : x + w - 1.5f, y, 1.5f, h, 0, Ui.alpha(tone, shown));
+            if (shown > 0.4f) Ui.text(context, text, x + 5, y + (h - 9) / 2 + 0.5f, Ui.alpha(Ui.mix(0xFFFFFF, tone, 0.35f), shown));
+            y += h;
+        }
+        return new float[] {left ? 4 : width - 4 - widest, top, widest, y - top};
     }
 
     private static final long SESSION_START = System.currentTimeMillis();

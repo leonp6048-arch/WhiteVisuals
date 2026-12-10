@@ -13,6 +13,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 abstract class CloudOffMixin {
     @Inject(method = "getCloudRenderModeValue", at = @At("RETURN"), cancellable = true)
     private void whitevisuals$clouds(CallbackInfoReturnable<CloudRenderMode> info) {
-        if (Visuals.optimizeLevel() >= 3) info.setReturnValue(CloudRenderMode.OFF);
+        if (Visuals.optimizeLevel() >= 3 || Visuals.cloudsRemoved()) info.setReturnValue(CloudRenderMode.OFF);
     }
 }

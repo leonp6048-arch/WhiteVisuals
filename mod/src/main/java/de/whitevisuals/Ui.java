@@ -249,6 +249,18 @@ final class Ui {
         outline(context, x, y, width, height, radius, alpha(mix(0xFFFFFF, tint, 0.3f), 0.1f * Math.min(1, opacity * 1.25f)));
         round(context, x + radius * 0.8f, y, width - radius * 1.6f, 0.6f, 0, alpha(0xFFFFFF, 0.25f * opacity));     // Lichtkante
         sky(context, x, y, width, height, radius, opacity);
+        glare(context, x, y, width, height, radius, opacity);
+    }
+
+    /** Glanz (design.glare): ein weicher Lichtstreif wandert alle paar Sekunden über die Fläche */
+    private static void glare(DrawContext context, float x, float y, float width, float height, float radius, float opacity) {
+        if (Visuals.settings == null || !Visuals.settings.on("design.glare")) return;
+        float period = 4200f, k = (System.currentTimeMillis() % (long) period) / period;
+        float band = Math.max(10, width * 0.12f), pos = x - band + k * (width + band * 2) * 1.6f; // nach dem Durchlauf eine Pause
+        for (int layer = 0; layer < 3; layer++) {
+            float w = band * (1 - layer * 0.3f), left = Math.max(x + radius * 0.5f, pos - w / 2), right = Math.min(x + width - radius * 0.5f, pos + w / 2);
+            if (right > left) round(context, left, y + 1, right - left, height - 2, 0, alpha(0xFFFFFF, (0.025f + layer * 0.02f) * opacity));
+        }
     }
 
     static void toggle(DrawContext context, float x, float y, int accent, float progress) {

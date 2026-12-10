@@ -72,6 +72,8 @@ public final class Visuals {
             case "day" -> 6000;
             case "sunset" -> 12800;
             case "night" -> 18000;
+            // Zyklus: eigener Tageslauf, ein ganzer Tag dauert sky.cycle Minuten
+            case "cycle" -> (long) (System.currentTimeMillis() / (settings.number("sky.cycle") * 60_000.0 / 24_000.0)) % 24000L;
             default -> original;
         };
     }
@@ -211,6 +213,10 @@ public final class Visuals {
         return style.equals("vanilla") ? null : style;
     }
 
+    public static boolean swingCubic() {
+        return on("swing") && settings.on("swing.cubic");
+    }
+
     public static float swingAmount() {
         return on("swing") ? settings.number("swing.angle") / 100f : 1;
     }
@@ -242,13 +248,23 @@ public final class Visuals {
             case "thunder" -> 2;
             case "snow" -> 3;
             case "blizzard" -> 4;
+            case "server" -> -1; // Wetter des Servers, nur mit eigenen Effekten
             default -> 0;
         };
     }
 
+    public static boolean customWeather() {
+        return on("weather") && settings.on("weather.custom");
+    }
+
+    /** Wolken des Spiels aus (Wetter: eigene Wolken oder „Wolken entfernen“) */
+    public static boolean cloudsRemoved() {
+        return on("weather") && (settings.on("weather.removeclouds") || settings.on("weather.clouds"));
+    }
+
     /** Stärke des eigenen Wetters 0..1 (Dichte des Niederschlags) */
     public static float weatherIntensity() {
-        return settings.number("weather.intensity") / 100f;
+        return on("weather") ? settings.number("weather.intensity") / 100f : 1f;
     }
 
     public static boolean clearWater() {
@@ -360,6 +376,16 @@ public final class Visuals {
         net.minecraft.util.math.Vec3d look = body.subtract(at);
         float yaw = (float) Math.toDegrees(Math.atan2(-look.x, look.z)), pitch = (float) Math.toDegrees(-Math.atan2(look.y, look.horizontalLength()));
         return new float[] {(float) at.x, (float) at.y, (float) at.z, yaw, pitch};
+    }
+
+    /** Tab-Liste weich auf- und zurollen; nur aus, wenn Animationen an und die Tab-Liste darin abgeschaltet ist */
+    public static boolean tabAnimation() {
+        return !on("animations") || settings.on("animations.tablist");
+    }
+
+    /** Versatz von Tab-Liste und Bossleiste nach unten (GUI-Pixel) */
+    public static float listOffset() {
+        return on("animations") ? settings.number("animations.listoffset") : 0;
     }
 
     /** Größe des Inventars kurz nach dem Öffnen (weiches Herauswachsen), 1 = fertig oder aus */
@@ -1085,11 +1111,22 @@ public final class Visuals {
 
     /** Hit Color: färbt die Schadens-Tönung neu, sobald sich die Farbe ändert */
     static void hitColor(net.minecraft.client.MinecraftClient client) {
-        int wanted = on("hitcolor") ? settings.color("hitcolor.color") : 0xFF0000;
+        int color = on("hitcolor") ? settings.color("hitcolor.color") : 0xFF0000;
+        // Stil: fest, Puls (wechselt weich zur zweiten Farbe) oder Brennen (flackert zwischen Glut-Tönen)
+        if (on("hitcolor")) {
+            double t = System.currentTimeMillis() / 1000.0;
+            switch (settings.get("hitcolor.style")) {
+                case "pulse" -> color = Ui.mix(color, settings.color("hitcolor.color2"), (float) (0.5 + 0.5 * Math.sin(t * 8)));
+                case "burn" -> color = Ui.mix(0xFF3A10, 0xFFC040, (float) (0.5 + 0.5 * Math.sin(t * 23) * Math.sin(t * 7.3)));
+                default -> { }
+            }
+        }
+        int alpha = on("hitcolor") ? Math.round(settings.number("hitcolor.strength") / 100f * 0xB2) : 0xB2;
+        int wanted = (alpha << 24) | color;
         if (wanted == hitColor) return;
         hitColor = wanted;
         var texture = ((de.whitevisuals.mixin.OverlayTextureAccessor) client.gameRenderer.getOverlayTexture()).whitevisuals$texture();
-        for (int y = 0; y < 8; y++) for (int x = 0; x < 16; x++) texture.getImage().setColorArgb(x, y, 0xB2000000 | wanted);
+        for (int y = 0; y < 8; y++) for (int x = 0; x < 16; x++) texture.getImage().setColorArgb(x, y, wanted);
         texture.upload();
     }
 
@@ -1113,9 +1150,12 @@ public final class Visuals {
             int radius = Math.round(settings.number("heathaze.range"));
             net.minecraft.util.math.Vec3d eye = client.player.getEyePos();
             double nearest = Double.MAX_VALUE;
+            int found = 0, most = Math.round(settings.number("heathaze.maxsources"));
             for (net.minecraft.util.math.BlockPos pos : net.minecraft.util.math.BlockPos.iterate(client.player.getBlockPos().add(-radius, -radius, -radius),
                     client.player.getBlockPos().add(radius, radius, radius))) {
+                if (found >= most) break; // genug Quellen gefunden: nicht weiter suchen
                 if (heatSource(client.world, pos)) {
+                    found++;
                     nearest = Math.min(nearest, net.minecraft.util.math.Vec3d.ofCenter(pos).squaredDistanceTo(eye));
                 }
             }
@@ -1250,6 +1290,9 @@ public final class Visuals {
     private static void atmosphere(net.minecraft.client.MinecraftClient client, net.minecraft.client.util.memory.ObjectAllocator pool) {
         var camera = client.gameRenderer.getCamera();
         double angle = (client.world.getTimeOfDay() % 24000L) / 24000.0 * Math.PI * 2;
+        boolean night = Math.sin(angle) < -0.05;
+        // Mond-Dunst: nachts kommen die Strahlen vom Mond (gegenüber der Sonne)
+        if (night && settings.on("atmosphere.moonhaze")) angle += Math.PI;
         org.joml.Vector3f sun = new org.joml.Vector3f((float) Math.cos(angle), (float) Math.sin(angle), 0);
         new org.joml.Quaternionf(camera.getRotation()).conjugate().transform(sun);
         float tan = tanHalfFov(client), aspect = (float) client.getWindow().getFramebufferWidth() / Math.max(1, client.getWindow().getFramebufferHeight());
@@ -1263,16 +1306,20 @@ public final class Visuals {
             case "custom" -> { haze = settings.color("atmosphere.hazecolor"); rays = settings.color("atmosphere.raycolor"); }
             default -> { haze = 0xF3C9A0; rays = 0xFFD9A0; } // Morgenrot
         }
-        haze = Ui.mix(0, haze, daylight);
+        // warme oder kühle Tönung, nachts auf Wunsch bläulicher Nacht-Dunst statt nur dunkler
+        haze = Ui.mix(haze, 0xFFB070, settings.number("atmosphere.warm") / 100f * 0.6f);
+        haze = Ui.mix(haze, 0x8AB0FF, settings.number("atmosphere.cool") / 100f * 0.6f);
+        haze = night && settings.on("atmosphere.nighthaze") ? Ui.mix(0x1A2440, haze, 0.25f) : Ui.mix(0, haze, daylight);
+        if (night && settings.on("atmosphere.moonhaze")) rays = Ui.mix(rays, 0xB8C8FF, 0.7f);
         String mode = settings.get("atmosphere.mode");
         float density = mode.equals("rays") ? 0 : settings.number("atmosphere.density") / 100f;
-        float strength = mode.equals("fog") ? 0 : settings.number("atmosphere.rays") / 100f * daylight;
+        float strength = mode.equals("fog") ? 0 : settings.number("atmosphere.rays") / 100f * (night && settings.on("atmosphere.moonhaze") ? 0.5f : daylight);
         float pitch = (float) Math.toRadians(camera.getPitch());
         ATMOSPHERE.render(client, pool, haze, rays, PostShader.share((Math.max(-1, Math.min(2, sx)) + 1) / 3), PostShader.share((Math.max(-1, Math.min(2, sy)) + 1) / 3),
             rgb(density, settings.number("atmosphere.height") / 100f, strength),
             rgb((float) (Math.sin(-pitch) * 0.5 + 0.5), tan / 2, visible ? 1 : 0),
             rgb(far(client), settings.number("atmosphere.saturation") / 200f, settings.number("atmosphere.softness") / 100f),
-            rgb(viewDistance(client), 0, 0));
+            rgb(viewDistance(client), settings.number("atmosphere.sunglow") / 100f, settings.number("atmosphere.horizon") / 100f));
     }
 
     /** Nasse Welt: Blickrichtung „oben“, Projektion und Uhr für die Spiegelung */
@@ -1286,7 +1333,12 @@ public final class Visuals {
             rgb(settings.number("wetworld.reflection") / 100f, settings.number("wetworld.wetness") / 100f, settings.number("wetworld.softness") / 100f),
             rgb(settings.number("wetworld.activity") / 100f, rain ? 1 : 0, settings.number("wetworld.distortion") / 100f),
             rgb(up.x * 0.5f + 0.5f, up.y * 0.5f + 0.5f, up.z * 0.5f + 0.5f),
-            rgb(far(client), tanHalfFov(client) / 2, aspect / 4), PostShader.clock());
+            rgb(far(client), tanHalfFov(client) / 2, aspect / 4), PostShader.clock(),
+            (switch (settings.get("wetworld.quality")) {
+                case "low" -> 14;
+                case "high" -> 48;
+                default -> 28;
+            }) << 16);
     }
 
     /** Kette aus Jahreszeit und Bildlook; liest die Werte von SEASON und GRADE */

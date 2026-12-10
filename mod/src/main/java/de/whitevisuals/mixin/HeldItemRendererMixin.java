@@ -92,7 +92,8 @@ abstract class HeldItemRendererMixin {
         String style = Visuals.swingStyle();
         if (style == null) return;
         float s = Visuals.testSwing >= 0 ? Visuals.testSwing : hand == player.preferredHand ? player.getHandSwingProgress(tickProgress) : 0;
-        if (s <= 0) return;
+        if (s <= 0 || style.equals("none")) return; // „Ohne“: Gegenstand bleibt beim Schlag ruhig
+        if (Visuals.swingCubic()) s = s < 0.5f ? 4 * s * s * s : 1 - (float) Math.pow(-2 * s + 2, 3) / 2; // kubisch beschleunigt
         float arc = (float) Math.sin(Math.sqrt(s) * Math.PI), half = (float) Math.sin(s * Math.PI);
         float amount = Visuals.swingAmount(); // Ausschlag (Winkel) des Schwungs
         arc *= amount;
@@ -102,6 +103,14 @@ abstract class HeldItemRendererMixin {
         if (tilt != 0) matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * tilt * (float) Math.sin(s * Math.PI)));
         if (size != 1) matrices.scale(size, size, size);
         switch (style) {
+            case "short" -> { // verkürzt: kleiner, schneller Hieb
+                matrices.translate(side * -0.05f * half, 0.02f * arc, -0.05f * half);
+                matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-20 * half));
+            }
+            case "wave" -> { // Welle: Klinge schwingt in einer Acht
+                matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * 25 * (float) Math.sin(s * Math.PI * 2) * amount));
+                matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-30 * half));
+            }
             case "slide" -> { // Klinge gleitet waagrecht von außen nach innen
                 matrices.translate(side * (0.2f - 0.4f * s) * half, -0.05f * half, -0.08f * half);
                 matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * 30 * half));
