@@ -2002,10 +2002,10 @@ T.update({
 
 T.update({f"whitevisuals.{k}": v for k, v in {
     "module.nosky": ["No Sky", "No Sky", "Без неба", "Без неба"],
-    "desc.nosky": ["Räumt den Himmel auf: Wolken weg, auf Wunsch auch Sonne, Mond, Sterne und Abendrot. Mit Shaderpack zeichnet das Pack seinen Himmel selbst.",
-        "Clears the sky: no clouds, and optionally no sun, moon, stars or sunset glow. With a shader pack the pack draws its own sky.",
-        "Прибирає небо: без хмар, за бажанням також без сонця, місяця, зірок і заграви. Із шейдерпаком небо малює сам пак.",
-        "Убирает небо: без облаков, по желанию также без солнца, луны, звёзд и заката. С шейдерпаком небо рисует сам пак."],
+    "desc.nosky": ["Räumt den Himmel auf: Wolken weg (auch die von Complementary), auf Wunsch auch Sonne, Mond, Sterne und Abendrot.",
+        "Clears the sky: no clouds (Complementary clouds too), and optionally no sun, moon, stars or sunset glow.",
+        "Прибирає небо: без хмар (і хмар Complementary), за бажанням також без сонця, місяця, зірок і заграви.",
+        "Убирает небо: без облаков (и облаков Complementary), по желанию также без солнца, луны, звёзд и заката."],
     "option.noclouds": ["Keine Wolken", "No clouds", "Без хмар", "Без облаков"],
     "option.nosun": ["Keine Sonne", "No sun", "Без сонця", "Без солнца"],
     "option.nomoon": ["Kein Mond", "No moon", "Без місяця", "Без луны"],

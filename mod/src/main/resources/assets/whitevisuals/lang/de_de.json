@@ -1441,7 +1441,7 @@
   "whitevisuals.option.text": "Text",
   "whitevisuals.option.zoom": "Zoom-Stoß",
   "whitevisuals.module.nosky": "No Sky",
-  "whitevisuals.desc.nosky": "Räumt den Himmel auf: Wolken weg, auf Wunsch auch Sonne, Mond, Sterne und Abendrot. Mit Shaderpack zeichnet das Pack seinen Himmel selbst.",
+  "whitevisuals.desc.nosky": "Räumt den Himmel auf: Wolken weg (auch die von Complementary), auf Wunsch auch Sonne, Mond, Sterne und Abendrot.",
   "whitevisuals.option.noclouds": "Keine Wolken",
   "whitevisuals.option.nosun": "Keine Sonne",
   "whitevisuals.option.nomoon": "Kein Mond",

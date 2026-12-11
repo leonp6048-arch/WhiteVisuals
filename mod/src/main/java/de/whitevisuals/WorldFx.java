@@ -514,7 +514,7 @@ final class WorldFx {
         if (!pixels.isEmpty()) pixelDraw(tickDelta);
         else if (!flights.isEmpty()) flights.clear();
         if (settings.enabled("aura") && !client.options.getPerspective().isFirstPerson()) aura(client, tickDelta, now);
-        if (settings.enabled("breadcrumbs") && crumbs.size() > 1) breadcrumbs();
+        if (settings.enabled("breadcrumbs") && crumbs.size() > 1 && (!client.options.getPerspective().isFirstPerson() || settings.on("breadcrumbs.firstperson"))) breadcrumbs();
         if (Visuals.customChunks() && (now - Visuals.chunkFrame < 250 || settings.get("chunkborders.show").equals("always"))) chunkBorders(client, now);
         if (Visuals.customHitboxes() && (now - Visuals.hitboxFrame < 250 || settings.get("hitboxes.show").equals("always"))) hitboxes(client, tickDelta, now);
         if (settings.enabled("crystalaura")) {
@@ -3638,6 +3638,7 @@ final class WorldFx {
         for (var player : client.world.getPlayers()) {
             if (player != client.player && (!everyone || player.squaredDistanceTo(client.player) > 48 * 48)) continue;
             if (player.isInvisible()) continue;
+            if (player == client.player && client.options.getPerspective().isFirstPerson() && !settings.on("pixelart.firstperson")) continue; // eigene Spur nur von außen
             boolean gliding = player.isGliding() && settings.on("pixelart.elytra");
             double speed = player.getVelocity().horizontalLength();
             boolean walking = settings.on("pixelart.walk") && player.isOnGround() && speed > 0.04 && !player.isSneaking();

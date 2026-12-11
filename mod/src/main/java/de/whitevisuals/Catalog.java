@@ -193,7 +193,7 @@ public final class Catalog {
             color("mobcosmetics.tint", "#ffd23f"), slider("mobcosmetics.tintstrength", 0, 0, 100));
         module("skin", "cosmetics", choice("skin.model", "classic", "classic", "slim"));
         module("pet", "cosmetics", choice("pet.type", "fox", "fox", "cat", "slime", "spirit", "bee", "phantom", "owl", "bat", "dragon", "penguin", "axolotl", "frog", "totemling", "mushroom", "star"), choice("pet.spot", "shoulder", "shoulder", "float"), color("pet.tint", "#8fc4ff"), slider("pet.tintstrength", 0, 0, 100));
-        module("pixelart", "cosmetics", toggle("pixelart.walk", true), toggle("pixelart.elytra", true), slider("pixelart.amount", 100, 30, 250),
+        module("pixelart", "cosmetics", toggle("pixelart.walk", true), toggle("pixelart.firstperson", false), toggle("pixelart.elytra", true), slider("pixelart.amount", 100, 30, 250),
             slider("pixelart.size", 100, 50, 200), choice("pixelart.who", "self", "self", "players"));
         module("aura", "cosmetics", choice("aura.style", "stars", "stars", "snow", "orbit", "embers", "runes", "hearts", "galaxy", "bubbles", "petals", "lightning", "rings"), color("aura.color", "#ffd140"), color("aura.color2", "#ff80cc"));
         module("armorfx", "cosmetics", choice("armorfx.style", "glow", "glow", "heartbeat", "energy", "glint", "shimmer", "wave", "rainbow", "frost", "ember", "duo"), color("armorfx.color", "accent"),
@@ -204,7 +204,7 @@ public final class Catalog {
         // Krit-Effekt: mehr Funken, ein Zeichen in der Mitte der Hitbox und ein eigener Klang
         module("critfx", "effects", choice("critfx.style", "star", "star", "claws", "slash", "burst", "cross", "bolt", "shards", "flare", "spiral", "comic"), color("critfx.color", "#ffd23f"),
             color("critfx.color2", "#ffffff"), slider("critfx.size", 100, 50, 200), sound("critfx.sound", "crystal"), toggle("critfx.particles", true));
-        module("breadcrumbs", "effects", choice("breadcrumbs.style", "line", "line", "ribbon", "dots", "arrows", "dashes", "footsteps", "wave", "sparkle"),
+        module("breadcrumbs", "effects", toggle("breadcrumbs.firstperson", false), choice("breadcrumbs.style", "line", "line", "ribbon", "dots", "arrows", "dashes", "footsteps", "wave", "sparkle"),
             color("breadcrumbs.color", "#8fc4ff"), slider("breadcrumbs.length", 800, 100, 3000), slider("breadcrumbs.lifetime", 30, 5, 300));
         module("itemphysics", "effects");
         module("chunkborders", "world", choice("chunkborders.style", "grid", "grid", "walls", "corners", "glow"), choice("chunkborders.show", "f3b", "f3b", "always"),

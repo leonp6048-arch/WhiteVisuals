@@ -2181,6 +2181,20 @@ public final class HudGameTest implements FabricClientGameTest {
             });
             context.waitTicks(6);
             context.takeScreenshot("video-hit-bloom");
+            // No Sky mit Shaderpack: Complementary-Wolken vorher und nachher (Blick nach oben)
+            world.getServer().runCommand("kill @e[type=minecraft:husk]");
+            config("\"hotbar\"", "");
+            irisShaders(context, true);
+            world.getServer().runCommand("time set 6000");
+            world.getServer().runCommand("tp @a ~ ~ ~ 30 -40");
+            context.waitTicks(120);
+            context.takeScreenshot("shader-clouds-on");
+            config("\"nosky\"", "");
+            context.waitTicks(200);
+            context.takeScreenshot("shader-clouds-off");
+            config("\"hotbar\"", "");
+            context.waitTicks(200);
+            context.takeScreenshot("shader-clouds-back");
         }
     }
 

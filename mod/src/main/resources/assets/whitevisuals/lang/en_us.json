@@ -1441,7 +1441,7 @@
   "whitevisuals.option.text": "Text",
   "whitevisuals.option.zoom": "Zoom punch",
   "whitevisuals.module.nosky": "No Sky",
-  "whitevisuals.desc.nosky": "Clears the sky: no clouds, and optionally no sun, moon, stars or sunset glow. With a shader pack the pack draws its own sky.",
+  "whitevisuals.desc.nosky": "Clears the sky: no clouds (Complementary clouds too), and optionally no sun, moon, stars or sunset glow.",
   "whitevisuals.option.noclouds": "No clouds",
   "whitevisuals.option.nosun": "No sun",
   "whitevisuals.option.nomoon": "No moon",

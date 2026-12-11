@@ -1441,7 +1441,7 @@
   "whitevisuals.option.text": "Текст",
   "whitevisuals.option.zoom": "Ривок зуму",
   "whitevisuals.module.nosky": "Без неба",
-  "whitevisuals.desc.nosky": "Прибирає небо: без хмар, за бажанням також без сонця, місяця, зірок і заграви. Із шейдерпаком небо малює сам пак.",
+  "whitevisuals.desc.nosky": "Прибирає небо: без хмар (і хмар Complementary), за бажанням також без сонця, місяця, зірок і заграви.",
   "whitevisuals.option.noclouds": "Без хмар",
   "whitevisuals.option.nosun": "Без сонця",
   "whitevisuals.option.nomoon": "Без місяця",

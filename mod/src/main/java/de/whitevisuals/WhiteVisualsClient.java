@@ -259,6 +259,7 @@ public final class WhiteVisualsClient implements ClientModInitializer {
             HoldMyItems.tick(client, settings);
             Voice.tick(client, settings);
             Visuals.tickOutlines(client);
+            ShaderClouds.tick(client);
             FreeLook.tick(client, settings);
             autoSprint(client, settings);
             Swaps.tick(client, settings);
