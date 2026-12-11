@@ -10,9 +10,9 @@ const { PLANS, MODULES, COSMETICS, CATEGORIES, DAY, HOUR, planStatus, buyPlan, s
 const { DICT, LANGS } = I18N;
 
 /* Preise */
-assert.deepStrictEqual(Object.values(PLANS).map((p) => [p.days, p.cents]), [[30, 249], [90, 419], [null, 849]]);
-assert.strictEqual(I18N.money(249).replace(/\s/g, ' '), '€2.49'); // Standard: Englisch
-assert.strictEqual(3 * PLANS.d30.cents - PLANS.d90.cents, 328);
+assert.deepStrictEqual(Object.values(PLANS).map((p) => [p.days, p.cents]), [[30, 199], [90, 349], [null, 699]]);
+assert.strictEqual(I18N.money(199).replace(/\s/g, ' '), '€1.99'); // Standard: Englisch
+assert.strictEqual(3 * PLANS.d30.cents - PLANS.d90.cents, 248);
 
 /* Tarif-Logik */
 const now = 1_800_000_000_000;
@@ -41,14 +41,14 @@ assert.strictEqual(clean.accounts['a@b.de'].configs.length, 1);
 
 const need = (key) => assert.ok(Object.hasOwn(DICT, key), `Text fehlt: ${key}`);
 
-/* Shop: jedes Stück 0,30 € / 30 ₽ mit 3D-Modell oder Pose; ungekaufte lassen sich nicht ausrüsten */
+/* Shop: jedes Stück 0,39 € / 39 ₽ mit 3D-Modell oder Pose; ungekaufte lassen sich nicht ausrüsten */
 const Models = require('../js/models.js');
 const Rigs = require('../js/rigs.js');
 const Sprites = require('../js/cosmetics.js');
 assert.strictEqual(WV.SHOP.length, 61);
 assert.strictEqual(new Set(WV.SHOP.map((s) => s.id)).size, 61);
 assert.strictEqual(WV.SHOP.filter((s) => s.slot === 'emote').length, 10);
-assert.deepStrictEqual(WV.ITEM_PRICE, { cents: 30, rub: 30 });
+assert.deepStrictEqual(WV.ITEM_PRICE, { cents: 39, rub: 39 });
 for (const s of WV.SHOP) {
   if (s.slot === 'wings' || s.slot === 'item') {
     const sprite = Sprites.sprite(s.id);
@@ -125,7 +125,7 @@ const used = [...(html + app).matchAll(/data-action="(\w+)"/g), ...app.matchAll(
 for (const name of used) assert.ok(new RegExp(`^    ${name}\\(`, 'm').test(handlers), `Aktion ohne Handler: ${name}`);
 for (const m of MODULES) assert.ok(new RegExp(`^    ${m.id}: `, 'm').test(visuals), `Vorschau fehlt: ${m.id}`);
 const css = read('css/styles.css');
-for (const [, file] of html.matchAll(/(?:src|href)="((?:js|css|assets)\/[^"]+)"/g)) assert.ok(fs.existsSync(path.join(root, file)), `Datei fehlt: ${file}`);
+for (const [, file] of html.matchAll(/(?:src|href)="((?:js|css|assets)\/[^"?]+)(?:\?[^"]*)?"/g)) assert.ok(fs.existsSync(path.join(root, file)), `Datei fehlt: ${file}`);
 for (const [, file] of css.matchAll(/url\("\.\.\/([^"]+)"\)/g)) assert.ok(fs.existsSync(path.join(root, file)), `Datei fehlt: ${file}`);
 
 /* Seitenfarben: reines Schwarz und Weiß, Grau nur für Platzhalter. Farbe gibt es nur in Vorschauen und Shop. */
@@ -149,7 +149,7 @@ for (const file of ['impressum.html', 'datenschutz.html', 'agb.html', 'widerruf.
   assert.ok(read('index.html').includes(`href="${file}`), `nicht verlinkt: ${file}`);
   const html = read(file);
   assert.ok(html.includes('NOT AN OFFICIAL MINECRAFT PRODUCT'), file);
-  for (const [, target] of html.matchAll(/(?:href|src)="([^"#:]+)(?:#[^"]*)?"/g)) assert.ok(fs.existsSync(path.join(root, target)), `${file}: ${target} fehlt`);
+  for (const [, target] of html.matchAll(/(?:href|src)="([^"#:?]+)(?:[?#][^"]*)?"/g)) assert.ok(fs.existsSync(path.join(root, target)), `${file}: ${target} fehlt`);
 }
 assert.ok(read('impressum.html').includes('id="contactForm"') && read('impressum.html').includes('js/contact.js'));
 assert.ok(read('widerruf.html').includes('Widerruf bestätigen') && read('widerruf.html').includes('Vertrag widerrufen'));

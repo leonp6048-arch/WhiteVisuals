@@ -131,6 +131,101 @@
     }
   }, { rootMargin: '0px 0px -8% 0px' });
 
+  /* ---------- Kampf-Geschichte: das Bild zum Abschnitt in der Mitte des Fensters, Schiene füllt sich mit dem Scrollen ---------- */
+
+  function story() {
+    const root = $('#kampf');
+    if (!root) return;
+    const frames = $$('.story-frame', root), beats = $$('.story-beat', root), links = $$('.story-steps a', root);
+    const show = (i) => {
+      frames.forEach((f, n) => f.classList.toggle('is-on', n === i));
+      links.forEach((a, n) => (n === i ? a.setAttribute('aria-current', 'step') : a.removeAttribute('aria-current')));
+      beats.forEach((b, n) => b.classList.toggle('is-on', n === i));
+    };
+    show(0);
+    if ('IntersectionObserver' in window) {
+      const watch = new IntersectionObserver((entries) => {
+        for (const e of entries) if (e.isIntersecting) show(Number(e.target.dataset.step));
+      }, { rootMargin: '-50% 0px -50% 0px' });
+      beats.forEach((b) => watch.observe(b));
+    }
+    const rail = $('#storyRail');
+    const fill = () => {
+      const r = root.getBoundingClientRect(), span = Math.max(1, r.height - innerHeight);
+      rail.style.transform = `scaleY(${Math.min(1, Math.max(0, -r.top / span))})`;
+    };
+    addEventListener('scroll', fill, { passive: true });
+    fill();
+  }
+
+  /* ---------- Schnee im Hero: leise fallende Flocken, nur solange der Hero zu sehen ist ---------- */
+
+  function snow() {
+    const canvas = $('#snow');
+    if (!canvas || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const ctx = canvas.getContext('2d'), flakes = [];
+    let w = 0, h = 0, visible = true, last = 0;
+    const size = () => {
+      const r = devicePixelRatio || 1;
+      w = canvas.clientWidth; h = canvas.clientHeight;
+      canvas.width = w * r; canvas.height = h * r;
+      ctx.setTransform(r, 0, 0, r, 0, 0);
+    };
+    size();
+    addEventListener('resize', size, { passive: true });
+    for (let i = 0; i < 110; i++) flakes.push({ x: Math.random(), y: Math.random(), r: 0.6 + Math.random() * 1.8, s: 0.15 + Math.random() * 0.5, d: Math.random() * 6 });
+    if ('IntersectionObserver' in window) new IntersectionObserver(([e]) => (visible = e.isIntersecting)).observe(canvas);
+    const frame = (time) => {
+      requestAnimationFrame(frame);
+      if (!visible) return;
+      const dt = Math.min(0.05, (time - last) / 1000 || 0);
+      last = time;
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = '#fff';
+      for (const f of flakes) {
+        f.y += f.s * dt * 0.35 * (1 + f.r * 0.3);
+        f.x += Math.sin(time / 1600 + f.d) * dt * 0.012;
+        if (f.y > 1.02) { f.y = -0.02; f.x = Math.random(); }
+        ctx.globalAlpha = 0.25 + f.r * 0.22;
+        ctx.beginPath();
+        ctx.arc(f.x * w, f.y * h, f.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    };
+    requestAnimationFrame(frame);
+  }
+
+  /* ---------- Filmstreifen: Knöpfe und Pfeiltasten springen ein Bild weiter, Zähler folgt dem Scrollen ---------- */
+
+  const filmFrames = () => $$('#filmTrack .film-frame');
+  function filmIndex() {
+    const track = $('#filmTrack'), mid = track.scrollLeft + track.clientWidth / 2;
+    let best = 0, gap = Infinity;
+    filmFrames().forEach((f, i) => {
+      const d = Math.abs(f.offsetLeft + f.offsetWidth / 2 - mid);
+      if (d < gap) { gap = d; best = i; }
+    });
+    return best;
+  }
+  function filmStep(dir) {
+    const list = filmFrames(), next = list[Math.max(0, Math.min(list.length - 1, filmIndex() + dir))];
+    const track = $('#filmTrack');
+    track.scrollTo({ left: next.offsetLeft - (track.clientWidth - next.offsetWidth) / 2, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
+  function film() {
+    const track = $('#filmTrack');
+    if (!track) return;
+    const total = String(filmFrames().length).padStart(2, '0');
+    let raf = 0;
+    track.addEventListener('scroll', () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => ($('#filmCount').textContent = `${String(filmIndex() + 1).padStart(2, '0')} / ${total}`));
+    }, { passive: true });
+    track.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); filmStep(e.key === 'ArrowRight' ? 1 : -1); }
+    });
+  }
+
   /* ---------- Slides ---------- */
 
   const spot = (pos, html) => `<div class="spot ${pos}">${html}</div>`;
@@ -154,6 +249,7 @@
   }
 
   function buildSlides() {
+    if (!$('#slides')) return; // Startseite ohne Slider
     $('#slideTabs').innerHTML = tabButtons('slide', SLIDES.map((s, i) => [i, t(`slide.${s.id}.tab`)]), (i) => `slide-${i}`);
     $('#slides').innerHTML = SLIDES.map((s, i) => `
       <article class="slide" id="slide-${i}" role="tabpanel" aria-label="${t(`slide.${s.id}.tab`)}">
@@ -192,7 +288,7 @@
     category = cat;
     const list = MODULES.filter((m) => cat === 'all' || m.cat === cat);
     $('#moduleGrid').innerHTML = list.map((m) =>
-      `<li><button type="button" class="module" data-action="module" data-id="${m.id}" aria-pressed="false"><b>${moduleName(m.id)}</b><span>${t(`m.${m.id}.short`)}</span></button></li>`).join('');
+      `<li><button type="button" class="module" data-action="module" data-id="${m.id}" aria-pressed="false"${activeModules().includes(m.id) ? ' data-on' : ''}><b>${moduleName(m.id)}</b><span>${t(`m.${m.id}.short`)}</span><i class="module-switch" aria-hidden="true"></i></button></li>`).join('');
     selectTab($('#filters'), cat);
     $$('.module').forEach((button) => {
       button.addEventListener('pointerenter', (e) => {
@@ -207,11 +303,12 @@
       });
     });
     if (!list.some((m) => m.id === selected)) pinned = null;
-    $('#detail').classList.remove('open');
+    $('#detail')?.classList.remove('open');
     selectModule(list.some((m) => m.id === selected) ? selected : list[0].id);
   }
 
   function buildModules() {
+    if (!$('#filters')) return; // neue Modul-Ansicht: js/modules.js
     $('#filters').innerHTML = tabButtons('filter', CATEGORIES.map((c) => [c, t(`cat.${c}`)]));
     const keep = selected;
     selected = null; // Texte neu zeichnen
@@ -666,15 +763,18 @@
     });
     $$('[data-i18n-aria]').forEach((el) => el.setAttribute('aria-label', t(el.dataset.i18nAria)));
     $$('[data-i18n-ph]').forEach((el) => (el.placeholder = t(el.dataset.i18nPh)));
+    $$('[data-i18n-alt]').forEach((el) => (el.alt = `${t('shot')}: ${t(el.dataset.i18nAlt)}`));
     selectTab($('.lang'), I18N.lang);
     buildSlides();
     buildModules();
     buildPricing();
     buildShop();
-    window.WShowcase.build();
+    if ($('#showcase')) window.WShowcase.build();
+    window.WModules?.build();
+    if ($('#factCosmetics')) $('#factCosmetics').textContent = SHOP.length;
     buildAccordion('docs', 'docs', 5);
     buildAccordion('faq', 'support', 4);
-    buildAccordion('feelFaq', 'feel', 3);
+    if ($('#feelFaq')) buildAccordion('feelFaq', 'feel', 3);
     $('#menuTabs').innerHTML = tabButtons('menuTab', Object.entries(MENU).map(([id, [key]]) => [id, t(key)]), () => 'menuBody');
     $$('#home [data-wardrobe]').forEach(buildWardrobe);
     setAuthMode(authMode);
@@ -700,7 +800,7 @@
   function route() {
     closeDialogs();
     closeIsland();
-    $('#detail').classList.remove('open');
+    $('#detail')?.classList.remove('open');
     const hash = location.hash.slice(1);
     const match = /^konto(?:-(\w+))?$/.exec(hash);
     const wasCabinet = !$('#cabinet').hidden;
@@ -765,6 +865,8 @@
     register() { if (account()) go('#konto'); else openAuth('register'); },
     close(button) { button.closest('dialog').close(); },
     authMode(button) { setAuthMode(button.dataset.id); },
+    filmPrev() { filmStep(-1); },
+    filmNext() { filmStep(1); },
     prev() { showSlide(slide - 1); },
     next() { showSlide(slide + 1); },
     slide(button) { showSlide(Number(button.dataset.id)); },
@@ -783,7 +885,7 @@
     },
     unpin() { pinned = null; $('#unpin').hidden = true; },
     closeDetail() {
-      $('#detail').classList.remove('open');
+      $('#detail')?.classList.remove('open');
       $(`.module[data-id="${selected}"]`)?.focus({ preventScroll: true });
     },
     equip(button) {
@@ -1011,19 +1113,20 @@
     next.click();
   });
 
-  $('#detail').addEventListener('pointerenter', () => clearTimeout(hoverTimer));
+  $('#detail')?.addEventListener('pointerenter', () => clearTimeout(hoverTimer));
   // Verlässt der Tastaturfokus das mobile Fenster, schließt es sich, statt den Fokus zu verdecken.
-  $('#detail').addEventListener('focusout', (e) => {
+  $('#detail')?.addEventListener('focusout', (e) => {
     if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) e.currentTarget.classList.remove('open');
   });
-  $('#dRange').addEventListener('input', (e) => {
+  $('#dRange')?.addEventListener('input', (e) => {
     rangeValues[selected] = e.target.value;
     $('#dStage').style.setProperty('--i', e.target.value / 100);
   });
-  $('#dActive').addEventListener('change', (e) => {
+  $('#dActive')?.addEventListener('change', (e) => {
     const next = activeModules().filter((id) => id !== selected);
     if (e.target.checked) next.push(selected);
     if (account()) { account().modules = next; save(); } else guestModules = next;
+    $(`.module[data-id="${selected}"]`)?.toggleAttribute('data-on', e.target.checked); // Schalter in der Liste wie im Spielmenü
     toast(t(e.target.checked ? 'fx.on' : 'fx.off'));
   });
 
@@ -1036,7 +1139,7 @@
 
   const startHash = location.hash; // vor dem ersten route(): das ersetzt #konto, solange niemand angemeldet ist
   $('#year').textContent = new Date().getFullYear();
-  $('#scCosmetics').textContent = SHOP.length;
+  if ($('#scCosmetics')) $('#scCosmetics').textContent = SHOP.length;
   applyLanguage(recall('wv-lang') ?? 'en');
   route();
   if (observer) {
@@ -1045,7 +1148,10 @@
   } else {
     $$('[data-split]').forEach((el) => el.classList.add('play'));
   }
-  window.WSaturn.start($('#space'));
+  if ($('#space')) window.WSaturn.start($('#space'));
+  story();
+  film();
+  snow();
   window.WVoxel.start();
 
   /* Server suchen; ohne Antwort bleibt alles wie in der Demo */

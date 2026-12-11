@@ -39,6 +39,14 @@ public final class HudGameTest implements FabricClientGameTest {
             perf(context, Path.of(System.getProperty("wv.perf")));
             return;
         }
+        if (Boolean.getBoolean("wv.winter")) {
+            winterShots(context);
+            return;
+        }
+        if (Boolean.getBoolean("wv.shots")) {
+            websiteShots(context);
+            return;
+        }
         if (Boolean.getBoolean("wv.prev")) {
             previews(context);
             return;
@@ -2093,6 +2101,234 @@ public final class HudGameTest implements FabricClientGameTest {
             context.waitTicks(5);
             context.takeScreenshot("swapwheel");
             context.runOnClient(client -> client.setScreen(null));
+        }
+    }
+
+    /** Config des Spielers für die Website (src/gametest/resources/website-winter-config.json), mit Zusätzen je Bild */
+    private void winterConfig(String extraModules, String extraSettings) {
+        try (var in = HudGameTest.class.getResourceAsStream("/website-winter-config.json")) {
+            var json = com.google.gson.JsonParser.parseString(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+            StringBuilder modules = new StringBuilder(extraModules);
+            for (var m : json.getAsJsonArray("modules")) modules.append(modules.isEmpty() ? "" : ",").append('"').append(m.getAsString()).append('"');
+            StringBuilder settings = new StringBuilder(extraSettings);
+            for (var e : json.getAsJsonObject("settings").entrySet()) {
+                if (extraSettings.contains("\"" + e.getKey() + "\"")) continue; // Zusatz gewinnt
+                settings.append(settings.isEmpty() ? "" : ",").append('"').append(e.getKey()).append("\":\"").append(e.getValue().getAsString()).append('"');
+            }
+            config(modules.toString(), settings.toString());
+        } catch (IOException error) {
+            throw new UncheckedIOException(error);
+        }
+    }
+
+    /** Website im Winter: Eisstachel-Biom bei Nacht, mit der Config des Spielers; Hero, Menü, Kampf in vier Bildern, Filmstreifen */
+    private void winterShots(ClientGameTestContext context) {
+        context.waitForScreen(TitleScreen.class);
+        try (TestSingleplayerContext world = context.worldBuilder().setUseConsistentSettings(false)
+            .adjustSettings(creator -> creator.setSeed("whitevisuals")).create()) {
+            world.getClientWorld().waitForChunksRender();
+            int[] spot = new int[2];
+            world.getServer().runOnServer(server -> {
+                var found = server.getOverworld().locateBiome(b -> b.matchesKey(net.minecraft.world.biome.BiomeKeys.ICE_SPIKES),
+                    server.getOverworld().getSpawnPoint().getPos(), 12800, 32, 64);
+                if (found != null) {
+                    spot[0] = found.getFirst().getX();
+                    spot[1] = found.getFirst().getZ();
+                }
+            });
+            for (String command : new String[] {"gamerule announceAdvancements false", "gamerule sendCommandFeedback false", "gamerule doDaylightCycle false",
+                "gamerule doWeatherCycle false", "gamerule doMobSpawning false", "difficulty peaceful", "weather clear", "gamemode survival @a", "time set 18000",
+                "spreadplayers " + spot[0] + " " + spot[1] + " 0 1 false @a", "effect give @a minecraft:resistance infinite 255 true",
+                "effect give @a minecraft:saturation infinite 0 true", "xp add @a 43 levels",
+                "item replace entity @a armor.head with minecraft:netherite_helmet[minecraft:enchantments={\"minecraft:protection\":4}]",
+                "item replace entity @a armor.chest with minecraft:netherite_chestplate[minecraft:enchantments={\"minecraft:protection\":4}]",
+                "item replace entity @a armor.legs with minecraft:netherite_leggings[minecraft:enchantments={\"minecraft:protection\":4}]",
+                "item replace entity @a armor.feet with minecraft:netherite_boots[minecraft:enchantments={\"minecraft:protection\":4}]",
+                "item replace entity @a weapon.mainhand with minecraft:netherite_sword[minecraft:enchantments={\"minecraft:sharpness\":5}]",
+                "item replace entity @a weapon.offhand with minecraft:totem_of_undying",
+                "item replace entity @a hotbar.1 with minecraft:netherite_pickaxe", "item replace entity @a hotbar.2 with minecraft:ender_pearl 16",
+                "item replace entity @a hotbar.3 with minecraft:golden_apple 24", "item replace entity @a hotbar.4 with minecraft:enchanted_golden_apple 3",
+                "item replace entity @a hotbar.5 with minecraft:firework_rocket 64", "item replace entity @a hotbar.6 with minecraft:experience_bottle 64",
+                "item replace entity @a hotbar.7 with minecraft:packed_ice 64", "give @a minecraft:totem_of_undying 6"}) world.getServer().runCommand(command);
+            context.getInput().resizeWindow(1920, 1080);
+            winterConfig("", "");
+            context.waitTicks(260);
+            // Hero: Blick über die Eisstacheln
+            world.getServer().runCommand("execute as @p at @p run tp @p ~ ~ ~ 200 -4");
+            context.waitTicks(60);
+            context.takeScreenshot("winter-hero");
+            // ruhiges Hero-Bild: dieselbe Landschaft ohne HUD und ohne Hand
+            context.runOnClient(client -> client.options.hudHidden = true);
+            world.getServer().runCommand("execute as @p at @p run tp @p ~ ~ ~ 200 -14");
+            context.waitTicks(40);
+            context.takeScreenshot("winter-hero-clean");
+            context.runOnClient(client -> client.options.hudHidden = false);
+            world.getServer().runCommand("execute as @p at @p run tp @p ~ ~ ~ 200 -4");
+            // Menü über der Welt
+            context.runOnClient(client -> client.setScreen(MenuScreen.testOpen(null)));
+            context.waitTicks(30);
+            context.takeScreenshot("winter-menu");
+            context.runOnClient(client -> client.setScreen(null));
+            // Kampf: Zielen, Treffer, Kill
+            world.getServer().runCommand("difficulty easy");
+            world.getServer().runCommand("execute as @p at @p run tp @p ~ ~ ~ 0 0");
+            world.getServer().runCommand("execute at @p run summon minecraft:husk ^ ^ ^3 {NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f]}");
+            world.getServer().runCommand("execute as @p at @p run tp @p ~ ~ ~ 0 12");
+            context.waitTicks(40);
+            context.runOnClient(client -> { for (var e : client.world.getEntities()) if (e instanceof net.minecraft.entity.mob.HuskEntity) de.whitevisuals.Visuals.testHit(e); });
+            context.waitTicks(30);
+            context.takeScreenshot("winter-story-1-aim");
+            context.runOnClient(client -> { for (var e : client.world.getEntities()) if (e instanceof net.minecraft.entity.mob.HuskEntity) de.whitevisuals.Visuals.testHit(e); });
+            context.waitTicks(3);
+            context.takeScreenshot("winter-story-2-hit");
+            context.runOnClient(client -> { for (var e : client.world.getEntities()) if (e instanceof net.minecraft.entity.mob.HuskEntity husk) de.whitevisuals.Visuals.testKill(husk); });
+            world.getServer().runCommand("kill @e[type=husk]");
+            world.getServer().runCommand("difficulty peaceful");
+            context.waitTicks(8);
+            context.takeScreenshot("winter-story-3-kill");
+            context.waitTicks(80);
+            // Danach: die eigene Figur von vorn mit Flügeln, Aura, Hut und Rucksack
+            context.runOnClient(client -> client.options.setPerspective(net.minecraft.client.option.Perspective.THIRD_PERSON_FRONT));
+            world.getServer().runCommand("execute as @p at @p run tp @p ~ ~ ~ 200 10");
+            context.waitTicks(80);
+            context.takeScreenshot("winter-story-4-after");
+            context.runOnClient(client -> client.options.setPerspective(net.minecraft.client.option.Perspective.FIRST_PERSON));
+            // Filmstreifen
+            context.runOnClient(client -> client.setScreen(new net.minecraft.client.gui.screen.ingame.InventoryScreen(client.player)));
+            context.waitTicks(30);
+            context.takeScreenshot("winter-film-inventory");
+            context.runOnClient(client -> client.setScreen(null));
+            world.getServer().runCommand("execute as @p at @p run tp @p ~ ~ ~ 120 60");
+            context.waitTicks(40);
+            context.takeScreenshot("winter-film-outline");
+            world.getServer().runCommand("execute as @p at @p run tp @p ~ ~ ~ 60 -12");
+            winterConfig("\"butterflies\"", "\"butterflies.style\":\"void\",\"butterflies.density\":\"80\",\"butterflies.size\":\"150\",\"butterflies.radius\":\"8\"");
+            context.waitTicks(160);
+            context.takeScreenshot("winter-film-butterflies");
+            world.getServer().runCommand("execute as @p at @p run tp @p ~ ~ ~ 300 -20");
+            winterConfig("", "\"worldparticles.amount\":\"500\"");
+            context.waitTicks(160);
+            context.takeScreenshot("winter-film-cubes");
+            world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:air");
+            world.getServer().runCommand("execute as @p at @p run tp @p ~ ~ ~ 160 5");
+            winterConfig("\"handskin\"", "\"handskin.style\":\"ice\"");
+            context.waitTicks(60);
+            context.takeScreenshot("winter-film-hand");
+            // Vorher / nachher: derselbe Blick mit Config und Shadern, dann ohne Module und ohne Shader
+            world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:netherite_sword[minecraft:enchantments={\"minecraft:sharpness\":5}]");
+            world.getServer().runCommand("execute as @p at @p run tp @p ~ ~ ~ 200 -2");
+            winterConfig("", "");
+            context.waitTicks(80);
+            context.takeScreenshot("winter-compare-wv");
+            config("", "");
+            irisShaders(context, false);
+            world.getServer().runCommand("time set 18000");
+            context.waitTicks(80);
+            context.takeScreenshot("winter-compare-vanilla");
+            context.getInput().resizeWindow(854, 480);
+        }
+    }
+
+    /** Website-Bilder in 1920 × 1080: echte Landschaft (Kirschhain), Shaderpack an; eine Kampf-Geschichte und ein Filmstreifen */
+    private void websiteShots(ClientGameTestContext context) {
+        context.waitForScreen(TitleScreen.class);
+        try (TestSingleplayerContext world = context.worldBuilder().setUseConsistentSettings(false)
+            .adjustSettings(creator -> creator.setSeed("whitevisuals")).create()) {
+            world.getClientWorld().waitForChunksRender();
+            int[] spot = new int[2];
+            world.getServer().runOnServer(server -> {
+                var found = server.getOverworld().locateBiome(b -> b.matchesKey(net.minecraft.world.biome.BiomeKeys.MEADOW),
+                    server.getOverworld().getSpawnPoint().getPos(), 6400, 32, 64);
+                if (found != null) {
+                    spot[0] = found.getFirst().getX();
+                    spot[1] = found.getFirst().getZ();
+                }
+            });
+            for (String command : new String[] {"gamerule announceAdvancements false", "gamerule sendCommandFeedback false", "gamerule doDaylightCycle false",
+                "gamerule doWeatherCycle false", "gamerule doMobSpawning false", "weather clear", "gamemode survival @a",
+                "spreadplayers " + spot[0] + " " + spot[1] + " 0 1 false @a", "effect give @a minecraft:resistance infinite 255 true",
+                "effect give @a minecraft:saturation infinite 0 true", "xp add @a 43 levels",
+                "item replace entity @a armor.head with minecraft:netherite_helmet", "item replace entity @a armor.chest with minecraft:netherite_chestplate",
+                "item replace entity @a armor.legs with minecraft:netherite_leggings", "item replace entity @a armor.feet with minecraft:netherite_boots",
+                "item replace entity @a weapon.mainhand with minecraft:netherite_sword", "item replace entity @a weapon.offhand with minecraft:totem_of_undying",
+                "item replace entity @a hotbar.1 with minecraft:netherite_pickaxe", "item replace entity @a hotbar.2 with minecraft:netherite_axe",
+                "item replace entity @a hotbar.3 with minecraft:ender_pearl 16", "item replace entity @a hotbar.4 with minecraft:golden_apple 12",
+                "item replace entity @a hotbar.5 with minecraft:firework_rocket 32", "item replace entity @a hotbar.6 with minecraft:cherry_log 64",
+                "give @a minecraft:totem_of_undying 5", "time set 11800"}) world.getServer().runCommand(command);
+            context.getInput().resizeWindow(1920, 1080);
+            context.waitTicks(200);
+            String hud = "\"hotbar\",\"statusbars\",\"crosshair\",\"hitboxes\",\"swords\",\"totemskin\",\"blockoutline\"";
+            String hudSet = "\"hotbar.style\":\"dark\",\"statusbars.health\":\"pixel\",\"statusbars.food\":\"pixel\",\"statusbars.foodicon\":\"mushroom\",\"statusbars.foodcolor\":\"#e8283a\","
+                + "\"statusbars.armor\":\"pixel\",\"statusbars.xp\":\"gradient\",\"hitboxes.style\":\"neon\",\"hitboxes.show\":\"always\",\"swords.design\":\"amethyst\",\"totemskin.design\":\"shades\"";
+            // 1 Zielen: Gegner vor dir, Rahmen und Ziel-Effekt
+            world.getServer().runCommand("execute as @p at @p run tp @p ~ ~ ~ 0 8");
+            world.getServer().runCommand("execute at @p positioned ~ ~ ~3 run summon minecraft:husk ~ ~ ~ {NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f]}");
+            world.getServer().runCommand("execute as @p at @p run tp @p ~ ~ ~ 0 14");
+            config(hud + ",\"targetfx\"", hudSet + ",\"targetfx.mode\":\"orbitcrystals\"");
+            context.waitTicks(60);
+            context.runOnClient(client -> { for (var e : client.world.getEntities()) if (e instanceof net.minecraft.entity.mob.HuskEntity) de.whitevisuals.Visuals.testHit(e); });
+            context.waitTicks(30);
+            context.takeScreenshot("web-story-1-aim");
+            // 2 Treffer: weißes Aufblühen
+            config(hud + ",\"hiteffect\",\"critfx\"", hudSet + ",\"hiteffect.mode\":\"bloom\",\"hiteffect.display\":\"1200\"");
+            context.waitTicks(40);
+            context.runOnClient(client -> { for (var e : client.world.getEntities()) if (e instanceof net.minecraft.entity.mob.HuskEntity) de.whitevisuals.Visuals.testHit(e); });
+            context.waitTicks(5);
+            context.takeScreenshot("web-story-2-hit");
+            // 3 Kill-Edit
+            config(hud + ",\"killedit\"", hudSet + ",\"killedit.duration\":\"5000\",\"killedit.sound\":\"off\"");
+            context.waitTicks(40);
+            context.runOnClient(client -> { for (var e : client.world.getEntities()) if (e instanceof net.minecraft.entity.mob.HuskEntity husk) de.whitevisuals.Visuals.testKillEdit(husk); });
+            context.waitTicks(20);
+            context.takeScreenshot("web-story-3-kill");
+            world.getServer().runCommand("kill @e[type=husk]");
+            context.waitTicks(140);
+            // 4 Danach: Abendlicht über dem Kirschhain, Schmetterlinge
+            world.getServer().runCommand("time set 12300");
+            world.getServer().runCommand("execute as @p at @p run tp @p ~ ~ ~ 250 -8");
+            config("\"butterflies\",\"fireflies\",\"nosky\"", "\"butterflies.style\":\"void\",\"butterflies.density\":\"60\",\"butterflies.size\":\"130\"");
+            context.waitTicks(160);
+            context.takeScreenshot("web-story-4-after");
+            // Filmstreifen
+            world.getServer().runCommand("time set 18000");
+            config("\"butterflies\",\"worldparticles\"", "\"butterflies.style\":\"void\",\"butterflies.density\":\"80\",\"butterflies.size\":\"150\",\"worldparticles.style\":\"fireflies\"");
+            context.waitTicks(160);
+            context.takeScreenshot("web-film-butterflies");
+            world.getServer().runCommand("time set 4000");
+            world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:air");
+            config("\"handskin\",\"totemskin\",\"hotbar\",\"statusbars\"", "\"handskin.style\":\"candy\",\"totemskin.design\":\"shades\",\"hotbar.style\":\"pixel\",\"hotbar.frame\":\"#e8c8d8\",\"hotbar.color\":\"#ffffff\",\"hotbar.head\":\"on\","
+                + "\"statusbars.health\":\"pixel\",\"statusbars.food\":\"pixel\",\"statusbars.foodicon\":\"moon\",\"statusbars.foodcolor\":\"#ffd23f\",\"statusbars.xp\":\"vine\"");
+            context.waitTicks(60);
+            context.takeScreenshot("web-film-hand");
+            world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:netherite_sword");
+            config("\"outline\",\"swords\",\"hotbar\",\"armorhud\",\"widgets\",\"statusbars\"", "\"outline.mode\":\"aura\",\"swords.design\":\"laser\",\"hotbar.style\":\"dark\",\"hotbar.color\":\"#b58cff\",\"armorhud.layout\":\"split\","
+                + "\"statusbars.health\":\"pixel\",\"statusbars.healthcolor\":\"#6ad8ff\",\"statusbars.xp\":\"rainbow\",\"widgets.source\":\"durability\"");
+            context.waitTicks(60);
+            context.takeScreenshot("web-film-hud");
+            world.getServer().runCommand("execute as @p at @p run tp @p ~ ~ ~ ~ 60");
+            config("\"blockoverlay\"", "\"blockoverlay.style\":\"lightning\",\"blockoverlay.color\":\"#9fd8ff\"");
+            context.waitTicks(40);
+            context.takeScreenshot("web-film-lightning");
+            world.getServer().runCommand("execute as @p at @p run tp @p ~ ~ ~ ~ -10");
+            config("\"wings\",\"pet\",\"aura\",\"headwear\"", "\"wings.design\":\"seraph\",\"pet.type\":\"dragon\",\"aura.style\":\"stars\",\"headwear.design\":\"halo\"");
+            context.runOnClient(client -> client.options.setPerspective(net.minecraft.client.option.Perspective.THIRD_PERSON_FRONT));
+            context.waitTicks(80);
+            context.takeScreenshot("web-film-cosmetics");
+            context.runOnClient(client -> client.options.setPerspective(net.minecraft.client.option.Perspective.FIRST_PERSON));
+            world.getServer().runCommand("time set 12600");
+            config("\"worldparticles\",\"cubefield\"", "\"worldparticles.style\":\"cubes\",\"worldparticles.amount\":\"500\"");
+            context.waitTicks(160);
+            context.takeScreenshot("web-film-cubes");
+            world.getServer().runCommand("time set 4000");
+            world.getServer().runCommand("execute as @p at @p run tp @p ~ ~ ~ 0 8");
+            world.getServer().runCommand("execute at @p positioned ~ ~ ~4 run summon minecraft:husk ~ ~ ~ {NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f]}");
+            world.getServer().runCommand("execute as @p at @p run tp @p ~ ~ ~ facing entity @e[type=husk,limit=1] eyes");
+            config("\"killfx\"", "\"killfx.style\":\"frag\"");
+            context.waitTicks(40);
+            context.runOnClient(client -> { for (var e : client.world.getEntities()) if (e instanceof net.minecraft.entity.mob.HuskEntity husk) de.whitevisuals.Visuals.testKill(husk); });
+            context.waitTicks(6);
+            context.takeScreenshot("web-film-killfx");
+            context.getInput().resizeWindow(854, 480);
         }
     }
 

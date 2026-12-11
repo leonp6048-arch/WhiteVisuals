@@ -7,9 +7,9 @@
 
   /* pros/cons sind Textschlüssel, die Übersetzungen stehen in i18n.js */
   const PLANS = {
-    d30: { id: 'd30', days: 30, cents: 249, pros: ['low', 'modules', 'cosmetics', 'cloud'], cons: ['ends30', 'perDay', 'triple'] },
-    d90: { id: 'd90', days: 90, cents: 419, pros: ['save90', 'rare', 'modules', 'cosmetics', 'cloud'], cons: ['ends90', 'upfront', 'double'] },
-    life: { id: 'life', days: null, cents: 849, pros: ['forever', 'cheaperFour', 'modules', 'cosmetics', 'cloudForever'], cons: ['highest', 'breakEven', 'asLongAs'] },
+    d30: { id: 'd30', days: 30, cents: 199, pros: ['low', 'modules', 'cosmetics', 'cloud'], cons: ['ends30', 'perDay', 'triple'] },
+    d90: { id: 'd90', days: 90, cents: 349, pros: ['save90', 'rare', 'modules', 'cosmetics', 'cloud'], cons: ['ends90', 'upfront', 'double'] },
+    life: { id: 'life', days: null, cents: 699, pros: ['forever', 'cheaperFour', 'modules', 'cosmetics', 'cloudForever'], cons: ['highest', 'breakEven', 'asLongAs'] },
   };
 
   const CATEGORIES = ['all', 'fx', 'hud', 'perf', 'util'];
@@ -50,7 +50,7 @@
     return { id, slot, color: `#${hex}`, isNew: NEW_ITEMS.includes(id) };
   }));
   const shopItem = (id) => SHOP.find((s) => s.id === id);
-  const ITEM_PRICE = { cents: 30, rub: 30 };
+  const ITEM_PRICE = { cents: 39, rub: 39 };
 
   /* Alle Auswahlmöglichkeiten je Slot: kostenlose Basis plus Shop-Stücke */
   const FREE = {

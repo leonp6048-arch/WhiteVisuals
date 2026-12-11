@@ -365,7 +365,7 @@ async function scenario(injectedDb, expectedKind) {
     assert.strictEqual((await buy({ kind: 'item', id: 'floss', termsAccepted: true })).data.error, 'waiver_required');
     const pay = await buy({ ...ok, kind: 'item', id: 'floss' });
     assert.ok(pay.data.url.startsWith('https://checkout.stripe.test/'));
-    assert.strictEqual(fake.stripe.requests[0].form.get('line_items[0][price_data][unit_amount]'), '30');
+    assert.strictEqual(fake.stripe.requests[0].form.get('line_items[0][price_data][unit_amount]'), '39');
     assert.strictEqual((await api('GET', '/api/me', { token: web })).data.owned.includes('floss'), false, 'vor der Zahlung nichts');
     const event = JSON.stringify({ type: 'checkout.session.completed', data: { object: { id: pay.data.url.split('/').pop(), payment_status: 'paid' } } });
     const sign = (secret, t = Math.floor(Date.now() / 1000)) => `t=${t},v1=${crypto.createHmac('sha256', secret).update(`${t}.${event}`).digest('hex')}`;
@@ -381,11 +381,11 @@ async function scenario(injectedDb, expectedKind) {
     config.promoCodes = new Map([['HALB', 50], ['GRATIS', 100]]);
     const check = (body) => api('POST', '/api/shop/promo', { token: web, body });
     assert.strictEqual((await check({ code: 'nope', kind: 'item', id: 'wave' })).status, 404);
-    assert.deepStrictEqual((await check({ code: 'halb', kind: 'plan', id: 'd30' })).data, { code: 'HALB', percent: 50, original: 249, cents: 125 });
-    assert.strictEqual((await check({ code: 'halb', kind: 'item', id: 'wave' })).data.cents, 30, 'unter der Stripe-Grenze kein Rabatt, nie über dem Preis');
+    assert.deepStrictEqual((await check({ code: 'halb', kind: 'plan', id: 'd30' })).data, { code: 'HALB', percent: 50, original: 199, cents: 100 });
+    assert.strictEqual((await check({ code: 'halb', kind: 'item', id: 'wave' })).data.cents, 39, 'unter der Stripe-Grenze kein Rabatt, nie über dem Preis');
     assert.strictEqual((await buy({ ...ok, kind: 'item', id: 'wave', promo: 'falsch' })).data.error, 'invalid_code');
     await buy({ ...ok, kind: 'plan', id: 'd30', promo: 'Halb' });
-    assert.strictEqual(fake.stripe.requests.at(-1).form.get('line_items[0][price_data][unit_amount]'), '125');
+    assert.strictEqual(fake.stripe.requests.at(-1).form.get('line_items[0][price_data][unit_amount]'), '100');
     assert.strictEqual((await buy({ ...ok, kind: 'item', id: 'wave', promo: 'GRATIS' })).data.done, true);
     assert.ok((await api('GET', '/api/me', { token: web })).data.owned.includes('wave'));
     config.promoCodes = new Map();

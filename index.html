@@ -11,7 +11,7 @@
   <meta name="description" content="WhiteVisuals ist eine reine Visual-Mod für Minecraft (Fabric 1.21.11): Optik, HUD und Animationen. Keine Cheats.">
   <link rel="icon" href="assets/icon-64.png" type="image/png">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/styles.css?v=20261215">
   <script>
     try { if (localStorage.getItem('wv-theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
   </script>
@@ -73,164 +73,181 @@
 
   <div id="inhalt">
   <main id="home">
-    <!-- 1 Hero -->
-    <section class="hero on-dark" id="start">
-      <canvas class="hero-space" id="space" aria-hidden="true"></canvas>
-      <div class="hero-shade" aria-hidden="true"></div>
-      <div class="wrap hero-content">
-        <h1 data-i18n="hero.title" data-split>WhiteVisuals</h1>
-        <p class="lead" data-i18n="hero.lead">WhiteVisuals gestaltet HUD, Licht, Nebel, Partikel und Animationen neu und hilft dir, dein Spiel flüssig zu halten.</p>
+    <!-- 1 Hero: Eisstacheln bei Nacht, echte Config, darüber das echte Menü -->
+    <section class="hero-w on-dark" id="start" aria-labelledby="heroTitle">
+      <img class="hero-w-bg" src="assets/shots/hero-960.jpg" srcset="assets/shots/hero-960.jpg 960w, assets/shots/hero.jpg 1920w" sizes="100vw" alt="" data-i18n-alt="hero.w.alt" width="1920" height="1080" fetchpriority="high">
+      <div class="hero-w-shade" aria-hidden="true"></div>
+      <canvas class="hero-w-snow" id="snow" aria-hidden="true"></canvas>
+      <div class="wrap hero-w-copy">
+        <h1 id="heroTitle" data-i18n="hero.title">WhiteVisuals</h1>
+        <p class="lead" data-i18n="hero.w.lead"></p>
         <div class="row">
           <button class="btn btn-solid btn-lg" type="button" data-action="register" data-i18n="hero.cta">Konto erstellen</button>
-          <a class="btn btn-lg" href="#doku" data-i18n="hero.docs">Dokumentation</a>
+          <a class="btn btn-lg btn-ghost" href="#kampf" data-i18n="story.more"></a>
         </div>
-        <p class="chip" data-i18n="hero.chip">legaler Cheat-Mod</p>
+        <p class="hero-w-meta" data-i18n="hero.w.meta"></p>
       </div>
+      <figure class="hero-w-gui">
+        <img src="assets/shots/clickgui.png" alt="" data-i18n-alt="hero.w.gui" width="1592" height="378" decoding="async">
+        <figcaption data-i18n="hero.w.guicap"></figcaption>
+      </figure>
     </section>
 
-    <!-- Präzision: Bento-Karten -->
-    <section class="section" id="praezision">
-      <div class="wrap">
-        <header class="section-head">
-          <p class="eyebrow"><span data-i18n="pr.eye1">HUD</span><span data-i18n="pr.eye2">Komfort</span></p>
-          <h2 data-i18n="pr.title" data-split>Gebaut für Präzision, abgestimmt auf Kontrolle</h2>
-          <p data-i18n="pr.sub">Ein Menü, klare Regler, jede Anzeige dort, wo du sie willst.</p>
-        </header>
-        <ul class="bento">
-          <li class="bento-big on-dark">
-            <img src="assets/shots/hud.jpg" alt="" loading="lazy" width="1600" height="900">
-            <div class="bento-text"><h3 data-i18n="pr.big">Das HUD fühlt sich an wie ein Teil des Spiels.</h3><ul class="tags"><li>Island</li><li>Keystrokes</li><li>Compass</li></ul></div>
-          </li>
-          <li class="bento-card"><span class="bento-num" aria-hidden="true">01</span><h3 data-i18n="pr.c1">Komfort</h3><p data-i18n="pr.c1t">Item Scroller, Chest View, Zoom und Freelook sparen Klicks, nicht Fairness.</p></li>
-          <li class="bento-card"><span class="bento-num" aria-hidden="true">02</span><h3 data-i18n="pr.c2">Keine Cheats</h3><p data-i18n="pr.c2t">Kein Reach, kein ESP, keine Bots. Nur Optik, HUD und Komfort.</p></li>
-        </ul>
+    <!-- 2 Ein Kampf, beim Scrollen: vier echte Bilder aus dem Spiel -->
+    <section class="story on-dark" id="kampf" data-i18n-aria="story.nav" aria-label="Kampf">
+      <div class="story-stage" aria-hidden="true">
+          <img class="story-frame story-frame-aim is-on" src="assets/shots/story-1-aim-960.jpg" srcset="assets/shots/story-1-aim-960.jpg 960w, assets/shots/story-1-aim.jpg 1920w" sizes="100vw" alt="" width="1920" height="1080" loading="lazy" decoding="async">
+          <img class="story-frame story-frame-hit" src="assets/shots/story-2-hit-960.jpg" srcset="assets/shots/story-2-hit-960.jpg 960w, assets/shots/story-2-hit.jpg 1920w" sizes="100vw" alt="" width="1920" height="1080" loading="lazy" decoding="async">
+          <img class="story-frame story-frame-kill" src="assets/shots/story-3-kill-960.jpg" srcset="assets/shots/story-3-kill-960.jpg 960w, assets/shots/story-3-kill.jpg 1920w" sizes="100vw" alt="" width="1920" height="1080" loading="lazy" decoding="async">
+          <img class="story-frame story-frame-after" src="assets/shots/story-4-after-960.jpg" srcset="assets/shots/story-4-after-960.jpg 960w, assets/shots/story-4-after.jpg 1920w" sizes="100vw" alt="" width="1920" height="1080" loading="lazy" decoding="async">
+        <div class="story-floor"></div>
       </div>
-    </section>
-
-    <!-- Gefühl: kurze Fragen und Menü-Vorschau -->
-    <section class="section" id="gefuehl">
-      <div class="wrap feel">
-        <div class="feel-text">
-          <h2 data-i18n="feel.title" data-split>Fühlt sich so an, wie es aussieht</h2>
-          <p data-i18n="feel.sub">Ein ruhiges Menü in Schwarz und Weiß: du findest jede Einstellung, ohne zu suchen.</p>
-          <div class="accordion accordion-sm" id="feelFaq"></div>
-          <div class="row"><button class="btn btn-solid" type="button" data-action="register" data-i18n="hero.cta">Konto erstellen</button><a class="link" href="#support" data-i18n="feel.more">Alle Fragen</a></div>
+      <nav class="story-steps" data-i18n-aria="story.nav" aria-label="Kampf">
+        <div class="story-steps-in">
+        <ol>
+            <li><a href="#step-aim" data-step="0" aria-current="step"><b>01</b><span data-i18n="story.aim.tab">aim</span></a></li>
+            <li><a href="#step-hit" data-step="1"><b>02</b><span data-i18n="story.hit.tab">hit</span></a></li>
+            <li><a href="#step-kill" data-step="2"><b>03</b><span data-i18n="story.kill.tab">kill</span></a></li>
+            <li><a href="#step-after" data-step="3"><b>04</b><span data-i18n="story.after.tab">after</span></a></li>
+        </ol>
+        <i class="story-rail" aria-hidden="true"><i id="storyRail"></i></i>
         </div>
-        <figure class="feel-shot on-dark">
-          <img src="assets/shots/visuals.jpg" alt="" loading="lazy" width="1600" height="717">
-          <figcaption data-i18n="feel.card">Jedes Element passt du an: Farbe, Lage, Größe.</figcaption>
-        </figure>
-      </div>
-    </section>
-
-    <!-- Bänder über die ganze Breite -->
-    <section class="band on-dark" id="visuals">
-      <img class="band-bg" src="assets/shots/visuals.jpg" alt="" loading="lazy" width="1600" height="717">
-      <div class="wrap band-in band-left">
-        <h2 data-i18n="b1.title" data-split>Atemberaubende Visuals</h2>
-        <p data-i18n="b1.text">Flügel, Auren, Partikel und Leuchten. Jeder Effekt ist nur Optik und gibt keinen Vorteil.</p>
-        <ul class="band-facts"><li data-i18n="b1.f1">Eigene Farben</li><li data-i18n="b1.f2">Shader inklusive</li><li data-i18n="b1.f3">Für Freunde sichtbar</li></ul>
-        <a class="btn btn-solid" href="#cosmetics" data-i18n="b1.cta">Cosmetics ansehen</a>
-      </div>
-    </section>
-    <section class="band on-dark" id="fluessig">
-      <img class="band-bg" src="assets/shots/smooth.jpg" alt="" loading="lazy" width="1600" height="717">
-      <div class="wrap band-in band-center">
-        <h2 data-i18n="b2.title" data-split>Flüssig, wo es früher ruckelte</h2>
-        <p data-i18n="b2.text">Weiche Kamera, sanfte Animationen und Leistung im Blick: FPS, Ping und Bildzeit direkt im HUD.</p>
-        <dl class="band-stats"><div><dt data-i18n="b2.s1">Leistung</dt><dd data-i18n="b2.s1v">FPS &amp; Bildzeit</dd></div><div><dt data-i18n="b2.s2">Bewegung</dt><dd data-i18n="b2.s2v">Flüssige Animationen</dd></div></dl>
-        <a class="btn btn-solid" href="#tarife" data-i18n="b2.cta">Laufzeit wählen</a>
-      </div>
-    </section>
-    <section class="band on-dark" id="spektrum">
-      <img class="band-bg" src="assets/shots/hud.jpg" alt="" loading="lazy" width="1600" height="900">
-      <div class="wrap band-in band-right">
-        <h2 data-i18n="b3.title" data-split>Ein breites Spektrum an Funktionen</h2>
-        <p data-i18n="b3.text">Über 100 Module für HUD, Welt, Hand und Komfort. Ein Menü, alle Einstellungen.</p>
-        <ul class="band-facts"><li data-i18n="b3.f1">HUD-Editor</li><li data-i18n="b3.f2">Configs in der Cloud</li><li data-i18n="b3.f3">Freunde &amp; Gruppen</li></ul>
-        <a class="btn btn-solid" href="#funktionen" data-i18n="b3.cta">Module ansehen</a>
-      </div>
-    </section>
-
-    <!-- Zahlen -->
-    <section class="section" id="zahlen">
-      <div class="wrap scores">
-        <header class="section-head">
-          <h2 data-i18n="sc.title" data-split>Schneller. Leichter. Ohne Kompromisse.</h2>
-          <p data-i18n="sc.sub">Was WhiteVisuals ist und was es nie sein wird.</p>
-        </header>
-        <div class="scores-grid">
-          <ul class="score-tiles">
-            <li><b>100+</b><span data-i18n="sc.modules">Module</span></li>
-            <li><b id="scCosmetics">61</b><span data-i18n="sc.cosmetics">Cosmetics</span></li>
-            <li><b>4</b><span data-i18n="sc.langs">Sprachen</span></li>
-            <li><b>1.21.11</b><span>Fabric</span></li>
-          </ul>
-          <ul class="score-bars">
-            <li style="--v:100"><span data-i18n="sc.bar1">Optik &amp; HUD</span><b>100%</b><i></i></li>
-            <li style="--v:100"><span data-i18n="sc.bar2">Komfort</span><b>100%</b><i></i></li>
-            <li style="--v:0"><span data-i18n="sc.bar3">Spielvorteile</span><b>0%</b><i></i></li>
-          </ul>
-        </div>
-      </div>
-    </section>
-
-    <!-- 2 Slides -->
-    <section class="section" id="einblick">
-      <div class="wrap">
-        <header class="section-head">
-          <h2 data-i18n="slides.title" data-split>Fünf Seiten von WhiteVisuals</h2>
-          <p data-i18n="slides.sub">Blättere durch HUD, Atmosphäre, Effekte, Animationen und Performance.</p>
-        </header>
-        <div class="slider panel" id="slider" data-i18n-aria="slides.label">
-          <div class="slider-tabs tabs" role="tablist" data-i18n-aria="slides.label" id="slideTabs"></div>
-          <div class="slides" id="slides"></div>
-          <div class="slider-foot">
-            <button class="btn" type="button" data-action="prev"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span data-i18n="slides.prev">Zurück</span></button>
-            <span class="counter" id="counter" aria-live="polite"></span>
-            <button class="btn" type="button" data-action="next"><span data-i18n="slides.next">Weiter</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+      </nav>
+      <div class="story-beats">
+        <article class="story-beat" id="step-aim" data-step="0">
+          <div class="wrap">
+            <h2 data-i18n="story.aim.title"></h2>
+            <p data-i18n="story.aim.text"></p>
+            <p class="story-mod"><span data-i18n="story.aim.mod"></span></p>
           </div>
-        </div>
+        </article>
+        <article class="story-beat" id="step-hit" data-step="1">
+          <div class="wrap">
+            <h2 data-i18n="story.hit.title"></h2>
+            <p data-i18n="story.hit.text"></p>
+            <p class="story-mod"><span data-i18n="story.hit.mod"></span></p>
+          </div>
+        </article>
+        <article class="story-beat" id="step-kill" data-step="2">
+          <div class="wrap">
+            <h2 data-i18n="story.kill.title"></h2>
+            <p data-i18n="story.kill.text"></p>
+            <p class="story-mod"><span data-i18n="story.kill.mod"></span></p>
+          </div>
+        </article>
+        <article class="story-beat" id="step-after" data-step="3">
+          <div class="wrap">
+            <h2 data-i18n="story.after.title"></h2>
+            <p data-i18n="story.after.text"></p>
+            <p class="story-mod"><span data-i18n="story.after.mod"></span></p>
+          </div>
+        </article>
       </div>
     </section>
 
-    <!-- Shader & Ingame-Vorschau -->
-    <section class="section" id="shader">
+    <!-- 3 Filmstreifen: weitere Module, Bild für Bild -->
+    <section class="film on-dark" id="film" aria-labelledby="filmTitle">
+      <div class="wrap film-head">
+        <h2 id="filmTitle" data-i18n="film.title" data-split></h2>
+        <p data-i18n="film.sub"></p>
+        <div class="film-nav">
+          <span class="film-count" id="filmCount" aria-live="polite">01 / 04</span>
+          <button class="island-btn" type="button" data-action="filmPrev" data-i18n-aria="slides.prev" aria-label="Zurück"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+          <button class="island-btn" type="button" data-action="filmNext" data-i18n-aria="slides.next" aria-label="Weiter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+        </div>
+      </div>
+      <ol class="film-track" id="filmTrack" tabindex="0" data-i18n-aria="film.title" aria-label="Filmstreifen">
+          <li class="film-frame">
+            <figure>
+              <img src="assets/shots/film-inventory-960.jpg" srcset="assets/shots/film-inventory-960.jpg 960w, assets/shots/film-inventory.jpg 1920w" sizes="(min-width: 900px) 70vw, 88vw" alt="" data-i18n-alt="film.inventory.name" width="1920" height="1080" loading="lazy" decoding="async">
+              <figcaption><span class="film-no">01</span><b data-i18n="film.inventory.name"></b><span class="film-cat" data-i18n="film.inventory.cat"></span></figcaption>
+            </figure>
+          </li>
+          <li class="film-frame">
+            <figure>
+              <img src="assets/shots/film-menu-960.jpg" srcset="assets/shots/film-menu-960.jpg 960w, assets/shots/film-menu.jpg 1920w" sizes="(min-width: 900px) 70vw, 88vw" alt="" data-i18n-alt="film.menu.name" width="1920" height="1080" loading="lazy" decoding="async">
+              <figcaption><span class="film-no">02</span><b data-i18n="film.menu.name"></b><span class="film-cat" data-i18n="film.menu.cat"></span></figcaption>
+            </figure>
+          </li>
+          <li class="film-frame">
+            <figure>
+              <img src="assets/shots/film-outline-960.jpg" srcset="assets/shots/film-outline-960.jpg 960w, assets/shots/film-outline.jpg 1920w" sizes="(min-width: 900px) 70vw, 88vw" alt="" data-i18n-alt="film.outline.name" width="1920" height="1080" loading="lazy" decoding="async">
+              <figcaption><span class="film-no">03</span><b data-i18n="film.outline.name"></b><span class="film-cat" data-i18n="film.outline.cat"></span></figcaption>
+            </figure>
+          </li>
+          <li class="film-frame">
+            <figure>
+              <img src="assets/shots/film-cubes-960.jpg" srcset="assets/shots/film-cubes-960.jpg 960w, assets/shots/film-cubes.jpg 1920w" sizes="(min-width: 900px) 70vw, 88vw" alt="" data-i18n-alt="film.cubes.name" width="1920" height="1080" loading="lazy" decoding="async">
+              <figcaption><span class="film-no">04</span><b data-i18n="film.cubes.name"></b><span class="film-cat" data-i18n="film.cubes.cat"></span></figcaption>
+            </figure>
+          </li>
+      </ol>
+      <p class="wrap film-note" data-i18n="film.note"></p>
+    </section>
+
+    <!-- Vorher / nachher: dieselbe Stelle ohne und mit WhiteVisuals -->
+    <section class="section compare-sec" id="vergleich" aria-labelledby="cmpTitle">
       <div class="wrap">
         <header class="section-head">
-          <h2 data-i18n="sh.title" data-split>Shader &amp; Ingame-Vorschau</h2>
-          <p data-i18n="sh.sub">Wähle einen Himmel, schalte Effekte ein und richte dein HUD so ein, wie du es willst.</p>
+          <h2 id="cmpTitle" data-i18n="cmp.title" data-split></h2>
+          <p data-i18n="cmp.sub"></p>
         </header>
-        <div id="showcase"></div>
+        <div class="compare" id="compare" style="--at:50%">
+          <img src="assets/shots/compare-wv.jpg" alt="" data-i18n-alt="cmp.after" width="1920" height="1080" loading="lazy" decoding="async">
+          <div class="compare-before"><img src="assets/shots/compare-vanilla.jpg" alt="" data-i18n-alt="cmp.before" width="1920" height="1080" loading="lazy" decoding="async"></div>
+          <span class="compare-tag compare-tag-l" data-i18n="cmp.vanilla"></span>
+          <span class="compare-tag compare-tag-r">WhiteVisuals</span>
+          <i class="compare-line" aria-hidden="true"></i>
+          <input class="compare-range" type="range" min="0" max="100" value="50" data-i18n-aria="cmp.slider" aria-label="Vergleich">
+        </div>
+        <dl class="facts" id="facts">
+          <div><dt data-i18n="facts.modules"></dt><dd id="factModules">170</dd></div>
+          <div><dt data-i18n="facts.cosmetics"></dt><dd id="factCosmetics">61</dd></div>
+          <div><dt data-i18n="facts.langs"></dt><dd>4</dd></div>
+          <div><dt data-i18n="facts.version"></dt><dd>1.21.11</dd></div>
+        </dl>
       </div>
     </section>
 
-    <!-- 3 Module -->
-    <section class="section" id="funktionen">
+    <!-- Was drin ist: Module je Bereich, gezählt aus dem Mod -->
+    <section class="section bars-sec" id="umfang" aria-labelledby="barsTitle">
+      <div class="wrap bars-wrap">
+        <header class="section-head">
+          <h2 id="barsTitle"><span class="ice" data-i18n="bars.t1"></span> <span data-i18n="bars.t2"></span><br><span data-i18n="bars.t3"></span></h2>
+          <p data-i18n="bars.sub"></p>
+        </header>
+        <div class="bars" id="bars"></div>
+        <p class="bars-note" data-i18n="bars.note"></p>
+      </div>
+    </section>
+
+    <!-- 3 Module: wie das Spielmenü, je Kategorie; Klick öffnet ein kleines Fenster -->
+    <section class="section" id="funktionen" aria-labelledby="modsTitle">
       <div class="wrap">
         <header class="section-head">
-          <h2 data-i18n="fx.title" data-split>Alles für Optik, Übersicht und Komfort</h2>
-          <p data-i18n="fx.sub">Fahre über ein Modul oder wähle es aus. Ein Klick fixiert das Detailfenster.</p>
+          <h2 id="modsTitle" data-i18n="fx.title" data-split>Alles für Optik, Übersicht und Komfort</h2>
+          <p data-i18n="mods.sub"></p>
         </header>
-        <div class="tabs tabs-center" role="group" data-i18n-aria="fx.cats" id="filters"></div>
-        <div class="modules">
-          <ul class="module-grid" id="moduleGrid"></ul>
-          <aside class="detail panel" id="detail" data-i18n-aria="fx.detail">
-            <div class="detail-top">
-              <span class="chip" id="dCat"></span>
-              <button class="btn btn-sm" type="button" data-action="unpin" id="unpin" data-i18n="fx.unpin" hidden>Fixierung lösen</button>
-              <button class="btn btn-sm detail-close" type="button" data-action="closeDetail" data-i18n="close">Schließen</button>
-            </div>
-            <div class="stage on-dark" id="dStage" aria-hidden="true"></div>
-            <h3 id="dName"></h3>
-            <p id="dText"></p>
-            <ul class="tags" id="dTags"></ul>
-            <label class="range"><span id="dControl"></span><input type="range" id="dRange" min="0" max="100" value="60"></label>
-            <label class="switch"><input type="checkbox" id="dActive"><span data-i18n="fx.active">In meinem Profil aktiv</span></label>
-          </aside>
+        <div class="mods-bar">
+          <div class="tabs" role="group" data-i18n-aria="fx.cats" id="modTabs"></div>
+          <label class="mods-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input type="search" id="modSearch" data-i18n-ph="mods.search" placeholder="Suchen"></label>
         </div>
-        <p class="note" data-i18n="fx.note">Hinweis: Manche Server schränken einzelne Anzeigen wie Fullbright oder Target HUD ein. Prüfe vor dem Spielen die Serverregeln.</p>
+        <ul class="mods" id="modList"></ul>
+        <p class="note" data-i18n="fx.note">Hinweis: Manche Server schränken einzelne Anzeigen ein. Prüfe vor dem Spielen die Serverregeln.</p>
       </div>
+      <dialog class="mod-win" id="modWin" aria-labelledby="modWinName">
+        <div class="mod-win-top">
+          <span class="mod-ico mod-ico-lg" id="modWinIco" aria-hidden="true"></span>
+          <div><p class="mod-win-cat" id="modWinCat"></p><h3 id="modWinName"></h3></div>
+          <button class="island-btn mod-win-x" type="button" data-close data-i18n-aria="close" aria-label="Schließen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        </div>
+        <figure class="mod-win-view" id="modWinView"></figure>
+        <p id="modWinText"></p>
+        <div class="mod-win-foot">
+          <span id="modWinOpts"></span>
+          <label class="mod-win-switch"><input type="checkbox" id="modWinOn"><i aria-hidden="true"></i><span data-i18n="mods.inconfig"></span></label>
+        </div>
+      </dialog>
     </section>
 
     <!-- 4 Cosmetics -->
@@ -366,8 +383,8 @@
       </div>
       <nav data-i18n-aria="foot.page">
         <h2 data-i18n="foot.page">Seite</h2>
-        <a href="#einblick" data-i18n="foot.slides">Einblick</a>
-        <a href="#shader" data-i18n="sh.title">Shader &amp; Ingame-Vorschau</a>
+        <a href="#kampf" data-i18n="story.nav">Ein Kampf in vier Momenten</a>
+        <a href="#film" data-i18n="film.title">Bild für Bild aus dem Spiel</a>
         <a href="#funktionen" data-i18n="nav.modules">Module</a>
         <a href="#cosmetics" data-i18n="menu.cosmetics">Cosmetics</a>
         <a href="#menue" data-i18n="menu.label">Client-Menü</a>
@@ -445,17 +462,19 @@
   <div class="toast" id="toast" role="status" hidden></div>
   <noscript><p class="note wrap">JavaScript required / JavaScript wird benötigt.</p></noscript>
 
-  <script src="js/logic.js"></script>
-  <script src="js/api.js"></script>
+  <script src="js/logic.js?v=20261215"></script>
+  <script src="js/modules-data.js?v=20261215"></script>
+  <script src="js/api.js?v=20261215"></script>
   <script src="js/i18n.js"></script>
-  <script src="js/saturn.js"></script>
-  <script src="js/cosmetics.js"></script>
-  <script src="js/models.js"></script>
-  <script src="js/rigs.js"></script>
-  <script src="js/voxel.js"></script>
-  <script src="js/scene.js"></script>
-  <script src="js/visuals.js"></script>
-  <script src="js/showcase.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/saturn.js?v=20261215"></script>
+  <script src="js/cosmetics.js?v=20261215"></script>
+  <script src="js/models.js?v=20261215"></script>
+  <script src="js/rigs.js?v=20261215"></script>
+  <script src="js/voxel.js?v=20261215"></script>
+  <script src="js/scene.js?v=20261215"></script>
+  <script src="js/visuals.js?v=20261215"></script>
+  <script src="js/showcase.js?v=20261215"></script>
+  <script src="js/modules.js?v=20261215"></script>
+  <script src="js/app.js?v=20261215"></script>
 </body>
 </html>
