@@ -17,7 +17,12 @@ public final class SwordLook {
 
     public static Identifier model(ItemStack stack, HeldItemContext holder, Identifier original) {
         Settings settings = Visuals.settings;
-        if (original == null || settings == null || !settings.enabled("swords")) return original;
+        if (original == null || settings == null) return original;
+        // Totem: nur das echte Modell des Spiels (der Zwinker-Pop hat sein eigenes), überall wo das eigene Totem zu sehen ist
+        if (settings.enabled("totemskin") && stack.isOf(net.minecraft.item.Items.TOTEM_OF_UNDYING) && original.getNamespace().equals("minecraft")
+            && (holder == null || holder.getEntity() == null || holder.getEntity() == MinecraftClient.getInstance().player))
+            return Identifier.of("whitevisuals", "totem_" + settings.get("totemskin.design"));
+        if (!settings.enabled("swords")) return original;
         String kind = stack.isIn(ItemTags.SWORDS) ? "sword" : !settings.on("swords.tools") ? null : stack.isIn(ItemTags.AXES) ? "axe"
             : stack.isIn(ItemTags.PICKAXES) ? "pickaxe" : stack.isIn(ItemTags.SHOVELS) ? "shovel" : stack.isIn(ItemTags.HOES) ? "hoe" : null;
         if (kind == null) return original;

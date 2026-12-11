@@ -846,6 +846,7 @@ public final class Visuals {
 
     /** Block abgebaut (vom Spieler, bestätigt): Effekt an der Stelle */
     public static void blockBroken(net.minecraft.util.math.BlockPos pos) {
+        Stats.blockBroken();
         if (effects != null && on("blockfx") && settings.on("blockfx.break")) effects.blockBurst(pos, true);
     }
 
@@ -880,6 +881,12 @@ public final class Visuals {
 
     public static boolean realHands() {
         return on("realhands");
+    }
+
+    /** Überzug für den Arm in der Ich-Ansicht (Modul „handskin“); null = keiner */
+    public static net.minecraft.util.Identifier handSkin() {
+        if (!on("handskin")) return null;
+        return net.minecraft.util.Identifier.of("whitevisuals", "textures/entity/hand_" + settings.get("handskin.style") + ".png");
     }
 
     /** Shulker-Vorschau: mit Shift über einer Box im Inventar; true = gezeichnet, normaler Tooltip entfällt */

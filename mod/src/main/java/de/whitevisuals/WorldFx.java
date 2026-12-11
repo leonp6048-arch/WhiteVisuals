@@ -1660,6 +1660,22 @@ final class WorldFx {
     /** fade: Deckkraft 0…1 (schnelle Wegpunkte blenden aus) */
     private void beacon(Vec3d base, int color, String label, long now, float fade) {
         double distance = base.distanceTo(eye);
+        String look = settings.get("waypoints.style");
+        if (!look.equals("beacon")) { // ruhig: kleine Raute, Anfangsbuchstabe, Name klein, Entfernung mit einer Nachkommastelle; ohne Lichtsäule
+            if (fade < 0.5f) return;
+            Vec3d mark = base.add(0, 1.2, 0);
+            double size = Math.max(0.25, distance * 0.022); // im Bild etwa gleich groß
+            orb(mark, size * 0.6, color, 0.22f * fade);
+            String meters = String.format(java.util.Locale.ROOT, "%.1fm", distance);
+            if (look.equals("minimal") || label == null) {
+                tag(mark.add(up.multiply(size * 0.9)), meters, color, size * 0.55);
+                return;
+            }
+            tag(mark.add(up.multiply(size * 2.1)), label.substring(0, 1).toUpperCase(java.util.Locale.ROOT), color, size * 0.75);
+            tag(mark.add(up.multiply(size * 1.35)), label, 0xB8B8C0, size * 0.38);
+            tag(mark.add(up.multiply(size * 0.8)), meters, color, size * 0.5);
+            return;
+        }
         if (distance > 256) return;
         double scale = Math.max(1, distance / 24); // weit weg nicht winzig
         // feine Lichtlinie nach oben, unten kräftig, oben verlaufend
@@ -4963,6 +4979,22 @@ final class WorldFx {
         boolean glow = settings.on("blockoutline.glow");
         double t = (System.currentTimeMillis() % 1_000_000L) / 1000.0;
         Vec3d centre = Vec3d.ofCenter(pos);
+        // nur die angesehene Seite (Ziel „face“) und eine feine Tönung innen
+        net.minecraft.util.math.Direction side = settings.get("blockoutline.target").equals("face") && client.crosshairTarget instanceof net.minecraft.util.hit.BlockHitResult hit ? hit.getSide() : null;
+        Box local = shape.getBoundingBox();
+        double plane = side == null ? 0 : side.getDirection() == net.minecraft.util.math.Direction.AxisDirection.POSITIVE ? local.getMax(side.getAxis()) : local.getMin(side.getAxis());
+        float tint = settings.number("blockoutline.tint") / 100f;
+        if (tint > 0) {
+            Box box = local.offset(pos).expand(0.003);
+            Vec3d[] c = new Vec3d[8];
+            for (int i = 0; i < 8; i++) c[i] = new Vec3d((i & 1) == 0 ? box.minX : box.maxX, (i & 2) == 0 ? box.minY : box.maxY, (i & 4) == 0 ? box.minZ : box.maxZ);
+            if (side == null) for (int[] q : CUBE_FACES) quad(c[q[0]], c[q[1]], c[q[2]], c[q[3]], first, tint, tint);
+            else {
+                int axis = side.getAxis() == net.minecraft.util.math.Direction.Axis.X ? 1 : side.getAxis() == net.minecraft.util.math.Direction.Axis.Y ? 2 : 4;
+                int b1 = axis == 1 ? 2 : 1, b2 = axis == 4 ? 2 : 4, base = side.getDirection() == net.minecraft.util.math.Direction.AxisDirection.POSITIVE ? axis : 0;
+                quad(c[base], c[base | b1], c[base | b1 | b2], c[base | b2], first, tint, tint);
+            }
+        }
         if (style.equals("energy")) { // Flächen leicht nach innen versetzt, schimmern im Takt
             Box box = shape.getBoundingBox().offset(pos).expand(0.002);
             Vec3d[] c = new Vec3d[8];
@@ -4975,6 +5007,10 @@ final class WorldFx {
         }
         int[] index = {0};
         shape.forEachEdge((x1, y1, z1, x2, y2, z2) -> {
+            if (side != null) {
+                var axis = side.getAxis();
+                if (Math.abs(axis.choose(x1, y1, z1) - plane) > 1e-4 || Math.abs(axis.choose(x2, y2, z2) - plane) > 1e-4) return;
+            }
             Vec3d a = new Vec3d(pos.getX() + x1, pos.getY() + y1, pos.getZ() + z1), b = new Vec3d(pos.getX() + x2, pos.getY() + y2, pos.getZ() + z2);
             Vec3d out = a.add(b).multiply(0.5).subtract(centre).multiply(0.004); // minimal nach außen gegen Flimmern
             a = a.add(out);
@@ -5016,6 +5052,17 @@ final class WorldFx {
                     float beat = 0.5f + 0.5f * (float) Math.sin(t * 4);
                     line(a, b, width * (3 + 4 * beat), first, 0.1f + 0.15f * beat);
                     line(a, b, width, Ui.mix(first, 0xFFFFFF, 0.3f * beat), 1f);
+                }
+                case "gradient", "pastel" -> { // Farbverlauf über den Block (Ecke zu Ecke), wandert langsam; Pastell: weiche Regenbogentöne
+                    boolean pastel = style.equals("pastel");
+                    for (int k = 0; k < 6; k++) {
+                        Vec3d from = a.lerp(b, k / 6.0), to = a.lerp(b, (k + 1) / 6.0), mid = from.lerp(to, 0.5).subtract(Vec3d.of(pos));
+                        double along = (mid.x + mid.y + mid.z) / 3 + t * 0.15;
+                        int color = pastel ? java.awt.Color.HSBtoRGB((float) (along % 1), 0.38f, 1f) & 0xFFFFFF
+                            : Ui.mix(first, second, 0.5f + 0.5f * (float) Math.sin(along * Math.PI * 2));
+                        if (glow) line(from, to, width * 4, color, 0.14f);
+                        line(from, to, width, color, 1f);
+                    }
                 }
                 case "rainbow" -> {
                     int color = java.awt.Color.HSBtoRGB((float) ((t * 0.25 + edge * 0.08) % 1), 0.75f, 1f) & 0xFFFFFF;

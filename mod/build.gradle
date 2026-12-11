@@ -3,7 +3,7 @@ plugins {
     id 'net.fabricmc.fabric-loom-remap' version '1.14-SNAPSHOT'
 }
 
-version = '0.3.9'
+version = '0.4.0'
 group = 'de.whitevisuals'
 
 def apiArtifact = 'net.fabricmc.fabric-api:fabric-api:0.141.1+1.21.11'
@@ -141,6 +141,7 @@ tasks.register('prodClientGameTest', net.fabricmc.loom.task.prod.ClientProductio
     if (project.hasProperty('v19')) jvmArgs.add('-Dwv.v19=true')
     if (project.hasProperty('v20')) jvmArgs.add('-Dwv.v20=true')
     if (project.hasProperty('menu')) jvmArgs.add('-Dwv.menu=true')
+    if (project.hasProperty('refs')) jvmArgs.add('-Dwv.refs=true')
     if (project.hasProperty('hmi')) mods.from(configurations.hmiMod)
     if (project.hasProperty('nobake')) jvmArgs.add('-Dwv.nobake=true')
     // Alle Module und jede Auswahl einzeln, dann alle zusammen:  gradle prodClientGameTest -Pall  (mit -PnoShaders für die Fassung ohne Shader)

@@ -20,6 +20,10 @@ public final class SkinScreen extends Screen {
     private String notice = "";
     private long noticeAt;
     private final long opened = System.currentTimeMillis();
+    /** Modellwechsel: Zeitpunkt für die Dreh-Blende der Figur, gleitende Markierung im Umschalter (0 = klassisch, 1 = schmal) */
+    private long switched;
+    private float knob = -1, yaw = 200;
+    private long lastFrame;
 
     public SkinScreen(Screen parent) {
         super(Text.translatable("whitevisuals.skin.title"));
@@ -46,19 +50,22 @@ public final class SkinScreen extends Screen {
         Ui.icon(context, Ui.Icon.PERSON, x + 12, y + 11, 9, WHITE);
         Ui.bold(context, Text.translatable("whitevisuals.skin.title").getString(), x + 25, y + 12, WHITE);
         context.fill(Math.round(x + 12), Math.round(y + 27), Math.round(x + W - 12), Math.round(y + 28), 0x14FFFFFF);
-        // Vorschau: Gesicht mit Hutschicht, groß und pixelgenau
-        float px = x + 16, py = y + 40;
-        Ui.round(context, px - 4, py - 4, 56, 56, 8, 0x40000000);
-        if (Skins.asset() != null) {
-            context.drawTexture(RenderPipelines.GUI_TEXTURED, Skins.ID, Math.round(px), Math.round(py), 8, 8, 48, 48, 8, 8, 64, 64);
-            context.drawTexture(RenderPipelines.GUI_TEXTURED, Skins.ID, Math.round(px), Math.round(py), 40, 8, 48, 48, 8, 8, 64, 64);
-        } else {
-            Ui.icon(context, Ui.Icon.PERSON, px + 12, py + 12, 24, 0x66FFFFFF);
-        }
+        // Vorschau: die eigene Figur in 3D, dreht sich ruhig; beim Modellwechsel eine weiche Drehung mit kurzem Einfedern
+        float px = x + 12, py = y + 34;
+        Ui.round(context, px, py, 64, 64, 8, 0x40000000);
+        Ui.round(context, px + 14, py + 58, 36, 2, 1, 0x1AFFFFFF); // Boden
+        long now = System.currentTimeMillis();
+        float dt = lastFrame == 0 ? 0 : Math.min(0.1f, (now - lastFrame) / 1000f);
+        lastFrame = now;
+        yaw += dt * 22;
+        if (client.player != null) figure(context, px, py, appear, now);
+        else if (Skins.asset() != null) { // im Hauptmenü ohne Spieler: Gesicht weich vergrößert
+            context.drawTexture(RenderPipelines.GUI_TEXTURED, Skins.ID, Math.round(px + 12), Math.round(py + 10), 8, 8, 40, 40, 8, 8, 64, 64);
+            context.drawTexture(RenderPipelines.GUI_TEXTURED, Skins.ID, Math.round(px + 12), Math.round(py + 10), 40, 8, 40, 40, 8, 8, 64, 64);
+        } else Ui.icon(context, Ui.Icon.PERSON, px + 20, py + 18, 24, 0x66FFFFFF);
         float bx = x + 84, bw = W - 96;
         button(context, mouseX, mouseY, bx, y + 38, bw, tr("whitevisuals.skin.choose"), true);
-        String model = settings.get("skin.model").equals("slim") ? tr("whitevisuals.skin.slim") : tr("whitevisuals.skin.classic");
-        button(context, mouseX, mouseY, bx, y + 58, bw, tr("whitevisuals.skin.model") + ": " + model, false);
+        modelSwitch(context, mouseX, mouseY, bx, y + 58, bw, settings.get("skin.model").equals("slim"));
         button(context, mouseX, mouseY, bx, y + 78, bw, tr("whitevisuals.skin.reset"), false);
         String state = Skins.asset() != null ? tr("whitevisuals.skin.active") : tr("whitevisuals.skin.none");
         Ui.text(context, state, x + 16, y + 102, Skins.asset() != null ? WHITE : SOFT);
@@ -69,6 +76,45 @@ public final class SkinScreen extends Screen {
 
     private static String tr(String key) {
         return Text.translatable(key).getString();
+    }
+
+    /** Die eigene Figur; nach einem Modellwechsel eine volle Drehung (weich ein- und auslaufend) und leichtes Einfedern */
+    private void figure(DrawContext context, float px, float py, float appear, long now) {
+        var player = client.player;
+        float t = switched == 0 ? 1 : Math.min(1, (now - switched) / 520f);
+        float ease = t < 0.5f ? 4 * t * t * t : 1 - (float) Math.pow(-2 * t + 2, 3) / 2;
+        float pop = 1 - 0.08f * (float) Math.sin(Math.PI * t);
+        var state = client.getEntityRenderDispatcher().getAndUpdateRenderState(player, 1f);
+        if (state instanceof net.minecraft.client.render.entity.state.LivingEntityRenderState living) {
+            living.bodyYaw = yaw + 360 * ease;
+            living.relativeHeadYaw = 0;
+            living.pitch = 0;
+            living.displayName = null;
+            living.invisible = false;
+        }
+        int x1 = Math.round(px + 4), y1 = Math.round(py + 2), x2 = Math.round(px + 60), y2 = Math.round(py + 60);
+        float size = (y2 - y1) / 2.3f * pop * (0.9f + 0.1f * appear);
+        context.addEntity(state, size / player.getScale(), new org.joml.Vector3f(0, player.getHeight() / 2 + 0.0625f, 0),
+            new org.joml.Quaternionf().rotateZ((float) Math.PI).rotateX((float) Math.toRadians(-8)),
+            new org.joml.Quaternionf().rotateX((float) Math.toRadians(8)), x1, y1, x2, y2);
+    }
+
+    /** Umschalter klassisch | schmal: weiße Markierung gleitet weich zur gewählten Hälfte */
+    private void modelSwitch(DrawContext context, int mouseX, int mouseY, float x, float y, float w, boolean slim) {
+        float target = slim ? 1 : 0;
+        knob = knob < 0 ? target : knob + (target - knob) * 0.22f;
+        if (Math.abs(target - knob) < 0.002f) knob = target;
+        boolean over = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + 16;
+        Ui.round(context, x, y, w, 16, 6, over ? 0x24FFFFFF : 0x14FFFFFF);
+        Ui.outline(context, x, y, w, 16, 6, over ? 0x66FFFFFF : 0x26FFFFFF);
+        float half = (w - 4) / 2;
+        Ui.round(context, x + 2 + half * knob, y + 2, half, 12, 4.5f, 0xE6FFFFFF);
+        String[] labels = {tr("whitevisuals.skin.classic"), tr("whitevisuals.skin.slim")};
+        for (int i = 0; i < 2; i++) {
+            float lit = 1 - Math.abs(knob - i); // Schrift wechselt mit der Markierung von Weiß zu Schwarz
+            int c = Ui.mix(0xFFFFFF, 0x000000, lit);
+            Ui.text(context, labels[i], x + 2 + half * i + (half - Ui.width(labels[i])) / 2f, y + 4, 0xFF000000 | c);
+        }
     }
 
     private void button(DrawContext context, int mouseX, int mouseY, float x, float y, float w, String label, boolean primary) {
@@ -88,7 +134,10 @@ public final class SkinScreen extends Screen {
         if (mx >= bx && mx < bx + bw) {
             if (my >= y + 38 && my < y + 54) choose();
             else if (my >= y + 58 && my < y + 74) {
-                Visuals.settings.set("skin.model", Visuals.settings.get("skin.model").equals("slim") ? "classic" : "slim");
+                String pick = mx < bx + bw / 2 ? "classic" : "slim";
+                if (pick.equals(Visuals.settings.get("skin.model"))) return true;
+                Visuals.settings.set("skin.model", pick);
+                switched = System.currentTimeMillis();
                 Visuals.settings.save();
                 Sounds.play(true, volume());
             } else if (my >= y + 78 && my < y + 94) {

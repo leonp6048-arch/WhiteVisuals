@@ -137,6 +137,35 @@ public final class Hud {
                     Ui.round(context, bx, y + 2, 2, 18, 1, 0xFF000000 | color);
                 }
             }
+            case "dark" -> { // einzelne dunkle, durchscheinende Fächer, das gewählte mit leuchtendem Rand in der Farbe
+                for (int slot = 0; slot < 9; slot++) {
+                    Ui.round(context, x + 1.5f + slot * 20, y + 1.5f, 19, 19, 2.5f, 0x9C0C0C10);
+                    Ui.outline(context, x + 1.5f + slot * 20, y + 1.5f, 19, 19, 2.5f, 0x1FFFFFFF);
+                }
+                Hud.glow(context, sx, y + 1, 20, 20, 3, color, 0.55f);
+                Ui.outline(context, sx, y + 1, 20, 20, 3, 0xFF000000 | color);
+            }
+            case "pixel" -> pixelFrame(context, x, y, Math.round(sx), color);
+            case "vine" -> { // dunkles Glas, oben eine Ranke mit Blättern und Blüten, Auswahl als gepunkteter grüner Rahmen
+                Ui.round(context, x, y, 182, 22, 4, 0xB00E120E);
+                int flower = 0xFF000000 | Ui.mix(settings.color("hotbar.frame"), 0xFFFFFF, 0.2f);
+                for (int i = 0; i < 182; i++) {
+                    int vy = y - 1 + (int) Math.round(Math.sin(i / 6.0) * 1.1);
+                    context.fill(x + i, vy, x + i + 1, vy + 1, 0xFF3E6A34);
+                    if (i % 9 == 3) context.fill(x + i, vy - 1, x + i + 2, vy, 0xFF7CC860);
+                    if (i % 30 == 14) {
+                        context.fill(x + i - 1, vy, x + i + 2, vy + 1, flower);
+                        context.fill(x + i, vy - 1, x + i + 1, vy + 2, flower);
+                    }
+                }
+                int s = Math.round(sx);
+                for (int k = 0; k < 20; k += 2) {
+                    context.fill(s + k, y + 1, s + k + 1, y + 2, 0xFF8CE06A);
+                    context.fill(s + k, y + 20, s + k + 1, y + 21, 0xFF8CE06A);
+                    context.fill(s, y + 1 + k, s + 1, y + 2 + k, 0xFF8CE06A);
+                    context.fill(s + 19, y + 1 + k, s + 20, y + 2 + k, 0xFF8CE06A);
+                }
+            }
             default -> { // glass
                 Ui.card(context, x, y, 182, 22, 8, color, 0.85f);
                 Ui.round(context, sx, y + 1, 20, 20, 7, Ui.alpha(color, 0.16f));
@@ -171,14 +200,55 @@ public final class Hud {
             context.drawStackOverlay(client.textRenderer, stack, x + 3 + slot * 20, y + 3);
         }
         ItemStack offhand = client.player.getOffHandStack();
+        boolean right = client.player.getMainArm() == net.minecraft.util.Arm.RIGHT;
+        int ox = right ? x - 26 : x + 186;
         if (!offhand.isEmpty()) {
-            int ox = client.player.getMainArm() == net.minecraft.util.Arm.RIGHT ? x - 26 : x + 186;
-            if (style.equals("solid")) Ui.round(context, ox, y, 22, 22, 6, 0xF0121216);
-            else if (!style.equals("minimal")) Ui.card(context, ox, y, 22, 22, 8, color, 0.85f);
+            sideSlot(context, style, ox, y, color);
             context.drawItem(offhand, ox + 3, y + 3);
             context.drawStackOverlay(client.textRenderer, offhand, ox + 3, y + 3);
+            ox += right ? -26 : 26;
+        }
+        if (settings.on("hotbar.head")) { // eigenes Gesicht in einem Fach neben der Leiste
+            sideSlot(context, style, ox, y, color);
+            PlayerSkinDrawer.draw(context, client.player.getSkin(), ox + 3, y + 3, 16);
         }
         return true;
+    }
+
+    /** Einzelnes Fach neben der Schnellleiste (Zweithand, Gesicht) im Stil der Leiste */
+    private void sideSlot(DrawContext context, String style, int x, int y, int color) {
+        switch (style) {
+            case "solid" -> Ui.round(context, x, y, 22, 22, 6, 0xF0121216);
+            case "minimal" -> {}
+            case "dark", "vine" -> Ui.round(context, x + 1.5f, y + 1.5f, 19, 19, 2.5f, 0x9C0C0C10);
+            case "pixel" -> {
+                int f = 0xFF000000 | settings.color("hotbar.frame");
+                context.fill(x, y, x + 22, y + 22, 0xFF000000 | Ui.mix(f, 0x000000, 0.45f));
+                context.fill(x + 1, y + 1, x + 21, y + 21, f);
+                context.fill(x + 2, y + 2, x + 20, y + 20, 0xFF000000 | Ui.mix(f, 0x18161C, 0.75f));
+            }
+            default -> Ui.card(context, x, y, 22, 22, 8, color, 0.85f);
+        }
+    }
+
+    /** Pixel-Rahmen: Holz- oder Pastellrahmen mit Lichtkante, Fächer mit Innenschatten, Auswahl als doppelter Rahmen */
+    private void pixelFrame(DrawContext context, int x, int y, int s, int color) {
+        int f = settings.color("hotbar.frame"), dark = 0xFF000000 | Ui.mix(f, 0x000000, 0.45f);
+        context.fill(x - 1, y - 1, x + 183, y + 23, dark);
+        context.fill(x, y, x + 182, y + 22, 0xFF000000 | f);
+        context.fill(x, y, x + 182, y + 1, 0xFF000000 | Ui.mix(f, 0xFFFFFF, 0.4f));
+        for (int slot = 0; slot < 9; slot++) {
+            int sx = x + 2 + slot * 20;
+            context.fill(sx, y + 2, sx + 18, y + 20, 0xE0000000 | Ui.mix(f, 0x18161C, 0.75f));
+            context.fill(sx, y + 2, sx + 18, y + 3, 0x66000000); // Innenschatten oben und links
+            context.fill(sx, y + 3, sx + 1, y + 20, 0x66000000);
+        }
+        int c = 0xFF000000 | color;
+        context.fill(s - 1, y - 1, s + 21, y + 1, c);
+        context.fill(s - 1, y + 21, s + 21, y + 23, c);
+        context.fill(s - 1, y + 1, s + 1, y + 21, c);
+        context.fill(s + 19, y + 1, s + 21, y + 21, c);
+        context.fill(s + 1, y + 1, s + 3, y + 2, 0xFFFFFFFF); // Glanz oben links
     }
 
     void render(DrawContext context) {
@@ -223,6 +293,8 @@ public final class Hud {
         if (settings.enabled("arraylist")) element(context, "arraylist", () -> arrayList(context));
         if (settings.enabled("notifications")) notifications(context);
         if (settings.enabled("playtime")) element(context, "playtime", () -> playtime(context, client));
+        if (settings.enabled("widgets") && settings.on("widgets.gauge")) element(context, "gauge", () -> gauge(context, client));
+        if (settings.enabled("widgets")) element(context, "badges", () -> badges(context, client));
         if (settings.enabled("keystrokes")) element(context, "keystrokes", () -> keystrokes(context, client));
         if (settings.enabled("armorwarn")) armorWarning(context, client);
         effectNotify(context, client);
@@ -1311,21 +1383,135 @@ public final class Hud {
         matrices.popMatrix();
     }
 
-    /** Rüstung mit Haltbarkeit links neben der Schnellleiste (nicht verkleinert) */
+    /**
+     * Rüstung mit Haltbarkeit neben der Schnellleiste (nicht verkleinert). Anordnung: Reihe rechts, Spalte rechts oder
+     * geteilt (Werkzeug und Elytra links, Rüstung rechts); Wert als Prozent, Zahl oder feiner Balken; dazu die Totems.
+     */
     private void armor(DrawContext context, MinecraftClient client) {
         int color = settings.color("armorhud.color");
-        List<ItemStack> worn = new ArrayList<>();
+        String layout = settings.get("armorhud.layout"), value = settings.get("armorhud.value");
+        List<ItemStack> worn = new ArrayList<>(), tools = new ArrayList<>();
         for (EquipmentSlot slot : WORN) {
             ItemStack stack = client.player.getEquippedStack(slot);
-            if (!stack.isEmpty()) worn.add(stack);
+            if (stack.isEmpty()) continue;
+            (layout.equals("split") && stack.isOf(net.minecraft.item.Items.ELYTRA) ? tools : worn).add(stack);
         }
-        if (worn.isEmpty()) return;
-        int x = context.getScaledWindowWidth() / 2 + 99, y = context.getScaledWindowHeight() - 20;
-        Ui.card(context, x - 3, y - 2, worn.size() * 17 + 4, 20, 7, color, 0.8f);
-        for (int i = 0; i < worn.size(); i++) {
-            context.drawItem(worn.get(i), x + i * 17, y);
-            context.drawStackOverlay(client.textRenderer, worn.get(i), x + i * 17, y);
+        ItemStack held = client.player.getMainHandStack();
+        if (settings.on("armorhud.held") && held.isDamageable()) tools.add(0, held);
+        int totems = 0;
+        if (settings.on("armorhud.totems")) {
+            var inventory = client.player.getInventory();
+            for (int i = 0; i < inventory.size(); i++) if (inventory.getStack(i).isOf(net.minecraft.item.Items.TOTEM_OF_UNDYING)) totems += inventory.getStack(i).getCount();
         }
+        int sw = context.getScaledWindowWidth(), sh = context.getScaledWindowHeight();
+        if (layout.equals("row")) {
+            worn.addAll(tools);
+            if (worn.isEmpty() && totems == 0) return;
+            int x = sw / 2 + 99, y = sh - 20, n = worn.size() + (totems > 0 ? 1 : 0);
+            Ui.card(context, x - 3, y - 2, n * 17 + 4, 20, 7, color, 0.8f);
+            for (int i = 0; i < worn.size(); i++) armorItem(context, client, worn.get(i), x + i * 17, y, value, false);
+            if (totems > 0) totemCount(context, x + worn.size() * 17, y, totems);
+            return;
+        }
+        // Spalten: von unten nach oben, Wert rechts neben dem Symbol
+        if (layout.equals("column")) worn.addAll(0, tools);
+        int right = sw / 2 + 99, bottom = sh - 18;
+        for (int i = 0; i < worn.size(); i++) armorItem(context, client, worn.get(worn.size() - 1 - i), right, bottom - i * 17, value, true);
+        if (totems > 0) totemCount(context, right, bottom - worn.size() * 17, totems);
+        if (layout.equals("split")) {
+            int left = sw / 2 - 91 - 26 - (client.player.getOffHandStack().isEmpty() ? 0 : 26) - (settings.enabled("hotbar") && settings.on("hotbar.head") ? 26 : 0) - 44;
+            for (int i = 0; i < tools.size(); i++) armorItem(context, client, tools.get(tools.size() - 1 - i), left, bottom - i * 17, value, true);
+        }
+    }
+
+    /** Ein Gegenstand mit Haltbarkeit: Farbe von Grün über Gelb nach Rot; side = Wert rechts daneben statt im Symbol */
+    private void armorItem(DrawContext context, MinecraftClient client, ItemStack stack, int x, int y, String value, boolean side) {
+        context.drawItem(stack, x, y);
+        if (!stack.isDamageable() || value.equals("none")) {
+            if (!side) context.drawStackOverlay(client.textRenderer, stack, x, y);
+            return;
+        }
+        int max = stack.getMaxDamage(), left = max - stack.getDamage();
+        float f = left / (float) Math.max(1, max);
+        int c = 0xFF000000 | (f > 0.5f ? Ui.mix(0xFFD23F, 0x6AFF7A, (f - 0.5f) * 2) : Ui.mix(0xFF4D5E, 0xFFD23F, f * 2));
+        if (value.equals("bar")) {
+            Ui.round(context, x + 1, y + 15, 14, 2, 1, 0x99000000);
+            Ui.round(context, x + 1, y + 15, Math.max(1, 14 * f), 2, 1, c);
+            return;
+        }
+        String text = value.equals("number") ? String.valueOf(left) : Math.round(f * 100) + "%";
+        if (side) {
+            Ui.bold(context, text, x + 18.5f, y + 4.5f, 0xA0000000);
+            Ui.bold(context, text, x + 18, y + 4, c);
+        } else count(context, text, x + 17, y + 17);
+    }
+
+    private void totemCount(DrawContext context, int x, int y, int totems) {
+        context.drawItem(new ItemStack(net.minecraft.item.Items.TOTEM_OF_UNDYING), x, y);
+        count(context, String.valueOf(totems), x + 17, y + 17);
+    }
+
+    /** Ziel-Bogen: drei Viertel eines Kreises füllen sich bis zum Ziel, Prozent in der Mitte, darunter Wert und Ziel */
+    private float[] gauge(DrawContext context, MinecraftClient client) {
+        String source = settings.get("widgets.source");
+        float goal = settings.number("widgets.goal"), value;
+        switch (source) {
+            case "durability" -> {
+                ItemStack held = client.player.getMainHandStack();
+                goal = held.isDamageable() ? held.getMaxDamage() : 1;
+                value = held.isDamageable() ? goal - held.getDamage() : 0;
+            }
+            case "day" -> value = client.world.getTimeOfDay() / 24000L;
+            case "blocks" -> value = Stats.blocks();
+            case "hits" -> value = Stats.hits();
+            case "health" -> {
+                value = client.player.getHealth();
+                goal = client.player.getMaxHealth();
+            }
+            default -> value = client.player.totalExperience;
+        }
+        float part = Math.max(0, Math.min(1, value / Math.max(1, goal)));
+        int color = settings.color("widgets.color");
+        float x = width - 70, y = 6, cx = x + 32, cy = y + 30, r = 24;
+        // Bogen aus dicht gesetzten runden Punkten: glatt in jeder Größe, ohne Treppen
+        int steps = 150;
+        for (int i = 0; i <= steps; i++) {
+            double a = Math.toRadians(135 + 270.0 * i / steps);
+            boolean on = i <= part * steps;
+            float px = cx + (float) Math.cos(a) * r, py = cy + (float) Math.sin(a) * r;
+            Ui.round(context, px - 2.5f, py - 2.5f, 5, 5, 2.5f, on ? 0xFF000000 | color : 0x33FFFFFF);
+        }
+        String percent = Math.round(part * 100) + "%";
+        Ui.bold(context, percent, cx - Ui.boldWidth(percent) / 2f, cy - 4, WHITE);
+        String count = (int) value + "/" + (int) goal;
+        Ui.bold(context, count, cx - Ui.boldWidth(count) / 2f, y + 60, WHITE);
+        String label = Text.translatable("whitevisuals.widgets." + source).getString();
+        Ui.text(context, label, cx - Ui.width(label) / 2f, y + 72, 0xFFB8B8C0);
+        return new float[] {x, y, 64, 82};
+    }
+
+    /** Plaketten: Tag der Welt, Sitzungszeit, FPS, je ein kleines dunkles Glasfeld */
+    private float[] badges(DrawContext context, MinecraftClient client) {
+        List<String> parts = new ArrayList<>();
+        if (settings.on("widgets.days")) parts.add(Text.translatable("whitevisuals.widgets.daycount", client.world.getTimeOfDay() / 24000L).getString());
+        if (settings.on("widgets.session")) {
+            long seconds = (System.currentTimeMillis() - SESSION_START) / 1000;
+            parts.add(String.format(Locale.ROOT, "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60));
+        }
+        if (settings.on("widgets.fps")) parts.add(client.getCurrentFps() + " FPS");
+        if (parts.isEmpty()) return null;
+        int color = settings.color("widgets.color");
+        float total = 0;
+        for (String part : parts) total += Ui.width(part) + 14;
+        total += (parts.size() - 1) * 3;
+        float x = width - total - 6, y = 96, at = x; // oben rechts unter dem Ziel-Bogen, frei von Rüstung und Schnellleiste
+        for (String part : parts) {
+            float w = Ui.width(part) + 14;
+            Ui.black(context, at, y, w, 16, 4, color, 0.85f);
+            Ui.text(context, part, at + 7, y + 4, WHITE);
+            at += w + 3;
+        }
+        return new float[] {x, y, total, 16};
     }
 
     /* Ein Gegenstand in Bildschirm-Einheiten bei (x, y), size = Anteil von 16 */

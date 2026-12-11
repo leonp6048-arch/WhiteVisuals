@@ -39,6 +39,10 @@ public final class HudGameTest implements FabricClientGameTest {
             perf(context, Path.of(System.getProperty("wv.perf")));
             return;
         }
+        if (Boolean.getBoolean("wv.refs")) {
+            refs(context);
+            return;
+        }
         if (Boolean.getBoolean("wv.menu")) {
             menu(context);
             return;
@@ -2084,6 +2088,71 @@ public final class HudGameTest implements FabricClientGameTest {
             context.runOnClient(client -> de.whitevisuals.Visuals.testWheel());
             context.waitTicks(5);
             context.takeScreenshot("swapwheel");
+            context.runOnClient(client -> client.setScreen(null));
+        }
+    }
+
+    /** Neue Stile aus den Vorlagen: Schnellleiste, Leben/Hunger/Erfahrung, Rüstung, Widgets, Block-Rahmen, Hand, Totem, Haustier, Skin-Wechsel */
+    private void refs(ClientGameTestContext context) {
+        context.waitForScreen(TitleScreen.class);
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            world.getClientWorld().waitForChunksRender();
+            irisShaders(context, false);
+            for (String command : new String[] {"gamemode survival @a", "time set 6000", "weather clear", "tp @a ~ ~ ~ 30 35", "xp add @a 43 levels", "xp add @a 40 points",
+                "effect give @a minecraft:resistance infinite 255 true", "effect give @a minecraft:saturation 1 0 true",
+                "item replace entity @a armor.head with minecraft:diamond_helmet[minecraft:damage=120]", "item replace entity @a armor.chest with minecraft:elytra[minecraft:damage=40]",
+                "item replace entity @a armor.legs with minecraft:netherite_leggings", "item replace entity @a armor.feet with minecraft:diamond_boots[minecraft:damage=300]",
+                "item replace entity @a weapon.mainhand with minecraft:diamond_pickaxe[minecraft:damage=500]", "item replace entity @a weapon.offhand with minecraft:totem_of_undying",
+                "item replace entity @a hotbar.1 with minecraft:netherite_sword", "item replace entity @a hotbar.2 with minecraft:diamond_axe", "item replace entity @a hotbar.3 with minecraft:diamond_shovel",
+                "item replace entity @a hotbar.4 with minecraft:golden_carrot 25", "item replace entity @a hotbar.5 with minecraft:cobblestone 52", "item replace entity @a hotbar.6 with minecraft:firework_rocket 27",
+                "give @a minecraft:totem_of_undying 3", "effect give @a minecraft:hunger 4 40 true"}) world.getServer().runCommand(command);
+            context.waitTicks(80);
+            String hud = "\"hotbar\",\"statusbars\",\"armorhud\",\"widgets\"";
+            config(hud, "\"hotbar.style\":\"dark\",\"hotbar.color\":\"#b58cff\",\"statusbars.health\":\"pixel\",\"statusbars.healthcolor\":\"#6ad8ff\",\"statusbars.food\":\"pixel\",\"statusbars.foodicon\":\"mushroom\",\"statusbars.foodcolor\":\"#e8283a\","
+                + "\"statusbars.armor\":\"pixel\",\"statusbars.xp\":\"rainbow\",\"armorhud.layout\":\"split\",\"widgets.source\":\"durability\"");
+            context.waitTicks(40);
+            context.takeScreenshot("refs-dark-pixel");
+            config(hud, "\"hotbar.style\":\"pixel\",\"hotbar.frame\":\"#d8b48a\",\"hotbar.color\":\"#8ce06a\",\"hotbar.head\":\"on\",\"statusbars.health\":\"pixel\",\"statusbars.food\":\"pixel\",\"statusbars.foodicon\":\"moon\","
+                + "\"statusbars.foodcolor\":\"#ffd23f\",\"statusbars.xp\":\"vine\",\"statusbars.level\":\"outline\",\"armorhud.layout\":\"column\",\"armorhud.value\":\"number\"");
+            context.waitTicks(40);
+            context.takeScreenshot("refs-pixel-vine");
+            config(hud, "\"hotbar.style\":\"vine\",\"hotbar.frame\":\"#ff9ad6\",\"statusbars.health\":\"minimal\",\"statusbars.food\":\"minimal\",\"statusbars.xp\":\"striped\",\"statusbars.xpcolor\":\"#ff7ac8\","
+                + "\"armorhud.layout\":\"row\",\"armorhud.value\":\"bar\",\"widgets.source\":\"day\"");
+            context.waitTicks(40);
+            context.takeScreenshot("refs-vine-minimal");
+            // Block-Rahmen: nur die angesehene Seite, Pastell, leicht getönt
+            world.getServer().runCommand("tp @a ~ ~ ~ 30 70");
+            config("\"blockoutline\"", "\"blockoutline.style\":\"pastel\",\"blockoutline.target\":\"face\",\"blockoutline.tint\":\"14\"");
+            context.waitTicks(40);
+            context.takeScreenshot("refs-outline-face");
+            config("\"blockoutline\"", "\"blockoutline.style\":\"gradient\",\"blockoutline.color\":\"#ffd23f\",\"blockoutline.color2\":\"#ff4fb0\"");
+            context.waitTicks(40);
+            context.takeScreenshot("refs-outline-gradient");
+            world.getServer().runCommand("tp @a ~ ~ ~ 30 10");
+            // Hand-Look, Totem-Design, neue Schwerter
+            world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:netherite_sword");
+            config("\"totemskin\",\"swords\"", "\"totemskin.design\":\"shades\",\"swords.design\":\"bubblegum\"");
+            context.waitTicks(40);
+            context.takeScreenshot("refs-totem-sword");
+            world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:air");
+            for (String[] look : new String[][] {{"gloves", "neon", "amethyst"}, {"armored", "crystal", "aqua"}, {"candy", "royal", "aqua"}}) {
+                config("\"handskin\",\"totemskin\",\"swords\"", "\"handskin.style\":\"" + look[0] + "\",\"totemskin.design\":\"" + look[1] + "\",\"swords.design\":\"" + look[2] + "\"");
+                context.waitTicks(40);
+                context.takeScreenshot("refs-hand-" + look[0]);
+            }
+            world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:air");
+            config("\"handskin\"", "\"handskin.style\":\"sleeve\"");
+            context.waitTicks(40);
+            context.takeScreenshot("refs-hand-sleeve");
+            // Haustier und Skin-Wechsel
+            config("\"pet\"", "\"pet.type\":\"totemling\"");
+            context.runOnClient(client -> client.options.setPerspective(net.minecraft.client.option.Perspective.THIRD_PERSON_FRONT));
+            context.waitTicks(40);
+            context.takeScreenshot("refs-pet-totemling");
+            context.runOnClient(client -> client.options.setPerspective(net.minecraft.client.option.Perspective.FIRST_PERSON));
+            context.runOnClient(client -> client.setScreen(new de.whitevisuals.SkinScreen(null)));
+            context.waitTicks(20);
+            context.takeScreenshot("refs-skin");
             context.runOnClient(client -> client.setScreen(null));
         }
     }

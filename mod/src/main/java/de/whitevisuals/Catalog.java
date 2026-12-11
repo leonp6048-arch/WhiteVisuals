@@ -17,7 +17,7 @@ public final class Catalog {
     public static final List<String> CATEGORIES = List.of("hud", "effects", "world", "hand", "cosmetics", "extra");
     public static final Map<String, Module> MODULES = new LinkedHashMap<>();
     /** Elemente, die der HUD-Editor verschieben kann */
-    public static final List<String> LAYOUT = List.of("island", "column", "potions", "keystrokes", "inventory", "targethud", "compass", "bossbar", "scoreboard", "paperdoll", "fthelper", "enchants", "itemcounter", "debuginfo", "killcards", "kithelper", "hotkeys", "playtime", "arraylist");
+    public static final List<String> LAYOUT = List.of("island", "column", "potions", "keystrokes", "inventory", "targethud", "compass", "bossbar", "scoreboard", "paperdoll", "fthelper", "enchants", "itemcounter", "debuginfo", "killcards", "kithelper", "hotkeys", "playtime", "arraylist", "gauge", "badges");
     /** Gilt für alles, was keine eigene Farbe hat. */
     public static final Option ACCENT = color("design.accent", "#ffffff");
     /** ClickGUI-Thema: Akzent, Tönung und Deckkraft der Glasflächen, Modul-Icons */
@@ -40,7 +40,11 @@ public final class Catalog {
         module("armorwarn", "hud", color("armorwarn.color", "#ffb020"), choice("armorwarn.value", "percent", "percent", "number"), slider("armorwarn.below", 20, 5, 50));
         // Namensschilder anderer Spieler: nur Werte, die der Client ohnehin kennt; sichtbar wie im Spiel (nie durch Wände)
         module("nametags", "hud", toggle("nametags.health", true), toggle("nametags.armor", true), toggle("nametags.ping", true), toggle("nametags.totem", true));
-        module("armorhud", "hud", color("armorhud.color", "accent"));
+        module("armorhud", "hud", color("armorhud.color", "accent"), choice("armorhud.layout", "row", "row", "column", "split"), choice("armorhud.value", "percent", "none", "bar", "percent", "number"),
+            toggle("armorhud.held", true), toggle("armorhud.totems", true));
+        // kleine Anzeigen: Ziel-Bogen und Plaketten für Tage, Sitzung und FPS
+        module("widgets", "hud", color("widgets.color", "accent"), toggle("widgets.gauge", true), choice("widgets.source", "xp", "xp", "durability", "day", "blocks", "hits", "health"),
+            slider("widgets.goal", 1000, 10, 10000), toggle("widgets.days", true), toggle("widgets.session", true), toggle("widgets.fps", true));
         module("inventory", "hud", color("inventory.color", "accent"));
         module("saturation", "hud", color("saturation.color", "#ffb020"));
         module("cooldowns", "hud", color("cooldowns.color", "accent"));
@@ -60,14 +64,18 @@ public final class Catalog {
         module("kithelper", "hud", color("kithelper.color", "#ffb020"), toggle("kithelper.totem", true), toggle("kithelper.gapples", true), slider("kithelper.mingapples", 4, 1, 32),
             toggle("kithelper.pearls", true), slider("kithelper.minpearls", 4, 1, 16), toggle("kithelper.potions", false));
         module("itemcounter", "hud", color("itemcounter.color", "accent"), toggle("itemcounter.ammo", true), toggle("itemcounter.blocks", true));
-        module("statusbars", "hud", choice("statusbars.health", "bar", "vanilla", "bar", "pill", "segments", "numeric", "icons"), color("statusbars.healthcolor", "#ff4d5e"),
-            choice("statusbars.food", "bar", "vanilla", "bar", "pill", "segments", "numeric", "icons"), color("statusbars.foodcolor", "#ffb020"),
-            choice("statusbars.armor", "bar", "vanilla", "bar", "pill", "segments", "numeric", "icons"), color("statusbars.armorcolor", "#9cc8ff"));
+        module("statusbars", "hud", choice("statusbars.health", "bar", "vanilla", "bar", "pill", "segments", "numeric", "icons", "pixel", "minimal"), color("statusbars.healthcolor", "#ff4d5e"),
+            choice("statusbars.food", "bar", "vanilla", "bar", "pill", "segments", "numeric", "icons", "pixel", "minimal"), color("statusbars.foodcolor", "#ffb020"),
+            choice("statusbars.foodicon", "drumstick", "drumstick", "mushroom", "moon", "gem", "apple", "heart"),
+            choice("statusbars.armor", "bar", "vanilla", "bar", "pill", "segments", "numeric", "icons", "pixel", "minimal"), color("statusbars.armorcolor", "#9cc8ff"),
+            choice("statusbars.xp", "gradient", "vanilla", "bar", "gradient", "rainbow", "striped", "vine", "dotted"), color("statusbars.xpcolor", "#7cff6a"), color("statusbars.xpcolor2", "#4fe3ff"),
+            choice("statusbars.level", "clean", "vanilla", "clean", "outline", "hidden"));
         module("hitcounter", "hud", color("hitcounter.color", "accent"));
         module("effectnotify", "hud", color("effectnotify.color", "accent"));
         module("lowhp", "hud", color("lowhp.color", "#ff3b50"), slider("lowhp.threshold", 6, 2, 14),
             toggle("lowhp.tint", true));
-        module("hotbar", "hud", choice("hotbar.style", "glass", "glass", "slots", "minimal", "solid", "pill", "neon", "dock", "split", "frost", "smoke", "outline", "chest"), color("hotbar.color", "accent"));
+        module("hotbar", "hud", choice("hotbar.style", "glass", "glass", "slots", "minimal", "solid", "pill", "neon", "dock", "split", "frost", "smoke", "outline", "chest", "dark", "pixel", "vine"), color("hotbar.color", "accent"),
+            color("hotbar.frame", "#e8c8d8"), toggle("hotbar.head", false));
         // Eigenes Aussehen für Inventar, Truhen und Shulker-Kisten
         // Truhen, Fässer, Shulker: Welt bleibt sichtbar, Fenster seitlich, eigener Look, die geöffnete Truhe leuchtet
         module("chestview", "hud", choice("chestview.style", "inventory", "inventory", "frost", "glass", "smoke", "outline", "dark", "light", "neon", "minimal", "carbon"), choice("chestview.side", "right", "center", "right", "left"),
@@ -184,7 +192,7 @@ public final class Catalog {
             "sheep", "wizard", "mushroom", "headphones", "cowboy", "astronaut", "headset_studio", "headset_neon"), slider("mobcosmetics.size", 100, 50, 200),
             color("mobcosmetics.tint", "#ffd23f"), slider("mobcosmetics.tintstrength", 0, 0, 100));
         module("skin", "cosmetics", choice("skin.model", "classic", "classic", "slim"));
-        module("pet", "cosmetics", choice("pet.type", "fox", "fox", "cat", "slime", "spirit", "bee", "phantom", "owl", "bat", "dragon", "penguin", "axolotl", "frog"), choice("pet.spot", "shoulder", "shoulder", "float"), color("pet.tint", "#8fc4ff"), slider("pet.tintstrength", 0, 0, 100));
+        module("pet", "cosmetics", choice("pet.type", "fox", "fox", "cat", "slime", "spirit", "bee", "phantom", "owl", "bat", "dragon", "penguin", "axolotl", "frog", "totemling", "mushroom", "star"), choice("pet.spot", "shoulder", "shoulder", "float"), color("pet.tint", "#8fc4ff"), slider("pet.tintstrength", 0, 0, 100));
         module("pixelart", "cosmetics", toggle("pixelart.walk", true), toggle("pixelart.elytra", true), slider("pixelart.amount", 100, 30, 250),
             slider("pixelart.size", 100, 50, 200), choice("pixelart.who", "self", "self", "players"));
         module("aura", "cosmetics", choice("aura.style", "stars", "stars", "snow", "orbit", "embers", "runes", "hearts", "galaxy", "bubbles", "petals", "lightning", "rings"), color("aura.color", "#ffd140"), color("aura.color2", "#ff80cc"));
@@ -217,8 +225,9 @@ public final class Catalog {
         module("blockfx", "effects", toggle("blockfx.break", true), choice("blockfx.breakstyle", "edges", "edges", "shatter", "implode", "rings", "dust"),
             toggle("blockfx.place", true), choice("blockfx.placestyle", "edges", "edges", "fall", "ripple", "flash", "scan"), color("blockfx.color", "accent"));
         // Eigener Rahmen um den anvisierten Block statt des schwarzen des Spiels: folgt der Form (Treppen, Stufen …)
-        module("blockoutline", "effects", choice("blockoutline.style", "line", "line", "energy", "neon", "dashed", "corners", "breathe", "rainbow"),
-            color("blockoutline.color", "#ff5a36"), color("blockoutline.color2", "#8fc4ff"), slider("blockoutline.width", 100, 50, 300), toggle("blockoutline.glow", true));
+        module("blockoutline", "effects", choice("blockoutline.style", "line", "line", "energy", "neon", "dashed", "corners", "breathe", "rainbow", "gradient", "pastel"),
+            color("blockoutline.color", "#ff5a36"), color("blockoutline.color2", "#8fc4ff"), slider("blockoutline.width", 100, 50, 300), toggle("blockoutline.glow", true),
+            choice("blockoutline.target", "block", "block", "face"), slider("blockoutline.tint", 0, 0, 60));
         module("blockoverlay", "effects", choice("blockoverlay.style", "fill", "fill", "glass", "pulse", "corners", "scan"), color("blockoverlay.color", "accent"), slider("blockoverlay.opacity", 22, 5, 70));
 
         module("sky", "world", color("sky.color", "#1a1440"), color("sky.fog", "#4a3a80"), slider("sky.fogdistance", 100, 25, 100),
@@ -305,8 +314,10 @@ public final class Catalog {
         // Not Enough Animations (tr7zw): der Launcher lädt die Mod beim nächsten Start von Modrinth, wenn das Modul an ist
         module("nea", "hand");
         // Eigene Schwert-Designs, nur Aussehen und nur die eigenen Schwerter
-        module("swords", "hand", choice("swords.design", "inferno", "inferno", "frostbite", "voidblade", "royal", "laser", "jade", "sakura", "storm", "solar", "phantom", "crimson", "abyss"),
+        module("swords", "hand", choice("swords.design", "inferno", "inferno", "frostbite", "voidblade", "royal", "laser", "jade", "sakura", "storm", "solar", "phantom", "crimson", "abyss", "bubblegum", "amethyst", "aqua"),
             toggle("swords.tools", true));
+        module("totemskin", "hand", choice("totemskin.design", "shades", "shades", "mono", "neon", "crystal", "royal", "ghost", "pixel"));
+        module("handskin", "hand", choice("handskin.style", "gloves", "gloves", "fingerless", "armored", "golden", "sleeve", "ice", "candy", "shadow"));
         module("realhands", "hand", choice("realhands.style", "natural", "natural", "relaxed", "close", "wide", "pro"), slider("realhands.height", 0, -100, 100), slider("realhands.sway", 100, 0, 250), slider("realhands.bob", 100, 0, 200));
         module("outline", "hand", choice("outline.mode", "glass", "glass", "flow", "outline", "aura", "space", "nebula", "gradient"), color("outline.color", "#b58cff"),
             color("outline.color2", "#4fd8ff"), slider("outline.fill", 45, 0, 100), slider("outline.width", 3, 1, 8), slider("outline.glow", 70, 0, 100),
@@ -321,7 +332,8 @@ public final class Catalog {
         module("fthelper", "hud", color("fthelper.color", "accent"), toggle("fthelper.eventcoords", true));
         module("trajectories", "extra", color("trajectories.color", "#ffffff"), color("trajectories.color2", "#8fc4ff"), toggle("trajectories.marker", true), toggle("trajectories.info", true),
             toggle("trajectories.pearl", true), toggle("trajectories.bow", true), toggle("trajectories.crossbow", true), toggle("trajectories.trident", true), toggle("trajectories.throwables", true), toggle("trajectories.windcharge", true), toggle("trajectories.potions", true), toggle("trajectories.xp", true), toggle("trajectories.rod", true));
-        module("waypoints", "extra", color("waypoints.color", "#4fe3ff"), toggle("waypoints.labels", true), toggle("waypoints.arrows", true), toggle("waypoints.arrowdistance", true), toggle("waypoints.friends", true), color("waypoints.friendcolor", "#7fb2ff"));
+        module("waypoints", "extra", color("waypoints.color", "#4fe3ff"), toggle("waypoints.labels", true), toggle("waypoints.arrows", true), toggle("waypoints.arrowdistance", true), toggle("waypoints.friends", true), color("waypoints.friendcolor", "#7fb2ff"),
+            choice("waypoints.style", "beacon", "beacon", "compact", "minimal"));
         module("chathelper", "extra");
         module("eathelper", "extra");
         module("friends", "extra", color("friends.color", "#7fb2ff"), toggle("friends.panel", true));

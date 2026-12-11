@@ -487,7 +487,8 @@ public final class MenuScreen extends Screen {
     /** Breite der Vorschau rechts neben den Einstellungen eines Cosmetics */
     private static final int PREVIEW = 112;
     private float previewYaw = 200, dragAnchor;
-    private long lastDrag, lastFrame;
+    private long lastDrag, lastFrame, changedAt;
+    private String lastLook = "";
 
     private boolean previewing() {
         return !presetsOpen && editing != null && editing != DESIGN && editing.category().equals("cosmetics") && client.player != null;
@@ -522,16 +523,25 @@ public final class MenuScreen extends Screen {
         var player = client.player;
         int x1 = Math.round(originX + (W + 10) * scale), x2 = Math.round(originX + (W + 2 + PREVIEW) * scale);
         int y1 = Math.round(originY + 30 * scale), y2 = Math.round(originY + (H - 26) * scale);
+        // Design gewechselt: weiche Drehung und kurzes Einfedern statt hartem Umspringen
+        StringBuilder look = new StringBuilder(editing.id());
+        for (var option : editing.options()) look.append('|').append(settings.get(option.key()));
+        if (!look.toString().equals(lastLook)) {
+            if (!lastLook.isEmpty() && lastLook.startsWith(editing.id() + "|")) changedAt = System.currentTimeMillis();
+            lastLook = look.toString();
+        }
+        float t = changedAt == 0 ? 1 : Math.min(1, (System.currentTimeMillis() - changedAt) / 480f);
+        float ease = t < 0.5f ? 4 * t * t * t : 1 - (float) Math.pow(-2 * t + 2, 3) / 2, pop = 1 - 0.07f * (float) Math.sin(Math.PI * t);
         var state = client.getEntityRenderDispatcher().getAndUpdateRenderState(player, 1f);
         if (state instanceof net.minecraft.client.render.entity.state.LivingEntityRenderState living) {
-            living.bodyYaw = previewYaw;
+            living.bodyYaw = previewYaw + 360 * ease;
             living.relativeHeadYaw = 0;
             living.pitch = 0;
             living.displayName = null;
             living.invisible = false;
         }
         // Figur so klein, dass Hut, Flügel, Haustier, Aura und Gegenstand ganz ins Fenster passen (vorher füllte sie es und wurde abgeschnitten)
-        float size = Math.min((y2 - y1) / 3.4f, (x2 - x1) / 1.9f);
+        float size = Math.min((y2 - y1) / 3.4f, (x2 - x1) / 1.9f) * pop;
         // Welt-Cosmetics (Aura, Hut, Kopfhörer-Funken) flach dazu: Hinteres vor der Figur zeichnen, Vorderes danach darüber
         float[] quads = Visuals.effects == null ? new float[0] : Visuals.effects.previewQuads(client, player.getYaw() - previewYaw);
         float cx = (x1 + x2) / 2f, cy = (y1 + y2) / 2f, middle = player.getHeight() / 2 + 0.0625f;

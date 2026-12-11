@@ -108,6 +108,17 @@ public final class Stats {
         }
     }
 
+    private static int blocks;
+
+    /** Abgebaute Blöcke seit dem Start des Spiels */
+    static int blocks() {
+        return blocks;
+    }
+
+    static void blockBroken() {
+        blocks++;
+    }
+
     static int hits() {
         return hits;
     }

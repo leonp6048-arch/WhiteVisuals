@@ -51,6 +51,12 @@ DESIGNS = {
                     grip=["#2a0a0a", "#120404"], pommel="#ff3b50", width=2.4, wave=0.8),
     "abyss": dict(blade=["#022a2e", "#0a8a8f", "#8ffff4"], core="#e0fffc", edge="#011416", guard=["#1a2a2c", "#3a5a5c"],
                   grip=["#0a1a1c", "#1a3a3c"], pommel="#4fe3ff", width=2.5, facets=True),
+    "bubblegum": dict(blade=["#ff4fb0", "#ff9ad6", "#fff0fa"], core="#ffffff", edge="#8a1a5a", guard=["#ffd0ec", "#c84a9a"],
+                      grip=["#ffffff", "#ffc8e8"], pommel="#ff4fb0", width=2.4, glow=True),
+    "amethyst": dict(blade=["#4a1a8a", "#9a5aff", "#e8d8ff"], core="#ffffff", edge="#24083a", guard=["#2a1a3a", "#6a4a8a"],
+                     grip=["#1a1024", "#3a2450"], pommel="#c8a8ff", width=2.5, facets=True),
+    "aqua": dict(blade=["#0a7a8a", "#4fe3e3", "#e0fffc"], core="#ffffff", edge="#04363e", guard=["#b8f0ff", "#4a9ab0"],
+                 grip=["#5a3a8a", "#2a1a4a"], pommel="#9a6aff", width=2.4),
 }
 
 

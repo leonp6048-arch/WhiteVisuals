@@ -358,6 +358,46 @@ def frog():
     return {"": body, "eyes": eye}
 
 
+@pet("totemling")
+def totemling():
+    """kleine Totem-Figur: goldener Kopf, grüne Augen, abstehende Ärmchen"""
+    body, eye = Model(), Model()
+    gold = lambda p: mix(0xFFE27A, 0xC98A1A, (9 - p[1]) / 9)
+    body.ellipsoid((0, 8.2, 0), (2.9, 2.8, 2.6), gold, 14, 10, power=3.0)        # Kopf, fast eckig
+    body.ellipsoid((0, 3.6, 0), (2.2, 2.6, 1.8), gold, 12, 8, power=2.6)         # Körper
+    body.mirror(lambda s: body.tube((s * 2.0, 4.6, 0), (s * 4.6, 5.4, 0.2), 0.9, 0.6, 0xC98A1A, 8))
+    body.mirror(lambda s: body.ellipsoid((s * 4.9, 5.5, 0.2), (0.8, 0.8, 0.6), 0xFFE27A, 8, 6))
+    body.ellipsoid((0, 7.0, 2.45), (1.2, 0.3, 0.25), 0x7A4A10, 8, 4)             # Mund
+    eyes(eye, 1.1, 8.8, 2.4, 0.55, 0x2FBF6A)
+    return {"": body, "eyes": eye}
+
+
+@pet("mushroom")
+def mushroom():
+    """Pilz mit roter, weiß gepunkteter Kappe"""
+    body, eye = Model(), Model()
+    cap = lambda p: 0xFFFFFF if math.sin(p[0] * 2.1) * math.sin(p[2] * 2.1 + 0.8) > 0.55 and p[1] > 8.2 else 0xD8283A
+    body.ellipsoid((0, 3.4, 0), (2.2, 3.4, 2.2), 0xF2ECDD, 12, 8)                 # Stiel
+    body.ellipsoid((0, 8.4, 0), (4.6, 2.6, 4.6), cap, 16, 10)                     # Kappe
+    body.ellipsoid((0, 7.0, 0), (3.8, 0.6, 3.8), 0xE8D8C0, 14, 4)                 # Lamellen
+    body.ellipsoid((0, 2.6, 2.05), (0.7, 0.25, 0.2), 0x6A3A2A, 6, 4)              # Mund
+    eyes(eye, 0.95, 4.2, 2.0, 0.45, 0x2A1A14)
+    return {"": body, "eyes": eye}
+
+
+@pet("star")
+def star():
+    """leuchtender Stern mit runden Zacken"""
+    body, eye = Model(), Model()
+    shine = lambda p: mix(0xFFFBE0, 0xFFC23A, math.hypot(p[0], p[1] - 6.5) / 5.5)
+    body.ellipsoid((0, 6.5, 0), (2.6, 2.6, 1.6), shine, 12, 8)
+    for k in range(5):
+        a = math.radians(90 + k * 72)
+        body.tube((0, 6.5, 0), (math.cos(a) * 5.2, 6.5 + math.sin(a) * 5.2, 0), 1.6, 0.35, shine, 8)
+    eyes(eye, 0.9, 7.0, 1.45, 0.45, 0x3A2A10)
+    return {"": body, "eyes": eye}
+
+
 # Gelenke beweglicher Teile (rechte Seite; Flügel links gespiegelt): dort setzt Cosmetics.java sie an
 PIVOTS = {
     "fox_tail": (0, 4.8, -4.4), "cat_tail": (0, 4.4, -4.2), "spirit_tail": (0, 4.2, -1.2), "dragon_tail": (0, 4.4, -4.4),
