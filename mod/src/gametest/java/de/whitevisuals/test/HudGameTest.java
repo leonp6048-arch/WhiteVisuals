@@ -39,6 +39,10 @@ public final class HudGameTest implements FabricClientGameTest {
             perf(context, Path.of(System.getProperty("wv.perf")));
             return;
         }
+        if (Boolean.getBoolean("wv.prev")) {
+            previews(context);
+            return;
+        }
         if (Boolean.getBoolean("wv.refs")) {
             refs(context);
             return;
@@ -2088,6 +2092,34 @@ public final class HudGameTest implements FabricClientGameTest {
             context.runOnClient(client -> de.whitevisuals.Visuals.testWheel());
             context.waitTicks(5);
             context.takeScreenshot("swapwheel");
+            context.runOnClient(client -> client.setScreen(null));
+        }
+    }
+
+    /** Menü-Vorschau: Statusleisten in zwei Stilen, dann jedes Cosmetic, während das Modul selbst aus ist */
+    private void previews(ClientGameTestContext context) {
+        context.waitForScreen(TitleScreen.class);
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            world.getClientWorld().waitForChunksRender();
+            irisShaders(context, false);
+            world.getServer().runCommand("time set 6000");
+            config("\"statusbars\"", "\"statusbars.health\":\"pixel\",\"statusbars.food\":\"pixel\",\"statusbars.foodicon\":\"mushroom\",\"statusbars.foodcolor\":\"#e8283a\",\"statusbars.armor\":\"pixel\",\"statusbars.xp\":\"rainbow\"");
+            context.waitTicks(40);
+            context.runOnClient(client -> client.setScreen(MenuScreen.testOpen(null)));
+            context.waitTicks(10);
+            context.runOnClient(client -> ((MenuScreen) client.currentScreen).testEdit("statusbars"));
+            context.waitTicks(15);
+            context.takeScreenshot("prev-statusbars-pixel");
+            config("\"statusbars\"", "\"statusbars.health\":\"vanilla\",\"statusbars.food\":\"vanilla\",\"statusbars.armor\":\"vanilla\",\"statusbars.xp\":\"vanilla\"");
+            context.waitTicks(40);
+            context.takeScreenshot("prev-statusbars-vanilla");
+            config("", "");
+            context.waitTicks(40);
+            for (String module : new String[] {"cape", "picture", "wings", "headwear", "backpack", "mood", "helditem", "mobcosmetics", "skin", "pet", "pixelart", "aura", "armorfx", "emotes", "trails", "hat"}) {
+                context.runOnClient(client -> ((MenuScreen) client.currentScreen).testEdit(module));
+                context.waitTicks(15);
+                context.takeScreenshot("prev-" + module);
+            }
             context.runOnClient(client -> client.setScreen(null));
         }
     }

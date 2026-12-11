@@ -293,7 +293,7 @@ public final class Catalog {
             toggle("handtrail.onhit", true), toggle("handtrail.oneat", true), toggle("handtrail.always", false), slider("handtrail.length", 350, 100, 1500),
             slider("handtrail.width", 100, 30, 300), slider("handtrail.brightness", 100, 20, 150), slider("handtrail.rise", 30, 0, 200), slider("handtrail.sway", 30, 0, 200),
             slider("handtrail.turbulence", 20, 0, 200), slider("handtrail.flicker", 20, 0, 100));
-        module("camera", "hand", slider("camera.distance", 4, 1, 12), slider("camera.offset", 0, -30, 30), toggle("camera.throughwalls", false),
+        module("camera", "hand", slider("camera.distance", 4, 1, 12), slider("camera.offset", 0, -30, 30),
             toggle("camera.smooth", false), slider("camera.smoothspeed", 80, 20, 300));
         module("animations", "hand", toggle("animations.inventory", true), toggle("animations.perspective", true), toggle("animations.pearl", true),
             slider("animations.duration", 300, 100, 1000),

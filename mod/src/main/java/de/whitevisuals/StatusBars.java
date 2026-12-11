@@ -2,6 +2,8 @@ package de.whitevisuals;
 
 import java.util.Locale;
 import java.util.Map;
+import net.minecraft.client.gl.RenderPipelines;
+import net.minecraft.util.Identifier;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.entity.player.PlayerEntity;
 
@@ -60,8 +62,12 @@ public final class StatusBars {
     public static boolean xp(DrawContext context, PlayerEntity player) {
         String style = style("xp");
         if (style == null) return false;
-        int x = context.getScaledWindowWidth() / 2 - 91, y = context.getScaledWindowHeight() - 29;
-        float part = Math.max(0, Math.min(1, player.experienceProgress));
+        xpBar(context, style, context.getScaledWindowWidth() / 2 - 91, context.getScaledWindowHeight() - 29, Math.max(0, Math.min(1, player.experienceProgress)));
+        return true;
+    }
+
+    /** Erfahrungsleiste 182 × 5 an (x, y), part = Füllung 0…1 */
+    private static void xpBar(DrawContext context, String style, int x, int y, float part) {
         int a = Visuals.settings.color("statusbars.xpcolor"), b = Visuals.settings.color("statusbars.xpcolor2");
         double t = System.currentTimeMillis() / 1000.0;
         int fill = Math.round(182 * part);
@@ -100,7 +106,41 @@ public final class StatusBars {
                 if (fill > 2) context.fill(x + 1, y + 1, x + fill - 1, y + 2, 0x40FFFFFF); // Glanz oben
             }
         }
-        return true;
+    }
+
+    /** Menü-Vorschau: Rüstung, Leben, Hunger und Erfahrung mit Beispielwerten im gewählten Stil (81 breit, etwa 44 hoch) */
+    public static void preview(DrawContext context, int x, int y) {
+        Settings s = Visuals.settings;
+        row(context, s.get("statusbars.armor"), "armor", x, y, 6, 0, s.color("statusbars.armorcolor"), false);
+        row(context, s.get("statusbars.health"), "health", x, y + 12, 7, 2, s.color("statusbars.healthcolor"), false);
+        row(context, s.get("statusbars.food"), "food", x, y + 24, 6.5f, 0, s.color("statusbars.foodcolor"), true);
+        var matrices = context.getMatrices();
+        matrices.pushMatrix();
+        matrices.translate(x, y + 38);
+        matrices.scale(81 / 182f, 81 / 182f * 1.6f);
+        String xp = s.get("statusbars.xp");
+        if (xp.equals("vanilla")) {
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, Identifier.ofVanilla("hud/experience_bar_background"), 0, 0, 182, 5);
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, Identifier.ofVanilla("hud/experience_bar_progress"), 182, 5, 0, 0, 0, 0, 113, 5);
+        } else xpBar(context, xp, 0, 0, 0.62f);
+        matrices.popMatrix();
+    }
+
+    /** Eine Zeile der Vorschau; value in Symbolen (10 = voll), extra = Absorption */
+    private static void row(DrawContext context, String style, String kind, int x, int y, float value, float extra, int color, boolean mirror) {
+        if (style.equals("vanilla")) {
+            String base = kind.equals("health") ? "hud/heart/" : "hud/" + kind + "_";
+            for (int i = 0; i < 10; i++) {
+                int sx = x + (mirror ? 9 - i : i) * 8;
+                float filled = value - i;
+                String back = kind.equals("health") ? "hud/heart/container" : base + "empty";
+                context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, Identifier.ofVanilla(back), sx, y, 9, 9);
+                if (filled > 0) context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, Identifier.ofVanilla(base + (filled >= 1 ? "full" : "half")), sx, y, 9, 9);
+            }
+            return;
+        }
+        if (style.equals("pixel")) pixels(context, kind.equals("health") ? HEART : kind.equals("armor") ? CHEST : foodIcon(), x, y, value, 10, extra, color, mirror);
+        else draw(context, style, kind.equals("health") ? Ui.Icon.HEART : kind.equals("armor") ? Ui.Icon.SHIELD : Ui.Icon.DROP, x, y, value, 10, extra, color, mirror);
     }
 
     /** Stufe über der Erfahrungsleiste; false = das Spiel zeichnet sie */

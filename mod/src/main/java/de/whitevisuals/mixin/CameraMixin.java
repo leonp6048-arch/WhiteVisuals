@@ -57,7 +57,7 @@ abstract class CameraMixin {
         float distance = de.whitevisuals.Visuals.cameraDistance(third);
         if (third && distance > 0) {
             setPos(eye);
-            float d = de.whitevisuals.Visuals.cameraThroughWalls() ? distance : clipToSpace(distance);
+            float d = clipToSpace(distance); // nie durch Wände (Server-Regeln)
             moveBy(-d, 0, de.whitevisuals.Visuals.cameraOffset());
         }
         net.minecraft.util.math.Vec3d smoothed = de.whitevisuals.Visuals.smoothCamera(pos, eye, third);

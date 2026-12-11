@@ -187,6 +187,7 @@ public final class MenuScreen extends Screen {
         try {
             if (presetsOpen || editing != null) detail(context, mouseX, mouseY, appear);
             else {
+                settings.preview = null;
                 board(context, mouseX, mouseY, appear);
                 renderPanel(context, mouseX, mouseY, delta);
             }
@@ -491,7 +492,12 @@ public final class MenuScreen extends Screen {
     private String lastLook = "";
 
     private boolean previewing() {
-        return !presetsOpen && editing != null && editing != DESIGN && editing.category().equals("cosmetics") && client.player != null;
+        return !presetsOpen && editing != null && editing != DESIGN && (editing.category().equals("cosmetics") && client.player != null || bars());
+    }
+
+    /** Leben, Hunger, Rüstung: Vorschau der Symbole statt der Figur */
+    private boolean bars() {
+        return editing != null && editing.id().equals("statusbars");
     }
 
     /**
@@ -502,6 +508,15 @@ public final class MenuScreen extends Screen {
         float x = W + 6;
         Ui.black(context, x, 0, PREVIEW, H, 14, panel(), 0.95f * glass() * appear);
         Ui.bold(context, tr("whitevisuals.preview"), x + 12, 11, WHITE);
+        if (bars()) { // Beispielwerte im gewählten Stil, zweifach vergrößert
+            var matrices = context.getMatrices();
+            matrices.pushMatrix();
+            matrices.translate(x + (PREVIEW - 81 * 1.2f) / 2f, 40);
+            matrices.scale(1.2f, 1.2f);
+            StatusBars.preview(context, 0, 0);
+            matrices.popMatrix();
+            return;
+        }
         String hint = tr("whitevisuals.preview.hint");
         Ui.text(context, hint, x + PREVIEW / 2f - Ui.width(hint) / 2f, H - 16, SOFT);
         Ui.round(context, x + PREVIEW * 0.2f, H - 30, PREVIEW * 0.6f, 3, 1.5f, 0x1AFFFFFF); // Boden
@@ -569,6 +584,19 @@ public final class MenuScreen extends Screen {
             context.createNewRootLayer();
             FlatQuads.add(context, front, 0, frontEnd, Ui.fade, clip);
         }
+        // Bild über dem Kopf: in der Welt ein Billboard, hier flach über der Figur (wippt wie im Spiel)
+        if (editing.id().equals("picture")) {
+            var texture = Pictures.texture(settings.get("picture.image"));
+            if (texture != null) {
+                float side = (float) (settings.number("picture.size") / 100.0 * 0.8 * size);
+                float top = cy - (player.getHeight() + 0.1f + settings.number("picture.height") / 100f - middle) * size
+                    + (float) Math.sin(System.currentTimeMillis() / 600.0) * size * 0.05f;
+                top = Math.max(top, y1 + side); // bleibt im Fenster
+                context.createNewRootLayer();
+                context.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, texture, Math.round(cx - side / 2), Math.round(top - side),
+                    0, 0, Math.round(side), Math.round(side), Math.round(side), Math.round(side));
+            }
+        }
     }
 
     /** Fenster für Einstellungen eines Moduls und für Configs */
@@ -620,7 +648,9 @@ public final class MenuScreen extends Screen {
         }
         if (preview) preview(context, appear);
         context.getMatrices().popMatrix();
-        if (preview) previewFigure(context);
+        // das bearbeitete Cosmetic ist in der Vorschau (und im Bild dahinter) zu sehen, auch wenn es noch aus ist
+        settings.preview = preview && !bars() ? editing.id() : null;
+        if (preview && !bars()) previewFigure(context);
     }
 
     private void back() {
@@ -1311,6 +1341,7 @@ public final class MenuScreen extends Screen {
 
     @Override
     public void removed() {
+        settings.preview = null;
         settings.save();
     }
 

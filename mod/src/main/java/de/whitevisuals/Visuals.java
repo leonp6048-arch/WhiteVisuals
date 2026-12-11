@@ -334,10 +334,6 @@ public final class Visuals {
         return 0.6f + (target - 0.6f) * ease;
     }
 
-    public static boolean cameraThroughWalls() {
-        return on("camera") && settings.on("camera.throughwalls");
-    }
-
     public static float cameraOffset() {
         return on("camera") ? settings.number("camera.offset") / 10f : 0;
     }

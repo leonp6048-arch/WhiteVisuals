@@ -47,8 +47,11 @@ public final class Settings {
     }
 
     /** Wirksam an: gewählt und nicht gerade vom Server-Schutz gesperrt */
+    /** Im Menü gerade bearbeitetes Cosmetic: gilt für die Vorschau als an */
+    volatile String preview;
+
     boolean enabled(String module) {
-        return modules.contains(module) && !blocked.contains(module);
+        return (modules.contains(module) || module.equals(preview)) && !blocked.contains(module);
     }
 
     /** Für den Spieltest: Zustand im Speicher ersetzen, ohne Datei */

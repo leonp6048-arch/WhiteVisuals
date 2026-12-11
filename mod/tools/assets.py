@@ -1856,7 +1856,6 @@ T2 = {
 "option.splashes": ["Spritzer beim Laufen", "Walking splashes", "Бризки при ходьбі", "Брызги при ходьбе"],
 "option.switch": ["Schalter", "Switch", "Перемикач", "Переключатель"],
 "option.temperature": ["Temperatur", "Temperature", "Температура", "Температура"],
-"option.throughwalls": ["Durch Wände", "Through walls", "Крізь стіни", "Сквозь стены"],
 "option.throwables": ["Schneebälle und Eier", "Snowballs and eggs", "Сніжки й яйця", "Снежки и яйца"],
 "option.titles": ["Titel", "Titles", "Заголовки", "Заголовки"],
 "option.totems": ["Totems", "Totems", "Тотеми", "Тотемы"],
