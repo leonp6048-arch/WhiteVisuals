@@ -272,7 +272,12 @@ public final class Visuals {
 
     /** Wolken des Spiels aus (Wetter: eigene Wolken oder „Wolken entfernen“) */
     public static boolean cloudsRemoved() {
-        return on("weather") && (settings.on("weather.removeclouds") || settings.on("weather.clouds"));
+        return on("weather") && (settings.on("weather.removeclouds") || settings.on("weather.clouds")) || noSky("clouds");
+    }
+
+    /** Modul „nosky“: dieser Teil des Himmels (clouds, sun, moon, stars, sunset) wird nicht gezeichnet */
+    public static boolean noSky(String part) {
+        return on("nosky") && settings.on("nosky.no" + part);
     }
 
     /** Stärke des eigenen Wetters 0..1 (Dichte des Niederschlags) */

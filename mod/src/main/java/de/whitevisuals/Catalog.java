@@ -146,7 +146,7 @@ public final class Catalog {
             toggle("hitwave.blockpulse", true), slider("hitwave.brightness", 80, 20, 150), toggle("hitwave.glow", true));
         module("tntwave", "effects", color("tntwave.color", "#ffb347"), slider("tntwave.strength", 100, 20, 200), slider("tntwave.radius", 8, 3, 20),
             slider("tntwave.duration", 900, 300, 2000));
-        module("hiteffect", "effects", choice("hiteffect.mode", "bubble", "bubble", "sphere", "marker", "spiral", "fracture", "shrink", "crescent", "claws", "shader"),
+        module("hiteffect", "effects", choice("hiteffect.mode", "bubble", "bubble", "sphere", "marker", "spiral", "fracture", "shrink", "crescent", "claws", "bloom", "shader"),
             choice("hiteffect.colormode", "custom", "accent", "custom", "enemy"), color("hiteffect.color", "#8fc4ff"), color("hiteffect.color2", "#ffd23f"),
             slider("hiteffect.size", 100, 40, 250), toggle("hiteffect.glow", true), toggle("hiteffect.critsonly", false),
             choice("hiteffect.shaderstyle", "glass", "glass", "liquid", "lens"), slider("hiteffect.shaderduration", 450, 150, 1500), slider("hiteffect.shaderradius", 30, 10, 100),
@@ -228,7 +228,7 @@ public final class Catalog {
         module("blockoutline", "effects", choice("blockoutline.style", "line", "line", "energy", "neon", "dashed", "corners", "breathe", "rainbow", "gradient", "pastel"),
             color("blockoutline.color", "#ff5a36"), color("blockoutline.color2", "#8fc4ff"), slider("blockoutline.width", 100, 50, 300), toggle("blockoutline.glow", true),
             choice("blockoutline.target", "block", "block", "face"), slider("blockoutline.tint", 0, 0, 60));
-        module("blockoverlay", "effects", choice("blockoverlay.style", "fill", "fill", "glass", "pulse", "corners", "scan"), color("blockoverlay.color", "accent"), slider("blockoverlay.opacity", 22, 5, 70));
+        module("blockoverlay", "effects", choice("blockoverlay.style", "fill", "fill", "glass", "pulse", "corners", "scan", "lightning"), color("blockoverlay.color", "accent"), slider("blockoverlay.opacity", 22, 5, 70));
 
         module("sky", "world", color("sky.color", "#1a1440"), color("sky.fog", "#4a3a80"), slider("sky.fogdistance", 100, 25, 100),
             choice("sky.time", "night", "server", "sunrise", "day", "sunset", "night", "cycle"),
@@ -252,11 +252,13 @@ public final class Catalog {
         module("wetworld", "world", slider("wetworld.reflection", 60, 0, 100), slider("wetworld.wetness", 40, 0, 100), slider("wetworld.softness", 30, 0, 100),
             slider("wetworld.activity", 50, 0, 100), slider("wetworld.distortion", 40, 0, 100), toggle("wetworld.splashes", true), toggle("wetworld.rainonly", false),
             choice("wetworld.quality", "medium", "low", "medium", "high"), toggle("wetworld.rainsounds", false), slider("wetworld.rainvolume", 50, 0, 100), slider("wetworld.splashstrength", 100, 30, 300), slider("wetworld.wavelife", 1, 1, 5));
-        module("butterflies", "world", color("butterflies.color", "#8a5cff"), slider("butterflies.radius", 12, 4, 32), slider("butterflies.density", 30, 5, 100), slider("butterflies.size", 100, 50, 250));
+        module("butterflies", "world", choice("butterflies.style", "normal", "normal", "void"), color("butterflies.color", "#8a5cff"), slider("butterflies.radius", 12, 4, 32), slider("butterflies.density", 30, 5, 100), slider("butterflies.size", 100, 50, 250));
         module("birds", "world", choice("birds.species", "ravens", "ravens", "crows", "gulls", "falcons", "owls", "doves", "mix"),
             slider("birds.amount", 8, 1, 30), slider("birds.height", 24, 6, 80), slider("birds.speed", 100, 20, 300), slider("birds.radius", 18, 6, 60),
             toggle("birds.flap", true), slider("birds.flapspeed", 100, 30, 250), choice("birds.look", "natural", "natural", "mono"), color("birds.color", "#ffffff"));
         // Mit Shaderpack zusätzlich über die Nachtsicht des Packs (siehe GameRendererMixin)
+        // Himmel aufräumen: Wolken, Sonne, Mond, Sterne, Abendrot einzeln ausblenden
+        module("nosky", "world", toggle("nosky.noclouds", true), toggle("nosky.nosun", false), toggle("nosky.nomoon", false), toggle("nosky.nostars", false), toggle("nosky.nosunset", false));
         module("bright", "world", choice("bright.mode", "normal", "normal", "adaptive"), slider("bright.strength", 100, 10, 100));
         module("aspect", "world", choice("aspect.ratio", "r43", "r43", "r54", "r1610", "r11"));
         module("motionblur", "world", slider("motionblur.strength", 45, 10, 90));

@@ -2154,6 +2154,33 @@ public final class HudGameTest implements FabricClientGameTest {
             context.waitTicks(20);
             context.takeScreenshot("refs-skin");
             context.runOnClient(client -> client.setScreen(null));
+            // Aus dem Video: No Sky (Abend, Blick nach Westen), Blitz-Overlay, Leere-Falter, weißes Aufblühen beim Treffer
+            world.getServer().runCommand("time set 12600");
+            world.getServer().runCommand("tp @a ~ ~ ~ 90 -25");
+            context.waitTicks(40);
+            context.takeScreenshot("video-sky-before");
+            config("\"nosky\"", "\"nosky.nosun\":\"on\",\"nosky.nostars\":\"on\",\"nosky.nosunset\":\"on\"");
+            context.waitTicks(40);
+            context.takeScreenshot("video-nosky");
+            world.getServer().runCommand("time set 6000");
+            world.getServer().runCommand("tp @a ~ ~ ~ 30 70");
+            config("\"blockoverlay\"", "\"blockoverlay.style\":\"lightning\",\"blockoverlay.color\":\"#9fd8ff\"");
+            context.waitTicks(30);
+            context.takeScreenshot("video-overlay-lightning");
+            world.getServer().runCommand("time set 18000");
+            world.getServer().runCommand("tp @a ~ ~ ~ 30 15");
+            config("\"butterflies\"", "\"butterflies.style\":\"void\",\"butterflies.density\":\"70\",\"butterflies.size\":\"140\",\"butterflies.radius\":\"6\"");
+            context.waitTicks(120);
+            context.takeScreenshot("video-butterflies-void");
+            world.getServer().runCommand("time set 6000");
+            world.getServer().runCommand("execute at @p run summon minecraft:husk ^ ^ ^4 {NoAI:1b,Silent:1b}");
+            config("\"hiteffect\"", "\"hiteffect.mode\":\"bloom\",\"hiteffect.display\":\"1200\"");
+            context.waitTicks(40);
+            context.runOnClient(client -> {
+                for (var e : client.world.getEntities()) if (e instanceof net.minecraft.entity.mob.HuskEntity) de.whitevisuals.Visuals.testHit(e);
+            });
+            context.waitTicks(6);
+            context.takeScreenshot("video-hit-bloom");
         }
     }
 

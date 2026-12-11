@@ -4951,6 +4951,27 @@ final class WorldFx {
                     line(c[i], c[i].add(other.subtract(c[i]).multiply(0.28)), 0.02, color, 1f);
                 }
             }
+            case "lightning" -> { // Blitze zucken über jede Seite, springen alle 90 ms neu; helle Kanten
+                long step = now / 90;
+                for (int f = 0; f < CUBE_FACES.length; f++) {
+                    int[] q = CUBE_FACES[f];
+                    quad(c[q[0]], c[q[1]], c[q[2]], c[q[3]], color, base * 0.4f, base * 0.4f);
+                    Vec3d o = c[q[0]], du = c[q[1]].subtract(o), dv = c[q[3]].subtract(o);
+                    for (int k = 0; k < 2; k++) {
+                        Random jag = new Random(step * 31 + f * 7 + k);
+                        double u = 0.28 + k * 0.44 + (jag.nextDouble() - 0.5) * 0.12;
+                        Vec3d previous = o.add(du.multiply(u)).add(dv.multiply(0.06));
+                        for (int s = 1; s <= 7; s++) {
+                            u = Math.max(0.08, Math.min(0.92, u + (jag.nextDouble() - 0.5) * 0.22));
+                            Vec3d point = o.add(du.multiply(u)).add(dv.multiply(0.06 + 0.88 * s / 7));
+                            line(previous, point, 0.05, color, 0.22f);
+                            line(previous, point, 0.012, Ui.mix(color, 0xFFFFFF, 0.7f), 0.95f);
+                            previous = point;
+                        }
+                    }
+                }
+                for (int i = 0; i < 8; i++) for (int bit : CUBE_BITS) if ((i & bit) == 0) line(c[i], c[i | bit], 0.014, 0xFFFFFF, 0.95f);
+            }
             case "scan" -> { // ein Lichtband läuft von unten nach oben über den Block
                 for (int[] f : CUBE_FACES) quad(c[f[0]], c[f[1]], c[f[2]], c[f[3]], color, base * 0.5f, base * 0.5f);
                 double y = box.minY + (box.maxY - box.minY) * (t * 0.7 % 1.0);
@@ -5252,7 +5273,8 @@ final class WorldFx {
             }
             while (butterflyList.size() > wanted) butterflyList.remove(butterflyList.size() - 1);
         }
-        int color = settings.color("butterflies.color");
+        boolean voidLook = settings.get("butterflies.style").equals("void");
+        int color = voidLook ? Ui.mix(settings.color("butterflies.color"), 0x9FD8FF, 0.6f) : settings.color("butterflies.color");
         double t = now / 1000.0, size = settings.number("butterflies.size") / 100.0;
         VertexConsumer wings = consumers.getBuffer(RenderLayers.entityTranslucentEmissive(WING));
         List<Vec3d[]> bodies = new ArrayList<>(); // Körper und Schein danach in der Leuchtschicht (Schichtwechsel beendet den Flügel-Puffer)
@@ -5277,7 +5299,13 @@ final class WorldFx {
                 Vec3d front = p.add(along.multiply(h)), back = p.add(along.multiply(-h));
                 wingQuad(wings, front, front.add(out), back.add(out), back, tone, fade);
             }
-            bodies.add(new Vec3d[] {p, p.add(along.multiply(h * 0.7)), p.add(along.multiply(-h * 0.8))});
+            Vec3d[] body = {p, p.add(along.multiply(h * 0.7)), p.add(along.multiply(-h * 0.8)), null, null, null, null};
+            for (int s2 = -1, n = 3; s2 <= 1; s2 += 2, n += 2) { // Flügelspitzen für den Leuchtrand („void“)
+                Vec3d out = side.multiply(s2 * Math.cos(flap) * w).add(0, Math.sin(flap) * w, 0);
+                body[n] = p.add(along.multiply(h)).add(out);
+                body[n + 1] = p.add(along.multiply(-h)).add(out);
+            }
+            bodies.add(body);
             bodyStyle.add(new float[] {fade, Float.intBitsToFloat(tone)});
         }
         buffer = consumers.getBuffer(RenderLayers.eyes(GLOW));
@@ -5285,7 +5313,16 @@ final class WorldFx {
             Vec3d[] body = bodies.get(k);
             float fade = bodyStyle.get(k)[0];
             line(body[1], body[2], 0.018 * size, 0x14101C, 0.9f * fade); // Körper
-            orb(body[0], 0.18 * size, Float.floatToRawIntBits(bodyStyle.get(k)[1]), 0.14f * fade);
+            int tone = Float.floatToRawIntBits(bodyStyle.get(k)[1]);
+            orb(body[0], 0.18 * size, tone, 0.14f * fade);
+            if (voidLook) { // Leere-Falter: jeder Flügel leuchtet von innen, weiter Schein
+                int rim = Ui.mix(tone, 0xFFFFFF, 0.75f);
+                for (int n = 3; n <= 5; n += 2) {
+                    Vec3d wing = body[0].add(body[n]).add(body[n + 1]).multiply(1 / 3.0);
+                    orb(wing, 0.16 * size, rim, 0.45f * fade);
+                }
+                orb(body[0], 0.45 * size, tone, 0.18f * fade);
+            }
         }
     }
 
@@ -5754,6 +5791,19 @@ final class WorldFx {
                             line(previous, point, 0.05 * size * thick + 0.01, light, fade);
                         }
                         previous = point;
+                    }
+                }
+                case "bloom" -> { // weißes Aufblühen: weiter weicher Schein, heller Kern, vierzackige Sterne fliegen heraus
+                    orb(c, r * (2.0 + ease * 2.2), Ui.mix(color, 0xFFFFFF, 0.85f), 0.55f * fade);
+                    orb(c, r * 1.1, 0xFFFFFF, 0.9f * fade * (float) (1 - k));
+                    Random seed = new Random(h.born());
+                    for (int i = 0; i < 7; i++) {
+                        double a = seed.nextDouble() * Math.PI * 2, d = r * (0.5 + ease * (1.2 + seed.nextDouble()));
+                        Vec3d at = c.add(right.multiply(Math.cos(a) * d)).add(up.multiply(Math.sin(a) * d));
+                        double s = (0.12 + seed.nextDouble() * 0.14) * size * (1 - k * 0.5);
+                        line(at.subtract(right.multiply(s)), at.add(right.multiply(s)), s * 0.12, 0xFFFFFF, fade);
+                        line(at.subtract(up.multiply(s * 1.3)), at.add(up.multiply(s * 1.3)), s * 0.12, 0xFFFFFF, fade);
+                        orb(at, s * 1.8, light, 0.45f * fade);
                     }
                 }
                 case "claws" -> { // Krallen: drei schräge Risse quer über das Ziel

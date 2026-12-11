@@ -2001,6 +2001,16 @@ T.update({
 })
 
 T.update({f"whitevisuals.{k}": v for k, v in {
+    "module.nosky": ["No Sky", "No Sky", "Без неба", "Без неба"],
+    "desc.nosky": ["Räumt den Himmel auf: Wolken weg, auf Wunsch auch Sonne, Mond, Sterne und Abendrot. Mit Shaderpack zeichnet das Pack seinen Himmel selbst.",
+        "Clears the sky: no clouds, and optionally no sun, moon, stars or sunset glow. With a shader pack the pack draws its own sky.",
+        "Прибирає небо: без хмар, за бажанням також без сонця, місяця, зірок і заграви. Із шейдерпаком небо малює сам пак.",
+        "Убирает небо: без облаков, по желанию также без солнца, луны, звёзд и заката. С шейдерпаком небо рисует сам пак."],
+    "option.noclouds": ["Keine Wolken", "No clouds", "Без хмар", "Без облаков"],
+    "option.nosun": ["Keine Sonne", "No sun", "Без сонця", "Без солнца"],
+    "option.nomoon": ["Kein Mond", "No moon", "Без місяця", "Без луны"],
+    "option.nostars": ["Keine Sterne", "No stars", "Без зірок", "Без звёзд"],
+    "option.nosunset": ["Kein Abendrot", "No sunset glow", "Без заграви", "Без заката"],
     "module.widgets": ["Widgets", "Widgets", "Віджети", "Виджеты"],
     "desc.widgets": ["Kleine Anzeigen: Ziel-Bogen mit Fortschritt, dazu Tage der Welt, Sitzungszeit und FPS als Plaketten.",
         "Small displays: a goal arc with progress, plus world days, session time and FPS as badges.",

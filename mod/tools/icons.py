@@ -282,6 +282,7 @@ ICONS = {
     "swapwheel": lambda p: (p.circle(128, 128, 100, glass=True), p.circle(128, 128, 34), [p.line((128 + math.cos(a) * 40, 128 + math.sin(a) * 40), (128 + math.cos(a) * 96, 128 + math.sin(a) * 96)) for a in [i * math.pi / 3 for i in range(6)]]),
     "arraylist": lambda p: (p.rect(70, 40, 150, 34, 8, glass=True), p.rect(110, 90, 110, 34, 8, glass=True), p.rect(140, 140, 80, 34, 8, glass=True), p.line((230, 40), (230, 174), w=W - 6)),
     "handtrail": lambda p: (p.arc(128, 200, 150, 200, 290), p.arc(128, 200, 120, 205, 285), p.rect(150, 110, 60, 80, 18, glass=True)),
+    "nosky": lambda p: (p.circle(128, 128, 96), p.line((60, 196), (196, 60)), p.rect(70, 110, 116, 44, 22, glass=True)),
     "widgets": lambda p: (p.arc(128, 128, 92, 135, 405), p.arc(128, 128, 92, 135, 300, w=W + 10), p.rect(84, 112, 88, 32, 10, glass=True)),
     "totemskin": lambda p: (p.rect(76, 30, 104, 92, 22, glass=True), p.line((86, 70), (170, 70)), p.dot(108, 72, 12), p.dot(148, 72, 12),
                             p.rect(92, 126, 72, 90, 18), p.line((40, 150), (92, 140)), p.line((216, 150), (164, 140))),
