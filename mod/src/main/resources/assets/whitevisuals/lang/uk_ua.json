@@ -393,7 +393,7 @@
   "whitevisuals.choice.stars": "Зірки",
   "whitevisuals.choice.circles": "Кола",
   "whitevisuals.choice.diamonds": "Ромби",
-  "whitevisuals.choice.none": "Немає",
+  "whitevisuals.choice.none": "Без тексту",
   "whitevisuals.choice.aurora": "Полярне сяйво",
   "whitevisuals.choice.space": "Сатурн і Чумацький Шлях",
   "whitevisuals.choice.dusk": "Сутінки",
@@ -1432,5 +1432,12 @@
   "whitevisuals.option.wavecolor": "Колір хвилі",
   "whitevisuals.option.wavelife": "Час хвиль (с)",
   "whitevisuals.option.winddir": "Напрям вітру",
-  "whitevisuals.option.windspeed": "Сила вітру"
+  "whitevisuals.option.windspeed": "Сила вітру",
+  "whitevisuals.module.killedit": "Кіл-едіт",
+  "whitevisuals.desc.killedit": "Після вбивства — короткий момент як в аніме-едіті: чорно-біле з акцентним кольором, зум у такт, великий текст і темний фонк.",
+  "whitevisuals.killedit.eliminated": "Знищено",
+  "whitevisuals.choice.eliminated": "«Знищено»",
+  "whitevisuals.choice.both": "Обидва",
+  "whitevisuals.option.text": "Текст",
+  "whitevisuals.option.zoom": "Ривок зуму"
 }

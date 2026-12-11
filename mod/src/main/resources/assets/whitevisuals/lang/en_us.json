@@ -393,7 +393,7 @@
   "whitevisuals.choice.stars": "Stars",
   "whitevisuals.choice.circles": "Circles",
   "whitevisuals.choice.diamonds": "Diamonds",
-  "whitevisuals.choice.none": "None",
+  "whitevisuals.choice.none": "No text",
   "whitevisuals.choice.aurora": "Aurora",
   "whitevisuals.choice.space": "Saturn & Milky Way",
   "whitevisuals.choice.dusk": "Dusk",
@@ -1432,5 +1432,12 @@
   "whitevisuals.option.wavecolor": "Wave colour",
   "whitevisuals.option.wavelife": "Wave lifetime (s)",
   "whitevisuals.option.winddir": "Wind direction",
-  "whitevisuals.option.windspeed": "Wind speed"
+  "whitevisuals.option.windspeed": "Wind speed",
+  "whitevisuals.module.killedit": "Kill edit",
+  "whitevisuals.desc.killedit": "After a kill, a short moment like an anime edit: black and white with an accent colour, zoom on the beat, big text and dark phonk.",
+  "whitevisuals.killedit.eliminated": "Eliminated",
+  "whitevisuals.choice.eliminated": "“Eliminated”",
+  "whitevisuals.choice.both": "Both",
+  "whitevisuals.option.text": "Text",
+  "whitevisuals.option.zoom": "Zoom punch"
 }

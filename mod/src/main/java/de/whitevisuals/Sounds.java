@@ -80,7 +80,7 @@ final class Sounds {
 
     /* ---------- Treffer-Klänge mit Rauschen und Filtern (für Krits) ---------- */
 
-    static final java.util.Set<String> SYNTH = java.util.Set.of("strike", "slash", "shimmer", "thud", "clicky", "tactile", "linear", "thock", "mouse");
+    static final java.util.Set<String> SYNTH = java.util.Set.of("strike", "slash", "shimmer", "thud", "clicky", "tactile", "linear", "thock", "mouse", "phonk");
 
     /** Zustandsvariablen-Filter (Chamberlin): Tief-, Band- und Hochpass in einem */
     private static final class Filter {
@@ -108,9 +108,10 @@ final class Sounds {
             case "shimmer" -> 0.9;
             case "slash" -> 0.45;
             case "clicky", "tactile", "linear", "thock", "mouse" -> 0.14; // Tasten: kurz
+            case "phonk" -> 4 * Visuals.EDIT_BEAT / 1000.0; // vier Schläge für den Kill-Edit
             default -> 0.6;
         } / pitch;
-        seconds = Math.min(0.95, seconds); // tiefe Tonhöhe: nie länger als eine Sekunde
+        if (!name.equals("phonk")) seconds = Math.min(0.95, seconds); // tiefe Tonhöhe: nie länger als eine Sekunde
         int length = (int) (RATE * seconds);
         double[] out = new double[length];
         java.util.Random noise = new java.util.Random(name.hashCode());
@@ -166,6 +167,20 @@ final class Sounds {
                     v += 1.0 * env(t, 0.001, 45) * Math.sin(phase1);
                     v += 0.3 * env(t, 0.0004, 200) * a.step(n, 1800 * pitch, 0.9)[0];
                 }
+                case "phonk" -> { // langsamer, düsterer Phonk: 808-Bass mit Gleiten, Cowbell-Melodie, Hi-Hat; Echo danach
+                    double beat = Visuals.EDIT_BEAT / 1000.0, half = beat / 2;
+                    double bassAt = t % (beat * 2); // Bass auf Schlag 1 und 3
+                    phase1 += 2 * Math.PI * (44 + 30 * Math.exp(-bassAt * 9)) * pitch / RATE;
+                    v += 1.3 * Math.tanh(3 * env(bassAt, 0.004, 1.6) * Math.sin(phase1)) * 0.7;
+                    double[] notes = {587.3, 523.3, 466.2, 523.3, 587.3, 698.5, 587.3, 466.2}; // Cowbell-Melodie in Achteln
+                    int step = (int) (t / half) % notes.length;
+                    double noteAt = t % half, f = notes[step] * pitch;
+                    phase2 += 2 * Math.PI * f / RATE;
+                    phase3 += 2 * Math.PI * f * 1.48 / RATE;
+                    double bell = Math.signum(Math.sin(phase2)) * 0.5 + Math.signum(Math.sin(phase3)) * 0.35; // metallischer Cowbell-Klang
+                    v += 0.32 * env(noteAt, 0.002, 11) * b.step(bell, 2600 * pitch, 0.9)[0];
+                    v += 0.1 * env(t % (half / 2), 0.0005, 90) * a.step(n, 9000 * pitch, 0.7)[2]; // Hi-Hat in Sechzehnteln
+                }
                 case "mouse" -> { // Maustaste: kurzer, trockener Klick
                     v += 0.8 * env(t, 0.0002, 380) * a.step(n, 4200 * pitch, 1.5)[2];
                     phase1 += 2 * Math.PI * 2200 * pitch / RATE;
@@ -179,6 +194,10 @@ final class Sounds {
                 }
             }
             out[i] = v;
+        }
+        if (name.equals("phonk")) { // Echo eine Achtel später, leiser (wirkt wie Hall im Edit)
+            int delay = (int) (RATE * Visuals.EDIT_BEAT / 2000.0 / pitch);
+            for (int i = delay; i < length; i++) out[i] += out[i - delay] * 0.32;
         }
         // Spitze auf 0.9 bringen, sanft sättigen, Ende ausblenden
         double peak = 1e-6;
@@ -267,6 +286,11 @@ final class Sounds {
         String name = settings.get("customsounds." + event + "sound");
         if (name.equals("off")) return;
         start(event, name, volume * settings.number("customsounds.volume") / 100f, settings.number("customsounds.pitch") / 100f);
+    }
+
+    /** Musik des Kill-Edits (selbst erzeugt), leicht verlangsamt wie ein „slowed“-Edit */
+    static void phonk(float volume) {
+        start(null, "phonk", volume, 1f); // Tonhöhe 1: Takt bleibt genau auf den Blitzen des Edits
     }
 
     private static final java.util.Random KEY_VARY = new java.util.Random();

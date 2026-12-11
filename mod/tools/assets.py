@@ -1986,6 +1986,20 @@ T3 = {
 }
 T.update({"whitevisuals." + k: v for k, v in T3.items()})
 
+T.update({
+    "whitevisuals.module.killedit": ["Kill-Edit", "Kill edit", "Кіл-едіт", "Кил-эдит"],
+    "whitevisuals.desc.killedit": ["Nach einem Kill ein kurzer Moment wie in einem Anime-Edit: Schwarz-Weiß mit Akzentfarbe, Zoom auf den Takt, großer Text und düsterer Phonk.",
+        "After a kill, a short moment like an anime edit: black and white with an accent colour, zoom on the beat, big text and dark phonk.",
+        "Після вбивства — короткий момент як в аніме-едіті: чорно-біле з акцентним кольором, зум у такт, великий текст і темний фонк.",
+        "После убийства — короткий момент как в аниме-эдите: чёрно-белое с акцентным цветом, зум в такт, крупный текст и мрачный фонк."],
+    "whitevisuals.killedit.eliminated": ["Ausgeschaltet", "Eliminated", "Знищено", "Уничтожен"],
+    "whitevisuals.choice.eliminated": ["„Ausgeschaltet“", "“Eliminated”", "«Знищено»", "«Уничтожен»"],
+    "whitevisuals.choice.both": ["Beides", "Both", "Обидва", "Оба"],
+    "whitevisuals.choice.none": ["Kein Text", "No text", "Без тексту", "Без текста"],
+    "whitevisuals.option.text": ["Text", "Text", "Текст", "Текст"],
+    "whitevisuals.option.zoom": ["Zoom-Stoß", "Zoom punch", "Ривок зуму", "Рывок зума"],
+})
+
 # Alle vier Sprachen ausliefern (Umschalter im Hauptmenü); andere Spielsprachen nehmen en_us
 for index, code in [(0, "de_de"), (1, "en_us"), (2, "uk_ua"), (3, "ru_ru")]:
     (assets / f"lang/{code}.json").write_text(

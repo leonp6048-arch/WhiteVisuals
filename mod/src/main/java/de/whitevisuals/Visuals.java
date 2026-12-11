@@ -167,6 +167,19 @@ public final class Visuals {
         Hud.toggled(module, on);
     }
 
+    /** Für den Spieltest: Kill-Edit starten und seine Musik als WAV ablegen */
+    public static void testKillEdit(net.minecraft.entity.LivingEntity victim) {
+        killEdit(victim);
+        try {
+            byte[] data = Sounds.samples("phonk", 1, 1);
+            var format = new javax.sound.sampled.AudioFormat(44100, 16, 1, true, false);
+            javax.sound.sampled.AudioSystem.write(new javax.sound.sampled.AudioInputStream(new java.io.ByteArrayInputStream(data), format, data.length / 2),
+                javax.sound.sampled.AudioFileFormat.Type.WAVE, net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("phonk.wav").toFile());
+        } catch (java.io.IOException error) {
+            throw new java.io.UncheckedIOException(error);
+        }
+    }
+
     public static void testWheel() {
         net.minecraft.client.MinecraftClient.getInstance().setScreen(new SwapWheelScreen(false, 0));
     }
@@ -947,7 +960,61 @@ public final class Visuals {
         zoomFrame = now;
         zoom += (zoomGoal - zoom) * (1 - (float) Math.exp(-seconds * 14)); // gleich weich bei 30 und 300 FPS
         if (Math.abs(zoomGoal - zoom) < 0.002f) zoom = zoomGoal;
-        return fov / zoom;
+        return fov / zoom * (1 - killEditZoom());
+    }
+
+    /* ---------- Kill-Edit: kurzer Moment wie in einem Anime-Edit nach einem Kill ---------- */
+
+    private static long editStart;
+    private static String editName = "";
+    /** Abstand der Schläge in der Musik (Sounds „phonk“): langsamer Phonk, etwa 84 Schläge je Minute */
+    static final long EDIT_BEAT = 714;
+
+    /** Ziel ist gestorben: Edit starten (nur Spieler, wenn so eingestellt) */
+    static void killEdit(net.minecraft.entity.LivingEntity victim) {
+        if (!on("killedit") || settings.on("killedit.playersonly") && !(victim instanceof net.minecraft.entity.player.PlayerEntity)) return;
+        editStart = System.currentTimeMillis();
+        editName = victim.getName().getString();
+        if (settings.on("killedit.sound")) Sounds.phonk(settings.number("killedit.volume") / 100f);
+    }
+
+    /** Sekunden seit Beginn, -1 = kein Edit */
+    static float killEditTime() {
+        if (editStart == 0 || !on("killedit")) return -1;
+        float t = (System.currentTimeMillis() - editStart) / 1000f;
+        if (t > settings.number("killedit.duration") / 1000f) {
+            editStart = 0;
+            return -1;
+        }
+        return t;
+    }
+
+    static String killEditName() {
+        return editName;
+    }
+
+    /** Stärke 0..1: schnell rein, halten, am Ende weich raus */
+    static float killEditStrength() {
+        float t = killEditTime();
+        if (t < 0) return 0;
+        float d = settings.number("killedit.duration") / 1000f;
+        return Math.min(1, Math.min(t / 0.12f, (d - t) / 0.5f));
+    }
+
+    /** Blitz 0..1 kurz nach jedem Schlag der Musik */
+    static float killEditFlash() {
+        float t = killEditTime();
+        if (t < 0) return 0;
+        float beat = (t * 1000 % EDIT_BEAT) / 1000f;
+        return (float) Math.exp(-beat * 18) * killEditStrength();
+    }
+
+    /** Zoom-Stoß: beim Kill und auf jeden zweiten Schlag kurz hinein, dann weich zurück */
+    private static float killEditZoom() {
+        float t = killEditTime();
+        if (t < 0) return 0;
+        float bar = (t * 1000 % (EDIT_BEAT * 2)) / 1000f;
+        return settings.number("killedit.zoom") / 100f * 0.3f * (float) Math.exp(-bar * 5) * killEditStrength();
     }
 
     /** Mausempfindlichkeit beim Zoomen: je näher, desto ruhiger */
@@ -1215,9 +1282,11 @@ public final class Visuals {
         }
         if (grade >= 0) GRADE.render(client, pool, grade, PostShader.clock());
         if (on("hiteffect") && lensAt != null) hitLens(client, pool);
+        float edit = killEditStrength();
+        if (edit > 0.001f) KILLEDIT.render(client, pool, rgb(edit, killEditFlash(), (System.currentTimeMillis() % 1000) / 1000f), settings.color("killedit.color"));
     }
 
-    private static final PostShader HITLENS = new PostShader("hitlens");
+    private static final PostShader HITLENS = new PostShader("hitlens"), KILLEDIT = new PostShader("killedit");
     private static net.minecraft.util.math.Vec3d lensAt;
     private static long lensBorn;
     private static int lensColor;

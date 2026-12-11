@@ -204,6 +204,7 @@ final class WorldFx {
         if (watched != null && (watched.isDead() || watched.isRemoved())) {
             if (watched.isDead() && settings.enabled("killcards")) Hud.killed(watched, client.player.getMainHandStack());
             if (watched.isDead() && settings.enabled("killspray")) spray(watched);
+            if (watched.isDead()) Visuals.killEdit(watched);
             if (watched.isDead() && settings.enabled("particles") && settings.on("particles.onkill"))
                 burst(watched.getEntityPos().add(0, watched.getHeight() * 0.5, 0), Math.round(settings.number("particles.amount") * 3f), 1.6);
             if (watched.isDead() && watched instanceof net.minecraft.entity.player.PlayerEntity) Visuals.autoGgFight(true);

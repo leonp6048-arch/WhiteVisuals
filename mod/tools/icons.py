@@ -282,6 +282,7 @@ ICONS = {
     "swapwheel": lambda p: (p.circle(128, 128, 100, glass=True), p.circle(128, 128, 34), [p.line((128 + math.cos(a) * 40, 128 + math.sin(a) * 40), (128 + math.cos(a) * 96, 128 + math.sin(a) * 96)) for a in [i * math.pi / 3 for i in range(6)]]),
     "arraylist": lambda p: (p.rect(70, 40, 150, 34, 8, glass=True), p.rect(110, 90, 110, 34, 8, glass=True), p.rect(140, 140, 80, 34, 8, glass=True), p.line((230, 40), (230, 174), w=W - 6)),
     "handtrail": lambda p: (p.arc(128, 200, 150, 200, 290), p.arc(128, 200, 120, 205, 285), p.rect(150, 110, 60, 80, 18, glass=True)),
+    "killedit": lambda p: (p.rect(24, 60, 208, 136, 18, glass=True), p.line((24, 84), (232, 84), w=W - 6), p.line((24, 172), (232, 172), w=W - 6), p.line((92, 108), (164, 148)), p.line((164, 108), (92, 148))),
     "hitboxes": lambda p: [p.line((x0, y0), (x1, y1), w=W - 4) for x0, y0, x1, y1 in ((40, 40, 100, 40), (156, 40, 216, 40), (40, 216, 100, 216), (156, 216, 216, 216), (40, 40, 40, 100), (40, 156, 40, 216), (216, 40, 216, 100), (216, 156, 216, 216))] and p.dot(128, 128, 18),
     "totempop": lambda p: (p.rect(96, 72, 64, 120, 16, glass=True), [p.line((128 + math.cos(a) * 92, 128 + math.sin(a) * 100), (128 + math.cos(a) * 122, 128 + math.sin(a) * 124)) for a in [i * math.pi / 4 for i in range(8)]]),
     "playerstyle": lambda p: (person(p, 128, 120, 1.25), p.fill([(128, 50), (190, 230), (128, 230)], 0)),

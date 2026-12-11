@@ -2066,6 +2066,17 @@ public final class HudGameTest implements FabricClientGameTest {
             config("\"outline\"", "\"outline.mode\":\"nebula\"");
             context.waitTicks(40);
             context.takeScreenshot("v38-hand-nebula");
+            // Kill-Edit: Anfang (Zoom-Stoß, Blitz) und Mitte (Text getippt)
+            world.getServer().runCommand("execute at @p run summon minecraft:husk ^ ^ ^4 {NoAI:1b,Silent:1b}");
+            config("\"killedit\"", "\"killedit.duration\":\"5000\"");
+            context.waitTicks(40);
+            context.runOnClient(client -> {
+                for (var e : client.world.getEntities()) if (e instanceof net.minecraft.entity.mob.HuskEntity husk) de.whitevisuals.Visuals.testKillEdit(husk);
+            });
+            context.waitTicks(2);
+            context.takeScreenshot("killedit-start");
+            context.waitTicks(16);
+            context.takeScreenshot("killedit-mid");
             // Auswahlrad mit Tränken
             world.getServer().runCommand("give @a minecraft:splash_potion[minecraft:potion_contents={potion:\"minecraft:healing\"}] 3");
             world.getServer().runCommand("give @a minecraft:potion[minecraft:potion_contents={potion:\"minecraft:swiftness\"}] 2");

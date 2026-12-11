@@ -393,7 +393,7 @@
   "whitevisuals.choice.stars": "Звёзды",
   "whitevisuals.choice.circles": "Круги",
   "whitevisuals.choice.diamonds": "Ромбы",
-  "whitevisuals.choice.none": "Нет",
+  "whitevisuals.choice.none": "Без текста",
   "whitevisuals.choice.aurora": "Северное сияние",
   "whitevisuals.choice.space": "Сатурн и Млечный путь",
   "whitevisuals.choice.dusk": "Сумерки",
@@ -1432,5 +1432,12 @@
   "whitevisuals.option.wavecolor": "Цвет волны",
   "whitevisuals.option.wavelife": "Время волн (с)",
   "whitevisuals.option.winddir": "Направление ветра",
-  "whitevisuals.option.windspeed": "Сила ветра"
+  "whitevisuals.option.windspeed": "Сила ветра",
+  "whitevisuals.module.killedit": "Кил-эдит",
+  "whitevisuals.desc.killedit": "После убийства — короткий момент как в аниме-эдите: чёрно-белое с акцентным цветом, зум в такт, крупный текст и мрачный фонк.",
+  "whitevisuals.killedit.eliminated": "Уничтожен",
+  "whitevisuals.choice.eliminated": "«Уничтожен»",
+  "whitevisuals.choice.both": "Оба",
+  "whitevisuals.option.text": "Текст",
+  "whitevisuals.option.zoom": "Рывок зума"
 }

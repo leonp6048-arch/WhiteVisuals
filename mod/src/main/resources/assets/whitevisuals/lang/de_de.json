@@ -393,7 +393,7 @@
   "whitevisuals.choice.stars": "Sterne",
   "whitevisuals.choice.circles": "Kreise",
   "whitevisuals.choice.diamonds": "Rauten",
-  "whitevisuals.choice.none": "Keins",
+  "whitevisuals.choice.none": "Kein Text",
   "whitevisuals.choice.aurora": "Polarlicht",
   "whitevisuals.choice.space": "Saturn & Milchstraße",
   "whitevisuals.choice.dusk": "Dämmerung",
@@ -1432,5 +1432,12 @@
   "whitevisuals.option.wavecolor": "Farbe der Welle",
   "whitevisuals.option.wavelife": "Dauer der Wellen (s)",
   "whitevisuals.option.winddir": "Windrichtung",
-  "whitevisuals.option.windspeed": "Windstärke"
+  "whitevisuals.option.windspeed": "Windstärke",
+  "whitevisuals.module.killedit": "Kill-Edit",
+  "whitevisuals.desc.killedit": "Nach einem Kill ein kurzer Moment wie in einem Anime-Edit: Schwarz-Weiß mit Akzentfarbe, Zoom auf den Takt, großer Text und düsterer Phonk.",
+  "whitevisuals.killedit.eliminated": "Ausgeschaltet",
+  "whitevisuals.choice.eliminated": "„Ausgeschaltet“",
+  "whitevisuals.choice.both": "Beides",
+  "whitevisuals.option.text": "Text",
+  "whitevisuals.option.zoom": "Zoom-Stoß"
 }

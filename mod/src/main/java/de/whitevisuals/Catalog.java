@@ -144,6 +144,9 @@ public final class Catalog {
             choice("hiteffect.shaderstyle", "glass", "glass", "liquid", "lens"), slider("hiteffect.shaderduration", 450, 150, 1500), slider("hiteffect.shaderradius", 30, 10, 100),
             slider("hiteffect.wavestrength", 60, 0, 100), sound("hiteffect.sound", "off"), slider("hiteffect.volume", 70, 0, 100),
             slider("hiteffect.appear", 80, 0, 800), slider("hiteffect.display", 200, 0, 1500), slider("hiteffect.disappear", 250, 50, 1500), slider("hiteffect.alpha", 100, 10, 100), toggle("hiteffect.scaleanim", true), slider("hiteffect.markersize", 100, 50, 250), toggle("hiteffect.slash", false), slider("hiteffect.slashsize", 100, 40, 250), slider("hiteffect.slashtime", 220, 80, 800), toggle("hiteffect.ring", false), slider("hiteffect.ringglow", 60, 0, 100), slider("hiteffect.ringtime", 400, 100, 1500), slider("hiteffect.ringradius", 100, 30, 300), color("hiteffect.ringcolor", "accent"));
+        module("killedit", "effects", choice("killedit.text", "both", "both", "name", "eliminated", "none"), color("killedit.color", "#ff2a3a"),
+            slider("killedit.duration", 2800, 1200, 6000), slider("killedit.zoom", 100, 0, 200), toggle("killedit.sound", true), slider("killedit.volume", 80, 0, 100),
+            toggle("killedit.playersonly", false));
         module("deathmark", "effects", color("deathmark.color", "#ff4d5e"), slider("deathmark.lifetime", 30, 5, 300), toggle("deathmark.players", true), toggle("deathmark.mobs", false));
         module("killspray", "effects", choice("killspray.style", "skull", "skull", "star", "crown", "heart"), color("killspray.color", "accent"),
             toggle("killspray.playersonly", true), slider("killspray.size", 100, 50, 250), slider("killspray.duration", 20, 3, 120));

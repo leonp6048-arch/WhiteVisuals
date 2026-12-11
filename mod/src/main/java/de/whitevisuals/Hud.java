@@ -216,6 +216,7 @@ public final class Hud {
         if (settings.enabled("itemcounter")) element(context, "itemcounter", () -> itemCounter(context, client));
         if (settings.enabled("debuginfo")) element(context, "debuginfo", () -> debugInfo(context, client));
         if (settings.enabled("deathcam") && settings.on("deathcam.banner") && Visuals.deathSeconds() >= 0) deathBanner(context, client);
+        if (Visuals.killEditTime() >= 0 && !settings.get("killedit.text").equals("none")) killEditText(context);
         if (settings.enabled("killcards")) element(context, "killcards", () -> killCards(context, client));
         if (settings.enabled("kithelper")) element(context, "kithelper", () -> kitHelper(context, client));
         if (settings.enabled("hotkeys")) element(context, "hotkeys", () -> hotkeys(context, client));
@@ -1031,6 +1032,34 @@ public final class Hud {
         Ui.icon(context, Ui.Icon.CLOCK, x + 6, y + 3.5f, 9, 0xFF000000 | color);
         Ui.text(context, text, x + 19, y + 4, WHITE);
         return new float[] {x, y, w, h};
+    }
+
+    /**
+     * Text des Kill-Edits: Zeile tippt sich Buchstabe für Buchstabe ein, ruckt auf jeden Schlag kurz größer, mit Balken oben und
+     * unten wie im Kino; am Ende blendet alles aus.
+     */
+    private void killEditText(DrawContext context) {
+        float t = Visuals.killEditTime(), k = Visuals.killEditStrength(), flash = Visuals.killEditFlash();
+        String mode = settings.get("killedit.text");
+        String name = Visuals.killEditName().toUpperCase(Locale.ROOT);
+        String line = mode.equals("name") ? name : mode.equals("eliminated") ? Text.translatable("whitevisuals.killedit.eliminated").getString().toUpperCase(Locale.ROOT)
+            : Text.translatable("whitevisuals.killedit.eliminated").getString().toUpperCase(Locale.ROOT) + "  ·  " + name;
+        int shown = Math.min(line.length(), (int) (t * 28)); // tippt sich ein
+        String part = line.substring(0, shown);
+        int color = settings.color("killedit.color");
+        float bars = 26 * k; // Kino-Balken
+        Ui.round(context, 0, 0, width, bars, 0, Ui.alpha(0x000000, 0.92f * k));
+        Ui.round(context, 0, height - bars, width, bars, 0, Ui.alpha(0x000000, 0.92f * k));
+        float scale = 2.4f * (1 + flash * 0.12f);
+        Matrix3x2fStack matrices = context.getMatrices();
+        matrices.pushMatrix();
+        matrices.translate(width / 2f, height / 2f - 20);
+        matrices.scale(scale, scale);
+        float w = Ui.boldWidth(line);
+        Ui.bold(context, part, -w / 2 + 0.6f, 0.6f, Ui.alpha(color, 0.8f * k)); // farbiger Versatz dahinter
+        Ui.bold(context, part, -w / 2, 0, Ui.alpha(0xFFFFFF, k));
+        matrices.popMatrix();
+        Ui.round(context, width / 2f - w * scale / 2, height / 2f - 20 + 12 * scale, w * scale * Math.min(1, t * 1.5f), 1.5f, 0, Ui.alpha(color, k));
     }
 
     /** Letzte Kills für die Kill-Karten: Name, Waffe, Zeitpunkt */
