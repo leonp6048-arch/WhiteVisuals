@@ -1502,6 +1502,11 @@
   "whitevisuals.option.source": "Quelle",
   "whitevisuals.option.xpcolor": "Erfahrung Farbe",
   "whitevisuals.option.xpcolor2": "Erfahrung Farbe 2",
+  "whitevisuals.option.crystals": "Anzahl Kristalle",
+  "whitevisuals.option.crystalstyle": "Kristall-Stil",
+  "whitevisuals.option.whirl": "Wirbel",
+  "whitevisuals.option.heat": "Lava-Flimmern",
+  "whitevisuals.option.heatstrength": "Stärke Flimmern",
   "whitevisuals.option.emptycolor": "Farbe leer",
   "whitevisuals.option.absorbcolor": "Farbe Absorption",
   "whitevisuals.option.lowpulse": "Pulsieren bei wenig Leben"

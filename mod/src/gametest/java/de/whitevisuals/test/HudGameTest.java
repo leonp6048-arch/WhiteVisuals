@@ -39,6 +39,10 @@ public final class HudGameTest implements FabricClientGameTest {
             perf(context, Path.of(System.getProperty("wv.perf")));
             return;
         }
+        if (Boolean.getBoolean("wv.nova")) {
+            novaShots(context);
+            return;
+        }
         if (Boolean.getBoolean("wv.opt")) {
             optShots(context);
             return;
@@ -2105,6 +2109,27 @@ public final class HudGameTest implements FabricClientGameTest {
             context.waitTicks(5);
             context.takeScreenshot("swapwheel");
             context.runOnClient(client -> client.setScreen(null));
+        }
+    }
+
+    /** Zieleffekt „Nova“: Kristall-Schwarm in vier Stilen, Wirbel, Lava-Flimmern */
+    private void novaShots(ClientGameTestContext context) {
+        context.waitForScreen(TitleScreen.class);
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            world.getClientWorld().waitForChunksRender();
+            irisShaders(context, false);
+            for (String command : new String[] {"time set 13500", "weather clear", "tp @a 0 -60 0 0 0",
+                "summon minecraft:zombie 0 -60 3.2 {NoAI:1b,PersistenceRequired:1b,Invulnerable:1b,Rotation:[180f,0f]}"}) world.getServer().runCommand(command);
+            context.waitTicks(40);
+            for (String style : new String[] {"neon", "glass", "solid", "shards"}) {
+                config("\"targetfx\"", "\"targetfx.mode\":\"nova\",\"targetfx.crystalstyle\":\"" + style + "\"");
+                context.waitTicks(5);
+                context.runOnClient(client -> client.world.getEntities().forEach(entity -> {
+                    if (entity instanceof net.minecraft.entity.mob.ZombieEntity) client.interactionManager.attackEntity(client.player, entity);
+                }));
+                context.waitTicks(30);
+                context.takeScreenshot("nova-" + style);
+            }
         }
     }
 

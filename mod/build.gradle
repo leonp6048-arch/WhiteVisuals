@@ -3,7 +3,7 @@ plugins {
     id 'net.fabricmc.fabric-loom-remap' version '1.14-SNAPSHOT'
 }
 
-version = '0.4.5'
+version = '0.4.6'
 group = 'de.whitevisuals'
 
 def apiArtifact = 'net.fabricmc.fabric-api:fabric-api:0.141.1+1.21.11'
@@ -106,6 +106,9 @@ tasks.register('modpack', Zip) {
     destinationDirectory = file('../dist')
 }
 
+// Optionales lokales Addon (eigene Datei, nicht im Repository)
+if (file('addon.gradle').exists()) apply from: 'addon.gradle'
+
 // Spieltest mit genau der Mod-Datei, die der Launcher installiert (ohne Entwicklungsnamen):
 //   gradle build prodClientGameTest
 def gametestJar = tasks.register('gametestJar', Jar) {
@@ -146,6 +149,7 @@ tasks.register('prodClientGameTest', net.fabricmc.loom.task.prod.ClientProductio
     if (project.hasProperty('shots')) jvmArgs.add('-Dwv.shots=true')
     if (project.hasProperty('winter')) jvmArgs.add('-Dwv.winter=true')
     if (project.hasProperty('opt')) jvmArgs.add('-Dwv.opt=true')
+    if (project.hasProperty('nova')) jvmArgs.add('-Dwv.nova=true')
     if (project.hasProperty('hmi')) mods.from(configurations.hmiMod)
     if (project.hasProperty('nobake')) jvmArgs.add('-Dwv.nobake=true')
     // Alle Module und jede Auswahl einzeln, dann alle zusammen:  gradle prodClientGameTest -Pall  (mit -PnoShaders für die Fassung ohne Shader)

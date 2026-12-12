@@ -1502,6 +1502,11 @@
   "whitevisuals.option.source": "Source",
   "whitevisuals.option.xpcolor": "XP colour",
   "whitevisuals.option.xpcolor2": "XP colour 2",
+  "whitevisuals.option.crystals": "Crystal count",
+  "whitevisuals.option.crystalstyle": "Crystal style",
+  "whitevisuals.option.whirl": "Whirl",
+  "whitevisuals.option.heat": "Lava haze",
+  "whitevisuals.option.heatstrength": "Haze strength",
   "whitevisuals.option.emptycolor": "Empty colour",
   "whitevisuals.option.absorbcolor": "Absorption colour",
   "whitevisuals.option.lowpulse": "Pulse at low health"

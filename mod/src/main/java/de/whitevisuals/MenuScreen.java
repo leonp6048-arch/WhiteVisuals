@@ -280,7 +280,7 @@ public final class MenuScreen extends Screen {
             Ui.bold(context, tr("whitevisuals.category." + id), x + 9, top + 7, WHITE);
             List<Catalog.Module> modules = Catalog.inCategory(id);
             String enabled = String.valueOf(modules.stream().filter(m -> settings.chosen(m.id())).count());
-            Ui.icon(context, CATEGORY_ICONS.get(id), x + COLUMN - 17, top + 6.5f, 8, SOFT);
+            Ui.icon(context, CATEGORY_ICONS.getOrDefault(id, Ui.Icon.SWORD), x + COLUMN - 17, top + 6.5f, 8, SOFT);
             Ui.text(context, enabled, x + COLUMN - 21 - Ui.width(enabled), top + 7, SOFT);
             // Liste der Spalte, scrollt für sich
             paneX = x + 4;
@@ -718,7 +718,7 @@ public final class MenuScreen extends Screen {
             if (on) Ui.round(context, x + 4.5f, mid - 5.5f, 11, 11, 5.5f, Ui.alpha(accent(), 0.10f + 0.10f * breath));
             int tint = locked ? 0xFF6C6C76 : on ? Ui.alpha(Ui.mix(accent(), 0xFFFFFF, 0.35f), 0.85f + 0.15f * breath) : hover ? WHITE : SOFT;
             if (!Ui.moduleIcon(context, module.id(), x + 10 - size / 2, mid - size / 2, size, tint)) {
-                Ui.icon(context, CATEGORY_ICONS.get(module.category()), x + 6, mid - 4, 8, tint);
+                Ui.icon(context, CATEGORY_ICONS.getOrDefault(module.category(), Ui.Icon.SWORD), x + 6, mid - 4, 8, tint);
             }
             textX += 13;
         }

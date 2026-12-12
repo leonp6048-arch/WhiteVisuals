@@ -289,14 +289,22 @@ final class Ui {
     /** Größen der Modul-Icons und Planeten-Bilder (tools/icons.py) */
     private static final int[] STRIP_SIZES = {8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 44, 48};
     /** Reihenfolge der Modul-Icons: wie die Module in Catalog (tools/icons.py liest dieselbe Reihenfolge) */
-    private static java.util.List<String> moduleOrder;
+    private static java.util.List<String> moduleOrder, addonOrder;
     static final int PLANET_FRAMES = 24;
 
     /** Eigenes Icon eines Moduls (Glas-Stil); unbekannte Module bekommen das Icon ihrer Kategorie */
     static boolean moduleIcon(DrawContext context, String module, float x, float y, float size, int argb) {
-        if (moduleOrder == null) moduleOrder = Catalog.MODULES.keySet().stream().filter(id -> !id.equals("layout")).toList();
+        if (moduleOrder == null) moduleOrder = Catalog.MODULES.keySet().stream().filter(id -> !id.equals("layout") && !Catalog.ADDON.contains(id)).toList();
         int index = moduleOrder.indexOf(module);
-        if (index < 0) return false;
+        if (index < 0) {
+            // Addon-Module: eigener Streifen „addonicons“ aus der Addon-Jar, Reihenfolge wie angemeldet
+            if (addonOrder == null) addonOrder = Ui.class.getResource("/assets/whitevisuals/textures/gui/addonicons/16.png") == null
+                ? java.util.List.of() : Catalog.MODULES.keySet().stream().filter(Catalog.ADDON::contains).toList();
+            int at = addonOrder.indexOf(module);
+            if (at < 0) return false;
+            strip(context, "addonicons", STRIP_SIZES, at, addonOrder.size(), x, y, size, argb);
+            return true;
+        }
         strip(context, "modicons", STRIP_SIZES, index, moduleOrder.size(), x, y, size, argb);
         return true;
     }

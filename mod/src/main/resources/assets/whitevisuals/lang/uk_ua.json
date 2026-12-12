@@ -1502,6 +1502,11 @@
   "whitevisuals.option.source": "Джерело",
   "whitevisuals.option.xpcolor": "Колір досвіду",
   "whitevisuals.option.xpcolor2": "Колір досвіду 2",
+  "whitevisuals.option.crystals": "Кількість кристалів",
+  "whitevisuals.option.crystalstyle": "Стиль кристалів",
+  "whitevisuals.option.whirl": "Вихор",
+  "whitevisuals.option.heat": "Лавове марево",
+  "whitevisuals.option.heatstrength": "Сила марева",
   "whitevisuals.option.emptycolor": "Колір порожніх",
   "whitevisuals.option.absorbcolor": "Колір поглинання",
   "whitevisuals.option.lowpulse": "Пульс при малому здоров'ї"

@@ -12,6 +12,9 @@ public final class Visuals {
 
     private Visuals() {}
 
+    /** Ziel, das ein Addon gerade bearbeitet; zeigt den Zieleffekt darauf (null = keins) */
+    public static volatile net.minecraft.entity.LivingEntity extraTarget;
+
     public static boolean on(String module) {
         return settings != null && settings.enabled(module);
     }
@@ -1290,6 +1293,7 @@ public final class Visuals {
         }
         if (grade >= 0) GRADE.render(client, pool, grade, PostShader.clock());
         if (on("hiteffect") && lensAt != null) hitLens(client, pool);
+        if (heatAt != null && System.currentTimeMillis() - heatSeen < 150 && heatStrength > 0.01f) targetHeat(client, pool);
         float edit = killEditStrength();
         if (edit > 0.001f) KILLEDIT.render(client, pool, rgb(edit, killEditFlash(), (System.currentTimeMillis() % 1000) / 1000f), settings.color("killedit.color"));
     }
@@ -1304,6 +1308,34 @@ public final class Visuals {
         lensAt = at;
         lensBorn = System.currentTimeMillis();
         lensColor = color;
+    }
+
+    private static final PostShader TARGETHEAT = new PostShader("targetheat");
+    private static net.minecraft.util.math.Vec3d heatAt;
+    private static double heatRadius;
+    private static float heatStrength;
+    private static long heatSeen;
+
+    /** Zieleffekt meldet jedes Bild: hier flimmert die Luft wie über Lava (Radius in Blöcken) */
+    static void heatAt(net.minecraft.util.math.Vec3d at, double radius, float strength) {
+        heatAt = at;
+        heatRadius = radius;
+        heatStrength = strength;
+        heatSeen = System.currentTimeMillis();
+    }
+
+    private static void targetHeat(net.minecraft.client.MinecraftClient client, net.minecraft.client.util.memory.ObjectAllocator pool) {
+        var camera = client.gameRenderer.getCamera();
+        net.minecraft.util.math.Vec3d d = heatAt.subtract(camera.getCameraPos());
+        org.joml.Vector3f v = new org.joml.Vector3f((float) d.x, (float) d.y, (float) d.z);
+        new org.joml.Quaternionf(camera.getRotation()).conjugate().transform(v);
+        if (v.z > -0.3f) return; // hinter der Kamera
+        float tan = tanHalfFov(client), aspect = (float) client.getWindow().getFramebufferWidth() / Math.max(1, client.getWindow().getFramebufferHeight());
+        float sx = v.x / (-v.z * tan * aspect) * 0.5f + 0.5f, sy = v.y / (-v.z * tan) * 0.5f + 0.5f;
+        float radius = (float) (heatRadius / (-v.z * tan) * 0.5); // Anteil der Bildhöhe
+        if (sx < -radius || sx > 1 + radius || sy < -radius || sy > 1 + radius) return;
+        TARGETHEAT.render(client, pool, PostShader.share(Math.max(0, Math.min(1, sx))), PostShader.share(Math.max(0, Math.min(1, sy))),
+            rgb(heatStrength, Math.min(1, radius), aspect / 4), PostShader.clock());
     }
 
     private static void hitLens(net.minecraft.client.MinecraftClient client, net.minecraft.client.util.memory.ObjectAllocator pool) {

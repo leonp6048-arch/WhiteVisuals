@@ -14,7 +14,10 @@ public final class Catalog {
 
     public record Module(String id, String category, List<Option> options) {}
 
-    public static final List<String> CATEGORIES = List.of("hud", "effects", "world", "hand", "cosmetics", "extra");
+    /** Die eigenen Kategorien; ein Addon (eigene Jar) kann weitere anhängen, siehe addon() */
+    public static final List<String> CATEGORIES = new java.util.concurrent.CopyOnWriteArrayList<>(List.of("hud", "effects", "world", "hand", "cosmetics", "extra"));
+    /** Module aus einem Addon: haben kein eigenes Icon im Atlas und stehen nicht auf der Website */
+    static final java.util.Set<String> ADDON = java.util.concurrent.ConcurrentHashMap.newKeySet();
     public static final Map<String, Module> MODULES = new LinkedHashMap<>();
     /** Elemente, die der HUD-Editor verschieben kann */
     public static final List<String> LAYOUT = List.of("island", "column", "potions", "keystrokes", "inventory", "targethud", "compass", "bossbar", "scoreboard", "paperdoll", "fthelper", "enchants", "itemcounter", "debuginfo", "killcards", "hotkeys", "playtime", "arraylist", "gauge", "badges");
@@ -95,9 +98,11 @@ public final class Catalog {
             slider("crosshair.size", 4, 2, 12),
             slider("crosshair.gap", 3, 0, 12), slider("crosshair.thickness", 2, 1, 6), toggle("crosshair.dynamic", false), slider("crosshair.expansion", 100, 20, 300), toggle("crosshair.hover", true), color("crosshair.hovercolor", "#ff4d5e"));
 
-        module("targetfx", "effects", choice("targetfx.mode", "orbits", "orbits", "orbitcrystals", "ghosts", "pointers", "ring", "marker", "contour", "crystals", "cube", "halo", "spiral", "brackets"),
+        module("targetfx", "effects", choice("targetfx.mode", "orbits", "orbits", "orbitcrystals", "ghosts", "pointers", "ring", "marker", "contour", "crystals", "nova", "cube", "halo", "spiral", "brackets"),
             color("targetfx.color", "#8fc4ff"), color("targetfx.color2", "#ffffff"), color("targetfx.hit", "#ff3b50"), slider("targetfx.speed", 100, 20, 250), slider("targetfx.size", 100, 60, 160),
-            slider("targetfx.count", 8, 3, 16), slider("targetfx.height", 100, 40, 160), slider("targetfx.spin", 100, 0, 300), toggle("targetfx.glow", true));
+            slider("targetfx.count", 8, 3, 16), slider("targetfx.height", 100, 40, 160), slider("targetfx.spin", 100, 0, 300), toggle("targetfx.glow", true),
+            slider("targetfx.crystals", 28, 6, 64), choice("targetfx.crystalstyle", "neon", "neon", "glass", "solid", "shards"), toggle("targetfx.whirl", true),
+            toggle("targetfx.heat", true), slider("targetfx.heatstrength", 50, 0, 100));
         module("particles", "effects", choice("particles.shape", "mix", "mix", "shards", "arcs", "stars", "circles", "cubes", "diamonds", "hearts", "streaks", "loops", "triangles", "notes", "hanzi", "crowns", "dollars", "bolts", "snowflakes", "lines"), color("particles.color", "accent"),
             color("particles.color2", "#8fc4ff"), color("particles.color3", "#ff8fd8"), choice("particles.colormode", "single", "single", "rainbow", "perparticle", "palette"),
             slider("particles.saturation", 100, 0, 150), slider("particles.brightness", 100, 20, 150), slider("particles.colorspeed", 100, 0, 300),
@@ -386,6 +391,14 @@ public final class Catalog {
         MODULES.put("layout", new Module("layout", "layout", List.copyOf(places)));
     }
 
+    /** Modul aus einem Addon; muss vor dem Laden der Einstellungen kommen (WhiteVisualsClient lädt Addons zuerst) */
+    static void addon(String id, String category, Option... options) {
+        if (!CATEGORIES.contains(category)) CATEGORIES.add(category);
+        module(id, category, options);
+        ADDON.add(id);
+        index = null;
+    }
+
     /** Jedes Modul bekommt zusätzlich eine frei wählbare Taste zum Ein- und Ausschalten */
     private static void module(String id, String category, Option... options) {
         List<Option> all = new ArrayList<>(List.of(options));
@@ -398,7 +411,7 @@ public final class Catalog {
         return new Option(key, Kind.KEY, String.valueOf(fallback), 0, 512, List.of());
     }
 
-    private static Option toggle(String key, boolean fallback) {
+    static Option toggle(String key, boolean fallback) {
         return new Option(key, Kind.TOGGLE, fallback ? "on" : "off", 0, 0, List.of("on", "off"));
     }
 
@@ -406,7 +419,7 @@ public final class Catalog {
         return new Option(key, Kind.COLOR, fallback, 0, 0, List.of());
     }
 
-    private static Option slider(String key, float fallback, float min, float max) {
+    static Option slider(String key, float fallback, float min, float max) {
         return new Option(key, Kind.SLIDER, String.valueOf((int) fallback), min, max, List.of());
     }
 

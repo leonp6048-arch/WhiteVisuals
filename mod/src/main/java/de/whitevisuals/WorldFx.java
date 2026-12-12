@@ -475,7 +475,9 @@ final class WorldFx {
             }
         }
         LivingEntity target = Stats.target();
-        if (settings.enabled("targetfx") && target != null && target != client.player) target(target, tickDelta, now);
+        LivingEntity extra = Visuals.extraTarget; // von einem Addon gesetzt: Zieleffekt auch ohne eigenen Schlag
+        if (extra != null && extra.isAlive() && extra != client.player) target(extra, tickDelta, now);
+        else if (settings.enabled("targetfx") && target != null && target != client.player) target(target, tickDelta, now);
         if (settings.enabled("jump")) jumpRings(now);
         if (!kills.isEmpty()) kills(now);
         if (!damages.isEmpty()) damages(now);
@@ -1107,6 +1109,7 @@ final class WorldFx {
                     if (glow && (now / 90 + i * 7) % 23 == 0) orb(centre.add(axis.multiply(0.25 * size)), 0.12 * size, 0xFFFFFF, 0.9f); // Funkeln
                 }
             }
+            case "nova" -> nova(target, base, chest, height, radius, time, size, color, second, now);
             case "crystals" -> {
                 for (int i = 0; i < 8; i++) {
                     double a = time * 0.7 + i * Math.PI * 2 / 8;
@@ -2954,6 +2957,77 @@ final class WorldFx {
         }
         orb(centre.add(axis.multiply(size * 0.3)), size * 0.35, 0xFFFFFF, 0.45f); // heller Kern
         if (glow) orb(centre, size * 2.2, color, 0.16f);
+    }
+
+    /**
+     * Nova: Schwarm flacher Kristall-Rauten auf einer Kugel um das Ziel (zeigen nach außen, drehen langsam mit),
+     * in der Mitte ein drehender Wirbel, dazu Lava-Flimmern rund um das Ziel (Bildschirm-Shader in Visuals).
+     */
+    private void nova(LivingEntity target, Vec3d base, Vec3d chest, double height, double radius, double time, double size, int color, int second, long now) {
+        int count = Math.round(settings.number("targetfx.crystals"));
+        String style = settings.get("targetfx.crystalstyle");
+        boolean glow = settings.on("targetfx.glow");
+        double burst = 1 + 0.35 * Stats.hitFade(); // beim Treffer springen die Kristalle kurz nach außen
+        double spin = settings.number("targetfx.spin") / 100.0;
+        Vec3d toEye = eye.subtract(chest).normalize();
+        for (int i = 0; i < count; i++) {
+            // gleichmäßig auf der Kugel (Fibonacci), dann langsam um die Hochachse gedreht
+            double y = 1 - 2 * (i + 0.5) / count, ring = Math.sqrt(1 - y * y), a = i * 2.39996 + time * 0.6 * spin;
+            double far = radius * 1.45 * burst * (1 + 0.06 * Math.sin(time * 2 + i));
+            Vec3d out = new Vec3d(Math.cos(a) * ring, y * Math.max(0.9, height * 0.55 / Math.max(0.3, radius)), Math.sin(a) * ring).normalize();
+            Vec3d centre = chest.add(out.x * far, out.y * height * 0.6 * burst, out.z * far);
+            double length = (0.16 + 0.07 * ((i * 0.618) % 1)) * size;
+            int tone = Ui.mix(color, second, (float) ((i * 0.37) % 1) * 0.6f);
+            if (style.equals("shards")) {
+                crystal(centre, out, length * 1.3, tone);
+                if (glow) orb(centre, length * 2.4, tone, 0.16f);
+                continue;
+            }
+            Vec3d side = out.crossProduct(toEye);
+            if (side.lengthSquared() < 1e-6) side = right;
+            side = side.normalize().multiply(length * 0.42);
+            Vec3d tip = centre.add(out.multiply(length)), tail = centre.subtract(out.multiply(length * 0.75));
+            switch (style) {
+                case "glass" -> {
+                    quad(tip, centre.add(side), tail, centre.subtract(side), tone, 0.32f, 0.2f);
+                    line(tip, centre.add(side), 0.012 * size, Ui.mix(tone, 0xFFFFFF, 0.6f), 0.9f);
+                    line(centre.add(side), tail, 0.012 * size, Ui.mix(tone, 0xFFFFFF, 0.6f), 0.9f);
+                    line(tail, centre.subtract(side), 0.012 * size, Ui.mix(tone, 0xFFFFFF, 0.6f), 0.9f);
+                    line(centre.subtract(side), tip, 0.012 * size, Ui.mix(tone, 0xFFFFFF, 0.6f), 0.9f);
+                }
+                case "solid" -> quad(tip, centre.add(side), tail, centre.subtract(side), tone, 0.95f, 0.85f);
+                default -> { // Neon: farbiger Schein, darin ein fast weißer Kern
+                    Vec3d wide = side.multiply(1.7);
+                    quad(tip.add(out.multiply(length * 0.4)), centre.add(wide), tail.subtract(out.multiply(length * 0.3)), centre.subtract(wide), tone, 0.35f, 0.18f);
+                    quad(tip, centre.add(side), tail, centre.subtract(side), Ui.mix(tone, 0xFFFFFF, 0.75f), 1f, 0.9f);
+                }
+            }
+            if (glow) orb(centre, length * 2.2, tone, style.equals("solid") ? 0.08f : 0.18f);
+        }
+        if (settings.on("targetfx.whirl")) whirl(chest.add(toEye.multiply(Math.max(0.3, target.getWidth() * 0.6))), toEye, radius, time, size, color, second);
+        if (settings.on("targetfx.heat")) Visuals.heatAt(chest, radius * 2.4 * size, settings.number("targetfx.heatstrength") / 100f);
+    }
+
+    /** Wirbel zur Kamera hin: gebogene Arme drehen um einen hellen Kern, außen weich auslaufend */
+    private void whirl(Vec3d centre, Vec3d normal, double radius, double time, double size, int color, int second) {
+        Vec3d u = normal.crossProduct(new Vec3d(0, 1, 0));
+        if (u.lengthSquared() < 1e-6) u = right;
+        u = u.normalize();
+        Vec3d v = u.crossProduct(normal).normalize();
+        double reach = radius * 0.85 * size;
+        int arms = 7, steps = 12;
+        for (int arm = 0; arm < arms; arm++) {
+            Vec3d previous = centre;
+            for (int s = 1; s <= steps; s++) {
+                double k = s / (double) steps, angle = -time * 3.2 + arm * Math.PI * 2 / arms + k * 1.9; // Krümmung nach außen
+                Vec3d p = centre.add(u.multiply(Math.cos(angle) * reach * k)).add(v.multiply(Math.sin(angle) * reach * k));
+                float fade = (float) (1 - k);
+                line(previous, p, (0.05 * fade + 0.01) * size, Ui.mix(0xFFFFFF, Ui.mix(color, second, (float) k), (float) k), 0.25f + 0.7f * fade);
+                previous = p;
+            }
+        }
+        orb(centre, 0.22 * size, 0xFFFFFF, 0.8f);
+        orb(centre, 0.55 * size, color, 0.25f);
     }
 
     private void crystal(Vec3d centre, Vec3d axis, double size, int color) {

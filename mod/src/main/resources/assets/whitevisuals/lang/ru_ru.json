@@ -1502,6 +1502,11 @@
   "whitevisuals.option.source": "Источник",
   "whitevisuals.option.xpcolor": "Цвет опыта",
   "whitevisuals.option.xpcolor2": "Цвет опыта 2",
+  "whitevisuals.option.crystals": "Количество кристаллов",
+  "whitevisuals.option.crystalstyle": "Стиль кристаллов",
+  "whitevisuals.option.whirl": "Вихрь",
+  "whitevisuals.option.heat": "Лавовое марево",
+  "whitevisuals.option.heatstrength": "Сила марева",
   "whitevisuals.option.emptycolor": "Цвет пустых",
   "whitevisuals.option.absorbcolor": "Цвет поглощения",
   "whitevisuals.option.lowpulse": "Пульс при малом здоровье"

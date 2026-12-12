@@ -2079,6 +2079,11 @@ T.update({f"whitevisuals.{k}": v for k, v in {
 
 # Kürzere Modulnamen, damit sie in die Zeile des Menüs passen
 T.update({
+    "whitevisuals.option.crystals": ["Anzahl Kristalle", "Crystal count", "Кількість кристалів", "Количество кристаллов"],
+    "whitevisuals.option.crystalstyle": ["Kristall-Stil", "Crystal style", "Стиль кристалів", "Стиль кристаллов"],
+    "whitevisuals.option.whirl": ["Wirbel", "Whirl", "Вихор", "Вихрь"],
+    "whitevisuals.option.heat": ["Lava-Flimmern", "Lava haze", "Лавове марево", "Лавовое марево"],
+    "whitevisuals.option.heatstrength": ["Stärke Flimmern", "Haze strength", "Сила марева", "Сила марева"],
     "whitevisuals.option.emptycolor": ["Farbe leer", "Empty colour", "Колір порожніх", "Цвет пустых"],
     "whitevisuals.option.absorbcolor": ["Farbe Absorption", "Absorption colour", "Колір поглинання", "Цвет поглощения"],
     "whitevisuals.option.lowpulse": ["Pulsieren bei wenig Leben", "Pulse at low health", "Пульс при малому здоров'ї", "Пульс при малом здоровье"],
