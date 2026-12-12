@@ -2079,6 +2079,12 @@ T.update({f"whitevisuals.{k}": v for k, v in {
 
 # Kürzere Modulnamen, damit sie in die Zeile des Menüs passen
 T.update({
+    "whitevisuals.option.whirlduration": ["Wirbel-Dauer (ms)", "Whirl duration (ms)", "Тривалість вихору (мс)", "Длительность вихря (мс)"],
+    "whitevisuals.option.whirlcolor": ["Wirbel-Farbe", "Whirl colour", "Колір вихору", "Цвет вихря"],
+    "whitevisuals.option.whirlsize": ["Wirbel-Größe", "Whirl size", "Розмір вихору", "Размер вихря"],
+    "whitevisuals.option.whirlarms": ["Wirbel-Arme", "Whirl arms", "Промені вихору", "Лучи вихря"],
+    "whitevisuals.option.whirlspeed": ["Wirbel-Tempo", "Whirl speed", "Швидкість вихору", "Скорость вихря"],
+    "whitevisuals.choice.onhit": ["Nur beim Schlag", "Only on hit", "Лише при ударі", "Только при ударе"],
     "whitevisuals.option.crystals": ["Anzahl Kristalle", "Crystal count", "Кількість кристалів", "Количество кристаллов"],
     "whitevisuals.option.crystalstyle": ["Kristall-Stil", "Crystal style", "Стиль кристалів", "Стиль кристаллов"],
     "whitevisuals.option.whirl": ["Wirbel", "Whirl", "Вихор", "Вихрь"],

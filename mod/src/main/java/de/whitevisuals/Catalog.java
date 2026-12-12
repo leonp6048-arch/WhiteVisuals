@@ -101,7 +101,9 @@ public final class Catalog {
         module("targetfx", "effects", choice("targetfx.mode", "orbits", "orbits", "orbitcrystals", "ghosts", "pointers", "ring", "marker", "contour", "crystals", "nova", "cube", "halo", "spiral", "brackets"),
             color("targetfx.color", "#8fc4ff"), color("targetfx.color2", "#ffffff"), color("targetfx.hit", "#ff3b50"), slider("targetfx.speed", 100, 20, 250), slider("targetfx.size", 100, 60, 160),
             slider("targetfx.count", 8, 3, 16), slider("targetfx.height", 100, 40, 160), slider("targetfx.spin", 100, 0, 300), toggle("targetfx.glow", true),
-            slider("targetfx.crystals", 28, 6, 64), choice("targetfx.crystalstyle", "neon", "neon", "glass", "solid", "shards"), toggle("targetfx.whirl", true),
+            slider("targetfx.crystals", 28, 6, 64), choice("targetfx.crystalstyle", "neon", "neon", "glass", "solid", "shards"),
+            choice("targetfx.whirl", "always", "always", "onhit", "off"), slider("targetfx.whirlduration", 1000, 200, 3000), color("targetfx.whirlcolor", "#ffffff"),
+            slider("targetfx.whirlsize", 100, 40, 250), slider("targetfx.whirlarms", 7, 3, 12), slider("targetfx.whirlspeed", 100, 0, 300),
             toggle("targetfx.heat", true), slider("targetfx.heatstrength", 50, 0, 100));
         module("particles", "effects", choice("particles.shape", "mix", "mix", "shards", "arcs", "stars", "circles", "cubes", "diamonds", "hearts", "streaks", "loops", "triangles", "notes", "hanzi", "crowns", "dollars", "bolts", "snowflakes", "lines"), color("particles.color", "accent"),
             color("particles.color2", "#8fc4ff"), color("particles.color3", "#ff8fd8"), choice("particles.colormode", "single", "single", "rainbow", "perparticle", "palette"),

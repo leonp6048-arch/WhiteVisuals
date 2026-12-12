@@ -2130,6 +2130,16 @@ public final class HudGameTest implements FabricClientGameTest {
                 context.waitTicks(30);
                 context.takeScreenshot("nova-" + style);
             }
+            // Wirbel nur beim Schlag: rot, größer; kurz nach dem Schlag sichtbar, 2 s später weg
+            config("\"targetfx\"", "\"targetfx.mode\":\"nova\",\"targetfx.whirl\":\"onhit\",\"targetfx.whirlcolor\":\"#ff3050\",\"targetfx.whirlsize\":\"180\",\"targetfx.crystals\":\"12\"");
+            context.waitTicks(5);
+            context.runOnClient(client -> client.world.getEntities().forEach(entity -> {
+                if (entity instanceof net.minecraft.entity.mob.ZombieEntity) client.interactionManager.attackEntity(client.player, entity);
+            }));
+            context.waitTicks(3);
+            context.takeScreenshot("nova-whirl-hit");
+            context.waitTicks(40);
+            context.takeScreenshot("nova-whirl-later");
         }
     }
 

@@ -1021,6 +1021,9 @@ final class WorldFx {
 
     /* ---------- Effekte ---------- */
 
+    private double targetClock;
+    private long targetClockAt;
+
     private void target(LivingEntity target, float tickDelta, long now) {
         boolean hit = Stats.recentlyHit();
         int color = settings.color(hit ? "targetfx.hit" : "targetfx.color");
@@ -1029,7 +1032,10 @@ final class WorldFx {
         double size = settings.number("targetfx.size") / 100.0;
         Vec3d base = target.getLerpedPos(tickDelta);
         double height = target.getHeight(), radius = Math.max(0.45, target.getWidth() * 0.95) * size;
-        double time = (now % 1_000_000L) / 1000.0 * speed;
+        // eigene Uhr, die mit dem Tempo weiterläuft: Regler und Treffer ändern nur die Geschwindigkeit, ohne Sprung
+        if (targetClockAt != 0) targetClock += Math.min(0.25, (now - targetClockAt) / 1000.0) * speed;
+        targetClockAt = now;
+        double time = targetClock;
         Vec3d chest = base.add(0, height * 0.55, 0);
 
         switch (settings.get("targetfx.mode")) {
@@ -3004,30 +3010,39 @@ final class WorldFx {
             }
             if (glow) orb(centre, length * 2.2, tone, style.equals("solid") ? 0.08f : 0.18f);
         }
-        if (settings.on("targetfx.whirl")) whirl(chest.add(toEye.multiply(Math.max(0.3, target.getWidth() * 0.6))), toEye, radius, time, size, color, second);
+        String whirlMode = settings.get("targetfx.whirl");
+        if (!whirlMode.equals("off")) {
+            float show = 1;
+            if (whirlMode.equals("onhit")) { // nur nach einem Schlag, dann weich aus
+                float k = (now - Stats.lastHitTime()) / Math.max(1f, settings.number("targetfx.whirlduration"));
+                show = k >= 1 ? 0 : 1 - k * k;
+            }
+            if (show > 0.01f) whirl(chest.add(toEye.multiply(Math.max(0.3, target.getWidth() * 0.6))), toEye, radius * settings.number("targetfx.whirlsize") / 100.0 * (0.6 + 0.4 * show),
+                time * settings.number("targetfx.whirlspeed") / 100.0, size, settings.color("targetfx.whirlcolor"), color, Math.round(settings.number("targetfx.whirlarms")), show);
+        }
         if (settings.on("targetfx.heat")) Visuals.heatAt(chest, radius * 2.4 * size, settings.number("targetfx.heatstrength") / 100f);
     }
 
     /** Wirbel zur Kamera hin: gebogene Arme drehen um einen hellen Kern, außen weich auslaufend */
-    private void whirl(Vec3d centre, Vec3d normal, double radius, double time, double size, int color, int second) {
+    private void whirl(Vec3d centre, Vec3d normal, double radius, double time, double size, int color, int second, int arms, float alpha) {
         Vec3d u = normal.crossProduct(new Vec3d(0, 1, 0));
         if (u.lengthSquared() < 1e-6) u = right;
         u = u.normalize();
         Vec3d v = u.crossProduct(normal).normalize();
         double reach = radius * 0.85 * size;
-        int arms = 7, steps = 12;
+        int steps = 12;
         for (int arm = 0; arm < arms; arm++) {
             Vec3d previous = centre;
             for (int s = 1; s <= steps; s++) {
                 double k = s / (double) steps, angle = -time * 3.2 + arm * Math.PI * 2 / arms + k * 1.9; // Krümmung nach außen
                 Vec3d p = centre.add(u.multiply(Math.cos(angle) * reach * k)).add(v.multiply(Math.sin(angle) * reach * k));
                 float fade = (float) (1 - k);
-                line(previous, p, (0.05 * fade + 0.01) * size, Ui.mix(0xFFFFFF, Ui.mix(color, second, (float) k), (float) k), 0.25f + 0.7f * fade);
+                line(previous, p, (0.05 * fade + 0.01) * size, Ui.mix(color, second, (float) k), (0.25f + 0.7f * fade) * alpha);
                 previous = p;
             }
         }
-        orb(centre, 0.22 * size, 0xFFFFFF, 0.8f);
-        orb(centre, 0.55 * size, color, 0.25f);
+        orb(centre, 0.22 * size, Ui.mix(color, 0xFFFFFF, 0.6f), 0.8f * alpha);
+        orb(centre, 0.55 * size, second, 0.25f * alpha);
     }
 
     private void crystal(Vec3d centre, Vec3d axis, double size, int color) {
