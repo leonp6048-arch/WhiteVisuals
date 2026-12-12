@@ -256,7 +256,6 @@ final class WorldFx {
         }
         // Reichweite: so weit um den Spieler entstehen Partikel (Würfel/Sterne als Radius, nahe Partikel ein Viertel davon)
         moteRange = settings.enabled("worldparticles") ? settings.number("worldparticles.reach") : 55;
-        fogEnd = client.options.getClampedViewDistance() * 16 * 0.85;
         double reach = cubes ? moteRange * 1.45 : Math.max(20, moteRange * 0.36);
         motes.removeIf(mote -> now - mote.born > mote.life || mote.at.squaredDistanceTo(client.player.getEntityPos()) > reach * reach);
         boolean menu = client.currentScreen instanceof MenuScreen && settings.enabled("menuwaves");
@@ -1816,7 +1815,7 @@ final class WorldFx {
 
     private String lastMoteStyle = "";
     /** Reichweite der Welt-Partikel in Blöcken (worldparticles.range) */
-    private double moteRange = 55, fogEnd = 160;
+    private double moteRange = 55;
 
     private boolean crowded(Vec3d at, double size, long now) {
         for (Mote other : motes) {
@@ -1877,8 +1876,6 @@ final class WorldFx {
             if (near < 1.5) continue;
             fade *= (float) Math.min(1, (near - 1.5) / 3);
             // in der Ferne färbt der Nebel die zarten Flächen dunkel ein (wirkt wie schwarzer Müll): vorher weich ausblenden
-            double dist = near + mote.size * 2, limit = Math.min(moteRange * 1.6, fogEnd * 0.55); // der Nebel deckt schon vor seinem Ende stark
-            fade *= (float) Math.max(0, Math.min(1, (limit - dist) / (limit * 0.45)));
             if (fade < 0.02f) continue;
             int tint = paint.mode() == 0 ? -1 : paint.of(color, tone(mote));
             if (mote.kind == 1) {
