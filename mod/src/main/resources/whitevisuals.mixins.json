@@ -101,7 +101,9 @@
     "TotemMixin",
     "TotemPopMixin",
     "WaterFogMixin",
-    "WeatherMixin"
+    "WeatherMixin",
+    "HitColorMixin",
+    "HitStateMixin"
   ],
   "injectors": {
     "defaultRequire": 1

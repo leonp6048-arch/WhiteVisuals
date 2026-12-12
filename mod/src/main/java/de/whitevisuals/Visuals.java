@@ -14,6 +14,8 @@ public final class Visuals {
 
     /** Ziel, das ein Addon gerade bearbeitet; zeigt den Zieleffekt darauf (null = keins) */
     public static volatile net.minecraft.entity.LivingEntity extraTarget;
+    /** Addon will den Zieleffekt nur auf seinem Ziel (nicht nach eigenen Schlägen) */
+    public static volatile boolean extraTargetOnly;
 
     public static boolean on(String module) {
         return settings != null && settings.enabled(module);
@@ -759,7 +761,7 @@ public final class Visuals {
             (PostShader.byteOf(settings.number("fireaura.size") / 200f) << 16) | (PostShader.byteOf(settings.number("fireaura.intensity") / 100f) << 8)
                 | PostShader.byteOf(fireHeight),
             PostShader.clock(),
-            glow ? 0xFF0000 : 0,
+            (glow ? 0xFF0000 : 0) | (settings.get("fireaura.style").equals("glow") ? 0x00FF00 : 0),
             settings.color("fireaura.color2"));
     }
 
@@ -1186,6 +1188,35 @@ public final class Visuals {
     }
 
     private static int hitColor = 0xFF0000;
+    private static final it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap HIT_AT = new it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap();
+    private static final it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap HURT_BEFORE = new it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap();
+
+    public static boolean hitFadeOn() {
+        return on("hitcolor");
+    }
+
+    /** Stärke der Treffer-Farbe 0..1: schnell rein (12 %), dann weich aus über hitcolor.duration */
+    public static float hitFade(net.minecraft.entity.LivingEntity entity) {
+        if (!on("hitcolor")) return entity.hurtTime > 0 || entity.deathTime > 0 ? 1 : 0;
+        long now = System.currentTimeMillis();
+        int id = entity.getId(), before = HURT_BEFORE.getOrDefault(id, 0);
+        HURT_BEFORE.put(id, entity.hurtTime);
+        if (entity.hurtTime > before) HIT_AT.put(id, now); // neuer Treffer
+        if (entity.deathTime > 0) return 1;
+        long at = HIT_AT.getOrDefault(id, 0L);
+        if (at == 0) return 0;
+        float k = (now - at) / Math.max(1f, settings.number("hitcolor.duration"));
+        if (k >= 1) {
+            HIT_AT.remove(id);
+            if (HIT_AT.isEmpty()) HURT_BEFORE.clear(); // nichts mehr zu tun: Speicher klein halten
+            return 0;
+        }
+        if (k < 0.12f) {
+            float r = 1 - k / 0.12f;
+            return 1 - r * r * r;
+        }
+        return (float) (0.5 + 0.5 * Math.cos(Math.PI * (k - 0.12f) / 0.88f));
+    }
 
     /** Hit Color: färbt die Schadens-Tönung neu, sobald sich die Farbe ändert */
     static void hitColor(net.minecraft.client.MinecraftClient client) {
@@ -1204,7 +1235,11 @@ public final class Visuals {
         if (wanted == hitColor) return;
         hitColor = wanted;
         var texture = ((de.whitevisuals.mixin.OverlayTextureAccessor) client.gameRenderer.getOverlayTexture()).whitevisuals$texture();
-        for (int y = 0; y < 8; y++) for (int x = 0; x < 16; x++) texture.getImage().setColorArgb(x, y, wanted);
+        // mit Treffer-Farbe: 8 Stufen (Zeile 0 schwach … 7 voll) für den weichen Übergang; sonst wie im Spiel eine Farbe
+        for (int y = 0; y < 8; y++) {
+            int row = on("hitcolor") ? (Math.round((alpha * (y + 1)) / 8f) << 24) | color : wanted;
+            for (int x = 0; x < 16; x++) texture.getImage().setColorArgb(x, y, row);
+        }
         texture.upload();
     }
 
@@ -1359,7 +1394,7 @@ public final class Visuals {
         };
         HITLENS.render(client, pool, PostShader.share(Math.max(0, Math.min(1, sx))), PostShader.share(Math.max(0, Math.min(1, sy))),
             rgb(k, settings.number("hiteffect.shaderradius") / 100f, settings.number("hiteffect.wavestrength") / 100f), lensColor,
-            rgb(style / 255f, settings.on("hiteffect.glow") ? 1 : 0, aspect / 4));
+            rgb(style / 255f, settings.on("hiteffect.glow") ? 1 : 0, aspect / 4), rgb(settings.number("hiteffect.rim") / 100f, 0, 0));
     }
 
     private static final PostShader WORLDTINT = new PostShader("worldtint"), LOWTINT = new PostShader("lowtint");
@@ -1480,14 +1515,14 @@ public final class Visuals {
      * fertig gezeichnet; die Hand liegt in einem eigenen Tiefenbereich (gemessen 0,5…0,6).
      */
     public static void beforeHandClear(net.minecraft.client.MinecraftClient client, net.minecraft.client.util.memory.ObjectAllocator pool) {
-        if (handShader != null && HandShader.irisPack()) handShader.render(client, pool, true);
-        // Tiefen-Effekte: hier steht die Welt noch im Tiefenpuffer (danach leert das Spiel ihn für die Hand);
-        // die Hand kommt erst danach und bleibt unberührt. Mit Shaderpack macht das Pack Licht und Nebel selbst.
-        if (client.world != null && !HandShader.irisPack()) {
+        // Tiefen-Effekte: hier steht die Welt noch im Tiefenpuffer (danach leert das Spiel ihn für die Hand).
+        // Ohne Shaderpack kommt die Hand erst danach; mit Iris liegen sie auf dem fertigen Bild des Packs, die Glas-Hand danach obendrauf.
+        if (client.world != null) {
             if (on("wetworld") && (!settings.on("wetworld.rainonly") || client.world.getRainGradient(1) > 0.2f)) wetWorld(client, pool);
             if (on("fogglow")) fogGlow(client, pool);
             if (on("atmosphere")) atmosphere(client, pool);
         }
+        if (handShader != null && HandShader.irisPack()) handShader.render(client, pool, true);
     }
 
     /** Ohne Shaderpack: Bild hinter der Hand für die durchsichtige Glas-Hand (mit Iris ist die Hand hier schon gezeichnet) */

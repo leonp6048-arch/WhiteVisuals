@@ -31,7 +31,7 @@ final class Safety {
         warn("usetracker", "info"), warn("scoreboardhp", "info"), warn("deathmark", "info"), warn("camera", "camera"));
 
     /** Wirken mit einem Shaderpack nicht (das Pack berechnet Licht und Nebel selbst) */
-    static final Set<String> NO_EFFECT_WITH_SHADERS = Set.of("fogdistance", "wetworld", "fogglow", "atmosphere");
+    static final Set<String> NO_EFFECT_WITH_SHADERS = Set.of("fogdistance");
     /** Wirken mit Shaderpack nur, wenn das Pack die Nachtsicht auswertet (die meisten tun das, z. B. Complementary) */
     static final Set<String> LIMITED_WITH_SHADERS = Set.of("bright");
 

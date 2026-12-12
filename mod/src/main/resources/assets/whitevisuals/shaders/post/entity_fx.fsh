@@ -31,6 +31,7 @@ void main() {
     vec3 fireSetup = texelFetch(ParamsSampler, ivec2(1, 0), 0).rgb;
     vec3 clock = texelFetch(ParamsSampler, ivec2(2, 0), 0).rgb;
     bool crisp = texelFetch(ParamsSampler, ivec2(3, 0), 0).r < 0.5;
+    bool fireGlow = texelFetch(ParamsSampler, ivec2(3, 0), 0).g > 0.5; // Feuer-Aura als weicher Glüh-Schein statt Flammen
     vec3 core = texelFetch(ParamsSampler, ivec2(4, 0), 0).rgb; // Feuer-Aura: Farbe der Flammenkerne // Stil „Umriss“: harte, dünne Linie statt Leuchten
     float time = (clock.r * 255.0 * 256.0 + clock.g * 255.0) / 65535.0 * 60.0;
     vec2 size = vec2(textureSize(InSampler, 0));
@@ -49,11 +50,13 @@ void main() {
 
     // Nächste Gestalt in Ringen suchen: Abstand zum Umriss und ihre Farbe
     float width = (crisp ? 1.0 + glowSetup.r * 5.0 : 2.0 + glowSetup.r * 28.0) * scale;
+    float glowWidth = (8.0 + fireSetup.r * 60.0) * scale; // Reichweite des Glüh-Scheins (Größe der Feuer-Aura)
+    float search = fireGlow ? max(width, glowWidth) : width;
     float found = 99.0;
     vec2 foundAt = texCoord;
     vec3 color = here.rgb;
     for (int ring = 1; ring <= 8 && (inside > 0.5 || near.r > 0.5); ring++) {
-        float r = width * float(ring) / 8.0;
+        float r = search * float(ring) / 8.0;
         for (int step = 0; step < 12; step++) {
             float a = 6.2831853 * (float(step) + 0.5 * float(ring)) / 12.0;
             vec4 s = texture(InSampler, texCoord + vec2(cos(a), sin(a)) * r * px);
@@ -66,9 +69,25 @@ void main() {
     }
     bool isFire = fire(color);
 
+    // Glüh-Aura: weicher, flackernder Schein um die Gestalt, Kern in der zweiten Farbe, Körper leicht getönt
+    if (fireGlow && isFire) {
+        float flicker = 0.75 + 0.25 * noise(texCoord * vec2(40.0, 18.0) + vec2(0.0, time * 2.5));
+        if (inside > 0.5) {
+            float rim = found < 90.0 ? exp(-found / (2.5 * scale)) : 0.0;
+            fragColor = vec4(mix(color, core, 0.4), clamp(0.18 + rim * 0.6, 0.0, 1.0) * (0.5 + fireSetup.g * 0.5));
+            return;
+        }
+        if (found < 90.0) {
+            float k = found / glowWidth;
+            float alpha = exp(-k * 3.2) * flicker * (0.55 + fireSetup.g * 0.9);
+            fragColor = vec4(mix(core, color, smoothstep(0.0, 0.35, k)), clamp(alpha, 0.0, 1.0));
+            return;
+        }
+    }
+
     // Feuer: Flammen steigen vom Umriss auf, wellen sich und laufen spitz aus
     float flame = 0.0;
-    if (inside < 0.5 && (isFire || found > 90.0)) {
+    if (!fireGlow && inside < 0.5 && (isFire || found > 90.0)) {
         // Flammenhöhe folgt der Größe der Gestalt im Bild (Blau = ihre Höhe); fest in Bildanteilen stiegen sie weit weg turmhoch auf
         float reach = min(0.07 + fireSetup.r * 0.13, max(0.012, fireSetup.b * (0.22 + fireSetup.r * 0.4)));
         float dither = fract(sin(dot(texCoord * size, vec2(12.9898, 78.233))) * 43758.5453);

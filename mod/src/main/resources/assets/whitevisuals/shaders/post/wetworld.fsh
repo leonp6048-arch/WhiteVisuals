@@ -46,9 +46,25 @@ void main() {
         return;
     }
     vec3 p = viewPos(texCoord, l);
-    vec3 n = normalize(cross(dFdx(p), dFdy(p)));
+    // Normale aus dem Nachbarn mit dem kleineren Tiefensprung je Richtung: an Kanten (Regentropfen, Blockränder) kein Rauschen
+    vec2 texel = 1.0 / vec2(textureSize(InDepthSampler, 0));
+    vec3 pr = viewPos(texCoord + vec2(texel.x, 0.0), linearAt(texCoord + vec2(texel.x, 0.0)));
+    vec3 pl = viewPos(texCoord - vec2(texel.x, 0.0), linearAt(texCoord - vec2(texel.x, 0.0)));
+    vec3 pu = viewPos(texCoord + vec2(0.0, texel.y), linearAt(texCoord + vec2(0.0, texel.y)));
+    vec3 pd = viewPos(texCoord - vec2(0.0, texel.y), linearAt(texCoord - vec2(0.0, texel.y)));
+    vec3 dx = abs(pr.z - p.z) < abs(p.z - pl.z) ? pr - p : p - pl;
+    vec3 dy = abs(pu.z - p.z) < abs(p.z - pd.z) ? pu - p : p - pd;
+    vec3 n = normalize(cross(dx, dy));
     if (dot(n, -p) < 0.0) n = -n;
     float facing = dot(n, normalize(up));
+    // dünnes Ding vor dem Boden (Regentropfen): Effekt wie beim Boden daneben, sonst bleibt es als dunkler Punkt stehen
+    vec2 wide = vec2(texel.x * 3.0, 0.0);
+    vec3 fr = viewPos(texCoord + wide, linearAt(texCoord + wide)), fl = viewPos(texCoord - wide, linearAt(texCoord - wide));
+    if (facing < 0.9 && -fr.z - l > 1.0 && -fl.z - l > 1.0) {
+        p = -fr.z > -fl.z ? fl : fr;
+        l = -p.z;
+        facing = 1.0;
+    }
     if (facing < 0.9) {
         fragColor = base;
         return;
@@ -89,6 +105,9 @@ void main() {
             break;
         }
         if (-march.z > scene && -march.z - scene < stepLen * 2.0 + 0.5) {
+            // dünne Treffer (Regentropfen, mit Shaderpack im Tiefenpuffer) überspringen: daneben liegt etwas viel Ferneres
+            float px = 3.0 / float(textureSize(InDepthSampler, 0).x);
+            if (min(linearAt(uv + vec2(px, 0.0)), linearAt(uv - vec2(px, 0.0))) - scene > 1.5) continue;
             float edge = smoothstep(0.0, 0.12, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));
             hit = texture(InSampler, uv + (hash(uv * 900.0) - 0.5) * s1.b * 0.006).rgb;
             found = edge;

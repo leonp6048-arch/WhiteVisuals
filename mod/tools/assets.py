@@ -1730,7 +1730,7 @@ T2 = {
 "module.animations": ["Animationen", "Animations", "Анімації", "Анимации"],
 "desc.animations": ["Inventar wächst weich auf, F5 gleitet in die dritte Person, Teleports (Perle) gleiten statt zu springen.", "The inventory grows in softly, F5 glides into third person, teleports (pearl) glide instead of jumping.", "Інвентар м'яко з'являється, F5 плавно переходить у третю особу, телепорти (перлина) ковзають замість стрибка.", "Инвентарь мягко появляется, F5 плавно переходит к третьему лицу, телепорты (жемчуг) скользят вместо прыжка."],
 "module.atmosphere": ["Atmosphäre", "Atmosphere", "Атмосфера", "Атмосфера"],
-"desc.atmosphere": ["Tiefer Dunst über dem Boden und Sonnenstrahlen am Himmel. Ohne Shaderpack.", "Low haze above the ground and sun rays in the sky. Without a shader pack.", "Низький серпанок над землею і сонячні промені. Без шейдерпака.", "Низкая дымка над землёй и солнечные лучи. Без шейдерпака."],
+"desc.atmosphere": ["Tiefer Dunst über dem Boden und Sonnenstrahlen am Himmel.", "Low haze above the ground and sun rays in the sky.", "Низький серпанок над землею і сонячні промені.", "Низкая дымка над землёй и солнечные лучи."],
 "module.camera": ["Kamera", "Camera", "Камера", "Камера"],
 "desc.camera": ["Entfernung und Seitenversatz der dritten Person, auf Wunsch durch Wände und mit weichem Nachlauf.", "Third person distance and side offset, optionally through walls and with smooth follow.", "Відстань і зсув камери від третьої особи, за бажанням крізь стіни та з плавним рухом.", "Расстояние и сдвиг камеры от третьего лица, по желанию сквозь стены и с плавным следованием."],
 "module.colorgrade": ["Farbkorrektur", "Color grading", "Корекція кольору", "Цветокоррекция"],
@@ -1745,7 +1745,7 @@ T2 = {
 "module.deathmark": ["Todesmarke", "Death mark", "Мітка смерті", "Метка смерти"],
 "desc.deathmark": ["Markiert, wo Spieler oder Mobs in deiner Nähe gestorben sind, mit schwebendem Kreuz.", "Marks where players or mobs near you died, with a floating cross.", "Позначає, де поруч загинули гравці чи моби, плаваючим хрестом.", "Отмечает, где рядом погибли игроки или мобы, парящим крестом."],
 "module.fogglow": ["Nebel-Leuchten", "Fog glow", "Світний туман", "Светящийся туман"],
-"desc.fogglow": ["Eigener Nebel nach Tiefe, helle Stellen glühen weich im Nebel. Ohne Shaderpack.", "Your own depth fog where bright spots glow softly. Without a shader pack.", "Власний туман за глибиною, яскраві місця м'яко світяться. Без шейдерпака.", "Свой туман по глубине, яркие места мягко светятся. Без шейдерпака."],
+"desc.fogglow": ["Eigener Nebel nach Tiefe, helle Stellen glühen weich im Nebel.", "Your own depth fog where bright spots glow softly.", "Власний туман за глибиною, яскраві місця м'яко світяться.", "Свой туман по глубине, яркие места мягко светятся."],
 "module.hiteffect": ["Treffer-Effekt", "Hit effect", "Ефект удару", "Эффект удара"],
 "desc.hiteffect": ["Effekt am getroffenen Ziel: Blase, Kugel, Markierung, Spirale, Bruch, Schrumpfen oder Bildschirm-Shader.", "Effect on the hit target: bubble, sphere, marker, spiral, fracture, shrink or screen shader.", "Ефект на цілі: бульбашка, сфера, маркер, спіраль, тріщини, стискання чи шейдер.", "Эффект на цели: пузырь, сфера, маркер, спираль, трещины, сжатие или шейдер."],
 "module.hotkeys": ["Hotkeys", "Hotkeys", "Гарячі клавіші", "Горячие клавиши"],
@@ -1781,7 +1781,7 @@ T2 = {
 "usetracker.potion": ["hat einen Trank getrunken", "drank a potion", "випив зілля", "выпил зелье"],
 "usetracker.pearl": ["hat eine Perle geworfen", "threw a pearl", "кинув перлину", "бросил жемчуг"],
 "module.wetworld": ["Nasse Welt", "Wet world", "Мокрий світ", "Мокрый мир"],
-"desc.wetworld": ["Nasse Böden spiegeln die Umgebung, Regen kräuselt die Pfützen, beim Laufen spritzt es. Ohne Shaderpack.", "Wet ground reflects its surroundings, rain ripples the puddles, walking splashes. Without a shader pack.", "Мокра земля відбиває оточення, дощ брижить калюжі, кроки розбризкують. Без шейдерпака.", "Мокрая земля отражает окружение, дождь рябит лужи, шаги разбрызгивают. Без шейдерпака."],
+"desc.wetworld": ["Nasse Böden spiegeln die Umgebung, Regen kräuselt die Pfützen, beim Laufen spritzt es.", "Wet ground reflects its surroundings, rain ripples the puddles, walking splashes.", "Мокра земля відбиває оточення, дощ брижить калюжі, кроки розбризкують.", "Мокрая земля отражает окружение, дождь рябит лужи, шаги разбрызгивают."],
 # Optionen
 "option.activity": ["Wasser-Bewegung", "Water activity", "Рух води", "Движение воды"],
 "option.allkeys": ["Alle Tasten", "All keys", "Усі клавіші", "Все клавиши"],
@@ -2079,6 +2079,13 @@ T.update({f"whitevisuals.{k}": v for k, v in {
 
 # Kürzere Modulnamen, damit sie in die Zeile des Menüs passen
 T.update({
+    "whitevisuals.choice.flames": ["Flammen", "Flames", "Полум'я", "Пламя"],
+    "whitevisuals.choice.swords": ["Schwerter", "Swords", "Мечі", "Мечи"],
+    "whitevisuals.choice.twinkles": ["Funkeln", "Twinkles", "Мерехтіння", "Мерцание"],
+    "whitevisuals.option.auraradius": ["Aura-Radius", "Aura radius", "Радіус аури", "Радиус ауры"],
+    "whitevisuals.option.rim": ["Farbiger Rand", "Coloured rim", "Кольоровий край", "Цветной край"],
+    "whitevisuals.option.sparks": ["Blitze", "Sparks", "Іскри", "Искры"],
+    "whitevisuals.option.spawnrate": ["Spawnrate (%)", "Spawn rate (%)", "Частота появи (%)", "Частота появления (%)"],
     "whitevisuals.option.whirlduration": ["Wirbel-Dauer (ms)", "Whirl duration (ms)", "Тривалість вихору (мс)", "Длительность вихря (мс)"],
     "whitevisuals.option.whirlcolor": ["Wirbel-Farbe", "Whirl colour", "Колір вихору", "Цвет вихря"],
     "whitevisuals.option.whirlsize": ["Wirbel-Größe", "Whirl size", "Розмір вихору", "Размер вихря"],

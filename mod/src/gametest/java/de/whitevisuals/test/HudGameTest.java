@@ -39,6 +39,14 @@ public final class HudGameTest implements FabricClientGameTest {
             perf(context, Path.of(System.getProperty("wv.perf")));
             return;
         }
+        if (Boolean.getBoolean("wv.fx2")) {
+            fx2Shots(context);
+            return;
+        }
+        if (Boolean.getBoolean("wv.shaderfx")) {
+            shaderFxShots(context);
+            return;
+        }
         if (Boolean.getBoolean("wv.nova")) {
             novaShots(context);
             return;
@@ -2109,6 +2117,62 @@ public final class HudGameTest implements FabricClientGameTest {
             context.waitTicks(5);
             context.takeScreenshot("swapwheel");
             context.runOnClient(client -> client.setScreen(null));
+        }
+    }
+
+    /** Schmetterlings-Aura, Partikel Funkeln/Schwerter, Fire-Glow, Treffer-Farbe mit Übergang, Treffer-Welle mit Rand */
+    private void fx2Shots(ClientGameTestContext context) {
+        context.waitForScreen(TitleScreen.class);
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            world.getClientWorld().waitForChunksRender();
+            irisShaders(context, false);
+            for (String command : new String[] {"time set 13500", "weather clear", "tp @a 0 -60 0 0 0",
+                "summon minecraft:zombie 0 -60 3.2 {NoAI:1b,PersistenceRequired:1b,Rotation:[180f,0f],attributes:[{id:\"minecraft:max_health\",base:1000}],Health:1000f}"}) world.getServer().runCommand(command);
+            context.waitTicks(40);
+            config("\"butterflies\"", "\"butterflies.style\":\"aura\",\"butterflies.color\":\"#7fc8ff\",\"butterflies.density\":\"40\"");
+            context.runOnClient(client -> client.options.setPerspective(net.minecraft.client.option.Perspective.THIRD_PERSON_BACK));
+            context.waitTicks(30);
+            context.takeScreenshot("fx2-butterflyaura");
+            context.runOnClient(client -> client.options.setPerspective(net.minecraft.client.option.Perspective.FIRST_PERSON));
+            for (String style : new String[] {"twinkles", "swords"}) {
+                config("\"worldparticles\"", "\"worldparticles.style\":\"" + style + "\",\"worldparticles.color\":\"#7fc8ff\",\"worldparticles.amount\":\"300\"");
+                context.waitTicks(100);
+                context.takeScreenshot("fx2-particles-" + style);
+            }
+            config("\"fireaura\",\"hitcolor\",\"hiteffect\"", "\"fireaura.style\":\"glow\",\"fireaura.color\":\"#ff6fa8\",\"fireaura.who\":\"target\","
+                + "\"hitcolor.color\":\"#ff6fa8\",\"hitcolor.duration\":\"2000\",\"hiteffect.shaderduration\":\"1500\",\"hiteffect.shaderradius\":\"60\",\"hiteffect.mode\":\"shader\",\"hiteffect.shaderstyle\":\"liquid\",\"hiteffect.color\":\"#ff6fa8\"");
+            context.waitTicks(5);
+            context.getInput().pressMouse(org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_LEFT); // echter Klick: löst die Treffer-Effekte aus wie im Spiel
+            long hitAt = System.currentTimeMillis();
+            context.waitTicks(1);
+            context.takeScreenshot("fx2-hit-early");
+            System.out.println("WVFX2 early " + (System.currentTimeMillis() - hitAt));
+            context.waitTicks(4);
+            context.takeScreenshot("fx2-hit-late");
+            System.out.println("WVFX2 late " + (System.currentTimeMillis() - hitAt));
+        }
+    }
+
+    /** Tiefen-Effekte mit Shaderpack: jeweils ohne und mit Wet World, Fog Glow, Atmosphere */
+    private void shaderFxShots(ClientGameTestContext context) {
+        context.waitForScreen(TitleScreen.class);
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            world.getClientWorld().waitForChunksRender();
+            irisShaders(context, true);
+            for (String command : new String[] {"time set 1000", "weather rain", "tp @a 0 -60 0 -60 5"}) world.getServer().runCommand(command);
+            context.waitTicks(120);
+            String[][] shots = {{"none", ""}, {"wetworld", ""}, {"fogglow", ""}, {"atmosphere", ""}};
+            for (String[] shot : shots) {
+                config(shot[0].equals("none") ? "" : "\"" + shot[0] + "\"", "\"wetworld.rainonly\":\"off\"");
+                context.waitTicks(30);
+                context.takeScreenshot("shaderfx-" + shot[0]);
+            }
+            irisShaders(context, false); // Gegenprobe ohne Shaderpack
+            for (String[] shot : shots) {
+                config(shot[0].equals("none") ? "" : "\"" + shot[0] + "\"", "\"wetworld.rainonly\":\"off\"");
+                context.waitTicks(30);
+                context.takeScreenshot("vanillafx-" + shot[0]);
+            }
         }
     }
 

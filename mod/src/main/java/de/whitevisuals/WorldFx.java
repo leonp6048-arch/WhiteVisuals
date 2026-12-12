@@ -477,7 +477,7 @@ final class WorldFx {
         LivingEntity target = Stats.target();
         LivingEntity extra = Visuals.extraTarget; // von einem Addon gesetzt: Zieleffekt auch ohne eigenen Schlag
         if (extra != null && extra.isAlive() && extra != client.player) target(extra, tickDelta, now);
-        else if (settings.enabled("targetfx") && target != null && target != client.player) target(target, tickDelta, now);
+        else if (!Visuals.extraTargetOnly && settings.enabled("targetfx") && target != null && target != client.player) target(target, tickDelta, now);
         if (settings.enabled("jump")) jumpRings(now);
         if (!kills.isEmpty()) kills(now);
         if (!damages.isEmpty()) damages(now);
@@ -1796,12 +1796,14 @@ final class WorldFx {
             case "notes", "hanzi" -> new Mote(feet.add(x, random.nextDouble() * 4, z), new Vec3d(gx * 0.04, 0.08 + random.nextDouble() * 0.1, gz * 0.04), now,
                 5000 + random.nextInt(4000), style.equals("notes") ? 11 : 12, 0.28 + random.nextDouble() * 0.16);
             case "dust" -> new Mote(feet.add(x, random.nextDouble() * 5, z), new Vec3d(gx * 0.03, random.nextGaussian() * 0.02, gz * 0.03), now, 6000 + random.nextInt(6000), 10, 0.035 + random.nextDouble() * 0.03);
-            case "hearts", "crowns", "dollars", "bolts", "diamonds", "triangles", "flakes", "lines", "cubeburst", "stars", "stars2", "glows", "mixed" -> { // Formen: schweben in Augenhöhe um dich
+            case "hearts", "crowns", "dollars", "bolts", "diamonds", "triangles", "flakes", "lines", "cubeburst", "stars", "stars2", "glows", "twinkles", "swords", "mixed" -> { // Formen: schweben in Augenhöhe um dich
                 int kind = switch (style) {
                     case "cubeburst" -> 28;
                     case "stars" -> 29;
                     case "stars2" -> 30;
                     case "glows" -> 31;
+                    case "twinkles" -> 32;
+                    case "swords" -> 33;
                     case "hearts" -> 20;
                     case "crowns" -> 21;
                     case "dollars" -> 22;
@@ -1810,7 +1812,7 @@ final class WorldFx {
                     case "triangles" -> 25;
                     case "flakes" -> 26;
                     case "lines" -> 27;
-                    default -> 20 + random.nextInt(12);
+                    default -> 20 + random.nextInt(14);
                 };
                 boolean physics = settings.on("worldparticles.physics");
                 long life = Math.round(settings.number("worldparticles.lifetime") * 1000 * (0.7 + random.nextDouble() * 0.6));
@@ -1960,7 +1962,7 @@ final class WorldFx {
                 line(p.subtract(up.multiply(r)), p.add(up.multiply(r)), 0.015, 0xFFFFFF, twinkle);
                 orb(p, r * 0.8, Ui.mix(color, color2, 0.5f), 0.35f * twinkle);
             }
-            case 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31 -> shapeMote(mote, p, age, fade, tint >= 0 ? tint : settings.on("worldparticles.randomcolor")
+            case 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33 -> shapeMote(mote, p, age, fade, tint >= 0 ? tint : settings.on("worldparticles.randomcolor")
                 ? java.awt.Color.HSBtoRGB((float) ((mote.born % 1000) / 1000.0), 0.55f, 1f) & 0xFFFFFF : Ui.mix(color, color2, tone(mote)));
             default -> orb(p, s * 1.5, tint >= 0 ? tint : Ui.mix(0xD8D0C0, color2, 0.3f), 0.5f * fade); // Staub
         }
@@ -2007,6 +2009,29 @@ final class WorldFx {
                 if (previous != null) line(previous, point, 0.03 * s / 0.12, light, fade);
                 previous = point;
             }
+            return;
+        }
+        if (mote.kind == 32) { // Funkeln: gefüllter Vierstrahl-Stern mit weißem Kern und weitem farbigen Schein
+            orb(p, s * 2.6, color, 0.22f * fade);
+            for (int arm = 0; arm < 2; arm++) {
+                Vec3d along = arm == 0 ? b : a, across = arm == 0 ? a : b;
+                double len = s * (arm == 0 ? 1.25 : 0.95), w = s * 0.16;
+                quad(p.add(along.multiply(len)), p.add(across.multiply(w)), p.subtract(along.multiply(len)), p.subtract(across.multiply(w)), color, 0.9f * fade, 0.9f * fade);
+                quad(p.add(along.multiply(len * 0.7)), p.add(across.multiply(w * 0.45)), p.subtract(along.multiply(len * 0.7)), p.subtract(across.multiply(w * 0.45)), 0xFFFFFF, fade, fade);
+            }
+            orb(p, s * 0.35, 0xFFFFFF, fade);
+            return;
+        }
+        if (mote.kind == 33) { // Schwert: dunkle Klinge mit hellem Leuchtrand, schräg wie ein Symbol
+            Vec3d d1 = a.add(b).normalize(), d2 = a.subtract(b).normalize();
+            Vec3d tip = p.add(d1.multiply(s * 1.1)), base = p.subtract(d1.multiply(s * 0.45)), end = p.subtract(d1.multiply(s * 0.95));
+            int rim = Ui.mix(color, 0xFFFFFF, 0.35f);
+            orb(p, s * 2.2, color, 0.25f * fade);
+            line(tip, base, 0.26 * s / 0.12 * 0.12, rim, 0.55f * fade); // Schein der Klinge
+            line(tip, base, 0.1 * s / 0.12 * 0.12, Ui.mix(color, 0x101828, 0.75f), fade);
+            line(base.add(d2.multiply(s * 0.38)), base.subtract(d2.multiply(s * 0.38)), 0.11 * s / 0.12 * 0.12, rim, fade); // Parierstange
+            line(base, end, 0.08 * s / 0.12 * 0.12, Ui.mix(color, 0x101828, 0.6f), fade); // Griff
+            orb(end, s * 0.12, rim, fade);
             return;
         }
         if (mote.kind == 31) { // Leuchten: nur ein heller Kern mit Schein
@@ -5364,11 +5389,13 @@ final class WorldFx {
     private void butterflies(MinecraftClient client, long now) {
         int radius = Math.round(settings.number("butterflies.radius")), wanted = Math.round(settings.number("butterflies.density"));
         Vec3d feet = client.player.getEntityPos();
-        if (now - butterflyScan > 250) {
+        boolean aura = settings.get("butterflies.style").equals("aura");
+        double rate = settings.number("butterflies.spawnrate") / 100.0;
+        if (!aura && now - butterflyScan > 250 / rate) {
             butterflyScan = now;
             butterflyList.removeIf(b -> b.spot().squaredDistanceTo(feet.x, b.spot().y, feet.z) > (radius + 4.0) * (radius + 4.0));
             // nach und nach auffüllen (je Suche höchstens 4), damit beim Laufen keine Welle auf einmal erscheint
-            for (int tries = 0; tries < 12 && butterflyList.size() < wanted; tries++) {
+            for (int tries = 0; tries < Math.max(1, Math.round(12 * rate)) && butterflyList.size() < wanted; tries++) {
                 int x = (int) Math.floor(feet.x) + random.nextInt(radius * 2 + 1) - radius, z = (int) Math.floor(feet.z) + random.nextInt(radius * 2 + 1) - radius;
                 int y = client.world.getTopY(net.minecraft.world.Heightmap.Type.MOTION_BLOCKING, x, z);
                 if (Math.abs(y - feet.y) > radius || (x - feet.x) * (x - feet.x) + (z - feet.z) * (z - feet.z) > radius * radius) continue;
@@ -5379,13 +5406,26 @@ final class WorldFx {
             }
             while (butterflyList.size() > wanted) butterflyList.remove(butterflyList.size() - 1);
         }
-        boolean voidLook = settings.get("butterflies.style").equals("void");
+        boolean voidLook = !settings.get("butterflies.style").equals("normal");
         int color = voidLook ? Ui.mix(settings.color("butterflies.color"), 0x9FD8FF, 0.6f) : settings.color("butterflies.color");
-        double t = now / 1000.0, size = settings.number("butterflies.size") / 100.0;
+        double t = now / 1000.0, size = settings.number("butterflies.size") / 100.0 * (aura ? 1.6 : 1); // Aura-Falter nah am Spieler: größer
         VertexConsumer wings = consumers.getBuffer(RenderLayers.entityTranslucentEmissive(WING));
         List<Vec3d[]> bodies = new ArrayList<>(); // Körper und Schein danach in der Leuchtschicht (Schichtwechsel beendet den Flügel-Puffer)
         List<float[]> bodyStyle = new ArrayList<>();
-        for (Butterfly b : butterflyList) {
+        // Aura: feste Zahl Falter kreist um dich (Radius auraradius), jeder auf eigener Bahn und Höhe; sonst sitzen sie in der Welt
+        List<double[]> poses = new ArrayList<>(); // x, y, z, yaw, flap, fade, seed
+        if (aura) {
+            Vec3d centre = client.player.getLerpedPos(client.getRenderTickCounter().getTickProgress(true));
+            int count = Math.max(2, wanted / 5);
+            double ring = settings.number("butterflies.auraradius") / 10.0;
+            for (int i = 0; i < count; i++) {
+                double dir = i % 2 == 0 ? 1 : -1, speed = 0.55 + hash(i, 5) * 0.4;
+                double an = t * speed * dir + i * Math.PI * 2 / count, r = ring * (0.8 + 0.35 * hash(i, 6)) * (1 + 0.1 * Math.sin(t * 1.3 + i));
+                double y = centre.y + 0.4 + 1.4 * hash(i, 7) + 0.25 * Math.sin(t * 1.7 + i * 2);
+                double yaw = an + dir * Math.PI / 2;
+                poses.add(new double[] {centre.x + Math.cos(an) * r, y, centre.z + Math.sin(an) * r, yaw, 0.15 + 0.75 * Math.abs(Math.sin(t * 14 + i)), 1, i * 7919});
+            }
+        } else for (Butterfly b : butterflyList) {
             if (b.spot().squaredDistanceTo(eye) > 56 * 56) continue;
             int i = b.seed();
             double dist = Math.sqrt(b.spot().squaredDistanceTo(feet.x, b.spot().y, feet.z));
@@ -5394,9 +5434,16 @@ final class WorldFx {
             // sitzt meist mit langsamem Flügelatmen, hebt ab und zu ab und flattert im Kreis über seinem Platz
             double cycle = (t / (7 + hash(i, 1) * 6) + hash(i, 2)) % 1.0, lift = cycle > 0.78 ? Math.sin((cycle - 0.78) / 0.22 * Math.PI) : 0;
             double circle = t * 2.2 + i;
-            Vec3d p = b.spot().add(Math.cos(circle) * lift * 0.5, lift * 0.9 + 0.03, Math.sin(circle) * lift * 0.5);
+            Vec3d spot = b.spot().add(Math.cos(circle) * lift * 0.5, lift * 0.9 + 0.03, Math.sin(circle) * lift * 0.5);
             double yaw = lift > 0 ? circle + Math.PI / 2 : hash(i, 3) * Math.PI * 2;
             double flap = lift > 0 ? 0.15 + 0.75 * Math.abs(Math.sin(t * 16 + i)) : 1.05 + 0.25 * Math.sin(t * 1.6 + i); // sitzend: Flügel fast zusammen, ruhiges Atmen
+            poses.add(new double[] {spot.x, spot.y, spot.z, yaw, flap, fade, i});
+        }
+        for (double[] pose : poses) {
+            int i = (int) pose[6];
+            float fade = (float) pose[5];
+            double yaw = pose[3], flap = pose[4];
+            Vec3d p = new Vec3d(pose[0], pose[1], pose[2]);
             Vec3d along = new Vec3d(Math.cos(yaw), 0, Math.sin(yaw)), side = new Vec3d(-Math.sin(yaw), 0, Math.cos(yaw));
             double w = 0.22 * size, h = 0.2 * size;
             int tone = Ui.mix(color, 0xFFFFFF, (float) hash(i, 4) * 0.3f);
@@ -5428,6 +5475,17 @@ final class WorldFx {
                     orb(wing, 0.16 * size, rim, 0.45f * fade);
                 }
                 orb(body[0], 0.45 * size, tone, 0.18f * fade);
+                // feine weiße Blitze an den Flügelspitzen, flackern kurz auf
+                if (settings.on("butterflies.sparks") && (now / 70 + k * 13) % 9 < 2) {
+                    for (int n = 3; n <= 5; n += 2) {
+                        Vec3d from = body[n], previous = from;
+                        for (int seg = 1; seg <= 3; seg++) {
+                            Vec3d next = from.add(from.subtract(body[0]).multiply(0.5 * seg)).add(hash(k * 31 + seg, (int) (now / 70)) * 0.12 - 0.06, hash(k * 17 + seg, (int) (now / 70) + 1) * 0.12 - 0.06, 0);
+                            line(previous, next, 0.008 * size, 0xFFFFFF, 0.8f * fade * (1 - seg / 4f));
+                            previous = next;
+                        }
+                    }
+                }
             }
         }
     }
