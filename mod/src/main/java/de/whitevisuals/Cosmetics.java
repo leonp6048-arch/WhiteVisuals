@@ -146,14 +146,59 @@ public final class Cosmetics {
                 return null;
             }
             Builder builder = new Builder();
-            for (var cell : cells.entrySet()) {
-                int x = (int) (cell.getKey() >> 40) - 512, y = (int) ((cell.getKey() >> 20) & 0xFFFFF) - 512, z = (int) (cell.getKey() & 0xFFFFF) - 512;
-                for (int dir = 0; dir < 6; dir++) {
-                    if (!cells.containsKey(pack(x + DIRS[dir][0], y + DIRS[dir][1], z + DIRS[dir][2]))) builder.face(dir, x, y, z, 1, 1, 1, cell.getValue());
-                }
-            }
+            greedy(cells, builder);
             return builder.build();
         });
+    }
+
+    /**
+     * Sichtbare Seiten der Würfel, gleichfarbige Nachbarn in derselben Ebene zu Rechtecken zusammengefasst (Greedy-Meshing):
+     * sieht genau gleich aus, hat aber nur einen Bruchteil der Flächen (spart Zeit beim Zeichnen in jedem Bild).
+     */
+    static void greedy(Map<Long, Integer> cells, Builder builder) {
+        for (int dir = 0; dir < 6; dir++) {
+            int axis = dir / 2, ua = axis == 0 ? 1 : 0, va = axis == 2 ? 1 : 2; // Normalen-Achse und die zwei Achsen der Ebene
+            // je Ebene (Lage auf der Normalen-Achse): sichtbare Zellen mit Farbe
+            Map<Integer, Map<Long, Integer>> planes = new HashMap<>();
+            for (var cell : cells.entrySet()) {
+                int[] c = unpack(cell.getKey());
+                if (cells.containsKey(pack(c[0] + DIRS[dir][0], c[1] + DIRS[dir][1], c[2] + DIRS[dir][2]))) continue;
+                planes.computeIfAbsent(c[axis], k -> new HashMap<>()).put(pack2(c[ua], c[va]), cell.getValue());
+            }
+            for (var plane : planes.entrySet()) {
+                Map<Long, Integer> left = plane.getValue();
+                List<Long> order = new ArrayList<>(left.keySet());
+                order.sort(null);
+                for (long key : order) {
+                    Integer rgb = left.get(key);
+                    if (rgb == null) continue;
+                    int u = (int) (key >> 32) - (1 << 20), v = (int) (key & 0xFFFFFFFFL) - (1 << 20);
+                    int w = 1, h = 1;
+                    while (rgb.equals(left.get(pack2(u, v + h)))) h++; // zuerst entlang v (gleiche Reihenfolge wie die Sortierung)
+                    grow:
+                    while (true) {
+                        for (int k = 0; k < h; k++) if (!rgb.equals(left.get(pack2(u + w, v + k)))) break grow;
+                        w++;
+                    }
+                    for (int a = 0; a < w; a++) for (int k = 0; k < h; k++) left.remove(pack2(u + a, v + k));
+                    float[] o = new float[3], size = {1, 1, 1};
+                    o[axis] = plane.getKey();
+                    o[ua] = u;
+                    o[va] = v;
+                    size[ua] = w;
+                    size[va] = h;
+                    builder.face(dir, o[0], o[1], o[2], size[0], size[1], size[2], rgb);
+                }
+            }
+        }
+    }
+
+    private static long pack2(int u, int v) {
+        return ((long) (u + (1 << 20)) << 32) | ((v + (1 << 20)) & 0xFFFFFFFFL);
+    }
+
+    private static int[] unpack(long key) {
+        return new int[] {(int) (key >> 40) - 512, (int) ((key >> 20) & 0xFFFFF) - 512, (int) (key & 0xFFFFF) - 512};
     }
 
     /* ---------- Eigene Modelle (nicht aus dem Shop): Kopfbedeckungen und Haustiere ---------- */
@@ -352,17 +397,47 @@ public final class Cosmetics {
                 float d = flat.get(i + 2).getAsInt() / 10f;
                 float bend = wing ? -(float) Math.pow((px - ox) / (double) size, 2) * 4 : 0;
                 float x = px - ox - 0.5f, y = oy - py - 0.5f, z = bend - d / 2;
-                for (int dir = 0; dir < 6; dir++) {
-                    if (dir < 4) { // Kanten: verdeckt, wenn der Nachbar mindestens so tief ist
-                        int nx = px + (dir == 0 ? 1 : dir == 1 ? -1 : 0), ny = py + (dir == 2 ? -1 : dir == 3 ? 1 : 0);
-                        Float other = depth.get(pack(nx, ny, 0));
-                        if (other != null && other >= d) continue;
-                    }
+                for (int dir = 0; dir < 4; dir++) { // Kanten: verdeckt, wenn der Nachbar mindestens so tief ist
+                    int nx = px + (dir == 0 ? 1 : dir == 1 ? -1 : 0), ny = py + (dir == 2 ? -1 : dir == 3 ? 1 : 0);
+                    Float other = depth.get(pack(nx, ny, 0));
+                    if (other != null && other >= d) continue;
                     builder.face(dir, x, y, z, 1, 1, d, rgb);
                 }
             }
+            // Vorder- und Rückseite: senkrechte Läufe gleicher Farbe und Tiefe als eine Fläche (gleiche Spalte = gleiche Wölbung)
+            Map<Integer, java.util.TreeMap<Integer, int[]>> columns = new HashMap<>();
+            for (int i = 0; i + 3 < flat.size(); i += 4) {
+                columns.computeIfAbsent(flat.get(i).getAsInt(), k -> new java.util.TreeMap<>())
+                    .put(flat.get(i + 1).getAsInt(), new int[] {flat.get(i + 2).getAsInt(), flat.get(i + 3).getAsInt()});
+            }
+            for (var column : columns.entrySet()) {
+                int px = column.getKey();
+                float bend = wing ? -(float) Math.pow((px - ox) / (double) size, 2) * 4 : 0;
+                Integer start = null, last = null;
+                int[] run = null;
+                for (var entry : column.getValue().entrySet()) {
+                    int py = entry.getKey();
+                    int[] cell = entry.getValue();
+                    if (run != null && py == last + 1 && cell[0] == run[0] && cell[1] == run[1]) {
+                        last = py;
+                        continue;
+                    }
+                    if (run != null) runFaces(builder, px - ox - 0.5f, oy - last - 0.5f, bend, last - start + 1, run);
+                    start = py;
+                    last = py;
+                    run = cell;
+                }
+                if (run != null) runFaces(builder, px - ox - 0.5f, oy - last - 0.5f, bend, last - start + 1, run);
+            }
             return builder.build();
         });
+    }
+
+    /** Vorder- und Rückseite eines senkrechten Pixel-Laufs: y = Unterkante, length = Zahl der Pixel, run = {Tiefe×10, Farbe} */
+    private static void runFaces(Builder builder, float x, float y, float bend, int length, int[] run) {
+        float d = run[0] / 10f, z = bend - d / 2;
+        builder.face(4, x, y, z, 1, length, d, run[1]);
+        builder.face(5, x, y, z, 1, length, d, run[1]);
     }
 
     /* ---------- Zeichnen ---------- */
@@ -398,17 +473,41 @@ public final class Cosmetics {
         return Ui.mix(rgb, r << 16 | g << 8 | b, amount / 255f);
     }
 
+    /** Eingefärbte Flächenfarben je Modell und Tönung: ändern sich nur, wenn der Spieler die Tönung ändert */
+    private static final Map<Mesh, int[]> TINTED = new java.util.IdentityHashMap<>();
+    private static final Map<Mesh, Integer> TINTED_FOR = new java.util.IdentityHashMap<>();
+
+    private static int[] colors(Mesh mesh, int tint) {
+        if (tint == 0) return mesh.colors;
+        Integer known = TINTED_FOR.get(mesh);
+        int[] out = TINTED.get(mesh);
+        if (known == null || known != tint || out == null) {
+            out = new int[mesh.colors.length];
+            for (int i = 0; i < out.length; i++) out[i] = recolor(mesh.colors[i], tint);
+            TINTED.put(mesh, out);
+            TINTED_FOR.put(mesh, tint);
+        }
+        return out;
+    }
+
+    /**
+     * Eckpunkte einmal mit der fertig verknüpften Matrix (Spielerteil × Modell) umrechnen statt zweimal je Punkt,
+     * Normale je Fläche einmal; so kostet ein großes Voxel-Modell (Flügel, Rucksack) etwa halb so viel.
+     */
     private static void emit(MatrixStack.Entry entry, VertexConsumer consumer, Mesh mesh, Matrix4f local, Matrix3f normalMatrix, int light, int tint) {
+        Matrix4f m = new Matrix4f(entry.getPositionMatrix()).mul(local);
+        Matrix3f nm = new Matrix3f(entry.getNormalMatrix()).mul(normalMatrix);
         Vector3f p = new Vector3f(), n = new Vector3f();
-        float[] c = mesh.corners, ns = mesh.normals;
-        for (int face = 0; face < mesh.colors.length; face++) {
-            n.set(ns[face * 3], ns[face * 3 + 1], ns[face * 3 + 2]).mul(normalMatrix).normalize();
-            int argb = 0xFF000000 | (tint == 0 ? mesh.colors[face] : recolor(mesh.colors[face], tint));
+        float[] c = mesh.corners, ns = mesh.normals, uvs = mesh.uvs;
+        int[] colors = colors(mesh, tint);
+        for (int face = 0; face < colors.length; face++) {
+            n.set(ns[face * 3], ns[face * 3 + 1], ns[face * 3 + 2]).mul(nm).normalize();
+            int argb = 0xFF000000 | colors[face];
             for (int k = 0; k < 4; k++) {
                 int i = face * 12 + k * 3;
-                local.transformPosition(c[i], c[i + 1], c[i + 2], p);
-                float u = mesh.uvs == null ? 0.5f : mesh.uvs[face * 8 + k * 2], v = mesh.uvs == null ? 0.5f : mesh.uvs[face * 8 + k * 2 + 1];
-                consumer.vertex(entry, p.x, p.y, p.z).color(argb).texture(u, v).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(entry, n.x, n.y, n.z);
+                m.transformPosition(c[i], c[i + 1], c[i + 2], p);
+                float u = uvs == null ? 0.5f : uvs[face * 8 + k * 2], v = uvs == null ? 0.5f : uvs[face * 8 + k * 2 + 1];
+                consumer.vertex(p.x, p.y, p.z).color(argb).texture(u, v).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(n.x, n.y, n.z);
             }
         }
     }

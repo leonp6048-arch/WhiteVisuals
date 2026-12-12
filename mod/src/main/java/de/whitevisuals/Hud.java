@@ -288,7 +288,6 @@ public final class Hud {
         if (settings.enabled("deathcam") && settings.on("deathcam.banner") && Visuals.deathSeconds() >= 0) deathBanner(context, client);
         if (Visuals.killEditTime() >= 0 && !settings.get("killedit.text").equals("none")) killEditText(context);
         if (settings.enabled("killcards")) element(context, "killcards", () -> killCards(context, client));
-        if (settings.enabled("kithelper")) element(context, "kithelper", () -> kitHelper(context, client));
         if (settings.enabled("hotkeys")) element(context, "hotkeys", () -> hotkeys(context, client));
         if (settings.enabled("arraylist")) element(context, "arraylist", () -> arrayList(context));
         if (settings.enabled("notifications")) notifications(context);
@@ -809,7 +808,10 @@ public final class Hud {
                 ItemStack stack = client.player.getInventory().getStack(i);
                 if (stack.isOf(net.minecraft.item.Items.TOTEM_OF_UNDYING)) totems += stack.getCount();
             }
-            y = chip(context, 5, y, Ui.Icon.SHIELD, Text.translatable("whitevisuals.hud.totems").getString() + " " + totems, settings.color("totems.color"));
+            // wenig Totems: Zahl rot und pulsierend, damit man es im Kampf sofort sieht
+            int warn = totems <= 1 ? Ui.mix(0xFF4D5E, 0xFFFFFF, 0.25f + 0.25f * (float) Math.sin(System.currentTimeMillis() / 160.0)) : 0xFFFFFF;
+            y = chipItem(context, 5, y, new ItemStack(net.minecraft.item.Items.TOTEM_OF_UNDYING), totems + "  " + Text.translatable("whitevisuals.hud.totems").getString(),
+                settings.color("totems.color"), 0xFF000000 | warn);
         }
         if (settings.enabled("speed")) y = chip(context, 5, y, Ui.Icon.GAUGE, String.format(Locale.ROOT, "%.2f BPS", Stats.bps()), settings.color("speed.color"));
         if (settings.enabled("cooldowns")) y = cooldowns(context, client, y);
@@ -897,11 +899,13 @@ public final class Hud {
         if (total <= 0 && !example) return null;
         int color = settings.color("itemcounter.color");
         String value = String.valueOf(total);
-        float w = Ui.boldWidth(value) + 26, h = 18, x = width / 2f - 96 / SCALE - w, y = height - h - 4; // links neben der Schnellleiste (91 GUI-Pixel halbe Breite)
-        Ui.card(context, x, y, w, h, 7, color, 0.85f);
-        itemAt(context, shown, x + 4, y + 3, 0.75f);
+        float w = Ui.boldWidth(value) + 30, h = 20, x = width / 2f - 96 / SCALE - w, y = height - h - 4; // links neben der Schnellleiste (91 GUI-Pixel halbe Breite)
+        Ui.black(context, x, y, w, h, 6, color, 0.92f);
+        Ui.round(context, x + 2.5f, y + 2.5f, 15, 15, 4, Ui.alpha(color, 0.2f));
+        Ui.outline(context, x + 2.5f, y + 2.5f, 15, 15, 4, Ui.alpha(color, 0.35f));
+        itemAt(context, shown, x + 4, y + 4, 0.75f);
         // wenig übrig: Zahl in Rot, damit es auffällt
-        Ui.bold(context, value, x + 20, y + 5, total <= 4 ? 0xFFFF4D5E : WHITE);
+        Ui.bold(context, value, x + 23, y + 6, total <= 4 ? 0xFFFF4D5E : WHITE);
         return new float[] {x, y, w, h};
     }
 
@@ -961,34 +965,6 @@ public final class Hud {
         Ui.bold(context, title, -Ui.boldWidth(title) / 2, 0, WHITE);
         matrices.popMatrix();
         Ui.text(context, where, width / 2f - Ui.width(where) / 2, y + h + 4, Ui.alpha(0xFFFFFF, 0.8f * ease));
-    }
-
-    /** Kit-Warnung: fehlt ein Totem, oder sind Goldäpfel, Perlen oder Tränke knapp, zeigt eine Karte über der Schnellleiste, was fehlt */
-    private float[] kitHelper(DrawContext context, MinecraftClient client) {
-        var inventory = client.player.getInventory();
-        int totems = 0, gapples = 0, pearls = 0, potions = 0;
-        for (int i = 0; i < inventory.size(); i++) {
-            ItemStack stack = inventory.getStack(i);
-            if (stack.isOf(net.minecraft.item.Items.TOTEM_OF_UNDYING)) totems += stack.getCount();
-            else if (stack.isOf(net.minecraft.item.Items.GOLDEN_APPLE) || stack.isOf(net.minecraft.item.Items.ENCHANTED_GOLDEN_APPLE)) gapples += stack.getCount();
-            else if (stack.isOf(net.minecraft.item.Items.ENDER_PEARL)) pearls += stack.getCount();
-            else if (stack.isOf(net.minecraft.item.Items.POTION) || stack.isOf(net.minecraft.item.Items.SPLASH_POTION)) potions += stack.getCount();
-        }
-        java.util.List<String> missing = new java.util.ArrayList<>();
-        if (settings.on("kithelper.totem") && totems == 0) missing.add(Text.translatable("whitevisuals.kithelper.totem").getString());
-        if (settings.on("kithelper.gapples") && gapples < settings.number("kithelper.mingapples")) missing.add(Text.translatable("whitevisuals.kithelper.gapples", gapples).getString());
-        if (settings.on("kithelper.pearls") && pearls < settings.number("kithelper.minpearls")) missing.add(Text.translatable("whitevisuals.kithelper.pearls", pearls).getString());
-        if (settings.on("kithelper.potions") && potions == 0) missing.add(Text.translatable("whitevisuals.kithelper.potions").getString());
-        if (missing.isEmpty() && client.currentScreen instanceof HudEditorScreen) missing.add(Text.translatable("whitevisuals.kithelper.totem").getString());
-        if (missing.isEmpty()) return null;
-        int color = settings.color("kithelper.color");
-        String text = String.join("  ·  ", missing);
-        float w = Ui.width(text) + 26, h = 16, x = width / 2f - w / 2, y = height - 58 / SCALE - h;
-        float pulse = 0.75f + 0.25f * (float) Math.sin(System.currentTimeMillis() / 300.0);
-        Ui.card(context, x, y, w, h, 8, color, 0.88f);
-        Ui.icon(context, Ui.Icon.SHIELD, x + 6, y + 3.5f, 9, Ui.alpha(color, pulse));
-        Ui.text(context, text, x + 19, y + 4, WHITE);
-        return new float[] {x, y, w, h};
     }
 
     private record Toggle(String module, boolean on, long at) {}
@@ -1216,16 +1192,32 @@ public final class Hud {
     }
 
     private int chipWidth(String text) {
-        return Ui.width(text) + 27;
+        return Ui.width(text) + 31;
     }
 
     /** Kleine Pille mit Icon und Text; liefert die nächste freie Höhe */
+    /** Kärtchen der linken Spalte: dunkles Glas, Symbol in einer kleinen getönten Kachel, Text weiß */
     private int chip(DrawContext context, int x, int y, Ui.Icon icon, String text, int color) {
-        columnWidth = Math.max(columnWidth, chipWidth(text));
-        Ui.card(context, x, y, chipWidth(text), 16, 8, color, 0.85f);
-        Ui.icon(context, icon, x + 7, y + 3.5f, 9, 0xFF000000 | color);
-        Ui.text(context, text, x + 20, y + 4, WHITE);
-        return y + 19;
+        chipBase(context, x, y, text, color);
+        Ui.icon(context, icon, x + 5.5f, y + 4.5f, 9, 0xFF000000 | color);
+        Ui.text(context, text, x + 24, y + 5, WHITE);
+        return y + 21;
+    }
+
+    /** Wie chip, aber mit echtem Gegenstand in der Kachel (Totem-Zähler) und eigener Textfarbe */
+    private int chipItem(DrawContext context, int x, int y, ItemStack stack, String text, int color, int textColor) {
+        chipBase(context, x, y, text, color);
+        itemAt(context, stack, x + 3, y + 2.5f, 0.8f);
+        Ui.bold(context, text, x + 24, y + 5, textColor);
+        return y + 21;
+    }
+
+    private void chipBase(DrawContext context, int x, int y, String text, int color) {
+        float w = chipWidth(text);
+        columnWidth = Math.max(columnWidth, w);
+        Ui.black(context, x, y, w, 18, 6, color, 0.92f);
+        Ui.round(context, x + 2.5f, y + 2.5f, 13, 13, 4, Ui.alpha(color, 0.2f));
+        Ui.outline(context, x + 2.5f, y + 2.5f, 13, 13, 4, Ui.alpha(color, 0.35f));
     }
 
     private static String position(MinecraftClient client) {

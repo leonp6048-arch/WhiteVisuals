@@ -1488,7 +1488,7 @@ T.update({
     "whitevisuals.choice.duo": ["Zwei Farben", "Two colours", "Два кольори", "Два цвета"],
     "whitevisuals.choice.heartbeat": ["Herzschlag", "Heartbeat", "Серцебиття", "Сердцебиение"],
     "whitevisuals.module.pixelart": ["Pixel-Art-Modus", "Pixel art mode", "Піксель-арт режим", "Режим пиксель-арт"],
-    "whitevisuals.desc.pixelart": ["Beim Gehen und im Elytra-Flug zerfällt deine Figur in kleine Würfel in den Farben deines Skins, die hinter dir zurückbleiben", "While walking and flying with elytra your figure breaks into small cubes in your skin's colours that stay behind you", "Під час ходьби й польоту на елітрах твоя фігура розсипається на кубики кольорів скіна, що лишаються позаду", "При ходьбе и полёте на элитрах фигура рассыпается на кубики цветов скина, которые остаются позади"],
+    "whitevisuals.desc.pixelart": ["Beim Elytra-Flug zerfällt deine Figur in kleine Würfel in den Farben deines Skins, die hinter dir zurückbleiben.", "While flying with an elytra your figure breaks into small cubes in your skin colours that stay behind you.", "Під час польоту на елітрах твоя фігура розсипається на кубики кольорів твого скіна, що лишаються позаду.", "Во время полёта на элитрах твоя фигура рассыпается на кубики цветов твоего скина, которые остаются позади."],
     "whitevisuals.option.walk": ["Beim Gehen", "While walking", "Під час ходьби", "При ходьбе"],
     "whitevisuals.option.windcharge": ["Windkugel", "Wind charge", "Вітряний заряд", "Заряд ветра"],
     "whitevisuals.option.thrown": ["Würfe (Schneeball, Ei, Tränke)", "Thrown items (snowball, egg, potions)", "Кидки (сніжка, яйце, зілля)", "Броски (снежок, яйцо, зелья)"],
@@ -2074,6 +2074,31 @@ T.update({f"whitevisuals.{k}": v for k, v in {
     "option.xpcolor": ["Erfahrung Farbe", "XP colour", "Колір досвіду", "Цвет опыта"],
     "option.xpcolor2": ["Erfahrung Farbe 2", "XP colour 2", "Колір досвіду 2", "Цвет опыта 2"],
 }.items()})
+
+# Kürzere Modulnamen, damit sie in die Zeile des Menüs passen
+T.update({
+    "whitevisuals.option.emptycolor": ["Farbe leer", "Empty colour", "Колір порожніх", "Цвет пустых"],
+    "whitevisuals.option.absorbcolor": ["Farbe Absorption", "Absorption colour", "Колір поглинання", "Цвет поглощения"],
+    "whitevisuals.option.lowpulse": ["Pulsieren bei wenig Leben", "Pulse at low health", "Пульс при малому здоров'ї", "Пульс при малом здоровье"],
+    "whitevisuals.module.statusbars": ["Lebensleisten", "Health bars", "Смуги здоров'я", "Полоски здоровья"],
+    "whitevisuals.module.nea": ["NE Animations", "NE Animations", "NE Animations", "NE Animations"],
+    "whitevisuals.module.scoreboardhp": ["Scoreboard-HP", "Scoreboard HP", "HP зі скорборду", "HP из скорборда"],
+    "whitevisuals.module.blockfx": ["Block-Effekt", "Block effects", "Ефект блоків", "Эффект блоков"],
+    "whitevisuals.module.sounds": ["Sound-Regler", "Sound mixer", "Звуки", "Звуки"],
+    "whitevisuals.module.healthbar": ["Lebensbalken", "Health bar", "Смуга здоров'я", "Полоса здоровья"],
+    "whitevisuals.module.notifications": ["Meldungen", "Notifications", "Сповіщення", "Уведомления"],
+    "whitevisuals.module.picture": ["Kopfbild", "Picture", "Картинка", "Картинка"],
+    "whitevisuals.module.itemcounter": ["Item-Zähler", "Item counter", "Лічильник речей", "Счётчик вещей"],
+    "whitevisuals.module.usetracker": ["Item-Nutzung", "Use tracker", "Трекер предметів", "Трекер предметов"],
+    "whitevisuals.module.dummy": ["Übungs-Puppe", "Test dummy", "Манекен", "Манекен"],
+    "whitevisuals.module.effectnotify": ["Effekt-Hinweis", "Effect notify", "Нові ефекти", "Новые эффекты"],
+    "whitevisuals.module.debuginfo": ["Debug-Panel", "Debug panel", "Міні-F3", "Мини-F3"],
+    "whitevisuals.module.serverguard": ["Server-Schutz", "Server guard", "Сервер-захист", "Сервер-защита"],
+    "whitevisuals.module.motionblur": ["Motion Blur", "Motion blur", "Розмиття руху", "Моушен-блюр"],
+    "whitevisuals.module.aspect": ["Seitenverhältnis", "Aspect ratio", "Формат екрана", "Формат экрана"],
+    "whitevisuals.module.lootbox": ["Loot-Box", "Loot box", "Вміст скринь", "Лут-ящики"],
+    "whitevisuals.module.fogglow": ["Nebel-Leuchten", "Fog glow", "Світний туман", "Свет тумана"],
+})
 
 # Alle vier Sprachen ausliefern (Umschalter im Hauptmenü); andere Spielsprachen nehmen en_us
 for index, code in [(0, "de_de"), (1, "en_us"), (2, "uk_ua"), (3, "ru_ru")]:

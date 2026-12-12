@@ -256,6 +256,7 @@ final class WorldFx {
         }
         // Reichweite: so weit um den Spieler entstehen Partikel (Würfel/Sterne als Radius, nahe Partikel ein Viertel davon)
         moteRange = settings.enabled("worldparticles") ? settings.number("worldparticles.reach") : 55;
+        fogEnd = client.options.getClampedViewDistance() * 16 * 0.85;
         double reach = cubes ? moteRange * 1.45 : Math.max(20, moteRange * 0.36);
         motes.removeIf(mote -> now - mote.born > mote.life || mote.at.squaredDistanceTo(client.player.getEntityPos()) > reach * reach);
         boolean menu = client.currentScreen instanceof MenuScreen && settings.enabled("menuwaves");
@@ -1815,7 +1816,7 @@ final class WorldFx {
 
     private String lastMoteStyle = "";
     /** Reichweite der Welt-Partikel in Blöcken (worldparticles.range) */
-    private double moteRange = 55;
+    private double moteRange = 55, fogEnd = 160;
 
     private boolean crowded(Vec3d at, double size, long now) {
         for (Mote other : motes) {
@@ -1875,6 +1876,10 @@ final class WorldFx {
             double near = toward.length() - mote.size * 2;
             if (near < 1.5) continue;
             fade *= (float) Math.min(1, (near - 1.5) / 3);
+            // in der Ferne färbt der Nebel die zarten Flächen dunkel ein (wirkt wie schwarzer Müll): vorher weich ausblenden
+            double dist = near + mote.size * 2, limit = Math.min(moteRange * 1.6, fogEnd * 0.55); // der Nebel deckt schon vor seinem Ende stark
+            fade *= (float) Math.max(0, Math.min(1, (limit - dist) / (limit * 0.45)));
+            if (fade < 0.02f) continue;
             int tint = paint.mode() == 0 ? -1 : paint.of(color, tone(mote));
             if (mote.kind == 1) {
                 glassCube(p, mote.size, age * 0.4 + mote.born % 360, age * 0.27 + mote.born % 17, tint >= 0 ? tint : Ui.mix(color, color2, (float) Math.min(1, mote.size / 0.8)), fade);
@@ -2073,18 +2078,30 @@ final class WorldFx {
      * Kuppel aus schmalen Ringen, jeder in seiner Farbe des Verlaufs; die Grenzen wogen langsam um den Horizont, damit der
      * Himmel lebt. Unter dem Horizont blendet er aus, oben in den Nachthimmel.
      */
+    private static final int DOME_RINGS = 28, DOME_SEGMENTS = 40;
+    /** Richtungen der Kuppel-Ecken (Ring × Segment), einmal berechnet: spart je Bild tausende Sinus und Kosinus */
+    private static final Vec3d[][] DOME = new Vec3d[DOME_RINGS + 1][DOME_SEGMENTS + 1];
+    static {
+        for (int ring = 0; ring <= DOME_RINGS; ring++) for (int seg = 0; seg <= DOME_SEGMENTS; seg++) {
+            double el = Math.toRadians(-6 + ring * 96.0 / DOME_RINGS), az = Math.toRadians(seg * 360.0 / DOME_SEGMENTS);
+            DOME[ring][seg] = new Vec3d(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az));
+        }
+    }
+
     private void gradientDome(int[] colors, double r, double time, java.util.function.DoubleUnaryOperator a) {
-        int rings = 28, segments = 40;
-        for (int ring = 0; ring < rings; ring++) {
-            double e0 = -6 + ring * 96.0 / rings, e1 = -6 + (ring + 1) * 96.0 / rings;
-            for (int seg = 0; seg < segments; seg++) {
-                double az0 = seg * 360.0 / segments, az1 = (seg + 1) * 360.0 / segments;
+        for (int ring = 0; ring < DOME_RINGS; ring++) {
+            double e0 = -6 + ring * 96.0 / DOME_RINGS, e1 = -6 + (ring + 1) * 96.0 / DOME_RINGS;
+            for (int seg = 0; seg < DOME_SEGMENTS; seg++) {
+                Vec3d mid = DOME[ring][seg].add(DOME[ring + 1][seg + 1]).multiply(0.5 * r);
+                if (outside(eye.x + mid.x, eye.y + mid.y, eye.z + mid.z, r * 0.12)) continue; // hinter der Kamera
+                double az0 = seg * 360.0 / DOME_SEGMENTS;
                 double wave = 0.05 * Math.sin(Math.toRadians(az0) * 2 + time * 0.12);
                 double t = Math.max(0, Math.min(1, (e0 + e1) / 2 / 90.0 + wave));
                 int color = ramp(colors, t);
                 float low = (float) a.applyAsDouble(0.5 * Math.min(1, (e0 + 6) / 10) * (1 - 0.6 * t));
                 float high = (float) a.applyAsDouble(0.5 * Math.min(1, (e1 + 6) / 10) * (1 - 0.6 * t));
-                quad(sky(az0, e0, r), sky(az1, e0, r), sky(az1, e1, r), sky(az0, e1, r), color, low, high);
+                quad(eye.add(DOME[ring][seg].multiply(r)), eye.add(DOME[ring][seg + 1].multiply(r)), eye.add(DOME[ring + 1][seg + 1].multiply(r)),
+                    eye.add(DOME[ring + 1][seg].multiply(r)), color, low, high);
             }
         }
     }
@@ -2118,7 +2135,9 @@ final class WorldFx {
         double contrast = 1.5 - settings.number("sky.contrast") / 100.0;
         double time = (now % 3_600_000L) / 1000.0 * settings.number("sky.speed") / 100.0;
         final double R = 60; // näher als der Nebelbeginn, sonst blendet der Nebel alles aus
-        java.util.function.DoubleUnaryOperator a = value -> Math.pow(Math.max(0, Math.min(1, value * bright)), contrast);
+        // Standard-Kontrast (1): ohne Potenz, das spart je Stern und Band eine teure Rechnung
+        java.util.function.DoubleUnaryOperator a = Math.abs(contrast - 1) < 1e-6 ? value -> Math.max(0, Math.min(1, value * bright))
+            : value -> Math.pow(Math.max(0, Math.min(1, value * bright)), contrast);
         boolean custom = settings.on("sky.custom");
         int primary = settings.color("sky.primary"), secondary = settings.color("sky.secondary");
         // Saturn-Himmel: Sterne hinter dem Planeten weglassen
@@ -2145,9 +2164,9 @@ final class WorldFx {
         double starAmount = settings.number("sky.stars") / 100.0, starSize = settings.number("sky.starsize") / 100.0;
         starCount = (int) Math.min(STARS.length, Math.round(starAmount <= 1 ? starCount * starAmount : starCount + (STARS.length - starCount) * (starAmount - 1)));
         for (int i = 0; i < starCount; i++) {
-            if (STARS[i].y < 0.02 || hidesStars && STARS[i].dotProduct(planetDir) > planetCos) continue;
-            float twinkle = (float) (0.65 + 0.35 * Math.sin(time * 2.1 + i * 1.7));
             Vec3d dir = STARS[i];
+            if (dir.y < 0.02 || hidesStars && dir.dotProduct(planetDir) > planetCos || outside(eye.x + dir.x * R, eye.y + dir.y * R, eye.z + dir.z * R, 1)) continue; // hinter der Kamera: gar nicht erst rechnen
+            float twinkle = (float) (0.65 + 0.35 * Math.sin(time * 2.1 + i * 1.7));
             orb(eye.x + dir.x * R, eye.y + dir.y * R, eye.z + dir.z * R, (0.09 + STAR_LIGHT[i] * 0.15) * starSize * 1.8, 0xFFFFFF, (float) a.applyAsDouble((0.25 + STAR_LIGHT[i] * 0.75) * twinkle));
         }
         int[] gradient = SKY_GRADIENTS.get(preset);
@@ -3639,15 +3658,14 @@ final class WorldFx {
             if (player != client.player && (!everyone || player.squaredDistanceTo(client.player) > 48 * 48)) continue;
             if (player.isInvisible()) continue;
             if (player == client.player && client.options.getPerspective().isFirstPerson() && !settings.on("pixelart.firstperson")) continue; // eigene Spur nur von außen
-            boolean gliding = player.isGliding() && settings.on("pixelart.elytra");
-            double speed = player.getVelocity().horizontalLength();
-            boolean walking = settings.on("pixelart.walk") && player.isOnGround() && speed > 0.04 && !player.isSneaking();
-            if (!gliding && !walking) continue;
+            // nur beim Elytra-Flug: die Figur zerfällt hinter sich in Pixel
+            boolean gliding = player.isGliding();
+            if (!gliding) continue;
             int[] colors = skinColors(client, player);
             Vec3d feet = player.getEntityPos();
             double yaw = Math.toRadians(player.getBodyYaw());
             Vec3d side = new Vec3d(Math.cos(yaw), 0, Math.sin(yaw)), back = player.getVelocity().multiply(-1);
-            int count = (int) Math.round((gliding ? 12 : 4 + speed * 20) * amount);
+            int count = (int) Math.round(16 * amount);
             for (int i = 0; i < count; i++) {
                 Vec3d at;
                 if (gliding && rnd.nextFloat() < 0.6f) { // Flügel: entlang der ausgebreiteten Arme
@@ -5136,13 +5154,15 @@ final class WorldFx {
     /** Würfelfeld: gläserne Würfel springen und drehen sich in einem Ring um den Spieler */
     private void cubeField(MinecraftClient client, float tickDelta, long now) {
         Vec3d base = client.player.getLerpedPos(tickDelta);
-        int count = Math.round(settings.number("cubefield.count"));
+        int count = Math.max(1, Math.round(settings.number("cubefield.count")));
         double size = settings.number("cubefield.size") / 100.0 * 0.22, t = now / 1000.0;
+        // ruhiger Ring: gleicher Abstand, gleiche Größe, eine weiche Welle läuft reihum, alle drehen im selben Takt
         for (int i = 0; i < count; i++) {
-            double angle = Math.PI * 2 * i / count + t * 0.25, radius = 2.4 + hash(i, 1) * 1.6;
-            double bounce = Math.abs(Math.sin(t * (1.6 + hash(i, 2)) + hash(i, 3) * 6)) * (0.6 + hash(i, 4) * 0.8);
-            Vec3d p = base.add(Math.cos(angle) * radius, 0.25 + bounce + size, Math.sin(angle) * radius);
-            glassCube(p, size * (0.7 + hash(i, 5) * 0.6), t * (1 + hash(i, 6)) + i, t * 0.8 + i * 0.7, themed("cubefield", i), 1f);
+            double slot = Math.PI * 2 * i / count, angle = slot + t * 0.25;
+            Vec3d p = base.add(Math.cos(angle) * 2.6, 0.9 + Math.sin(t * 1.4 - slot * 2) * 0.22 + size, Math.sin(angle) * 2.6);
+            double near = p.distanceTo(eye) - size * 2;
+            if (near < 1.2) continue;
+            glassCube(p, size, t * 0.9 + slot, 0.55, themed("cubefield", i), (float) Math.min(1, (near - 1.2) / 2.5));
         }
     }
 
@@ -5185,23 +5205,22 @@ final class WorldFx {
     /** Neon-Zickzack: leuchtende Zackenlinien kreisen in verschiedenen Höhen um den Spieler, auf Wunsch gestrichelt */
     private void lineGlyphs(MinecraftClient client, float tickDelta, long now) {
         Vec3d base = client.player.getLerpedPos(tickDelta);
-        int count = Math.round(settings.number("lineglyphs.count"));
+        int count = Math.max(1, Math.round(settings.number("lineglyphs.count")));
         double t = now / 1000.0 * (settings.on("lineglyphs.slow") ? 0.45 : 1);
         boolean dashed = settings.on("lineglyphs.dashed");
         int gap = Math.max(1, Math.round(settings.number("lineglyphs.dashgap") / 25f));
-        int color = settings.color("lineglyphs.color");
+        int color = settings.color("lineglyphs.color"), core = Ui.mix(color, 0xFFFFFF, 0.55f), segments = 16;
+        // geordnet: gleichmäßig über die Höhe verteilt, gleicher Abstand, gleichmäßiger Zickzack; beide Enden blenden weich aus
         for (int n = 0; n < count; n++) {
-            double height = 0.2 + hash(n, 1) * 2.2, radius = 1.2 + hash(n, 2) * 1.4, start = t * (0.6 + hash(n, 3) * 0.8) * (n % 2 == 0 ? 1 : -1) + hash(n, 4) * 6;
-            double span = 1.2 + hash(n, 5) * 1.4, amp = 0.12 + hash(n, 6) * 0.18;
-            int tone = Ui.mix(color, 0xFFFFFF, (float) hash(n, 7) * 0.35f), segments = 14;
+            double height = 0.35 + (count == 1 ? 0.8 : 1.8 * n / (count - 1)), start = t * 0.7 * (n % 2 == 0 ? 1 : -1) + n * 2.4;
             Vec3d previous = null;
             for (int k = 0; k <= segments; k++) {
-                double a = start + span * k / segments, zig = (k % 2 == 0 ? 1 : -1) * amp;
-                Vec3d point = base.add(Math.cos(a) * radius, height + zig + Math.sin(t * 1.3 + n) * 0.15, Math.sin(a) * radius);
+                double a = start + 1.6 * k / segments, zig = (k % 2 == 0 ? 1 : -1) * 0.12;
+                Vec3d point = base.add(Math.cos(a) * 1.7, height + zig, Math.sin(a) * 1.7);
                 if (previous != null && (!dashed || (k / gap) % 2 == 0)) {
-                    float tail = (float) k / segments; // Kopf hell, Ende läuft aus
-                    line(previous, point, 0.045, tone, 0.22f * tail);
-                    line(previous, point, 0.014, Ui.mix(tone, 0xFFFFFF, 0.6f), 0.95f * tail);
+                    float ends = (float) Math.sin(Math.PI * (k - 0.5) / segments);
+                    line(previous, point, 0.034, color, 0.16f * ends);
+                    line(previous, point, 0.011, core, 0.95f * ends);
                 }
                 previous = point;
             }

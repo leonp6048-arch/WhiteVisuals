@@ -11,7 +11,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1] / "src/main/resources/assets"
 MATERIALS = ["wooden", "stone", "copper", "iron", "golden", "diamond", "netherite"]
 SIZE = 32
-HILT, TIP = (9.0, 23.0), (29.0, 3.0)  # Griff unten links, Spitze oben rechts wie im Spiel
+HILT, TIP = (10.0, 22.0), (30.0, 2.0)  # Griff unten links, Spitze oben rechts wie im Spiel
 
 
 def hexrgb(h):
@@ -60,73 +60,179 @@ DESIGNS = {
 }
 
 
+def shade(c, k):
+    """k > 0 heller zum Weiß hin, k < 0 dunkler."""
+    if k >= 0:
+        return tuple(round(v + (255 - v) * k) for v in c)
+    return tuple(round(v * (1 + k)) for v in c)
+
+
+def mix(a, b, k):
+    return tuple(round(x + (y - x) * k) for x, y in zip(a, b))
+
+
+def noise(x, y, seed):
+    """Fester Pseudo-Zufall je Pixel, damit jede Erzeugung gleich aussieht."""
+    return ((x * 73856093) ^ (y * 19349663) ^ (seed * 83492791)) % 1000 / 1000
+
+
+# Zusatz-Effekt je Design auf Klinge und Werkzeugkopf
+FX = {"inferno": "flames", "solar": "flames", "crimson": "flames", "frostbite": "crystals", "jade": "crystals",
+      "amethyst": "crystals", "voidblade": "stars", "phantom": "stars", "abyss": "runes", "royal": "runes",
+      "storm": "bolt", "laser": "bolt", "sakura": "petals", "bubblegum": "petals", "aqua": "petals"}
+
+
+class Canvas:
+    def __init__(self):
+        self.img = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
+        self.px = self.img.load()
+        self.solid = set()
+
+    def put(self, x, y, color, alpha=255):
+        if 0 <= x < SIZE and 0 <= y < SIZE:
+            self.px[x, y] = tuple(color[:3]) + (alpha,)
+            if alpha == 255:
+                self.solid.add((x, y))
+
+    def empty(self, x, y):
+        return 0 <= x < SIZE and 0 <= y < SIZE and (x, y) not in self.solid
+
+    def curve(self, points, width, color):
+        """Dicke Linie durch Stützpunkte; color(t, quer, x, y), t entlang der Linie, quer < 0 = Lichtseite oben links."""
+        r = width / 2
+        for y in range(SIZE):
+            for x in range(SIZE):
+                best = None
+                for i, (qx, qy) in enumerate(points):
+                    dd = math.hypot(qx - x - 0.5, qy - y - 0.5)
+                    if best is None or dd < best[0]:
+                        best = (dd, i, (x + 0.5 - qx) + (y + 0.5 - qy))
+                if best[0] <= r:
+                    across = max(-1.0, min(1.0, best[2] / (r * 1.42)))
+                    self.put(x, y, color(best[1] / max(1, len(points) - 1), across, x, y))
+
+    def outline(self, color, glow=None):
+        rim = {(x + ox, y + oy) for x, y in self.solid for ox, oy in ((1, 0), (-1, 0), (0, 1), (0, -1))
+               if self.empty(x + ox, y + oy)}
+        if glow:  # weicher Schein außen um den Umriss
+            for x, y in rim:
+                for ox in range(-2, 3):
+                    for oy in range(-2, 3):
+                        qx, qy = x + ox, y + oy
+                        if (ox or oy) and abs(ox) + abs(oy) <= 3 and self.empty(qx, qy) and (qx, qy) not in rim:
+                            self.px[qx, qy] = glow + (max(self.px[qx, qy][3], 120 - 35 * (abs(ox) + abs(oy))),)
+        for x, y in rim:
+            self.px[x, y] = color + (255,)
+
+    def sparkle(self, x, y, color):
+        """Kleiner Glanzstern, nur auf schon gefüllten Pixeln."""
+        for ox, oy, k in ((0, 0, 1.0), (1, 0, 0.6), (-1, 0, 0.6), (0, 1, 0.6), (0, -1, 0.6)):
+            if (x + ox, y + oy) in self.solid:
+                c = self.px[x + ox, y + oy]
+                self.px[x + ox, y + oy] = mix(c[:3], color, k) + (255,)
+
+
+def line_points(a, b, step=0.25):
+    n = max(1, int(math.hypot(b[0] - a[0], b[1] - a[1]) / step))
+    return [(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n) for i in range(n + 1)]
+
+
+def effect(d, design, x, y, t, across, color):
+    """Design-Effekt für einen Klingen- oder Kopfpixel; liefert die neue Farbe."""
+    fx = FX.get(design)
+    core, accent = hexrgb(d["core"]), hexrgb(d["pommel"])
+    r = noise(x, y, len(design))
+    if fx == "stars" and r < 0.12 and abs(across) > 0.3:
+        return core
+    if fx == "petals" and r < 0.14 and across > 0.1:
+        return mix(color, accent, 0.8) if r < 0.08 else shade(color, 0.55)
+    if fx == "runes" and abs(across) < 0.3 and int(t * 40) % 5 == 2:
+        return accent
+    if fx == "bolt":  # Zickzack-Blitz durch die Mitte
+        z = abs((t * 10) % 2 - 1) * 2 - 1
+        if abs(across - 0.55 * z) < 0.22:
+            return core
+    if fx == "flames" and across < -0.2 and r < 0.35:
+        return shade(color, 0.4)
+    if fx == "crystals" and r < 0.14:
+        return shade(color, 0.55)
+    return color
+
+
+def gem(cv, cx, cy, width, accent):
+    """Edelstein: hell oben links, dunkel unten rechts, weißer Glanzpunkt."""
+    cv.curve([(cx, cy)], width, lambda t, a, x, y: shade(accent, 0.3) if a < -0.2 else shade(accent, -0.3) if a > 0.3 else accent)
+    cv.put(math.floor(cx - 0.6), math.floor(cy - 0.6), shade(accent, 0.8))
+
+
+def wrap(d):
+    """Umwickelter Griff: schräge Bänder in zwei Farben, Licht oben links."""
+    lo, hi = hexrgb(d["grip"][0]), hexrgb(d["grip"][1])
+    return lambda t, a, x, y: shade(lo if ((x - y) // 2) % 2 else hi, 0.25 if a < -0.3 else -0.25 if a > 0.3 else 0)
+
+
+def edge_color(d):
+    return hexrgb(d["edge"]) if d["edge"] else shade(hexrgb(d["blade"][0]), -0.55)
+
+
+def finish(cv, d):
+    cv.outline(edge_color(d), glow=hexrgb(d["blade"][1]) if d.get("glow") else None)
+
+
 def draw(design):
     d = DESIGNS[design]
-    img = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
-    px = img.load()
+    fx = FX.get(design)
+    cv = Canvas()
     ax, ay = HILT
     bx, by = TIP
-    dx, dy = bx - ax, by - ay
-    length = math.hypot(dx, dy)
-    ux, uy = dx / length, dy / length
-    nx, ny = -uy, ux
-    blade = set()
+    length = math.hypot(bx - ax, by - ay)
+    ux, uy = (bx - ax) / length, (by - ay) / length
+    nx, ny = -uy, ux  # zeigt nach unten rechts, die Schattenseite
+    lit = set()
     for y in range(SIZE):
         for x in range(SIZE):
             cx, cy = x + 0.5 - ax, y + 0.5 - ay
             t = (cx * ux + cy * uy) / length
             side = cx * nx + cy * ny
-            if t < 0.04 or t > 1:
+            if t < 0.02 or t > 1:
                 continue
-            w = d["width"] * min(1.0, (1 - t) * 5)  # spitz zulaufend
+            w = d["width"] * min(1.0, (1 - t) * 4.5)  # spitz zulaufend
             if d.get("wave"):
-                w += 0.6 * math.sin(t * 18) * (1 - t)  # Flammenkante
+                w += d["wave"] * 0.6 * math.sin(t * 18) * (1 - t)  # geschwungene Kante
+            if fx == "crystals" and side > 0 and 0.12 < t < 0.8 and int(t * length) % 4 == 0:
+                w += 1.0  # Kristallzacken an der Schattenseite
+            if fx == "flames" and side < 0 and 0.1 < t < 0.75:
+                w += 0.8 * max(0.0, math.sin(t * 26))  # Flammenzungen an der Lichtseite
             if abs(side) > w:
                 continue
-            across = abs(side) / max(w, 0.01)
-            if d.get("facets"):  # Facetten: Licht auf einer Seite
-                light = 0.25 if side > 0 else -0.1
+            across = side / max(w, 0.01)
+            base = ramp(d["blade"], 0.15 + t * 0.75)
+            if abs(across) < 0.24 and t > 0.05:
+                color = mix(base, hexrgb(d["core"]), 0.7)  # heller Mittelgrat
+            elif across < 0:
+                color = shade(base, 0.2)
+                lit.add((x, y))
             else:
-                light = 0.15 * (1 - across)
-            color = ramp(d["blade"], t * 0.75 + (1 - across) * 0.25 + light)
-            if across < 0.28 and t > 0.08:
-                color = tuple(round(c + (v - c) * 0.6) for c, v in zip(color, hexrgb(d["core"])))  # heller Kern
-            px[x, y] = color + (255,)
-            blade.add((x, y))
-    # Kante: ein Pixel Umriss um die Klinge
-    if d["edge"]:
-        for x, y in list(blade):
-            for ox, oy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                nx_, ny_ = x + ox, y + oy
-                if 0 <= nx_ < SIZE and 0 <= ny_ < SIZE and (nx_, ny_) not in blade and px[nx_, ny_][3] == 0:
-                    px[nx_, ny_] = hexrgb(d["edge"]) + (255,)
-    elif d.get("glow"):  # Laser: weicher Schein statt Kante
-        for x, y in list(blade):
-            for ox in range(-2, 3):
-                for oy in range(-2, 3):
-                    nx_, ny_ = x + ox, y + oy
-                    if 0 <= nx_ < SIZE and 0 <= ny_ < SIZE and px[nx_, ny_][3] == 0:
-                        dist = math.hypot(ox, oy)
-                        px[nx_, ny_] = hexrgb(d["blade"][0]) + (max(40, 150 - int(dist * 45)),)
+                color = shade(base, -0.28)
+            cv.put(x, y, effect(d, design, x, y, t, across, color))
+    blade = set(cv.solid)
+    for x, y in lit:  # geschliffene Schneide an der Lichtseite
+        if (x - 1, y) not in blade or (x, y - 1) not in blade:
+            cv.put(x, y, shade(cv.px[x, y][:3], 0.45))
 
-    def stroke(a, b, width, colors, stripes=False):
-        sx, sy = a
-        ex, ey = b
-        ln = math.hypot(ex - sx, ey - sy) or 1
-        for y in range(SIZE):
-            for x in range(SIZE):
-                cx, cy = x + 0.5 - sx, y + 0.5 - sy
-                t = max(0.0, min(1.0, (cx * (ex - sx) + cy * (ey - sy)) / (ln * ln)))
-                dist = math.hypot(sx + (ex - sx) * t - x - 0.5, sy + (ey - sy) * t - y - 0.5)
-                if dist <= width / 2:
-                    k = (int(t * ln) % 2) if stripes else (dist / (width / 2))
-                    px[x, y] = ramp(colors, k) + (255,)
-
-    # Griff, Parierstange, Knauf
-    stroke((ax, ay), (ax - 5.2, ay + 5.2), 2.2, d["grip"], stripes=True)
-    stroke((ax - nx * 4.4, ay - ny * 4.4), (ax + nx * 4.4, ay + ny * 4.4), 2.0, d["guard"])
-    stroke((ax - 6.2, ay + 6.2), (ax - 6.2, ay + 6.2), 2.6, [d["pommel"], d["pommel"]])
-    return img
+    # Parierstange: Enden zur Spitze gebogen, Edelstein in der Mitte
+    gx, gy = ax - ux * 0.6, ay - uy * 0.6
+    guard = [(gx + nx * s + ux * 0.07 * s * s, gy + ny * s + uy * 0.07 * s * s) for s in [i * 0.25 - 5 for i in range(41)]]
+    g0, g1 = hexrgb(d["guard"][0]), hexrgb(d["guard"][1])
+    cv.curve(guard, 2.2, lambda t, a, x, y: shade(mix(g0, g1, abs(t * 2 - 1)), 0.3 if a < -0.3 else -0.25 if a > 0.3 else 0))
+    cv.curve(line_points((ax - ux * 1.6, ay - uy * 1.6), (ax - ux * 6.4, ay - uy * 6.4)), 2.2, wrap(d))
+    accent = hexrgb(d["pommel"])
+    gem(cv, gx, gy, 2.0, accent)
+    gem(cv, ax - ux * 7.8, ay - uy * 7.8, 3.2, accent)  # Knauf
+    finish(cv, d)
+    px, py = ax + ux * length * 0.6 - nx * 0.8, ay + uy * length * 0.6 - ny * 0.8
+    cv.sparkle(math.floor(px), math.floor(py), (255, 255, 255))
+    return cv.img
 
 
 # Werkzeuge im selben Design: Stiel unten links nach oben rechts wie im Spiel, Kopf oben rechts
@@ -146,52 +252,35 @@ def draw_tool(design, kind):
     mask = Image.new("L", (SIZE * S, SIZE * S), 0)
     ImageDraw.Draw(mask).polygon([(x * S, y * S) for x, y in HEADS[kind]], fill=255)
     mask = mask.resize((SIZE, SIZE), Image.LANCZOS)
-    img = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
-    px = img.load()
-
-    def stroke(a, b, width, colors, stripes=False):
-        sx, sy = a
-        ex, ey = b
-        ln = math.hypot(ex - sx, ey - sy) or 1
-        for y in range(SIZE):
-            for x in range(SIZE):
-                cx, cy = x + 0.5 - sx, y + 0.5 - sy
-                t = max(0.0, min(1.0, (cx * (ex - sx) + cy * (ey - sy)) / (ln * ln)))
-                dist = math.hypot(sx + (ex - sx) * t - x - 0.5, sy + (ey - sy) * t - y - 0.5)
-                if dist <= width / 2:
-                    k = (int(t * ln) % 2) if stripes else (dist / (width / 2))
-                    px[x, y] = ramp(colors, k) + (255,)
-
-    stroke((5, 27), (22, 10), 2.4, d["grip"], stripes=True)  # Stiel
-    stroke((4.5, 27.5), (4.5, 27.5), 2.8, [d["pommel"], d["pommel"]])
-    head = set()
-    xs = [x for x, _ in HEADS[kind]]
-    ys = [y for _, y in HEADS[kind]]
-    for y in range(SIZE):
-        for x in range(SIZE):
-            if mask.getpixel((x, y)) < 110:
-                continue
-            # Licht von oben links über den Kopf, heller Kern zur Schneide hin
-            t = ((x - min(xs)) / max(1, max(xs) - min(xs)) * 0.6 + (1 - (y - min(ys)) / max(1, max(ys) - min(ys))) * 0.4)
-            px[x, y] = ramp(d["blade"], t) + (255,)
-            head.add((x, y))
-    core = hexrgb(d["core"])
-    for x, y in list(head):  # Schliff: Pixel an der oberen/rechten Außenkante hell wie eine geschärfte Schneide
-        if (x + 1, y) not in head or (x, y - 1) not in head:
-            c = px[x, y]
-            px[x, y] = tuple(round(c[k] + (core[k] - c[k]) * 0.55) for k in range(3)) + (255,)
-        elif (x - 1, y) not in head or (x, y + 1) not in head:  # Schatten zur Gegenseite
-            c = px[x, y]
-            px[x, y] = tuple(round(v * 0.72) for v in c[:3]) + (255,)
-    for x, y in list(head):  # Schneide: dunkle Kante rund um den Kopf, bei Laser ein Schein
-        for ox, oy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            nx_, ny_ = x + ox, y + oy
-            if 0 <= nx_ < SIZE and 0 <= ny_ < SIZE and (nx_, ny_) not in head and px[nx_, ny_][3] == 0:
-                px[nx_, ny_] = (hexrgb(d["edge"]) + (255,)) if d["edge"] else (hexrgb(d["blade"][0]) + (120,))
-    hx, hy = max(head, key=lambda q: q[0] - q[1]) if head else (0, 0)  # Glanzpunkt an der Spitze
-    if head:
-        px[hx, hy] = hexrgb(d["core"]) + (255,)
-    return img
+    cv = Canvas()
+    accent = hexrgb(d["pommel"])
+    cv.curve(line_points((5.5, 26.5), (21.5, 10.5)), 2.2, wrap(d))  # Stiel
+    g0, g1 = hexrgb(d["guard"][0]), hexrgb(d["guard"][1])
+    cv.curve(line_points((16.5, 15.5), (18.5, 13.5)), 3.0, lambda t, a, x, y: shade(g0 if (x - y) % 3 else g1, 0.3 if a < 0 else -0.2))  # Bindung
+    gem(cv, 4.2, 27.8, 3.0, accent)  # Knauf
+    pts = [(x, y) for y in range(SIZE) for x in range(SIZE) if mask.getpixel((x, y)) >= 110]
+    if pts:
+        xs = [x for x, _ in pts]
+        ys = [y for _, y in pts]
+        mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
+        spread = max(1, max(xs) - min(xs) + max(ys) - min(ys)) / 2
+        head = set(pts)
+        for x, y in pts:
+            # Licht von oben links über den Kopf, heller zur Schneide hin
+            t = (x - min(xs)) / max(1, max(xs) - min(xs)) * 0.6 + (1 - (y - min(ys)) / max(1, max(ys) - min(ys))) * 0.4
+            across = max(-1.0, min(1.0, ((x - mx) + (y - my)) / spread))
+            color = ramp(d["blade"], 0.1 + t * 0.85)
+            if (x + 1, y) not in head or (x, y - 1) not in head:
+                color = mix(color, hexrgb(d["core"]), 0.6)  # geschärfte Schneide oben rechts
+            elif (x - 1, y) not in head or (x, y + 1) not in head:
+                color = shade(color, -0.3)  # Schatten zur Gegenseite
+            cv.put(x, y, effect(d, design, x, y, t, across, color))
+        gem(cv, mx, my, 2.2, accent)
+    finish(cv, d)
+    if pts:
+        hx, hy = max(pts, key=lambda q: q[0] - q[1])  # Glanz an der äußersten Ecke
+        cv.sparkle(hx - 1, hy + 1, (255, 255, 255))
+    return cv.img
 
 
 def main():

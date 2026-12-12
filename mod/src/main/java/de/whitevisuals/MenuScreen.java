@@ -665,7 +665,6 @@ public final class MenuScreen extends Screen {
     private void row(DrawContext context, Catalog.Module module, String name, float x, float y) {
         boolean on = settings.chosen(module.id());
         boolean locked = settings.blocked(module.id());
-        Safety.Risk risk = Safety.RISKS.get(module.id());
         float w = paneW;
         float h = ROW - 2, mid = y + h / 2; // Mittellinie: Icon, Text, Schild und Schalter sitzen darauf
         boolean hover = over(x, y, w, h);
@@ -691,12 +690,18 @@ public final class MenuScreen extends Screen {
             }
             textX += 13;
         }
-        String label = Ui.fit(name, textEnd - textX - (risk != null ? 10 : 0));
-        Ui.text(context, label, textX, mid - 4.5f, locked ? 0xFF6C6C76 : on || hover ? WHITE : SOFT);
-        // Schild direkt hinter dem Namen: gelb = auf manchen Servern verboten, rot = hier gerade gesperrt
-        if (risk != null) {
-            Ui.icon(context, Ui.Icon.SHIELD, textX + Ui.width(label) + 3, mid - 3.5f, 7, locked ? 0xFFFF4D5E : risk.level() == Safety.Level.BLOCK ? 0xFFFFB020 : 0xFF8A7A50);
-        }
+        // zu breite Namen erst leicht schmaler setzen (bis 80 %), erst danach mit „…“ kürzen: so bleibt der volle Name lesbar
+        float room = textEnd - textX - (locked ? 10 : 0), full = Ui.width(name), squeeze = full > room ? Math.max(0.8f, room / full) : 1;
+        String label = Ui.fit(name, room / squeeze);
+        var m = context.getMatrices();
+        m.pushMatrix();
+        m.translate(textX, 0);
+        m.scale(squeeze, 1);
+        Ui.text(context, label, 0, mid - 4.5f, locked ? 0xFF6C6C76 : on || hover ? WHITE : SOFT);
+        m.popMatrix();
+        float labelEnd = textX + Ui.width(label) * squeeze;
+        // rotes Schild nur, wenn der Server-Schutz das Modul hier gerade sperrt
+        if (locked) Ui.icon(context, Ui.Icon.SHIELD, labelEnd + 3, mid - 3.5f, 7, 0xFFFF4D5E);
         Ui.toggle(context, toggleX, mid - 4.5f, accent(), progress);
         spot(x, y, w, h, false, (px, py, button) -> {
             if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && hasOptions) edit(module);
@@ -781,7 +786,7 @@ public final class MenuScreen extends Screen {
         List<String> warnings = new java.util.ArrayList<>();
         Safety.Risk risk = Safety.RISKS.get(editing.id());
         boolean blocked = settings.blocked(editing.id());
-        if (risk != null) warnings.addAll(wrap((blocked ? tr("whitevisuals.guard.here") + " " : "") + tr("whitevisuals.guard.reason." + risk.reason()), paneW - 34));
+        if (risk != null && blocked) warnings.addAll(wrap(tr("whitevisuals.guard.here") + " " + tr("whitevisuals.guard.reason." + risk.reason()), paneW - 34));
         if (Safety.NO_EFFECT_WITH_SHADERS.contains(editing.id()) && HandShader.irisPack()) warnings.addAll(wrap(tr("whitevisuals.guard.shaderpack"), paneW - 34));
         if (Safety.LIMITED_WITH_SHADERS.contains(editing.id()) && HandShader.irisPack()) warnings.addAll(wrap(tr("whitevisuals.guard.shaderbright"), paneW - 34));
         float h = 8 + lines.size() * 10 + (warnings.isEmpty() ? 0 : 4 + warnings.size() * 10);

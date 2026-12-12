@@ -39,6 +39,10 @@ public final class HudGameTest implements FabricClientGameTest {
             perf(context, Path.of(System.getProperty("wv.perf")));
             return;
         }
+        if (Boolean.getBoolean("wv.opt")) {
+            optShots(context);
+            return;
+        }
         if (Boolean.getBoolean("wv.winter")) {
             winterShots(context);
             return;
@@ -2100,6 +2104,36 @@ public final class HudGameTest implements FabricClientGameTest {
             context.runOnClient(client -> de.whitevisuals.Visuals.testWheel());
             context.waitTicks(5);
             context.takeScreenshot("swapwheel");
+            context.runOnClient(client -> client.setScreen(null));
+        }
+    }
+
+    /** Prüfbilder: Leben sofort nach Schaden, HUD-Kärtchen, Cube Field und Neon-Linien, Flügel, Menü-Namen, ferne Würfel */
+    private void optShots(ClientGameTestContext context) {
+        context.waitForScreen(TitleScreen.class);
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            world.getClientWorld().waitForChunksRender();
+            irisShaders(context, false);
+            for (String command : new String[] {"gamemode survival @a", "time set 6000", "weather clear", "difficulty easy", "tp @a ~ ~ ~ 30 10",
+                "give @a minecraft:totem_of_undying 1", "item replace entity @a weapon.mainhand with minecraft:ender_pearl 16",
+                "effect give @a minecraft:absorption 60 1 true"}) world.getServer().runCommand(command);
+            config("\"statusbars\",\"totems\",\"itemcounter\",\"fps\",\"coords\",\"watermark\"", "\"statusbars.health\":\"pixel\",\"statusbars.food\":\"pixel\",\"statusbars.emptycolor\":\"#1a2a40\",\"statusbars.absorbcolor\":\"#8fc4ff\"");
+            context.waitTicks(60);
+            world.getServer().runCommand("damage @p 7 minecraft:generic");
+            context.waitTicks(2);
+            context.takeScreenshot("opt-hud-after-damage");
+            config("\"cubefield\",\"lineglyphs\",\"wings\",\"backpack\"", "\"wings.design\":\"raven\",\"backpack.design\":\"pack_silver\"");
+            context.runOnClient(client -> client.options.setPerspective(net.minecraft.client.option.Perspective.THIRD_PERSON_FRONT));
+            context.waitTicks(40);
+            context.takeScreenshot("opt-cubefield-wings");
+            context.runOnClient(client -> client.options.setPerspective(net.minecraft.client.option.Perspective.FIRST_PERSON));
+            winterConfig("", "\"worldparticles.amount\":\"400\"");
+            world.getServer().runCommand("time set 13000");
+            context.waitTicks(160);
+            context.takeScreenshot("opt-far-cubes");
+            context.runOnClient(client -> client.setScreen(MenuScreen.testOpen(null)));
+            context.waitTicks(20);
+            context.takeScreenshot("opt-menu");
             context.runOnClient(client -> client.setScreen(null));
         }
     }

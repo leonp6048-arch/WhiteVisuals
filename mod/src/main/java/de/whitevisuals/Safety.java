@@ -28,7 +28,7 @@ final class Safety {
         warn("targethud", "info"), warn("tnttimer", "info"), warn("zoom", "camera"), warn("autogg", "automation"),
         warn("autosprint", "automation"),  warn("autorespawn", "automation"), warn("shulker", "info"), warn("breadcrumbs", "info"), warn("waypoints", "info"),
         warn("fogdistance", "sight"), warn("playerstyle", "sight"), warn("friends", "info"), warn("online", "info"),
-        warn("usetracker", "info"), warn("scoreboardhp", "info"), warn("deathmark", "info"), warn("camera", "camera"), warn("kithelper", "info"));
+        warn("usetracker", "info"), warn("scoreboardhp", "info"), warn("deathmark", "info"), warn("camera", "camera"));
 
     /** Wirken mit einem Shaderpack nicht (das Pack berechnet Licht und Nebel selbst) */
     static final Set<String> NO_EFFECT_WITH_SHADERS = Set.of("fogdistance", "wetworld", "fogglow", "atmosphere");

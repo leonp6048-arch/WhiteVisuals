@@ -28,9 +28,13 @@ public final class StatusBars {
     public static boolean health(DrawContext context, PlayerEntity player, int x, int y, float max, int health, int absorption) {
         String style = style("health");
         if (style == null) return false;
+        // immer der aktuelle Stand des Spielers (das Spiel reicht einen verzögerten Wert für sein Blinken herein)
+        health = net.minecraft.util.math.MathHelper.ceil(player.getHealth());
+        absorption = net.minecraft.util.math.MathHelper.ceil(player.getAbsorptionAmount());
+        max = player.getMaxHealth();
         int color = Visuals.settings.color("statusbars.healthcolor");
         // wenig Leben: pulsiert
-        if (health <= 4) color = Ui.mix(color, 0xFFFFFF, 0.35f * (0.5f + 0.5f * (float) Math.sin(System.currentTimeMillis() / 140.0)));
+        if (health <= 4 && Visuals.settings.on("statusbars.lowpulse")) color = Ui.mix(color, 0xFFFFFF, 0.35f * (0.5f + 0.5f * (float) Math.sin(System.currentTimeMillis() / 140.0)));
         if (style.equals("pixel")) pixels(context, HEART, x, y, health / 2f, Math.min(10, Math.max(1, max / 2f)), absorption / 2f, color, false);
         else draw(context, style, Ui.Icon.HEART, x, y, health / 2f, Math.max(1, max / 2f), absorption / 2f, color, false);
         return true;
@@ -183,7 +187,7 @@ public final class StatusBars {
                 char p = icon[row].charAt(col);
                 if (p == '.') continue;
                 boolean lit = gold || filled >= 1 || filled > 0 && (mirror ? col >= 4 : col <= 4);
-                int base = gold ? 0xFFD23F : lit ? color : 0x3A3A42;
+                int base = gold ? absorb() : lit ? color : Visuals.settings.color("statusbars.emptycolor");
                 int c = switch (p) {
                     case 'o' -> Ui.mix(base, 0x000000, 0.8f);
                     case 'h' -> Ui.mix(base, 0xFFFFFF, lit ? 0.5f : 0.15f);
@@ -197,32 +201,46 @@ public final class StatusBars {
         }
     }
 
+    /** Farbe leerer Symbole und Hintergründe (einstellbar), mit Deckkraft */
+    private static int empty(float alpha) {
+        return Ui.alpha(Visuals.settings.color("statusbars.emptycolor"), alpha);
+    }
+
+    /** Farbe der Absorption (goldene Herzen), einstellbar */
+    private static int absorb() {
+        return Visuals.settings.color("statusbars.absorbcolor");
+    }
+
+    private static int gold() {
+        return 0xFF000000 | absorb();
+    }
+
     /** value und max in ganzen Symbolen (10 = voll); extra: Zusatz (Absorption) in Gold; mirror: von rechts füllen */
     private static void draw(DrawContext context, String style, Ui.Icon icon, int x, int y, float value, float max, float extra, int color, boolean mirror) {
         float part = Math.max(0, Math.min(1, value / max)), plus = Math.max(0, Math.min(1, extra / max));
         int c = 0xFF000000 | color;
         switch (style) {
             case "bar" -> {
-                Ui.round(context, x, y + 2, W, 5, 2.5f, 0x66000000);
+                Ui.round(context, x, y + 2, W, 5, 2.5f, empty(0.55f));
                 Ui.outline(context, x, y + 2, W, 5, 2.5f, 0x26FFFFFF);
                 float fill = W * part;
                 if (fill > 0) Ui.round(context, mirror ? x + W - fill : x, y + 2, fill, 5, 2.5f, c);
-                if (plus > 0) Ui.round(context, x, y + 2, W * plus, 2, 1, 0xFFFFD23F);
+                if (plus > 0) Ui.round(context, x, y + 2, W * plus, 2, 1, gold());
             }
             case "pill" -> {
-                Ui.round(context, x, y, W, 9, 4.5f, 0x8C000000);
+                Ui.round(context, x, y, W, 9, 4.5f, empty(0.7f));
                 float fill = Math.max(9, W * part);
                 if (part > 0) Ui.round(context, mirror ? x + W - fill : x, y, fill, 9, 4.5f, Ui.alpha(color, 0.75f));
-                Ui.outline(context, x, y, W, 9, 4.5f, plus > 0 ? 0xFFFFD23F : 0x33FFFFFF);
+                Ui.outline(context, x, y, W, 9, 4.5f, plus > 0 ? gold() : 0x33FFFFFF);
                 String text = number(value * 2) + (extra > 0 ? " +" + number(extra * 2) : "");
                 Ui.text(context, text, x + (W - Ui.width(text)) / 2f, y + 1, 0xFFFFFFFF);
             }
             case "segments" -> {
                 for (int i = 0; i < 10; i++) {
                     float sx = x + (mirror ? 9 - i : i) * 8.1f, filled = Math.max(0, Math.min(1, value - i));
-                    Ui.round(context, sx, y + 1, 7, 7, 2, 0x59000000);
+                    Ui.round(context, sx, y + 1, 7, 7, 2, empty(0.5f));
                     if (filled > 0) Ui.round(context, sx, y + 1 + 7 * (1 - filled), 7, 7 * filled, 2, c);
-                    Ui.outline(context, sx, y + 1, 7, 7, 2, i < extra ? 0xFFFFD23F : 0x22FFFFFF);
+                    Ui.outline(context, sx, y + 1, 7, 7, 2, i < extra ? gold() : 0x22FFFFFF);
                 }
             }
             case "numeric" -> {
@@ -234,18 +252,18 @@ public final class StatusBars {
             case "minimal" -> { // zehn ruhige Punkte, der angebrochene halb
                 for (int i = 0; i < 10; i++) {
                     float sx = x + 1 + (mirror ? 9 - i : i) * 8, filled = Math.max(0, Math.min(1, value - i));
-                    Ui.round(context, sx, y + 2, 6, 6, 3, 0x40FFFFFF);
+                    Ui.round(context, sx, y + 2, 6, 6, 3, empty(0.8f));
                     if (filled > 0) Ui.round(context, sx, y + 2, 6, 6, 3, Ui.alpha(color, filled >= 1 ? 1 : 0.5f));
-                    if (i < extra) Ui.outline(context, sx - 0.5f, y + 1.5f, 7, 7, 3.5f, 0xFFFFD23F);
+                    if (i < extra) Ui.outline(context, sx - 0.5f, y + 1.5f, 7, 7, 3.5f, gold());
                 }
             }
             default -> { // icons: zehn eigene Symbole, halb gefüllte halb durchsichtig
                 for (int i = 0; i < 10; i++) {
                     float sx = x + (mirror ? 9 - i : i) * 8;
                     float filled = Math.max(0, Math.min(1, value - i));
-                    Ui.icon(context, icon, sx, y, 8, 0x40FFFFFF);
+                    Ui.icon(context, icon, sx, y, 8, empty(0.8f));
                     if (filled > 0) Ui.icon(context, icon, sx, y, 8, Ui.alpha(color, filled >= 1 ? 1 : 0.55f));
-                    if (i < extra) Ui.icon(context, icon, sx, y - 1, 8, 0xB3FFD23F);
+                    if (i < extra) Ui.icon(context, icon, sx, y - 1, 8, Ui.alpha(absorb(), 0.7f));
                 }
             }
         }

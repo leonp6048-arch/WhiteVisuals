@@ -55,12 +55,11 @@ public final class WhiteVisualsClient implements ClientModInitializer {
         guardPlace = address;
         settings.block(Safety.blocked(settings.chosen("serverguard"), settings.get("serverguard.guardscope"), address, strictOwn));
         if (!entered) return;
+        // Hinweis nur, wenn der Server-Schutz hier wirklich etwas sperrt; keine allgemeine Warnung mehr
         long locked = Safety.RISKS.keySet().stream().filter(m -> settings.chosen(m) && settings.blocked(m)).count();
-        long risky = Safety.RISKS.keySet().stream().filter(m -> settings.chosen(m) && !settings.blocked(m)).count();
-        if (locked + risky == 0) return;
+        if (locked == 0) return;
         net.minecraft.client.toast.SystemToast.add(client.getToastManager(), net.minecraft.client.toast.SystemToast.Type.PERIODIC_NOTIFICATION,
-            net.minecraft.text.Text.translatable("whitevisuals.guard.title"),
-            locked > 0 ? net.minecraft.text.Text.translatable("whitevisuals.guard.locked", locked) : net.minecraft.text.Text.translatable("whitevisuals.guard.check", risky));
+            net.minecraft.text.Text.translatable("whitevisuals.guard.title"), net.minecraft.text.Text.translatable("whitevisuals.guard.locked", locked));
     }
 
     /** Autosprint: beim Vorwärtslaufen sprinten, wie gedrückt gehaltene Sprinttaste; das Spiel beendet den Sprint selbst, wenn er nicht erlaubt ist */

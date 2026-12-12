@@ -17,7 +17,7 @@ public final class Catalog {
     public static final List<String> CATEGORIES = List.of("hud", "effects", "world", "hand", "cosmetics", "extra");
     public static final Map<String, Module> MODULES = new LinkedHashMap<>();
     /** Elemente, die der HUD-Editor verschieben kann */
-    public static final List<String> LAYOUT = List.of("island", "column", "potions", "keystrokes", "inventory", "targethud", "compass", "bossbar", "scoreboard", "paperdoll", "fthelper", "enchants", "itemcounter", "debuginfo", "killcards", "kithelper", "hotkeys", "playtime", "arraylist", "gauge", "badges");
+    public static final List<String> LAYOUT = List.of("island", "column", "potions", "keystrokes", "inventory", "targethud", "compass", "bossbar", "scoreboard", "paperdoll", "fthelper", "enchants", "itemcounter", "debuginfo", "killcards", "hotkeys", "playtime", "arraylist", "gauge", "badges");
     /** Gilt für alles, was keine eigene Farbe hat. */
     public static final Option ACCENT = color("design.accent", "#ffffff");
     /** ClickGUI-Thema: Akzent, Tönung und Deckkraft der Glasflächen, Modul-Icons */
@@ -61,15 +61,14 @@ public final class Catalog {
             toggle("arraylist.rainbow", false), toggle("arraylist.background", true));
         module("hotkeys", "hud", color("hotkeys.color", "accent"));
         module("playtime", "hud", color("playtime.color", "accent"), toggle("playtime.clock", true));
-        module("kithelper", "hud", color("kithelper.color", "#ffb020"), toggle("kithelper.totem", true), toggle("kithelper.gapples", true), slider("kithelper.mingapples", 4, 1, 32),
-            toggle("kithelper.pearls", true), slider("kithelper.minpearls", 4, 1, 16), toggle("kithelper.potions", false));
         module("itemcounter", "hud", color("itemcounter.color", "accent"), toggle("itemcounter.ammo", true), toggle("itemcounter.blocks", true));
         module("statusbars", "hud", choice("statusbars.health", "bar", "vanilla", "bar", "pill", "segments", "numeric", "icons", "pixel", "minimal"), color("statusbars.healthcolor", "#ff4d5e"),
             choice("statusbars.food", "bar", "vanilla", "bar", "pill", "segments", "numeric", "icons", "pixel", "minimal"), color("statusbars.foodcolor", "#ffb020"),
             choice("statusbars.foodicon", "drumstick", "drumstick", "mushroom", "moon", "gem", "apple", "heart"),
             choice("statusbars.armor", "bar", "vanilla", "bar", "pill", "segments", "numeric", "icons", "pixel", "minimal"), color("statusbars.armorcolor", "#9cc8ff"),
             choice("statusbars.xp", "gradient", "vanilla", "bar", "gradient", "rainbow", "striped", "vine", "dotted"), color("statusbars.xpcolor", "#7cff6a"), color("statusbars.xpcolor2", "#4fe3ff"),
-            choice("statusbars.level", "clean", "vanilla", "clean", "outline", "hidden"));
+            choice("statusbars.level", "clean", "vanilla", "clean", "outline", "hidden"),
+            color("statusbars.emptycolor", "#3a3a42"), color("statusbars.absorbcolor", "#ffd23f"), toggle("statusbars.lowpulse", true));
         module("hitcounter", "hud", color("hitcounter.color", "accent"));
         module("effectnotify", "hud", color("effectnotify.color", "accent"));
         module("lowhp", "hud", color("lowhp.color", "#ff3b50"), slider("lowhp.threshold", 6, 2, 14),
@@ -193,7 +192,7 @@ public final class Catalog {
             color("mobcosmetics.tint", "#ffd23f"), slider("mobcosmetics.tintstrength", 0, 0, 100));
         module("skin", "cosmetics", choice("skin.model", "classic", "classic", "slim"));
         module("pet", "cosmetics", choice("pet.type", "fox", "fox", "cat", "slime", "spirit", "bee", "phantom", "owl", "bat", "dragon", "penguin", "axolotl", "frog", "totemling", "mushroom", "star"), choice("pet.spot", "shoulder", "shoulder", "float"), color("pet.tint", "#8fc4ff"), slider("pet.tintstrength", 0, 0, 100));
-        module("pixelart", "cosmetics", toggle("pixelart.walk", true), toggle("pixelart.firstperson", false), toggle("pixelart.elytra", true), slider("pixelart.amount", 100, 30, 250),
+        module("pixelart", "cosmetics", toggle("pixelart.firstperson", false), slider("pixelart.amount", 100, 30, 250),
             slider("pixelart.size", 100, 50, 200), choice("pixelart.who", "self", "self", "players"));
         module("aura", "cosmetics", choice("aura.style", "stars", "stars", "snow", "orbit", "embers", "runes", "hearts", "galaxy", "bubbles", "petals", "lightning", "rings"), color("aura.color", "#ffd140"), color("aura.color2", "#ff80cc"));
         module("armorfx", "cosmetics", choice("armorfx.style", "glow", "glow", "heartbeat", "energy", "glint", "shimmer", "wave", "rainbow", "frost", "ember", "duo"), color("armorfx.color", "accent"),
