@@ -68,7 +68,7 @@
   "whitevisuals.module.swing": "Swing animations",
   "whitevisuals.module.customsounds": "Custom sounds",
   "whitevisuals.module.discord": "Discord status",
-  "whitevisuals.desc.menuwaves": "Soft light rings behind the module menu.",
+  "whitevisuals.desc.menuwaves": "Large soft light arcs behind the module menu that drift gently.",
   "whitevisuals.desc.playerglow": "Soft halo around players. Hidden behind walls.",
   "whitevisuals.desc.heathaze": "The view shimmers and softens the closer you are to lava.",
   "whitevisuals.desc.swing": "Style and speed of the arm swing. Visual only.",

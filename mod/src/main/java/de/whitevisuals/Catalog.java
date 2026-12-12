@@ -30,7 +30,8 @@ public final class Catalog {
         module("island", "hud", color("island.color", "accent"), slider("island.opacity", 82, 20, 100));
         module("targethud", "hud", color("targethud.color", "accent"), color("targethud.bar", "#ff4d5e"), slider("targethud.size", 100, 60, 160), toggle("targethud.extra", true));
         module("mainmenu", "hud");
-        module("menuwaves", "hud", slider("menuwaves.opacity", 45, 5, 100), slider("menuwaves.speed", 100, 30, 250));
+        module("menuwaves", "hud", slider("menuwaves.opacity", 60, 5, 100), slider("menuwaves.speed", 100, 0, 250), slider("menuwaves.motion", 100, 0, 250),
+            slider("menuwaves.thickness", 100, 30, 300), slider("menuwaves.glow", 100, 0, 250), slider("menuwaves.count", 5, 1, 5), color("menuwaves.color", "#cfe0ff"));
         module("watermark", "hud", color("watermark.color", "accent"));
         module("fps", "hud", color("fps.color", "accent"), choice("fps.label", "lower", "lower", "upper", "number"), toggle("fps.ping", true),
             toggle("fps.colorcode", false), slider("fps.target", 60, 30, 240), toggle("fps.graph", false));

@@ -114,44 +114,77 @@ public final class MenuScreen extends Screen {
     /** Weiche Lichtringe, die von der Mitte nach außen laufen und verblassen; liegen unter den Karten */
     private static final net.minecraft.util.Identifier LINE = net.minecraft.util.Identifier.of("whitevisuals", "textures/effect/glow.png");
 
-    /** Große, feine Lichtbögen quer über den Bildschirm; jede Linie aus kurzen, gedrehten Stücken mit weicher Kante (scharf in jeder Größe) */
+    /**
+     * Bögen wie in der Vorlage, vermessen an einem 1280×720-Bild: Mittelpunkt x/y, Radius (Bildpunkte der Vorlage),
+     * Anfangs- und Endwinkel (Grad), Helligkeit, Dicke, Phase der Bewegung. Die Enden laufen weich aus.
+     */
+    private static final float[][] ARCS = {
+        {-203, 588, 367, -64, 32, 1f, 1.25f, 0f},          // links: dicker Bogen vom Rand nach unten
+        {597, 1618, 1458, -85, -57, 0.9f, 1f, 1.7f},       // rechts oben: flacher Bogen hinter dem Menü
+        {-2440, -3967, 5052, 50.3f, 58.8f, 0.8f, 0.85f, 3.1f}, // lange, fast gerade Linie von oben schräg nach links
+        {-149, 1420, 1396, -46, -24, 0.85f, 1f, 4.4f},     // rechts unten
+        {-144, 1448, 1052, -61, -40, 0.55f, 0.8f, 5.6f}};  // Mitte unten, leise
+
+    /** Große, weiche Lichtbögen quer über den Bildschirm (wie in der Vorlage); bewegen sich langsam, alles einstellbar */
     private void waves(DrawContext context) {
         float opacity = settings.number("menuwaves.opacity") / 100f, speed = settings.number("menuwaves.speed") / 100f;
+        float thick = settings.number("menuwaves.thickness") / 100f, glow = settings.number("menuwaves.glow") / 100f;
+        float motion = settings.number("menuwaves.motion") / 100f;
+        int rgb = settings.color("menuwaves.color"), count = Math.round(settings.number("menuwaves.count"));
         float appear = Math.min(1, (System.currentTimeMillis() - opened) / 700f);
-        float diagonal = (float) Math.hypot(width, height);
         float pixel = 1f / (float) client.getWindow().getScaleFactor(); // ein Bildschirmpixel in GUI-Einheiten
+        float scale = Math.max(width / 1280f, height / 720f); // Vorlage füllt den Bildschirm, Mitte bleibt Mitte
         double clock = (System.currentTimeMillis() - opened) / 1000.0 * speed;
-        // Mittelpunkt (Anteil von Breite/Höhe), Radius (Anteil der Diagonale), Phase
-        // kleinere Radien als vorher, damit die Krümmung sichtbar ist (wie in der Vorlage)
-        float[][] arcs = {{-0.35f, 0.6f, 0.85f, 0f}, {1.3f, 0.2f, 0.9f, 2.1f}, {0.6f, 1.75f, 1.05f, 4.2f}};
-        for (float[] arc : arcs) {
-            double drift = clock * 0.16 + arc[3];
-            float cx = width * (arc[0] + 0.04f * (float) Math.sin(drift)), cy = height * (arc[1] + 0.03f * (float) Math.cos(drift * 0.8));
-            float r = diagonal * arc[2] * (1 + 0.035f * (float) Math.sin(drift * 1.3));
-            float alpha = opacity * appear * (0.6f + 0.4f * (float) Math.sin(drift * 0.9 + 1));
-            arc(context, cx, cy, r, r, alpha, pixel);
+        for (int n = 0; n < Math.min(count, ARCS.length); n++) {
+            float[] arc = ARCS[n];
+            double drift = clock * 0.22 + arc[7];
+            float cx = width / 2f + (arc[0] - 640 + 14 * motion * (float) Math.sin(drift)) * scale;
+            float cy = height / 2f + (arc[1] - 360 + 10 * motion * (float) Math.cos(drift * 0.8)) * scale;
+            float r = arc[2] * scale * (1 + 0.012f * motion * (float) Math.sin(drift * 1.3));
+            float turn = 1.4f * motion * (float) Math.sin(drift * 0.6); // leichtes Schwingen in Grad
+            float core = Math.max(1.5f * pixel, height * 0.0065f * thick * arc[6]);
+            arc(context, cx, cy, r, arc[3] + turn, arc[4] + turn, opacity * appear * arc[5], core, glow, rgb, pixel, drift);
         }
-        // leise Ringe, die von der Mitte nach außen laufen
-        for (int k = 0; k < 2; k++) {
-            float phase = (float) ((clock / 3.6 + k / 2.0) % 1.0);
-            float alpha = opacity * appear * 0.3f * (float) Math.pow(1 - phase, 1.8) * Math.min(1, phase * 8);
-            float r = 10 + phase * diagonal * 0.4f;
-            arc(context, width / 2f, height / 2f, r, r * 0.55f, alpha, pixel);
+        // ein leiser Ring, der um das Suchfeld herum aufgeht und verblasst (wie in der Vorlage)
+        float phase = (float) ((clock / 4.0) % 1.0);
+        float ringAlpha = opacity * appear * 0.5f * (float) Math.pow(1 - phase, 1.6) * Math.min(1, phase * 6);
+        float rx = (30 + phase * 70) * scale;
+        ring(context, width / 2f + 130 * scale, height / 2f + 115 * scale, rx, rx * 0.32f, ringAlpha, pixel, rgb);
+    }
+
+    /** Kreisbogen von a0 bis a1 (Grad): weiter Schein, klarer Kern, Enden blenden aus, ein hellerer Abschnitt wandert */
+    private void arc(DrawContext context, float cx, float cy, float r, float a0, float a1, float alpha, float core, float glow, int rgb, float pixel, double light) {
+        if (alpha < 0.01f) return;
+        double from = Math.toRadians(a0), span = Math.toRadians(a1 - a0);
+        int steps = Math.max(24, Math.min(400, Math.round((float) (r * Math.abs(span)) / (12 * pixel)))); // lange Stücke: wenige Stöße
+        float px = 0, py = 0;
+        for (int i = 0; i <= steps; i++) {
+            float t = i / (float) steps;
+            double a = from + span * t;
+            float x = cx + (float) Math.cos(a) * r, y = cy + (float) Math.sin(a) * r;
+            if (i > 0 && Math.max(x, px) > -30 && Math.min(x, px) < width + 30 && Math.max(y, py) > -30 && Math.min(y, py) < height + 30) {
+                float k = alpha * (float) Math.pow(Math.sin(Math.PI * (t - 0.5f / steps)), 0.7)
+                    * (0.7f + 0.3f * (float) Math.cos(t * 6.28 - light * 0.8));
+                if (glow > 0) segment(context, px, py, x, y, core * 6, Ui.alpha(rgb, Math.min(1, 0.06f * k * glow)));
+                segment(context, px, py, x, y, core * 2.4f, Ui.alpha(rgb, Math.min(1, 0.2f * k)));
+                segment(context, px, py, x, y, core, Ui.alpha(Ui.mix(rgb, 0xFFFFFF, 0.5f), Math.min(1, 0.6f * k)));
+            }
+            px = x;
+            py = y;
         }
     }
 
-    /** Ellipse (rx, ry) um (cx, cy): weiter Schein, naher Schein, scharfer Kern; nur der sichtbare Teil */
-    private void arc(DrawContext context, float cx, float cy, float rx, float ry, float alpha, float pixel) {
+    /** Dünne Ellipse (Ring) mit leichtem Schein */
+    private void ring(DrawContext context, float cx, float cy, float rx, float ry, float alpha, float pixel, int rgb) {
         if (alpha < 0.01f) return;
-        // Stücke von etwa 3 Bildschirmpixeln: der Bogen bleibt glatt rund, die Stöße sind unsichtbar
-        int steps = Math.max(96, Math.min(1440, Math.round((float) (Math.PI * (rx + ry)) / (3 * pixel))));
+        int steps = Math.max(48, Math.min(240, Math.round((float) (Math.PI * (rx + ry)) / (5 * pixel))));
         float px = 0, py = 0;
         for (int i = 0; i <= steps; i++) {
             double a = Math.PI * 2 * i / steps;
             float x = cx + (float) Math.cos(a) * rx, y = cy + (float) Math.sin(a) * ry;
-            if (i > 0 && Math.max(x, px) > -20 && Math.min(x, px) < width + 20 && Math.max(y, py) > -20 && Math.min(y, py) < height + 20) {
-                segment(context, px, py, x, y, 14 * pixel, Ui.alpha(0xD6E4FF, 0.07f * alpha));
-                segment(context, px, py, x, y, 1.1f * pixel, Ui.alpha(0xFFFFFF, Math.min(1, 0.6f * alpha)));
+            if (i > 0) {
+                segment(context, px, py, x, y, 6 * pixel, Ui.alpha(rgb, 0.08f * alpha));
+                segment(context, px, py, x, y, 1.4f * pixel, Ui.alpha(0xFFFFFF, Math.min(1, 0.6f * alpha)));
             }
             px = x;
             py = y;
@@ -166,10 +199,9 @@ public final class MenuScreen extends Screen {
         matrices.pushMatrix();
         matrices.translate(x0, y0);
         matrices.rotate((float) Math.atan2(dy, dx));
-        // Nur einen halben Bildschirmpixel überlappen: keine Lücken, aber auch keine helleren Perlen an den Stößen
-        float overlap = Math.min(thick * 0.15f, 0.5f / (float) client.getWindow().getScaleFactor());
-        matrices.translate(-overlap, -thick / 2);
-        matrices.scale((length + 2 * overlap) / 8f, thick / 64f);
+        // Stöße ohne Überlappung: doppelt gedeckte Stellen wären hellere Perlen; bei flachen Bögen bleibt keine sichtbare Lücke
+        matrices.translate(0, -thick / 2);
+        matrices.scale(length / 8f, thick / 64f);
         context.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, LINE, 0, 0, 80, 0, 8, 64, 128, 64, argb);
         matrices.popMatrix();
     }

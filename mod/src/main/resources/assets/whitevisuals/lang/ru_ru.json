@@ -68,7 +68,7 @@
   "whitevisuals.module.swing": "Анимации удара",
   "whitevisuals.module.customsounds": "Свои звуки",
   "whitevisuals.module.discord": "Статус Discord",
-  "whitevisuals.desc.menuwaves": "Мягкие световые кольца за меню модулей.",
+  "whitevisuals.desc.menuwaves": "Большие мягкие световые дуги за меню модулей, плавно движутся.",
   "whitevisuals.desc.playerglow": "Мягкое свечение вокруг игроков. За стенами не видно.",
   "whitevisuals.desc.heathaze": "Изображение дрожит и размывается у лавы.",
   "whitevisuals.desc.swing": "Стиль и скорость взмаха. Только вид.",

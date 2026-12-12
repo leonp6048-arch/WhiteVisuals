@@ -498,7 +498,7 @@ T = {
     "whitevisuals.module.swing": ["Swing-Animationen", "Swing animations", "Анімації удару", "Анимации удара"],
     "whitevisuals.module.customsounds": ["Eigene Klänge", "Custom sounds", "Власні звуки", "Свои звуки"],
     "whitevisuals.module.discord": ["Discord-Status", "Discord status", "Статус Discord", "Статус Discord"],
-    "whitevisuals.desc.menuwaves": ["Weiche Lichtringe hinter dem Modulmenü.", "Soft light rings behind the module menu.", "М’які світлові кільця за меню модулів.", "Мягкие световые кольца за меню модулей."],
+    "whitevisuals.desc.menuwaves": ["Große, weiche Lichtbögen hinter dem Modulmenü, die sich leicht bewegen.", "Large soft light arcs behind the module menu that drift gently.", "Великі м’які світлові дуги за меню модулів, що плавно рухаються.", "Большие мягкие световые дуги за меню модулей, плавно движутся."],
     "whitevisuals.desc.playerglow": ["Weicher Lichtkranz um Spieler. Hinter Wänden unsichtbar.", "Soft halo around players. Hidden behind walls.", "М’яке сяйво навколо гравців. За стінами не видно.", "Мягкое свечение вокруг игроков. За стенами не видно."],
     "whitevisuals.desc.heathaze": ["Das Bild flimmert und wird weich, je näher du der Lava bist.", "The view shimmers and softens the closer you are to lava.", "Зображення мерехтить біля лави.", "Изображение дрожит и размывается у лавы."],
     "whitevisuals.desc.swing": ["Stil und Tempo des Arm-Schwungs. Nur Optik.", "Style and speed of the arm swing. Visual only.", "Стиль і швидкість змаху. Лише вигляд.", "Стиль и скорость взмаха. Только вид."],
