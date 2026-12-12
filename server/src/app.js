@@ -39,7 +39,8 @@ async function createApp(config, { injectedDb, heartbeat } = {}) {
   /* Stripe braucht den unveränderten Körper für die Signatur */
   app.post('/api/shop/webhook', express.raw({ type: '*/*', limit: '256kb' }), async (req, res) => {
     if (!Buffer.isBuffer(req.body) || !payments.verifySignature(req.body, req.get('stripe-signature'), config.stripeWebhookSecret)) return res.status(400).json({ error: 'signature' });
-    await payments.webhook(db, JSON.parse(req.body.toString('utf8')));
+    const userId = await payments.webhook(db, JSON.parse(req.body.toString('utf8')));
+    if (userId) await hub.ownedChanged(userId);
     res.json({ received: true });
   });
 

@@ -279,6 +279,7 @@ public final class Hud {
         height = Math.round(context.getScaledWindowHeight() / SCALE);
 
         if (settings.enabled("island")) element(context, "island", () -> island(context, client));
+        else Music.want(false);
         element(context, "column", () -> column(context, client));
         if (settings.enabled("potions")) element(context, "potions", () -> potions(context, client));
         if (settings.enabled("inventory")) element(context, "inventory", () -> inventory(context, client));
@@ -473,7 +474,7 @@ public final class Hud {
     /** Kompass oben: Himmelsrichtungen um die Blickrichtung, darunter die Server-Adresse */
     private float[] compass(DrawContext context, MinecraftClient client) {
         int color = settings.color("compass.color");
-        float w = 200, h = 16, x = (width - w) / 2f, y = settings.enabled("island") ? 42 : 6;
+        float w = 200, h = 16, x = (width - w) / 2f, y = settings.enabled("island") ? islandBottom() + 5 : 6;
         Ui.card(context, x, y, w, h, 8, color, 0.8f);
         float yaw = net.minecraft.util.math.MathHelper.wrapDegrees(client.player.getYaw());
         String[] names = {"S", "SW", "W", "NW", "N", "NE", "E", "SE"};
@@ -703,7 +704,7 @@ public final class Hud {
         var font = client.textRenderer;
         float size = settings.number("bossbar.size") / 100f;
         int color = settings.color("bossbar.color");
-        float top = (settings.enabled("island") ? 46 : 6) + (settings.enabled("compass") ? 26 : 0);
+        float top = (settings.enabled("island") ? islandBottom() + 9 : 6) + (settings.enabled("compass") ? 26 : 0);
         float widest = 0, y = 0;
         Matrix3x2fStack matrices = context.getMatrices();
         matrices.pushMatrix();
@@ -1237,7 +1238,16 @@ public final class Hud {
             new Part(Ui.Icon.SIGNAL, String.format(Locale.ROOT, "%.1f tps", Stats.tps())),
             new Part(Ui.Icon.GAUGE, String.format(Locale.ROOT, "%.1f bps", Stats.bps())));
         float wide = Math.max(bar(context, width, 4, top, color, opacity), bar(context, width, 22, bottom, color, opacity));
-        return new float[] {(width - wide) / 2, 4, wide, 33};
+        // Untermodul Musik: dritte Zeile mit Cover und Titel, nur wenn am PC gerade etwas läuft
+        Music.want(settings.on("island.music"));
+        if (!Music.showing()) return new float[] {(width - wide) / 2, 4, wide, 33};
+        wide = Math.max(wide, Music.draw(context, width, 40, color, opacity));
+        return new float[] {(width - wide) / 2, 4, wide, 53};
+    }
+
+    /** Unterkante der Island-Leiste (mit Musikzeile tiefer), damit Kompass und Co. darunter rutschen */
+    private static float islandBottom() {
+        return Music.showing() ? 57 : 37;
     }
 
     /** Eigener Name, wie der Server ihn kennt (Profil des Spielers), sonst der Name der Anmeldung */

@@ -27,7 +27,7 @@ public final class Catalog {
     public static final List<String> SOUNDS = List.of("punch", "smack", "slice", "ding", "xp", "crystal", "crack", "heavy", "metal", "glass", "bubble", "pop", "chime", "kalimba", "marimba", "coin", "boop", "sparkle", "drop", "duck", "strike", "slash", "shimmer", "thud");
 
     static {
-        module("island", "hud", color("island.color", "accent"), slider("island.opacity", 82, 20, 100));
+        module("island", "hud", color("island.color", "accent"), slider("island.opacity", 82, 20, 100), toggle("island.music", false));
         module("targethud", "hud", color("targethud.color", "accent"), color("targethud.bar", "#ff4d5e"), slider("targethud.size", 100, 60, 160), toggle("targethud.extra", true));
         module("mainmenu", "hud");
         module("menuwaves", "hud", slider("menuwaves.opacity", 45, 5, 100), slider("menuwaves.speed", 100, 30, 250));

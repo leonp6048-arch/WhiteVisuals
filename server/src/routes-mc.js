@@ -224,11 +224,11 @@ module.exports = function mcRoutes(db, config, hub) {
 
   router.post('/mc/waypoints', auth, byPlayer(20, 60e3), async (req, res) => {
     const { to, x, y, z, dimension, server, label } = req.body || {};
-    // an einen Freund oder („group“) an alle anderen Mitglieder der eigenen Gruppe
-    const group = to === 'group' ? await groups.groupOf(db, req.subject) : null;
-    const targets = group ? (await groups.membersOf(db, group.id)).filter((m) => m !== req.subject) : [S.uuid(to)];
-    if (to === 'group' && !group) return res.status(409).json({ error: 'no_group' });
-    if (!group && (!targets[0] || !await P.areFriends(db, req.subject, targets[0]))) return res.status(403).json({ error: 'not_friends' });
+    // nur an die eigene Gruppe: Freundschaft allein reicht nicht, erst wer in die Gruppe aufgenommen ist, sieht Wegpunkte
+    if (to !== 'group') return res.status(403).json({ error: 'group_only' });
+    const group = await groups.groupOf(db, req.subject);
+    if (!group) return res.status(409).json({ error: 'no_group' });
+    const targets = (await groups.membersOf(db, group.id)).filter((m) => m !== req.subject);
     const point = {
       x: S.int(x, -30000000, 30000000), y: S.int(y, -2048, 2048), z: S.int(z, -30000000, 30000000),
       dimension: S.str(dimension, 80), server: S.str(server, 80, 0) ?? '', label: S.str(label, 32, 0) ?? '',
@@ -241,10 +241,10 @@ module.exports = function mcRoutes(db, config, hub) {
     let id = null;
     for (const target of targets) {
       const inbox = await db.query('SELECT id FROM waypoints WHERE to_uuid = $1', [target]);
-      if (inbox.length >= MAX_INBOX) { if (!group) return res.status(409).json({ error: 'inbox_full' }); continue; }
+      if (inbox.length >= MAX_INBOX) continue;
       id = S.randomId(8);
       await db.query('INSERT INTO waypoints (id, from_uuid, to_uuid, data, created) VALUES ($1, $2, $3, $4, $5)', [id, req.subject, target, JSON.stringify(point), Date.now()]);
-      hub.notify(target, { type: 'waypoint', id, from: req.subject, name: sender.name, group: Boolean(group), ...point });
+      hub.notify(target, { type: 'waypoint', id, from: req.subject, name: sender.name, group: true, ...point });
     }
     res.status(201).json({ id });
   });

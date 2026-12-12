@@ -248,16 +248,9 @@ async function scenario(injectedDb, expectedKind) {
     wa.send({ type: 'inventory', items: [{ slot: 36, id: 'minecraft:diamond_boots', count: 1, damage: 12 }] });
     assert.deepStrictEqual((await wb.next('inventory')).items, [{ slot: 36, id: 'minecraft:diamond_boots', count: 1, damage: 12 }]);
 
-    /* Wegpunkte */
-    const sent = await api('POST', '/api/mc/waypoints', { token: a.token, body: { to: b.uuid, x: 10, y: 64, z: -5, dimension: 'minecraft:overworld', label: 'Base' } });
-    assert.strictEqual(sent.status, 201);
-    assert.strictEqual((await wb.next('waypoint')).label, 'Base');
-    assert.strictEqual((await api('POST', '/api/mc/waypoints', { token: a.token, body: { to: b.uuid, x: 1e12, y: 0, z: 0, dimension: 'minecraft:overworld' } })).status, 400);
-    assert.strictEqual((await api('GET', '/api/mc/waypoints', { token: b.token })).data.waypoints.length, 1);
-    await api('DELETE', `/api/mc/waypoints/${sent.data.id}`, { token: a.token });
-    assert.strictEqual((await api('GET', '/api/mc/waypoints', { token: b.token })).data.waypoints.length, 1, 'nur der Empfänger löscht');
-    await api('DELETE', `/api/mc/waypoints/${sent.data.id}`, { token: b.token });
-    assert.strictEqual((await api('GET', '/api/mc/waypoints', { token: b.token })).data.waypoints.length, 0);
+    /* Wegpunkte: Freundschaft allein reicht nicht, erst die Gruppe */
+    assert.strictEqual((await api('POST', '/api/mc/waypoints', { token: a.token, body: { to: b.uuid, x: 10, y: 64, z: -5, dimension: 'minecraft:overworld' } })).data.error, 'group_only');
+    assert.strictEqual((await api('POST', '/api/mc/waypoints', { token: a.token, body: { to: 'group', x: 10, y: 64, z: -5, dimension: 'minecraft:overworld' } })).data.error, 'no_group');
 
     /* Gruppen: nur Freunde einladen, beitreten mit Einladung, Chat und Sprache nur an Mitglieder */
     assert.strictEqual((await api('POST', '/api/mc/group/invite', { token: a.token, body: { uuid: b.uuid } })).data.error, 'no_group');
@@ -279,9 +272,14 @@ async function scenario(injectedDb, expectedKind) {
     assert.strictEqual(wb.voice.length, 1);
     assert.deepStrictEqual([wb.voice[0].toString('latin1', 0, 36), [...wb.voice[0].subarray(36)]], [a.uuid, [1, 2, 3, 4]]);
     assert.strictEqual(wa.voice.length, 0, 'eigene Sprache kommt nicht zurück');
-    assert.strictEqual((await api('POST', '/api/mc/waypoints', { token: a.token, body: { to: 'group', x: 5, y: 70, z: 5, dimension: 'minecraft:overworld' } })).status, 201);
-    assert.strictEqual((await wb.next('waypoint')).group, true);
-    await api('DELETE', `/api/mc/waypoints/${(await api('GET', '/api/mc/waypoints', { token: b.token })).data.waypoints[0].id}`, { token: b.token });
+    const sent = await api('POST', '/api/mc/waypoints', { token: a.token, body: { to: 'group', x: 5, y: 70, z: 5, dimension: 'minecraft:overworld', label: 'Base' } });
+    assert.strictEqual(sent.status, 201);
+    assert.deepStrictEqual(await wb.next('waypoint').then((m) => [m.group, m.label]), [true, 'Base']);
+    assert.strictEqual((await api('POST', '/api/mc/waypoints', { token: a.token, body: { to: 'group', x: 1e12, y: 0, z: 0, dimension: 'minecraft:overworld' } })).status, 400);
+    await api('DELETE', `/api/mc/waypoints/${sent.data.id}`, { token: a.token });
+    assert.strictEqual((await api('GET', '/api/mc/waypoints', { token: b.token })).data.waypoints.length, 1, 'nur der Empfänger löscht');
+    await api('DELETE', `/api/mc/waypoints/${sent.data.id}`, { token: b.token });
+    assert.strictEqual((await api('GET', '/api/mc/waypoints', { token: b.token })).data.waypoints.length, 0);
     group = (await api('POST', '/api/mc/group/leave', { token: a.token })).data;
     assert.strictEqual(group.group, null);
     const left = (await api('GET', '/api/mc/group', { token: b.token })).data.group;
@@ -418,8 +416,8 @@ test('API mit PostgreSQL (PGlite)', async () => {
   await scenario(new PGlite(), 'postgres');
 });
 
-/* Beta (PAYMENTS=beta): jedes Konto hat einen Tarif und alle Cosmetics, ohne Kauf */
-test('Beta schaltet alles frei', async () => {
+/* Beta (PAYMENTS=beta): jedes Konto hat einen Tarif ohne Kauf; Cosmetics erst nach kostenloser Freischaltung */
+test('Beta schaltet Tarif frei, Cosmetics erst nach Freischaltung', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wv-beta-'));
   const app = await createApp(makeConfig({ DB_FILE: path.join(dir, 'beta.db'), PAYMENTS: 'beta' }));
   const base = await listen(app.server);
@@ -428,7 +426,10 @@ test('Beta schaltet alles frei', async () => {
     const { token } = (await api('POST', '/api/auth/register', { body: { email: 'b@example.com', name: 'Bea', password: 'geheim-12345', termsAccepted: true } })).data;
     const me = (await api('GET', '/api/me', { token })).data;
     assert.strictEqual(me.plan.id, 'life');
-    assert.strictEqual(me.owned.length, require('../src/catalog.js').SHOP.length);
+    assert.deepStrictEqual(me.owned, [], 'nichts Gewähltes, nichts im Spiel');
+    const item = require('../src/catalog.js').SHOP[0].id;
+    assert.strictEqual((await api('POST', '/api/shop/checkout', { token, body: { kind: 'item', id: item, termsAccepted: true } })).status, 200);
+    assert.deepStrictEqual((await api('GET', '/api/me', { token })).data.owned, [item]);
     assert.strictEqual((await api('POST', '/api/me/configs', { token, body: { name: 'X', modules: ['hud'] } })).status, 201, 'Cloud-Configs ohne Kauf');
   } finally {
     await app.close();

@@ -328,6 +328,7 @@ final class Online {
             }
             case "group-chat" -> groupChat.accept(new String[] {text(m, "uuid"), text(m, "name"), text(m, "text")});
             case "friends-changed" -> refreshFriends();
+            case "owned-changed" -> applyOwn(send("GET", "/api/mc/me", null, true)); // Kauf auf der Website: sofort im Spiel
             case "presence" -> refreshFriends();
             case "waypoint" -> {
                 Waypoint point = waypoint(m);

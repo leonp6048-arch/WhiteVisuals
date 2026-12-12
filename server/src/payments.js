@@ -7,12 +7,12 @@ const { randomId } = require('./security.js');
 
 const mode = (config) => (config.beta ? 'beta' : config.stripeKey && config.stripeWebhookSecret ? 'stripe' : 'off');
 
-/* Beta: alle Konten haben einen Tarif und alle Cosmetics, ohne Kauf. Gesetzt beim Start (createApp). */
+/* Beta: alle Konten haben einen Tarif ohne Kauf. Cosmetics gibt es auch in der Beta nur nach (kostenloser) Freischaltung im Shop,
+   damit im Spiel nur erscheint, was man wirklich gewählt hat. Gesetzt beim Start (createApp). */
 let betaAll = false;
 const configure = (config) => { betaAll = Boolean(config.betaAll) && mode(config) === 'beta'; };
 
 async function ownedSet(db, userId) {
-  if (betaAll) return new Set(SHOP.map((item) => item.id));
   return new Set((await db.query('SELECT item FROM owned WHERE user_id = $1', [userId])).map((r) => r.item));
 }
 
@@ -141,6 +141,7 @@ async function webhook(db, event) {
   if (!order) return;
   await grant(db, { id: order.session_id, userId: order.user_id, kind: order.kind, ref: order.ref, cents: order.cents, provider: 'stripe' });
   await db.query('UPDATE checkouts SET done = $1 WHERE session_id = $2 AND done IS NULL', [Date.now(), session.id]);
+  return order.user_id;
 }
 
 module.exports = { mode, configure, checkout, promo, webhook, verifySignature, grant, ownedSet, planOf };
