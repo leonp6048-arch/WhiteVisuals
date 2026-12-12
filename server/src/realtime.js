@@ -167,6 +167,10 @@ function createHub(db, { heartbeat = 30000 } = {}) {
     setGroup,
     isOnline: (uuid) => online.has(uuid),
     serverOf: (uuid) => online.get(uuid)?.server ?? null,
+    /* Kauf auf der Website: verknüpfte Minecraft-Konten holen ihre Liste neu, damit das Spiel sofort passt */
+    async ownedChanged(userId) {
+      for (const { uuid } of await db.query('SELECT uuid FROM players WHERE user_id = $1', [userId])) notify(uuid, { type: 'owned-changed' });
+    },
     /* geänderten Look an alle schicken, die den Spieler gerade sehen */
     profileChanged(uuid, look) {
       for (const other of watchersOf(uuid)) send(other, { type: 'profile', uuid, look });

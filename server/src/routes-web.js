@@ -181,6 +181,7 @@ module.exports = function webRoutes(db, config, hub) {
 
   router.post('/shop/checkout', auth, S.rateLimit(20, 10 * 60e3, (r) => r.subject), async (req, res) => {
     const result = await payments.checkout(db, config, await userOf(req), req.body);
+    if (result.body?.done) await hub.ownedChanged(req.subject);
     res.status(result.status).json(result.body);
   });
 

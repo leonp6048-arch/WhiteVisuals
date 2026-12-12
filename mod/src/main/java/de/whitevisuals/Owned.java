@@ -4,22 +4,18 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Duration;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
 /**
- * Welche Shop-Cosmetics das Konto besitzt. Quellen: whitevisuals/account.json (schreibt der Launcher beim Spielen und
- * die Mod nach jeder Online-Anmeldung) und die Beta des Servers (dann ist alles frei).
- * Kostenlose Stücke sind immer wählbar; Shop-Stücke nur, wenn sie gekauft sind. Ohne Minecraft-Klassen, damit testbar.
+ * Welche Shop-Cosmetics das Konto besitzt. Quelle: whitevisuals/account.json (schreibt der Launcher beim Spielen und
+ * die Mod nach jeder Online-Anmeldung und nach jedem Kauf auf der Website).
+ * Kostenlose Stücke sind immer wählbar; Shop-Stücke nur, wenn sie gekauft (in der Beta: freigeschaltet) sind, auch in der Beta.
+ * Ohne Minecraft-Klassen, damit testbar.
  */
 final class Owned {
     private Owned() {}
@@ -39,11 +35,10 @@ final class Owned {
         "backpack.design", "mood.design");
 
     private static volatile Set<String> owned = Set.of();
-    private static volatile boolean beta;
     private static Path file;
 
     static boolean has(String id) {
-        return !SHOP.contains(id) || beta || owned.contains(id);
+        return !SHOP.contains(id) || owned.contains(id);
     }
 
     /** Für die Auswahl im Menü: nur Freies und Gekauftes */
@@ -51,27 +46,10 @@ final class Owned {
         return COSMETIC_OPTIONS.contains(key) ? choices.stream().filter(Owned::has).toList() : choices;
     }
 
-    static boolean beta() {
-        return beta;
-    }
-
-    /** Liest die gespeicherte Liste und fragt den Server nach der Beta (im Hintergrund, Fehler = alles bleibt, wie es ist) */
-    static void init(Path folder, String server) {
+    /** Liest die gespeicherte Liste; ohne Datei gibt es nur kostenlose Stücke */
+    static void init(Path folder) {
         file = folder.resolve("account.json");
         read(file);
-        if (server.isEmpty()) return;
-        Thread thread = new Thread(() -> {
-            try {
-                HttpClient http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).connectTimeout(Duration.ofSeconds(8)).build();
-                HttpResponse<String> response = http.send(HttpRequest.newBuilder(URI.create(server + "/api/health")).timeout(Duration.ofSeconds(60))
-                    .header("User-Agent", "whitevisuals-mod").build(), HttpResponse.BodyHandlers.ofString());
-                if (response.statusCode() == 200) setBeta("beta".equals(JsonParser.parseString(response.body()).getAsJsonObject().get("payments").getAsString()));
-            } catch (Exception offline) {
-                // ohne Server gilt die gespeicherte Liste
-            }
-        }, "whitevisuals-owned");
-        thread.setDaemon(true);
-        thread.start();
     }
 
     static void read(Path source) {
@@ -82,7 +60,6 @@ final class Owned {
                 for (JsonElement e : root.getAsJsonArray("owned")) if (e.isJsonPrimitive() && SHOP.contains(e.getAsString())) next.add(e.getAsString());
             }
             owned = Set.copyOf(next);
-            beta = root.has("beta") && root.get("beta").getAsBoolean();
         } catch (Exception missing) {
             // noch keine Datei: nur kostenlose Stücke
         }
@@ -96,19 +73,12 @@ final class Owned {
         write();
     }
 
-    static void setBeta(boolean on) {
-        if (beta == on) return;
-        beta = on;
-        write();
-    }
-
     private static synchronized void write() {
         if (file == null) return;
         JsonObject root = new JsonObject();
         JsonArray list = new JsonArray();
         owned.stream().sorted().forEach(list::add);
         root.add("owned", list);
-        root.addProperty("beta", beta);
         try {
             Files.createDirectories(file.getParent());
             Files.writeString(file, root.toString(), StandardCharsets.UTF_8);

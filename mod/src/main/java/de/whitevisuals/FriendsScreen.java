@@ -156,8 +156,12 @@ public final class FriendsScreen extends Screen {
                 Visuals.friends.remove(remote.name());
                 Sounds.play(false, volume());
             }, 14);
-        } else if (remote.state().equals("accepted") && client.player != null) {
-            icon(context, mouseX, mouseY, Ui.Icon.PIN, ix - 16, y, () -> share(remote));
+        } else if (remote.state().equals("accepted") && online().group != null && !online().group.has(remote.uuid())) {
+            // Wegpunkte und Position sieht ein Freund erst in der Gruppe: hier direkt einladen
+            button(context, mouseX, mouseY, ix - 56, y + 1, 52, tr("whitevisuals.group.invite"), () -> {
+                online().inviteToGroup(remote.uuid());
+                Sounds.play(true, volume());
+            }, 14);
         }
     }
 
@@ -168,15 +172,6 @@ public final class FriendsScreen extends Screen {
         Ui.text(context, text, x + 25, y + 4.5f, WHITE);
         icon(context, mouseX, mouseY, Ui.Icon.CLOSE, x + W - 26, y, () -> online().dismiss(point));
         button(context, mouseX, mouseY, x + W - 78, y + 1, 48, tr("whitevisuals.friends.accept"), () -> accept(point), 14);
-    }
-
-    /** Eigene Position an einen Freund; Serveradresse nur, wenn „Server teilen“ an ist */
-    private void share(Online.Friend friend) {
-        BlockPos at = client.player.getBlockPos();
-        var server = client.getCurrentServerEntry();
-        String address = server != null && Visuals.settings.on("online.presence") ? server.address : "";
-        online().share(friend.uuid(), at.getX(), at.getY(), at.getZ(), client.world.getRegistryKey().getValue().toString(), address, "");
-        Sounds.play(true, volume());
     }
 
     private void accept(Online.Waypoint point) {
