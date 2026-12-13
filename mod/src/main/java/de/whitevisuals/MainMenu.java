@@ -126,9 +126,11 @@ public final class MainMenu {
             multiplayer,
             new Button(x, y + 40, BUTTON, Ui.Icon.SLIDERS, Text.translatable("whitevisuals.menu.modules"), false,
                 () -> client.setScreen(new MenuScreen(Visuals.settings, parent))),
-            new Button(x, y + 60, BUTTON, Ui.Icon.PENCIL, Text.translatable("whitevisuals.skin.title"), false, () -> client.setScreen(new SkinScreen(parent))),
-            new Button(x, y + 80, half, Ui.Icon.GEAR, Text.translatable("menu.options"), false, () -> client.setScreen(new OptionsScreen(parent, client.options))),
-            new Button(x + half + 4, y + 80, BUTTON - half - 4, Ui.Icon.POWER, Text.translatable("menu.quit"), false, client::scheduleStop)));
+            new Button(x, y + 60, BUTTON, Ui.Icon.PERSON, Text.translatable("whitevisuals.accounts.title"), false,
+                () -> client.setScreen(new OfflineAccountsScreen(parent))),
+            new Button(x, y + 80, BUTTON, Ui.Icon.PENCIL, Text.translatable("whitevisuals.skin.title"), false, () -> client.setScreen(new SkinScreen(parent))),
+            new Button(x, y + 100, half, Ui.Icon.GEAR, Text.translatable("menu.options"), false, () -> client.setScreen(new OptionsScreen(parent, client.options))),
+            new Button(x + half + 4, y + 100, BUTTON - half - 4, Ui.Icon.POWER, Text.translatable("menu.quit"), false, client::scheduleStop)));
         // Sprache direkt im Hauptmenü: oben links, die aktive weiß
         for (int i = 0; i < LANGUAGES.length; i++) all.add(new Language(x + i * 28, 8, LANGUAGES[i][0], LANGUAGES[i][1])); // oben links: frei von den Knöpfen
         return all;

@@ -78,6 +78,15 @@ final class Ui {
         return (int) Math.ceil(measure(value, true));
     }
 
+    /** Breite von fettem Text, wie er unter einer Skalierung wirklich gezeichnet wird (andere Schriftgröße, andere Laufweite) */
+    static float boldWidth(String value, float scale) {
+        float wanted = EM * gui() * scale;
+        int size = nearest(BOLD_SIZES, wanted);
+        float rest = wanted / size;
+        return MinecraftClient.getInstance().textRenderer.getWidth(styled(value, true, size))
+            * (Math.abs(rest - 1) > 0.075f ? rest : 1) / (gui() * scale);
+    }
+
     /** Kürzt value mit „…“, bis er in max passt (statt ihn zu stauchen) */
     static String fit(String value, float max) {
         if (measure(value, false) <= max) return value;
@@ -211,6 +220,37 @@ final class Ui {
         context.drawTexture(RenderPipelines.GUI_TEXTURED, sheet, w - r, 0, u + r, v, r, r, 1024, 1024, argb);
         context.drawTexture(RenderPipelines.GUI_TEXTURED, sheet, 0, h - r, u, v + r, r, r, 1024, 1024, argb);
         context.drawTexture(RenderPipelines.GUI_TEXTURED, sheet, w - r, h - r, u + r, v + r, r, r, 1024, 1024, argb);
+    }
+
+    interface Span { void draw(int x, int y, int width, int diameter, int argb); }
+
+    /** Glatter Kreis oder Ring in jeder Größe (die Eckbilder von round() reichen nur bis 64 Pixel Radius):
+     *  zeilenweise in Bildschirmpixeln, der Rand bekommt die anteilige Deckung. line = 0 füllt ganz. */
+    static void circle(DrawContext context, float x, float y, float size, float line, int color, Span span) {
+        int argb = faded(color);
+        snapped(context, x, y, size, size, (d, h, k) -> {
+            float r = d / 2f, inner = line <= 0 ? -1 : r - Math.max(1, line * k);
+            for (int row = 0; row < d; row++) {
+                int start = 0, last = 0;
+                for (int col = 0; col <= d; col++) {
+                    int alpha = 0;
+                    if (col < d) {
+                        float dist = (float) Math.hypot(col + .5f - r, row + .5f - r);
+                        float cover = Math.max(0, Math.min(1, r - dist + .5f));
+                        if (inner >= 0) cover *= Math.max(0, Math.min(1, dist - inner + .5f));
+                        alpha = Math.round((argb >>> 24) * cover);
+                    }
+                    if (alpha == last) continue;
+                    if (last > 0) span.draw(start, row, col - start, d, argb & 0xFFFFFF | last << 24);
+                    start = col;
+                    last = alpha;
+                }
+            }
+        });
+    }
+
+    static void circle(DrawContext context, float x, float y, float size, float line, int color) {
+        circle(context, x, y, size, line, color, (px, py, w, d, argb) -> context.fill(px, py, px + w, py + 1, argb));
     }
 
     /** Verlaufsbild (256×1) auf ein Rechteck gezogen */

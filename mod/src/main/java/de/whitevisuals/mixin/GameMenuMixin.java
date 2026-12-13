@@ -60,6 +60,9 @@ abstract class GameMenuMixin extends Screen {
             addDrawableChild(reconnect);
         }
         whitevisuals$reconnect = reconnect;
+        addDrawableChild(ButtonWidget.builder(Text.translatable("whitevisuals.accounts.title"), button ->
+            client.setScreen(new de.whitevisuals.OfflineAccountsScreen((Screen) (Object) this)))
+            .dimensions(width - 124, 8, 116, 18).build());
     }
 
     /** Nach init (dort kommt die Überschrift dazu): eigene Knöpfe statt der des Spiels, die Überschrift ersetzt der Kopf */

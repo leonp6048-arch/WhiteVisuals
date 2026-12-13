@@ -103,6 +103,8 @@ public final class WhiteVisualsClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register(
+            (handler, sender, client) -> ServerHistory.add(client.getCurrentServerEntry()));
         // Optionales Addon (eigene Jar): meldet seine Module an, bevor die Einstellungen laden
         try {
             Class.forName("de.whitevisuals.Addon").getMethod("init").invoke(null);
