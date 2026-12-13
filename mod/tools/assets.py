@@ -2145,6 +2145,14 @@ T.update({
     "whitevisuals.module.fogglow": ["Nebel-Leuchten", "Fog glow", "Світний туман", "Свет тумана"],
 })
 
+# Himmel und Nebel getrennt (0.4.12)
+T.update({
+    "whitevisuals.module.sky": ["Himmel", "Sky", "Небо", "Небо"],
+    "whitevisuals.desc.sky": ["Himmel: Farbe, Tageszeit und Presets wie Polarlicht oder Saturn.", "Sky: colour, time of day and presets like aurora or Saturn.", "Небо: колір, час доби й пресети як полярне сяйво чи Сатурн.", "Небо: цвет, время суток и пресеты как северное сияние или Сатурн."],
+    "whitevisuals.module.fog": ["Nebel", "Fog", "Туман", "Туман"],
+    "whitevisuals.desc.fog": ["Nebelfarbe und Sichtweite im Nebel.", "Fog colour and how far you see in fog.", "Колір туману й видимість у ньому.", "Цвет тумана и видимость в нём."],
+})
+
 # Alle vier Sprachen ausliefern (Umschalter im Hauptmenü); andere Spielsprachen nehmen en_us
 for index, code in [(0, "de_de"), (1, "en_us"), (2, "uk_ua"), (3, "ru_ru")]:
     (assets / f"lang/{code}.json").write_text(

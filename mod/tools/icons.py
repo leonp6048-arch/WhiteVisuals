@@ -306,6 +306,8 @@ ICONS = {
     "weather": lambda p: (p.d.chord([30, 30, 226, 170], 180, 360, fill=GLASS, outline=255, width=W), p.line((30, 100), (226, 100)), [p.line((x, 140), (x - 18, 200)) for x in (80, 128, 176)]),
     "nooverlay": lambda p: (p.d.ellipse([34, 60, 222, 222], fill=GLASS, outline=255, width=W), p.line((128, 60), (138, 26)), p.line((44, 44), (212, 212))),
     "timechanger": lambda p: (p.d.pieslice([40, 40, 216, 216], 90, 270, fill=255), p.circle(128, 128, 88), [p.line((128 + math.cos(a) * 104, 128 + math.sin(a) * 104), (128 + math.cos(a) * 124, 128 + math.sin(a) * 124)) for a in (-1.2, -0.4, 0.4, 1.2)]),
+    # Nebel: drei weiche Schwaden übereinander
+    "fog": lambda p: [p.line((x0, y), (x1, y)) for x0, x1, y in ((50, 206, 80), (30, 226, 128), (60, 196, 176))],
     "fogdistance": lambda p: [p.line((x0, y), (x1, y)) for x0, x1, y in ((30, 226, 64), (60, 196, 108), (30, 186, 152), (80, 226, 196))],
     "seasons": lambda p: (p.d.chord([40, 40, 216, 216], 225, 405, fill=GLASS, outline=255, width=W), p.d.chord([40, 40, 216, 216], 45, 225, outline=255, width=W), p.line((60, 196), (196, 60))),
     "heathaze": lambda p: [p.line(*[(x + 14 * math.sin(i / 10 * 3 * math.pi), 220 - i * 18) for i in range(11)]) for x in (70, 128, 186)],

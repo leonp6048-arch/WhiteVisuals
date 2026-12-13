@@ -187,6 +187,12 @@ public final class Settings {
                     nextValues.put(entry.getKey(), entry.getValue().getAsString());
                 }
             }
+            // Einmalig: Nebel war Teil von Himmel und ist jetzt ein eigenes Modul; alte Werte mitnehmen
+            if (!root.has("fog2") && nextModules.contains("sky")) {
+                nextModules.add("fog");
+                if (nextValues.containsKey("sky.fog")) nextValues.put("fog.fog", nextValues.get("sky.fog"));
+                if (nextValues.containsKey("sky.fogdistance")) nextValues.put("fog.fogdistance", nextValues.get("sky.fogdistance"));
+            }
             // Einmalig: erzeugte Treffer- und Krit-Klänge durch die aufgenommenen ersetzen
             if (!root.has("sounds2")) {
                 java.util.Map<String, String> fresh = java.util.Map.of("customsounds.critsound", "crack", "customsounds.hitsound", "punch", "critfx.sound", "crystal");
@@ -232,6 +238,7 @@ public final class Settings {
             root.addProperty("guard", true);
             root.addProperty("plus", true);
             root.addProperty("sounds2", true);
+            root.addProperty("fog2", true);
             root.add("modules", list);
             root.add("settings", stored);
             Files.createDirectories(target.getParent());

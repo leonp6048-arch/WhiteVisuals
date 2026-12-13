@@ -72,7 +72,7 @@ try {
 
   /* Fabric-Version: vollständig, wird nur bei Bedarf geschrieben */
   assert.strictEqual(mc.FABRIC.inheritsFrom, mc.MOD_MC);
-  for (const needed of ['fabric-loader:0.18.1', 'intermediary:1.21.11', 'sponge-mixin', 'asm:']) {
+  for (const needed of ['fabric-loader:0.20.1', 'intermediary:1.21.11', 'sponge-mixin', 'asm:']) {
     assert.ok(mc.FABRIC.libraries.some((l) => l.name.includes(needed) && l.url === 'https://maven.fabricmc.net/'), needed);
   }
 

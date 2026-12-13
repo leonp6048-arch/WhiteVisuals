@@ -28,8 +28,8 @@ public final class Visuals {
 
     /** Färbt den Nebel ein; Helligkeit folgt nicht mehr der Tageszeit, die Farbe ist genau die gewählte. */
     public static void fogColor(Vector4f color) {
-        if (!on("sky")) return;
-        int rgb = settings.color("sky.fog");
+        if (!on("fog")) return;
+        int rgb = settings.color("fog.fog");
         color.set(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, color.w);
     }
 
@@ -54,7 +54,7 @@ public final class Visuals {
 
     /** Anteil der normalen Sichtweite, höchstens 1 – der Nebel wird nur dichter, nie dünner. */
     public static float fogDistance() {
-        float distance = on("sky") ? Math.min(1f, settings.number("sky.fogdistance") / 100f) : 1f;
+        float distance = on("fog") ? Math.min(1f, settings.number("fog.fogdistance") / 100f) : 1f;
         if (on("seasons")) distance *= 1 - settings.number("seasons." + settings.get("seasons.season") + "fog") / 100f * 0.75f;
         return distance;
     }

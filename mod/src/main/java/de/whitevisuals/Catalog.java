@@ -239,7 +239,7 @@ public final class Catalog {
             choice("blockoutline.target", "block", "block", "face"), slider("blockoutline.tint", 0, 0, 60));
         module("blockoverlay", "effects", choice("blockoverlay.style", "fill", "fill", "glass", "pulse", "corners", "scan", "lightning"), color("blockoverlay.color", "accent"), slider("blockoverlay.opacity", 22, 5, 70));
 
-        module("sky", "world", color("sky.color", "#1a1440"), color("sky.fog", "#4a3a80"), slider("sky.fogdistance", 100, 25, 100),
+        module("sky", "world", color("sky.color", "#1a1440"),
             choice("sky.time", "night", "server", "sunrise", "day", "sunset", "night", "cycle"),
             choice("sky.preset", "saturn", "none", "saturn", "aurora", "space", "dusk", "nebula", "galaxy", "starlight", "twilight", "golden", "cyber", "void", "eclipse", "sunsetfade", "ocean", "candy", "toxic", "ember", "polar", "storm", "rift", "pulsar", "pearl", "cloudyhorizon", "juice", "origin", "cloudnebula", "moonlit"), slider("sky.size", 100, 50, 200), slider("sky.softness", 50, 0, 100),
             toggle("sky.custom", false), color("sky.primary", "#ffffff"), color("sky.secondary", "#8fb4ff"), slider("sky.speed", 100, 0, 300),
@@ -248,6 +248,8 @@ public final class Catalog {
             slider("sky.starsize", 100, 40, 250),
             color("sky.worldtint", "#ffb070"), slider("sky.worldtintstrength", 0, 0, 100),
             slider("sky.cycle", 10, 1, 60));
+        // Nebel: eigene Farbe und Sichtweite, getrennt vom Himmel
+        module("fog", "world", color("fog.fog", "#4a3a80"), slider("fog.fogdistance", 100, 25, 100));
         // Vögel, die hoch über dem Spieler kreisen (nur Darstellung)
         module("colorgrade", "world", slider("colorgrade.strength", 100, 0, 100), slider("colorgrade.exposure", 100, 0, 200), slider("colorgrade.contrast", 100, 0, 200),
             slider("colorgrade.saturation", 110, 0, 200), slider("colorgrade.vibrance", 100, 0, 200), slider("colorgrade.gamma", 100, 0, 200),

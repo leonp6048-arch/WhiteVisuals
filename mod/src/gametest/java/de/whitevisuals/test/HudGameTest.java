@@ -290,7 +290,7 @@ public final class HudGameTest implements FabricClientGameTest {
             context.waitTicks(40);
             context.takeScreenshot("hand-moved");
 
-            config("\"island\",\"sky\",\"blockoverlay\",\"jump\"", "\"island.color\":\"#4fe3ff\",\"sky.fogdistance\":\"60\",\"sky.fog\":\"#ff74d4\",\"jump.color\":\"#ffd23f\",\"blockoverlay.color\":\"#4dff88\"");
+            config("\"island\",\"sky\",\"fog\",\"blockoverlay\",\"jump\"", "\"island.color\":\"#4fe3ff\",\"fog.fogdistance\":\"60\",\"fog.fog\":\"#ff74d4\",\"jump.color\":\"#ffd23f\",\"blockoverlay.color\":\"#4dff88\"");
             world.getServer().runCommand("tp @a ~ ~ ~ 180 25");
             context.waitTicks(40);
             context.takeScreenshot("block-overlay");
@@ -1520,7 +1520,7 @@ public final class HudGameTest implements FabricClientGameTest {
             }
             // Modul, Werte, Tageszeit
             String[][] cases = {
-                {"bright", "", "18000"}, {"fogdistance", "fogdistance.start=0,fogdistance.end=10", "6000"}, {"sky", "sky.time=server,sky.fogdistance=25", "6000"},
+                {"bright", "", "18000"}, {"fogdistance", "fogdistance.start=0,fogdistance.end=10", "6000"}, {"sky", "sky.time=server", "6000"}, {"fog", "fog.fogdistance=25", "6000"},
                 {"timechanger", "timechanger.time=midnight", "6000"}, {"weather", "weather.mode=rain", "6000"}, {"seasons", "seasons.season=winter", "6000"},
                 {"aspect", "aspect.ratio=r11", "6000"}, {"shader", "shader.mode=mono,shader.strength=100", "6000"}, {"zoom", "", "6000"},
                 {"outline", "outline.mode=outline", "6000"}, {"fireaura", "", "6000"}, {"realhands", "", "6000"}, {"miniitems", "", "6000"},
