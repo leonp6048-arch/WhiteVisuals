@@ -43,9 +43,16 @@ public final class MainMenu {
         return Math.max(12, Math.round(width * 0.08f));
     }
 
-    /** Kopf auf 30 % der Höhe; in kleinen Fenstern höher, damit die letzte Knopfreihe ganz sichtbar bleibt */
+    /** Kopf bleibt oberhalb der Knöpfe; bei kleinen Fenstern wandert er nach oben. */
     private static int top(int height) {
-        return Math.max(26, Math.min(Math.round(height * 0.3f), height - 190));
+        if (height < 240) return Math.max(8, Math.round(height * 0.08f));
+        return Math.max(26, Math.min(Math.round(height * 0.3f), height - 212));
+    }
+
+    private static int buttonTop(int height) {
+        int step = height < 240 ? 16 : 20;
+        int stackHeight = step * 5 + 16;
+        return Math.max(8, Math.min(top(height) + 84, height - 8 - stackHeight));
     }
 
     public static void render(DrawContext context, int width, int height) {
@@ -58,27 +65,31 @@ public final class MainMenu {
         matrices.translate((1 - ease) * -10, 0);
         Ui.logo(context, x - 2, y - 3.5f, 16);
         Ui.bold(context, "WhiteVisuals", x + 16, y + 1, 0xF2FFFFFF);
-        String name = MinecraftClient.getInstance().getSession().getUsername() + ".";
-        matrices.pushMatrix();
-        matrices.translate(x, y + 15);
-        matrices.scale(1.75f, 1.75f);
-        Ui.bold(context, Text.translatable("whitevisuals.menu.welcome").getString(), 0, 0, 0xFFFFFFFF);
-        Ui.bold(context, name, 0, 10, 0xFFFFFFFF);
-        matrices.popMatrix();
-        String subtitle = Text.translatable("whitevisuals.menu.subtitle").getString();
-        // Untertitel umbrechen, damit er nicht breiter als die Knöpfe wird
-        String line = "";
-        float ly = y + 53;
-        for (String word : subtitle.split(" ")) {
-            String next = line.isEmpty() ? word : line + " " + word;
-            if (Ui.width(next) > BUTTON && !line.isEmpty()) {
+        if (height >= 190) {
+            String name = MinecraftClient.getInstance().getSession().getUsername() + ".";
+            matrices.pushMatrix();
+            matrices.translate(x, y + 15);
+            matrices.scale(1.75f, 1.75f);
+            Ui.bold(context, Text.translatable("whitevisuals.menu.welcome").getString(), 0, 0, 0xFFFFFFFF);
+            Ui.bold(context, name, 0, 10, 0xFFFFFFFF);
+            matrices.popMatrix();
+            if (height >= 205) {
+                String subtitle = Text.translatable("whitevisuals.menu.subtitle").getString();
+                // Untertitel umbrechen, damit er nicht breiter als die Knöpfe wird
+                String line = "";
+                float ly = y + 53;
+                for (String word : subtitle.split(" ")) {
+                    String next = line.isEmpty() ? word : line + " " + word;
+                    if (Ui.width(next) > BUTTON && !line.isEmpty()) {
+                        Ui.text(context, line, x, ly, 0xFF8A8A94);
+                        ly += 9;
+                        next = word;
+                    }
+                    line = next;
+                }
                 Ui.text(context, line, x, ly, 0xFF8A8A94);
-                ly += 9;
-                next = word;
             }
-            line = next;
         }
-        Ui.text(context, line, x, ly, 0xFF8A8A94);
         matrices.popMatrix();
         version(context, width, height);
     }
@@ -115,8 +126,9 @@ public final class MainMenu {
 
     public static List<PressableWidget> buttons(Screen parent) {
         MinecraftClient client = MinecraftClient.getInstance();
-        int x = left(parent.width), y = top(parent.height) + 84;
-        Button multiplayer = new Button(x, y + 20, BUTTON, Ui.Icon.GLOBE, Text.translatable("menu.multiplayer"), false, () -> client.setScreen(
+        int x = left(parent.width), y = buttonTop(parent.height);
+        int step = parent.height < 240 ? 16 : 20;
+        Button multiplayer = new Button(x, y + step, BUTTON, Ui.Icon.GLOBE, Text.translatable("menu.multiplayer"), false, () -> client.setScreen(
             client.options.skipMultiplayerWarning ? new MultiplayerScreen(parent) : new MultiplayerWarningScreen(parent)));
         // Gesperrter Mehrspielermodus (Konto oder Jugendschutz) bleibt gesperrt
         multiplayer.active = client.isMultiplayerEnabled();
@@ -124,13 +136,13 @@ public final class MainMenu {
         List<PressableWidget> all = new java.util.ArrayList<>(List.of(
             new Button(x, y, BUTTON, Ui.Icon.PERSON, Text.translatable("menu.singleplayer"), true, () -> client.setScreen(new SelectWorldScreen(parent))),
             multiplayer,
-            new Button(x, y + 40, BUTTON, Ui.Icon.SLIDERS, Text.translatable("whitevisuals.menu.modules"), false,
+            new Button(x, y + 2 * step, BUTTON, Ui.Icon.SLIDERS, Text.translatable("whitevisuals.menu.modules"), false,
                 () -> client.setScreen(new MenuScreen(Visuals.settings, parent))),
-            new Button(x, y + 60, BUTTON, Ui.Icon.PERSON, Text.translatable("whitevisuals.accounts.title"), false,
+            new Button(x, y + 3 * step, BUTTON, Ui.Icon.PERSON, Text.translatable("whitevisuals.accounts.title"), false,
                 () -> client.setScreen(new OfflineAccountsScreen(parent))),
-            new Button(x, y + 80, BUTTON, Ui.Icon.PENCIL, Text.translatable("whitevisuals.skin.title"), false, () -> client.setScreen(new SkinScreen(parent))),
-            new Button(x, y + 100, half, Ui.Icon.GEAR, Text.translatable("menu.options"), false, () -> client.setScreen(new OptionsScreen(parent, client.options))),
-            new Button(x + half + 4, y + 100, BUTTON - half - 4, Ui.Icon.POWER, Text.translatable("menu.quit"), false, client::scheduleStop)));
+            new Button(x, y + 4 * step, BUTTON, Ui.Icon.PENCIL, Text.translatable("whitevisuals.skin.title"), false, () -> client.setScreen(new SkinScreen(parent))),
+            new Button(x, y + 5 * step, half, Ui.Icon.GEAR, Text.translatable("menu.options"), false, () -> client.setScreen(new OptionsScreen(parent, client.options))),
+            new Button(x + half + 4, y + 5 * step, BUTTON - half - 4, Ui.Icon.POWER, Text.translatable("menu.quit"), false, client::scheduleStop)));
         // Sprache direkt im Hauptmenü: oben links, die aktive weiß
         for (int i = 0; i < LANGUAGES.length; i++) all.add(new Language(x + i * 28, 8, LANGUAGES[i][0], LANGUAGES[i][1])); // oben links: frei von den Knöpfen
         return all;

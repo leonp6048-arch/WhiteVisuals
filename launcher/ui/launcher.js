@@ -51,12 +51,15 @@
   const owns = (id) => !shopItem(id) || data.account.beta || (data.account.me?.owned || []).includes(id);
 
   function renderHome() {
-    const ready = data.gameDirExists && data.launcherFound && data.modReady && data.account.mayPlay;
+    const ready = data.launcherFound && data.modReady && data.account.mayPlay;
+    const offlineName = $('#offlineUsername');
+    if (document.activeElement !== offlineName) offlineName.value = data.offlineUsername || '';
+    offlineName.disabled = busy;
     $('#version').textContent = `Minecraft ${data.modMc} · Fabric`;
     $('#play').disabled = busy || !ready;
     $('#play').classList.toggle('busy', busy);
     $('#playText').textContent = t(busy ? 'l.starting' : 'l.play');
-    const text = message ? t(message) : data.account.state === 'checking' ? t('l.acc.checking') : !data.account.mayPlay ? t(data.account.me ? 'l.err.noPlan' : 'l.err.signedOut') : !data.gameDirExists ? t('l.noDir') : !data.launcherFound ? t('l.err.noLauncher') : !data.modReady ? t('l.err.noBundle') : t('l.ready');
+    const text = message ? t(message) : data.account.state === 'checking' ? t('l.acc.checking') : !data.account.mayPlay ? t(data.account.me ? 'l.err.noPlan' : 'l.err.signedOut') : !data.launcherFound ? t('l.err.noLauncher') : !data.modReady ? t('l.err.noBundle') : t('l.ready');
     const status = $('#status');
     if (status.textContent !== text) {
       status.textContent = text;
@@ -149,6 +152,9 @@
   }
 
   async function play() {
+    const username = $('#offlineUsername').value.trim();
+    if (!/^[A-Za-z0-9_]{3,16}$/.test(username)) { toast(t('l.err.badName')); return; }
+    data = await api.save({ offlineUsername: username });
     busy = true;
     message = null;
     $('#steps').hidden = true;
@@ -228,6 +234,12 @@
 
   $('#ram').addEventListener('input', (e) => ($('#ramValue').textContent = t('l.memoryValue', { n: e.target.value })));
   $('#ram').addEventListener('change', (e) => save({ ram: Number(e.target.value) }));
+  $('#offlineUsername').addEventListener('change', async (e) => {
+    const username = e.target.value.trim();
+    if (!/^[A-Za-z0-9_]{3,16}$/.test(username)) { toast(t('l.err.badName')); return; }
+    data = await api.save({ offlineUsername: username });
+    render();
+  });
 
   $('#tabs').addEventListener('keydown', (e) => {
     const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];

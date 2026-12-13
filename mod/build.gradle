@@ -3,7 +3,7 @@ plugins {
     id 'net.fabricmc.fabric-loom-remap' version '1.14-SNAPSHOT'
 }
 
-version = '0.4.10'
+version = '0.4.11'
 group = 'de.whitevisuals'
 
 def apiArtifact = 'net.fabricmc.fabric-api:fabric-api:0.141.1+1.21.11'
@@ -38,6 +38,7 @@ dependencies {
     minecraft 'com.mojang:minecraft:1.21.11'
     mappings 'net.fabricmc:yarn:1.21.11+build.6:v2'
     modImplementation 'net.fabricmc:fabric-loader:0.18.1'
+    include(modImplementation('io.github.llamalad7:mixinextras-fabric:0.5.4'))
     modImplementation apiArtifact
     bundled apiArtifact
 }

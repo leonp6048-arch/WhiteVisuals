@@ -29,6 +29,9 @@ main { position: relative; min-height: 0; }
 .version { font-size: .86rem; font-weight: 700; }
 .launch { position: relative; padding: 8px; border: 1px solid var(--text); border-radius: 99px; background: #000; }
 .play { position: relative; overflow: hidden; min-width: 300px; min-height: 64px; border-radius: 99px; font-size: 1.2rem; }
+.offline-profile { display: grid; gap: 5px; width: min(300px, 100%); text-align: left; font-size: .76rem; font-weight: 700; }
+.offline-profile input { width: 100%; padding: 9px 12px; border: 1px solid var(--text); border-radius: 12px; outline: none; background: rgba(0, 0, 0, .48); color: var(--text); font: inherit; user-select: text; }
+.offline-profile input:focus { box-shadow: 0 0 0 2px color-mix(in srgb, var(--text) 20%, transparent); }
 .btn:disabled { cursor: not-allowed; border-style: dashed; background: var(--bg); color: var(--text); opacity: .6; }
 .status { min-height: 1.65em; font-size: .9rem; }
 .home .hint { font-size: .76rem; opacity: .75; }

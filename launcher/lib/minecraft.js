@@ -43,6 +43,7 @@ function cleanSettings(raw, totalBytes = os.totalmem()) {
   return {
     gameDir: typeof input.gameDir === 'string' && path.isAbsolute(input.gameDir) ? input.gameDir : defaultGameDir(),
     ram: Number.isInteger(input.ram) ? Math.min(limit, Math.max(1, input.ram)) : Math.min(4, limit),
+    offlineUsername: typeof input.offlineUsername === 'string' && /^[A-Za-z0-9_]{3,16}$/.test(input.offlineUsername.trim()) ? input.offlineUsername.trim() : '',
     lang: LANGS.includes(input.lang) ? input.lang : 'en',
     theme: input.theme === 'light' ? 'light' : 'dark',
     shaders: input.shaders !== false,
@@ -295,6 +296,263 @@ function prepare(gameDir, settings, bundle = BUNDLE, { update = null, server = '
   return instance;
 }
 
+/* Direct-start path: install WhiteVisuals into its private instance without editing launcher_profiles.json. */
+function prepareOffline(gameDir, settings, bundle = BUNDLE, { update = null, server = '' } = {}) {
+  if (!bundleJars(bundle)) throw failure('noBundle');
+  installFabric(gameDir);
+  const instance = installMod(gameDir, bundle, update);
+  saveBackend(instance, server);
+  saveClientConfig(instance, settings);
+  return instance;
+}
+
+const OFFLINE_NAME = /^[A-Za-z0-9_]{3,16}$/;
+function offlineUsername(gameDir, preferred = '') {
+  try {
+    const file = path.join(instanceDir(gameDir), 'whitevisuals', 'accounts.json');
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (OFFLINE_NAME.test(data.active || '')) return data.active;
+    if (!OFFLINE_NAME.test(String(preferred).trim())) {
+      const first = data.accounts?.[0];
+      const name = typeof first === 'string' ? first : first?.name;
+      if (OFFLINE_NAME.test(name || '')) return name;
+    }
+  } catch { /* use a clean default profile */ }
+  if (OFFLINE_NAME.test(String(preferred).trim())) return String(preferred).trim();
+  return 'WhitePlayer';
+}
+
+function offlineUuid(username) {
+  const bytes = require('node:crypto').createHash('md5').update(`OfflinePlayer:${username}`, 'utf8').digest();
+  bytes[6] = (bytes[6] & 0x0f) | 0x30;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = bytes.toString('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+const javaVersions = new Map();
+function java21(file) {
+  if (javaVersions.has(file)) return javaVersions.get(file);
+  let valid = false;
+  try {
+    const consoleJava = process.platform === 'win32' ? path.join(path.dirname(file), 'java.exe') : file;
+    const result = require('node:child_process').spawnSync(consoleJava, ['-version'], { encoding: 'utf8', windowsHide: true, timeout: 5000 });
+    const version = `${result.stdout || ''}\n${result.stderr || ''}`;
+    valid = /version\s+"21[.\"]/i.test(version);
+  } catch { /* unsuitable runtime */ }
+  javaVersions.set(file, valid);
+  return valid;
+}
+function findJava(gameDir) {
+  const exe = process.platform === 'win32' ? 'javaw.exe' : 'java';
+  const roots = [path.join(gameDir, 'runtime'), path.join(defaultGameDir(), 'runtime'), path.join(os.homedir(), '.minecraft', 'runtime')];
+  for (const root of roots) {
+    const stack = [[root, 0]];
+    while (stack.length) {
+      const [dir, depth] = stack.pop();
+      let entries;
+      try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { continue; }
+      if (entries.some((entry) => entry.isFile() && entry.name.toLowerCase() === exe.toLowerCase()) && java21(path.join(dir, exe))) return path.join(dir, exe);
+      if (depth < 5) for (const entry of entries) if (entry.isDirectory()) stack.push([path.join(dir, entry.name), depth + 1]);
+    }
+  }
+  if (process.env.JAVA_HOME) {
+    const candidate = path.join(process.env.JAVA_HOME, 'bin', exe);
+    if (fs.existsSync(candidate) && java21(candidate)) return candidate;
+  }
+  try {
+    const locator = process.platform === 'win32' ? 'where.exe' : 'which';
+    return execFileSync(locator, [exe], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).split(/\r?\n/).find((file) => file && java21(file)) || null;
+  } catch { return null; }
+}
+
+const META_URL = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json';
+const sha1 = (data) => require('node:crypto').createHash('sha1').update(data).digest('hex');
+
+function childPath(root, relative) {
+  const result = path.resolve(root, relative);
+  if (result !== root && !result.startsWith(`${path.resolve(root)}${path.sep}`)) throw failure('minecraftDownload');
+  return result;
+}
+
+async function downloadFile(url, target, info, get = fetchBytes) {
+  try {
+    const existing = fs.readFileSync(target);
+    if ((!info?.sha1 || sha1(existing) === info.sha1) && (!info?.size || existing.length === info.size)) return existing;
+  } catch { /* fetch below */ }
+  let bytes;
+  try { bytes = await get(url); } catch { throw failure('minecraftDownload'); }
+  if ((info?.sha1 && sha1(bytes) !== info.sha1) || (info?.size && bytes.length !== info.size)) throw failure('minecraftDownload');
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  const temp = `${target}.tmp`;
+  fs.writeFileSync(temp, bytes);
+  try { fs.renameSync(temp, target); } catch { fs.rmSync(target, { force: true }); fs.renameSync(temp, target); }
+  return bytes;
+}
+
+function osName() { return process.platform === 'win32' ? 'windows' : process.platform === 'darwin' ? 'osx' : 'linux'; }
+function ruleMatches(rule) {
+  const platform = rule.os?.name;
+  if (platform && platform !== osName()) return false;
+  if (rule.os?.arch && !new RegExp(rule.os.arch).test(process.arch)) return false;
+  if (rule.os?.version) {
+    const release = os.release();
+    if (!new RegExp(rule.os.version).test(release)) return false;
+  }
+  if (rule.features && Object.values(rule.features).some(Boolean)) return false;
+  return true;
+}
+function allowed(item) {
+  const rules = item.rules;
+  if (!Array.isArray(rules) || !rules.length) return true;
+  let result = !rules.some((rule) => rule.action === 'allow');
+  for (const rule of rules) if (ruleMatches(rule)) result = rule.action === 'allow';
+  return result;
+}
+
+function mavenArtifact(library) {
+  const [group, artifact, version, classifier] = String(library.name || '').split(':');
+  if (!group || !artifact || !version) return null;
+  const file = `${artifact}-${version}${classifier ? `-${classifier}` : ''}.jar`;
+  const relative = `${group.replaceAll('.', '/')}/${artifact}/${version}/${file}`;
+  return { path: relative, url: `${String(library.url || 'https://libraries.minecraft.net/').replace(/\/?$/, '/')}${relative.split('/').map(encodeURIComponent).join('/')}`, sha1: library.sha1, size: library.size };
+}
+
+function nativeArtifact(artifact) {
+  const name = artifact.path.replaceAll('\\', '/');
+  if (process.platform === 'win32') {
+    if (!/-natives-windows(?:-[^/]+)?\.jar$/i.test(name)) return false;
+    if (process.arch === 'arm64') return /-natives-windows-arm64\.jar$/i.test(name);
+    if (process.arch === 'ia32') return /-natives-windows-x86\.jar$/i.test(name);
+    return /-natives-windows(?:-x86_64)?\.jar$/i.test(name);
+  }
+  if (process.platform === 'darwin') return /-natives-macos(?:-arm64)?\.jar$/i.test(name) && (process.arch === 'arm64' ? /arm64\.jar$/i.test(name) : /-natives-macos\.jar$/i.test(name));
+  if (process.platform === 'linux') return /-natives-linux(?:-(?:arm64|aarch_64|x86_64))?\.jar$/i.test(name) && (process.arch === 'arm64' ? /(?:arm64|aarch_64)\.jar$/i.test(name) : /(?:linux\.jar|x86_64\.jar)$/i.test(name));
+  return false;
+}
+
+function nativeClassifier(artifact) {
+  return /-natives-(?:windows|linux|macos|osx)(?:-[^/]+)?\.jar$/i.test(artifact.path.replaceAll('\\', '/'));
+}
+
+function flattenNativeLibraries(directory) {
+  const root = path.resolve(directory);
+  const visit = (dir) => {
+    let entries;
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const entry of entries) {
+      const source = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name.toLowerCase() !== 'meta-inf') visit(source);
+      } else if (dir !== root && /\.(?:dll|so|dylib)$/i.test(entry.name)) {
+        const target = path.join(root, entry.name);
+        if (!fs.existsSync(target)) fs.renameSync(source, target);
+      }
+    }
+  };
+  visit(root);
+}
+
+function argumentValues(items, variables) {
+  const out = [];
+  for (const item of items || []) {
+    if (typeof item === 'string') out.push(item.replace(/\$\{([^}]+)\}/g, (_, key) => variables[key] ?? ''));
+    else if (item && allowed(item)) out.push(...argumentValues(Array.isArray(item.value) ? item.value : [item.value], variables));
+  }
+  return out;
+}
+
+async function parallel(items, limit, task, progress) {
+  let next = 0, done = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (next < items.length) {
+      const index = next++;
+      await task(items[index]);
+      done++;
+      if (progress) progress(done / Math.max(1, items.length));
+    }
+  });
+  await Promise.all(workers);
+}
+
+async function buildOfflineLaunch(gameDir, instance, username, ram, reportProgress = () => {}, get = fetchBytes) {
+  if (!OFFLINE_NAME.test(username)) throw failure('badName');
+  const versionsDir = path.join(gameDir, 'versions');
+  const manifestFile = path.join(versionsDir, 'version_manifest_v2.json');
+  const manifestBytes = await downloadFile(META_URL, manifestFile, null, get);
+  const manifest = JSON.parse(manifestBytes.toString('utf8'));
+  const entry = manifest.versions?.find((version) => version.id === MOD_MC);
+  if (!entry?.url || !/^[a-f0-9]{40}$/i.test(entry.sha1 || '')) throw failure('noVersion');
+  const baseFolder = path.join(versionsDir, MOD_MC);
+  const baseFile = path.join(baseFolder, `${MOD_MC}.json`);
+  const baseBytes = await downloadFile(entry.url, baseFile, { sha1: entry.sha1 }, get);
+  const base = JSON.parse(baseBytes.toString('utf8'));
+  const client = base.downloads?.client;
+  if (!client?.url || !/^[a-f0-9]{40}$/i.test(client.sha1 || '')) throw failure('noVersion');
+  const clientTarget = childPath(path.join(versionsDir, MOD_MC), `${MOD_MC}.jar`);
+  const assetIndex = base.assetIndex;
+  if (!assetIndex?.url || !assetIndex?.id) throw failure('noVersion');
+  const assetsDir = path.join(gameDir, 'assets');
+  const assetIndexFile = path.join(assetsDir, 'indexes', `${assetIndex.id}.json`);
+  const nativeDir = path.join(instance, 'natives', `${MOD_MC}-${process.platform}-${process.arch}-v2`);
+  fs.mkdirSync(nativeDir, { recursive: true });
+
+  const libraries = [...(base.libraries || []), ...(FABRIC.libraries || [])].filter(allowed);
+  const artifacts = libraries.map((library) => {
+    const artifact = library.downloads?.artifact || mavenArtifact(library);
+    if (!artifact?.path || !artifact.url) return null;
+    return { artifact, native: nativeArtifact(artifact) };
+  }).filter(Boolean);
+  const nativeJars = artifacts.filter((item) => item.native);
+  const classpathJars = [...new Set(artifacts.filter((item) => !nativeClassifier(item.artifact)).map((item) => childPath(path.join(gameDir, 'libraries'), item.artifact.path)))];
+  classpathJars.push(clientTarget);
+
+  const indexInfo = { sha1: assetIndex.sha1, size: assetIndex.size };
+  const indexBytes = await downloadFile(assetIndex.url, assetIndexFile, indexInfo, get);
+  const index = JSON.parse(indexBytes.toString('utf8'));
+  const objects = Object.entries(index.objects || {}).map(([name, object]) => ({ name, ...object })).filter((object) => /^[a-f0-9]{40}$/i.test(object.hash || ''));
+  const logging = base.logging?.client?.file;
+  const jobs = [
+    { run: () => downloadFile(client.url, clientTarget, client, get) },
+    ...artifacts.map(({ artifact }) => ({ run: () => downloadFile(artifact.url, childPath(path.join(gameDir, 'libraries'), artifact.path), artifact, get) })),
+    ...(logging?.url ? [{ run: () => downloadFile(logging.url, path.join(assetsDir, 'log_configs', logging.id), logging, get) }] : []),
+    ...objects.map((object) => ({ run: () => downloadFile(`https://resources.download.minecraft.net/${object.hash.slice(0, 2)}/${object.hash}`, path.join(assetsDir, 'objects', object.hash.slice(0, 2), object.hash), { sha1: object.hash, size: object.size }, get) })),
+  ];
+  reportProgress(0);
+  await parallel(jobs, 12, (job) => job.run(), (ratio) => reportProgress(Math.round(ratio * 82)));
+  for (const jar of nativeJars) {
+    const archive = childPath(path.join(gameDir, 'libraries'), jar.artifact.path);
+    const stamp = path.join(nativeDir, `${sha1(fs.readFileSync(archive))}.ready`);
+    if (fs.existsSync(stamp)) continue;
+    try {
+      const tar = process.platform === 'win32' ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
+      execFileSync(tar, ['-xf', archive, '-C', nativeDir], { stdio: 'pipe', windowsHide: true });
+      flattenNativeLibraries(nativeDir);
+      fs.writeFileSync(stamp, 'ready');
+    } catch (error) {
+      throw Object.assign(failure('nativeExtract'), { message: `${jar.artifact.path}: ${error.stderr?.toString().trim() || error.message}` });
+    }
+  }
+  flattenNativeLibraries(nativeDir);
+
+  const versionId = FABRIC.id;
+  const variables = {
+    auth_player_name: username, version_name: versionId, game_directory: instance,
+    assets_root: assetsDir, assets_index_name: assetIndex.id, auth_uuid: offlineUuid(username),
+    auth_access_token: '0', user_type: 'legacy', version_type: 'WhiteVisuals',
+    clientid: '', auth_xuid: '', resolution_width: '1280', resolution_height: '720',
+    natives_directory: nativeDir, launcher_name: 'WhiteVisuals Launcher', launcher_version: '1',
+    classpath: classpathJars.join(path.delimiter), path: logging ? path.join(assetsDir, 'log_configs', logging.id) : '',
+  };
+  const jvm = [...argumentValues(base.arguments?.jvm, variables), ...argumentValues(FABRIC.arguments?.jvm, variables)];
+  if (!jvm.some((arg) => arg === '-cp' || arg === '-classpath')) jvm.push('-cp', variables.classpath);
+  jvm.unshift(`-Xmx${ram}G`, '-Xms1G');
+  const gameArgs = argumentValues(base.arguments?.game, variables);
+  const args = [...jvm, FABRIC.mainClass, ...gameArgs];
+  reportProgress(86);
+  return { command: findJava(gameDir), args, cwd: instance, username, uuid: variables.auth_uuid };
+}
+
 /* Programmordner der Store-App laut Windows: '' wenn keiner da ist, null wenn die Abfrage scheitert */
 function storeLocation(run = execFileSync) {
   try {
@@ -323,4 +581,4 @@ function findLauncher(env = process.env, exists = fs.existsSync, location = stor
   return broken ? { broken: true } : null;
 }
 
-module.exports = { BUNDLE, modVersion, saveBackend, MODRINTH, HMI, NEA, installShaders, installHmi, installNea, MOD_MC, FABRIC, instanceDir, bundleJars, installMod, installFabric, prepare, FOLDERS, defaultGameDir, listVersions, maxRam, cleanSettings, readSettings, writeJson, saveProfile, saveClientConfig, findLauncher };
+module.exports = { BUNDLE, modVersion, saveBackend, MODRINTH, HMI, NEA, installShaders, installHmi, installNea, MOD_MC, FABRIC, instanceDir, bundleJars, installMod, installFabric, prepare, prepareOffline, buildOfflineLaunch, offlineUsername, offlineUuid, findJava, FOLDERS, defaultGameDir, listVersions, maxRam, cleanSettings, readSettings, writeJson, saveProfile, saveClientConfig, findLauncher };

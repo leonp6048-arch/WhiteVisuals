@@ -17,6 +17,8 @@ const PAGE = path.join(__dirname, 'ui', 'index.html');
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
 let settings;
 let win;
+let minecraftProcess = null;
+let preparingMinecraft = false;
 // WV_RELEASE nur für Tests aus dem Quellordner; die installierte App liest immer ihre eigene release.json
 const release = update.readRelease((!app.isPackaged && process.env.WV_RELEASE) || path.join(__dirname, 'release.json'));
 const { version: VERSION } = require('./package.json'); // app.getVersion() meldet in Testläufen die Electron-Version
@@ -108,8 +110,8 @@ function snapshot() {
     settings,
     gameDirExists: fs.existsSync(settings.gameDir),
     maxRam: mc.maxRam(os.totalmem()),
-    // Schnelle Prüfung ohne Windows-Abfrage; ob die App wirklich da ist, klärt „Spielen“
-    launcherFound: Boolean(mc.findLauncher(process.env, fs.existsSync, () => null)),
+    launcherFound: Boolean(mc.findJava(settings.gameDir)),
+    offlineUsername: mc.offlineUsername(settings.gameDir, settings.offlineUsername),
     modReady: Boolean(mc.bundleJars()),
     modMc: mc.MOD_MC,
     modVersion: modNow()?.version ?? mc.modVersion(bundleNow()),
@@ -218,31 +220,61 @@ handle('msStart', async () => {
 handle('msCancel', () => { if (msLogin) msLogin.cancelled = true; msLogin = null; return snapshot(); });
 
 handle('play', async () => {
+  if (preparingMinecraft || minecraftProcess && minecraftProcess.exitCode === null) return { error: 'alreadyRunning' };
   if (!account.mayPlay(session.me)) return { error: session.me ? 'noPlan' : 'signedOut' };
-  const launcher = mc.findLauncher();
-  if (!launcher) return { error: 'noLauncher' };
-  if (launcher.broken) return { error: 'brokenLauncher' };
+  const username = mc.offlineUsername(settings.gameDir, settings.offlineUsername);
+  const java = mc.findJava(settings.gameDir);
+  if (!java) return { error: 'noJava' };
+  preparingMinecraft = true;
   try {
     progress(10);
-    const instance = mc.prepare(settings.gameDir, settings, bundleNow(), { update: modNow()?.file ?? null, server: release.server });
+    const instance = mc.prepareOffline(settings.gameDir, settings, bundleNow(), { update: modNow()?.file ?? null, server: release.server });
     progress(35);
-    // Konto an die Mod übergeben: Besitz (Cosmetics-Auswahl) und ein frischer Code, der dieses Minecraft-Konto verknüpft
+    // WhiteVisuals account data is separate from the local offline Minecraft identity.
     account.writeOwned(instance, session.me, session.beta);
     try { account.writeLinkCode(instance, (await api('POST', '/api/me/link-code')).code); } catch (error) { log('Verknüpfungscode:', error.code || ''); }
     progress(50);
     await mc.installShaders(instance, settings); // Sodium, Iris und Complementary von Modrinth (je nach Variante)
     await mc.installHmi(instance); // Hold My Items nur mit eingeschaltetem Modul
     await mc.installNea(instance); // Not Enough Animations ebenso
-    progress(90);
+    progress(65);
+    const launch = await mc.buildOfflineLaunch(settings.gameDir, instance, username, settings.ram,
+      (percent) => progress(65 + Math.round(percent * .3)));
+    return await new Promise((resolve) => {
+      const child = spawn(java, launch.args, { cwd: launch.cwd, detached: false, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: false });
+      minecraftProcess = child;
+      let output = '';
+      let settled = false;
+      const remember = (chunk) => { output = (output + chunk.toString()).slice(-12000); };
+      child.stdout.on('data', remember);
+      child.stderr.on('data', remember);
+      child.once('error', (error) => {
+        log('Minecraft starten:', error.message);
+        if (!settled) { settled = true; resolve({ error: 'minecraftStart' }); }
+      });
+      child.once('spawn', () => {
+        win?.hide();
+        const stable = setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          progress(100);
+          resolve({ ok: true, username });
+        }, 10000);
+        child.once('exit', (code, signal) => {
+          clearTimeout(stable);
+          const details = output.trim();
+          log(`Minecraft завершилась при запуске (code=${code}, signal=${signal || 'none'}):`, details || 'без вывода');
+          if (!win?.isDestroyed()) { win.show(); win.focus(); }
+          if (!settled) { settled = true; resolve({ error: 'minecraftStart' }); }
+        });
+      });
+    });
   } catch (error) {
     log('Spielstart:', error.code || '', error.message);
-    return { error: ['noVersion', 'noProfiles', 'badProfiles', 'noBundle', 'shaderDownload'].includes(error.code) ? error.code : 'write' };
+    return { error: ['noVersion', 'noBundle', 'shaderDownload', 'minecraftDownload', 'nativeExtract', 'badName'].includes(error.code) ? error.code : 'write' };
+  } finally {
+    preparingMinecraft = false;
   }
-  return new Promise((resolve) => {
-    const child = spawn(launcher.command, launcher.args, { detached: true, stdio: 'ignore' });
-    child.once('error', () => resolve({ error: 'noLauncher' }));
-    child.once('spawn', () => { child.unref(); progress(100); resolve({ ok: true }); });
-  });
 });
 const progress = (percent) => win?.webContents.send('progress', percent);
 handle('checkUpdates', async () => { await checkUpdates(); return snapshot(); });

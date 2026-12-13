@@ -44,6 +44,14 @@ final class OfflineAccounts {
         return time == null || time <= 0 ? "" : ADDED.format(Instant.ofEpochMilli(time));
     }
 
+    static String activeName() {
+        try {
+            var json = JsonParser.parseString(Files.readString(FILE, StandardCharsets.UTF_8)).getAsJsonObject();
+            String active = json.has("active") ? json.get("active").getAsString() : "";
+            return valid(active) ? active : "";
+        } catch (Exception ignored) { return ""; }
+    }
+
     static boolean add(String name) {
         if (!valid(name)) return false;
         Map<String, Long> names = read();
@@ -68,7 +76,7 @@ final class OfflineAccounts {
             ((MinecraftClientAccessor) client).whitevisuals$setSession(new Session(name, uuid, "0", Optional.empty(), Optional.empty()));
         Map<String, Long> names = read();
         if (find(names, name) == null) names.put(name, System.currentTimeMillis());
-        save(names);
+        save(names, name);
     }
 
     private static Map<String, Long> read() {
@@ -96,6 +104,10 @@ final class OfflineAccounts {
     }
 
     private static void save(Map<String, Long> names) {
+        save(names, activeName());
+    }
+
+    private static void save(Map<String, Long> names, String active) {
         try {
             Files.createDirectories(FILE.getParent());
             JsonArray accounts = new JsonArray();
@@ -108,6 +120,7 @@ final class OfflineAccounts {
             });
             var json = new com.google.gson.JsonObject();
             json.add("accounts", accounts);
+            if (valid(active)) json.addProperty("active", active);
             Path temp = FILE.resolveSibling(FILE.getFileName() + ".tmp");
             Files.writeString(temp, new GsonBuilder().setPrettyPrinting().create().toJson(json), StandardCharsets.UTF_8);
             try { Files.move(temp, FILE, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE); }
