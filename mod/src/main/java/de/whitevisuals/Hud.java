@@ -1733,6 +1733,85 @@ public final class Hud {
                 Ui.round(context, x - h, y + gap, thick, size, 0, color);
             }
         }
+        if (settings.on("crosshair.reload") && client.player != null) reload(context, client, x, y);
+    }
+
+    private float reloadBefore = -1;
+    private long reloadReadyAt;
+
+    /** Nachladen der Waffe am Fadenkreuz: Bogen/Armbrust spannen, Dreizack, Abklingzeit (Perle, Schild …), sonst Schlag-Abklingzeit */
+    private void reload(DrawContext context, MinecraftClient client, float x, float y) {
+        float progress = reloadProgress(client);
+        long now = System.currentTimeMillis();
+        if (reloadBefore >= 0 && reloadBefore < 1 && (progress < 0 || progress >= 1)) reloadReadyAt = now;
+        reloadBefore = progress;
+        int rgb = settings.color("crosshair.reloadcolor"), on = 0xFF000000 | rgb, off = Ui.alpha(rgb, 0.25f);
+        float r = settings.number("crosshair.reloadsize"), t = settings.number("crosshair.reloadthick");
+        if (progress >= 0 && progress < 1) {
+            switch (settings.get("crosshair.reloadstyle")) {
+                case "bar" -> {
+                    Ui.round(context, x - r, y + r, r * 2, t, t / 2, off);
+                    Ui.round(context, x - r, y + r, r * 2 * progress, t, t / 2, on);
+                }
+                case "dots" -> {
+                    for (int i = 0; i < 8; i++) {
+                        double a = Math.PI * 2 * i / 8 - Math.PI / 2;
+                        float lit = Math.max(0, Math.min(1, progress * 8 - i));
+                        dot(context, x + (float) Math.cos(a) * r, y + (float) Math.sin(a) * r, t + 1.5f, Ui.alpha(rgb, 0.25f + 0.75f * lit));
+                    }
+                }
+                case "sides" -> { // zwei Klammern links und rechts, füllen sich von unten nach oben
+                    int n = Math.max(12, Math.round(r * 2));
+                    for (int i = 0; i <= n; i++) {
+                        float s = i / (float) n;
+                        int color = s <= progress ? on : off;
+                        double left = Math.toRadians(125 + s * 110), right = Math.toRadians(55 - s * 110);
+                        dot(context, x + (float) Math.cos(left) * r, y + (float) Math.sin(left) * r, t, color);
+                        dot(context, x + (float) Math.cos(right) * r, y + (float) Math.sin(right) * r, t, color);
+                    }
+                }
+                default -> { // Ring: füllt sich im Uhrzeigersinn von oben
+                    int n = Math.max(24, Math.round(r * 4));
+                    for (int i = 0; i < n; i++) {
+                        float s = i / (float) n;
+                        double a = Math.PI * 2 * s - Math.PI / 2;
+                        dot(context, x + (float) Math.cos(a) * r, y + (float) Math.sin(a) * r, t, s < progress ? on : off);
+                    }
+                }
+            }
+        }
+        long since = now - reloadReadyAt;
+        if (settings.on("crosshair.reloadready") && since < 260) { // kurzer Ring nach außen: bereit
+            float k = since / 260f, rr = r * (1 + 0.4f * k);
+            int flash = Ui.alpha(Ui.mix(rgb, 0xFFFFFF, 0.5f), 1 - k);
+            int n = Math.max(24, Math.round(rr * 4));
+            for (int i = 0; i < n; i++) {
+                double a = Math.PI * 2 * i / n;
+                dot(context, x + (float) Math.cos(a) * rr, y + (float) Math.sin(a) * rr, t * (1 - k * 0.5f), flash);
+            }
+        }
+    }
+
+    private static void dot(DrawContext context, float x, float y, float size, int color) {
+        Ui.round(context, x - size / 2, y - size / 2, size, size, size / 2, color);
+    }
+
+    /** 0..1 Nachladen der Waffe in der Hand, -1 = nichts lädt */
+    private static float reloadProgress(MinecraftClient client) {
+        var player = client.player;
+        float delta = client.getRenderTickCounter().getTickProgress(true);
+        if (player.isUsingItem()) {
+            ItemStack using = player.getActiveItem();
+            int used = player.getItemUseTime();
+            if (using.isOf(net.minecraft.item.Items.BOW)) return net.minecraft.item.BowItem.getPullProgress(used);
+            if (using.isOf(net.minecraft.item.Items.CROSSBOW)) return Math.min(1, used / (float) Math.max(1, net.minecraft.item.CrossbowItem.getPullTime(using, player)));
+            if (using.isOf(net.minecraft.item.Items.TRIDENT)) return Math.min(1, used / 10f);
+        }
+        ItemStack held = player.getMainHandStack();
+        var cooldowns = player.getItemCooldownManager();
+        if (!held.isEmpty() && cooldowns.isCoolingDown(held)) return 1 - cooldowns.getCooldownProgress(held, delta);
+        float attack = player.getAttackCooldownProgress(delta);
+        return attack < 1 ? attack : -1;
     }
 
     /**
@@ -1763,33 +1842,59 @@ public final class Hud {
             float fade = Math.min(1, (Math.abs(diff) - 6) / 8f); // fast genau vorn: der Punkt selbst ist im Bild
             if (fade <= 0) continue;
             float alpha = fade * (float) Math.max(0.45, 1 - distance / 400);
-            int color = Ui.alpha(Ui.mix(point.color(), 0xFFFFFF, 0.8f), alpha); // fast weiß wie ein Navigationspfeil, leicht getönt
-            // Navigationspfeil mit weichem Schein, 26 px vom Mittelpunkt, Spitze nach außen; gefiltert, darum auch gedreht glatt
-            double ang = Math.toRadians(diff), ux = Math.sin(ang), uy = -Math.cos(ang), half = 10;
-            float mx = (float) (cx + ux * 30), my = (float) (cy + uy * 30);
-            if (settings.on("waypoints.arrowdistance")) labels.add(new float[] {mx, my + 8.5f, (float) distance, alpha});
-            float[][] corner = {{-1, -1, 0, 0}, {1, -1, 1, 0}, {1, 1, 1, 1}, {-1, 1, 0, 1}}; // Bild oben = außen
-            for (float[] c : corner) {
-                double lx = c[0] * half, ly = c[1] * half; // erst im Bild, dann gedreht: y zeigt nach außen
-                quads[used++] = (float) (mx + lx * -uy - ly * ux);
-                quads[used++] = (float) (my + lx * ux - ly * uy);
-                quads[used++] = 0;
-                quads[used++] = Float.intBitsToFloat(color & 0xFFFFFF);
-                quads[used++] = alpha;
-                quads[used++] = c[2];
-                quads[used++] = c[3];
-            }
+            int color = Ui.mix(point.color(), 0xFFFFFF, 0.8f); // fast weiß wie ein Navigationspfeil, leicht getönt
+            used = navArrow(quads, used, cx, cy, diff, 30, 10, color, alpha);
+            if (settings.on("waypoints.arrowdistance")) labels.add(new float[] {navX(cx, diff, 30), navY(cy, diff, 30) + 8.5f, (float) distance, alpha});
         }
-        FlatQuads.add(context, quads, 0, used, 1, new net.minecraft.client.gui.ScreenRect(0, 0, context.getScaledWindowWidth(), context.getScaledWindowHeight()), FIN);
+        navDraw(context, quads, used);
         // Entfernung klein unter jedem Pfeil, waagrecht (wie die Beschriftung unter einem Navigationspfeil)
-        for (float[] label : labels) {
-            String text = label[2] >= 1000 ? String.format(java.util.Locale.ROOT, "%.1fk", label[2] / 1000) : Math.round(label[2]) + "m";
-            context.getMatrices().pushMatrix();
-            context.getMatrices().translate(label[0], label[1]);
-            context.getMatrices().scale(0.62f, 0.62f);
-            Ui.bold(context, text, -Ui.boldWidth(text) / 2, 0, Ui.alpha(0xFFFFFF, label[3] * 0.9f));
-            context.getMatrices().popMatrix();
+        for (float[] label : labels) navLabel(context, label[0], label[1], navDistance(label[2]), label[3]);
+    }
+
+    static float navX(float cx, double diff, float radius) {
+        return (float) (cx + Math.sin(Math.toRadians(diff)) * radius);
+    }
+
+    static float navY(float cy, double diff, float radius) {
+        return (float) (cy - Math.cos(Math.toRadians(diff)) * radius);
+    }
+
+    /**
+     * Ein Navigationspfeil (Flosse mit weichem Schein) im Kreis um (cx, cy), Spitze nach außen; diff in Grad, 0 = oben/geradeaus.
+     * Schreibt 28 Werte ab used in quads und gibt das neue Ende zurück; gezeichnet wird mit navDraw.
+     */
+    static int navArrow(float[] quads, int used, float cx, float cy, double diff, float radius, float half, int rgb, float alpha) {
+        double ang = Math.toRadians(diff), ux = Math.sin(ang), uy = -Math.cos(ang);
+        float mx = (float) (cx + ux * radius), my = (float) (cy + uy * radius);
+        float[][] corner = {{-1, -1, 0, 0}, {1, -1, 1, 0}, {1, 1, 1, 1}, {-1, 1, 0, 1}}; // Bild oben = außen
+        for (float[] c : corner) {
+            double lx = c[0] * half, ly = c[1] * half; // erst im Bild, dann gedreht: y zeigt nach außen
+            quads[used++] = (float) (mx + lx * -uy - ly * ux);
+            quads[used++] = (float) (my + lx * ux - ly * uy);
+            quads[used++] = 0;
+            quads[used++] = Float.intBitsToFloat(rgb & 0xFFFFFF);
+            quads[used++] = alpha;
+            quads[used++] = c[2];
+            quads[used++] = c[3];
         }
+        return used;
+    }
+
+    static void navDraw(DrawContext context, float[] quads, int used) {
+        FlatQuads.add(context, quads, 0, used, 1, new net.minecraft.client.gui.ScreenRect(0, 0, context.getScaledWindowWidth(), context.getScaledWindowHeight()), FIN);
+    }
+
+    static String navDistance(double distance) {
+        return distance >= 1000 ? String.format(java.util.Locale.ROOT, "%.1fk", distance / 1000) : Math.round(distance) + "m";
+    }
+
+    /** Kleine Beschriftung mittig unter einem Pfeil */
+    static void navLabel(DrawContext context, float x, float y, String text, float alpha) {
+        context.getMatrices().pushMatrix();
+        context.getMatrices().translate(x, y);
+        context.getMatrices().scale(0.62f, 0.62f);
+        Ui.bold(context, text, -Ui.boldWidth(text) / 2, 0, Ui.alpha(0xFFFFFF, alpha * 0.9f));
+        context.getMatrices().popMatrix();
     }
 
     /** FT Helper: Ereignisse der Anarchie mit Countdown oder „läuft“, darunter die vom Server genannten Koordinaten und Entfernung */

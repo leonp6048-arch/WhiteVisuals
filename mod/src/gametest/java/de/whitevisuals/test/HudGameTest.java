@@ -39,6 +39,10 @@ public final class HudGameTest implements FabricClientGameTest {
             perf(context, Path.of(System.getProperty("wv.perf")));
             return;
         }
+        if (Boolean.getBoolean("wv.fx3")) {
+            fx3Shots(context);
+            return;
+        }
         if (Boolean.getBoolean("wv.fx2")) {
             fx2Shots(context);
             return;
@@ -2150,6 +2154,53 @@ public final class HudGameTest implements FabricClientGameTest {
             context.waitTicks(4);
             context.takeScreenshot("fx2-hit-late");
             System.out.println("WVFX2 late " + (System.currentTimeMillis() - hitAt));
+        }
+    }
+
+    /** Nachladen am Fadenkreuz, neue Schwert-Designs, neue Wurf-Spuren, Partikel an der Handspur */
+    private void fx3Shots(ClientGameTestContext context) {
+        context.waitForScreen(TitleScreen.class);
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            world.getClientWorld().waitForChunksRender();
+            irisShaders(context, false);
+            for (String command : new String[] {"time set 13500", "weather clear", "tp @a 0 -60 0 0 0", "item replace entity @a weapon.mainhand with minecraft:diamond_sword",
+                "item replace entity @a hotbar.1 with minecraft:netherite_axe", "item replace entity @a hotbar.2 with minecraft:diamond_pickaxe",
+                "item replace entity @a hotbar.3 with minecraft:iron_shovel", "item replace entity @a hotbar.4 with minecraft:golden_hoe"}) world.getServer().runCommand(command);
+            context.waitTicks(40);
+            for (String style : new String[] {"ring", "bar", "sides", "dots"}) {
+                config("\"crosshair\"", "\"crosshair.reloadstyle\":\"" + style + "\",\"crosshair.reloadsize\":\"14\"");
+                context.waitTicks(15);
+                context.getInput().pressMouse(org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_LEFT); // Schlag ins Leere: Abklingzeit startet
+                context.waitTicks(5);
+                context.takeScreenshot("fx3-reload-" + style);
+            }
+            world.getServer().runCommand("time set 6000");
+            for (String design : new String[] {"onyx", "venom", "cosmos", "dusk", "synth", "rainbow", "ruby", "azure", "midas", "ivory"}) {
+                config("\"swords\"", "\"swords.design\":\"" + design + "\"");
+                context.waitTicks(25);
+                context.takeScreenshot("fx3-sword-" + design);
+            }
+            world.getServer().runCommand("time set 13500");
+            for (String style : new String[] {"fairy", "flames", "electric", "blizzard", "cosmos", "hearts"}) {
+                config("\"flighttrails\"", "\"flighttrails.style\":\"" + style + "\",\"flighttrails.color\":\"#8fc4ff\",\"flighttrails.color2\":\"#ff6fa8\",\"flighttrails.length\":\"40\"");
+                context.waitTicks(25);
+                for (int y = 0; y < 3; y++) world.getServer().runCommand("summon minecraft:arrow -7 " + (-58.5 + y * 1.2) + " " + (7 + y) + " {Motion:[0.9d,0.25d,0d],pickup:0b}");
+                context.waitTicks(9);
+                context.takeScreenshot("fx3-trail-" + style);
+                world.getServer().runCommand("kill @e[type=arrow]");
+                context.waitTicks(20);
+            }
+            config("\"waypoints\",\"crosshair\"", "");
+            context.runOnClient(client -> de.whitevisuals.Visuals.testWaypoint(new net.minecraft.util.math.BlockPos(30, -60, 10)));
+            context.waitTicks(30);
+            context.takeScreenshot("fx3-waypoint-arrows");
+            for (String style : new String[] {"sparks", "stars", "embers", "glitter"}) {
+                config("\"handtrail\"", "\"handtrail.mode\":\"energy\",\"handtrail.sparkstyle\":\"" + style + "\",\"handtrail.sparkamount\":\"300\",\"handtrail.length\":\"900\"");
+                context.waitTicks(15);
+                context.getInput().pressMouse(org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_LEFT);
+                context.waitTicks(4);
+                context.takeScreenshot("fx3-hand-" + style);
+            }
         }
     }
 

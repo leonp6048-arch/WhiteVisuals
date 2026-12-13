@@ -1643,7 +1643,7 @@ T.update({
     "whitevisuals.module.tntwave": ["TNT-Druckwelle", "TNT shockwave", "Ударна хвиля TNT", "Ударная волна TNT"],
     "whitevisuals.desc.tntwave": ["Explodiert TNT in der Nähe, breiten sich ein Blitz und Ringe aus.", "When TNT explodes nearby, a flash and rings spread out.", "Коли поруч вибухає TNT, розходяться спалах і кільця.", "Когда рядом взрывается TNT, расходятся вспышка и кольца."],
     "whitevisuals.module.nbttooltips": ["NBT-Tooltips", "NBT tooltips", "NBT-підказки", "NBT-подсказки"],
-    "whitevisuals.desc.nbttooltips": ["Zeigt im Tooltip alle Daten eines Gegenstands (mit Umschalt).", "Shows all data of an item in its tooltip (with Shift).", "Показує в підказці всі дані предмета (із Shift).", "Показывает в подсказке все данные предмета (с Shift)."],
+    "whitevisuals.desc.nbttooltips": ["Zeigt im Tooltip alle Daten eines Gegenstands (mit erweiterten Tooltips, F3+H).", "Shows all data of an item in the tooltip (with advanced tooltips, F3+H).", "Показує в підказці всі дані предмета (з розширеними підказками, F3+H).", "Показывает в подсказке все данные предмета (с расширенными подсказками, F3+H)."],
     "whitevisuals.nbttooltips.title": ["Daten:", "Data:", "Дані:", "Данные:"],
     "whitevisuals.module.lockslot": ["Slot-Sperre", "Slot lock", "Блокування слотів", "Блокировка слотов"],
     "whitevisuals.desc.lockslot": ["Gesperrte Plätze der Schnellleiste lassen sich nicht mit Q wegwerfen, auch nicht im Inventar.", "Locked hotbar slots can't be dropped with Q, not even in the inventory.", "Заблоковані слоти хотбару не викидаються клавішею Q, навіть в інвентарі.", "Заблокированные слоты хотбара не выбрасываются клавишей Q, даже в инвентаре."],
@@ -2076,6 +2076,31 @@ T.update({f"whitevisuals.{k}": v for k, v in {
     "option.xpcolor": ["Erfahrung Farbe", "XP colour", "Колір досвіду", "Цвет опыта"],
     "option.xpcolor2": ["Erfahrung Farbe 2", "XP colour 2", "Колір досвіду 2", "Цвет опыта 2"],
 }.items()})
+
+# Fadenkreuz-Nachladen, Handspur-Partikel, neue Wurf-Spuren und Schwert-Designs
+T.update({
+    "whitevisuals.option.reload": ["Nachladen anzeigen", "Show reload", "Показувати перезарядку", "Показывать перезарядку"],
+    "whitevisuals.option.reloadstyle": ["Nachladen-Stil", "Reload style", "Стиль перезарядки", "Стиль перезарядки"],
+    "whitevisuals.option.reloadcolor": ["Nachladen-Farbe", "Reload colour", "Колір перезарядки", "Цвет перезарядки"],
+    "whitevisuals.option.reloadsize": ["Nachladen-Größe", "Reload size", "Розмір перезарядки", "Размер перезарядки"],
+    "whitevisuals.option.reloadthick": ["Nachladen-Dicke", "Reload thickness", "Товщина перезарядки", "Толщина перезарядки"],
+    "whitevisuals.option.reloadready": ["Aufblitzen wenn bereit", "Flash when ready", "Спалах, коли готово", "Вспышка, когда готово"],
+    "whitevisuals.choice.sides": ["Klammern", "Brackets", "Дужки", "Скобки"],
+    "whitevisuals.option.handsparks": ["Partikel", "Particles", "Частинки", "Частицы"],
+    "whitevisuals.option.sparkstyle": ["Partikel-Art", "Particle type", "Вид частинок", "Вид частиц"],
+    "whitevisuals.option.sparkamount": ["Partikel-Menge (%)", "Particle amount (%)", "Кількість частинок (%)", "Количество частиц (%)"],
+    "whitevisuals.choice.glitter": ["Glitzer", "Glitter", "Блискітки", "Блёстки"],
+    "whitevisuals.choice.fairy": ["Feenstaub", "Fairy dust", "Пил феї", "Пыльца феи"],
+    "whitevisuals.choice.electric": ["Strom", "Electric", "Струм", "Ток"],
+    "whitevisuals.choice.cosmos": ["Kosmos", "Cosmos", "Космос", "Космос"],
+    "whitevisuals.choice.onyx": ["Onyx", "Onyx", "Онікс", "Оникс"],
+    "whitevisuals.choice.venom": ["Gift", "Venom", "Отрута", "Яд"],
+    "whitevisuals.choice.synth": ["Synthwave", "Synthwave", "Синтвейв", "Синтвейв"],
+    "whitevisuals.choice.ruby": ["Rubin", "Ruby", "Рубін", "Рубин"],
+    "whitevisuals.choice.azure": ["Saphir", "Sapphire", "Сапфір", "Сапфир"],
+    "whitevisuals.choice.midas": ["Midas", "Midas", "Мідас", "Мидас"],
+    "whitevisuals.choice.ivory": ["Elfenbein", "Ivory", "Слонова кістка", "Слоновая кость"],
+})
 
 # Kürzere Modulnamen, damit sie in die Zeile des Menüs passen
 T.update({

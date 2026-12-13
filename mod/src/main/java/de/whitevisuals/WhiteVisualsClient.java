@@ -210,10 +210,9 @@ public final class WhiteVisualsClient implements ClientModInitializer {
         net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register((client, screen, w, h) ->
             net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.afterRender(screen).register((shown, context, mouseX, mouseY, delta) -> Cursor.draw(context, mouseX, mouseY)));
 
-        // NBT-Tooltips: alle Daten-Komponenten des Gegenstands, mit Umschalt (oder immer), lange Werte umbrochen
+        // NBT-Tooltips: alle Daten-Komponenten des Gegenstands, nur mit erweiterten Tooltips (F3+H), nicht mehr über Shift
         ItemTooltipCallback.EVENT.register((stack, context, type, lines) -> {
-            if (!settings.enabled("nbttooltips") || stack.isEmpty()) return;
-            if (settings.on("nbttooltips.needshift") && !MinecraftClient.getInstance().isShiftPressed()) return;
+            if (!settings.enabled("nbttooltips") || stack.isEmpty() || !type.isAdvanced()) return;
             int width = Math.round(settings.number("nbttooltips.linelength"));
             lines.add(Text.translatable("whitevisuals.nbttooltips.title").formatted(Formatting.WHITE));
             for (var component : stack.getComponents()) {

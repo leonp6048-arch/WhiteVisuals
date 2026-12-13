@@ -57,6 +57,26 @@ DESIGNS = {
                      grip=["#1a1024", "#3a2450"], pommel="#c8a8ff", width=2.5, facets=True),
     "aqua": dict(blade=["#0a7a8a", "#4fe3e3", "#e0fffc"], core="#ffffff", edge="#04363e", guard=["#b8f0ff", "#4a9ab0"],
                  grip=["#5a3a8a", "#2a1a4a"], pommel="#9a6aff", width=2.4),
+    "onyx": dict(blade=["#08080c", "#1e2230", "#8fc4ff"], core="#dcecff", edge="#000000", guard=["#1a1a22", "#8fc4ff"],
+                     grip=["#101016", "#24242e"], pommel="#8fc4ff", width=2.6, glow=True, glowcolor="#8fc4ff"),
+    "venom": dict(blade=["#1f5a00", "#7aff1f", "#eaffb0"], core="#ffffff", edge="#0c2400", guard=["#2a2a2a", "#5a5a5a"],
+                  grip=["#1a1a1a", "#7aff1f"], pommel="#c8ff3a", width=2.4, glow=True),
+    "cosmos": dict(blade=["#0a0830", "#3a1a8a", "#ff6ad5"], core="#ffe6ff", edge="#040214", guard=["#1a1040", "#6a4aff"],
+                   grip=["#100828", "#2a1a5a"], pommel="#ff6ad5", width=2.5),
+    "dusk": dict(blade=["#5a1a8a", "#ff4f7a", "#ffc24a"], core="#fff6e0", edge="#2a0a40", guard=["#ffd08a", "#c8502a"],
+                   grip=["#3a1a2a", "#1a0a14"], pommel="#ffc24a", width=2.6, wave=0.7),
+    "synth": dict(blade=["#ff2ad5", "#a04fff", "#2ae6ff"], core="#ffffff", edge=None, guard=["#24242e", "#4a4a5a"],
+                  grip=["#14141c", "#ff2ad5"], pommel="#2ae6ff", width=2.1, glow=True),
+    "rainbow": dict(blade=["#ff4f6a", "#ffb84f", "#fff36a", "#4fff9a", "#4fc8ff", "#b06aff"], core="#ffffff", edge="#2a2a3a",
+                  guard=["#f0f0ff", "#a8a8c0"], grip=["#ffffff", "#c8c8e0"], pommel="#ffffff", width=2.5),
+    "ruby": dict(blade=["#5a0010", "#e0103a", "#ffb0c0"], core="#ffffff", edge="#2a0008", guard=["#ffe08a", "#a87c22"],
+                 grip=["#3a0a10", "#1a0408"], pommel="#ff2a50", width=2.6, facets=True),
+    "azure": dict(blade=["#0a1a6a", "#2a5aff", "#c0d8ff"], core="#ffffff", edge="#040a30", guard=["#e0e8f4", "#8a96b0"],
+                     grip=["#0a143a", "#1a2a6a"], pommel="#4f8aff", width=2.6, facets=True),
+    "midas": dict(blade=["#8a5a00", "#ffc81f", "#fff6c0"], core="#ffffff", edge="#4a2a00", guard=["#fff0a0", "#c89a1a"],
+                  grip=["#5a0a14", "#2a0408"], pommel="#ff2a3a", width=2.8),
+    "ivory": dict(blade=["#c8c0b0", "#f4efe4", "#ffffff"], core="#ffffff", edge="#6a6458", guard=["#2a2a2a", "#d8c890"],
+                  grip=["#3a2a1a", "#6a5030"], pommel="#d8c890", width=2.3),
 }
 
 
@@ -79,7 +99,9 @@ def noise(x, y, seed):
 # Zusatz-Effekt je Design auf Klinge und Werkzeugkopf
 FX = {"inferno": "flames", "solar": "flames", "crimson": "flames", "frostbite": "crystals", "jade": "crystals",
       "amethyst": "crystals", "voidblade": "stars", "phantom": "stars", "abyss": "runes", "royal": "runes",
-      "storm": "bolt", "laser": "bolt", "sakura": "petals", "bubblegum": "petals", "aqua": "petals"}
+      "storm": "bolt", "laser": "bolt", "sakura": "petals", "bubblegum": "petals", "aqua": "petals",
+      "onyx": "runes", "venom": "bolt", "cosmos": "stars", "dusk": "flames", "synth": "bolt", "rainbow": "stars",
+      "ruby": "crystals", "azure": "crystals", "midas": "runes", "ivory": "petals"}
 
 
 class Canvas:
@@ -176,7 +198,7 @@ def edge_color(d):
 
 
 def finish(cv, d):
-    cv.outline(edge_color(d), glow=hexrgb(d["blade"][1]) if d.get("glow") else None)
+    cv.outline(edge_color(d), glow=hexrgb(d.get("glowcolor", d["blade"][1])) if d.get("glow") else None)
 
 
 def draw(design):

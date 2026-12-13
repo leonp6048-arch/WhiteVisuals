@@ -52,7 +52,7 @@ public final class Catalog {
         module("inventory", "hud", color("inventory.color", "accent"));
         module("saturation", "hud", color("saturation.color", "#ffb020"));
         module("cooldowns", "hud", color("cooldowns.color", "accent"));
-        module("flighttrails", "effects", choice("flighttrails.style", "glimmer", "glimmer", "ribbon", "sparks", "stars", "smoke", "spiral", "pixels", "rainbow", "comet"),
+        module("flighttrails", "effects", choice("flighttrails.style", "glimmer", "glimmer", "ribbon", "sparks", "stars", "smoke", "spiral", "pixels", "rainbow", "comet", "fairy", "flames", "electric", "blizzard", "cosmos", "hearts"),
             color("flighttrails.color", "#9cc8ff"), color("flighttrails.color2", "#ff9ad5"), slider("flighttrails.length", 24, 6, 60), toggle("flighttrails.projectiles", true),
             toggle("flighttrails.pearl", true), toggle("flighttrails.arrow", true), toggle("flighttrails.trident", true), toggle("flighttrails.windcharge", true),
             toggle("flighttrails.thrown", true), toggle("flighttrails.other", true), toggle("flighttrails.elytra", true));
@@ -96,7 +96,9 @@ public final class Catalog {
             choice("hitmarker.style", "cross", "cross", "brackets", "circle", "text"), choice("hitmarker.colormode", "custom", "custom", "accent", "health"), toggle("hitmarker.crit", true), color("hitmarker.critcolor", "#ffd23f"), slider("hitmarker.size", 100, 50, 250), slider("hitmarker.duration", 260, 100, 1000));
         module("crosshair", "hud", color("crosshair.color", "accent"), choice("crosshair.shape", "cross", "cross", "dot", "ring"),
             slider("crosshair.size", 4, 2, 12),
-            slider("crosshair.gap", 3, 0, 12), slider("crosshair.thickness", 2, 1, 6), toggle("crosshair.dynamic", false), slider("crosshair.expansion", 100, 20, 300), toggle("crosshair.hover", true), color("crosshair.hovercolor", "#ff4d5e"));
+            slider("crosshair.gap", 3, 0, 12), slider("crosshair.thickness", 2, 1, 6), toggle("crosshair.dynamic", false), slider("crosshair.expansion", 100, 20, 300), toggle("crosshair.hover", true), color("crosshair.hovercolor", "#ff4d5e"),
+            toggle("crosshair.reload", true), choice("crosshair.reloadstyle", "ring", "ring", "bar", "sides", "dots"), color("crosshair.reloadcolor", "accent"),
+            slider("crosshair.reloadsize", 10, 5, 30), slider("crosshair.reloadthick", 2, 1, 5), toggle("crosshair.reloadready", true));
 
         module("targetfx", "effects", choice("targetfx.mode", "orbits", "orbits", "orbitcrystals", "ghosts", "pointers", "ring", "marker", "contour", "crystals", "nova", "cube", "halo", "spiral", "brackets"),
             color("targetfx.color", "#8fc4ff"), color("targetfx.color2", "#ffffff"), color("targetfx.hit", "#ff3b50"), slider("targetfx.speed", 100, 20, 250), slider("targetfx.size", 100, 60, 160),
@@ -300,7 +302,8 @@ public final class Catalog {
         module("handtrail", "hand", choice("handtrail.mode", "energy", "normal", "energy", "ribbons"), color("handtrail.color", "accent"), color("handtrail.color2", "#4fe3ff"),
             toggle("handtrail.onhit", true), toggle("handtrail.oneat", true), toggle("handtrail.always", false), slider("handtrail.length", 350, 100, 1500),
             slider("handtrail.width", 100, 30, 300), slider("handtrail.brightness", 100, 20, 150), slider("handtrail.rise", 30, 0, 200), slider("handtrail.sway", 30, 0, 200),
-            slider("handtrail.turbulence", 20, 0, 200), slider("handtrail.flicker", 20, 0, 100));
+            slider("handtrail.turbulence", 20, 0, 200), slider("handtrail.flicker", 20, 0, 100),
+            toggle("handtrail.handsparks", true), choice("handtrail.sparkstyle", "sparks", "sparks", "stars", "embers", "glitter"), slider("handtrail.sparkamount", 100, 20, 300));
         module("camera", "hand", slider("camera.distance", 4, 1, 12), slider("camera.offset", 0, -30, 30),
             toggle("camera.smooth", false), slider("camera.smoothspeed", 80, 20, 300));
         module("animations", "hand", toggle("animations.inventory", true), toggle("animations.perspective", true), toggle("animations.pearl", true),
@@ -324,7 +327,8 @@ public final class Catalog {
         // Not Enough Animations (tr7zw): der Launcher lädt die Mod beim nächsten Start von Modrinth, wenn das Modul an ist
         module("nea", "hand");
         // Eigene Schwert-Designs, nur Aussehen und nur die eigenen Schwerter
-        module("swords", "hand", choice("swords.design", "inferno", "inferno", "frostbite", "voidblade", "royal", "laser", "jade", "sakura", "storm", "solar", "phantom", "crimson", "abyss", "bubblegum", "amethyst", "aqua"),
+        module("swords", "hand", choice("swords.design", "inferno", "inferno", "frostbite", "voidblade", "royal", "laser", "jade", "sakura", "storm", "solar", "phantom", "crimson", "abyss", "bubblegum", "amethyst", "aqua",
+            "onyx", "venom", "cosmos", "dusk", "synth", "rainbow", "ruby", "azure", "midas", "ivory"),
             toggle("swords.tools", true));
         module("totemskin", "hand", choice("totemskin.design", "shades", "shades", "mono", "neon", "crystal", "royal", "ghost", "pixel"));
         module("handskin", "hand", choice("handskin.style", "gloves", "gloves", "fingerless", "armored", "golden", "sleeve", "ice", "candy", "shadow"));
@@ -354,7 +358,7 @@ public final class Catalog {
         module("commandsafe", "extra", toggle("commandsafe.pvp", true));
         module("lootbox", "extra");
         module("usetracker", "extra", toggle("usetracker.totems", true), toggle("usetracker.gapples", true), toggle("usetracker.potions", false), toggle("usetracker.pearls", false));
-        module("nbttooltips", "extra", toggle("nbttooltips.needshift", true), slider("nbttooltips.linelength", 60, 30, 120));
+        module("nbttooltips", "extra", slider("nbttooltips.linelength", 60, 30, 120));
         module("lockslot", "extra", toggle("lockslot.slot1", true), toggle("lockslot.slot2", false), toggle("lockslot.slot3", false), toggle("lockslot.slot4", false),
             toggle("lockslot.slot5", false), toggle("lockslot.slot6", false), toggle("lockslot.slot7", false), toggle("lockslot.slot8", false), toggle("lockslot.slot9", false));
         module("scoreboardhp", "extra", toggle("scoreboardhp.fixmax", true));

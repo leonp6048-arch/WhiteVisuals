@@ -513,8 +513,8 @@ final class WorldFx {
         if (!bursts.isEmpty()) blockBursts(now);
         if (!pearls.isEmpty()) pearls(client, tickDelta);
         if (settings.enabled("flighttrails")) flightTrails(client, tickDelta);
-        if (!pixels.isEmpty()) pixelDraw(tickDelta);
         else if (!flights.isEmpty()) flights.clear();
+        if (!pixels.isEmpty()) pixelDraw(tickDelta);
         if (settings.enabled("aura") && !client.options.getPerspective().isFirstPerson()) aura(client, tickDelta, now);
         if (settings.enabled("breadcrumbs") && crumbs.size() > 1 && (!client.options.getPerspective().isFirstPerson() || settings.on("breadcrumbs.firstperson"))) breadcrumbs();
         if (Visuals.customChunks() && (now - Visuals.chunkFrame < 250 || settings.get("chunkborders.show").equals("always"))) chunkBorders(client, now);
@@ -2151,6 +2151,14 @@ final class WorldFx {
     /** Kleiner, runder Lichtpunkt (ein Viereck mit weichem Schein, günstig für viele Sterne) */
     private void star(Vec3d p, double size, int rgb, float alpha) {
         orb(p, size * 1.8, rgb, alpha);
+    }
+
+    /** Funkelstern: zwei feine Strahlen (waagrecht länger) und ein weicher Kern, zur Kamera gedreht */
+    private void sparkle(Vec3d p, double size, int rgb, float alpha) {
+        if (alpha < 0.02f) return;
+        line(p.subtract(right.multiply(size * 2)), p.add(right.multiply(size * 2)), 0.008, rgb, alpha);
+        line(p.subtract(up.multiply(size * 1.3)), p.add(up.multiply(size * 1.3)), 0.008, rgb, alpha);
+        orb(p, size * 1.4, rgb, 0.55f * alpha);
     }
 
     /** Himmel-Presets: Polarlicht, Saturn und Milchstraße, Dämmerung, Nebel-Galaxie; weit entfernt, Gelände verdeckt sie */
@@ -3940,11 +3948,90 @@ final class WorldFx {
     private void flight(String style, java.util.ArrayDeque<Vec3d> points, int first, int second, int key) {
         int n = points.size(), i = 0;
         double time = (System.currentTimeMillis() % 1_000_000L) / 1000.0;
-        Vec3d previous = null;
+        Vec3d previous = null, jagged = null;
         for (Vec3d at : points) {
             float k = (float) i / Math.max(1, n - 1); // 0 = ältester, 1 = neuester Punkt
             int color = Ui.mix(second, first, k);
+            double age = 1 - k;
+            // Zufall aus dem Ort, damit Teilchen beim Weiterwachsen der Spur nicht springen
+            java.util.Random rnd = new java.util.Random(Double.doubleToLongBits(Math.floor(at.x * 8) * 31 + Math.floor(at.y * 8) * 17 + Math.floor(at.z * 8)) ^ key);
+            boolean head = i == n - 1;
             switch (style) {
+                case "fairy" -> { // Feenstaub: feiner Faden, glitzernder Staub rieselt herab
+                    if (previous != null) line(previous, at, 0.006 + 0.012 * k, Ui.mix(first, 0xFFFFFF, 0.5f), 0.7f * k);
+                    for (int j = 0; j < 2; j++) {
+                        Vec3d dust = at.add((rnd.nextDouble() - 0.5) * 0.5 * age, -0.9 * age * age - rnd.nextDouble() * 0.2 * age, (rnd.nextDouble() - 0.5) * 0.5 * age);
+                        float twinkle = (float) (0.5 + 0.5 * Math.sin(time * 11 + rnd.nextDouble() * 6.28)) * k;
+                        if (rnd.nextInt(3) == 0) sparkle(dust, 0.06 + rnd.nextDouble() * 0.04, 0xFFFFFF, twinkle);
+                        else orb(dust, 0.05 + rnd.nextDouble() * 0.05, rnd.nextBoolean() ? first : second, 0.9f * twinkle);
+                    }
+                    if (head) {
+                        orb(at, 0.3, first, 0.3f);
+                        sparkle(at, 0.12, 0xFFFFFF, 0.95f);
+                    }
+                }
+                case "flames" -> { // Feuer: heißer Kern, Glutfunken steigen auf
+                    if (previous != null) {
+                        line(previous, at, 0.16 * k, color, 0.22f * k);
+                        line(previous, at, 0.025 + 0.04 * k, Ui.mix(first, 0xFFF2A0, 0.65f * k), 0.9f * k);
+                    }
+                    if (rnd.nextInt(3) != 0) {
+                        double sway = Math.sin(time * 6 + rnd.nextDouble() * 6.28) * 0.06 * age;
+                        Vec3d ember = at.add(sway + (rnd.nextDouble() - 0.5) * 0.15, 0.55 * age + rnd.nextDouble() * 0.1, (rnd.nextDouble() - 0.5) * 0.15);
+                        float flick = (float) (0.6 + 0.4 * Math.sin(time * 17 + rnd.nextDouble() * 6.28)) * k;
+                        orb(ember, 0.04 + 0.04 * rnd.nextDouble() * k, Ui.mix(first, 0xFFD24A, (float) rnd.nextDouble()), flick);
+                    }
+                    if (head) orb(at, 0.4, Ui.mix(first, 0xFFD24A, 0.4f), 0.35f);
+                }
+                case "electric" -> { // Strom: zuckender Zickzack-Blitz, kurze Abzweige
+                    java.util.Random jolt = new java.util.Random(rnd.nextLong() ^ (long) (time * 14));
+                    Vec3d spark = at.add(new Vec3d(jolt.nextDouble() - 0.5, jolt.nextDouble() - 0.5, jolt.nextDouble() - 0.5).multiply(0.22 * Math.min(1, k * 2)));
+                    if (jagged != null) {
+                        line(jagged, spark, 0.12 * k, first, 0.22f * k);
+                        line(jagged, spark, 0.012 + 0.012 * k, Ui.mix(first, 0xFFFFFF, 0.75f), 0.95f * k);
+                        if (jolt.nextInt(5) == 0) {
+                            Vec3d tip = spark.add(new Vec3d(jolt.nextDouble() - 0.5, jolt.nextDouble() - 0.5, jolt.nextDouble() - 0.5).multiply(0.45));
+                            line(spark, tip, 0.008, second, 0.8f * k);
+                        }
+                    }
+                    jagged = spark;
+                    if (head) {
+                        orb(at, 0.35, first, 0.35f);
+                        orb(at, 0.1, 0xFFFFFF, 0.95f);
+                    }
+                }
+                case "blizzard" -> { // Frost: eisiger Strahl, kleine Kristalle und Schneeflocken
+                    if (previous != null) {
+                        line(previous, at, 0.1 * k, first, 0.14f * k);
+                        line(previous, at, 0.01 + 0.02 * k, Ui.mix(first, 0xFFFFFF, 0.7f), 0.85f * k);
+                    }
+                    if (rnd.nextInt(3) == 0) {
+                        Vec3d axis = new Vec3d(rnd.nextDouble() - 0.5, rnd.nextDouble() - 0.5, rnd.nextDouble() - 0.5);
+                        if (axis.lengthSquared() > 1e-4) crystal(at.add(axis.multiply(0.35 * age)), axis.normalize(), 0.13 * (0.4 + 0.6 * k), Ui.mix(first, 0xFFFFFF, 0.4f));
+                    } else if (rnd.nextInt(2) == 0) {
+                        Vec3d flake = at.add((rnd.nextDouble() - 0.5) * 0.3 * age, -0.3 * age, (rnd.nextDouble() - 0.5) * 0.3 * age);
+                        sparkle(flake, 0.07, 0xFFFFFF, 0.9f * k);
+                    }
+                }
+                case "cosmos" -> { // Kosmos: wirbelnde Nebelwolken in beiden Farben, dazwischen Sterne
+                    double a = i * 0.7 + time * 2.2;
+                    Vec3d swirl = right.multiply(Math.cos(a) * 0.14 * k).add(up.multiply(Math.sin(a) * 0.14 * k));
+                    orb(at.add(swirl), 0.18 + 0.28 * age, i % 2 == 0 ? first : second, 0.24f * k);
+                    if (rnd.nextInt(2) == 0) {
+                        Vec3d star = at.add(new Vec3d(rnd.nextDouble() - 0.5, rnd.nextDouble() - 0.5, rnd.nextDouble() - 0.5).multiply(0.5 * age + 0.1));
+                        float twinkle = (float) (0.55 + 0.45 * Math.sin(time * 8 + rnd.nextDouble() * 6.28)) * k;
+                        if (rnd.nextInt(3) == 0) sparkle(star, 0.08, 0xFFFFFF, twinkle);
+                        else orb(star, 0.035, 0xFFFFFF, twinkle);
+                    }
+                    if (head) orb(at, 0.12, 0xFFFFFF, 0.9f);
+                }
+                case "hearts" -> { // Herzen steigen von der Bahn auf
+                    if (previous != null) line(previous, at, 0.008 + 0.012 * k, Ui.mix(first, 0xFFFFFF, 0.4f), 0.5f * k);
+                    if (rnd.nextInt(3) == 0) {
+                        Vec3d rise = at.add((rnd.nextDouble() - 0.5) * 0.2 * age, 0.45 * age, (rnd.nextDouble() - 0.5) * 0.2 * age);
+                        heart(rise, 0.06 + 0.06 * k, rnd.nextBoolean() ? first : second, 0.9f * k);
+                    }
+                }
                 case "sparks" -> {
                     if (previous != null) line(previous, at, 0.012, color, 0.5f * k);
                     if (i % 2 == 0) orb(at, 0.08 + 0.1 * k, color, 0.55f * k);
@@ -3978,7 +4065,6 @@ final class WorldFx {
                 case "pixels" -> { // kleine Würfel lösen sich von der Bahn, fallen und werden kleiner (Pixel-Stil)
                     if (i % 2 == 0) {
                         java.util.Random r = new java.util.Random(key * 31L + i);
-                        double age = 1 - k;
                         Vec3d drift = new Vec3d(r.nextDouble() - 0.5, r.nextDouble() * 0.5 - age, r.nextDouble() - 0.5).multiply(0.35 * age);
                         double half = 0.05 * (0.35 + 0.65 * k);
                         box(at.add(drift), right, up.crossProduct(right), half, half, half, r.nextBoolean() ? first : second);
@@ -5822,6 +5908,9 @@ final class WorldFx {
         double width = settings.number("handtrail.width") / 100.0, rise = settings.number("handtrail.rise") / 100.0, sway = settings.number("handtrail.sway") / 100.0;
         double turbulence = settings.number("handtrail.turbulence") / 100.0;
         float bright = settings.number("handtrail.brightness") / 100f, flicker = settings.number("handtrail.flicker") / 100f;
+        boolean particles = settings.on("handtrail.handsparks");
+        String sparkStyle = settings.get("handtrail.sparkstyle");
+        float amount = settings.number("handtrail.sparkamount") / 100f;
         Vec3d previous = null;
         int k = 0;
         for (HandPoint point : handPoints) {
@@ -5849,8 +5938,38 @@ final class WorldFx {
                     }
                 }
             }
+            if (particles) handSparks(point, p, age, sparkStyle, amount, first, second, bright, now);
             previous = p;
             k++;
+        }
+    }
+
+    /** Teilchen, die sich von der Handspur lösen; Zufall aus dem Zeitpunkt des Punktes, darum ruhig statt flackernd */
+    private void handSparks(HandPoint point, Vec3d p, double age, String style, float amount, int first, int second, float bright, long now) {
+        java.util.Random rnd = new java.util.Random(point.time() * 7919L);
+        int count = (int) amount + (rnd.nextFloat() < amount % 1 ? 1 : 0);
+        float fade = (float) (1 - age) * bright;
+        for (int j = 0; j < count; j++) {
+            if (rnd.nextFloat() > 0.45f) continue;
+            Vec3d dir = new Vec3d(rnd.nextDouble() - 0.5, rnd.nextDouble() - 0.5, rnd.nextDouble() - 0.5);
+            int tone = rnd.nextBoolean() ? first : second;
+            float twinkle = (float) (0.55 + 0.45 * Math.sin(now / 70.0 + rnd.nextDouble() * 6.28));
+            switch (style) {
+                case "stars" -> sparkle(p.add(dir.multiply(0.25 * age)).add(0, 0.05 * age, 0), 0.012 + 0.01 * rnd.nextDouble(), Ui.mix(tone, 0xFFFFFF, 0.6f), fade * twinkle);
+                case "embers" -> { // Glut steigt auf und flackert
+                    Vec3d at = p.add(dir.multiply(0.12 * age)).add(Math.sin(now / 150.0 + j) * 0.02 * age, 0.25 * age, 0);
+                    orb(at, 0.012 + 0.012 * rnd.nextDouble(), Ui.mix(tone, 0xFFB040, 0.5f), fade * twinkle);
+                }
+                case "glitter" -> { // Glitzer rieselt nach unten
+                    Vec3d at = p.add(dir.multiply(0.1 * age)).add(0, -0.3 * age * age, 0);
+                    orb(at, 0.008 + 0.008 * rnd.nextDouble(), rnd.nextInt(3) == 0 ? 0xFFFFFF : tone, fade * twinkle);
+                }
+                default -> { // Funken: kurze helle Striche fliegen nach außen
+                    Vec3d at = p.add(dir.multiply(0.3 * age)), tail = at.subtract(dir.multiply(0.06));
+                    line(tail, at, 0.006, Ui.mix(tone, 0xFFFFFF, 0.5f), fade);
+                    orb(at, 0.012, tone, 0.6f * fade);
+                }
+            }
         }
     }
 
