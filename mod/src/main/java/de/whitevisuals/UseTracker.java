@@ -26,6 +26,7 @@ final class UseTracker {
         Settings settings = Visuals.settings;
         if (settings == null || !settings.enabled("usetracker") || client.player == null) {
             USING.clear();
+            USE_TICKS.clear();
             return;
         }
         Map<Integer, Boolean> alive = new HashMap<>();
@@ -56,6 +57,7 @@ final class UseTracker {
             if (PEARLS_SEEN.size() > 200) PEARLS_SEEN.clear();
         }
         USING.keySet().removeIf(id -> !alive.containsKey(id));
+        USE_TICKS.keySet().removeIf(id -> !alive.containsKey(id));
     }
 
     /** Kurze Zeile im Chat, nur für dich sichtbar */

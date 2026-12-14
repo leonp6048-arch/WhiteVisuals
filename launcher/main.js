@@ -264,7 +264,7 @@ handle('play', async () => {
           clearTimeout(stable);
           const details = output.trim();
           log(`Minecraft завершилась при запуске (code=${code}, signal=${signal || 'none'}):`, details || 'без вывода');
-          if (!win?.isDestroyed()) { win.show(); win.focus(); }
+          if (win && !win.isDestroyed()) { win.show(); win.focus(); }
           if (!settled) { settled = true; resolve({ error: 'minecraftStart' }); }
         });
       });
