@@ -1544,6 +1544,10 @@
   "whitevisuals.option.emptycolor": "Цвет пустых",
   "whitevisuals.option.absorbcolor": "Цвет поглощения",
   "whitevisuals.option.lowpulse": "Пульс при малом здоровье",
+  "whitevisuals.module.chunkanim": "Анимация чанков",
+  "whitevisuals.desc.chunkanim": "Новые чанки въезжают сверху или снизу. Без Sodium.",
+  "whitevisuals.choice.fromtop": "Сверху",
+  "whitevisuals.choice.frombottom": "Снизу",
   "whitevisuals.module.fog": "Туман",
   "whitevisuals.desc.fog": "Цвет тумана и видимость в нём."
 }

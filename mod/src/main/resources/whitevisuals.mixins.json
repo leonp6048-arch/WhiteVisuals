@@ -1,9 +1,12 @@
 {
   "required": true,
   "package": "de.whitevisuals.mixin",
+  "plugin": "de.whitevisuals.MixinGate",
   "compatibilityLevel": "JAVA_21",
   "client": [
     "BlockBreakMixin",
+    "BuiltChunkAccessor",
+    "ChunkAnimMixin",
     "BlockOutlineMixin",
     "ChestViewMixin",
     "BossBarMixin",

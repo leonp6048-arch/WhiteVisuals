@@ -1544,6 +1544,10 @@
   "whitevisuals.option.emptycolor": "Колір порожніх",
   "whitevisuals.option.absorbcolor": "Колір поглинання",
   "whitevisuals.option.lowpulse": "Пульс при малому здоров'ї",
+  "whitevisuals.module.chunkanim": "Анімація чанків",
+  "whitevisuals.desc.chunkanim": "Нові чанки з'їжджають згори або знизу. Без Sodium.",
+  "whitevisuals.choice.fromtop": "Згори",
+  "whitevisuals.choice.frombottom": "Знизу",
   "whitevisuals.module.fog": "Туман",
   "whitevisuals.desc.fog": "Колір туману й видимість у ньому."
 }

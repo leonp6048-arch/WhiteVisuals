@@ -1544,6 +1544,10 @@
   "whitevisuals.option.emptycolor": "Empty colour",
   "whitevisuals.option.absorbcolor": "Absorption colour",
   "whitevisuals.option.lowpulse": "Pulse at low health",
+  "whitevisuals.module.chunkanim": "Chunk animation",
+  "whitevisuals.desc.chunkanim": "New chunks slide in from above or below. Without Sodium.",
+  "whitevisuals.choice.fromtop": "From above",
+  "whitevisuals.choice.frombottom": "From below",
   "whitevisuals.module.fog": "Fog",
   "whitevisuals.desc.fog": "Fog colour and how far you see in fog."
 }

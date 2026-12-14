@@ -1544,6 +1544,10 @@
   "whitevisuals.option.emptycolor": "Farbe leer",
   "whitevisuals.option.absorbcolor": "Farbe Absorption",
   "whitevisuals.option.lowpulse": "Pulsieren bei wenig Leben",
+  "whitevisuals.module.chunkanim": "Chunk-Animation",
+  "whitevisuals.desc.chunkanim": "Neue Chunks fahren von oben oder unten an ihren Platz. Ohne Sodium.",
+  "whitevisuals.choice.fromtop": "Von oben",
+  "whitevisuals.choice.frombottom": "Von unten",
   "whitevisuals.module.fog": "Nebel",
   "whitevisuals.desc.fog": "Nebelfarbe und Sichtweite im Nebel."
 }

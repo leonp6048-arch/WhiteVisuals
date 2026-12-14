@@ -17,6 +17,8 @@ public final class Catalog {
     /** Die eigenen Kategorien; ein Addon (eigene Jar) kann weitere anhängen, siehe addon() */
     public static final List<String> CATEGORIES = new java.util.concurrent.CopyOnWriteArrayList<>(List.of("hud", "effects", "world", "hand", "cosmetics", "extra"));
     /** Module aus einem Addon: haben kein eigenes Icon im Atlas und stehen nicht auf der Website */
+    /** Ursprüngliche Kategorie je Modul (bleibt, auch wenn ein Addon die Spalten neu ordnet) */
+    static final Map<String, String> HOME = new java.util.concurrent.ConcurrentHashMap<>();
     static final java.util.Set<String> ADDON = java.util.concurrent.ConcurrentHashMap.newKeySet();
     public static final Map<String, Module> MODULES = new LinkedHashMap<>();
     /** Elemente, die der HUD-Editor verschieben kann */
@@ -216,6 +218,9 @@ public final class Catalog {
         module("breadcrumbs", "effects", toggle("breadcrumbs.firstperson", false), choice("breadcrumbs.style", "line", "line", "ribbon", "dots", "arrows", "dashes", "footsteps", "wave", "sparkle"),
             color("breadcrumbs.color", "#8fc4ff"), slider("breadcrumbs.length", 800, 100, 3000), slider("breadcrumbs.lifetime", 30, 5, 300));
         module("itemphysics", "effects");
+        // Chunks fahren beim Laden von oben oder unten an ihren Platz
+        module("chunkanim", "world", choice("chunkanim.style", "fromtop", "fromtop", "frombottom", "mixed"), slider("chunkanim.duration", 800, 200, 3000),
+            slider("chunkanim.height", 24, 4, 64));
         module("chunkborders", "world", choice("chunkborders.style", "grid", "grid", "walls", "corners", "glow"), choice("chunkborders.show", "f3b", "f3b", "always"),
             color("chunkborders.color", "accent"), color("chunkborders.color2", "#ffd27a"), slider("chunkborders.opacity", 60, 10, 100));
         module("hitboxes", "effects", choice("hitboxes.style", "lines", "lines", "softglow", "neon", "pulse", "scan", "corners", "dashed", "hologram", "rainbow", "gradient"),
@@ -410,6 +415,7 @@ public final class Catalog {
 
     /** Jedes Modul bekommt zusätzlich eine frei wählbare Taste zum Ein- und Ausschalten */
     private static void module(String id, String category, Option... options) {
+        HOME.put(id, category);
         List<Option> all = new ArrayList<>(List.of(options));
         all.add(new Option(id + ".key", Kind.KEY, "0", 0, 512, List.of()));
         MODULES.put(id, new Module(id, category, List.copyOf(all)));

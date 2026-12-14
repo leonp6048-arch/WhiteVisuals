@@ -1,27 +1,44 @@
 #version 330
 
-// Bewegungsunschärfe: das neue Bild wird mit dem gespeicherten Verlauf gemischt.
-// Texel 0: Anteil des Verlaufs je Bild (16 Bit, schon an die Bildrate angepasst, siehe Visuals.motionKeep).
-// Wo sich etwas bewegt, wird der Verlauf beim Lesen leicht weichgezeichnet: Nachzieher laufen als weicher Schleier aus
-// statt als harte Doppelkanten. Ruhige Stellen bleiben scharf.
+// Bewegungsunschärfe aus der Kameradrehung: für jedes Pixel wird berechnet, wo es im letzten Bild lag,
+// und das aktuelle Bild weich entlang dieser Strecke gemittelt. Kein Verlauf alter Bilder: keine Doppelkanten, keine Schlieren.
+// Texel 0–2: Drehung seit dem letzten Bild (Achse × Winkel, auf 1/60 s umgerechnet, ±0,25 rad), Texel 3: tan(FOV/2), Texel 4: Seitenverhältnis.
 uniform sampler2D InSampler;
-uniform sampler2D PrevSampler;
 uniform sampler2D ParamsSampler;
 
 in vec2 texCoord;
 
 out vec4 fragColor;
 
+float value(int i) {
+    vec3 c = texelFetch(ParamsSampler, ivec2(i, 0), 0).rgb;
+    return (c.r * 255.0 * 256.0 + c.g * 255.0) / 65535.0;
+}
+
 void main() {
-    vec3 setup = texelFetch(ParamsSampler, ivec2(0, 0), 0).rgb;
-    float keep = (setup.r * 255.0 * 256.0 + setup.g * 255.0) / 65535.0;
-    vec2 px = 1.0 / vec2(textureSize(PrevSampler, 0));
-    vec3 centre = texture(PrevSampler, texCoord).rgb;
-    vec3 soft = centre * 0.4
-        + (texture(PrevSampler, texCoord + vec2(px.x, 0.0)).rgb + texture(PrevSampler, texCoord - vec2(px.x, 0.0)).rgb
-        + texture(PrevSampler, texCoord + vec2(0.0, px.y)).rgb + texture(PrevSampler, texCoord - vec2(0.0, px.y)).rgb) * 0.15;
+    vec3 turn = (vec3(value(0), value(1), value(2)) * 2.0 - 1.0) * 0.25;
+    float tanHalf = value(3) * 4.0, aspect = value(4) * 4.0;
+    vec2 ndc = texCoord * 2.0 - 1.0;
+    vec3 ray = vec3(ndc.x * tanHalf * aspect, ndc.y * tanHalf, -1.0);
+    vec3 before = ray + cross(turn, ray); // kleine Drehung: erste Ordnung reicht
+    vec2 then = vec2(before.x / (-before.z) / (tanHalf * aspect), before.y / (-before.z) / tanHalf);
+    vec2 step = (then - ndc) * 0.5;
+    float len = length(step);
+    if (len > 0.05) step *= 0.05 / len; // sehr schnelle Drehungen nicht endlos verwischen
     vec4 now = texture(InSampler, texCoord);
-    float change = smoothstep(0.015, 0.12, length(now.rgb - centre));
-    vec3 before = mix(centre, soft, change);
-    fragColor = vec4(mix(now.rgb, before, keep * mix(0.35, 1.0, change)), now.a);
+    if (len * float(textureSize(InSampler, 0).x) < 0.75) {
+        fragColor = now;
+        return;
+    }
+    // versetzter Start je Pixel statt Stufen, weiche Dreiecks-Gewichte: Mitte zählt am meisten
+    float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    vec3 sum = vec3(0.0);
+    float weights = 0.0;
+    for (int i = 0; i < 12; i++) {
+        float f = (float(i) + jitter) / 12.0 - 0.5;
+        float w = 1.0 - abs(f) * 1.6;
+        sum += texture(InSampler, texCoord + step * f).rgb * w;
+        weights += w;
+    }
+    fragColor = vec4(sum / weights, now.a);
 }

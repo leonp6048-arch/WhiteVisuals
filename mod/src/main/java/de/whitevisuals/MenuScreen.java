@@ -524,7 +524,7 @@ public final class MenuScreen extends Screen {
     private String lastLook = "";
 
     private boolean previewing() {
-        return !presetsOpen && editing != null && editing != DESIGN && (editing.category().equals("cosmetics") && client.player != null || bars());
+        return !presetsOpen && editing != null && editing != DESIGN && ("cosmetics".equals(Catalog.HOME.get(editing.id())) && client.player != null || bars());
     }
 
     /** Leben, Hunger, Rüstung: Vorschau der Symbole statt der Figur */
@@ -718,7 +718,7 @@ public final class MenuScreen extends Screen {
             if (on) Ui.round(context, x + 4.5f, mid - 5.5f, 11, 11, 5.5f, Ui.alpha(accent(), 0.10f + 0.10f * breath));
             int tint = locked ? 0xFF6C6C76 : on ? Ui.alpha(Ui.mix(accent(), 0xFFFFFF, 0.35f), 0.85f + 0.15f * breath) : hover ? WHITE : SOFT;
             if (!Ui.moduleIcon(context, module.id(), x + 10 - size / 2, mid - size / 2, size, tint)) {
-                Ui.icon(context, CATEGORY_ICONS.getOrDefault(module.category(), Ui.Icon.SWORD), x + 6, mid - 4, 8, tint);
+                Ui.icon(context, CATEGORY_ICONS.getOrDefault(Catalog.HOME.getOrDefault(module.id(), module.category()), Ui.Icon.SWORD), x + 6, mid - 4, 8, tint);
             }
             textX += 13;
         }

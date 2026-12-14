@@ -39,6 +39,14 @@ public final class HudGameTest implements FabricClientGameTest {
             perf(context, Path.of(System.getProperty("wv.perf")));
             return;
         }
+        if (Boolean.getBoolean("wv.motion")) {
+            motionShots(context);
+            return;
+        }
+        if (Boolean.getBoolean("wv.chunks")) {
+            chunkShots(context);
+            return;
+        }
         if (Boolean.getBoolean("wv.fx3")) {
             fx3Shots(context);
             return;
@@ -2158,6 +2166,51 @@ public final class HudGameTest implements FabricClientGameTest {
     }
 
     /** Nachladen am Fadenkreuz, neue Schwert-Designs, neue Wurf-Spuren, Partikel an der Handspur */
+    /** Motion Blur: Kamera gleichmäßig drehen, fotografieren und die Bildrate mit und ohne vergleichen */
+    private void motionShots(ClientGameTestContext context) {
+        context.waitForScreen(TitleScreen.class);
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            world.getClientWorld().waitForChunksRender();
+            for (String command : new String[] {"time set 6000", "weather clear", "tp @a 0 -55 0 0 10",
+                "fill 3 -60 -8 -3 -54 -8 minecraft:white_wool", "fill -1 -59 -8 1 -55 -8 minecraft:black_wool"}) world.getServer().runCommand(command);
+            context.waitTicks(40);
+            for (String mode : new String[] {"off", "30", "60", "90"}) {
+                config(mode.equals("off") ? "" : "\"motionblur\"", mode.equals("off") ? "" : "\"motionblur.strength\":\"" + mode + "\"");
+                context.waitTicks(25);
+                int[] fps = new int[1];
+                for (int i = 0; i < 40; i++) {
+                    context.runOnClient(client -> client.player.setYaw(client.player.getYaw() + 2.5f));
+                    context.waitTick();
+                    if (i == 30) context.takeScreenshot("motion-" + mode);
+                    if (i == 39) context.runOnClient(client -> fps[0] = client.getCurrentFps());
+                }
+                System.out.println("WV-MOTION " + mode + " fps=" + fps[0]);
+                context.runOnClient(client -> client.player.setYaw(0));
+                context.waitTicks(10);
+            }
+        }
+    }
+
+    /** Chunk-Animation: alle Chunks neu laden, dann mitten im Einfahren und danach fotografieren */
+    private void chunkShots(ClientGameTestContext context) {
+        context.waitForScreen(TitleScreen.class);
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            world.getClientWorld().waitForChunksRender();
+            for (String command : new String[] {"time set 6000", "weather clear", "tp @a 0 -55 0 45 20"}) world.getServer().runCommand(command);
+            context.waitTicks(40);
+            context.takeScreenshot("chunks-before");
+            for (String style : new String[] {"fromtop", "frombottom", "mixed"}) {
+                config("\"chunkanim\"", "\"chunkanim.style\":\"" + style + "\",\"chunkanim.duration\":\"3000\",\"chunkanim.height\":\"40\"");
+                context.waitTicks(25);
+                context.runOnClient(client -> client.worldRenderer.reload());
+                context.waitTicks(12);
+                context.takeScreenshot("chunks-" + style + "-mid");
+                context.waitTicks(70);
+                context.takeScreenshot("chunks-" + style + "-end");
+            }
+        }
+    }
+
     private void fx3Shots(ClientGameTestContext context) {
         context.waitForScreen(TitleScreen.class);
         try (TestSingleplayerContext world = context.worldBuilder().create()) {

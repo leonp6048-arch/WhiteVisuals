@@ -21,6 +21,20 @@ public final class Visuals {
         return settings != null && settings.enabled(module);
     }
 
+    /** Chunk-Animation: Section nach dem Laden mit weichem Abbremsen von oben oder unten an ihren Platz schieben */
+    public static org.joml.Matrix4f chunkSlide(org.joml.Matrix4f view, long loaded, int x, int z) {
+        if (loaded == 0 || !on("chunkanim")) return view;
+        float p = (net.minecraft.util.Util.getMeasuringTimeMs() - loaded) / settings.number("chunkanim.duration");
+        if (p >= 1) return view;
+        float rest = 1 - Math.max(0, p), lift = rest * rest * rest * settings.number("chunkanim.height"); // Ease-out kubisch
+        boolean down = switch (settings.get("chunkanim.style")) {
+            case "frombottom" -> false;
+            case "mixed" -> (((x >> 4) + (z >> 4)) & 1) == 0; // Schachbrett: Nachbarn kommen aus der anderen Richtung
+            default -> true;
+        };
+        return view.translate(0, down ? lift : -lift, 0);
+    }
+
     /** Himmelsfarbe als ARGB */
     public static int sky(int original) {
         return on("sky") ? 0xFF000000 | settings.color("sky.color") : original;
@@ -572,20 +586,44 @@ public final class Visuals {
     }
 
     private static long motionFrame;
-    private static float motionDt = 1 / 60f;
 
     /**
      * Anteil des alten Bildes je Bild, unabhängig von der Bildrate: dieselbe Nachzieh-Zeit bei 30 wie bei 240 FPS.
      * Die Bildzeit wird geglättet, damit einzelne Ruckler die Unschärfe nicht flackern lassen.
      */
-    static float motionKeep(float strength) {
+    private static final org.joml.Quaternionf motionLast = new org.joml.Quaternionf();
+    private static final org.joml.Vector3f motionTurn = new org.joml.Vector3f();
+    private static boolean motionSeen;
+
+    /**
+     * Motion Blur aus der Kameradrehung: Drehung seit dem letzten Bild, auf 1/60 s umgerechnet (gleich stark bei 30 und 240 FPS)
+     * und über ~40 ms geglättet, damit es nicht zuckt. Ohne Drehung läuft der Shader gar nicht.
+     */
+    private static void motionBlur(net.minecraft.client.MinecraftClient client, net.minecraft.client.util.memory.ObjectAllocator pool) {
         long now = System.nanoTime();
-        float dt = motionFrame == 0 ? 1 / 60f : Math.min(0.1f, (now - motionFrame) / 1e9f);
+        float dt = motionFrame == 0 ? 1 / 60f : Math.max(1 / 1000f, Math.min(0.1f, (now - motionFrame) / 1e9f));
         motionFrame = now;
-        motionDt += (dt - motionDt) * 0.1f;
-        // Stärke 100 % = Verlauf hält etwa 0,12 s (Halbwertszeit), 10 % kaum sichtbar
-        double half = 0.012 + 0.12 * strength * strength;
-        return (float) Math.pow(0.5, motionDt / half);
+        org.joml.Quaternionf rotation = new org.joml.Quaternionf(client.gameRenderer.getCamera().getRotation());
+        if (!motionSeen) {
+            motionLast.set(rotation);
+            motionSeen = true;
+            return;
+        }
+        org.joml.Quaternionf delta = new org.joml.Quaternionf(motionLast).conjugate().mul(rotation);
+        motionLast.set(rotation);
+        org.joml.AxisAngle4f axis = new org.joml.AxisAngle4f().set(delta);
+        float angle = axis.angle > Math.PI ? (float) (axis.angle - 2 * Math.PI) : axis.angle;
+        org.joml.Vector3f turn = new org.joml.Vector3f(axis.x, axis.y, axis.z).mul(angle * (1 / 60f) / dt * settings.number("motionblur.strength") / 50f);
+        motionTurn.lerp(turn, 1 - (float) Math.exp(-dt / 0.04f));
+        if (motionTurn.length() < 1e-4f) return;
+        double tan = Math.tan(Math.toRadians(client.options.getFov().getValue()) / 2);
+        float aspect = client.getWindow().getFramebufferWidth() / (float) Math.max(1, client.getWindow().getFramebufferHeight());
+        MOTION.render(client, pool, signed(motionTurn.x), signed(motionTurn.y), signed(motionTurn.z), PostShader.share(tan / 4), PostShader.share(aspect / 4));
+    }
+
+    /** ±0,25 rad auf 16 Bit */
+    private static int signed(float radians) {
+        return PostShader.share(Math.max(-1, Math.min(1, radians / 0.25f)) * 0.5 + 0.5);
     }
 
     private static float swayYaw, swayPitch, swayLastYaw, swayLastPitch, swayKey = Float.NaN, swayMove, bobPhase;
@@ -1320,7 +1358,8 @@ public final class Visuals {
             HEAT.render(client, pool, (PostShader.byteOf(heat * settings.number("heathaze.strength") / 100f) << 16)
                 | (PostShader.byteOf(settings.number("heathaze.speed") / 200f) << 8) | PostShader.byteOf(settings.number("heathaze.height") / 100f), PostShader.clock());
         }
-        if (motion) MOTION.render(client, pool, PostShader.share(motionKeep(settings.number("motionblur.strength") / 100f)));
+        if (motion) motionBlur(client, pool);
+        else motionSeen = false; // beim Wiedereinschalten nicht die ganze Drehung seit dem Ausschalten verwischen
         if (colorgrade) {
             COLORGRADE.render(client, pool, rgb(half("exposure"), half("contrast"), half("saturation")), rgb(half("vibrance"), half("gamma"), half("temperature")),
                 rgb(half("tint"), settings.number("colorgrade.sharpness") / 100f, settings.number("colorgrade.vignette") / 100f),

@@ -2145,6 +2145,14 @@ T.update({
     "whitevisuals.module.fogglow": ["Nebel-Leuchten", "Fog glow", "Світний туман", "Свет тумана"],
 })
 
+# Chunk-Animation
+T.update({
+    "whitevisuals.module.chunkanim": ["Chunk-Animation", "Chunk animation", "Анімація чанків", "Анимация чанков"],
+    "whitevisuals.desc.chunkanim": ["Neue Chunks fahren von oben oder unten an ihren Platz. Ohne Sodium.", "New chunks slide in from above or below. Without Sodium.", "Нові чанки з'їжджають згори або знизу. Без Sodium.", "Новые чанки въезжают сверху или снизу. Без Sodium."],
+    "whitevisuals.choice.fromtop": ["Von oben", "From above", "Згори", "Сверху"],
+    "whitevisuals.choice.frombottom": ["Von unten", "From below", "Знизу", "Снизу"],
+})
+
 # Himmel und Nebel getrennt (0.4.12)
 T.update({
     "whitevisuals.module.sky": ["Himmel", "Sky", "Небо", "Небо"],
