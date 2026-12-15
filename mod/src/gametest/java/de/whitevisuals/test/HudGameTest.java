@@ -39,6 +39,14 @@ public final class HudGameTest implements FabricClientGameTest {
             perf(context, Path.of(System.getProperty("wv.perf")));
             return;
         }
+        if (Boolean.getBoolean("wv.v25")) {
+            v25Shots(context);
+            return;
+        }
+        if (Boolean.getBoolean("wv.saturn")) {
+            saturnShots(context);
+            return;
+        }
         if (Boolean.getBoolean("wv.v24")) {
             v24Shots(context);
             return;
@@ -2182,6 +2190,85 @@ public final class HudGameTest implements FabricClientGameTest {
     }
 
     /** 0.4.17: Saturn, Glas-Aurora, Glas-Overlays, Rauch-Aura, Kristall-Treffer, Sternenstaub, Glasfalter, Clean-HUD, Glas-Spalten */
+    private void saturnShots(ClientGameTestContext context) {
+        context.waitForScreen(TitleScreen.class);
+        context.getInput().resizeWindow(1920, 1080);
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            world.getClientWorld().waitForChunksRender();
+            for (String command : new String[] {"time set 18000", "weather clear", "gamerule spawn_mobs false", "tp @a 0.5 -60 0.5 30 -30"}) world.getServer().runCommand(command);
+            for (String sky : new String[] {"night\",\"sky.color\":\"#000000", "day", "night\",\"sky.custom\":\"on\",\"sky.primary\":\"#8fc4ff"}) {
+                config("\"sky\"", "\"sky.preset\":\"saturn\",\"sky.time\":\"" + sky + "\"");
+                context.waitTicks(120);
+                context.takeScreenshot("saturn-" + sky.replaceAll("[^a-z]+", "-"));
+            }
+            // Rollende Bildrate in der Island, beide HUD-Stile
+            for (String style : new String[] {"hudclean", "hudclassic"}) {
+                config("\"island\"", "\"design.accent\":\"#8fc4ff\",\"design.hudstyle\":\"" + style + "\"");
+                context.waitTicks(40);
+                for (int i = 0; i < 24; i++) {
+                    context.waitTicks(1);
+                    context.takeScreenshot("roll-" + style + "-" + i);
+                }
+            }
+        }
+    }
+
+    /** 0.5.4: NightClient-Zeichen, runde Pfeile, größere HUD-Schrift, Menü mit Umrandung statt Schaltern */
+    private void v25Shots(ClientGameTestContext context) {
+        context.waitForScreen(TitleScreen.class);
+        context.getInput().resizeWindow(1920, 1080);
+        context.waitTicks(30);
+        context.takeScreenshot("v25-title");
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            world.getClientWorld().waitForChunksRender();
+            for (String command : new String[] {"time set 6000", "weather clear", "gamemode survival @a", "gamerule spawn_mobs false", "kill @e[type=!player]", "tp @a 0.5 -60 0.5 0 12",
+                "effect give @a minecraft:speed 900 1", "effect give @a minecraft:poison 900 0", "effect give @a minecraft:resistance 900 4 true",
+                "item replace entity @a weapon.offhand with minecraft:totem_of_undying", "item replace entity @a hotbar.0 with minecraft:netherite_sword[enchantments={sharpness:5,looting:3}]", "item replace entity @a armor.head with minecraft:netherite_helmet[damage=100]",
+                "summon minecraft:zombie 0.5 -60 3.6 {NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f],equipment:{head:{id:\"minecraft:iron_helmet\",count:1},mainhand:{id:\"minecraft:iron_sword\",count:1}}}"}) world.getServer().runCommand(command);
+            context.runOnClient(client -> {
+                for (int[] at : new int[][] {{-14, 12}, {15, 9}, {-9, -16}, {22, -30}}) de.whitevisuals.Visuals.testWaypoint(new net.minecraft.util.math.Vec3d(at[0], -60, at[1]));
+            });
+            for (int gui : new int[] {1, 2, 3}) {
+                context.runOnClient(client -> {
+                    client.options.getGuiScale().setValue(gui);
+                    client.onResolutionChanged();
+                });
+                for (String style : new String[] {"hudclean", "hudclassic"}) {
+                    config("\"island\",\"watermark\",\"waypoints\",\"targethud\",\"armorhud\",\"potions\",\"totems\",\"enchants\",\"playtime\",\"hotkeys\",\"notifications\",\"fps\",\"cps\",\"keystrokes\",\"arraylist\"", "\"design.accent\":\"#8fc4ff\",\"zoom.key\":\"67\",\"design.hudstyle\":\"" + style + "\"");
+                    context.waitTicks(30);
+                    context.runOnClient(client -> {
+                        for (net.minecraft.entity.Entity e : client.world.getEntities()) if (e instanceof net.minecraft.entity.mob.ZombieEntity) de.whitevisuals.Visuals.testTarget(e);
+                        de.whitevisuals.Visuals.testToggle("sky", true);
+                        de.whitevisuals.Visuals.testToggle("zoom", false);
+                    });
+                    context.waitTicks(12);
+                    context.takeScreenshot("v25-" + style + "-" + gui);
+                }
+                for (String layout : new String[] {"panels", "classic", "groups"}) {
+                    config("\"menuwaves\",\"island\",\"blockoverlay\",\"hiteffect\",\"targethud\",\"sky\",\"zoom\",\"capes\"", "\"design.accent\":\"#8fc4ff\",\"design.layout\":\"" + layout + "\"");
+                    context.waitTicks(25);
+                    context.getInput().pressKey(GLFW.GLFW_KEY_RIGHT_SHIFT);
+                    context.waitForScreen(MenuScreen.class);
+                    context.getInput().setCursorPos(845, 478);
+                    context.waitTicks(25);
+                    context.takeScreenshot("v25-menu-" + layout + "-" + gui);
+                    if (layout.equals("panels")) {
+                        context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+                        context.waitTicks(20);
+                        context.takeScreenshot("v25-detail-" + gui);
+                    }
+                    context.runOnClient(client -> client.setScreen(null));
+                    context.waitTicks(8);
+                }
+            }
+            context.runOnClient(client -> client.setScreen(new net.minecraft.client.gui.screen.GameMenuScreen(true)));
+            context.waitTicks(20);
+            context.takeScreenshot("v25-pause");
+            context.runOnClient(client -> client.setScreen(null));
+        }
+        context.getInput().resizeWindow(854, 480);
+    }
+
     private void v24Shots(ClientGameTestContext context) {
         context.waitForScreen(TitleScreen.class);
         context.getInput().resizeWindow(1920, 1080);

@@ -1,6 +1,6 @@
 /* Minecraft-Konto über Microsoft verknüpfen (Gerätecode-Anmeldung, Xbox Live, Minecraft).
    Braucht eine eigene, bei Microsoft registrierte App (msClientId in release.json) mit Freigabe für die Minecraft-API.
-   Das Minecraft-Token wird nur einmal an den WhiteVisuals-Server geschickt, der damit den Besitz prüft; gespeichert wird es nirgends.
+   Das Minecraft-Token wird nur einmal an den NightClient-Server geschickt, der damit den Besitz prüft; gespeichert wird es nirgends.
    Reines Node, damit test/check.js es prüfen kann. */
 'use strict';
 

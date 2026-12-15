@@ -7,6 +7,9 @@ from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from logo import mark
+
 root = Path(sys.argv[1])
 assets = root / "mod/src/main/resources/assets/whitevisuals"
 for old in ["textures/font", "textures/gui", "font"]:
@@ -23,29 +26,41 @@ latin = [chr(c) for c in range(33, 127)] + list("ÄÖÜäöüß·–—…’„
 cyrillic = [chr(c) for c in range(0x410, 0x450)] + list("ЁёЄєІіЇїҐґ")
 
 
+SHARP = [0 if a < 2 else round(255 * min(1.0, max(0.0, (a / 255 - 0.2) * 1.6)) ** 0.9) for a in range(256)]  # blasse Säume weg, Kanten satter
+
+
 def atlas(name, woff, weight, size, chars):
-    font = ImageFont.truetype(str(root / "assets/fonts" / woff), size)
-    font.set_variation_by_axes([weight])
+    path = str(root / "assets/fonts" / woff)
+    font, big = ImageFont.truetype(path, size), ImageFont.truetype(path, 1000)
+    for f in (font, big):
+        f.set_variation_by_axes([weight])
     chars = [c for c in chars if font.getmask(c).getbbox() is not None]
     boxes = {c: font.getbbox(c, anchor="ls") for c in chars}
     ascent = max(-b[1] for b in boxes.values())
     height = ascent + max(1, max(b[3] for b in boxes.values()))
-    advance = {c: max(2, round(font.getlength(c))) for c in chars}
-    cell = max(max(advance[c], boxes[c][2] - min(0, boxes[c][0])) for c in chars) + 1
+    glyphs = {}
+    for char in chars:
+        # Vorschub aus der großen Schrift: die kleine rundet jeden Buchstaben für sich auf und zieht Wörter auseinander
+        advance = max(2, round(big.getlength(char) * size / 1000))
+        glyph = Image.new("L", (size * 3, height), 0)
+        ImageDraw.Draw(glyph).text((max(0, -boxes[char][0]), ascent), char, font=font, fill=255, anchor="ls")
+        glyph = glyph.point(SHARP)
+        left, _, right, _ = glyph.getbbox() or (0, 0, 1, 0)
+        # Rechts bleibt eine Spalte frei; reicht der Platz nicht, rückt das Zeichen in seinen linken Rand, sonst wird es breiter
+        shift = min(left, max(0, right - (advance - 1)))
+        advance = max(advance, right - shift + 1)
+        glyph = glyph.crop((shift, 0, shift + advance, height))
+        # Minecraft liest die Breite an der letzten sichtbaren Spalte ab und addiert 1:
+        # ein unsichtbarer Punkt legt den Vorschub damit pixelgenau fest.
+        if glyph.getpixel((advance - 2, 0)) == 0:
+            glyph.putpixel((advance - 2, 0), 1)
+        glyphs[char] = glyph
+    cell = max(g.width for g in glyphs.values())
     rows = [chars[i:i + 16] for i in range(0, len(chars), 16)]
     alpha = Image.new("L", (cell * 16, height * len(rows)), 0)
     for y, row in enumerate(rows):
         for x, char in enumerate(row):
-            glyph = Image.new("L", (cell, height), 0)
-            ImageDraw.Draw(glyph).text((max(0, -boxes[char][0]), ascent), char, font=font, fill=255, anchor="ls")
-            # Minecraft liest die Breite an der letzten sichtbaren Spalte ab und addiert 1:
-            # ein unsichtbarer Punkt legt den Vorschub damit pixelgenau fest.
-            marker = advance[char] - 2
-            if glyph.getpixel((marker, 0)) == 0:
-                glyph.putpixel((marker, 0), 1)
-            alpha.paste(glyph, (x * cell, y * height))
-    # Schärfer: blasse Säume weg, Kanten etwas satter (die Kantenglättung bleibt, nur mit mehr Kontrast)
-    alpha = alpha.point([0 if a < 2 else round(255 * min(1.0, max(0.0, (a / 255 - 0.05) * 1.2)) ** 0.9) for a in range(256)])
+            alpha.paste(glyphs[char], (x * cell, y * height))
     image = Image.new("RGBA", alpha.size, (255, 255, 255, 0))
     image.putalpha(alpha)
     image.save(assets / f"textures/font/{name}.png", optimize=True)
@@ -55,9 +70,8 @@ def atlas(name, woff, weight, size, chars):
 
 for key, weight in WEIGHTS.items():
     for size in (TITLE_SIZES if key == "b" else SIZES):
-        space = ImageFont.truetype(str(root / "assets/fonts/manrope-latin.woff2"), size).getlength(" ")
         providers = [
-            {"type": "space", "advances": {" ": max(2, round(space))}},
+            {"type": "space", "advances": {" ": max(2, round(size * 0.3))}},
             atlas(f"{key}{size}_l", "manrope-latin.woff2", weight, size, latin),
             atlas(f"{key}{size}_c", "manrope-cyrillic.woff2", weight, size, cyrillic),
             {"type": "reference", "id": "minecraft:default"},
@@ -160,26 +174,8 @@ def icon(name):
                               [d.ellipse([x - w / 2, y - w / 2, x + w / 2, y + w / 2], fill=255) for x, y in (pts[0], pts[-1])])
     circle = lambda x, y, r, w=W: d.ellipse([x - r, y - r, x + r, y + r], outline=255, width=w)
     dot = lambda x, y, r: d.ellipse([x - r, y - r, x + r, y + r], fill=255)
-    if name == "planet":
-        big = Image.new("L", (G * 2, G * 2), 0)
-        b = ImageDraw.Draw(big)
-        b.ellipse([512 / 2 - 150, 106, 512 / 2 + 150, 406], fill=255)
-
-        def ring(width, rx, ry, half):
-            layer = Image.new("L", big.size, 0)
-            r = ImageDraw.Draw(layer)
-            r.ellipse([256 - rx, 256 - ry, 256 + rx, 256 + ry], outline=255, width=width)
-            if half:
-                r.rectangle([0, 0, 512, 256] if half == "front" else [0, 256, 512, 512], fill=0)
-            return layer.rotate(20, resample=Image.BICUBIC)
-        big.paste(0, (0, 0), ring(96, 270, 98, "front"))
-        back = ring(40, 246, 74, "back")
-        cut = Image.new("L", big.size, 0)
-        ImageDraw.Draw(cut).ellipse([256 - 180, 76, 256 + 180, 436], fill=255)
-        back.paste(0, (0, 0), cut)
-        big.paste(255, (0, 0), back)
-        big.paste(255, (0, 0), ring(40, 246, 74, "front"))
-        return big.resize((G, G), Image.LANCZOS)
+    if name == "logo":
+        return mark(G)
     if name == "person":
         dot(128, 62, 40)
         d.rounded_rectangle([52, 128, 204, 236], radius=70, fill=255)
@@ -349,7 +345,7 @@ def icon(name):
     return img
 
 
-ICONS = ["planet", "person", "fps", "cloud", "clock", "pin", "signal", "gauge", "globe", "sliders", "gear", "power",
+ICONS = ["logo", "person", "fps", "cloud", "clock", "pin", "signal", "gauge", "globe", "sliders", "gear", "power",
          "search", "dots", "heart", "layout", "spark", "sun", "hand", "shield", "pencil", "export", "close", "question",
          "eye", "star", "cube", "wing", "crown", "sword", "drop", "wave", "bolt", "target", "chest", "mic", "chat", "paw",
          "palette", "steps", "fire", "note", "camera", "key", "play"]
@@ -429,7 +425,7 @@ void main() { color = vec4(saturn(vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y))
 
 # --- Sprachdateien: de, en, uk, ru ---
 T = {
-    "key.category.whitevisuals.main": ["WhiteVisuals", "WhiteVisuals", "WhiteVisuals", "WhiteVisuals"],
+    "key.category.whitevisuals.main": ["NightClient", "NightClient", "NightClient", "NightClient"],
     "key.whitevisuals.menu": ["Modulmenü öffnen", "Open module menu", "Відкрити меню модулів", "Открыть меню модулей"],
     "whitevisuals.armor_low": ["%s fast kaputt", "%s almost broken", "%s майже зламано", "%s почти сломано"],
     "whitevisuals.armor": ["Rüstung %s", "Armour %s", "Броня %s", "Броня %s"],
@@ -503,7 +499,7 @@ T = {
     "whitevisuals.desc.heathaze": ["Das Bild flimmert und wird weich, je näher du der Lava bist.", "The view shimmers and softens the closer you are to lava.", "Зображення мерехтить біля лави.", "Изображение дрожит и размывается у лавы."],
     "whitevisuals.desc.swing": ["Stil und Tempo des Arm-Schwungs. Nur Optik.", "Style and speed of the arm swing. Visual only.", "Стиль і швидкість змаху. Лише вигляд.", "Стиль и скорость взмаха. Только вид."],
     "whitevisuals.desc.customsounds": ["Weiche Klänge für Krit, Treffer und Klicks. Eigene WAVs in whitevisuals/sounds.", "Soft sounds for crits, hits and clicks. Own WAVs in whitevisuals/sounds.", "М’які звуки для крита, удару й кліку. Свої WAV у whitevisuals/sounds.", "Мягкие звуки для крита, удара и клика. Свои WAV в whitevisuals/sounds."],
-    "whitevisuals.desc.discord": ["Zeigt in Discord, dass du WhiteVisuals spielst. Braucht whitevisuals/discord.txt.", "Shows in Discord that you play WhiteVisuals. Needs whitevisuals/discord.txt.", "Показує в Discord, що ти граєш у WhiteVisuals. Потрібен whitevisuals/discord.txt.", "Показывает в Discord, что ты играешь в WhiteVisuals. Нужен whitevisuals/discord.txt."],
+    "whitevisuals.desc.discord": ["Zeigt in Discord, dass du NightClient spielst. Braucht whitevisuals/discord.txt.", "Shows in Discord that you play NightClient. Needs whitevisuals/discord.txt.", "Показує в Discord, що ти граєш у NightClient. Потрібен whitevisuals/discord.txt.", "Показывает в Discord, что ты играешь в NightClient. Нужен whitevisuals/discord.txt."],
     "whitevisuals.option.style": ["Stil", "Style", "Стиль", "Стиль"],
     "whitevisuals.option.scope": ["Für wen", "Who", "Для кого", "Для кого"],
     "whitevisuals.option.softness": ["Weichheit", "Softness", "М’якість", "Мягкость"],
@@ -614,7 +610,7 @@ T = {
     "whitevisuals.confirm": ["Befehlsschutz: Sende %s innerhalb von 5 s erneut, um ihn auszuführen.", "Commands safe: send %s again within 5 s to run it.", "Захист команд: надішліть %s ще раз протягом 5 с.", "Защита команд: отправьте %s ещё раз в течение 5 с."],
     "whitevisuals.waypoint": ["Wegpunkt", "Waypoint", "Мітка", "Метка"],
     "whitevisuals.menu.welcome": ["Willkommen zurück,", "Welcome back,", "З поверненням,", "С возвращением,"],
-    "whitevisuals.menu.subtitle": ["WhiteVisuals gestaltet HUD, Licht, Nebel, Partikel und Animationen neu und hilft dir, dein Spiel flüssig zu halten.", "WhiteVisuals restyles your HUD, light, fog, particles and animations and helps keep your game smooth.", "WhiteVisuals по-новому оформлює HUD, світло, туман, частинки та анімації й допомагає грі працювати плавно.", "WhiteVisuals по-новому оформляет HUD, свет, туман, частицы и анимации и помогает игре работать плавно."],
+    "whitevisuals.menu.subtitle": ["NightClient gestaltet HUD, Licht, Nebel, Partikel und Animationen neu und hilft dir, dein Spiel flüssig zu halten.", "NightClient restyles your HUD, light, fog, particles and animations and helps keep your game smooth.", "NightClient по-новому оформлює HUD, світло, туман, частинки та анімації й допомагає грі працювати плавно.", "NightClient по-новому оформляет HUD, свет, туман, частицы и анимации и помогает игре работать плавно."],
     "key.whitevisuals.mark": ["Wegpunkt setzen/entfernen", "Set/remove waypoint", "Поставити/прибрати мітку", "Поставить/убрать метку"],
     "whitevisuals.module.damagenumbers": ["Schadenszahlen", "Damage numbers", "Числа шкоди", "Числа урона"],
     "whitevisuals.module.layout": ["HUD-Editor", "HUD editor", "Редактор HUD", "Редактор HUD"],
@@ -729,7 +725,7 @@ T = {
     "whitevisuals.desc.island": ["Leiste oben mit Name, FPS, Ping, Uhrzeit, Koordinaten, TPS und Tempo. Optional Musik: Cover und Titel von dem, was gerade am PC läuft.", "Top bar with name, FPS, ping, clock, coordinates, TPS and speed. Optional music: cover and title of what is playing on your PC.", "Панель угорі: ім’я, FPS, пінг, час, координати, TPS і швидкість. Опційно музика: обкладинка й назва того, що грає на ПК.", "Панель сверху: имя, FPS, пинг, время, координаты, TPS и скорость. По желанию музыка: обложка и название того, что играет на ПК."],
     "whitevisuals.desc.targethud": ["Karte mit Kopf, Leben und Ausrüstung des Ziels.", "Card with the target’s head, health and gear.", "Картка з головою, здоров’ям і спорядженням цілі.", "Карточка с головой, здоровьем и снаряжением цели."],
     "whitevisuals.desc.mainmenu": ["Eigenes Hauptmenü mit Planet.", "Custom main menu with the planet.", "Власне головне меню з планетою.", "Своё главное меню с планетой."],
-    "whitevisuals.desc.watermark": ["Kleines WhiteVisuals-Zeichen oben links.", "Small WhiteVisuals mark in the top left.", "Малий знак WhiteVisuals угорі ліворуч.", "Небольшой знак WhiteVisuals слева сверху."],
+    "whitevisuals.desc.watermark": ["Kleines NightClient-Zeichen oben links.", "Small NightClient mark in the top left.", "Малий знак NightClient угорі ліворуч.", "Небольшой знак NightClient слева сверху."],
     "whitevisuals.desc.fps": ["Bilder pro Sekunde und Ping.", "Frames per second and ping.", "Кадри за секунду та пінг.", "Кадры в секунду и пинг."],
     "whitevisuals.desc.coords": ["Deine Koordinaten.", "Your coordinates.", "Твої координати.", "Твои координаты."],
     "whitevisuals.desc.keystrokes": ["Zeigt gedrückte Tasten und Klicks.", "Shows pressed keys and clicks.", "Показує натиснуті клавіші й кліки.", "Показывает нажатые клавиши и клики."],
@@ -915,7 +911,7 @@ T.update({
     "whitevisuals.desc.bossbar": ["Schlanke Bossleiste oder ganz ausblenden.", "Slim boss bar or hide it completely.", "Тонка смуга боса або приховати.", "Тонкая полоса босса или скрыть."],
     "whitevisuals.desc.paperdoll": ["Kleine Figur deines Skins am Rand.", "A small figure of your skin at the side.", "Маленька фігурка твого скіна збоку.", "Маленькая фигурка твоего скина сбоку."],
     "whitevisuals.desc.hitmarker": ["Kurzes Kreuz am Fadenkreuz bei einem Treffer.", "A short cross at the crosshair when you hit.", "Короткий хрестик при ударі.", "Короткий крестик при ударе."],
-    "whitevisuals.desc.cape": ["WhiteVisuals-Umhang, nur für dich sichtbar.", "WhiteVisuals cape, only visible to you.", "Плащ WhiteVisuals, видно лише тобі.", "Плащ WhiteVisuals, виден только тебе."],
+    "whitevisuals.desc.cape": ["NightClient-Umhang, nur für dich sichtbar.", "NightClient cape, only visible to you.", "Плащ NightClient, видно лише тобі.", "Плащ NightClient, виден только тебе."],
     "whitevisuals.desc.breadcrumbs": ["Dauerhafte Linie, wo du langgelaufen bist.", "A lasting line where you have walked.", "Постійна лінія твого шляху.", "Постоянная линия твоего пути."],
     "whitevisuals.desc.itemphysics": ["Gegenstände liegen flach auf dem Boden.", "Dropped items lie flat on the ground.", "Предмети лежать пласко на землі.", "Предметы лежат плоско на земле."],
     "whitevisuals.desc.hitboxes": ["Hitboxen (F3 + B) im eigenen Stil mit Augenhöhe.", "Hitboxes (F3 + B) in your style with eye height.", "Хітбокси (F3 + B) у твоєму стилі.", "Хитбоксы (F3 + B) в твоём стиле."],
@@ -980,7 +976,7 @@ T.update({
     "whitevisuals.friends.added": ["Freund hinzugefügt", "Friend added", "Друга додано", "Друг добавлен"],
     "whitevisuals.friends.invalid": ["Ungültiger Name (3–16 Zeichen)", "Invalid name (3–16 characters)", "Невірне ім’я (3–16 символів)", "Неверное имя (3–16 символов)"],
     "whitevisuals.friends.offline": ["nicht in der Nähe", "not nearby", "не поруч", "не рядом"],
-    "whitevisuals.friends.soon": ["Inventar und Wegpunkte teilen: bald mit dem WhiteVisuals-Server", "Inventory and shared waypoints: coming with the WhiteVisuals server", "Інвентар і мітки: скоро з сервером WhiteVisuals", "Инвентарь и метки: скоро с сервером WhiteVisuals"],
+    "whitevisuals.friends.soon": ["Inventar und Wegpunkte teilen: bald mit dem NightClient-Server", "Inventory and shared waypoints: coming with the NightClient server", "Інвентар і мітки: скоро з сервером NightClient", "Инвентарь и метки: скоро с сервером NightClient"],
     "whitevisuals.friends.soonshort": ["Inventar: bald (Server)", "Inventory: soon (server)", "Інвентар: скоро", "Инвентарь: скоро"],
     "whitevisuals.choice.stab": ["Stich", "Stab", "Укол", "Укол"],
     "whitevisuals.choice.chop": ["Hieb", "Chop", "Рубка", "Рубка"],
@@ -991,7 +987,7 @@ T.update({
 # Cosmetics, Emotes, Krit-Effekt (Namen der Stücke aus js/i18n.js)
 T.update({
     "whitevisuals.category.cosmetics": ["Cosmetics", "Cosmetics", "Косметика", "Косметика"],
-    "whitevisuals.choice.whitevisuals": ["WhiteVisuals", "WhiteVisuals", "WhiteVisuals", "WhiteVisuals"],
+    "whitevisuals.choice.whitevisuals": ["NightClient", "NightClient", "NightClient", "NightClient"],
     "whitevisuals.choice.claws": ["Kratzer", "Claws", "Подряпини", "Царапины"],
     "whitevisuals.choice.slash": ["Schnitt", "Slash", "Розріз", "Разрез"],
     "whitevisuals.choice.strike": ["Treffer", "Strike", "Удар", "Удар"],
@@ -1261,7 +1257,7 @@ T.update({
 # Online (Server)
 T.update({
     "whitevisuals.module.online": ["Online", "Online", "Онлайн", "Онлайн"],
-    "whitevisuals.desc.online": ["WhiteVisuals-Server: Looks anderer, Freunde, Emotes, Wegpunkte (sendet Name und sichtbare Spieler)", "WhiteVisuals server: others' looks, friends, emotes, waypoints (sends your name and visible players)", "Сервер WhiteVisuals: образи, друзі, емоції, мітки", "Сервер WhiteVisuals: образы, друзья, эмоции, метки"],
+    "whitevisuals.desc.online": ["NightClient-Server: Looks anderer, Freunde, Emotes, Wegpunkte (sendet Name und sichtbare Spieler)", "NightClient server: others' looks, friends, emotes, waypoints (sends your name and visible players)", "Сервер NightClient: образи, друзі, емоції, мітки", "Сервер NightClient: образы, друзья, эмоции, метки"],
     "whitevisuals.option.cosmetics": ["Cosmetics anderer zeigen", "Show others' cosmetics", "Косметика інших", "Косметика других"],
     "whitevisuals.option.inventory": ["Inventar mit Freunden teilen", "Share inventory with friends", "Ділитися інвентарем", "Делиться инвентарём"],
     "whitevisuals.online.state.none": ["Kein Server eingerichtet", "No server configured", "Сервер не налаштовано", "Сервер не настроен"],
@@ -1278,7 +1274,7 @@ T.update({
     "whitevisuals.online.linked": ["Konto verknüpft", "Account linked", "Акаунт прив'язано", "Аккаунт привязан"],
     "whitevisuals.online.code": ["Code von der Website", "Code from website", "Код із сайту", "Код с сайта"],
     "whitevisuals.online.link": ["Verknüpfen", "Link", "Прив'язати", "Привязать"],
-    "whitevisuals.online.error.unknown_player": ["Spieler nutzt WhiteVisuals noch nicht online", "Player has not used WhiteVisuals online", "Гравець ще не був онлайн", "Игрок ещё не был онлайн"],
+    "whitevisuals.online.error.unknown_player": ["Spieler nutzt NightClient noch nicht online", "Player has not used NightClient online", "Гравець ще не був онлайн", "Игрок ещё не был онлайн"],
     "whitevisuals.online.error.self": ["Das bist du selbst", "That is you", "Це ти", "Это ты"],
     "whitevisuals.online.error.limit": ["Limit erreicht", "Limit reached", "Досягнуто ліміту", "Достигнут лимит"],
     "whitevisuals.online.error.code": ["Code ungültig oder abgelaufen", "Code invalid or expired", "Код недійсний", "Код недействителен"],
@@ -1370,7 +1366,7 @@ T.update({
 # v0.1.9: Gruppen, Freunde-Leuchten, Mob-Cosmetics, Schwerter, Flügel, Einfärbung, Block-Rahmen-Stile, Orbit-Kristalle, Icons, Thema
 T.update({
     "whitevisuals.module.group": ["Gruppe", "Group", "Група", "Группа"],
-    "whitevisuals.desc.group": ["Gruppe aus Freunden: Chat (Nachricht mit # beginnen) und Sprache (Taste halten). Sprache und Chat laufen nur über den WhiteVisuals-Server an die Gruppe und werden nicht gespeichert.", "Group of friends: chat (start a message with #) and voice (hold the key). Voice and chat only pass through the WhiteVisuals server to the group and are not stored.", "Група друзів: чат (повідомлення з #) і голос (утримуй клавішу). Голос і чат лише проходять через сервер WhiteVisuals до групи й не зберігаються.", "Группа друзей: чат (сообщение с #) и голос (удерживай клавишу). Голос и чат только проходят через сервер WhiteVisuals к группе и не сохраняются."],
+    "whitevisuals.desc.group": ["Gruppe aus Freunden: Chat (Nachricht mit # beginnen) und Sprache (Taste halten). Sprache und Chat laufen nur über den NightClient-Server an die Gruppe und werden nicht gespeichert.", "Group of friends: chat (start a message with #) and voice (hold the key). Voice and chat only pass through the NightClient server to the group and are not stored.", "Група друзів: чат (повідомлення з #) і голос (утримуй клавішу). Голос і чат лише проходять через сервер NightClient до групи й не зберігаються.", "Группа друзей: чат (сообщение с #) и голос (удерживай клавишу). Голос и чат только проходят через сервер NightClient к группе и не сохраняются."],
     "whitevisuals.option.talk": ["Sprechen (halten)", "Talk (hold)", "Говорити (утримувати)", "Говорить (удерживать)"],
     "whitevisuals.option.mic": ["Mikrofon", "Microphone", "Мікрофон", "Микрофон"],
     "whitevisuals.option.friendlooks": ["Looks von Freunden und Gruppe", "Friends' and group looks", "Вигляд друзів і групи", "Вид друзей и группы"],
@@ -1743,7 +1739,7 @@ T2 = {
 "module.cursor": ["Mauszeiger", "Cursor", "Курсор", "Курсор"],
 "desc.cursor": ["Eigener Mauszeiger in allen Menüs: Pfeil, Punkt, Ring oder Kreuz.", "Your own cursor in all menus: arrow, dot, ring or cross.", "Власний курсор у всіх меню: стрілка, крапка, кільце чи хрест.", "Свой курсор во всех меню: стрелка, точка, кольцо или крест."],
 "module.customfont": ["Eigene Schrift", "Custom font", "Власний шрифт", "Свой шрифт"],
-"desc.customfont": ["Ersetzt die Schrift des Spiels durch die Schrift von WhiteVisuals in gleicher Größe.", "Replaces the game font with the WhiteVisuals font at the same size.", "Замінює шрифт гри шрифтом WhiteVisuals того ж розміру.", "Заменяет шрифт игры шрифтом WhiteVisuals того же размера."],
+"desc.customfont": ["Ersetzt die Schrift des Spiels durch die Schrift von NightClient in gleicher Größe.", "Replaces the game font with the NightClient font at the same size.", "Замінює шрифт гри шрифтом NightClient того ж розміру.", "Заменяет шрифт игры шрифтом NightClient того же размера."],
 "module.deathcam": ["Todes-Kamera", "Death camera", "Камера смерті", "Камера смерти"],
 "desc.deathcam": ["Nach dem Tod kreist die Kamera um deinen Körper, oben erscheint eine Plakette mit den Koordinaten.", "After death the camera circles your body and a banner with the coordinates appears.", "Після смерті камера кружляє навколо тіла, вгорі з'являється плашка з координатами.", "После смерти камера кружит вокруг тела, сверху появляется плашка с координатами."],
 "deathcam.title": ["Gestorben", "You died", "Загинув", "Погиб"],
@@ -2157,7 +2153,7 @@ T.update({
     "whitevisuals.accounts.addHint": ["Neuer Name", "New nickname", "Новий нік", "Новый ник"],
     "whitevisuals.accounts.addLabel": ["Konto hinzufügen", "Add account", "Додати акаунт", "Добавить аккаунт"],
     "whitevisuals.accounts.added": ["Hinzugefügt %s", "Added %s", "Додано %s", "Добавлен %s"],
-    "whitevisuals.accounts.brandGreeting": ["Willkommen zurück bei WhiteVisuals", "Welcome back to WhiteVisuals", "З поверненням до WhiteVisuals", "С возвращением в WhiteVisuals"],
+    "whitevisuals.accounts.brandGreeting": ["Willkommen zurück bei NightClient", "Welcome back to NightClient", "З поверненням до NightClient", "С возвращением в NightClient"],
     "whitevisuals.accounts.continue": ["Weiter als %s", "Continue as %s", "Продовжити як %s", "Продолжить как %s"],
     "whitevisuals.accounts.controls": ["+ hinzufügen · Profil anklicken · Esc zurück", "+ add · click a profile to select · Esc to go back", "+ додати · натисни профіль · Esc назад", "+ добавить · клик по профилю — выбрать · Esc — назад"],
     "whitevisuals.accounts.copy": ["Name kopieren", "Copy name", "Копіювати нік", "Копировать ник"],
@@ -2373,10 +2369,10 @@ missing = sorted(needed - set(T) - {"whitevisuals.option.design"})
 assert not missing, f"Texte fehlen: {missing}"
 print("ok", len(T), "Texte,", len(needed), "geprüft")
 
-# Farbiges Saturn-Logo (Hauptmenü, Versions-Chip): textures/gui wird oben geleert, daher hier neu erzeugen
+# Farbiges N-Logo (Hauptmenü, Versions-Chip): textures/gui wird oben geleert, daher hier neu erzeugen
 import runpy
-runpy.run_path(str(Path(__file__).resolve().parent / "logo_small.py"), run_name="__main__")
+runpy.run_path(str(Path(__file__).resolve().parent / "logo.py"), run_name="__main__")
 
-# Modul-Icons, Island-Icons, Planet und Startbildschirm-Wortmarke liegen ebenfalls unter textures/gui (oben geleert): neu erzeugen
+# Modul-Icons, Island-Icons und Startbildschirm-Wortmarke liegen ebenfalls unter textures/gui (oben geleert): neu erzeugen
 for _tool in ("icons.py", "splash.py"):
     runpy.run_path(str(Path(__file__).resolve().parent / _tool), run_name="__main__")

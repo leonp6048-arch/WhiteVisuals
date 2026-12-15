@@ -253,10 +253,12 @@ public final class Hud {
 
     void render(DrawContext context) {
         Ui.clean = settings.get("design.hudstyle").equals("hudclean");
+        Ui.hudText(true);
         try {
             draw(context);
         } finally {
             Ui.clean = false;
+            Ui.hudText(false);
         }
     }
 
@@ -277,7 +279,11 @@ public final class Hud {
         trajectoryInfo(context);
         if (settings.enabled("crosshair") && client.options.getPerspective().isFirstPerson()) crosshair(context);
         if (settings.enabled("waypoints") && settings.on("waypoints.arrows") && client.options.getPerspective().isFirstPerson()) waypointArrows(context, client);
-        if (settings.enabled("armorhud")) armor(context, client);
+        if (settings.enabled("armorhud")) {
+            Ui.hudText(false); // Werte sitzen dicht unter den Stücken
+            armor(context, client);
+            Ui.hudText(true);
+        }
         if (settings.enabled("group")) speakers(context, client);
 
         boxes.clear();
@@ -813,7 +819,7 @@ public final class Hud {
     private float[] column(DrawContext context, MinecraftClient client) {
         columnWidth = 0;
         int y = pillShown("coords", "island.iscoords") && settings.number("layout.coordspill.x") < 0 ? 26 : 5; // Platz für die Koordinaten-Pille
-        if (settings.enabled("watermark")) y = chip(context, 5, y, Ui.Icon.PLANET, "WhiteVisuals", settings.color("watermark.color"));
+        if (settings.enabled("watermark")) y = chip(context, 5, y, Ui.Icon.LOGO, "NightClient", settings.color("watermark.color"));
         if (settings.enabled("fps")) y = fps(context, client, y);
         if (settings.enabled("coords") && !Ui.clean) y = chip(context, 5, y, Ui.Icon.PIN, position(client), settings.color("coords.color"));
         if (settings.enabled("saturation")) {
@@ -1147,15 +1153,13 @@ public final class Hud {
             float age = (now - t.at()) / 1000f, in = Math.min(1, age / 0.22f), fade = Math.min(1, (2 - age) / 0.4f);
             String name = Text.translatable("whitevisuals.module." + t.module()).getString();
             String state = Text.translatable(t.on() ? "whitevisuals.notifications.on" : "whitevisuals.notifications.off").getString();
-            float w = Ui.boldWidth(name) + Ui.width(state) + 52, x = width - w - 6 + (1 - in) * (1 - in) * (1 - in) * 50;
+            float w = Ui.boldWidth(name) + Ui.width(state) + 34, x = width - w - 6 + (1 - in) * (1 - in) * (1 - in) * 50;
             Ui.card(context, x, y, w, 20, 10, accent, 0.9f * fade);
             int icon = Ui.alpha(t.on() ? Ui.mix(accent, 0xFFFFFF, 0.3f) : 0x8A8A94, fade);
             if (!Ui.moduleIcon(context, t.module(), x + 6, y + 5, 10, icon)) Ui.round(context, x + 8, y + 7, 6, 6, 3, icon);
             Ui.bold(context, name, x + 21, y + 6, Ui.alpha(0xFFFFFF, fade));
             Ui.text(context, state, x + 21 + Ui.boldWidth(name) + 5, y + 6, Ui.alpha(t.on() ? Ui.mix(accent, 0xFFFFFF, 0.4f) : 0x8A8A94, fade));
-            // Schalter springt kurz nach dem Einblenden in den neuen Zustand
-            float flip = Math.min(1, Math.max(0, (age - 0.15f) / 0.25f)), eased = 1 - (1 - flip) * (1 - flip);
-            Ui.toggle(context, x + w - 22, y + 5.5f, accent, t.on() ? eased : 1 - eased);
+            if (t.on()) Ui.outline(context, x, y, w, 20, 10, Ui.alpha(accent, 0.7f * fade)); // an: in der Farbe umrandet, wie im Menü
             Ui.round(context, x + 10, y + 18.2f, (w - 20) * Math.max(0, 1 - age / 2), 0.8f, 0.4f, Ui.alpha(accent, 0.5f * fade));
             y -= 24;
         }
@@ -1242,9 +1246,10 @@ public final class Hud {
         String text = time + (settings.on("playtime.clock") ? "  ·  " + clock : "");
         int color = settings.color("playtime.color");
         float w = Ui.width(text) + 26, h = 16, x = 5, y = 5;
-        Ui.card(context, x, y, w, h, 8, color, 0.85f);
-        Ui.icon(context, Ui.Icon.CLOCK, x + 6, y + 3.5f, 9, 0xFF000000 | color);
-        Ui.text(context, text, x + 19, y + 4, WHITE);
+        if (Ui.clean) h = 17;
+        Ui.card(context, x, y, w, h, Ui.clean ? 6 : 8, color, 0.86f);
+        Ui.icon(context, Ui.Icon.CLOCK, x + 6, y + (h - 9) / 2, 9, 0xFF000000 | color);
+        Ui.text(context, text, x + 19, y + (h - 8) / 2, WHITE);
         return new float[] {x, y, w, h};
     }
 
@@ -1340,10 +1345,11 @@ public final class Hud {
         boolean graph = settings.on("fps.graph");
         int w = chipWidth(text) + (graph ? 36 : 0);
         columnWidth = Math.max(columnWidth, w);
-        Ui.card(context, 5, y, w, 16, 8, color, 0.85f);
-        Ui.icon(context, Ui.Icon.FPS, 12, y + 3.5f, 9, 0xFF000000 | color);
-        Ui.text(context, label, 25, y + 4, value);
-        if (settings.on("fps.ping")) Ui.text(context, text.substring(label.length()), 25 + Ui.width(label), y + 4, WHITE);
+        float left = Ui.clean ? 24 : 25, line = y + (Ui.clean ? 4.5f : 4);
+        Ui.card(context, 5, y, w, Ui.clean ? 17 : 16, Ui.clean ? 6 : 8, color, Ui.clean ? 0.86f : 0.85f);
+        Ui.icon(context, Ui.Icon.FPS, Ui.clean ? 11 : 12, y + (Ui.clean ? 4 : 3.5f), 9, 0xFF000000 | color);
+        Ui.text(context, label, left, line, value);
+        if (settings.on("fps.ping")) Ui.text(context, text.substring(label.length()), left + Ui.width(label), line, WHITE);
         if (graph) { // Verlauf: senkrechte Striche, Höhe im Verhältnis zum größten Wert
             float max = 1;
             for (float v : fpsHistory) max = Math.max(max, v);
@@ -1354,35 +1360,38 @@ public final class Hud {
                 Ui.round(context, gx + i, y + 12.5f - h, 0.8f, h, 0, Ui.alpha(color, 0.35f + 0.65f * i / 29f));
             }
         }
-        return y + 19;
+        return y + (Ui.clean ? 20 : 19);
     }
 
     private int chipWidth(String text) {
-        return Ui.width(text) + 31;
+        return Ui.width(text) + (Ui.clean ? 26 : 31);
     }
 
     /** Kleine Pille mit Icon und Text; liefert die nächste freie Höhe */
     /** Kärtchen der linken Spalte: dunkles Glas, Symbol in einer kleinen getönten Kachel, Text weiß */
     private int chip(DrawContext context, int x, int y, Ui.Icon icon, String text, int color) {
         chipBase(context, x, y, text, color);
-        Ui.icon(context, icon, x + 5.5f, y + 4.5f, 9, 0xFF000000 | color);
-        Ui.text(context, text, x + 24, y + 5, WHITE);
-        return y + 21;
+        Ui.icon(context, icon, x + (Ui.clean ? 6 : 5.5f), y + (Ui.clean ? 4 : 4.5f), 9, 0xFF000000 | color);
+        Ui.text(context, text, x + (Ui.clean ? 19 : 24), y + (Ui.clean ? 4.5f : 5), WHITE);
+        return y + (Ui.clean ? 20 : 21);
     }
 
     /** Wie chip, aber mit echtem Gegenstand in der Kachel (Totem-Zähler) und eigener Textfarbe */
     private int chipItem(DrawContext context, int x, int y, ItemStack stack, String text, int color, int textColor) {
         chipBase(context, x, y, text, color);
-        itemAt(context, stack, x + 3, y + 2.5f, 0.8f);
-        Ui.bold(context, text, x + 24, y + 5, textColor);
-        return y + 21;
+        itemAt(context, stack, x + (Ui.clean ? 4 : 3), y + 2.5f, Ui.clean ? 0.75f : 0.8f);
+        Ui.bold(context, text, x + (Ui.clean ? 19 : 24), y + (Ui.clean ? 4.5f : 5), textColor);
+        return y + (Ui.clean ? 20 : 21);
     }
 
     private void chipBase(DrawContext context, int x, int y, String text, int color) {
         float w = chipWidth(text);
         columnWidth = Math.max(columnWidth, w);
+        if (Ui.clean) { // gleiche Pille wie Koordinaten und Tempo, ohne Kachel hinter dem Symbol
+            Ui.card(context, x, y, w, 17, 6, color, 0.86f);
+            return;
+        }
         Ui.black(context, x, y, w, 18, 6, color, 0.92f);
-        if (Ui.clean) return; // ohne Kachel hinter dem Symbol
         Ui.round(context, x + 2.5f, y + 2.5f, 13, 13, 4, Ui.alpha(color, 0.2f));
         Ui.outline(context, x + 2.5f, y + 2.5f, 13, 13, 4, Ui.alpha(color, 0.35f));
     }
@@ -1411,7 +1420,7 @@ public final class Hud {
         int color = settings.color("island.color");
         float opacity = settings.number("island.opacity") / 100f;
         // Inhalt frei wählbar; eine Zeile = alles in einer Leiste, zwei Zeilen = Spieler oben, Welt unten
-        List<Part> top = new ArrayList<>(List.of(new Part(Ui.Icon.PLANET, "")));
+        List<Part> top = new ArrayList<>(List.of(new Part(Ui.Icon.LOGO, "")));
         if (settings.on("island.isname")) top.add(new Part(Ui.Icon.PERSON, settings.on("nameprotect.island") ? Visuals.protectName(nickname(client)) : nickname(client)));
         if (settings.on("island.isfps")) top.add(new Part(Ui.Icon.FPS, client.getCurrentFps() + " fps"));
         if (settings.on("island.isping")) top.add(new Part(Ui.Icon.CLOUD, ping(client) + " ms"));
@@ -1476,12 +1485,44 @@ public final class Hud {
                     value = part.text();
                     unit = "";
                 }
-                Ui.bold(context, value, cursor + 12.5f, y + 4.5f, 0xFFF2F4F8);
+                if (part.icon() == Ui.Icon.FPS) rollingFps(context, value, "", cursor + 12.5f, y + 4.5f, 0xF2F4F8, true);
+                else Ui.bold(context, value, cursor + 12.5f, y + 4.5f, 0xFFF2F4F8);
                 if (!unit.isEmpty()) Ui.text(context, unit, cursor + 14.5f + Ui.boldWidth(value), y + 4.5f, 0xFF9DA5B6);
             }
             cursor += cleanWidth(part) + 11;
         }
         return width;
+    }
+
+    private static String fpsShown = "", fpsBefore = "";
+    private static long fpsChanged;
+
+    /** Bildrate wie auf einer Klappzahlen-Uhr: geänderte Ziffern rollen hoch, wenn sie steigt, und herunter, wenn sie fällt */
+    private static void rollingFps(DrawContext context, String value, String unit, float x, float y, int rgb, boolean bold) {
+        long now = System.currentTimeMillis();
+        if (!value.equals(fpsShown)) {
+            fpsBefore = fpsShown;
+            fpsShown = value;
+            fpsChanged = now;
+        }
+        int same = 0; // feste Ziffern vorn; bei anderer Stellenzahl rollt alles
+        if (fpsBefore.length() == value.length()) while (same < value.length() && fpsBefore.charAt(same) == value.charAt(same)) same++;
+        float k = (now - fpsChanged) / 280f;
+        if (k >= 1 || fpsBefore.isEmpty()) {
+            digits(context, value + unit, x, y, 0xFF000000 | rgb, bold);
+            return;
+        }
+        boolean rising = Integer.parseInt(value) > Integer.parseInt(fpsBefore);
+        float eased = Anim.easeOutCubic(k), travel = rising ? 7 : -7, at = x + Ui.measure(value.substring(0, same), bold);
+        if (same > 0) digits(context, value.substring(0, same), x, y, 0xFF000000 | rgb, bold);
+        digits(context, fpsBefore.substring(same), at, y - travel * eased, Ui.alpha(rgb, 1 - eased * 1.3f), bold);
+        digits(context, value.substring(same), at, y + travel * (1 - eased), Ui.alpha(rgb, eased), bold);
+        if (!unit.isEmpty()) digits(context, unit, x + Ui.measure(value, bold), y, 0xFF000000 | rgb, bold);
+    }
+
+    private static void digits(DrawContext context, String text, float x, float y, int argb, boolean bold) {
+        if (bold) Ui.bold(context, text, x, y, argb);
+        else Ui.text(context, text, x, y, argb);
     }
 
     private static float cleanWidth(Part part) {
@@ -1500,11 +1541,12 @@ public final class Hud {
         for (int i = 0; i < parts.size(); i++) {
             Part part = parts.get(i);
             if (i > 0) Ui.round(context, cursor - 6, y + 4.5f, 0.6f, 6, 0, 0x2EFFFFFF);
-            if (part.text().isEmpty()) Ui.icon(context, part.icon(), cursor - 0.5f, y + 1.5f, 12, 0xFF000000 | color); // Planet, taumelt langsam
+            if (part.text().isEmpty()) Ui.icon(context, part.icon(), cursor - 0.5f, y + 1.5f, 12, 0xFF000000 | color);
             else {
                 // kleine Schleifen-Animation je Icon (tools/icons.py); der Text bleibt ruhig und voll lesbar
                 Ui.islandIcon(context, part.icon(), cursor - 0.5f, y + 3, 9, Ui.alpha(color, 0.75f));
-                Ui.text(context, part.text(), cursor + 12, y + 3.5f, 0xFFE8E8EE);
+                if (part.icon() == Ui.Icon.FPS) rollingFps(context, part.text().replace(" fps", ""), " fps", cursor + 12, y + 3.5f, 0xE8E8EE, false);
+                else Ui.text(context, part.text(), cursor + 12, y + 3.5f, 0xFFE8E8EE);
             }
             cursor += partWidth(part) + 11;
         }
@@ -1864,7 +1906,9 @@ public final class Hud {
         else Ui.card(context, x, y, 28, 26, 5, color, 0.8f);
         Ui.bold(context, label, x + (28 - Ui.boldWidth(label)) / 2f, y + 4, pressed ? 0xFF000000 : WHITE);
         String value = cps + " CPS";
+        Ui.hudText(false); // schmale Taste: normale Schriftgröße
         Ui.text(context, value, x + (28 - Ui.width(value)) / 2f, y + 14.5f, pressed ? 0xB3000000 : SOFT);
+        Ui.hudText(true);
     }
 
     private static void key(DrawContext context, KeyBinding binding, String label, int x, int y, int w, int color) {
@@ -2188,9 +2232,9 @@ public final class Hud {
             float fade = Math.min(1, (Math.abs(diff) - 6) / 8f); // fast genau vorn: der Punkt selbst ist im Bild
             if (fade <= 0) continue;
             float alpha = fade * (float) Math.max(0.45, 1 - distance / 400);
-            int color = Ui.mix(point.color(), 0xFFFFFF, 0.8f); // fast weiß wie ein Navigationspfeil, leicht getönt
-            used = navArrow(quads, used, cx, cy, diff, 30, 10, color, alpha);
-            if (settings.on("waypoints.arrowdistance")) labels.add(new float[] {navX(cx, diff, 30), navY(cy, diff, 30) + 8.5f, (float) distance, alpha});
+            int color = Ui.mix(point.color(), 0xE4E7EE, 0.9f); // fast weiß wie ein Navigationspfeil, leicht getönt
+            used = navArrow(quads, used, cx, cy, diff, 34, 9, color, alpha);
+            if (settings.on("waypoints.arrowdistance")) labels.add(new float[] {navX(cx, diff, 34), navY(cy, diff, 34) + 7, (float) distance, alpha});
         }
         navDraw(context, quads, used);
         // Entfernung klein unter jedem Pfeil, waagrecht (wie die Beschriftung unter einem Navigationspfeil)
@@ -2206,7 +2250,7 @@ public final class Hud {
     }
 
     /**
-     * Ein Navigationspfeil (Flosse mit weichem Schein) im Kreis um (cx, cy), Spitze nach außen; diff in Grad, 0 = oben/geradeaus.
+     * Ein Navigationspfeil (kurzer, runder Pfeil) im Kreis um (cx, cy), Spitze nach außen; diff in Grad, 0 = oben/geradeaus.
      * Schreibt 28 Werte ab used in quads und gibt das neue Ende zurück; gezeichnet wird mit navDraw.
      */
     static int navArrow(float[] quads, int used, float cx, float cy, double diff, float radius, float half, int rgb, float alpha) {

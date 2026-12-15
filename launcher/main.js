@@ -37,7 +37,7 @@ function log(...parts) {
   } catch { /* ohne Protokoll weiter */ }
 }
 
-/* ---------- WhiteVisuals-Konto ---------- */
+/* ---------- NightClient-Konto ---------- */
 const sessionFile = () => path.join(app.getPath('userData'), 'session.bin');
 /* Mit der Windows-Anmeldung verschlüsselt; ohne Verschlüsselung bleibt die Sitzung nur im Speicher */
 async function saveSession(token) {
@@ -230,7 +230,7 @@ handle('play', async () => {
     progress(10);
     const instance = mc.prepareOffline(settings.gameDir, settings, bundleNow(), { update: modNow()?.file ?? null, server: release.server });
     progress(35);
-    // WhiteVisuals account data is separate from the local offline Minecraft identity.
+    // NightClient account data is separate from the local offline Minecraft identity.
     account.writeOwned(instance, session.me, session.beta);
     try { account.writeLinkCode(instance, (await api('POST', '/api/me/link-code')).code); } catch (error) { log('Verknüpfungscode:', error.code || ''); }
     progress(50);
@@ -311,8 +311,8 @@ handle('sendReport', async () => {
   const files = report.collect({ instance: mc.instanceDir(settings.gameDir), launcherLog: logFile() });
   const german = settings.lang === 'de';
   const answer = await dialog.showMessageBox(win, {
-    type: 'question', buttons: german ? ['Abbrechen', 'Senden'] : ['Cancel', 'Send'], defaultId: 0, cancelId: 0, title: 'WhiteVisuals',
-    message: german ? 'Fehlerbericht an WhiteVisuals senden?' : 'Send the error report to WhiteVisuals?',
+    type: 'question', buttons: german ? ['Abbrechen', 'Senden'] : ['Cancel', 'Send'], defaultId: 0, cancelId: 0, title: 'NightClient',
+    message: german ? 'Fehlerbericht an NightClient senden?' : 'Send the error report to NightClient?',
     detail: `${german ? 'Zugangsdaten, Namen, Chat und Adressen werden vorher entfernt. Enthalten:' : 'Sign-in data, names, chat and addresses are removed first. Included:'}\n\n${files.map((f) => f.name).join('\n')}`,
   });
   if (answer.response !== 1) return { canceled: true };
@@ -331,7 +331,7 @@ ipcMain.on('window', (event, action) => {
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 1180, height: 740, minWidth: 940, minHeight: 620, frame: false, show: false, backgroundColor: '#000000', title: 'WhiteVisuals Launcher',
+    width: 1180, height: 740, minWidth: 940, minHeight: 620, frame: false, show: false, backgroundColor: '#000000', title: 'NightClient Launcher',
     icon: path.join(__dirname, 'ui', 'icon.png'), // Taskleiste beim Start aus dem Quellordner; die .exe hat build/icon.ico
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false },
   });

@@ -1,7 +1,7 @@
 {
   "name": "whitevisuals-launcher",
   "productName": "WhiteVisuals Launcher",
-  "version": "0.4.17",
+  "version": "0.5.4",
   "description": "WhiteVisuals Launcher",
   "author": "WhiteVisuals",
   "private": true,
@@ -40,7 +40,8 @@
       "perMachine": false,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "WhiteVisuals",
+      "shortcutName": "NightClient",
+      "uninstallDisplayName": "NightClient",
       "artifactName": "WhiteVisuals-Setup.exe"
     },
     "extraResources": [

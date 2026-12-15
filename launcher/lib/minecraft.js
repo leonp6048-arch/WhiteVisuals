@@ -66,7 +66,7 @@ function readSettings(file) {
 
 const failure = (code) => Object.assign(new Error(code), { code });
 
-/* ---------- WhiteVisuals-Mod ---------- */
+/* ---------- NightClient-Mod ---------- */
 
 const MOD_MC = '1.21.11';
 const FABRIC = require(`./fabric-${MOD_MC}.json`);
@@ -123,7 +123,7 @@ function readProfiles(gameDir) {
   });
 }
 
-/* Legt im offiziellen Launcher das Profil „WhiteVisuals“ an. Fremde Profile bleiben unverändert.
+/* Legt im offiziellen Launcher das Profil „NightClient“ an. Fremde Profile bleiben unverändert.
    Vor der ersten Änderung entsteht eine Sicherung; bei unlesbarer Datei wird nichts geschrieben. */
 function saveProfile(gameDir, { version, ram, instance }, now = new Date().toISOString()) {
   if (!listVersions(gameDir).includes(version)) throw failure('noVersion');
@@ -134,7 +134,7 @@ function saveProfile(gameDir, { version, ram, instance }, now = new Date().toISO
     const profiles = data.profiles && typeof data.profiles === 'object' ? data.profiles : {};
     const old = profiles.whitevisuals ?? {};
     profiles.whitevisuals = {
-      ...old, gameDir: instance, name: 'WhiteVisuals', type: 'custom', icon: old.icon ?? 'Quartz_Block',
+      ...old, gameDir: instance, name: 'NightClient', type: 'custom', icon: old.icon ?? 'Quartz_Block',
       created: old.created ?? now, lastUsed: now, lastVersionId: version, javaArgs: `-Xmx${ram}G`,
     };
     writeJson(file, { ...data, profiles });
@@ -152,7 +152,7 @@ function saveClientConfig(gameDir, { look, lang }) {
 }
 
 /* ---------- Sodium, Iris, Complementary Reimagined ----------
-   Eigenständige Projekte, nicht Teil von WhiteVisuals: der Launcher lädt die offiziellen Dateien direkt von Modrinth.
+   Eigenständige Projekte, nicht Teil von NightClient: der Launcher lädt die offiziellen Dateien direkt von Modrinth.
    Feste Versionen (mit diesen ist die Mod getestet); die Modrinth-API nennt Adresse und Prüfsummen, die zu den
    eingetragenen passen müssen. Geprüft werden Größe, SHA-1 und SHA-512. Complementary darf laut Lizenz (1.2.d) nicht
    mitgeliefert werden, Sodium und Iris werden es ebenfalls nicht.
@@ -296,7 +296,7 @@ function prepare(gameDir, settings, bundle = BUNDLE, { update = null, server = '
   return instance;
 }
 
-/* Direct-start path: install WhiteVisuals into its private instance without editing launcher_profiles.json. */
+/* Direct-start path: install NightClient into its private instance without editing launcher_profiles.json. */
 function prepareOffline(gameDir, settings, bundle = BUNDLE, { update = null, server = '' } = {}) {
   if (!bundleJars(bundle)) throw failure('noBundle');
   installFabric(gameDir);
@@ -539,9 +539,9 @@ async function buildOfflineLaunch(gameDir, instance, username, ram, reportProgre
   const variables = {
     auth_player_name: username, version_name: versionId, game_directory: instance,
     assets_root: assetsDir, assets_index_name: assetIndex.id, auth_uuid: offlineUuid(username),
-    auth_access_token: '0', user_type: 'legacy', version_type: 'WhiteVisuals',
+    auth_access_token: '0', user_type: 'legacy', version_type: 'NightClient',
     clientid: '', auth_xuid: '', resolution_width: '1280', resolution_height: '720',
-    natives_directory: nativeDir, launcher_name: 'WhiteVisuals Launcher', launcher_version: '1',
+    natives_directory: nativeDir, launcher_name: 'NightClient Launcher', launcher_version: '1',
     classpath: classpathJars.join(path.delimiter), path: logging ? path.join(assetsDir, 'log_configs', logging.id) : '',
   };
   const jvm = [...argumentValues(base.arguments?.jvm, variables), ...argumentValues(FABRIC.arguments?.jvm, variables)];

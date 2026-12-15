@@ -1,6 +1,6 @@
-# Third-party software in WhiteVisuals
+# Third-party software in NightClient
 
-WhiteVisuals is not an official Minecraft product. It is not approved by or associated with Mojang or Microsoft.
+NightClient is not an official Minecraft product. It is not approved by or associated with Mojang or Microsoft.
 The jar contains no Minecraft files.
 
 ## Included in whitevisuals-<version>.jar (unmodified, as nested jars in META-INF/jars/)
@@ -26,5 +26,5 @@ SIL Open Font License 1.1 (OFL-1.1.txt).
 ## Not included: Complementary Reimagined
 
 Shader pack by Complementary Development (https://www.complementary.dev), Complementary License Agreement 1.8.
-WhiteVisuals does not contain or redistribute it. On first start it is downloaded unmodified from its official
+NightClient does not contain or redistribute it. On first start it is downloaded unmodified from its official
 Modrinth page (https://modrinth.com/shader/complementary-reimagined) and its checksum is verified.

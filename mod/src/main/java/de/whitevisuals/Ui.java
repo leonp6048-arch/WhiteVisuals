@@ -17,7 +17,7 @@ import org.joml.Matrix3x2fStack;
  */
 final class Ui {
     /** Reihenfolge wie in assets.py */
-    enum Icon { PLANET, PERSON, FPS, CLOUD, CLOCK, PIN, SIGNAL, GAUGE, GLOBE, SLIDERS, GEAR, POWER, SEARCH, DOTS, HEART, LAYOUT, SPARK, SUN, HAND, SHIELD, PENCIL, EXPORT, CLOSE, QUESTION, EYE, STAR, CUBE, WING, CROWN, SWORD, DROP, WAVE, BOLT, TARGET, CHEST, MIC, CHAT, PAW, PALETTE, STEPS, FIRE, NOTE, CAMERA, KEY, PLAY }
+    enum Icon { LOGO, PERSON, FPS, CLOUD, CLOCK, PIN, SIGNAL, GAUGE, GLOBE, SLIDERS, GEAR, POWER, SEARCH, DOTS, HEART, LAYOUT, SPARK, SUN, HAND, SHIELD, PENCIL, EXPORT, CLOSE, QUESTION, EYE, STAR, CUBE, WING, CROWN, SWORD, DROP, WAVE, BOLT, TARGET, CHEST, MIC, CHAT, PAW, PALETTE, STEPS, FIRE, NOTE, CAMERA, KEY, PLAY }
 
     // Schriftgrößen in Pixeln, Listen wie in assets.py
     private static final int[] SIZES = {6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 30, 32, 34, 36, 38, 40};
@@ -25,6 +25,13 @@ final class Ui {
     private static final int[] ICON_SIZES = {8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 44, 48, 52, 56, 60, 64};
     /** Schriftgröße in GUI-Einheiten (Geviert) */
     private static final float EM = 7.5f;
+    /** Das HUD schreibt etwas größer (Hud.render stellt um und danach zurück), damit kleine Schrift nicht gedrungen wirkt */
+    static final float HUD_EM = 8.2f;
+    static float em = EM;
+
+    static void hudText(boolean on) {
+        em = on ? HUD_EM : EM;
+    }
 
     static final Identifier HUE = id("textures/gui/hue.png");
     static final Identifier RAMP = id("textures/gui/ramp.png");
@@ -59,13 +66,13 @@ final class Ui {
     /** Gemessene Breiten je Größe und Text; Text wie „111 fps“ wechselt selten, Messen kostet je Zeichen */
     private static final Map<String, Float> WIDTHS = new HashMap<>();
 
-    private static float measure(String value, boolean bold) {
-        int size = nearest(bold ? BOLD_SIZES : SIZES, EM * gui());
-        String key = (bold ? -size : size) + "|" + value;
+    static float measure(String value, boolean bold) {
+        int size = nearest(bold ? BOLD_SIZES : SIZES, em * gui());
+        String key = (bold ? -size : size) + (em == EM ? "|" : "h") + value;
         Float known = WIDTHS.get(key);
         if (known != null) return known;
         if (WIDTHS.size() > 2048) WIDTHS.clear(); // wechselnde Zahlen: Speicher klein halten
-        float width = MinecraftClient.getInstance().textRenderer.getWidth(styled(value, bold, size)) * EM / size;
+        float width = MinecraftClient.getInstance().textRenderer.getWidth(styled(value, bold, size)) * em / size;
         WIDTHS.put(key, width);
         return width;
     }
@@ -80,7 +87,7 @@ final class Ui {
 
     /** Breite von fettem Text, wie er unter einer Skalierung wirklich gezeichnet wird (andere Schriftgröße, andere Laufweite) */
     static float boldWidth(String value, float scale) {
-        float wanted = EM * gui() * scale;
+        float wanted = em * gui() * scale;
         int size = nearest(BOLD_SIZES, wanted);
         float rest = wanted / size;
         return MinecraftClient.getInstance().textRenderer.getWidth(styled(value, true, size))
@@ -108,11 +115,11 @@ final class Ui {
         if ((faded(argb) >>> 24) < 4) return; // fast unsichtbar: das Spiel würde so blassen Text sonst deckend zeichnen
         Matrix3x2fStack matrices = context.getMatrices();
         // Schriftgröße aus der Höhe; nur waagrecht gestauchter Text (lange Namen) bleibt gleich hoch und wird schmaler
-        float gui = gui(), wanted = EM * gui * matrices.m11(), condense = matrices.m00() / matrices.m11();
+        float gui = gui(), wanted = em * gui * matrices.m11(), condense = matrices.m00() / matrices.m11();
         int size = nearest(bold ? BOLD_SIZES : SIZES, wanted);
         float rest = wanted / size;
         int px = Math.round((matrices.m00() * x + matrices.m20()) * gui);
-        int baseline = Math.round((matrices.m11() * (y + 7) + matrices.m21()) * gui);
+        int baseline = Math.round((matrices.m11() * (y + 7 + (em - EM) * 0.35f) + matrices.m21()) * gui);
         matrices.pushMatrix();
         matrices.identity();
         matrices.scale(1 / gui, 1 / gui);
@@ -326,20 +333,16 @@ final class Ui {
         float band = Math.max(16, width * 0.3f), middle = x - band + k * (width + band * 2) * 1.6f; // nach dem Durchlauf eine Pause
         // viele schmale Lagen, außen fast nichts: ein weicher Schimmer ohne sichtbare Kanten
         for (int layer = 1; layer <= 14; layer++) {
-            float half = band / 2 * layer / 14f, left = Math.max(x + radius, middle - half), right = Math.min(x + width - radius, middle + half);
-            if (right - left > 0.5f) round(context, left, y + 0.6f, right - left, height - 1.2f, 0, alpha(0xFFFFFF, 0.0045f * opacity));
+            float half = band / 2 * layer / 14f, left = middle - half, right = middle + half;
+            // nur Lagen, die ganz hineinpassen: abgeschnitten bildeten sie am Rand eine harte Kante
+            if (left >= x + radius && right <= x + width - radius) round(context, left, y + 0.6f, right - left, height - 1.2f, 0, alpha(0xFFFFFF, 0.0045f * opacity));
         }
-    }
-
-    static void toggle(DrawContext context, float x, float y, int accent, float progress) {
-        round(context, x, y, 16, 9, 4.5f, alpha(mix(0x2A2A30, accent, progress), 1));
-        round(context, x + 1.5f + 7 * progress, y + 1.5f, 6, 6, 3, alpha(mix(0x9A9AA2, 0x0A0A0C, progress), 1));
     }
 
     /** Icon mit der Kantenlänge size, passend zur Pixelgröße gewählt */
     private static final int[] LOGO_SIZES = {12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 36, 40, 44, 48, 56, 64, 72, 80, 96, 112, 128};
 
-    /** Saturn-Logo (textures/gui/logo/<px>.png), immer in echter Bildschirmgröße, nie verwaschen skaliert */
+    /** NightClient-Zeichen (textures/gui/logo/<px>.png), immer in echter Bildschirmgröße, nie verwaschen skaliert */
     static void logo(DrawContext context, float x, float y, float size) {
         Matrix3x2fStack matrices = context.getMatrices();
         float gui = gui(), wanted = size * gui * matrices.m00();
@@ -354,11 +357,10 @@ final class Ui {
         matrices.popMatrix();
     }
 
-    /** Größen der Modul-Icons und Planeten-Bilder (tools/icons.py) */
+    /** Größen der Modul-Icons (tools/icons.py) */
     private static final int[] STRIP_SIZES = {8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 44, 48};
     /** Reihenfolge der Modul-Icons: wie die Module in Catalog (tools/icons.py liest dieselbe Reihenfolge) */
     private static java.util.List<String> moduleOrder, addonOrder;
-    static final int PLANET_FRAMES = 24;
 
     /** Eigenes Icon eines Moduls (Glas-Stil); unbekannte Module bekommen das Icon ihrer Kategorie */
     static boolean moduleIcon(DrawContext context, String module, float x, float y, float size, int argb) {
@@ -375,12 +377,6 @@ final class Ui {
         }
         strip(context, "modicons", STRIP_SIZES, index, moduleOrder.size(), x, y, size, argb);
         return true;
-    }
-
-    /** Planet mit Ring, der langsam taumelt (24 Bilder in 6 Sekunden), sonst wie ein Icon */
-    static void planet(DrawContext context, float x, float y, float size, int argb) {
-        int frame = (int) (System.currentTimeMillis() / 250 % PLANET_FRAMES);
-        strip(context, "planet", STRIP_SIZES, frame, PLANET_FRAMES, x, y, size, argb);
     }
 
     /** Animierte Island-Icons (tools/icons.py, ISLAND): Icon → Platz im Streifen und Dauer einer Schleife in ms */
@@ -400,10 +396,6 @@ final class Ui {
     }
 
     static void icon(DrawContext context, Icon icon, float x, float y, float size, int argb) {
-        if (icon == Icon.PLANET) {
-            planet(context, x, y, size, argb);
-            return;
-        }
         strip(context, "icons", ICON_SIZES, icon.ordinal(), Icon.values().length, x, y, size, argb);
     }
 

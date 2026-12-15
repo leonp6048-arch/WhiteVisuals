@@ -81,7 +81,7 @@
     const L = lang(), total = DATA.modules.length, max = Math.max(...DATA.cats.map((c) => DATA.modules.filter((m) => m.cat === c).length));
     const row = (name, text, n, of, big) => `<div class="cbar${big ? ' cbar-big' : ''}" style="--v:${(n / of * 100).toFixed(1)}%">
       <div class="cbar-head"><b>${esc(name)}</b><span>${n}</span></div><p>${esc(text)}</p><i></i></div>`;
-    root.innerHTML = row('WhiteVisuals', t('bars.total'), total, total, true)
+    root.innerHTML = row('NightClient', t('bars.total'), total, total, true)
       + DATA.cats.map((c) => row(DATA.catNames[c][L], t(`bars.${c}`), DATA.modules.filter((m) => m.cat === c).length, max)).join('');
   }
 

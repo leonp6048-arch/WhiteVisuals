@@ -63,8 +63,8 @@ public final class MainMenu {
         Matrix3x2fStack matrices = context.getMatrices();
         matrices.pushMatrix();
         matrices.translate((1 - ease) * -10, 0);
-        Ui.logo(context, x - 2, y - 3.5f, 16);
-        Ui.bold(context, "WhiteVisuals", x + 16, y + 1, 0xF2FFFFFF);
+        Ui.logo(context, x - 1.5f, y - 2.5f, 14);
+        Ui.bold(context, "NightClient", x + 16, y + 1, 0xF2FFFFFF);
         if (height >= 190) {
             String name = MinecraftClient.getInstance().getSession().getUsername() + ".";
             matrices.pushMatrix();
@@ -96,7 +96,7 @@ public final class MainMenu {
 
     /** Unten rechts: Glas-Chip mit Logo, Name, Version und Spielversion; oben rechts der Hinweis auf das Modulmenü */
     private static void version(DrawContext context, int width, int height) {
-        String name = "WhiteVisuals", own = "v" + UpdateCheck.current(), game = "Minecraft 1.21.11";
+        String name = "NightClient", own = "v" + UpdateCheck.current(), game = "Minecraft 1.21.11";
         float w = 30 + Ui.boldWidth(name) + Ui.width(own) + 15 + Ui.width(game), h = 17, x = width - 8 - w, y = height - 8 - h;
         Ui.round(context, x, y, w, h, 8.5f, 0x8C0B0B10);
         Ui.outline(context, x, y, w, h, 8.5f, 0x26FFFFFF);
@@ -234,7 +234,7 @@ public final class MainMenu {
         Matrix3x2fStack matrices = context.getMatrices();
         matrices.pushMatrix();
         matrices.translate(0, (1 - ease) * -6);
-        String brand = "WhiteVisuals";
+        String brand = "NightClient";
         float bw = 16 + 4 + Ui.boldWidth(brand), bx = (width - bw) / 2f;
         Ui.logo(context, bx, top - 2, 14);
         Ui.bold(context, brand, bx + 20, top + 1, Ui.alpha(0xFFFFFF, ease));
@@ -243,7 +243,7 @@ public final class MainMenu {
         var server = client.getCurrentServerEntry();
         if (client.isInSingleplayer() && client.getServer() != null) {
             chips.add(new Object[] {Ui.Icon.PERSON, Text.translatable("menu.singleplayer").getString()});
-            chips.add(new Object[] {Ui.Icon.PLANET, client.getServer().getSaveProperties().getLevelName()});
+            chips.add(new Object[] {Ui.Icon.GLOBE, client.getServer().getSaveProperties().getLevelName()});
         } else if (server != null) {
             chips.add(new Object[] {Ui.Icon.GLOBE, server.isRealm() ? "Realms" : server.address});
             if (client.getNetworkHandler() != null) chips.add(new Object[] {Ui.Icon.PERSON, client.getNetworkHandler().getPlayerList().size() + " " + Text.translatable("whitevisuals.pause.online").getString()});

@@ -34,7 +34,7 @@
     bright: () => world(6, 0.15, 'pv-bright'),
     norender: () => `${world(2)}<i class="pv-veil"></i><span class="pv-label">${t('pv.reduced')}</span>`,
     targethud: () => `<div class="hud pv-target"><canvas class="avatar" data-view="face"></canvas><div><b>Skyline_</b><div class="bar"><i style="width:72%"></i></div><small>14,5 ${t('pv.health')} · ${t('pv.armor')} 16 · 3,2 m</small></div></div>`,
-    watermark: () => `<div class="hud pv-mark">${mark}<b>WhiteVisuals</b><span>${t('pv.default')}</span></div>`,
+    watermark: () => `<div class="hud pv-mark">${mark}<b>NightClient</b><span>${t('pv.default')}</span></div>`,
     fps: () => '<div class="hud pv-fps"><span><b>144</b> FPS</span><span><b>23</b> ms</span></div>',
     keys: () => rows([['Zoom', 'C'], ['Fullbright', 'B'], [t('pv.editor'), 'H']]),
     potions: () => rows([[t('pv.speed'), '1:24'], [t('pv.night'), '4:02'], [t('pv.strength'), '0:37']]),

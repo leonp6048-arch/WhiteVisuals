@@ -10,4 +10,8 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 public interface GameRendererAccessor {
     @Accessor("pool")
     ObjectPool whitevisuals$pool();
+
+    /** für den Saturn am Himmel: er wird ohne Weltnebel gezeichnet */
+    @Accessor("fogRenderer")
+    net.minecraft.client.render.fog.FogRenderer whitevisuals$fogRenderer();
 }

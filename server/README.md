@@ -1,4 +1,4 @@
-# WhiteVisuals-Server
+# NightClient-Server
 
 Node.js (ab 22.13), Express, WebSocket. Datenbank: PostgreSQL über `DATABASE_URL`, sonst lokal SQLite.
 Der Server liefert auch die Website aus (nur `index.html`, die Rechtsseiten, `css/`, `js/`, `assets/`, `downloads/`).

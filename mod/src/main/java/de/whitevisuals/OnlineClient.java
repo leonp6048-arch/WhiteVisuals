@@ -53,7 +53,7 @@ public final class OnlineClient {
         online.webLook = OnlineClient::applyWebLook;
         online.linkFile = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("whitevisuals").resolve("link.txt");
         online.notices = notice -> client.execute(() -> SystemToast.add(client.getToastManager(), SystemToast.Type.PERIODIC_NOTIFICATION,
-            Text.literal("WhiteVisuals"), Text.translatable(notice[0], notice[1])));
+            Text.literal("NightClient"), Text.translatable(notice[0], notice[1])));
         online.voice = Voice::receive;
         online.groupChat = message -> client.execute(() -> showGroupChat(client, message));
     }

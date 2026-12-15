@@ -2575,8 +2575,7 @@ final class WorldFx {
                     line(sky(az + k * 7, el, R * 0.95), sky(az + k * 7 - 1.4, el + 3, R * 0.95), 0.09, 0xFFFFFF, (float) a.applyAsDouble(0.8 * Math.sin(Math.PI * k)));
                 }
             }
-            case "saturn" -> saturn(Math.min(1, settings.number("sky.brightness") / 80f) * fade, R, // dunkle, mittlere und helle Bänder, dann die Ringe
-                custom ? new int[] {Ui.mix(primary, 0x000000, 0.45f), primary, Ui.mix(primary, 0xFFFFFF, 0.6f)} : new int[] {0xB08A58, 0xDDBE8A, 0xFFF1D0}, custom ? secondary : 0xF2E2C4);
+            case "saturn" -> saturn(Math.min(1, settings.number("sky.brightness") / 80f) * fade, R, contrast, custom ? primary : 0xFFFFFF, custom ? secondary : 0xD6D6DC);
             case "galaxy" -> { // Spiralgalaxie: warmer Kern, zwei Arme aus Sternen und Staubwolken, dreht sich langsam
                 Vec3d centre = sky(70, 38, R);
                 Vec3d dir = centre.subtract(eye).normalize();
@@ -2746,19 +2745,31 @@ final class WorldFx {
     }
 
     /** Saturn: fertiges Bild (SaturnArt) auf einem Viereck fest am Himmel; außerhalb des Blickfelds gar nicht */
-    private void saturn(float alpha, double R, int[] body, int ringColor) {
+    private void saturn(float alpha, double R, double contrast, int ringColor, int bandColor) {
         double half = 9 * settings.number("sky.size") / 100.0 * SaturnArt.HALF;
         Vec3d centre = sky(120, 30, R);
-        if (!SaturnArt.ready(body, ringColor, 0.05 + 0.16 * settings.number("sky.softness") / 100.0) || outside(centre.x, centre.y, centre.z, half * 1.42)) return;
+        if (!SaturnArt.ready(ringColor, bandColor, 0.05 + 0.1 * settings.number("sky.softness") / 100.0, contrast) || outside(centre.x, centre.y, centre.z, half * 1.42)) return;
         Vec3d dir = centre.subtract(eye).normalize(), r = dir.crossProduct(new Vec3d(0, 1, 0)).normalize(), u = r.crossProduct(dir).normalize();
         r = r.multiply(half);
         u = u.multiply(half);
-        buffer = consumers.getBuffer(RenderLayers.eyes(SaturnArt.TEXTURE));
+        var layer = RenderLayers.eyes(SaturnArt.TEXTURE);
+        buffer = consumers.getBuffer(layer);
         // unten links, unten rechts, oben rechts, oben links: zeigt zur Kamera
         vertex(centre.subtract(r).subtract(u), 0xFFFFFF, alpha, 0, 1);
         vertex(centre.add(r).subtract(u), 0xFFFFFF, alpha, 1, 1);
         vertex(centre.add(r).add(u), 0xFFFFFF, alpha, 1, 0);
         vertex(centre.subtract(r).add(u), 0xFFFFFF, alpha, 0, 0);
+        // ohne Weltnebel: der färbte den Planeten sonst in der Nebelfarbe ein (bei schwarzem Himmel war er fast unsichtbar)
+        if (consumers instanceof net.minecraft.client.render.VertexConsumerProvider.Immediate immediate) {
+            var fog = com.mojang.blaze3d.systems.RenderSystem.getShaderFog();
+            com.mojang.blaze3d.systems.RenderSystem.setShaderFog(((de.whitevisuals.mixin.GameRendererAccessor) MinecraftClient.getInstance().gameRenderer)
+                .whitevisuals$fogRenderer().getFogBuffer(net.minecraft.client.render.fog.FogRenderer.FogType.NONE));
+            try {
+                immediate.draw(layer);
+            } finally {
+                com.mojang.blaze3d.systems.RenderSystem.setShaderFog(fog);
+            }
+        }
         buffer = consumers.getBuffer(RenderLayers.eyes(GLOW));
     }
 

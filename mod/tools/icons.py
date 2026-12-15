@@ -430,17 +430,14 @@ ISLAND = ["person", "fps", "cloud", "clock", "pin", "signal", "gauge"]
 
 
 def fin():
-    """Pfeil am Fadenkreuz: Navigationspfeil (abgerundetes Dreieck, unten eingekerbt), Spitze oben, mit weichem Schein; gefiltert"""
+    """Pfeil am Fadenkreuz: kurzer, breiter Pfeil mit runden Ecken und Kerbe hinten, Spitze oben; gefiltert"""
     from PIL import ImageFilter
     S = 1024
     shape = Image.new("L", (S, S), 0)
     # Spitze, rechte Ecke, Kerbe, linke Ecke; Ecken danach durch Weichzeichnen und Schwelle gerundet
-    ImageDraw.Draw(shape).polygon([(512, 210), (790, 800), (512, 650), (234, 800)], fill=255)
-    shape = shape.filter(ImageFilter.GaussianBlur(26)).point(lambda v: 255 if v > 150 else 0)
-    shape = shape.filter(ImageFilter.GaussianBlur(3))
-    glow = shape.filter(ImageFilter.GaussianBlur(70)).point(lambda v: min(255, int(v * 1.25)))
-    img = ImageChops.lighter(shape, glow.point(lambda v: int(v * 0.8)))
-    return img.resize((128, 128), Image.LANCZOS)
+    ImageDraw.Draw(shape).polygon([(512, 130), (880, 830), (512, 640), (144, 830)], fill=255)
+    shape = shape.filter(ImageFilter.GaussianBlur(72)).point(lambda v: 255 if v > 118 else 0)
+    return shape.filter(ImageFilter.GaussianBlur(5)).resize((128, 128), Image.LANCZOS)
 
 
 def module_order():
@@ -452,56 +449,6 @@ def draw_module(name):
     pen = Pen()
     ICONS[name](pen)
     return pen.img
-
-
-def planet(frame):
-    """Kugel mit Schattierung und Glanz, Ring geneigt; frame dreht die Ringneigung einmal im Kreis (sanftes Taumeln)"""
-    S = 4 * G
-    img = Image.new("L", (S, S), 0)
-    phase = frame / FRAMES * 2 * math.pi
-    tilt = math.radians(-22 + 8 * math.sin(phase))
-    cx = cy = S / 2
-    rad = S * 0.27
-    # Kugel: von oben links beleuchtet, unten rechts dunkler (Glas: nie ganz durchsichtig)
-    sphere = Image.new("L", (S, S), 0)
-    px = sphere.load()
-    lx, ly, lz = -0.5, -0.6, 0.62
-    for y in range(int(cy - rad) - 1, int(cy + rad) + 2):
-        for x in range(int(cx - rad) - 1, int(cx + rad) + 2):
-            nx, ny = (x + 0.5 - cx) / rad, (y + 0.5 - cy) / rad
-            d = nx * nx + ny * ny
-            if d > 1:
-                continue
-            nz = math.sqrt(1 - d)
-            light = max(0.0, nx * lx + ny * ly + nz * lz)
-            band = 0.06 * math.sin((ny * math.cos(tilt) - nx * math.sin(tilt)) * 9)  # feine Bänder wie bei Saturn
-            px[x, y] = int(255 * min(1.0, 0.42 + 0.55 * light + band))
-    edge = Image.new("L", (S, S), 0)
-    ImageDraw.Draw(edge).ellipse([cx - rad, cy - rad, cx + rad, cy + rad], outline=255, width=int(S * 0.018))
-    sphere = ImageChops.lighter(sphere, edge)
-
-    def ring(back):
-        layer = Image.new("L", (S, S), 0)
-        r = ImageDraw.Draw(layer)
-        rx, ry = S * 0.46, S * 0.46 * (0.26 + 0.05 * math.cos(phase))
-        r.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], outline=255, width=int(S * 0.04))
-        r.ellipse([cx - rx * 0.86, cy - ry * 0.86, cx + rx * 0.86, cy + ry * 0.86], outline=150, width=int(S * 0.016))
-        # hintere Hälfte (oben) liegt hinter der Kugel, vordere (unten) davor
-        r.rectangle([0, cy, S, S] if back else [0, 0, S, cy], fill=0)
-        return layer.rotate(math.degrees(tilt), resample=Image.BICUBIC, center=(cx, cy))
-
-    img = ImageChops.lighter(img, ring(True))
-    cut = Image.new("L", (S, S), 0)
-    ImageDraw.Draw(cut).ellipse([cx - rad - S * 0.012, cy - rad - S * 0.012, cx + rad + S * 0.012, cy + rad + S * 0.012], fill=255)
-    img.paste(0, (0, 0), cut)  # Ring hinten von der Kugel verdeckt
-    img = ImageChops.lighter(img, sphere)
-    front = ring(False)
-    gap = Image.new("L", (S, S), 0)  # schmale dunkle Fuge, wo der Ring vor der Kugel liegt
-    gap.paste(front.point(lambda v: 255 if v > 0 else 0).filter(__import__("PIL.ImageFilter").ImageFilter.MaxFilter(9)), (0, 0))
-    img.paste(0, (0, 0), ImageChops.multiply(gap, sphere.point(lambda v: 255 if v > 0 else 0)))
-    img = ImageChops.lighter(img, front)
-    ImageDraw.Draw(img).ellipse([cx - rad * 0.55, cy - rad * 0.62, cx - rad * 0.3, cy - rad * 0.37], fill=255)  # Glanz
-    return img.resize((G, G), Image.LANCZOS)
 
 
 def white(mask):
@@ -522,14 +469,6 @@ def main():
         for i, master in enumerate(masters):
             strip.paste(master.resize((size, size), Image.LANCZOS), (i * size, 0))
         white(strip).save(out / f"{size}.png", optimize=True)
-    frames = [planet(f) for f in range(FRAMES)]
-    out = ASSETS / "planet"
-    out.mkdir(parents=True, exist_ok=True)
-    for size in SIZES:
-        strip = Image.new("L", (size * FRAMES, size), 0)
-        for i, frame in enumerate(frames):
-            strip.paste(frame.resize((size, size), Image.LANCZOS), (i * size, 0))
-        white(strip).save(out / f"{size}.png", optimize=True)
     island = [island_icon(name, f / ISLAND_FRAMES) for name in ISLAND for f in range(ISLAND_FRAMES)]
     out = ASSETS / "island"
     out.mkdir(parents=True, exist_ok=True)
@@ -540,10 +479,10 @@ def main():
         white(strip).save(out / f"{size}.png", optimize=True)
     white(fin()).save(ASSETS / "fin.png")
     (ASSETS / "fin.png.mcmeta").write_text('{"texture": {"blur": true}}\n', encoding="utf-8")  # weich gefiltert, auch gedreht glatt
-    print("ok", len(masters), "Modul-Icons,", FRAMES, "Planeten-Bilder,", len(SIZES), "Größen")
+    print("ok", len(masters), "Modul-Icons,", len(SIZES), "Größen")
     if "--preview" in __import__("sys").argv:
         sheet = Image.new("L", (16 * 72, ((len(masters) + 15) // 16 + 3) * 72), 0)
-        for i, master in enumerate(masters + frames[:8] + island[::4]):
+        for i, master in enumerate(masters + island[::4]):
             sheet.paste(master.resize((64, 64), Image.LANCZOS), ((i % 16) * 72 + 4, (i // 16) * 72 + 4))
         sheet.save(ROOT / "build/icons-preview.png")
 

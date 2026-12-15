@@ -153,7 +153,7 @@ final class Music {
             context.drawTexture(RenderPipelines.GUI_TEXTURED, COVER, Math.round(x + 6), Math.round(y + 2), 0, 0, 13, 13, 64, 64, 64, 64, 0xFFFFFFFF);
         } else {
             Ui.round(context, x + 6, y + 2, 13, 13, 4, Ui.alpha(color, 0.25f));
-            Ui.icon(context, Ui.Icon.PLANET, x + 8, y + 4, 9, 0xFF000000 | color);
+            Ui.icon(context, Ui.Icon.NOTE, x + 8, y + 4, 9, 0xFF000000 | color);
         }
         float tx = x + 8 + 13 + 6;
         Ui.bold(context, title, tx, y + 4.5f, now.playing() ? 0xFFFFFFFF : 0xFF9A9AA4);

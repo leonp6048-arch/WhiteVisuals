@@ -1,4 +1,4 @@
-/* Verbindung der Website zum WhiteVisuals-Server. Ohne Server (oder als Datei geöffnet) bleibt die Seite eine Demo,
+/* Verbindung der Website zum NightClient-Server. Ohne Server (oder als Datei geöffnet) bleibt die Seite eine Demo,
    die nur im Browser speichert. Adresse: <meta name="wv-api" content="https://…">, leer = dieselbe Adresse wie die Seite. */
 (function (root) {
   'use strict';
@@ -42,7 +42,7 @@
     };
 
     return {
-      /* Gibt es einen WhiteVisuals-Server? Ergebnis: {payments} oder null */
+      /* Gibt es einen NightClient-Server? Ergebnis: {payments} oder null */
       async detect() {
         try {
           const health = await call('GET', '/health');

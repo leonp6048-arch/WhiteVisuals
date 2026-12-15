@@ -99,7 +99,7 @@ public final class OfflineAccountsScreen extends Screen {
 
         positionAddControls(focusT);
         drawModeToggle(context, focusT);
-        Ui.bold(context, "WhiteVisuals", 12, 16, 0xFF8FB4DC);
+        Ui.bold(context, "NightClient", 12, 16, 0xFF8FB4DC);
         var today = java.time.LocalDateTime.now();
         var locale = java.util.Locale.forLanguageTag(client.getLanguageManager().getLanguage().replace('_', '-'));
         String time = today.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"));
@@ -109,7 +109,7 @@ public final class OfflineAccountsScreen extends Screen {
         if (width >= 420) Ui.text(context, date, timeX - 8 - Ui.width(date), 16, 0xFF9AA1AF);
         int titleY = height < 400 ? 48 : 60;
         String title = Text.translatable("whitevisuals.accounts.brandGreeting").getString();
-        int brand = title.indexOf("WhiteVisuals");
+        int brand = title.indexOf("NightClient");
         String head = brand < 0 ? title : title.substring(0, brand), tail = brand < 0 ? "" : title.substring(brand);
         float scale = Math.min(1.8f, (width - 16) / Ui.boldWidth(title));
         context.getMatrices().pushMatrix();

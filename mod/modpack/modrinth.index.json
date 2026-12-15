@@ -1,9 +1,9 @@
 {
   "formatVersion": 1,
   "game": "minecraft",
-  "versionId": "0.4.17",
-  "name": "WhiteVisuals",
-  "summary": "WhiteVisuals (Visual-Mod) mit Fabric API. Sodium, Iris und das Shaderpack Complementary Reimagined von Complementary Development (complementary.dev) sind eigenständige Projekte und werden direkt von Modrinth geladen. Modulmenü: rechte Umschalttaste, Shader-Einstellungen: O.",
+  "versionId": "0.5.4",
+  "name": "NightClient",
+  "summary": "NightClient (Visual-Mod) mit Fabric API. Sodium, Iris und das Shaderpack Complementary Reimagined von Complementary Development (complementary.dev) sind eigenständige Projekte und werden direkt von Modrinth geladen. Modulmenü: rechte Umschalttaste, Shader-Einstellungen: O.",
   "files": [
     {
       "path": "mods/sodium-fabric-0.8.14+mc1.21.11.jar",

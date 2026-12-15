@@ -128,7 +128,7 @@ async function createApp(config, { injectedDb, heartbeat } = {}) {
     for (let i = 1; fs.existsSync(path.join(dir, `${name}.part${i}`)); i++) parts.push(path.join(dir, `${name}.part${i}`));
     if (!parts.length) return next();
     res.set({ 'Content-Type': 'application/octet-stream', 'Content-Length': String(parts.reduce((sum, p) => sum + fs.statSync(p).size, 0)),
-      'Content-Disposition': `attachment; filename="${name}"`, 'Cache-Control': 'public, max-age=3600' });
+      'Content-Disposition': `attachment; filename="${name.replace("WhiteVisuals-Setup", "NightClient-Setup")}"`, 'Cache-Control': 'public, max-age=3600' });
     if (req.method === 'HEAD') return res.end();
     (function send(i) {
       if (i >= parts.length) return res.end();
