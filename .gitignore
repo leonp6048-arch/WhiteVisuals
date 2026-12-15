@@ -27,3 +27,8 @@ __pycache__/
 .impeccable/
 # Fertige Mod-Sammlung mit Sodium/Iris/Complementary (nur lokal, nicht weiterverteilen)
 mods-fertig/
+
+lite/.gradle/
+lite/**/build/
+lite/**/run/
+lite/**/.gradle/

@@ -455,6 +455,7 @@ final class WorldFx {
         var window = client.getWindow();
         double vTan = Math.tan(Math.min(1.5, Math.toRadians(client.options.getFov().getValue()) * 1.5 / 2));
         double hTan = vTan * window.getFramebufferWidth() / Math.max(1.0, window.getFramebufferHeight());
+        pixelSize = 2 * vTan / 1.5 / Math.max(1.0, window.getFramebufferHeight());
         halfView = Math.atan(Math.sqrt(hTan * hTan + vTan * vTan)) + 0.08;
         viewCos = Math.cos(halfView);
         viewSin = Math.sin(halfView);
@@ -485,7 +486,7 @@ final class WorldFx {
         if (!damages.isEmpty()) damages(now);
         if (settings.enabled("tnttimer")) tnt(client, tickDelta);
         if (settings.enabled("waypoints")) beacons(client, now);
-        if (!motes.isEmpty()) {
+        if (!motes.isEmpty()) clear(() -> {
             // Farbe: Leuchtschicht wie alle Effekte, weicher Schein bleibt voll erhalten; dabei die kräftigen Teile merken
             boolean depth = true; // auch mit Shaderpack: sonst malen dessen Wolken (später gezeichnet) über die Partikel
             depthCount = 0;
@@ -506,7 +507,7 @@ final class WorldFx {
                 }
                 buffer = consumers.getBuffer(RenderLayers.eyes(GLOW));
             }
-        }
+        });
         if (!flakes.isEmpty()) flakes(now);
         if (!placed.isEmpty()) placedBlocks(now);
         if (!pops.isEmpty()) totemPops(now);
@@ -552,8 +553,8 @@ final class WorldFx {
         }
         if (settings.enabled("chestview") && settings.on("chestview.highlight")) chest(client, now);
         if (settings.enabled("birds")) birds(client, tickDelta, now);
-        if (settings.enabled("cubefield")) cubeField(client, tickDelta, now);
-        if (settings.enabled("floatcubes")) floatCubes(client, tickDelta, now);
+        if (settings.enabled("cubefield")) clear(() -> cubeField(client, tickDelta, now));
+        if (settings.enabled("floatcubes")) clear(() -> floatCubes(client, tickDelta, now));
         if (settings.enabled("lineglyphs")) lineGlyphs(client, tickDelta, now);
         if (settings.enabled("fireflies")) fireflies(client, tickDelta, now);
         else if (!fireflies.isEmpty()) fireflies.clear();
@@ -949,6 +950,13 @@ final class WorldFx {
         if (outside((from.x + to.x) / 2, (from.y + to.y) / 2, (from.z + to.z) / 2, Math.sqrt(lx * lx + ly * ly + lz * lz) / 2 + width)) return;
         // quer zur Linie und zur Blickrichtung: (to - from) × (from - eye)
         double ex = from.x - eye.x, ey = from.y - eye.y, ez = from.z - eye.z;
+        if (fineLines) {
+            double least = Math.sqrt(ex * ex + ey * ey + ez * ez) * pixelSize * 1.5;
+            if (width < least) {
+                alpha *= (float) Math.max(0.3, width / least); // dünner geht nicht, also blasser
+                width = least;
+            }
+        }
         double sx = ly * ez - lz * ey, sy = lz * ex - lx * ez, sz = lx * ey - ly * ex, length2 = sx * sx + sy * sy + sz * sz;
         if (length2 < 1e-9) return;
         double k = width * 0.8 / Math.sqrt(length2); // etwas breiter, weil der Rand ausläuft
@@ -2016,6 +2024,34 @@ final class WorldFx {
         return moteDepth;
     }
 
+    /** Größe eines Bildpunkts je Block Entfernung; in clear() wird keine Linie dünner als gut ein Bildpunkt (sonst zerfällt sie in Punkte) */
+    private double pixelSize;
+    private boolean fineLines;
+
+    /** Zeichnet ohne Weltnebel: der färbt helle, durchscheinende Teile sonst dunkel, in der Ferne bis schwarz */
+    private void clear(Runnable draw) {
+        var layer = RenderLayers.eyes(GLOW);
+        fineLines = true;
+        if (!(consumers instanceof net.minecraft.client.render.VertexConsumerProvider.Immediate immediate)) {
+            draw.run();
+            fineLines = false;
+            return;
+        }
+        immediate.draw(layer); // Bisheriges noch mit Nebel
+        buffer = consumers.getBuffer(layer);
+        var fog = com.mojang.blaze3d.systems.RenderSystem.getShaderFog();
+        com.mojang.blaze3d.systems.RenderSystem.setShaderFog(((de.whitevisuals.mixin.GameRendererAccessor) MinecraftClient.getInstance().gameRenderer)
+            .whitevisuals$fogRenderer().getFogBuffer(net.minecraft.client.render.fog.FogRenderer.FogType.NONE));
+        try {
+            draw.run();
+            immediate.draw(layer);
+        } finally {
+            com.mojang.blaze3d.systems.RenderSystem.setShaderFog(fog);
+            fineLines = false;
+            buffer = consumers.getBuffer(layer);
+        }
+    }
+
     private void motes(long now) {
         int color = settings.color("worldparticles.color"), color2 = settings.color("worldparticles.color2");
         boolean starfield = settings.enabled("worldparticles") && settings.get("worldparticles.style").equals("starfield");
@@ -2024,6 +2060,7 @@ final class WorldFx {
             color = adjust(color, paint.saturation(), paint.lightness());
             color2 = adjust(color2, paint.saturation(), paint.lightness());
         }
+        motes.sort(java.util.Comparator.comparingDouble(mote -> -mote.at.squaredDistanceTo(eye))); // hinten zuerst: Glas überlagert sich richtig
         for (Mote mote : motes) {
             double age = (now - mote.born) / 1000.0;
             float life = (float) ((now - mote.born) / (double) mote.life);
@@ -2232,13 +2269,58 @@ final class WorldFx {
             Vec3d local = new Vec3d((i & 1) == 0 ? -size : size, (i & 2) == 0 ? -size : size, (i & 4) == 0 ? -size : size);
             c[i] = p.add(local.rotateX((float) tilt).rotateY((float) yaw));
         }
-        for (int[] f : CUBE_FACES) quad(c[f[0]], c[f[1]], c[f[2]], c[f[3]], color, 0.2f * fade, 0.3f * fade);
-        double width = Math.max(size < 0.12 ? 0.004 : 0.008, size * 0.05); // kleine Würfel: feinere Kanten, bleiben scharf
-        // weit weg sieht man die Kanten kaum: dort nur Flächen und Schein (spart 12 Linien je Würfel)
-        if (p.squaredDistanceTo(eye) < 48 * 48) {
-            for (int i = 0; i < 8; i++) for (int bit : CUBE_BITS) if ((i & bit) == 0) line(c[i], c[i | bit], width, Ui.mix(color, 0xFFFFFF, 0.6f), 0.9f * fade);
+        double distance = Math.max(0.1, p.distanceTo(eye));
+        Vec3d view = eye.subtract(p).multiply(1 / distance);
+        int light = Ui.mix(color, 0xFFFFFF, 0.7f), deep = Ui.mix(color, 0x0A1430, 0.35f);
+        double width = Math.max(size < 0.12 ? 0.004 : 0.007, size * 0.04); // kleine Würfel: feinere Kanten, bleiben scharf
+        boolean detail = size / distance > 6 * pixelSize; // nur ein paar Bildpunkte groß: Innenleben sieht niemand
+        orb(p, size * 3.4, color, 0.1f * fade); // weiter, leiser Hof und engerer Schein
+        orb(p, size * 2.1, color, 0.16f * fade);
+        boolean[] front = new boolean[8];
+        float[] facing = new float[CUBE_FACES.length];
+        Vec3d[] normal = new Vec3d[CUBE_FACES.length];
+        for (int n = 0; n < CUBE_FACES.length; n++) {
+            int[] f = CUBE_FACES[n];
+            normal[n] = c[f[0]].add(c[f[2]]).multiply(0.5).subtract(p).multiply(1 / size);
+            facing[n] = (float) normal[n].dotProduct(view);
+            if (facing[n] > 0) for (int k : f) front[k] = true;
         }
-        orb(p, size * 2.6, color, 0.22f * fade);
+        // Rückseite: dunkler getönt, mit leisen Kanten, die durch das Glas scheinen
+        for (int n = 0; n < CUBE_FACES.length; n++) if (facing[n] <= 0) face(c, CUBE_FACES[n], deep, 0.1f * fade, 0.16f * fade);
+        if (detail) for (int i = 0; i < 8; i++) for (int bit : CUBE_BITS) if ((i & bit) == 0 && !(front[i] && front[i | bit])) line(c[i], c[i | bit], width * 0.8, color, 0.4f * fade);
+        // Vorderseite: streifender Blick spiegelt stärker (Fresnel), oben fällt mehr Licht ein
+        for (int n = 0; n < CUBE_FACES.length; n++) {
+            if (facing[n] <= 0) continue;
+            float rim = (float) Math.pow(1 - Math.min(1, facing[n]), 2.2), sun = (float) Math.max(0, normal[n].y);
+            face(c, CUBE_FACES[n], Ui.mix(color, 0xFFFFFF, 0.25f + 0.45f * rim), (0.1f + 0.34f * rim + 0.1f * sun) * fade, (0.05f + 0.2f * rim + 0.16f * sun) * fade);
+            if (detail) { // Lichtstreif wandert beim Drehen schräg über die Fläche
+                int[] f = CUBE_FACES[n];
+                double at = 0.5 + 0.75 * Math.sin(yaw * 1.3 + tilt + n * 1.9), half = 0.09;
+                if (at > half && at < 1 - half) {
+                    double skew = 0.22 * (0.5 - Math.abs(at - 0.5));
+                    quad(c[f[0]].lerp(c[f[1]], at - half), c[f[0]].lerp(c[f[1]], at + half), c[f[3]].lerp(c[f[2]], at + half - skew), c[f[3]].lerp(c[f[2]], at - half - skew), 0xFFFFFF, 0.2f * fade, 0.05f * fade);
+                }
+            }
+        }
+        // Kanten: weicher farbiger Saum, darin ein heller Kern
+        for (int i = 0; i < 8; i++) for (int bit : CUBE_BITS) if ((i & bit) == 0 && front[i] && front[i | bit]) {
+            if (detail) line(c[i], c[i | bit], width * 4.5, color, 0.22f * fade);
+            line(c[i], c[i | bit], width, light, 0.95f * fade);
+        }
+        if (!detail) return;
+        // Glanzpunkt auf der höchsten vorderen Ecke, glimmt im Takt der Drehung auf
+        int top = -1;
+        for (int i = 0; i < 8; i++) if (front[i] && (top < 0 || c[i].y > c[top].y)) top = i;
+        float glint = (float) Math.pow(0.5 + 0.5 * Math.sin(yaw * 2.1 + tilt * 1.7), 6) * fade;
+        orb(c[top], size * 0.28, 0xFFFFFF, 0.35f * fade + 0.5f * glint);
+        if (glint > 0.05f) {
+            line(c[top].subtract(right.multiply(size * 0.9 * glint)), c[top].add(right.multiply(size * 0.9 * glint)), width * 0.8, 0xFFFFFF, glint);
+            line(c[top].subtract(up.multiply(size * 1.2 * glint)), c[top].add(up.multiply(size * 1.2 * glint)), width * 0.8, 0xFFFFFF, glint);
+        }
+    }
+
+    private void face(Vec3d[] c, int[] f, int color, float first, float second) {
+        quad(c[f[0]], c[f[1]], c[f[2]], c[f[3]], color, first, second);
     }
 
     /* ---------- Himmel ---------- */

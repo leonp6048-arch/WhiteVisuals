@@ -27,7 +27,7 @@ public final class Catalog {
     public static final Option ACCENT = color("design.accent", "#ffffff");
     /** ClickGUI-Thema: Akzent, Tönung und Deckkraft der Glasflächen, Modul-Icons */
     public static final List<Option> THEME = List.of(choice("design.theme", "midnight", "midnight", "ocean", "sakura", "emerald", "sunset", "violet", "ruby", "mono", "thcoral", "thamber", "thlime", "thteal", "custom"),
-        toggle("design.glassmode", false), toggle("design.blur", true), slider("design.dim", 50, 0, 100), choice("design.layout", "panels", "panels", "classic", "groups"), choice("design.hudstyle", "hudclean", "hudclean", "hudclassic"), slider("design.menusize", 100, 60, 160), ACCENT, color("design.glasscolor", "#000000"), slider("design.opacity", 92, 40, 100), toggle("design.icons", true), toggle("design.stars", true), color("design.starcolor", "#ffffff"), toggle("design.glare", true));
+        toggle("design.glassmode", false), toggle("design.blur", true), slider("design.dim", 50, 0, 100), choice("design.hudstyle", "hudclean", "hudclean", "hudclassic"), slider("design.menusize", 100, 60, 160), ACCENT, color("design.glasscolor", "#000000"), slider("design.opacity", 92, 40, 100), toggle("design.stars", true), color("design.starcolor", "#ffffff"), toggle("design.glare", true));
     /** Namen der eingebauten Klänge, in Sounds.java erzeugt (vor dem static-Block, der sie braucht) */
     /** Zuerst die aufgenommenen Klänge aus dem Spiel (Sounds.RECORDED), dann die im Code erzeugten */
     public static final List<String> SOUNDS = List.of("punch", "smack", "slice", "ding", "xp", "crystal", "crack", "heavy", "metal", "glass", "bubble", "pop", "chime", "kalimba", "marimba", "coin", "boop", "sparkle", "drop", "duck", "strike", "slash", "shimmer", "thud");
@@ -37,7 +37,7 @@ public final class Catalog {
             choice("island.rows", "isclean", "isclean", "tworows", "onerow"), toggle("island.isname", true), toggle("island.isfps", true), toggle("island.isping", true),
             toggle("island.isclock", true), toggle("island.iscoords", true), toggle("island.istps", true), toggle("island.isbps", true));
         module("targethud", "hud", color("targethud.color", "accent"), color("targethud.bar", "#ff4d5e"), slider("targethud.size", 100, 60, 160), toggle("targethud.extra", true));
-        module("mainmenu", "hud");
+        module("mainmenu", "hud", choice("mainmenu.background", "mbsaturn", "mbsaturn", "mbspring", "mbsummer", "mbautumn", "mbwinter", "mbaurora"));
         module("menuwaves", "hud", choice("menuwaves.wavestyle", "mwarcs", "mwarcs", "mwsilk", "mwboth"), slider("menuwaves.opacity", 60, 5, 100), slider("menuwaves.speed", 100, 0, 250), slider("menuwaves.motion", 100, 0, 250),
             slider("menuwaves.thickness", 100, 30, 300), slider("menuwaves.glow", 100, 0, 250), slider("menuwaves.count", 5, 1, 5), color("menuwaves.color", "accent"));
         module("watermark", "hud", color("watermark.color", "accent"));

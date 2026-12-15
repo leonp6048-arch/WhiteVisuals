@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "nightclient-lite",
+  "version": "${version}",
+  "name": "NightClient Lite",
+  "description": "HUD, zoom and core modules. Visuals only, no cheats.",
+  "license": "All-Rights-Reserved",
+  "icon": "assets/nightclient/icon.png",
+  "environment": "client",
+  "entrypoints": { "client": ["nightclient.lite.Game"] },
+  "mixins": ["nightclient-lite.mixins.json"],
+  "depends": { "fabricloader": ">=0.14", "minecraft": "1.16.5" }
+}

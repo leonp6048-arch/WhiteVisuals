@@ -1,0 +1,1 @@
+{"required":true,"package":"nightclient.lite.mixin","compatibilityLevel":"JAVA_8","client":["HudMixin","KeyboardMixin","GameRendererMixin","LightMixin","TickMixin"],"injectors":{"defaultRequire":1}}

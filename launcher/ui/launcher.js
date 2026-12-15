@@ -29,15 +29,17 @@
     render();
   }
 
-  /* Die weiße Pille gleitet zum gewählten Reiter */
+  /* Die helle Fläche gleitet zum gewählten Reiter */
   function moveIndicator() {
     const tab = $('#tabs [aria-selected="true"]');
     if (!tab) return;
     $('#indicator').style.width = `${tab.offsetWidth}px`;
-    $('#indicator').style.translate = `${tab.offsetLeft}px 0`;
+    $('#indicator').style.height = `${tab.offsetHeight}px`;
+    $('#indicator').style.translate = `${tab.offsetLeft}px ${tab.offsetTop}px`;
   }
 
   function showPage(id) {
+    document.body.dataset.page = id;
     $$('.page').forEach((page) => (page.hidden = page.id !== id));
     $$('#tabs [role="tab"]').forEach((tab) => {
       const on = tab.dataset.page === id;
@@ -45,6 +47,39 @@
       tab.tabIndex = on ? 0 : -1;
     });
     moveIndicator();
+  }
+
+  /* Hintergrund des Start-Reiters: Saturn (gezeichnet) oder eine Landschaft aus dem Spiel; die alte blendet in die neue über */
+  const SCENES = {
+    saturn: '<circle cx="12" cy="12" r="4.6"/><path d="M7.6 13.6C4.4 15.4 2.4 17.1 3 18c.8 1.2 5.8-.6 11-4s8.5-7.2 7.7-8.4c-.6-.9-3.2-.2-6.6 1.5"/>',
+    spring: '<circle cx="12" cy="12" r="2"/><path d="M12 10c-3-2.5-2.5-6 0-6s3 3.5 0 6M13.9 11.4c1.4-3.7 4.9-3.9 5.6-1.5s-2.4 3.9-5.6 1.5M13.2 13.6c3.9.2 5.2 3.5 3.2 5s-4.4-1.2-3.2-5M10.8 13.6c1.2 3.8-1.2 6.5-3.2 5s-.7-4.8 3.2-5M10.1 11.4c-3.2 2.4-6.3.9-5.6-1.5s4.2-2.2 5.6 1.5"/>',
+    summer: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/>',
+    autumn: '<path d="M20 4C11 4 5 7 5 13a6 6 0 0 0 6 6c6 0 9-6 9-15zM4 21l9-10"/>',
+    winter: '<path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.5 4.5L12 7l2.5-2.5M9.5 19.5L12 17l2.5 2.5"/>',
+    aurora: '<path d="M3 17c3-3 6 2 9-1s6 2 9-1M5 12V7M9 13V4M13 11V6M17 12V4M20 10V7"/>',
+  };
+  let sceneShown = null;
+  function showScene(scene) {
+    if (scene === sceneShown) return;
+    sceneShown = scene;
+    const [front, back] = $('#sceneA').classList.contains('on') ? [$('#sceneA'), $('#sceneB')] : [$('#sceneB'), $('#sceneA')];
+    const space = $('#space');
+    space.classList.toggle('on', scene === 'saturn');
+    if (scene === 'saturn') {
+      if (!space.dataset.renderer) window.WSaturnGL.start(space);
+      front.classList.toggle('on', false);
+    } else {
+      back.onload = () => { if (sceneShown === scene) { back.classList.add('on'); front.classList.toggle('on', false); } };
+      back.src = `scenes/${scene}.jpg`;
+    }
+    window.WWeather.start($('#weather'), scene);
+  }
+
+  function renderScenes() {
+    const { scene } = data.settings;
+    if ($('#scenes').childElementCount === 0) $('#scenes').innerHTML = Object.entries(SCENES).map(([id, shape]) => `<button type="button" data-scene="${id}"><svg viewBox="0 0 24 24" aria-hidden="true">${shape}</svg></button>`).join('');
+    $$('#scenes button').forEach((b) => { b.setAttribute('aria-pressed', b.dataset.scene === scene); b.setAttribute('aria-label', t(`l.scene.${b.dataset.scene}`)); });
+    showScene(scene);
   }
 
   const signedIn = () => data.account.state === 'in' || data.account.state === 'checking' || data.account.state === 'offline';
@@ -55,7 +90,10 @@
     const offlineName = $('#offlineUsername');
     if (document.activeElement !== offlineName) offlineName.value = data.offlineUsername || '';
     offlineName.disabled = busy;
-    $('#version').textContent = `Minecraft ${data.modMc} · Fabric`;
+    $('#version').textContent = t('l.edition', { v: data.modVersion });
+    $('#appVersion').textContent = data.appVersion;
+    $('#versions').innerHTML = data.versions.map((v) => `<button type="button" data-version="${v.id}" aria-pressed="${v.id === data.modMc}"${busy || !v.ready ? ' disabled' : ''}><b>${v.id}</b><i>${t(`l.edition.${v.edition}`)}</i><small>${t(`l.edition.${v.edition}Text`)}</small></button>`).join('');
+    renderScenes();
     $('#play').disabled = busy || !ready;
     $('#play').classList.toggle('busy', busy);
     $('#playText').textContent = t(busy ? 'l.starting' : 'l.play');
@@ -178,9 +216,11 @@
   document.addEventListener('click', async (e) => {
     const button = e.target.closest('button');
     if (!button || button.disabled) return;
-    const { page, window: action, folder, slot, id } = button.dataset;
+    const { page, window: action, folder, slot, id, scene, version } = button.dataset;
     if (page) { showPage(page); if (page === 'account') loadFriends(); }
     else if (action) api.window(action);
+    else if (scene) await save({ scene });
+    else if (version) { message = null; await save({ version }); }
     else if (folder) { const result = await api.open(folder); if (result.error) toast(t(`l.err.${result.error}`)); }
     else if (slot) {
       delete trial[slot];
@@ -242,8 +282,9 @@
   });
 
   $('#tabs').addEventListener('keydown', (e) => {
-    const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    const step = { ArrowUp: -1, ArrowDown: 1 }[e.key];
     if (!step) return;
+    e.preventDefault();
     const tabs = $$('#tabs [role="tab"]');
     const next = tabs[(tabs.indexOf(document.activeElement) + step + tabs.length) % tabs.length];
     next.focus();
@@ -272,7 +313,6 @@
     api.onChange(async () => { data = await api.state(); render(); });
     api.onProgress(showProgress);
     api.onMsResult(async (result) => { toast(result.ok ? t('l.acc.msDone') : t(`l.err.${result.error}`)); data = await api.state(); render(); });
-    window.WSaturnGL.start($('#space'));
     window.WVoxel.start();
     await document.fonts.ready;
     moveIndicator();

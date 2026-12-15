@@ -1,0 +1,37 @@
+// NightClient Lite: kleine Ausgabe für andere Minecraft-Versionen. Gemeinsamer Kern in common/, je Version ein dünner Anschluss.
+//   gradlew build  →  mc1165/build/libs, mc263/build/libs      Starttest mit Bildern:  gradlew :mc263:runClient -Pshots
+plugins {
+    id 'net.fabricmc.fabric-loom-remap' version '1.14-SNAPSHOT' apply false
+    id 'net.fabricmc.fabric-loom' version '1.14-SNAPSHOT' apply false
+}
+// Versionsnummer wie der große Mod
+def number = (file('../mod/build.gradle').text =~ /(?m)^version = '([\d.]+)'/)[0][1]
+subprojects {
+    version = number
+    group = 'nightclient.lite'
+    afterEvaluate {
+        base.archivesName = 'nightclient-lite-' + ext.game
+        sourceSets.main.java.srcDir '../common/src/main/java'
+        sourceSets.main.resources.srcDir '../common/src/main/resources'
+        def java = ext.java
+        tasks.withType(JavaCompile).configureEach {
+            options.encoding = 'UTF-8'
+            options.release = java
+        }
+        loom.runs.client {
+            if (project.hasProperty('shots')) vmArg '-Dnightclient.shots=true'
+            programArgs '--width', '1920', '--height', '1080', '--username', 'NightPlayer'
+        }
+        // fertige Jar dem Launcher mitgeben
+        def jarTask = tasks.findByName('remapJar') ?: tasks.named('jar').get()
+        tasks.register('bundle', Sync) {
+            from jarTask
+            into file("../../launcher/bundle/${project.ext.game}")
+        }
+        tasks.named('build') { finalizedBy 'bundle' }
+        processResources {
+            inputs.property('version', number)
+            filesMatching('fabric.mod.json') { expand(version: number) }
+        }
+    }
+}

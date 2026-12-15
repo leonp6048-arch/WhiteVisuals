@@ -7,6 +7,7 @@ const { execFileSync } = require('node:child_process');
 const { COSMETICS, DEFAULT_LOOK } = require('../../js/logic.js');
 
 const LANGS = ['de', 'en', 'uk', 'ru'];
+const SCENES = ['saturn', 'spring', 'summer', 'autumn', 'winter', 'aurora'];
 const FOLDERS = { game: '', mods: 'mods', resourcepacks: 'resourcepacks', screenshots: 'screenshots', logs: 'logs' };
 const PROFILE_FILES = ['launcher_profiles.json', 'launcher_profiles_microsoft_store.json'];
 const STORE_APP = 'Microsoft.4297127D64EC6_8wekyb3d8bbwe';
@@ -48,6 +49,8 @@ function cleanSettings(raw, totalBytes = os.totalmem()) {
     theme: input.theme === 'light' ? 'light' : 'dark',
     shaders: input.shaders !== false,
     variant: input.variant === 'noshaders' ? 'noshaders' : 'full',
+    version: Object.hasOwn(VERSIONS, input.version) ? input.version : MOD_MC,
+    scene: SCENES.includes(input.scene) ? input.scene : 'aurora',
     look,
   };
 }
@@ -73,7 +76,24 @@ const FABRIC = require(`./fabric-${MOD_MC}.json`);
 const BUNDLE = path.join(__dirname, '..', 'bundle', MOD_MC);
 /* Version aus dem Namen der mitgelieferten Mod-Datei */
 const modVersion = (bundle = BUNDLE) => /^whitevisuals-([\d.]+?)\.jar$/.exec((bundleJars(bundle) || []).find((n) => n.startsWith('whitevisuals-')) || '')?.[1] || '0.0.0';
-const instanceDir = (gameDir) => path.join(gameDir, 'whitevisuals', `instance-${MOD_MC}`);
+const instanceDir = (gameDir, version = MOD_MC) => path.join(gameDir, 'whitevisuals', `instance-${version}`);
+
+/* Minecraft-Versionen im Launcher. full = der ganze Mod, lite = kleine Ausgabe aus lite/ (eine Jar, ohne Fabric API).
+   java = Hauptversion, runtime = Name der Laufzeit bei Mojang, falls sie auf dem Rechner fehlt. */
+const VERSIONS = {
+  '26.3': { edition: 'lite', java: 25, runtime: 'java-runtime-epsilon', fabric: require('./fabric-26.3.json') },
+  [MOD_MC]: { edition: 'full', java: 21, runtime: 'java-runtime-delta', fabric: FABRIC },
+  '1.16.5': { edition: 'lite', java: 8, runtime: 'jre-legacy', fabric: require('./fabric-1.16.5.json') },
+};
+const bundleFor = (version) => (version === MOD_MC ? BUNDLE : path.join(BUNDLE, '..', version));
+const LITE_JAR = /^nightclient-lite-.*\.jar$/;
+/* Jar der Lite-Ausgabe oder null */
+function liteJar(version, bundle = bundleFor(version)) {
+  try { const name = fs.readdirSync(bundle).find((n) => LITE_JAR.test(n)); return name ? path.join(bundle, name) : null; } catch { return null; }
+}
+const liteVersion = (version) => /-([\d.]+)\.jar$/.exec(liteJar(version) || '')?.[1] || '0.0.0';
+/* Liste für die Oberfläche */
+const versionList = () => Object.entries(VERSIONS).map(([id, { edition }]) => ({ id, edition, ready: edition === 'full' ? Boolean(bundleJars()) : Boolean(liteJar(id)) }));
 
 /* Die Jars aus dem Bundle oder null, solange der Mod nicht gebaut wurde */
 function bundleJars(bundle = BUNDLE) {
@@ -102,13 +122,13 @@ function installMod(gameDir, bundle = BUNDLE, update = null) {
 }
 
 /* Legt die Fabric-Version an, falls sie fehlt. Die Bibliotheken lädt der Minecraft Launcher selbst. */
-function installFabric(gameDir) {
-  const file = path.join(gameDir, 'versions', FABRIC.id, `${FABRIC.id}.json`);
+function installFabric(gameDir, fabric = FABRIC) {
+  const file = path.join(gameDir, 'versions', fabric.id, `${fabric.id}.json`);
   try {
-    if (JSON.parse(fs.readFileSync(file, 'utf8')).mainClass) return FABRIC.id;
+    if (JSON.parse(fs.readFileSync(file, 'utf8')).mainClass) return fabric.id;
   } catch { /* fehlt oder beschädigt: neu schreiben */ }
-  writeJson(file, FABRIC);
-  return FABRIC.id;
+  writeJson(file, fabric);
+  return fabric.id;
 }
 
 /* Vorhandene Profildateien lesen; wirft, bevor irgendetwas geschrieben wurde */
@@ -306,6 +326,18 @@ function prepareOffline(gameDir, settings, bundle = BUNDLE, { update = null, ser
   return instance;
 }
 
+/* Lite-Ausgabe: eigene Instanz mit genau einer eigenen Jar; selbst hinzugefügte Mods bleiben */
+function prepareLite(gameDir, version, bundle = bundleFor(version)) {
+  const jar = liteJar(version, bundle);
+  if (!jar) throw failure('noBundle');
+  installFabric(gameDir, VERSIONS[version].fabric);
+  const instance = instanceDir(gameDir, version), mods = path.join(instance, 'mods'), name = path.basename(jar);
+  fs.mkdirSync(mods, { recursive: true });
+  for (const old of fs.readdirSync(mods)) if (LITE_JAR.test(old) && old !== name) fs.rmSync(path.join(mods, old));
+  fs.copyFileSync(jar, path.join(mods, name));
+  return instance;
+}
+
 const OFFLINE_NAME = /^[A-Za-z0-9_]{3,16}$/;
 function offlineUsername(gameDir, preferred = '') {
   try {
@@ -331,19 +363,22 @@ function offlineUuid(username) {
 }
 
 const javaVersions = new Map();
-function java21(file) {
+/* Hauptversion einer Java-Laufzeit (8, 21, 25 …) oder 0 */
+function javaMajor(file) {
   if (javaVersions.has(file)) return javaVersions.get(file);
-  let valid = false;
+  let major = 0;
   try {
     const consoleJava = process.platform === 'win32' ? path.join(path.dirname(file), 'java.exe') : file;
     const result = require('node:child_process').spawnSync(consoleJava, ['-version'], { encoding: 'utf8', windowsHide: true, timeout: 5000 });
     const version = `${result.stdout || ''}\n${result.stderr || ''}`;
-    valid = /version\s+"21[.\"]/i.test(version);
+    const found = /version\s+"(?:1\.)?(\d+)/i.exec(version);
+    if (found) major = Number(found[1]);
   } catch { /* unsuitable runtime */ }
-  javaVersions.set(file, valid);
-  return valid;
+  javaVersions.set(file, major);
+  return major;
 }
-function findJava(gameDir) {
+function findJava(gameDir, wanted = 21) {
+  const fits = (file) => javaMajor(file) === wanted;
   const exe = process.platform === 'win32' ? 'javaw.exe' : 'java';
   const roots = [path.join(gameDir, 'runtime'), path.join(defaultGameDir(), 'runtime'), path.join(os.homedir(), '.minecraft', 'runtime')];
   for (const root of roots) {
@@ -352,17 +387,17 @@ function findJava(gameDir) {
       const [dir, depth] = stack.pop();
       let entries;
       try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { continue; }
-      if (entries.some((entry) => entry.isFile() && entry.name.toLowerCase() === exe.toLowerCase()) && java21(path.join(dir, exe))) return path.join(dir, exe);
+      if (entries.some((entry) => entry.isFile() && entry.name.toLowerCase() === exe.toLowerCase()) && fits(path.join(dir, exe))) return path.join(dir, exe);
       if (depth < 5) for (const entry of entries) if (entry.isDirectory()) stack.push([path.join(dir, entry.name), depth + 1]);
     }
   }
   if (process.env.JAVA_HOME) {
     const candidate = path.join(process.env.JAVA_HOME, 'bin', exe);
-    if (fs.existsSync(candidate) && java21(candidate)) return candidate;
+    if (fs.existsSync(candidate) && fits(candidate)) return candidate;
   }
   try {
     const locator = process.platform === 'win32' ? 'where.exe' : 'which';
-    return execFileSync(locator, [exe], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).split(/\r?\n/).find((file) => file && java21(file)) || null;
+    return execFileSync(locator, [exe], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).split(/\r?\n/).find((file) => file && fits(file)) || null;
   } catch { return null; }
 }
 
@@ -388,6 +423,33 @@ async function downloadFile(url, target, info, get = fetchBytes) {
   fs.writeFileSync(temp, bytes);
   try { fs.renameSync(temp, target); } catch { fs.rmSync(target, { force: true }); fs.renameSync(temp, target); }
   return bytes;
+}
+
+/* Java-Laufzeit von Mojang, wie sie der Minecraft Launcher holt: Dateiliste mit Prüfsummen, abgelegt unter <Spielordner>/runtime */
+const RUNTIMES = 'https://piston-meta.mojang.com/v1/products/java-runtime/2ec0cc96c44e5a76b9c8b7c39df7210883d12871/all.json';
+async function installJava(gameDir, version, reportProgress = () => {}, get = fetchBytes) {
+  const { java, runtime } = VERSIONS[version];
+  const known = findJava(gameDir, java);
+  if (known) return known;
+  if (process.platform !== 'win32') throw failure('noJava');
+  const platform = { x64: 'windows-x64', ia32: 'windows-x86', arm64: 'windows-arm64' }[process.arch];
+  let files;
+  try {
+    const entry = JSON.parse((await get(RUNTIMES)).toString('utf8'))[platform]?.[runtime]?.[0]?.manifest;
+    const bytes = await get(entry.url);
+    if (sha1(bytes) !== entry.sha1) throw new Error('sha1');
+    files = Object.entries(JSON.parse(bytes.toString('utf8')).files);
+  } catch { throw failure('javaDownload'); }
+  const root = path.join(gameDir, 'runtime', runtime, platform, runtime);
+  for (const [name, file] of files) if (file.type === 'directory') fs.mkdirSync(childPath(root, name), { recursive: true });
+  try {
+    await parallel(files.filter(([, file]) => file.type === 'file' && file.downloads?.raw), 12,
+      ([name, file]) => downloadFile(file.downloads.raw.url, childPath(root, name), file.downloads.raw, get), (ratio) => reportProgress(Math.round(ratio * 100)));
+  } catch { throw failure('javaDownload'); }
+  javaVersions.clear();
+  const found = findJava(gameDir, java);
+  if (!found) throw failure('noJava');
+  return found;
 }
 
 function osName() { return process.platform === 'win32' ? 'windows' : process.platform === 'darwin' ? 'osx' : 'linux'; }
@@ -475,36 +537,44 @@ async function parallel(items, limit, task, progress) {
   await Promise.all(workers);
 }
 
-async function buildOfflineLaunch(gameDir, instance, username, ram, reportProgress = () => {}, get = fetchBytes) {
+async function buildOfflineLaunch(gameDir, instance, username, ram, reportProgress = () => {}, get = fetchBytes, mcVersion = MOD_MC) {
+  const FABRIC = VERSIONS[mcVersion].fabric;
   if (!OFFLINE_NAME.test(username)) throw failure('badName');
   const versionsDir = path.join(gameDir, 'versions');
   const manifestFile = path.join(versionsDir, 'version_manifest_v2.json');
   const manifestBytes = await downloadFile(META_URL, manifestFile, null, get);
   const manifest = JSON.parse(manifestBytes.toString('utf8'));
-  const entry = manifest.versions?.find((version) => version.id === MOD_MC);
+  const entry = manifest.versions?.find((version) => version.id === mcVersion);
   if (!entry?.url || !/^[a-f0-9]{40}$/i.test(entry.sha1 || '')) throw failure('noVersion');
-  const baseFolder = path.join(versionsDir, MOD_MC);
-  const baseFile = path.join(baseFolder, `${MOD_MC}.json`);
+  const baseFolder = path.join(versionsDir, mcVersion);
+  const baseFile = path.join(baseFolder, `${mcVersion}.json`);
   const baseBytes = await downloadFile(entry.url, baseFile, { sha1: entry.sha1 }, get);
   const base = JSON.parse(baseBytes.toString('utf8'));
   const client = base.downloads?.client;
   if (!client?.url || !/^[a-f0-9]{40}$/i.test(client.sha1 || '')) throw failure('noVersion');
-  const clientTarget = childPath(path.join(versionsDir, MOD_MC), `${MOD_MC}.jar`);
+  const clientTarget = childPath(baseFolder, `${mcVersion}.jar`);
   const assetIndex = base.assetIndex;
   if (!assetIndex?.url || !assetIndex?.id) throw failure('noVersion');
   const assetsDir = path.join(gameDir, 'assets');
   const assetIndexFile = path.join(assetsDir, 'indexes', `${assetIndex.id}.json`);
-  const nativeDir = path.join(instance, 'natives', `${MOD_MC}-${process.platform}-${process.arch}-v2`);
+  const nativeDir = path.join(instance, 'natives', `${mcVersion}-${process.platform}-${process.arch}-v2`);
   fs.mkdirSync(nativeDir, { recursive: true });
 
   const libraries = [...(base.libraries || []), ...(FABRIC.libraries || [])].filter(allowed);
-  const artifacts = libraries.map((library) => {
-    const artifact = library.downloads?.artifact || mavenArtifact(library);
-    if (!artifact?.path || !artifact.url) return null;
-    return { artifact, native: nativeArtifact(artifact) };
-  }).filter(Boolean);
+  const artifacts = libraries.flatMap((library) => {
+    const found = [];
+    const artifact = library.downloads?.artifact || (library.downloads?.classifiers ? null : mavenArtifact(library));
+    if (artifact?.path && artifact.url) found.push({ artifact, native: nativeArtifact(artifact) });
+    // bis 1.18 stehen die nativen Dateien als eigene „classifiers“ daneben
+    const key = library.natives?.[osName()]?.replace('${arch}', process.arch === 'ia32' ? '32' : '64');
+    const native = key && library.downloads?.classifiers?.[key];
+    if (native?.path && native.url) found.push({ artifact: native, native: true });
+    return found;
+  });
   const nativeJars = artifacts.filter((item) => item.native);
-  const classpathJars = [...new Set(artifacts.filter((item) => !nativeClassifier(item.artifact)).map((item) => childPath(path.join(gameDir, 'libraries'), item.artifact.path)))];
+  // ab 26.x packt das Spiel seine nativen Dateien selbst aus (Unterordner je Bibliothek): dann gehören ihre Jars in den Klassenpfad
+  const selfExtract = JSON.stringify(base.arguments?.jvm || []).includes('${natives_directory}/');
+  const classpathJars = [...new Set(artifacts.filter((item) => !nativeClassifier(item.artifact) || (selfExtract && item.native)).map((item) => childPath(path.join(gameDir, 'libraries'), item.artifact.path)))];
   classpathJars.push(clientTarget);
 
   const indexInfo = { sha1: assetIndex.sha1, size: assetIndex.size };
@@ -550,7 +620,7 @@ async function buildOfflineLaunch(gameDir, instance, username, ram, reportProgre
   const gameArgs = argumentValues(base.arguments?.game, variables);
   const args = [...jvm, FABRIC.mainClass, ...gameArgs];
   reportProgress(86);
-  return { command: findJava(gameDir), args, cwd: instance, username, uuid: variables.auth_uuid };
+  return { args, cwd: instance, username, uuid: variables.auth_uuid };
 }
 
 /* Programmordner der Store-App laut Windows: '' wenn keiner da ist, null wenn die Abfrage scheitert */
@@ -581,4 +651,4 @@ function findLauncher(env = process.env, exists = fs.existsSync, location = stor
   return broken ? { broken: true } : null;
 }
 
-module.exports = { BUNDLE, modVersion, saveBackend, MODRINTH, HMI, NEA, installShaders, installHmi, installNea, MOD_MC, FABRIC, instanceDir, bundleJars, installMod, installFabric, prepare, prepareOffline, buildOfflineLaunch, offlineUsername, offlineUuid, findJava, FOLDERS, defaultGameDir, listVersions, maxRam, cleanSettings, readSettings, writeJson, saveProfile, saveClientConfig, findLauncher };
+module.exports = { VERSIONS, SCENES, versionList, liteVersion, prepareLite, installJava, BUNDLE, modVersion, saveBackend, MODRINTH, HMI, NEA, installShaders, installHmi, installNea, MOD_MC, FABRIC, instanceDir, bundleJars, installMod, installFabric, prepare, prepareOffline, buildOfflineLaunch, offlineUsername, offlineUuid, findJava, FOLDERS, defaultGameDir, listVersions, maxRam, cleanSettings, readSettings, writeJson, saveProfile, saveClientConfig, findLauncher };

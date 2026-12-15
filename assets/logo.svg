@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 64" role="img" aria-label="NightClient">
   <rect width="300" height="64" rx="14" fill="#000"/>
-  <path transform="translate(12 10) scale(.92)" fill="#fff" stroke="#fff" stroke-width="1.8" stroke-linejoin="round" d="M5 18L14 32V42H5Z M5 6H15L43 42H33L5 12Z M34 6H43V34.5L34 22.5Z"/>
+  <g transform="translate(12 10) scale(.92)" fill="#fff"><path opacity=".62" d="M43 5V34Q43 43 35 43H31L9 8.5L34 30.5V14Z"/><path d="M5 43V14Q5 5 13 5H17L39 39.5L14 17.5V34Z"/></g>
   <text x="72" y="40" fill="#fff" font-family="Manrope, Segoe UI, system-ui, sans-serif" font-size="25" font-weight="800">NightClient</text>
 </svg>

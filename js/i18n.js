@@ -54,7 +54,7 @@
     'cmp.vanilla': ["Ohne Mod", "Without mod", "Без мода", "Без мода"],
     'cmp.sub': ["Dieselbe Stelle, einmal ohne und einmal mit NightClient. Zieh den Regler.", "The same spot, once without and once with NightClient. Drag the slider.", "Те саме місце, без і з NightClient. Потягни повзунок.", "То же место, без и с NightClient. Потяни ползунок."],
     'cmp.title': ["Vorher. Nachher.", "Before. After.", "До. Після.", "До. После."],
-    'hero.w.meta': ["Minecraft Java 1.21.11 · Fabric · Launcher für Windows 10/11", "Minecraft Java 1.21.11 · Fabric · Launcher for Windows 10/11", "Minecraft Java 1.21.11 · Fabric · Лаунчер для Windows 10/11", "Minecraft Java 1.21.11 · Fabric · Лаунчер для Windows 10/11"],
+    'hero.w.meta': ["Minecraft 1.21.11, Lite: 26.3 + 1.16.5 · Fabric · Launcher für Windows 10/11", "Minecraft 1.21.11, Lite: 26.3 + 1.16.5 · Fabric · Launcher for Windows 10/11", "Minecraft 1.21.11, Lite: 26.3 + 1.16.5 · Fabric · Лаунчер для Windows 10/11", "Minecraft 1.21.11, Lite: 26.3 + 1.16.5 · Fabric · Лаунчер для Windows 10/11"],
     'film.outline.cat': ["Effekte", "Effects", "Ефекти", "Эффекты"],
     'film.outline.name': ["Block-Rahmen Energie", "Energy block outline", "Рамка блоку «енергія»", "Рамка блока «энергия»"],
     'film.menu.cat': ["Menü", "Menu", "Меню", "Меню"],

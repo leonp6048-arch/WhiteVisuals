@@ -4,49 +4,55 @@
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'">
   <title>NightClient Launcher</title>
-  <!-- shortcut: Schrift, Farben und 3D-Code kommen aus der Website; beim Paketieren zur .exe mit in launcher/ kopieren -->
-  <link rel="stylesheet" href="../../css/styles.css">
   <link rel="stylesheet" href="launcher.css">
 </head>
 <body>
-  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-    <symbol id="mark" viewBox="0 0 48 48">
-      <path fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M5 18L14 32V42H5Z M5 6H15L43 42H33L5 12Z M34 6H43V34.5L34 22.5Z"/>
-    </symbol>
-  </svg>
+  <div class="boot" id="boot" aria-hidden="true"><img src="mark.png" alt="" width="92" height="92"></div>
 
-  <div class="boot" id="boot" aria-hidden="true"><img src="icon.png" alt="" width="128" height="128"><b>NightClient</b></div>
+  <div class="backdrop" id="backdrop" aria-hidden="true">
+    <img id="sceneA" alt=""><img id="sceneB" alt="">
+    <canvas id="space"></canvas>
+    <canvas id="weather"></canvas>
+    <div class="shade"></div>
+  </div>
 
   <header class="titlebar">
-    <div class="brand"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#mark"/></svg><span>NightClient</span></div>
-    <nav class="dock" role="tablist" id="tabs">
-      <span class="indicator" id="indicator" aria-hidden="true"></span>
-      <button type="button" role="tab" data-page="home" data-i18n="l.home" aria-controls="home">Start</button>
-      <button type="button" role="tab" data-page="cosmetics" data-i18n="menu.cosmetics" aria-controls="cosmetics">Cosmetics</button>
-      <button type="button" role="tab" data-page="account" data-i18n="l.account" aria-controls="account">Konto</button>
-      <button type="button" role="tab" data-page="settings" data-i18n="l.settings" aria-controls="settings">Einstellungen</button>
-    </nav>
     <div class="window-buttons">
-      <button type="button" data-window="minimize" data-i18n-aria="l.minimize"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
-      <button type="button" data-window="close" data-i18n-aria="close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <button type="button" data-window="minimize" data-i18n-aria="l.minimize"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button>
+      <button type="button" data-window="close" data-i18n-aria="close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
     </div>
   </header>
 
+  <aside class="rail">
+    <div class="brand" title="NightClient"><img src="mark.png" alt="NightClient" width="34" height="34"></div>
+    <nav role="tablist" id="tabs" aria-orientation="vertical">
+      <span class="indicator" id="indicator" aria-hidden="true"></span>
+      <button type="button" role="tab" data-page="home" aria-controls="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg><span data-i18n="l.home">Start</span></button>
+      <button type="button" role="tab" data-page="cosmetics" aria-controls="cosmetics"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l3 2 3-2 5 3-2 5-2-1v9H8v-9l-2 1-2-5z"/></svg><span data-i18n="l.cosmetics">Cosmetics</span></button>
+      <button type="button" role="tab" data-page="account" aria-controls="account"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1-4 4-6 8-6s7 2 8 6"/></svg><span data-i18n="l.account">Konto</span></button>
+      <button type="button" role="tab" data-page="settings" aria-controls="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span data-i18n="l.options">Optionen</span></button>
+    </nav>
+    <p class="app-version" id="appVersion"></p>
+  </aside>
+
   <main>
     <section class="page home on-dark" id="home" role="tabpanel">
-      <canvas class="space" id="space" aria-hidden="true"></canvas>
-      <div class="shade" aria-hidden="true"></div>
+      <div class="scenes" role="group" id="scenes" data-i18n-aria="l.background"></div>
       <div class="home-content">
-        <h1>NightClient</h1>
-        <p class="version" id="version"></p>
-        <label class="offline-profile"><span data-i18n="l.offlineUser">Offline profile</span><input id="offlineUsername" type="text" maxlength="16" minlength="3" pattern="[A-Za-z0-9_]{3,16}" autocomplete="off" spellcheck="false"></label>
-        <div class="launch"><button type="button" class="btn btn-solid play" id="play"><span id="playText">Spielen</span></button></div>
-        <p class="status" id="status" role="status"></p>
-        <div class="progress" id="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden><span id="progressBar"></span><b id="progressText">0 %</b></div>
+        <p class="eyebrow" id="version"></p>
+        <h1>Night<em>Client</em></h1>
+        <p class="lead" data-i18n="l.tagline"></p>
+      </div>
+      <div class="launch-area">
+        <div class="versions" role="group" id="versions" data-i18n-aria="l.version"></div>
+        <div class="launch">
+          <label class="offline-profile"><span data-i18n="l.offlineUser">Offline profile</span><input id="offlineUsername" type="text" maxlength="16" minlength="3" pattern="[A-Za-z0-9_]{3,16}" autocomplete="off" spellcheck="false"></label>
+          <div class="launch-info"><p class="status" id="status" role="status"></p><div class="folders" id="folders"></div></div>
+          <button type="button" class="btn btn-solid play" id="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg><span id="playText">Spielen</span></button>
+          <div class="progress" id="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden><span id="progressBar"></span><b id="progressText">0 %</b></div>
+        </div>
         <ol class="steps" id="steps" aria-hidden="true" hidden><li data-i18n="l.step.fabric"></li><li data-i18n="l.step.mod"></li><li data-i18n="l.step.profile"></li><li data-i18n="l.step.open"></li></ol>
-        <p class="hint" data-i18n="l.closeFirst"></p>
-        <div class="folders" id="folders"></div>
-        <p class="hint" data-i18n="foot.disclaimer"></p>
+        <p class="hint"><span data-i18n="l.closeFirst"></span> <span data-i18n="foot.disclaimer"></span></p>
       </div>
     </section>
 
@@ -86,7 +92,7 @@
 
   <div class="gate on-dark" id="gate" hidden>
     <form class="gate-card" id="loginForm" novalidate>
-      <svg viewBox="0 0 48 48" aria-hidden="true"><use href="#mark"/></svg>
+      <img src="mark.png" alt="" width="52" height="52">
       <h2 data-i18n="l.gate.title"></h2>
       <p class="hint" data-i18n="l.gate.text"></p>
       <label class="field"><span data-i18n="l.gate.login"></span><input name="login" autocomplete="username" required maxlength="120"></label>
@@ -109,6 +115,7 @@
   <script src="saturn-shader.js"></script>
   <script src="saturn-gl.js"></script>
   <script src="strings.js"></script>
+  <script src="weather.js"></script>
   <script src="launcher.js"></script>
 </body>
 </html>

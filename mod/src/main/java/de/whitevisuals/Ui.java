@@ -17,7 +17,7 @@ import org.joml.Matrix3x2fStack;
  */
 final class Ui {
     /** Reihenfolge wie in assets.py */
-    enum Icon { LOGO, PERSON, FPS, CLOUD, CLOCK, PIN, SIGNAL, GAUGE, GLOBE, SLIDERS, GEAR, POWER, SEARCH, DOTS, HEART, LAYOUT, SPARK, SUN, HAND, SHIELD, PENCIL, EXPORT, CLOSE, QUESTION, EYE, STAR, CUBE, WING, CROWN, SWORD, DROP, WAVE, BOLT, TARGET, CHEST, MIC, CHAT, PAW, PALETTE, STEPS, FIRE, NOTE, CAMERA, KEY, PLAY }
+    enum Icon { LOGO, PERSON, FPS, CLOUD, CLOCK, PIN, SIGNAL, GAUGE, GLOBE, SLIDERS, GEAR, POWER, SEARCH, DOTS, HEART, LAYOUT, SPARK, SUN, HAND, SHIELD, PENCIL, EXPORT, CLOSE, QUESTION, EYE, STAR, CUBE, WING, CROWN, SWORD, DROP, WAVE, BOLT, TARGET, CHEST, MIC, CHAT, PAW, PALETTE, STEPS, FIRE, NOTE, CAMERA, KEY, PLAY, CHEVRON, KEYBOARD, SATURN, BLOSSOM, LEAF, SNOW, AURORA }
 
     // Schriftgrößen in Pixeln, Listen wie in assets.py
     private static final int[] SIZES = {6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 30, 32, 34, 36, 38, 40};
@@ -276,7 +276,8 @@ final class Ui {
         float r = Math.min(radius, Math.min(height, width) * 0.36f);
         round(context, x - 1.2f, y - 0.2f, width + 2.4f, height + 2.2f, r + 1.2f, alpha(0x000000, 0.1f * opacity));
         round(context, x - 0.5f, y + 0.3f, width + 1, height + 0.9f, r + 0.5f, alpha(0x000000, 0.14f * opacity));
-        round(context, x, y, width, height, r, alpha(mix(0x1B2029, tint, 0.04f), Math.min(1, 0.9f * opacity)));
+        round(context, x, y, width, height, r, alpha(mix(0x171A23, tint, 0.03f), Math.min(1, 0.84f * opacity)));
+        outline(context, x, y, width, height, r, alpha(0xFFFFFF, 0.055f * Math.min(1, opacity)));
     }
 
     static void card(DrawContext context, float x, float y, float width, float height, float radius, int accent, float opacity) {

@@ -71,8 +71,18 @@ app.on('browser-window-created', (_, win) => {
       await click('[data-page="home"]');
       assert.deepStrictEqual(await run('[...document.querySelectorAll("#tabs button")].map((b) => b.dataset.page)'), ['home', 'cosmetics', 'account', 'settings']);
       assert.ok(await run('document.querySelector("#boot").classList.contains("gone")'), 'Startbild ist weg');
-      assert.strictEqual(await run('document.querySelector("#space").dataset.renderer'), 'webgl', 'Saturn läuft als Shader');
       await shot('home');
+      assert.deepStrictEqual(await run('[...document.querySelectorAll("#versions button")].map((b) => b.dataset.version)'), ['26.3', '1.21.11', '1.16.5']);
+      for (const scene of ['spring', 'winter', 'saturn']) {
+        await click(`#scenes [data-scene="${scene}"]`);
+        await wait(900);
+        await shot(`home-${scene}`);
+      }
+      assert.strictEqual(await run('document.querySelector("#space").dataset.renderer'), 'webgl', 'Saturn läuft als Shader');
+      await click('#versions [data-version="1.16.5"]');
+      assert.deepStrictEqual([saved().scene, saved().version], ['saturn', '1.16.5'], 'Hintergrund und Version gespeichert');
+      await click('#versions [data-version="1.21.11"]');
+      await click('#scenes [data-scene="aurora"]');
       // „Spielen“ startet Minecraft seit 0.4.11 direkt mit Java: hier nicht anklicken (lüde das ganze Spiel), nur den Zustand prüfen
       const ready = await run('!document.querySelector("#play").disabled');
       assert.match(await run('document.querySelector("#status").textContent'), ready ? /^Bereit/ : /Java 21|Mod-Datei/);

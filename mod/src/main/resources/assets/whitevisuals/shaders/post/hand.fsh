@@ -54,7 +54,7 @@ void main() {
 
     // Abstand zum Rand: Ringe mit wachsendem Radius abtasten
     float edge = 0.0, halo = 0.0;
-    for (int ring = 1; ring <= 6 && (inside > 0.5 || near.r > 0.5); ring++) {
+    for (int ring = 1; ring <= 6 && (inside > 0.5 || (near.r > 0.5 && mode != 3)); ring++) {
         float r = radius * (float(ring) <= 2.0 ? float(ring) * 0.5 : float(ring) * 1.6 - 2.2);
         float found = 0.0;
         for (int step = 0; step < 16; step++) {
@@ -117,46 +117,49 @@ void main() {
         if (mode == 7) color = base.rgb + tint * halo * glow * 0.12; // Rauch: der Gegenstand bleibt, wie er ist
         else color = mix(color, mix(tint, vec3(1.0), 0.55), edge);
     } else if (mode == 3) {
-        // Aura / Feuer: Licht steigt von der Hand auf, wellt sich und neigt sich gegen die Bewegung
+        // Aura / Feuer: weicher Lichtsaum um die Hand, daraus steigen seidige Schwaden auf und laufen nach oben ins Nichts aus
         vec3 extra = texelFetch(ParamsSampler, ivec2(5, 0), 0).rgb;
         vec2 lean = (extra.rg - 0.5) * 2.0;
         bool flame = extra.b > 0.5;
-        float reach = (flame ? 0.3 : 0.22) * (1.0 - clamp(lean.y, 0.0, 1.0) * 0.35);
-        float rising = 0.0;
-        if (flame) {
-            // Jeder Bildpunkt tastet nach unten zur Hand, mit leichtem Zittern je Pixel (keine Stufen),
-            // drei Proben nebeneinander (weicher Rand) und Rauschen, das die Flammen seitlich verbiegt
-            float dither = fract(sin(dot(texCoord * vec2(textureSize(InSampler, 0)), vec2(12.9898, 78.233))) * 43758.5453);
-            for (int i = 1; i <= 12; i++) {
-                float k = (float(i) - dither) / 12.0;
-                float bend = (noise(vec2(texCoord.y * 9.0 - time * 3.4, float(i) * 1.7)) - 0.5) * 0.09 * k;
-                vec2 at = texCoord - vec2(bend - lean.x * 0.14 * k, k * reach);
-                float spread = 0.012 * k + 0.002;
-                rising += (hand(at) + hand(at + vec2(spread, 0.0)) + hand(at - vec2(spread, 0.0))) / 3.0 * (1.0 - k);
-            }
-            rising = smoothstep(0.0, 1.0, rising / 3.4);
-        } else {
-            for (int i = 1; i <= 16; i++) {
-                float k = float(i) / 16.0;
-                float sway = sin(texCoord.y * 18.0 - time * 3.0 + float(i) * 0.7) * 0.012 * k;
-                rising += hand(texCoord - vec2(sway - lean.x * 0.14 * k, k * reach)) * (1.0 - k);
-            }
-            rising /= 4.5;
+        float aspect = size.x / size.y, reach = (flame ? 0.3 : 0.22) * (1.0 - clamp(lean.y, 0.0, 1.0) * 0.3);
+        vec2 q = texCoord * vec2(aspect, 1.0);
+        float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); // gleichmäßiges Muster, kein Rieseln
+
+        // Saum: Anteil der Hand in einer Scheibe um den Bildpunkt, innen stärker gewichtet
+        float rim = 0.0, total = 0.0, disc = 0.018 + 0.05 * clamp(width, 0.0, 1.0);
+        for (int i = 0; i < 64; i++) {
+            float r = sqrt((float(i) + 0.5) / 64.0), a = float(i) * 2.3999632, w = exp(-r * r * 3.5);
+            rim += hand(texCoord + vec2(cos(a) / aspect, sin(a)) * r * disc) * w;
+            total += w;
         }
-        float smoke = noise(texCoord * vec2(9.0, 4.0) - vec2(0.0, time * 1.4));
-        smoke = 0.45 + 0.55 * smoke;
-        vec3 light = tint;
-        if (flame) {
-            // Flammenzungen: zwei Rauschschichten, schnell nach oben; heller Kern nahe der Hand
-            float a = noise(texCoord * vec2(10.0, 3.0) + vec2(lean.x * time * 0.3, -time * 3.2));
-            float b = noise(texCoord * vec2(24.0, 6.0) + vec2(0.0, -time * 5.5));
-            smoke = smoothstep(0.25, 0.85, a * 0.65 + b * 0.55);
-            light = mix(first, second, clamp(rising * 1.3 - 0.55, 0.0, 1.0) * 0.8); // Kern in der zweiten Farbe
+        rim = clamp(rim / total * 2.0, 0.0, 1.0);
+
+        // Schwaden: nach unten zur Hand tasten; langsame, große Wirbel verbiegen den Weg, oben stärker als unten
+        float slow = noise(q * vec2(3.2, 2.2) + vec2(0.0, -time * 0.55)) - 0.5;
+        float quick = noise(q * vec2(8.0, 4.5) + vec2(4.0, -time * 1.15) + slow * 2.0) - 0.5;
+        float rising = 0.0, weight = 0.0;
+        for (int i = 0; i < 28; i++) {
+            float k = (float(i) + jitter) / 28.0, w = pow(1.0 - k, 1.5);
+            float bend = (slow * 0.2 + quick * 0.07) * k * k + slow * 0.03 * k;
+            vec2 at = texCoord - vec2(bend / aspect - lean.x * 0.12 * k, k * reach);
+            float spread = (0.003 + 0.02 * k) / aspect;
+            rising += (hand(at) * 2.0 + hand(at + vec2(spread, 0.0)) + hand(at - vec2(spread, 0.0))) * 0.25 * w;
+            weight += w;
         }
-        vec3 add = light * clamp(rising, 0.0, 1.0) * smoke * glow * (flame ? 1.6 : 1.6) + tint * pow(halo, 1.4) * glow * (flame ? 0.6 : 0.9);
-        // Weich zusammenführen statt addieren: helle Stellen laufen in die Flammenfarbe, nie in reines Weiß
-        color = flame ? 1.0 - (1.0 - base.rgb) * (1.0 - min(add, vec3(0.85))) : base.rgb + add;
-        color = mix(color, mix(tint, vec3(1.0), 0.35), edge * 0.5);
+        rising = clamp(rising / weight * 1.9, 0.0, 1.0);
+        // Seidige Strähnen: Grate eines in die Höhe gezogenen Rauschens
+        float strand = noise(vec2(q.x * 13.0 + (slow * 3.2 + quick * 1.4), q.y * 2.6 - time * 0.95));
+        strand = pow(1.0 - abs(strand * 2.0 - 1.0), 2.2);
+        float body = noise(vec2(q.x * 5.0 + slow * 2.0, q.y * 3.0 - time * 0.8));
+        // oben lösen sich die Schwaden in Spitzen auf: je weiter weg, desto mehr Strähne gehört zum Durchkommen
+        float veil = smoothstep(0.55 * (1.0 - strand * 0.75 - body * 0.35), 1.15, rising) * (0.22 + 0.3 * body + 0.65 * strand);
+
+        // Farbe: am Gegenstand fast weiß, dann die zweite Farbe, oben die erste
+        vec3 light = mix(first, second, smoothstep(0.5, 1.1, rising) * 0.8);
+        light = mix(light, vec3(1.0), 0.6 * smoothstep(0.55, 1.0, rim));
+        float dens = 1.0 - (1.0 - clamp(veil * (flame ? 1.1 : 0.8), 0.0, 1.0)) * (1.0 - pow(rim, 2.6) * 0.95);
+        dens *= 0.25 + 0.75 * glow;
+        color = 1.0 - (1.0 - clamp(base.rgb, 0.0, 1.0) * (1.0 - 0.3 * dens)) * (1.0 - light * dens * 0.85); // Licht legt sich darüber, der Hintergrund bleibt sichtbar
     } else if (mode == 7) {
         // Rauch: heller Lichtsaum direkt am Umriss, darüber ziehen dichte, weiße Schwaden nach oben weg
         vec3 extra = texelFetch(ParamsSampler, ivec2(5, 0), 0).rgb;

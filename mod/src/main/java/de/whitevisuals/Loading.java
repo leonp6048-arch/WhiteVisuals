@@ -71,7 +71,7 @@ public final class Loading {
             }
         }
         matrices.popMatrix();
-        String foot = "v" + UpdateCheck.current() + "  ·  Minecraft 1.21.11";
+        String foot = "NightClient " + UpdateCheck.current() + " " + MainMenu.EDITION + "  ·  Minecraft 1.21.11";
         Ui.text(context, foot, cx - Ui.width(foot) / 2f, height - 18, Ui.alpha(0x6C6C76, ease));
     }
 }

@@ -340,6 +340,53 @@ def icon(name):
         line((128, 128), (236, 128))
         line((200, 128), (200, 176))
         line((228, 128), (228, 166))
+    elif name == "saturn":
+        dot(128, 128, 58)
+        ring = Image.new("L", (G, G), 0)
+        ImageDraw.Draw(ring).ellipse([8, 88, 248, 168], outline=255, width=18)
+        gap = Image.new("L", (G, G), 0)
+        ImageDraw.Draw(gap).ellipse([0, 78, 256, 178], outline=255, width=40)
+        ImageDraw.Draw(gap).rectangle([0, 0, G, 128], fill=0)
+        img.paste(0, (0, 0), gap)
+        hidden = Image.new("L", (G, G), 0)
+        ImageDraw.Draw(hidden).ellipse([58, 58, 198, 198], fill=255)
+        ImageDraw.Draw(hidden).rectangle([0, 128, G, G], fill=0)
+        ring.paste(0, (0, 0), hidden)
+        return ImageChops.lighter(img, ring).rotate(20, resample=Image.BICUBIC)
+    elif name == "blossom":
+        for i in range(5):
+            a = math.tau * i / 5 - math.pi / 2
+            circle(128 + math.cos(a) * 62, 128 + math.sin(a) * 62, 44, W - 4)
+        d.ellipse([92, 92, 164, 164], fill=0)
+        dot(128, 128, 24)
+    elif name == "leaf":
+        pts = [(220, 36), (96, 52), (44, 120), (62, 194), (136, 212), (204, 160), (220, 36)]
+        d.line(pts, fill=255, width=W, joint="curve")
+        for x, y in pts:
+            d.ellipse([x - W / 2, y - W / 2, x + W / 2, y + W / 2], fill=255)
+        d.line([(34, 226), (150, 110)], fill=255, width=W)
+    elif name == "snow":
+        for i in range(3):
+            a = math.pi * i / 3 + math.pi / 2
+            c, s = math.cos(a), math.sin(a)
+            line((128 - c * 104, 128 - s * 104), (128 + c * 104, 128 + s * 104), w=W - 4)
+            for k in (-1, 1):
+                for turn in (-0.75, 0.75):
+                    bx, by = 128 + k * c * 62, 128 + k * s * 62
+                    line((bx, by), (bx + k * math.cos(a + turn) * 38, by + k * math.sin(a + turn) * 38), w=W - 6)
+    elif name == "aurora":
+        for i, (y, top) in enumerate([(150, 40), (206, 110)]):
+            pts = [(18 + k * 5.5, y + math.sin(k * 0.24 + i * 1.6) * 20) for k in range(41)]
+            d.line(pts, fill=255, width=W - 2, joint="curve")
+        for x, top, low in [(48, 56, 128), (90, 24, 122), (132, 44, 96), (174, 22, 94), (212, 60, 112)]:
+            line((x, top), (x, low), w=14)
+    elif name == "chevron":
+        line((62, 100), (128, 164), (194, 100), w=26)
+    elif name == "keyboard":
+        d.rounded_rectangle([14, 60, 242, 196], radius=30, outline=255, width=W - 2)
+        for x in (62, 106, 150, 194):
+            dot(x, 106, 12)
+        line((86, 152), (170, 152), w=W - 4)
     elif name == "play":
         d.polygon([(70, 40), (70, 216), (214, 128)], fill=255)
     return img
@@ -348,7 +395,7 @@ def icon(name):
 ICONS = ["logo", "person", "fps", "cloud", "clock", "pin", "signal", "gauge", "globe", "sliders", "gear", "power",
          "search", "dots", "heart", "layout", "spark", "sun", "hand", "shield", "pencil", "export", "close", "question",
          "eye", "star", "cube", "wing", "crown", "sword", "drop", "wave", "bolt", "target", "chest", "mic", "chat", "paw",
-         "palette", "steps", "fire", "note", "camera", "key", "play"]
+         "palette", "steps", "fire", "note", "camera", "key", "play", "chevron", "keyboard", "saturn", "blossom", "leaf", "snow", "aurora"]
 masters = [icon(name) for name in ICONS]
 for size in ICON_SIZES:
     strip = Image.new("L", (size * len(ICONS), size), 0)
@@ -724,7 +771,7 @@ T = {
     "whitevisuals.config.failed": ["Keine gültige Config in der Zwischenablage", "No valid config in the clipboard", "У буфері немає конфігу", "В буфере нет конфига"],
     "whitevisuals.desc.island": ["Leiste oben mit Name, FPS, Ping, Uhrzeit, Koordinaten, TPS und Tempo. Optional Musik: Cover und Titel von dem, was gerade am PC läuft.", "Top bar with name, FPS, ping, clock, coordinates, TPS and speed. Optional music: cover and title of what is playing on your PC.", "Панель угорі: ім’я, FPS, пінг, час, координати, TPS і швидкість. Опційно музика: обкладинка й назва того, що грає на ПК.", "Панель сверху: имя, FPS, пинг, время, координаты, TPS и скорость. По желанию музыка: обложка и название того, что играет на ПК."],
     "whitevisuals.desc.targethud": ["Karte mit Kopf, Leben und Ausrüstung des Ziels.", "Card with the target’s head, health and gear.", "Картка з головою, здоров’ям і спорядженням цілі.", "Карточка с головой, здоровьем и снаряжением цели."],
-    "whitevisuals.desc.mainmenu": ["Eigenes Hauptmenü mit Planet.", "Custom main menu with the planet.", "Власне головне меню з планетою.", "Своё главное меню с планетой."],
+    "whitevisuals.desc.mainmenu": ["Eigenes Hauptmenü: Saturn, vier Jahreszeiten oder Nordlicht als bewegter Hintergrund.", "Custom main menu: Saturn, four seasons or an aurora as a moving background.", "Власне головне меню: Сатурн, чотири пори року або полярне сяйво.", "Своё главное меню: Сатурн, четыре времени года или полярное сияние."],
     "whitevisuals.desc.watermark": ["Kleines NightClient-Zeichen oben links.", "Small NightClient mark in the top left.", "Малий знак NightClient угорі ліворуч.", "Небольшой знак NightClient слева сверху."],
     "whitevisuals.desc.fps": ["Bilder pro Sekunde und Ping.", "Frames per second and ping.", "Кадри за секунду та пінг.", "Кадры в секунду и пинг."],
     "whitevisuals.desc.coords": ["Deine Koordinaten.", "Your coordinates.", "Твої координати.", "Твои координаты."],
@@ -1727,6 +1774,14 @@ T2 = {
 "choice.thock": ["Thock", "Thock", "Глухі", "Глухие"],
 "choice.tumble": ["Taumeln", "Tumble", "Перекидання", "Кувырок"],
 "choice.glass": ["Glas", "Glass", "Скло", "Стекло"],
+"menu.tagline": ["Dein Minecraft. Deine Nacht.", "Your Minecraft. Your night.", "Твій Minecraft. Твоя ніч.", "Твой Minecraft. Твоя ночь."],
+"option.background": ["Hintergrund", "Background", "Фон", "Фон"],
+"choice.mbsaturn": ["Saturn", "Saturn", "Сатурн", "Сатурн"],
+"choice.mbspring": ["Frühling", "Spring", "Весна", "Весна"],
+"choice.mbsummer": ["Sommer", "Summer", "Літо", "Лето"],
+"choice.mbautumn": ["Herbst", "Autumn", "Осінь", "Осень"],
+"choice.mbwinter": ["Winter", "Winter", "Зима", "Зима"],
+"choice.mbaurora": ["Nordlicht", "Aurora", "Полярне сяйво", "Полярное сияние"],
 # Module
 "module.animations": ["Animationen", "Animations", "Анімації", "Анимации"],
 "desc.animations": ["Inventar wächst weich auf, F5 gleitet in die dritte Person, Teleports (Perle) gleiten statt zu springen.", "The inventory grows in softly, F5 glides into third person, teleports (pearl) glide instead of jumping.", "Інвентар м'яко з'являється, F5 плавно переходить у третю особу, телепорти (перлина) ковзають замість стрибка.", "Инвентарь мягко появляется, F5 плавно переходит к третьему лицу, телепорты (жемчуг) скользят вместо прыжка."],

@@ -110,11 +110,13 @@ function snapshot() {
     settings,
     gameDirExists: fs.existsSync(settings.gameDir),
     maxRam: mc.maxRam(os.totalmem()),
-    launcherFound: Boolean(mc.findJava(settings.gameDir)),
+    // fehlt Java, lädt „Spielen“ es unter Windows selbst von Mojang
+    launcherFound: process.platform === 'win32' || Boolean(mc.findJava(settings.gameDir, mc.VERSIONS[settings.version].java)),
     offlineUsername: mc.offlineUsername(settings.gameDir, settings.offlineUsername),
-    modReady: Boolean(mc.bundleJars()),
-    modMc: mc.MOD_MC,
-    modVersion: modNow()?.version ?? mc.modVersion(bundleNow()),
+    versions: mc.versionList(),
+    modReady: Boolean(mc.versionList().find((v) => v.id === settings.version)?.ready),
+    modMc: settings.version,
+    modVersion: settings.version === mc.MOD_MC ? modNow()?.version ?? mc.modVersion(bundleNow()) : mc.liteVersion(settings.version),
     appVersion: VERSION,
     updates,
     canSend: Boolean(release.server),
@@ -223,23 +225,26 @@ handle('play', async () => {
   if (preparingMinecraft || minecraftProcess && minecraftProcess.exitCode === null) return { error: 'alreadyRunning' };
   if (!account.mayPlay(session.me)) return { error: session.me ? 'noPlan' : 'signedOut' };
   const username = mc.offlineUsername(settings.gameDir, settings.offlineUsername);
-  const java = mc.findJava(settings.gameDir);
-  if (!java) return { error: 'noJava' };
+  const version = settings.version, full = version === mc.MOD_MC;
   preparingMinecraft = true;
   try {
-    progress(10);
-    const instance = mc.prepareOffline(settings.gameDir, settings, bundleNow(), { update: modNow()?.file ?? null, server: release.server });
+    progress(2);
+    const java = await mc.installJava(settings.gameDir, version, (percent) => progress(2 + Math.round(percent * .2)));
+    progress(22);
+    const instance = full ? mc.prepareOffline(settings.gameDir, settings, bundleNow(), { update: modNow()?.file ?? null, server: release.server }) : mc.prepareLite(settings.gameDir, version);
     progress(35);
-    // NightClient account data is separate from the local offline Minecraft identity.
-    account.writeOwned(instance, session.me, session.beta);
-    try { account.writeLinkCode(instance, (await api('POST', '/api/me/link-code')).code); } catch (error) { log('Verknüpfungscode:', error.code || ''); }
-    progress(50);
-    await mc.installShaders(instance, settings); // Sodium, Iris und Complementary von Modrinth (je nach Variante)
-    await mc.installHmi(instance); // Hold My Items nur mit eingeschaltetem Modul
-    await mc.installNea(instance); // Not Enough Animations ebenso
+    if (full) {
+      // NightClient account data is separate from the local offline Minecraft identity.
+      account.writeOwned(instance, session.me, session.beta);
+      try { account.writeLinkCode(instance, (await api('POST', '/api/me/link-code')).code); } catch (error) { log('Verknüpfungscode:', error.code || ''); }
+      progress(50);
+      await mc.installShaders(instance, settings); // Sodium, Iris und Complementary von Modrinth (je nach Variante)
+      await mc.installHmi(instance); // Hold My Items nur mit eingeschaltetem Modul
+      await mc.installNea(instance); // Not Enough Animations ebenso
+    }
     progress(65);
     const launch = await mc.buildOfflineLaunch(settings.gameDir, instance, username, settings.ram,
-      (percent) => progress(65 + Math.round(percent * .3)));
+      (percent) => progress(65 + Math.round(percent * .3)), undefined, version);
     return await new Promise((resolve) => {
       const child = spawn(java, launch.args, { cwd: launch.cwd, detached: false, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: false });
       minecraftProcess = child;
@@ -271,7 +276,7 @@ handle('play', async () => {
     });
   } catch (error) {
     log('Spielstart:', error.code || '', error.message);
-    return { error: ['noVersion', 'noBundle', 'shaderDownload', 'minecraftDownload', 'nativeExtract', 'badName'].includes(error.code) ? error.code : 'write' };
+    return { error: ['noVersion', 'noBundle', 'shaderDownload', 'minecraftDownload', 'nativeExtract', 'badName', 'noJava', 'javaDownload'].includes(error.code) ? error.code : 'write' };
   } finally {
     preparingMinecraft = false;
   }

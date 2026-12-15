@@ -46,7 +46,7 @@ final class BuiltinConfigs {
         // Alles in Eisblau und Weiß: Glas-Aurora am Himmel, Rauch um die Hände, Kristall-Treffer, Glasfalter und schlanke HUDs
         CONFIGS.put("Kristall", new Config(List.of("island", "targethud", "armorhud", "hotkeys", "notifications", "crosshair", "sky", "outline", "blockoverlay", "hiteffect", "stardust",
                 "butterflies", "worldparticles", "menuwaves", "mainmenu", "hitcolor", "damagenumbers", "betterminecraft"),
-            Map.ofEntries(Map.entry("design.theme", "midnight"), Map.entry("design.accent", "#8fc4ff"), Map.entry("design.layout", "panels"), Map.entry("design.hudstyle", "hudclean"),
+            Map.ofEntries(Map.entry("design.theme", "midnight"), Map.entry("design.accent", "#8fc4ff"), Map.entry("design.hudstyle", "hudclean"),
                 Map.entry("armorhud.layout", "ahclean"), Map.entry("sky.preset", "skglass"), Map.entry("sky.time", "day"), Map.entry("outline.mode", "hasmoke"), Map.entry("outline.color", "#7fb0ff"),
                 Map.entry("outline.color2", "#d8e8ff"), Map.entry("outline.width", "2"), Map.entry("outline.glow", "85"), Map.entry("blockoverlay.style", "boaurora"), Map.entry("hiteffect.mode", "hecrystals"),
                 Map.entry("butterflies.style", "bfglass"), Map.entry("butterflies.color", "#9fdcff"), Map.entry("butterflies.density", "24"), Map.entry("worldparticles.style", "wpfrost"),

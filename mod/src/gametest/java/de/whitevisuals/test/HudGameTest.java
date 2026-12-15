@@ -39,6 +39,10 @@ public final class HudGameTest implements FabricClientGameTest {
             perf(context, Path.of(System.getProperty("wv.perf")));
             return;
         }
+        if (Boolean.getBoolean("wv.scenes")) {
+            sceneShots(context);
+            return;
+        }
         if (Boolean.getBoolean("wv.v25")) {
             v25Shots(context);
             return;
@@ -2213,12 +2217,75 @@ public final class HudGameTest implements FabricClientGameTest {
         }
     }
 
+    /** Aufnahmen für die Hintergründe des Hauptmenüs: eigene Welt mit Shaderpack, je Jahreszeit mehrere Blickwinkel (-Pscenes -PshaderTest=…) */
+    private void sceneShots(ClientGameTestContext context) {
+        context.waitForScreen(TitleScreen.class);
+        context.getInput().resizeWindow(1920, 1080);
+        context.runOnClient(client -> {
+            client.options.getViewDistance().setValue(16);
+            client.options.getSimulationDistance().setValue(5);
+            client.options.getFov().setValue(70);
+        });
+        try (TestSingleplayerContext world = context.worldBuilder().setUseConsistentSettings(false)
+            .adjustSettings(creator -> creator.setSeed("nightclient")).create()) {
+            context.waitTicks(300); // mit Iris wird „alle Chunks gezeichnet“ nie gemeldet
+            for (String command : new String[] {"gamerule send_command_feedback false", "gamerule advance_time false", "gamerule advance_weather false", "gamerule spawn_mobs false",
+                "difficulty peaceful", "weather clear", "gamemode creative @a"}) world.getServer().runCommand(command);
+            context.runOnClient(client -> client.options.hudHidden = true);
+            for (Object[] scene : java.util.List.<Object[]>of(new Object[] {"spring", net.minecraft.world.biome.BiomeKeys.CHERRY_GROVE, 1000}, new Object[] {"summer", net.minecraft.world.biome.BiomeKeys.FLOWER_FOREST, 23800},
+                new Object[] {"summer2", net.minecraft.world.biome.BiomeKeys.BEACH, 12000}, new Object[] {"autumn", net.minecraft.world.biome.BiomeKeys.FOREST, 12200}, new Object[] {"autumn2", net.minecraft.world.biome.BiomeKeys.WINDSWEPT_FOREST, 12100},
+                new Object[] {"winter", net.minecraft.world.biome.BiomeKeys.SNOWY_TAIGA, 500}, new Object[] {"winter2", net.minecraft.world.biome.BiomeKeys.GROVE, 12000}, new Object[] {"aurora", net.minecraft.world.biome.BiomeKeys.ICE_SPIKES, 17000},
+                new Object[] {"aurora2", net.minecraft.world.biome.BiomeKeys.SNOWY_TAIGA, 16500})) {
+                @SuppressWarnings("unchecked") var key = (net.minecraft.registry.RegistryKey<net.minecraft.world.biome.Biome>) scene[1];
+                int[] spot = new int[3];
+                world.getServer().runOnServer(server -> {
+                    var found = server.getOverworld().locateBiome(b -> b.matchesKey(key), server.getOverworld().getSpawnPoint().getPos(), 9600, 32, 64);
+                    if (found == null) return;
+                    spot[0] = found.getFirst().getX();
+                    spot[1] = found.getFirst().getZ();
+                    spot[2] = 1;
+                });
+                if (spot[2] == 0) continue;
+                String name = (String) scene[0];
+                config(name.startsWith("aurora") ? "\"sky\"" : "", name.startsWith("aurora") ? "\"sky.preset\":\"aurora\",\"sky.time\":\"night\"" : "");
+                world.getServer().runCommand("time set " + scene[2]);
+                world.getServer().runCommand("spreadplayers " + spot[0] + " " + spot[1] + " 0 24 false @a");
+                context.waitTicks(40);
+                world.getServer().runCommand("execute as @p at @p run tp @p ~ ~9 ~ 0 6");
+                context.waitTicks(10);
+                context.runOnClient(client -> client.player.getAbilities().flying = true);
+                world.getServer().runCommand("gamemode spectator @a");
+                context.waitTicks(260);
+                for (int yaw = 0; yaw < 360; yaw += 45) {
+                    world.getServer().runCommand("execute as @p at @p run tp @p ~ ~ ~ " + yaw + " 4");
+                    context.waitTicks(45);
+                    context.takeScreenshot("scene-" + name + "-" + yaw);
+                }
+                world.getServer().runCommand("gamemode creative @a");
+            }
+        }
+    }
+
     /** 0.5.4: NightClient-Zeichen, runde Pfeile, größere HUD-Schrift, Menü mit Umrandung statt Schaltern */
     private void v25Shots(ClientGameTestContext context) {
         context.waitForScreen(TitleScreen.class);
         context.getInput().resizeWindow(1920, 1080);
         context.waitTicks(30);
         context.takeScreenshot("v25-title");
+        int place = 1508; // Symbole oben rechts, bei GUI-Größe 4 am Startbildschirm
+        context.runOnClient(client -> {
+            client.options.getGuiScale().setValue(3);
+            client.onResolutionChanged();
+        });
+        context.waitTicks(10);
+        for (String scene : new String[] {"mbspring", "mbsummer", "mbautumn", "mbwinter", "mbaurora"}) {
+            context.getInput().setCursorPos(1612 + (place - 1508) * 3 / 4, 57);
+            context.waitTicks(3);
+            context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+            context.waitTicks(60);
+            context.takeScreenshot("v25-title-" + scene);
+            place += 80;
+        }
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             world.getClientWorld().waitForChunksRender();
             for (String command : new String[] {"time set 6000", "weather clear", "gamemode survival @a", "gamerule spawn_mobs false", "kill @e[type=!player]", "tp @a 0.5 -60 0.5 0 12",
@@ -2228,7 +2295,21 @@ public final class HudGameTest implements FabricClientGameTest {
             context.runOnClient(client -> {
                 for (int[] at : new int[][] {{-14, 12}, {15, 9}, {-9, -16}, {22, -30}}) de.whitevisuals.Visuals.testWaypoint(new net.minecraft.util.math.Vec3d(at[0], -60, at[1]));
             });
-            for (int gui : new int[] {1, 2, 3}) {
+            // Aura in der Hand, Glaswürfel und Nacht
+            world.getServer().runCommand("tp @a 0.5 -60 0.5 180 -8");
+            for (String time : new String[] {"6000", "18000"}) {
+                world.getServer().runCommand("time set " + time);
+                for (String style : new String[] {"#8fc4ff\",\"fireaura.color2\":\"#ffffff", "#ff7a2a\",\"fireaura.color2\":\"#ffd27a"}) {
+                    config("\"fireaura\"", "\"fireaura.color\":\"#ff0000\"");
+                    context.waitTicks(40); // ein Speichern aus dem Hauptmenü abwarten
+                    config("\"fireaura\",\"worldparticles\",\"cubefield\"", "\"fireaura.color\":\"" + style + "\",\"worldparticles.style\":\"cubes\"");
+                    context.waitTicks(style.startsWith("#8f") ? 160 : 40);
+                    context.takeScreenshot("v25-aura-" + time + "-" + style.substring(1, 4));
+                }
+            }
+            world.getServer().runCommand("time set 6000");
+            world.getServer().runCommand("tp @a 0.5 -60 0.5 0 12");
+            for (int gui : Boolean.getBoolean("wv.onlymenu") ? new int[] {3} : new int[] {1, 2, 3}) {
                 context.runOnClient(client -> {
                     client.options.getGuiScale().setValue(gui);
                     client.onResolutionChanged();
@@ -2244,15 +2325,28 @@ public final class HudGameTest implements FabricClientGameTest {
                     context.waitTicks(12);
                     context.takeScreenshot("v25-" + style + "-" + gui);
                 }
-                for (String layout : new String[] {"panels", "classic", "groups"}) {
-                    config("\"menuwaves\",\"island\",\"blockoverlay\",\"hiteffect\",\"targethud\",\"sky\",\"zoom\",\"capes\"", "\"design.accent\":\"#8fc4ff\",\"design.layout\":\"" + layout + "\"");
+                for (String layout : new String[] {"columns"}) {
+                    config("\"menuwaves\",\"island\",\"blockoverlay\",\"hiteffect\",\"targethud\",\"zoom\",\"capes\"", "\"design.accent\":\"#8fc4ff\"");
                     context.waitTicks(25);
                     context.getInput().pressKey(GLFW.GLFW_KEY_RIGHT_SHIFT);
                     context.waitForScreen(MenuScreen.class);
-                    context.getInput().setCursorPos(845, 478);
+                    context.getInput().setCursorPos(700, 478);
                     context.waitTicks(25);
                     context.takeScreenshot("v25-menu-" + layout + "-" + gui);
-                    if (layout.equals("panels")) {
+                    if (gui == 3) for (int[] at : new int[][] {{1318, 0}, {601, 1}, {634, 2}}) { // Zahnrad, Configs, Design
+                        context.getInput().setCursorPos(at[0], 869);
+                        context.waitTicks(3);
+                        context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+                        context.waitTicks(20);
+                        context.takeScreenshot("v25-dock-" + at[1]);
+                        context.getInput().setCursorPos(at[1] == 0 ? 1318 : 960, at[1] == 0 ? 869 : 60);
+                        context.waitTicks(3);
+                        context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+                        context.waitTicks(15);
+                    }
+                    context.getInput().setCursorPos(700, 478);
+                    context.waitTicks(5);
+                    if (layout.equals("columns")) {
                         context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
                         context.waitTicks(20);
                         context.takeScreenshot("v25-detail-" + gui);

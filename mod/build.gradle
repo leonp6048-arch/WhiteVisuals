@@ -3,7 +3,7 @@ plugins {
     id 'net.fabricmc.fabric-loom-remap' version '1.14-SNAPSHOT'
 }
 
-version = '0.5.4'
+version = '0.6.0'
 group = 'de.whitevisuals'
 
 def apiArtifact = 'net.fabricmc.fabric-api:fabric-api:0.141.1+1.21.11'
@@ -160,7 +160,9 @@ tasks.register('prodClientGameTest', net.fabricmc.loom.task.prod.ClientProductio
     if (project.hasProperty('v22')) jvmArgs.add('-Dwv.v22=true')
     if (project.hasProperty('v23')) jvmArgs.add('-Dwv.v23=true')
     if (project.hasProperty('saturn')) jvmArgs.add('-Dwv.saturn=true') // Saturn-Himmel, mit -PshaderTest auch unter einem Pack
+    if (project.hasProperty('scenes')) jvmArgs.add('-Dwv.scenes=true') // Bilder für die Menü-Hintergründe
     if (project.hasProperty('v25')) jvmArgs.add('-Dwv.v25=true')
+    if (project.hasProperty('onlymenu')) jvmArgs.add('-Dwv.onlymenu=true')
     if (project.hasProperty('v24')) jvmArgs.add('-Dwv.v24=true')
     if (project.hasProperty('hmi')) mods.from(configurations.hmiMod)
     // Alle Module und jede Auswahl einzeln, dann alle zusammen:  gradle prodClientGameTest -Pall  (mit -PnoShaders für die Fassung ohne Shader)

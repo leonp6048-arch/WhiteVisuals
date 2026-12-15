@@ -49,6 +49,12 @@ abstract class GameRendererMixin {
         if (changingFov) info.setReturnValue(Visuals.fov(info.getReturnValue()));
     }
 
+    // Modulmenü: unscharf nur hinter den Karten statt im ganzen Bild
+    @Inject(method = "renderBlur", at = @At("HEAD"), cancellable = true)
+    private void whitevisuals$panelBlur(CallbackInfo info) {
+        if (client.currentScreen instanceof de.whitevisuals.MenuScreen menu && menu.blurPanels(pool)) info.cancel();
+    }
+
     // Vor dem Leeren der Tiefe für die Hand: mit Iris steht die Hand hier noch im Tiefenpuffer
     @Inject(method = "renderWorld", at = @At(value = "INVOKE",
         target = "Lcom/mojang/blaze3d/systems/CommandEncoder;clearDepthTexture(Lcom/mojang/blaze3d/textures/GpuTexture;D)V"))

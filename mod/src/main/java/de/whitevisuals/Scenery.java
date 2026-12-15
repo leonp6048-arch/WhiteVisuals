@@ -1,0 +1,87 @@
+package de.whitevisuals;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import java.awt.image.BufferedImage;
+import java.io.InputStream;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.texture.NativeImage;
+import net.minecraft.client.texture.NativeImageBackedTexture;
+import net.minecraft.util.Identifier;
+
+/**
+ * Hintergründe des Hauptmenüs: eigene Aufnahmen aus dem Spiel mit Shadern (scenes/&lt;name&gt;.jpg, HudGameTest -Pscenes), die der Shader
+ * post/scenery belebt (Kamera, Schnee, Blätter, Blüten, Nordlicht). Geladen wird nur das gewählte Bild, neben dem Zeichnen.
+ */
+final class Scenery {
+    /** Auswahl in mainmenu.background; mbsaturn ist der gezeichnete Planet */
+    static final List<String> NAMES = List.of("mbsaturn", "mbspring", "mbsummer", "mbautumn", "mbwinter", "mbaurora");
+    static final Map<String, Ui.Icon> ICONS = Map.of("mbsaturn", Ui.Icon.SATURN, "mbspring", Ui.Icon.BLOSSOM, "mbsummer", Ui.Icon.SUN, "mbautumn", Ui.Icon.LEAF, "mbwinter", Ui.Icon.SNOW, "mbaurora", Ui.Icon.AURORA);
+    private static final PostShader SHADER = new PostShader("scenery");
+    private static final int W = 1920, H = 1080;
+    private static NativeImageBackedTexture picture;
+    private static String shown = "", loading = "";
+    private static CompletableFuture<NativeImage> job;
+    private static long since;
+
+    private Scenery() {}
+
+    static String chosen() {
+        return Visuals.settings == null ? "mbsaturn" : Visuals.settings.get("mainmenu.background");
+    }
+
+    /** Zeichnet die gewählte Szene; false = Saturn gewählt oder Bild noch nicht da, dann zeichnet der Aufrufer den Planeten */
+    static boolean draw(MinecraftClient client, net.minecraft.client.util.memory.ObjectAllocator pool, double seconds, double mouseX, double mouseY) {
+        String wanted = chosen();
+        if (!NAMES.contains(wanted) || wanted.equals("mbsaturn")) {
+            shown = "";
+            return false;
+        }
+        load(client, wanted);
+        if (shown.isEmpty()) return false;
+        // neues Bild blendet weich ein; beim Wechsel bleibt das alte stehen, bis das neue geladen ist
+        float fresh = Math.min(1, (System.currentTimeMillis() - since) / 900f);
+        if (!SHADER.params(client, PostShader.share(seconds % 600 / 600), PostShader.share(mouseX), PostShader.share(mouseY), NAMES.indexOf(shown) << 16, PostShader.share(fresh))) return false;
+        return SHADER.run(client, pool);
+    }
+
+    private static void load(MinecraftClient client, String wanted) {
+        if (picture == null) {
+            picture = new NativeImageBackedTexture("nightclient scenery", W, H, false);
+            client.getTextureManager().registerTexture(Identifier.of("whitevisuals", "textures/effect/scenery_picture.png"), picture);
+        }
+        if (!wanted.equals(loading)) {
+            loading = wanted;
+            job = CompletableFuture.supplyAsync(() -> read(wanted));
+        }
+        if (job == null || !job.isDone()) return;
+        NativeImage image = job.isCompletedExceptionally() ? null : job.join();
+        job = null;
+        if (image == null) return; // Bild fehlt: Saturn bleibt
+        RenderSystem.assertOnRenderThread();
+        picture.setImage(image); // schließt das vorige
+        picture.upload();
+        shown = wanted;
+        since = System.currentTimeMillis();
+    }
+
+    /** JPEG aus dem Jar: spart gegenüber PNG rund neun Zehntel */
+    private static NativeImage read(String name) {
+        try (InputStream in = Scenery.class.getResourceAsStream("/assets/whitevisuals/scenes/" + name + ".jpg")) {
+            if (in == null) return null;
+            BufferedImage source = javax.imageio.ImageIO.read(in);
+            NativeImage image = new NativeImage(W, H, false);
+            int[] row = new int[W];
+            for (int y = 0; y < H; y++) {
+                source.getRGB(0, y, W, 1, row, 0, W);
+                for (int x = 0; x < W; x++) image.setColorArgb(x, y, row[x] | 0xFF000000);
+            }
+            return image;
+        } catch (java.io.IOException | RuntimeException error) {
+            Visuals.error("scenery " + name, error instanceof RuntimeException runtime ? runtime : new RuntimeException(error));
+            return null;
+        }
+    }
+}
