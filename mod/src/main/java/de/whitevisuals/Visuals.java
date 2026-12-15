@@ -37,14 +37,19 @@ public final class Visuals {
 
     /** Himmelsfarbe als ARGB */
     public static int sky(int original) {
-        return on("sky") ? 0xFF000000 | settings.color("sky.color") : original;
+        return on("sky") ? 0xFF000000 | skyColor() : original;
+    }
+
+    /** Die Glas-Aurora bringt ihren hellen Himmel mit; alle anderen liegen auf der gewählten Farbe */
+    private static int skyColor() {
+        return settings.get("sky.preset").equals("skglass") ? settings.on("sky.custom") ? Ui.mix(settings.color("sky.primary"), 0xFFFFFF, 0.2f) : 0xA3B8FA : settings.color("sky.color");
     }
 
     /** Färbt den Nebel ein; Helligkeit folgt nicht mehr der Tageszeit, die Farbe ist genau die gewählte. */
     public static void fogColor(Vector4f color) {
         if (!on("fog") && !on("sky")) return;
         // Nur Himmel an: der Horizont nimmt die etwas hellere Himmelsfarbe, sonst steht ein dunkler Himmel über hellem Nebel (harte Kante)
-        int rgb = on("fog") ? settings.color("fog.fog") : Ui.mix(settings.color("sky.color"), 0xFFFFFF, 0.14f);
+        int rgb = on("fog") ? settings.color("fog.fog") : Ui.mix(skyColor(), 0xFFFFFF, 0.14f);
         color.set(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, color.w);
     }
 
@@ -513,7 +518,7 @@ public final class Visuals {
     }
 
     public static boolean blockOutline() {
-        return on("blockoutline");
+        return on("blockoutline") || on("blockoverlay") && settings.on("blockoverlay.boedges") && WorldFx.GLASS_BLOCKS.contains(settings.get("blockoverlay.style"));
     }
 
     public static boolean chatStack() {

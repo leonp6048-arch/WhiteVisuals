@@ -42,6 +42,17 @@ final class BuiltinConfigs {
             Map.of("killfx.style", "grave", "breadcrumbs.lifetime", "120")));
     }
 
+    static {
+        // Alles in Eisblau und Weiß: Glas-Aurora am Himmel, Rauch um die Hände, Kristall-Treffer, Glasfalter und schlanke HUDs
+        CONFIGS.put("Kristall", new Config(List.of("island", "targethud", "armorhud", "hotkeys", "notifications", "crosshair", "sky", "outline", "blockoverlay", "hiteffect", "stardust",
+                "butterflies", "worldparticles", "menuwaves", "mainmenu", "hitcolor", "damagenumbers", "betterminecraft"),
+            Map.ofEntries(Map.entry("design.theme", "midnight"), Map.entry("design.accent", "#8fc4ff"), Map.entry("design.layout", "panels"), Map.entry("design.hudstyle", "hudclean"),
+                Map.entry("armorhud.layout", "ahclean"), Map.entry("sky.preset", "skglass"), Map.entry("sky.time", "day"), Map.entry("outline.mode", "hasmoke"), Map.entry("outline.color", "#7fb0ff"),
+                Map.entry("outline.color2", "#d8e8ff"), Map.entry("outline.width", "2"), Map.entry("outline.glow", "85"), Map.entry("blockoverlay.style", "boaurora"), Map.entry("hiteffect.mode", "hecrystals"),
+                Map.entry("butterflies.style", "bfglass"), Map.entry("butterflies.color", "#9fdcff"), Map.entry("butterflies.density", "24"), Map.entry("worldparticles.style", "wpfrost"),
+                Map.entry("worldparticles.color", "#8fb8ff"), Map.entry("hitcolor.strength", "60"), Map.entry("betterminecraft.bmlook", "bmcold"))));
+    }
+
     private static List<String> join(List<String> base, String... more) {
         List<String> all = new java.util.ArrayList<>(base);
         for (String m : more) if (!all.contains(m)) all.add(m);
@@ -71,6 +82,7 @@ final class BuiltinConfigs {
     static String json(Config config) {
         JsonObject root = new JsonObject();
         root.addProperty("client", "WhiteVisuals");
+        root.addProperty("fog2", true); // Himmel ohne Nebel: sonst schaltet Settings ihn als Umzug alter Dateien ein
         JsonArray modules = new JsonArray();
         config.modules().forEach(modules::add);
         root.add("modules", modules);

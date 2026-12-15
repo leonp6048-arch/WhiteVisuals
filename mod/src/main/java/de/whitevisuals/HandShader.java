@@ -47,6 +47,7 @@ final class HandShader {
                 case "space" -> 4;
                 case "nebula" -> 5;
                 case "gradient" -> 6;
+                case "hasmoke" -> 7;
                 default -> 0;
             };
             int setup = (mode << 16) | (PostShader.byteOf(settings.number("outline.fill") / 100f) << 8) | PostShader.byteOf(settings.number("outline.glow") / 100f);

@@ -262,7 +262,21 @@ final class Ui {
     /** Schwarzes Feld mit feinem Rand: Grundform aller Anzeigen */
     /** Durchscheinendes Glas: dunkle Fläche, feiner Rand, heller Lichtstreif oben */
     /** Glaskarte: dunkles, durchscheinendes Glas mit Glanz oben, hellem Lichtrand und weichem Schatten */
+    /** HUD-Stil „Clean“: an, solange das HUD gezeichnet wird; card und black werden zu ruhigem Schieferglas ohne Rand und Glanz */
+    static boolean clean;
+
+    private static void cleanCard(DrawContext context, float x, float y, float width, float height, float radius, int tint, float opacity) {
+        float r = Math.min(radius, Math.min(height, width) * 0.36f);
+        round(context, x - 1.2f, y - 0.2f, width + 2.4f, height + 2.2f, r + 1.2f, alpha(0x000000, 0.1f * opacity));
+        round(context, x - 0.5f, y + 0.3f, width + 1, height + 0.9f, r + 0.5f, alpha(0x000000, 0.14f * opacity));
+        round(context, x, y, width, height, r, alpha(mix(0x1B2029, tint, 0.04f), Math.min(1, 0.9f * opacity)));
+    }
+
     static void card(DrawContext context, float x, float y, float width, float height, float radius, int accent, float opacity) {
+        if (clean) {
+            cleanCard(context, x, y, width, height, radius, accent, opacity);
+            return;
+        }
         round(context, x - 0.5f, y + 1, width + 1, height + 0.5f, radius, alpha(0x000000, 0.22f * opacity));        // Schatten
         round(context, x, y, width, height, radius, over(base(), 0.72f * opacity, accent, 0.035f * opacity));        // schwarze Grundfläche mit Hauch der Elementfarbe
         round(context, x + 1, y + 1, width - 2, height * 0.45f, Math.max(0, radius - 1), alpha(0xFFFFFF, 0.03f * opacity)); // Glanz oben
@@ -283,6 +297,10 @@ final class Ui {
 
     /** Schwarzes Glas fürs Modulmenü: fast deckend schwarz, haarfeiner Rand, leise Lichtkante; tint färbt nur den Rand */
     static void black(DrawContext context, float x, float y, float width, float height, float radius, int tint, float opacity) {
+        if (clean) {
+            cleanCard(context, x, y, width, height, radius, tint, opacity);
+            return;
+        }
         if (Visuals.settings != null && Visuals.settings.on("design.glassmode")) { // Milchglas: hell getönt, durchscheinend, deutlicher Lichtrand
             round(context, x - 0.5f, y + 1.5f, width + 1, height + 0.5f, radius, alpha(0x000000, 0.25f * opacity));
             round(context, x, y, width, height, radius, alpha(mix(0x2a2c34, tint, 0.25f), 0.62f * opacity));

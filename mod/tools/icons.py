@@ -334,6 +334,7 @@ ICONS = {
     "shulker": lambda p: (p.rect(40, 50, 176, 172, 16, glass=True), p.line((40, 120), (216, 120)), p.line((40, 140), (216, 140)), p.dot(128, 186, 14)),
     "itemscroller": lambda p: ([p.rect(30 + i * 58, 150, 50, 50, 8, glass=True, width=W - 6) for i in range(4)], p.arc(128, 150, 96, 200, 340), p.fill([(226, 118), (196, 102), (206, 140)])),
     "rwhelper": lambda p: (p.arc(128, 96, 76, 180, 360), p.line((52, 96), (204, 96)), p.line((52, 96), (100, 170)), p.line((204, 96), (156, 170)), p.rect(92, 166, 72, 60, 8, glass=True)),
+    "stardust": lambda p: (star(p, 96, 92, 56), star(p, 186, 60, 26), star(p, 190, 156, 36), p.line((36, 216), (220, 216)), p.dot(72, 184, 10), p.dot(130, 190, 8)),
     "handaura": lambda p: (p.circle(128, 136, 44), p.line((40, 60), (40, 100)), p.line((26, 60), (54, 60)), star(p, 206, 64, 30), p.line((200, 190), (230, 190)), p.line((215, 176), (215, 218)), p.dot(52, 200, 12)),
     "betterminecraft": lambda p: (cube(p, 116, 146, 78), star(p, 202, 56, 42)),
     "fthelper": lambda p: (clock(p, 108, 140, 84), star(p, 200, 54, 40)),

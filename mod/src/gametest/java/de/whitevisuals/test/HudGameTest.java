@@ -39,6 +39,10 @@ public final class HudGameTest implements FabricClientGameTest {
             perf(context, Path.of(System.getProperty("wv.perf")));
             return;
         }
+        if (Boolean.getBoolean("wv.v24")) {
+            v24Shots(context);
+            return;
+        }
         if (Boolean.getBoolean("wv.v23")) {
             v23Shots(context);
             return;
@@ -2175,6 +2179,120 @@ public final class HudGameTest implements FabricClientGameTest {
             context.takeScreenshot("fx2-hit-late");
             System.out.println("WVFX2 late " + (System.currentTimeMillis() - hitAt));
         }
+    }
+
+    /** 0.4.17: Saturn, Glas-Aurora, Glas-Overlays, Rauch-Aura, Kristall-Treffer, Sternenstaub, Glasfalter, Clean-HUD, Glas-Spalten */
+    private void v24Shots(ClientGameTestContext context) {
+        context.waitForScreen(TitleScreen.class);
+        context.getInput().resizeWindow(1920, 1080);
+        context.runOnClient(client -> {
+            client.options.getGuiScale().setValue(3);
+            client.options.getEnableVsync().setValue(false);
+            client.onResolutionChanged();
+        });
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            world.getClientWorld().waitForChunksRender();
+            for (String command : new String[] {"time set 6000", "weather clear", "gamemode survival @a", "effect give @a minecraft:resistance 900 4 true", "gamerule spawn_mobs false", "kill @e[type=!player]",
+                "fill -9 -61 -9 9 -61 12 minecraft:stone", "setblock 0 -60 3 minecraft:stone", "tp @a 0.5 -60 0.5 0 25",
+                "item replace entity @a weapon.offhand with minecraft:totem_of_undying", "item replace entity @a hotbar.0 with minecraft:netherite_sword",
+                "item replace entity @a armor.head with minecraft:netherite_helmet[damage=100]", "item replace entity @a armor.chest with minecraft:netherite_chestplate[damage=300]",
+                "item replace entity @a armor.legs with minecraft:netherite_leggings", "item replace entity @a armor.feet with minecraft:netherite_boots[damage=350]"}) world.getServer().runCommand(command);
+            context.waitTicks(60);
+            for (String style : new String[] {"boaurora", "boveins", "bostripes", "bogrid", "bofill"}) {
+                config("\"blockoverlay\"", "\"design.accent\":\"#8fc4ff\",\"blockoverlay.style\":\"" + style + "\"");
+                context.waitTicks(30);
+                context.takeScreenshot("v24-block-" + style);
+            }
+            config("\"outline\"", "\"outline.mode\":\"hasmoke\",\"outline.color\":\"#7fb0ff\",\"outline.color2\":\"#d8e8ff\",\"outline.width\":\"2\",\"outline.glow\":\"85\"");
+            for (int i = 0; i < 3; i++) {
+                context.waitTicks(17);
+                context.takeScreenshot("v24-smoke-" + i);
+            }
+            // HUDs: beide Stile, dazu Ziel und Schilder
+            world.getServer().runCommand("setblock 0 -60 3 minecraft:air");
+            world.getServer().runCommand("summon minecraft:zombie 0.5 -60 3.6 {NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f],equipment:{head:{id:\"minecraft:iron_helmet\",count:1},mainhand:{id:\"minecraft:iron_sword\",count:1}}}");
+            world.getServer().runCommand("tp @a 0.5 -60 0.5 0 12");
+            context.waitTicks(30);
+            for (String style : new String[] {"hudclean", "hudclassic"}) {
+                config("\"island\",\"targethud\",\"armorhud\",\"hotkeys\",\"notifications\",\"fps\",\"cps\",\"keystrokes\",\"crosshair\"", "\"design.accent\":\"#8fc4ff\",\"armorhud.layout\":\"ahclean\",\"design.hudstyle\":\"" + style + "\"");
+                context.waitTicks(20);
+                context.runOnClient(client -> {
+                    for (net.minecraft.entity.Entity e : client.world.getEntities()) if (e instanceof net.minecraft.entity.mob.ZombieEntity) de.whitevisuals.Visuals.testTarget(e);
+                });
+                context.waitTicks(12);
+                context.takeScreenshot("v24-hud-" + style);
+            }
+            config("\"hiteffect\"", "\"hiteffect.color\":\"#8fc4ff\"");
+            context.waitTicks(30);
+            context.runOnClient(client -> {
+                for (net.minecraft.entity.Entity e : client.world.getEntities()) if (e instanceof net.minecraft.entity.mob.ZombieEntity) de.whitevisuals.Visuals.testHit(e);
+            });
+            for (int i = 0; i < 5; i++) {
+                context.waitTicks(i == 0 ? 2 : 4);
+                context.takeScreenshot("v24-hit-" + i);
+            }
+            world.getServer().runCommand("kill @e[type=zombie]");
+            // Sternenstaub beim Gehen, Glasfalter, Frost
+            config("\"stardust\"", "\"design.accent\":\"#8fc4ff\",\"stardust.amount\":\"30\"");
+            world.getServer().runCommand("tp @a 0.5 -60 -7 0 35");
+            context.waitTicks(5);
+            context.getInput().holdKey(options -> options.backKey);
+            context.waitTicks(40);
+            context.takeScreenshot("v24-dust");
+            context.getInput().releaseKey(options -> options.backKey);
+            config("\"butterflies\",\"worldparticles\"", "\"butterflies.style\":\"bfglass\",\"butterflies.color\":\"#9fdcff\",\"butterflies.density\":\"45\",\"butterflies.radius\":\"8\",\"worldparticles.style\":\"wpfrost\",\"worldparticles.color\":\"#8fb8ff\"");
+            world.getServer().runCommand("tp @a 0.5 -60 0.5 0 5");
+            context.waitTicks(140);
+            context.takeScreenshot("v24-butterflies");
+            // Himmel: Saturn liegt bei Azimut 120, Höhe 30 (Blick: Yaw 30, Pitch −30)
+            world.getServer().runCommand("tp @a 0.5 -60 0.5 30 -30");
+            for (String sky : new String[] {"saturn\",\"sky.time\":\"night", "saturn\",\"sky.time\":\"day", "skglass\",\"sky.time\":\"day", "skglass\",\"sky.time\":\"night"}) {
+                config("\"sky\"", "\"sky.preset\":\"" + sky + "\"");
+                context.waitTicks(60);
+                context.takeScreenshot("v24-sky-" + sky.replaceAll("[^a-z]+", "-"));
+            }
+            // Config „Kristall“ als Ganzes, dazu die Bildrate ohne und mit ihr
+            context.runOnClient(client -> client.options.getMaxFps().setValue(260));
+            world.getServer().runCommand("summon minecraft:zombie 0.5 -60 3.6 {NoAI:1b,Silent:1b,PersistenceRequired:1b,Rotation:[180f,0f]}");
+            world.getServer().runCommand("setblock -1 -60 3 minecraft:stone");
+            world.getServer().runCommand("tp @a 0.5 -60 0.5 28 18");
+            configRoot = "\"fog2\":true,\"plus\":true,\"guard\":true,";
+            for (boolean full : new boolean[] {false, true, false, true}) {
+                if (full) try {
+                    Path folder = FabricLoader.getInstance().getGameDir().resolve("whitevisuals");
+                    Files.writeString(folder.resolve("config.json"), Files.readString(folder.resolve("configs/cfg-Kristall.json")));
+                    Files.setLastModifiedTime(folder.resolve("config.json"), FileTime.fromMillis(System.currentTimeMillis() + ++writes));
+                } catch (IOException error) {
+                    throw new UncheckedIOException(error);
+                } else config("", "");
+                context.waitTicks(130);
+                context.runOnClient(client -> System.out.println("WVFPS " + (full ? "Kristall " : "leer ") + client.getCurrentFps()));
+            }
+            context.runOnClient(client -> {
+                for (net.minecraft.entity.Entity e : client.world.getEntities()) if (e instanceof net.minecraft.entity.mob.ZombieEntity) {
+                    de.whitevisuals.Visuals.testTarget(e);
+                    de.whitevisuals.Visuals.testHit(e);
+                }
+            });
+            context.waitTicks(4);
+            context.takeScreenshot("v24-kristall");
+            world.getServer().runCommand("tp @a 0.5 -60 0.5 0 -12");
+            context.waitTicks(30);
+            context.takeScreenshot("v24-kristall-sky");
+            world.getServer().runCommand("tp @a 0.5 -60 0.5 0 8");
+            for (String wave : new String[] {"mwarcs", "mwsilk", "mwboth"}) {
+                config("\"menuwaves\",\"island\",\"blockoverlay\",\"hiteffect\"", "\"design.accent\":\"#8fc4ff\",\"menuwaves.wavestyle\":\"" + wave + "\",\"design.layout\":\"" + (wave.equals("mwsilk") ? "classic" : "panels") + "\"");
+                context.waitTicks(15);
+                context.getInput().pressKey(GLFW.GLFW_KEY_RIGHT_SHIFT);
+                context.waitForScreen(MenuScreen.class);
+                context.getInput().setCursorPos(845, 478);
+                context.waitTicks(20);
+                context.takeScreenshot("v24-menu-" + wave);
+                context.runOnClient(client -> client.setScreen(null));
+                context.waitTicks(8);
+            }
+        }
+        context.getInput().resizeWindow(854, 480);
     }
 
     /** Nachladen am Fadenkreuz, neue Schwert-Designs, neue Wurf-Spuren, Partikel an der Handspur */

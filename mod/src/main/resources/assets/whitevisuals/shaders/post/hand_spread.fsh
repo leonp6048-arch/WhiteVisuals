@@ -24,7 +24,7 @@ void main() {
     ivec2 reach = ivec2(ceil(ring / aspect * 192.0), ceil(ring * 108.0)) + 1;
     ivec2 side = reach;
     int below = reach.y;
-    if (mode == 3) { // Aura/Feuer tastet bis 0,3 Bildhöhen nach unten, seitlich Neigung, Biegung und Streuung
+    if (mode == 3 || mode == 7) { // Aura/Feuer tastet bis 0,3 Bildhöhen nach unten, seitlich Neigung, Biegung und Streuung
         float sideways = 0.14 * abs(extra.r - 0.5) * 2.0 + 0.07;
         side.x = max(side.x, int(ceil(sideways * 192.0)) + 1);
         below = max(below, int(ceil((extra.b > 0.5 ? 0.3 : 0.22) * 108.0)) + 1);

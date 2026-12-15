@@ -252,6 +252,15 @@ public final class Hud {
     }
 
     void render(DrawContext context) {
+        Ui.clean = settings.get("design.hudstyle").equals("hudclean");
+        try {
+            draw(context);
+        } finally {
+            Ui.clean = false;
+        }
+    }
+
+    private void draw(DrawContext context) {
         MinecraftClient client = MinecraftClient.getInstance();
         long now = System.currentTimeMillis();
         if (now >= nextReload) {
@@ -281,6 +290,10 @@ public final class Hud {
         if (settings.enabled("island")) element(context, "island", () -> island(context, client));
         else Music.want(false);
         element(context, "column", () -> column(context, client));
+        if (pillShown("coords", "island.iscoords")) element(context, "coordspill", () -> pill(context, Ui.Icon.PIN, 5, 5, settings.color("coords.color"),
+            "XYZ: " + client.player.getBlockX() + ", " + client.player.getBlockY() + ", " + client.player.getBlockZ(), ""));
+        if (pillShown("speed", "island.isbps")) element(context, "speedpill", () -> pill(context, Ui.Icon.WING, width * 0.148f, height * 0.49f, settings.color("speed.color"),
+            String.format(Locale.ROOT, "%.2f", Stats.bps()), "BPS"));
         if (settings.enabled("potions")) element(context, "potions", () -> potions(context, client));
         if (settings.enabled("inventory")) element(context, "inventory", () -> inventory(context, client));
         if (settings.enabled("enchants")) element(context, "enchants", () -> enchants(context, client));
@@ -799,10 +812,10 @@ public final class Hud {
     /** Linke Spalte: Wasserzeichen, FPS, Koordinaten, Sättigung, Treffer, Wegpunkte, Abklingzeiten */
     private float[] column(DrawContext context, MinecraftClient client) {
         columnWidth = 0;
-        int y = 5;
+        int y = pillShown("coords", "island.iscoords") && settings.number("layout.coordspill.x") < 0 ? 26 : 5; // Platz für die Koordinaten-Pille
         if (settings.enabled("watermark")) y = chip(context, 5, y, Ui.Icon.PLANET, "WhiteVisuals", settings.color("watermark.color"));
         if (settings.enabled("fps")) y = fps(context, client, y);
-        if (settings.enabled("coords")) y = chip(context, 5, y, Ui.Icon.PIN, position(client), settings.color("coords.color"));
+        if (settings.enabled("coords") && !Ui.clean) y = chip(context, 5, y, Ui.Icon.PIN, position(client), settings.color("coords.color"));
         if (settings.enabled("saturation")) {
             var hunger = client.player.getHungerManager();
             y = chip(context, 5, y, Ui.Icon.HEART, String.format(Locale.ROOT, "%s %.1f  ·  %d / 20",
@@ -831,7 +844,7 @@ public final class Hud {
             y = chipItem(context, 5, y, new ItemStack(net.minecraft.item.Items.TOTEM_OF_UNDYING), totems + "  " + Text.translatable("whitevisuals.hud.totems").getString(),
                 settings.color("totems.color"), 0xFF000000 | warn);
         }
-        if (settings.enabled("speed")) y = chip(context, 5, y, Ui.Icon.GAUGE, String.format(Locale.ROOT, "%.2f BPS", Stats.bps()), settings.color("speed.color"));
+        if (settings.enabled("speed") && !Ui.clean) y = chip(context, 5, y, Ui.Icon.GAUGE, String.format(Locale.ROOT, "%.2f BPS", Stats.bps()), settings.color("speed.color"));
         if (settings.enabled("cooldowns")) y = cooldowns(context, client, y);
         return new float[] {5, 5, columnWidth, y - 8};
     }
@@ -1369,8 +1382,24 @@ public final class Hud {
         float w = chipWidth(text);
         columnWidth = Math.max(columnWidth, w);
         Ui.black(context, x, y, w, 18, 6, color, 0.92f);
+        if (Ui.clean) return; // ohne Kachel hinter dem Symbol
         Ui.round(context, x + 2.5f, y + 2.5f, 13, 13, 4, Ui.alpha(color, 0.2f));
         Ui.outline(context, x + 2.5f, y + 2.5f, 13, 13, 4, Ui.alpha(color, 0.35f));
+    }
+
+    /** Clean-Stil: Koordinaten und Tempo sind eigene, frei verschiebbare Pillen (eigenes Modul an oder Teil der schlanken Island) */
+    private boolean pillShown(String module, String part) {
+        return Ui.clean && (settings.enabled(module) || settings.enabled("island") && settings.get("island.rows").equals("isclean") && settings.on(part));
+    }
+
+    /** Einzelne Pille: kräftiges Symbol, Wert weiß, Einheit grau */
+    private static float[] pill(DrawContext context, Ui.Icon icon, float x, float y, int color, String value, String unit) {
+        float w = 25 + Ui.boldWidth(value) + (unit.isEmpty() ? 0 : Ui.width(unit) + 3);
+        Ui.card(context, x, y, w, 17, 6, color, 0.86f);
+        Ui.icon(context, icon, x + 6, y + 4, 9, 0xFF000000 | color);
+        Ui.bold(context, value, x + 19, y + 4.5f, 0xFFF2F4F8);
+        if (!unit.isEmpty()) Ui.text(context, unit, x + 22 + Ui.boldWidth(value), y + 4.5f, 0xFFD2D6E0);
+        return new float[] {x, y, w, 17};
     }
 
     private static String position(MinecraftClient client) {
@@ -1391,7 +1420,8 @@ public final class Hud {
         if (settings.on("island.iscoords")) bottom.add(new Part(Ui.Icon.PIN, position(client)));
         if (settings.on("island.istps")) bottom.add(new Part(Ui.Icon.SIGNAL, String.format(Locale.ROOT, "%.1f tps", Stats.tps())));
         if (settings.on("island.isbps")) bottom.add(new Part(Ui.Icon.GAUGE, String.format(Locale.ROOT, "%.1f bps", Stats.bps())));
-        if (settings.get("island.rows").equals("onerow")) {
+        if (Ui.clean && settings.get("island.rows").equals("isclean")) bottom.removeIf(part -> part.icon() != Ui.Icon.SIGNAL); // Ort und Tempo haben eigene Pillen
+        if (!settings.get("island.rows").equals("tworows")) {
             top.addAll(bottom);
             bottom.clear();
         }
@@ -1426,7 +1456,42 @@ public final class Hud {
         return part.text().isEmpty() ? 11 : 12 + Ui.width(part.text());
     }
 
+    /** Island im Clean-Stil: Kopf vor dem Namen, kräftige Symbole, Einheiten grau, Punkte als Trenner */
+    private static float cleanBar(DrawContext context, int screen, int y, List<Part> parts, int color, float opacity) {
+        var player = MinecraftClient.getInstance().player;
+        float width = 14;
+        for (int i = 0; i < parts.size(); i++) width += cleanWidth(parts.get(i)) + (i > 0 ? 11 : 0);
+        float x = Math.round((screen - width) / 2), cursor = x + 7;
+        Ui.card(context, x, y, width, 17, 6, color, opacity);
+        for (int i = 0; i < parts.size(); i++) {
+            Part part = parts.get(i);
+            if (i > 0) Ui.round(context, cursor - 6.4f, y + 7.6f, 1.8f, 1.8f, 0.9f, 0x66AEB6C8);
+            if (part.text().isEmpty()) Ui.icon(context, part.icon(), cursor, y + 3, 11, 0xFF000000 | color);
+            else {
+                if (part.icon() == Ui.Icon.PERSON && player != null) PlayerSkinDrawer.draw(context, player.getSkin(), Math.round(cursor), y + 4, 9);
+                else Ui.islandIcon(context, part.icon(), cursor, y + 4, 9, 0xFF000000 | color);
+                int cut = part.icon() == Ui.Icon.PERSON ? -1 : part.text().lastIndexOf(' ');
+                String value = cut < 0 ? part.text() : part.text().substring(0, cut), unit = cut < 0 ? "" : part.text().substring(cut + 1);
+                if (part.icon() == Ui.Icon.PIN) {
+                    value = part.text();
+                    unit = "";
+                }
+                Ui.bold(context, value, cursor + 12.5f, y + 4.5f, 0xFFF2F4F8);
+                if (!unit.isEmpty()) Ui.text(context, unit, cursor + 14.5f + Ui.boldWidth(value), y + 4.5f, 0xFF9DA5B6);
+            }
+            cursor += cleanWidth(part) + 11;
+        }
+        return width;
+    }
+
+    private static float cleanWidth(Part part) {
+        if (part.text().isEmpty()) return 11;
+        int cut = part.icon() == Ui.Icon.PERSON || part.icon() == Ui.Icon.PIN ? -1 : part.text().lastIndexOf(' ');
+        return 12.5f + (cut < 0 ? Ui.boldWidth(part.text()) : Ui.boldWidth(part.text().substring(0, cut)) + 2 + Ui.width(part.text().substring(cut + 1)));
+    }
+
     private static float bar(DrawContext context, int screen, int y, List<Part> parts, int color, float opacity) {
+        if (Ui.clean) return cleanBar(context, screen, y, parts, color, opacity);
         float width = 16 + (parts.size() - 1) * 11;
         for (Part part : parts) width += partWidth(part);
         float x = Math.round((screen - width) / 2);
@@ -1588,6 +1653,18 @@ public final class Hud {
             worn.addAll(tools);
             if (worn.isEmpty() && totems == 0) return;
             armorIsland(context, worn, totems, sw, sh, color);
+            return;
+        }
+        if (layout.equals("ahclean")) { // nur die Stücke, darunter je ein feiner Balken; rechts über der Schnellleiste
+            if (worn.isEmpty()) return;
+            float x = sw / 2f + 91 - worn.size() * 19, y = sh - 60;
+            for (int i = 0; i < worn.size(); i++) {
+                ItemStack stack = worn.get(i);
+                float f = stack.isDamageable() ? 1 - stack.getDamage() / (float) Math.max(1, stack.getMaxDamage()) : 1;
+                itemAt(context, stack, x + i * 19, y, 0.9f);
+                Ui.round(context, x + i * 19, y + 15.5f, 15, 1.4f, 0.7f, 0x90101318);
+                Ui.round(context, x + i * 19, y + 15.5f, Math.max(1, 15 * f), 1.4f, 0.7f, 0xFF000000 | (f > 0.5f ? Ui.mix(0xFFD23F, 0x8BE04E, (f - 0.5f) * 2) : Ui.mix(0xFF4D5E, 0xFFD23F, f * 2)));
+            }
             return;
         }
         if (layout.equals("row")) {
@@ -1831,6 +1908,7 @@ public final class Hud {
         float share = Math.max(0, Math.min(1, Visuals.health(shown) / Math.max(1, Visuals.maxHealth(shown))));
         shownHealth += (share - shownHealth) * 0.12f;
         float size = settings.number("targethud.size") / 100f;
+        if (Ui.clean) return cleanTarget(context, client, shown, color, share, size);
         boolean extra = settings.on("targethud.extra");
         int w = 128, h = extra ? 52 : 40;
         float x = 0.8f * Math.max(0, width - w * size), y = 0.6f * Math.max(0, height - h * size);
@@ -1885,6 +1963,55 @@ public final class Hud {
             if (extra) targetExtra(context, shown, w);
         }
         matrices.popMatrix();
+        return new float[] {x, y, w * size, h * size};
+    }
+
+    /** Target HUD im Clean-Stil: Kopf, Name, Ausrüstung und rechts das Leben als Ring mit Zahl */
+    private float[] cleanTarget(DrawContext context, MinecraftClient client, LivingEntity shown, int color, float share, float size) {
+        boolean extra = settings.on("targethud.extra");
+        int w = 122, h = extra ? 46 : 32;
+        float x = 0.2f * Math.max(0, width - w * size) + width * 0.12f, y = 0.66f * Math.max(0, height - h * size);
+        Matrix3x2fStack matrices = context.getMatrices();
+        matrices.pushMatrix();
+        matrices.translate(x, y + (1 - targetAppear) * 5);
+        matrices.scale(size, size);
+        float before = Ui.fade;
+        Ui.fade = before * Math.min(1, targetAppear * 1.1f);
+        try {
+            Ui.card(context, 0, 0, w, h, 8, color, 0.9f);
+            if (shown instanceof AbstractClientPlayerEntity player && targetAppear > 0.5f) PlayerSkinDrawer.draw(context, player.getSkin(), 5, 5, 22);
+            else {
+                Ui.round(context, 5, 5, 22, 22, 5, Ui.alpha(Ui.mix(0x0B0E13, color, 0.12f), 1));
+                String initial = shown.getName().getString().substring(0, 1);
+                Ui.bold(context, initial, 16 - Ui.boldWidth(initial) / 2f, 12, 0xFF000000 | color);
+            }
+            Ui.bold(context, Ui.fit(shown.getName().getString(), 58), 32, 6, 0xFFF2F4F8);
+            int at = 32;
+            if (targetAppear > 0.6f) for (EquipmentSlot slot : new EquipmentSlot[] {EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND, EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
+                ItemStack stack = shown.getEquippedStack(slot);
+                if (stack.isEmpty()) continue;
+                itemAt(context, stack, at, 17, 0.6f);
+                at += 10;
+            }
+            if (at == 32) Ui.text(context, String.format(Locale.ROOT, "%.1f m", client.player.distanceTo(shown)), 32, 17, 0xFF9DA5B6);
+            // Ring aus dicht gesetzten Punkten, oben beginnend; verlorenes Leben läuft hell nach
+            int steps = 56, bar = settings.color("targethud.bar");
+            for (int i = 0; i < steps; i++) {
+                double a = Math.PI * 2 * i / steps - Math.PI / 2;
+                float part = i / (float) steps, px = 106 + (float) Math.cos(a) * 10, py = 16 + (float) Math.sin(a) * 10;
+                int tint = part < share ? 0xFF000000 | Ui.mix(bar, color, Math.min(1, share * 1.2f)) : part < shownHealth ? 0xC8FFFFFF : 0x30AEB6C8;
+                Ui.round(context, px - 1.1f, py - 1.1f, 2.2f, 2.2f, 1.1f, tint);
+            }
+            String health = String.valueOf(Math.round(Visuals.health(shown) + shown.getAbsorptionAmount()));
+            Ui.bold(context, health, 106 - Ui.boldWidth(health) / 2f, 11.5f, 0xFFF2F4F8);
+            if (extra) {
+                matrices.translate(-8, -6);
+                targetExtra(context, shown, w);
+            }
+        } finally {
+            Ui.fade = before;
+            matrices.popMatrix();
+        }
         return new float[] {x, y, w * size, h * size};
     }
 

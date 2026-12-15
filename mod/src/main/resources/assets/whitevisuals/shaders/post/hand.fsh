@@ -47,7 +47,7 @@ void main() {
 
     // Außerhalb der Hand und außer Reichweite von Rand, Leuchten und Flammen bleibt das Bild, wie es ist
     vec2 near = texture(NearSampler, texCoord).rg;
-    if (inside < 0.5 && (mode == 3 ? near.g : near.r) < 0.5) {
+    if (inside < 0.5 && (mode == 3 || mode == 7 ? near.g : near.r) < 0.5) {
         fragColor = base;
         return;
     }
@@ -114,7 +114,8 @@ void main() {
         } else { // Umriss: Hand bleibt, nur ein Hauch Farbe
             color = mix(base.rgb, tint, fill * 0.25);
         }
-        color = mix(color, mix(tint, vec3(1.0), 0.55), edge);
+        if (mode == 7) color = base.rgb + tint * halo * glow * 0.12; // Rauch: der Gegenstand bleibt, wie er ist
+        else color = mix(color, mix(tint, vec3(1.0), 0.55), edge);
     } else if (mode == 3) {
         // Aura / Feuer: Licht steigt von der Hand auf, wellt sich und neigt sich gegen die Bewegung
         vec3 extra = texelFetch(ParamsSampler, ivec2(5, 0), 0).rgb;
@@ -156,6 +157,30 @@ void main() {
         // Weich zusammenführen statt addieren: helle Stellen laufen in die Flammenfarbe, nie in reines Weiß
         color = flame ? 1.0 - (1.0 - base.rgb) * (1.0 - min(add, vec3(0.85))) : base.rgb + add;
         color = mix(color, mix(tint, vec3(1.0), 0.35), edge * 0.5);
+    } else if (mode == 7) {
+        // Rauch: heller Lichtsaum direkt am Umriss, darüber ziehen dichte, weiße Schwaden nach oben weg
+        vec3 extra = texelFetch(ParamsSampler, ivec2(5, 0), 0).rgb;
+        vec2 lean = (extra.rg - 0.5) * 2.0;
+        float aspect = size.x / size.y, rising = 0.0, weight = 0.0;
+        float dither = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+        for (int i = 1; i <= 14; i++) {
+            float k = (float(i) - dither) / 14.0;
+            float bend = (noise(vec2(texCoord.x * 7.0 * aspect + k * 2.0, texCoord.y * 7.0 - time * 1.1)) - 0.5) * 0.11 * k;
+            vec2 at = texCoord - vec2(bend - lean.x * 0.12 * k, k * 0.2);
+            float spread = (0.004 + 0.022 * k) / aspect;
+            rising += (hand(at) + hand(at + vec2(spread, 0.0)) + hand(at - vec2(spread, 0.0))) / 3.0 * (1.0 - 0.7 * k);
+            weight += 1.0 - 0.7 * k;
+        }
+        rising = clamp(rising / weight * 2.4, 0.0, 1.0);
+        vec2 p = texCoord * vec2(aspect, 1.0);
+        float n = noise(p * 7.0 + vec2(0.0, -time * 0.9));
+        n = 0.6 * noise(p * 11.0 + vec2(n * 2.2, -time * 1.5 + n)) + 0.4 * n;
+        float smoke = smoothstep(0.3, 1.0, rising * 0.62 + n * 0.95 - 0.28) * smoothstep(0.0, 0.5, rising);
+        float rim = pow(halo, 1.25);
+        float dens = clamp(1.0 - (1.0 - smoke * 0.85) * (1.0 - rim * 0.9), 0.0, 1.0) * (0.3 + glow * 0.7);
+        vec3 light = mix(mix(first, second, n * 0.5), vec3(1.0), smoothstep(0.3, 0.95, dens) * 0.8);
+        color = mix(base.rgb, light, dens);
+        color += first * rim * glow * 0.25;
     } else {
         // Leuchten außerhalb
         color = base.rgb + tint * pow(halo, 1.6) * glow * 0.85;
