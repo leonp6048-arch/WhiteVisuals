@@ -147,8 +147,9 @@ public final class OnlineCheck {
 
             bob.watchInventory(alice.uuid(), true);
             await("Alice weiß, dass jemand zuschaut", () -> alice.inventoryWanted == 1);
-            alice.sendInventory(List.of(new Online.Item(0, "minecraft:diamond_sword", 1, 3)));
-            await("Inventar kommt an", () -> bob.inventories.containsKey(alice.uuid()) && bob.inventories.get(alice.uuid()).get(0).damage() == 3);
+            alice.sendInventory(List.of(new Online.Item(2, "minecraft:diamond_sword", 1, 3)), 2);
+            await("Inventar kommt an", () -> bob.inventories.containsKey(alice.uuid()) && bob.inventories.get(alice.uuid()).get(0).damage() == 3
+                && bob.selectedSlots.get(alice.uuid()) == 2);
             bob.watchInventory(alice.uuid(), false);
             await("Zuschauen beendet", () -> alice.inventoryWanted == 0);
 

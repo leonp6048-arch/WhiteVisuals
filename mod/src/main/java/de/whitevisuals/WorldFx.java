@@ -1649,10 +1649,10 @@ final class WorldFx {
             String name = net.minecraft.text.Text.translatable("whitevisuals.waypoint." + point.type()).getString();
             beacon(point.pos(), point.color(), labels ? name : null, now, 1);
         }
-        // schnelle Wegpunkte: blenden in der letzten Sekunde aus
+        // schnelle Wegpunkte: eigenes Ping-Design (Wellen am Boden statt Lichtsäule), blenden in der letzten Sekunde aus
         for (Waypoints.Quick quick : waypoints.quick(client)) {
             float left = Math.min(1, (Waypoints.QUICK_MS - (now - quick.at())) / 1000f);
-            beacon(quick.point().pos(), color, labels ? waypoint : null, now, left);
+            ping(quick.point().pos(), color, labels ? waypoint : null, now, now - quick.at(), left);
         }
         Online online = OnlineClient.online;
         if (!settings.on("waypoints.friends") || online == null || online.waypoints.isEmpty()) return;
@@ -1661,9 +1661,60 @@ final class WorldFx {
         var server = client.getCurrentServerEntry();
         for (Online.Waypoint shared : online.waypoints) {
             if (!shared.dimension().equals(dimension) || !shared.server().isEmpty() && (server == null || !server.address.equalsIgnoreCase(shared.server()))) continue;
-            String name = shared.label().isEmpty() ? shared.name() : shared.name() + " · " + shared.label();
-            beacon(Vec3d.ofBottomCenter(new net.minecraft.util.math.BlockPos(shared.x(), shared.y(), shared.z())), friends, labels ? name : null, now, 1);
+            Vec3d at = Vec3d.ofBottomCenter(new net.minecraft.util.math.BlockPos(shared.x(), shared.y(), shared.z()));
+            long age = now - shared.at();
+            if (shared.quick()) {
+                ping(at, friends, shared.name(), now, age, Math.min(1, (Waypoints.QUICK_MS - age) / 1000f));
+                continue;
+            }
+            boolean typed = java.util.Arrays.asList(Waypoints.TYPES).contains(shared.label());
+            String kind = typed ? net.minecraft.text.Text.translatable("whitevisuals.waypoint." + shared.label()).getString() : shared.label();
+            beacon(at, typed ? new Waypoints.Point(0, 0, 0, shared.label()).color() : friends, labels ? (kind.isEmpty() ? shared.name() : kind) : null, now, 1);
+            // die ersten Sekunden schwebt der Name des Freundes über seinem Wegpunkt und blendet dann aus
+            if (age < 6000) {
+                double distance = at.distanceTo(eye), size = Math.max(0.3, distance * 0.03);
+                float show = Math.min(1, age / 250f) * Math.min(1, (6000 - age) / 800f);
+                if (show > 0.05f) nameTag(at.add(0, 2.6 + distance * 0.06, 0), shared.name(), friends, size, show);
+            }
         }
+    }
+
+    /**
+     * Schneller Wegpunkt („Ping“): zwei Wellen laufen am Boden nach außen, darüber ein heller Punkt auf kurzem Stiel und der Name.
+     * Bewusst anders als der lange Wegpunkt (Lichtsäule und Raute), damit man beide sofort auseinanderhält.
+     */
+    private void ping(Vec3d base, int color, String label, long now, long age, float fade) {
+        if (fade <= 0) return;
+        double distance = base.distanceTo(eye), scale = Math.max(1, distance / 24);
+        for (int wave = 0; wave < 2; wave++) {
+            double t = ((age + wave * 600) % 1200) / 1200.0, r = (0.3 + t * 1.6) * scale;
+            float a = (float) (1 - t) * fade;
+            for (int i = 0; i < 40; i++) {
+                double p = Math.PI * 2 * i / 40, q = Math.PI * 2 * (i + 1) / 40;
+                line(base.add(Math.cos(p) * r, 0.04, Math.sin(p) * r), base.add(Math.cos(q) * r, 0.04, Math.sin(q) * r), 0.07 * scale, color, a);
+            }
+            orb(base.add(0, 0.05, 0), r * 0.9, color, 0.06f * (float) (1 - t) * fade); // weicher Schein in der Welle
+        }
+        double pop = Math.min(1, age / 180.0); // kurzes Aufploppen beim Setzen
+        Vec3d head = base.add(0, (0.9 + Math.sin(now / 300.0) * 0.05) * scale * pop, 0);
+        line(base, head, 0.03 * scale, Ui.mix(color, 0xFFFFFF, 0.4f), 0.8f * fade);
+        orb(head, 0.22 * scale * (1.2 - 0.2 * pop), color, 0.35f * fade);
+        orb(head, 0.07 * scale, 0xFFFFFF, 0.8f * fade);
+        if (label != null && fade > 0.4f) nameTag(head.add(0, 0.45 * scale, 0), label, color, Math.max(0.25, distance * 0.028), fade);
+    }
+
+    /** Name in einer schmalen dunklen Pille, durch Wände lesbar; show 0…1 blendet ein und aus */
+    private void nameTag(Vec3d at, String name, int color, double height, float show) {
+        var font = MinecraftClient.getInstance().textRenderer;
+        net.minecraft.text.Text text = Ui.styled(name, true, HP_FONT);
+        float scale = (float) (height / HP_FONT), width = font.getWidth(text);
+        org.joml.Matrix4f matrix = new org.joml.Matrix4f(entry.getPositionMatrix())
+            .translate((float) (at.x - eye.x), (float) (at.y - eye.y), (float) (at.z - eye.z))
+            .rotate(MinecraftClient.getInstance().gameRenderer.getCamera().getRotation()).scale(scale, -scale, scale);
+        int alpha = Math.max(4, Math.round(show * 255));
+        font.draw(text, -width / 2, -HP_FONT * 0.65f, (alpha << 24) | Ui.mix(color, 0xFFFFFF, 0.8f), false, matrix, consumers,
+            net.minecraft.client.font.TextRenderer.TextLayerType.SEE_THROUGH, (Math.round(show * 0x88) << 24), 0xF000F0);
+        buffer = consumers.getBuffer(RenderLayers.eyes(GLOW)); // die Schrift hat den Puffer abgeschlossen
     }
 
     /** fade: Deckkraft 0…1 (schnelle Wegpunkte blenden aus) */

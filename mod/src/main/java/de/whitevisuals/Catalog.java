@@ -26,17 +26,20 @@ public final class Catalog {
     /** Gilt für alles, was keine eigene Farbe hat. */
     public static final Option ACCENT = color("design.accent", "#ffffff");
     /** ClickGUI-Thema: Akzent, Tönung und Deckkraft der Glasflächen, Modul-Icons */
-    public static final List<Option> THEME = List.of(ACCENT, color("design.glasscolor", "#000000"), slider("design.opacity", 92, 40, 100), toggle("design.icons", true), toggle("design.stars", true), color("design.starcolor", "#ffffff"), toggle("design.glare", true));
+    public static final List<Option> THEME = List.of(choice("design.theme", "midnight", "midnight", "ocean", "sakura", "emerald", "sunset", "violet", "ruby", "mono", "custom"),
+        toggle("design.glassmode", false), toggle("design.blur", true), slider("design.dim", 50, 0, 100), choice("design.layout", "classic", "classic", "groups"), ACCENT, color("design.glasscolor", "#000000"), slider("design.opacity", 92, 40, 100), toggle("design.icons", true), toggle("design.stars", true), color("design.starcolor", "#ffffff"), toggle("design.glare", true));
     /** Namen der eingebauten Klänge, in Sounds.java erzeugt (vor dem static-Block, der sie braucht) */
     /** Zuerst die aufgenommenen Klänge aus dem Spiel (Sounds.RECORDED), dann die im Code erzeugten */
     public static final List<String> SOUNDS = List.of("punch", "smack", "slice", "ding", "xp", "crystal", "crack", "heavy", "metal", "glass", "bubble", "pop", "chime", "kalimba", "marimba", "coin", "boop", "sparkle", "drop", "duck", "strike", "slash", "shimmer", "thud");
 
     static {
-        module("island", "hud", color("island.color", "accent"), slider("island.opacity", 82, 20, 100), toggle("island.music", false));
+        module("island", "hud", color("island.color", "accent"), slider("island.opacity", 82, 20, 100), toggle("island.music", false),
+            choice("island.rows", "tworows", "tworows", "onerow"), toggle("island.isname", true), toggle("island.isfps", true), toggle("island.isping", true),
+            toggle("island.isclock", true), toggle("island.iscoords", true), toggle("island.istps", true), toggle("island.isbps", true));
         module("targethud", "hud", color("targethud.color", "accent"), color("targethud.bar", "#ff4d5e"), slider("targethud.size", 100, 60, 160), toggle("targethud.extra", true));
         module("mainmenu", "hud");
         module("menuwaves", "hud", slider("menuwaves.opacity", 60, 5, 100), slider("menuwaves.speed", 100, 0, 250), slider("menuwaves.motion", 100, 0, 250),
-            slider("menuwaves.thickness", 100, 30, 300), slider("menuwaves.glow", 100, 0, 250), slider("menuwaves.count", 5, 1, 5), color("menuwaves.color", "#cfe0ff"));
+            slider("menuwaves.thickness", 100, 30, 300), slider("menuwaves.glow", 100, 0, 250), slider("menuwaves.count", 5, 1, 5), color("menuwaves.color", "accent"));
         module("watermark", "hud", color("watermark.color", "accent"));
         module("fps", "hud", color("fps.color", "accent"), choice("fps.label", "lower", "lower", "upper", "number"), toggle("fps.ping", true),
             toggle("fps.colorcode", false), slider("fps.target", 60, 30, 240), toggle("fps.graph", false));
@@ -46,7 +49,7 @@ public final class Catalog {
         module("armorwarn", "hud", color("armorwarn.color", "#ffb020"), choice("armorwarn.value", "percent", "percent", "number"), slider("armorwarn.below", 20, 5, 50));
         // Namensschilder anderer Spieler: nur Werte, die der Client ohnehin kennt; sichtbar wie im Spiel (nie durch Wände)
         module("nametags", "hud", toggle("nametags.health", true), toggle("nametags.armor", true), toggle("nametags.ping", true), toggle("nametags.totem", true));
-        module("armorhud", "hud", color("armorhud.color", "accent"), choice("armorhud.layout", "row", "row", "column", "split"), choice("armorhud.value", "percent", "none", "bar", "percent", "number"),
+        module("armorhud", "hud", color("armorhud.color", "accent"), choice("armorhud.layout", "row", "row", "column", "split", "islandbar"), choice("armorhud.value", "percent", "none", "bar", "percent", "number"),
             toggle("armorhud.held", true), toggle("armorhud.totems", true));
         // kleine Anzeigen: Ziel-Bogen und Plaketten für Tage, Sitzung und FPS
         module("widgets", "hud", color("widgets.color", "accent"), toggle("widgets.gauge", true), choice("widgets.source", "xp", "xp", "durability", "day", "blocks", "hits", "health"),
@@ -58,7 +61,7 @@ public final class Catalog {
             color("flighttrails.color", "#9cc8ff"), color("flighttrails.color2", "#ff9ad5"), slider("flighttrails.length", 24, 6, 60), toggle("flighttrails.projectiles", true),
             toggle("flighttrails.pearl", true), toggle("flighttrails.arrow", true), toggle("flighttrails.trident", true), toggle("flighttrails.windcharge", true),
             toggle("flighttrails.thrown", true), toggle("flighttrails.other", true), toggle("flighttrails.elytra", true));
-        module("enchants", "hud", color("enchants.color", "#c8a8ff"));
+        module("enchants", "hud", color("enchants.color", "#c8a8ff"), choice("enchants.mode", "enlist", "enlist", "ensigns"));
         // Item-Zähler: wie viele vom gehaltenen Item (und Pfeile für Bogen/Armbrust, Raketen für die Elytra) im Inventar sind
         module("debuginfo", "hud", color("debuginfo.color", "accent"), toggle("debuginfo.ping", true), toggle("debuginfo.direction", true), toggle("debuginfo.speed", true));
         module("killcards", "hud", color("killcards.color", "#ff4d5e"), toggle("killcards.mobs", false), toggle("killcards.glow", true));
@@ -321,9 +324,14 @@ public final class Catalog {
             slider("viewmodel.scale", 100, 30, 200), slider("viewmodel.rotx", 0, -180, 180), slider("viewmodel.roty", 0, -180, 180), slider("viewmodel.rotz", 0, -180, 180),
             slider("viewmodel.offx", 0, -100, 100), slider("viewmodel.offy", 0, -100, 100), slider("viewmodel.offz", 0, -100, 100), slider("viewmodel.offscale", 100, 30, 200),
             slider("viewmodel.offrotx", 0, -180, 180), slider("viewmodel.offroty", 0, -180, 180), slider("viewmodel.offrotz", 0, -180, 180));
-        module("swing", "hand", choice("swing.style", "smooth", "vanilla", "smooth", "oldblock", "spin", "bonk", "stab", "chop", "swirl", "push", "slide", "dive", "flick", "short", "wave", "none"), slider("swing.speed", 100, 40, 200),
+        module("swing", "hand", choice("swing.style", "smooth", "vanilla", "smooth", "oldblock", "spin", "bonk", "stab", "chop", "swirl", "push", "slide", "dive", "flick", "short", "wave", "cleancut", "crisp", "none"),
+            choice("swing.pose", "posegame", "posegame", "poseclean", "poselow", "poseclose", "poseside", "posetilt"), slider("swing.speed", 100, 40, 200),
             slider("swing.angle", 100, 30, 200), slider("swing.tilt", 0, -45, 45), slider("swing.itemsize", 100, 50, 150), toggle("swing.onlyhit", false),
-            toggle("swing.cubic", false));
+            toggle("swing.cubic", false),
+            // Haltung: eigene Regler, kommen zur Vorlage (swing.pose) dazu
+            slider("swing.posx", 0, -100, 100), slider("swing.posy", 0, -100, 100),
+            slider("swing.posz", 0, -100, 100), slider("swing.posscale", 100, 30, 200), slider("swing.posrx", 0, -90, 90), slider("swing.posry", 0, -90, 90), slider("swing.posrz", 0, -90, 90),
+            toggle("swing.posoff", false));
         module("miniitems", "hand", slider("miniitems.size", 65, 30, 100));
         module("lowfire", "hand", slider("lowfire.offset", 30, 10, 100));
         module("nohurtcam", "hand", slider("nohurtcam.strength", 0, 0, 100));
@@ -354,7 +362,7 @@ public final class Catalog {
         module("trajectories", "extra", color("trajectories.color", "#ffffff"), color("trajectories.color2", "#8fc4ff"), toggle("trajectories.marker", true), toggle("trajectories.info", true),
             toggle("trajectories.pearl", true), toggle("trajectories.bow", true), toggle("trajectories.crossbow", true), toggle("trajectories.trident", true), toggle("trajectories.throwables", true), toggle("trajectories.windcharge", true), toggle("trajectories.potions", true), toggle("trajectories.xp", true), toggle("trajectories.rod", true));
         module("waypoints", "extra", color("waypoints.color", "#4fe3ff"), toggle("waypoints.labels", true), toggle("waypoints.arrows", true), toggle("waypoints.arrowdistance", true), toggle("waypoints.friends", true), color("waypoints.friendcolor", "#7fb2ff"),
-            choice("waypoints.style", "beacon", "beacon", "compact", "minimal"));
+            choice("waypoints.style", "beacon", "beacon", "compact", "minimal"), choice("waypoints.share", "friends", "friends", "group", "off"));
         module("chathelper", "extra");
         module("eathelper", "extra");
         module("friends", "extra", color("friends.color", "#7fb2ff"), toggle("friends.panel", true));

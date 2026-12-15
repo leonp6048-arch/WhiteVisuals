@@ -21,7 +21,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(HeldItemRenderer.class)
 abstract class HeldItemRendererMixin {
     /** Wie stark der ViewModel gerade wirkt, je Hand (0 = Lage des Spiels), wird pro Bild weich nachgeführt */
-    @org.spongepowered.asm.mixin.Unique private final float[] whitevisuals$blend = new float[2];
+    @org.spongepowered.asm.mixin.Unique private final float[] whitevisuals$blend = new float[2], whitevisuals$pose = new float[2];
     private static final String ITEM = "renderItem(Lnet/minecraft/entity/LivingEntity;Lnet/minecraft/item/ItemStack;"
         + "Lnet/minecraft/item/ItemDisplayContext;Lnet/minecraft/client/util/math/MatrixStack;"
         + "Lnet/minecraft/client/render/command/OrderedRenderCommandQueue;I)V";
@@ -70,6 +70,19 @@ abstract class HeldItemRendererMixin {
             matrices.scale(scale, scale, scale);
             matrices.translate(-px, -py, -pz);
         }
+        // Haltung aus der Schwung-Animation; gleitet beim Essen wie der ViewModel zurück und kommt zu ihm dazu
+        float[] pose = Visuals.swingPose(off);
+        whitevisuals$pose[index] += ((pose != null && !item.isEmpty() && !eating ? 1 : 0) - whitevisuals$pose[index]) * 0.25f;
+        float h = whitevisuals$pose[index];
+        if (pose != null && h > 0.002f) {
+            matrices.translate(px + h * side * pose[0] / 160f, py + h * pose[1] / 160f, pz + h * pose[2] / 160f);
+            matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(h * pose[4]));
+            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(h * side * pose[5]));
+            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(h * side * pose[6]));
+            float grow = 1 + h * (pose[3] / 100f - 1);
+            matrices.scale(grow, grow, grow);
+            matrices.translate(-px, -py, -pz);
+        }
         // Realistic Hands: Trägheit beim Umsehen und weiches Wippen beim Gehen, um die Stelle der Hand
         float[] sway = Visuals.handSway(player, tickProgress);
         if (sway != null) {
@@ -106,6 +119,17 @@ abstract class HeldItemRendererMixin {
             case "short" -> { // verkürzt: kleiner, schneller Hieb
                 matrices.translate(side * -0.05f * half, 0.02f * arc, -0.05f * half);
                 matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-20 * half));
+            }
+            case "cleancut" -> { // PvP: kleiner, flacher Schnitt, gibt die Mitte des Bildes nie auf
+                matrices.translate(side * -0.04f * half, -0.02f * half, -0.06f * half);
+                matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * -14 * arc));
+                matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-24 * half));
+            }
+            case "crisp" -> { // PvP: sofort vorn, ruhig zurück
+                float snap = s < 0.2f ? s / 0.2f : (1 - s) / 0.8f, hit = snap * snap * (3 - 2 * snap) * amount;
+                matrices.translate(side * -0.06f * hit, 0.03f * hit, -0.1f * hit);
+                matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * -18 * hit));
+                matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-42 * hit));
             }
             case "wave" -> { // Welle: Klinge schwingt in einer Acht
                 matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * 25 * (float) Math.sin(s * Math.PI * 2) * amount));

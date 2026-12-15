@@ -593,7 +593,9 @@ public final class Cosmetics {
                 model.head.applyTransform(matrices);
                 Matrix4f onHead = figure(0, 0).translate(0, 28, 0).scale(0.5f);
                 if (mood != null) Cosmetics.draw(matrices, queue, voxels(mood), onHead, light);
-                if (hat != null) Cosmetics.draw(matrices, queue, voxels(hat), onHead, light, hatTint);
+                // Heiligenschein schwebt und dreht sich langsam; alle anderen sitzen fest auf dem Kopf
+                Matrix4f hatAt = "halo".equals(hat) ? new Matrix4f(onHead).translate(0, 1.5f + (float) Math.sin(t * 2) * 0.8f, 0).rotateY(t * 0.9f) : onHead;
+                if (hat != null) Cosmetics.draw(matrices, queue, voxels(hat), hatAt, light, hatTint);
                 if (hat != null && HEADSETS.containsKey(hat)) Cosmetics.draw(matrices, queue, voxels(hat + "_glow"), onHead, 0xF000F0); // Leuchtringe
                 matrices.pop();
             }
@@ -606,7 +608,9 @@ public final class Cosmetics {
             if (packed || worn.wings() != null) {
                 matrices.push();
                 model.body.applyTransform(matrices);
-                if (packed) Cosmetics.draw(matrices, queue, voxels(worn.back()), figure(0, 0).translate(0, 17.5f, -2.1f).scale(0.5f), light, backTint);
+                // Rucksack hüpft beim Laufen leicht mit jedem Schritt und kippt dabei ein wenig
+                float hop = walking ? Math.abs((float) Math.sin(t * 7)) * 0.35f : (float) Math.sin(t * 1.6) * 0.06f;
+                if (packed) Cosmetics.draw(matrices, queue, voxels(worn.back()), figure(0, 0).translate(0, 17.5f + hop, -2.1f).rotateX(hop * 0.08f).scale(0.5f), light, backTint);
                 if (worn.wings() != null) {
                     Mesh wing = sprite(worn.wings());
                     float speed = walking ? 5 : 2.2f;
@@ -671,7 +675,9 @@ public final class Cosmetics {
                 model.rightArm.applyTransform(matrices);
                 // Faust: unteres Ende des Arms (Teil-Pixel x −1 / schmal −0,5, y 10), Stiel knapp vor dem Arm
                 boolean slim = state.skinTextures.model() == net.minecraft.entity.player.PlayerSkinType.SLIM;
-                Matrix4f held = new Matrix4f().scale(1 / 16f).translate(slim ? -0.5f : -1, 9.6f, -2.4f).scale(1, -1, -1).rotateX(0.1f).rotateY(0.6f).scale(0.85f);
+                // leises Wiegen in der Hand, damit das Stück lebendig wirkt
+                Matrix4f held = new Matrix4f().scale(1 / 16f).translate(slim ? -0.5f : -1, 9.6f, -2.4f).scale(1, -1, -1).rotateX(0.1f)
+                    .rotateY(0.6f + (float) Math.sin(t * 1.3) * 0.08f).rotateZ((float) Math.sin(t * 1.7) * 0.05f).scale(0.85f);
                 Cosmetics.draw(matrices, queue, sprite(worn.item()), held, light, itemTint);
                 matrices.pop();
             }

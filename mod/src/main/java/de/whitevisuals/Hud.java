@@ -554,7 +554,16 @@ public final class Hud {
 
     /** Geteiltes Inventar: Kopf, Rüstung, drei Inventar-Reihen, Schnellleiste; nur in der Nähe: Kopf und Rüstung; sonst nur die Kopfzeile */
     private static int friendHeight(MinecraftClient client, String name) {
-        return sharedInventory(name) != null ? 104 : nearby(client, name) != null ? 40 : 22;
+        return sharedInventory(name) != null ? 104 + (friendLook(name).isEmpty() ? 0 : 12) : nearby(client, name) != null ? 40 : 22;
+    }
+
+    /** Getragene Cosmetics eines Freundes (Name je Platz), leer wenn unbekannt */
+    private static List<String> friendLook(String name) {
+        Online.Friend remote = OnlineClient.online == null ? null : OnlineClient.online.friend(name);
+        java.util.Map<String, String> look = remote == null ? null : OnlineClient.online.looks.get(remote.uuid());
+        List<String> worn = new ArrayList<>();
+        if (look != null) for (String id : look.values()) if (id != null && !id.isEmpty() && !id.equals("none")) worn.add(Text.translatable("whitevisuals.choice." + id).getString());
+        return worn;
     }
 
     private static final float PITCH = 15.5f;
@@ -602,6 +611,8 @@ public final class Hud {
                         if (item.slot() < 36) items[item.slot()] = stack;
                         else if (friend == null && item.slot() <= 40) gear[item.slot() == 40 ? 5 : 39 - item.slot()] = stack;
                     }
+                    // Haupthand: der gewählte Platz der Schnellleiste (in der Nähe kommt sie aus der Welt)
+                    if (friend == null && remote != null) gear[4] = items[Math.max(0, Math.min(8, OnlineClient.online.selectedSlots.getOrDefault(remote.uuid(), 0)))];
                 }
                 float gy = fy + 17;
                 for (int i = 0; i < 6; i++) slot(context, 9 + i * PITCH, gy, gear[i], i >= 4 ? Ui.alpha(accent, 0.16f) : 0x14FFFFFF);
@@ -609,6 +620,11 @@ public final class Hud {
                     for (int col = 0; col < 9; col++) slot(context, 9 + col * PITCH, gy + 18 + row * PITCH, items[9 + row * 9 + col], 0x0AFFFFFF);
                 }
                 if (shared != null) for (int col = 0; col < 9; col++) slot(context, 9 + col * PITCH, gy + 18 + 3 * PITCH + 3, items[col], 0x14FFFFFF); // Schnellleiste, leicht abgesetzt
+                List<String> worn = shared != null ? friendLook(name) : List.of();
+                if (!worn.isEmpty()) { // getragene Cosmetics als eine Zeile unter der Schnellleiste
+                    Ui.icon(context, Ui.Icon.SPARK, 9, gy + 18 + 4 * PITCH + 6, 7, Ui.alpha(accent, 0.9f));
+                    Ui.text(context, Ui.fit(String.join(" · ", worn), w - 32), 19, gy + 18 + 4 * PITCH + 6, SOFT);
+                }
             }
             fy += rowH;
         }
@@ -824,7 +840,11 @@ public final class Hud {
      * Gegenstand und Name, darunter je Verzauberung Name links und Stufe rechts; Höchststufe in der Farbe, Flüche rot.
      * Standardplatz rechts neben der Schnellleiste. Im HUD-Editor ohne verzauberten Gegenstand ein Beispiel zum Verschieben.
      */
+    private static ItemStack enchantSeen = ItemStack.EMPTY;
+    private static long enchantSince;
+
     private float[] enchants(DrawContext context, MinecraftClient client) {
+        if (settings.get("enchants.mode").equals("ensigns")) return enchantSigns(context, client);
         ItemStack stack = client.player.getMainHandStack();
         var list = net.minecraft.enchantment.EnchantmentHelper.getEnchantments(stack);
         boolean example = list.isEmpty() && client.currentScreen instanceof HudEditorScreen;
@@ -867,6 +887,53 @@ public final class Hud {
             Ui.bold(context, rows.get(i)[1], x + w - 7 - Ui.boldWidth(rows.get(i)[1]), ry, c);
         }
         return new float[] {x, y, w, h};
+    }
+
+    /**
+     * Zeichen-Modus: wechselt man auf ein verzaubertes Item, erscheint 3 s lang über der Schnellleiste eine Reihe kleiner Abzeichen,
+     * je Verzauberung zwei Buchstaben und die Stufe; volle Stufe in der Modulfarbe, Flüche rot. Blendet weich ein und aus.
+     */
+    private float[] enchantSigns(DrawContext context, MinecraftClient client) {
+        ItemStack stack = client.player.getMainHandStack();
+        long now = System.currentTimeMillis();
+        if (!ItemStack.areItemsAndComponentsEqual(stack, enchantSeen)) {
+            enchantSeen = stack.copy();
+            enchantSince = now;
+        }
+        var list = net.minecraft.enchantment.EnchantmentHelper.getEnchantments(stack);
+        boolean editor = client.currentScreen instanceof HudEditorScreen;
+        float age = (now - enchantSince) / 1000f;
+        if (!editor && (list.isEmpty() || age > 3)) return null;
+        float fade = editor ? 1 : Math.min(1, Math.min(age / 0.18f, (3 - age) / 0.5f));
+        int color = settings.color("enchants.color");
+        List<String[]> signs = new ArrayList<>();
+        List<Integer> tints = new ArrayList<>();
+        for (var entry : list.getEnchantmentEntries()) {
+            var enchantment = entry.getKey();
+            String name = enchantment.value().description().getString().replaceAll("[^\\p{L}]", "");
+            String sign = name.length() >= 2 ? name.substring(0, 1).toUpperCase(Locale.ROOT) + name.substring(1, 2).toLowerCase(Locale.ROOT) : name;
+            int level = entry.getIntValue();
+            signs.add(new String[] {sign, enchantment.value().getMaxLevel() == 1 ? "" : Text.translatable("enchantment.level." + level).getString()});
+            tints.add(enchantment.isIn(net.minecraft.registry.tag.EnchantmentTags.CURSE) ? 0xFF3B50 : level >= enchantment.value().getMaxLevel() ? color : 0xD8D8E0);
+        }
+        if (signs.isEmpty()) {
+            signs.add(new String[] {"Sh", "V"});
+            tints.add(color);
+        }
+        float total = -4;
+        for (String[] s : signs) total += Ui.boldWidth(s[0]) + (s[1].isEmpty() ? 0 : Ui.width(s[1]) + 2) + 12 + 4;
+        float x = Math.round(width / 2f - total / 2), y = height - 92 + (1 - fade) * 4;
+        float startX = x;
+        for (int i = 0; i < signs.size(); i++) {
+            String[] s = signs.get(i);
+            float w = Ui.boldWidth(s[0]) + (s[1].isEmpty() ? 0 : Ui.width(s[1]) + 2) + 12;
+            int tint = tints.get(i);
+            Ui.card(context, x, y, w, 14, 7, tint, 0.85f * fade);
+            Ui.bold(context, s[0], x + 6, y + 3, Ui.alpha(tint, fade));
+            if (!s[1].isEmpty()) Ui.text(context, s[1], x + 8 + Ui.boldWidth(s[0]), y + 3, Ui.alpha(0xB8B8C0, fade));
+            x += w + 4;
+        }
+        return new float[] {startX, y, total, 14};
     }
 
     /**
@@ -972,7 +1039,7 @@ public final class Hud {
     private static final java.util.ArrayDeque<Toggle> TOGGLES = new java.util.ArrayDeque<>();
 
     /** Modul per Taste umgeschaltet: kurze Karte (Benachrichtigungen) */
-    static void toggled(String module, boolean on) {
+    public static void toggled(String module, boolean on) {
         TOGGLES.addFirst(new Toggle(module, on, System.currentTimeMillis()));
         while (TOGGLES.size() > 4) TOGGLES.removeLast();
     }
@@ -984,15 +1051,20 @@ public final class Hud {
         float y = height - 30;
         int accent = settings.color("notifications.color");
         for (Toggle t : TOGGLES) {
-            float age = (now - t.at()) / 1000f, in = Math.min(1, age / 0.2f), fade = Math.min(1, (2 - age) / 0.4f);
+            float age = (now - t.at()) / 1000f, in = Math.min(1, age / 0.22f), fade = Math.min(1, (2 - age) / 0.4f);
             String name = Text.translatable("whitevisuals.module." + t.module()).getString();
             String state = Text.translatable(t.on() ? "whitevisuals.notifications.on" : "whitevisuals.notifications.off").getString();
-            float w = Ui.boldWidth(name) + Ui.width(state) + 30, x = width - w - 6 + (1 - in) * (1 - in) * 40;
-            Ui.card(context, x, y, w, 18, 8, accent, 0.9f * fade);
-            Ui.round(context, x + 6, y + 6, 6, 6, 3, Ui.alpha(t.on() ? 0x4DFF88 : 0xFF4D5E, fade));
-            Ui.bold(context, name, x + 17, y + 5, Ui.alpha(0xFFFFFF, fade));
-            Ui.text(context, state, x + w - 7 - Ui.width(state), y + 5, Ui.alpha(t.on() ? 0x4DFF88 : 0xFF4D5E, fade));
-            y -= 21;
+            float w = Ui.boldWidth(name) + Ui.width(state) + 52, x = width - w - 6 + (1 - in) * (1 - in) * (1 - in) * 50;
+            Ui.card(context, x, y, w, 20, 10, accent, 0.9f * fade);
+            int icon = Ui.alpha(t.on() ? Ui.mix(accent, 0xFFFFFF, 0.3f) : 0x8A8A94, fade);
+            if (!Ui.moduleIcon(context, t.module(), x + 6, y + 5, 10, icon)) Ui.round(context, x + 8, y + 7, 6, 6, 3, icon);
+            Ui.bold(context, name, x + 21, y + 6, Ui.alpha(0xFFFFFF, fade));
+            Ui.text(context, state, x + 21 + Ui.boldWidth(name) + 5, y + 6, Ui.alpha(t.on() ? Ui.mix(accent, 0xFFFFFF, 0.4f) : 0x8A8A94, fade));
+            // Schalter springt kurz nach dem Einblenden in den neuen Zustand
+            float flip = Math.min(1, Math.max(0, (age - 0.15f) / 0.25f)), eased = 1 - (1 - flip) * (1 - flip);
+            Ui.toggle(context, x + w - 22, y + 5.5f, accent, t.on() ? eased : 1 - eased);
+            Ui.round(context, x + 10, y + 18.2f, (w - 20) * Math.max(0, 1 - age / 2), 0.8f, 0.4f, Ui.alpha(accent, 0.5f * fade));
+            y -= 24;
         }
     }
 
@@ -1229,25 +1301,40 @@ public final class Hud {
     private float[] island(DrawContext context, MinecraftClient client) {
         int color = settings.color("island.color");
         float opacity = settings.number("island.opacity") / 100f;
-        List<Part> top = List.of(new Part(Ui.Icon.PLANET, ""),
-            new Part(Ui.Icon.PERSON, settings.on("nameprotect.island") ? Visuals.protectName(nickname(client)) : nickname(client)),
-            new Part(Ui.Icon.FPS, client.getCurrentFps() + " fps"),
-            new Part(Ui.Icon.CLOUD, ping(client) + " ms"),
-            new Part(Ui.Icon.CLOCK, LocalTime.now().format(CLOCK)));
-        List<Part> bottom = List.of(new Part(Ui.Icon.PIN, position(client)),
-            new Part(Ui.Icon.SIGNAL, String.format(Locale.ROOT, "%.1f tps", Stats.tps())),
-            new Part(Ui.Icon.GAUGE, String.format(Locale.ROOT, "%.1f bps", Stats.bps())));
-        float wide = Math.max(bar(context, width, 4, top, color, opacity), bar(context, width, 22, bottom, color, opacity));
-        // Untermodul Musik: dritte Zeile mit Cover und Titel, nur wenn am PC gerade etwas läuft
+        // Inhalt frei wählbar; eine Zeile = alles in einer Leiste, zwei Zeilen = Spieler oben, Welt unten
+        List<Part> top = new ArrayList<>(List.of(new Part(Ui.Icon.PLANET, "")));
+        if (settings.on("island.isname")) top.add(new Part(Ui.Icon.PERSON, settings.on("nameprotect.island") ? Visuals.protectName(nickname(client)) : nickname(client)));
+        if (settings.on("island.isfps")) top.add(new Part(Ui.Icon.FPS, client.getCurrentFps() + " fps"));
+        if (settings.on("island.isping")) top.add(new Part(Ui.Icon.CLOUD, ping(client) + " ms"));
+        if (settings.on("island.isclock")) top.add(new Part(Ui.Icon.CLOCK, LocalTime.now().format(CLOCK)));
+        List<Part> bottom = new ArrayList<>();
+        if (settings.on("island.iscoords")) bottom.add(new Part(Ui.Icon.PIN, position(client)));
+        if (settings.on("island.istps")) bottom.add(new Part(Ui.Icon.SIGNAL, String.format(Locale.ROOT, "%.1f tps", Stats.tps())));
+        if (settings.on("island.isbps")) bottom.add(new Part(Ui.Icon.GAUGE, String.format(Locale.ROOT, "%.1f bps", Stats.bps())));
+        if (settings.get("island.rows").equals("onerow")) {
+            top.addAll(bottom);
+            bottom.clear();
+        }
+        float wide = bar(context, width, 4, top, color, opacity), next = 22;
+        if (!bottom.isEmpty()) {
+            wide = Math.max(wide, bar(context, width, 22, bottom, color, opacity));
+            next = 40;
+        }
+        // Untermodul Musik: weitere Zeile mit Cover und Titel, nur wenn am PC gerade etwas läuft
         Music.want(settings.on("island.music"));
-        if (!Music.showing()) return new float[] {(width - wide) / 2, 4, wide, 33};
-        wide = Math.max(wide, Music.draw(context, width, 40, color, opacity));
-        return new float[] {(width - wide) / 2, 4, wide, 53};
+        if (Music.showing()) {
+            wide = Math.max(wide, Music.draw(context, width, (int) next, color, opacity));
+            next += 18;
+        }
+        islandEnd = next - 3;
+        return new float[] {(width - wide) / 2, 4, wide, next - 7};
     }
 
-    /** Unterkante der Island-Leiste (mit Musikzeile tiefer), damit Kompass und Co. darunter rutschen */
+    /** Unterkante der Island-Leiste (je nach Zeilen und Musik), damit Kompass und Co. darunter rutschen */
+    private static float islandEnd = 37;
+
     private static float islandBottom() {
-        return Music.showing() ? 57 : 37;
+        return islandEnd;
     }
 
     /** Eigener Name, wie der Server ihn kennt (Profil des Spielers), sonst der Name der Anmeldung */
@@ -1300,18 +1387,29 @@ public final class Hud {
             String time = effect.isInfinite() ? "∞" : Settings.duration(effect.getDuration());
             String name = effect.getEffectType().value().getName().getString() + " " + Settings.level(effect.getAmplifier());
             int tint = effect.getEffectType().value().getColor();
-            int w = Ui.width(name) + Ui.boldWidth(time) + 30;
+            int w = Ui.width(name) + Ui.boldWidth(time) + 36;
             int x = width - w - 5;
-            Ui.card(context, x, y, w, 16, 8, color, 0.85f);
-            Ui.round(context, x + 7, y + 5, 6, 6, 3, 0xFF000000 | tint);
-            if (split) Ui.round(context, x + 1.5f, y + 4, 2, 8, 1, bad ? 0xFFFF4D5E : 0xFF4DFF88);
-            Ui.text(context, name, x + 17, y + 4, WHITE);
+            Ui.card(context, x, y, w, 19, 9.5f, color, 0.85f);
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, net.minecraft.client.gui.hud.InGameHud.getEffectTexture(effect.getEffectType()), x + 6, y + 4, 10, 10);
+            if (split) Ui.round(context, x + 1.5f, y + 5, 1.5f, 9, 0.75f, bad ? 0xFFFF4D5E : 0xFF4DFF88);
+            Ui.text(context, name, x + 20, y + 4, WHITE);
             Ui.bold(context, time, x + w - 8 - Ui.boldWidth(time), y + 4, 0xFF000000 | color);
+            // Restzeit als feine Linie in der Effektfarbe; die volle Länge ist die längste Dauer, die dieser Effekt hier hatte
+            String key = effect.getEffectType().getIdAsString();
+            int most = Math.max(effect.getDuration(), POTION_MAX.getOrDefault(key, 0));
+            POTION_MAX.put(key, most);
+            float left = effect.isInfinite() ? 1 : effect.getDuration() / (float) Math.max(1, most), track = w - 28;
+            Ui.round(context, x + 20, y + 14.5f, track, 1.2f, 0.6f, 0x1AFFFFFF);
+            Ui.round(context, x + 20, y + 14.5f, Math.max(1, track * left), 1.2f, 0.6f, 0xE0000000 | tint);
             widest = Math.max(widest, w);
-            y += 19;
+            y += 22;
         }
+        if (effects.isEmpty()) POTION_MAX.clear();
         return new float[] {width - widest - 5, 44, widest, y - 47};
     }
+
+    /** Längste gesehene Dauer je Effekt (Ticks), damit der Restzeit-Balken weiß, was „voll“ ist */
+    private static final java.util.Map<String, Integer> POTION_MAX = new java.util.HashMap<>();
 
     /** Hinweis, wenn ein Effekt abläuft */
     private void effectNotify(DrawContext context, MinecraftClient client) {
@@ -1406,6 +1504,12 @@ public final class Hud {
             for (int i = 0; i < inventory.size(); i++) if (inventory.getStack(i).isOf(net.minecraft.item.Items.TOTEM_OF_UNDYING)) totems += inventory.getStack(i).getCount();
         }
         int sw = context.getScaledWindowWidth(), sh = context.getScaledWindowHeight();
+        if (layout.equals("islandbar")) {
+            worn.addAll(tools);
+            if (worn.isEmpty() && totems == 0) return;
+            armorIsland(context, worn, totems, sw, sh, color);
+            return;
+        }
         if (layout.equals("row")) {
             worn.addAll(tools);
             if (worn.isEmpty() && totems == 0) return;
@@ -1446,6 +1550,41 @@ public final class Hud {
             Ui.bold(context, text, x + 18.5f, y + 4.5f, 0xA0000000);
             Ui.bold(context, text, x + 18, y + 4, c);
         } else count(context, text, x + 17, y + 17);
+    }
+
+    /** Eine Glas-Pille wie die Island über der Lebensleiste: je Stück das Symbol und daneben die Haltbarkeit in Prozent */
+    private void armorIsland(DrawContext context, List<ItemStack> worn, int totems, int sw, int sh, int color) {
+        List<String> labels = new ArrayList<>();
+        float width = 10;
+        for (ItemStack stack : worn) {
+            String label = stack.isDamageable() ? Math.round(100f * (stack.getMaxDamage() - stack.getDamage()) / Math.max(1, stack.getMaxDamage())) + "%" : "";
+            labels.add(label);
+            width += 13 + (label.isEmpty() ? 0 : Ui.boldWidth(label) + 2) + 8;
+        }
+        if (totems > 0) width += 13 + Ui.boldWidth("×" + totems) + 2 + 8;
+        width -= 8;
+        float x = Math.round(sw / 2f - width / 2), y = sh - 78;
+        Ui.card(context, x, y, width, 17, 8.5f, color, 0.82f);
+        float cursor = x + 5;
+        for (int i = 0; i < worn.size(); i++) {
+            ItemStack stack = worn.get(i);
+            if (i > 0) Ui.round(context, cursor - 4.5f, y + 5, 0.6f, 7, 0, 0x2EFFFFFF);
+            itemAt(context, stack, cursor, y + 2.5f, 0.75f);
+            cursor += 13;
+            String label = labels.get(i);
+            if (!label.isEmpty()) {
+                float f = (stack.getMaxDamage() - stack.getDamage()) / (float) Math.max(1, stack.getMaxDamage());
+                int c = 0xFF000000 | (f > 0.5f ? Ui.mix(0xFFD23F, 0x6AFF7A, (f - 0.5f) * 2) : Ui.mix(0xFF4D5E, 0xFFD23F, f * 2));
+                Ui.bold(context, label, cursor + 1, y + 4.5f, c);
+                cursor += Ui.boldWidth(label) + 2;
+            }
+            cursor += 8;
+        }
+        if (totems > 0) {
+            if (!worn.isEmpty()) Ui.round(context, cursor - 4.5f, y + 5, 0.6f, 7, 0, 0x2EFFFFFF);
+            itemAt(context, new ItemStack(net.minecraft.item.Items.TOTEM_OF_UNDYING), cursor, y + 2.5f, 0.75f);
+            Ui.bold(context, "×" + totems, cursor + 14, y + 4.5f, 0xFFFFD23F);
+        }
     }
 
     private void totemCount(DrawContext context, int x, int y, int totems) {

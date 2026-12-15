@@ -73,12 +73,10 @@ app.on('browser-window-created', (_, win) => {
       assert.ok(await run('document.querySelector("#boot").classList.contains("gone")'), 'Startbild ist weg');
       assert.strictEqual(await run('document.querySelector("#space").dataset.renderer'), 'webgl', 'Saturn läuft als Shader');
       await shot('home');
-      // Ohne Profildatei darf „Spielen“ nichts starten
-      if (await run('!document.querySelector("#play").disabled')) {
-        await click('#play');
-        assert.match(await run('document.querySelector("#status").textContent'), /Launcher-Profile|nicht gefunden|Programmdateien|Mod-Datei/);
-        assert.deepStrictEqual(fs.readdirSync(game), []);
-      }
+      // „Spielen“ startet Minecraft seit 0.4.11 direkt mit Java: hier nicht anklicken (lüde das ganze Spiel), nur den Zustand prüfen
+      const ready = await run('!document.querySelector("#play").disabled');
+      assert.match(await run('document.querySelector("#status").textContent'), ready ? /^Bereit/ : /Java 21|Mod-Datei/);
+      assert.deepStrictEqual(fs.readdirSync(game), [], 'vor dem Spielen wird nichts in den Spielordner geschrieben');
       await click('[data-page="cosmetics"]');
       await click('[data-slot="wings"][data-id="sapphire"]');
       await click('[data-slot="cape"][data-id="mono"]');

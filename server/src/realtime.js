@@ -89,8 +89,9 @@ function createHub(db, { heartbeat = 30000 } = {}) {
     async inventory(socket, m) {
       const items = cleanItems(m.items);
       if (!items) return;
+      const selected = Number.isInteger(m.selected) && m.selected >= 0 && m.selected <= 8 ? m.selected : 0; // Platz der Haupthand
       for (const other of online.values()) {
-        if (other.invWatch.has(socket.uuid) && await areFriends(db, socket.uuid, other.uuid)) send(other, { type: 'inventory', uuid: socket.uuid, items });
+        if (other.invWatch.has(socket.uuid) && await areFriends(db, socket.uuid, other.uuid)) send(other, { type: 'inventory', uuid: socket.uuid, items, selected });
       }
     },
   };
@@ -127,6 +128,9 @@ function createHub(db, { heartbeat = 30000 } = {}) {
           online.get(subject)?.close(4000, 'replaced');
           online.set(subject, socket);
           send(socket, { type: 'ready' });
+          // Freunde, die schon zuschauen, bevor diese Verbindung steht (Neustart, Wiederverbindung): sonst schickt sie nie ihr Inventar
+          const watchers = [...online.values()].filter((s) => s.invWatch.has(subject)).length;
+          if (watchers) send(socket, { type: 'inv-wanted', count: watchers });
           const member = await db.one('SELECT group_id FROM group_members WHERE uuid = $1', [subject]);
           if (member && !groupmates(subject).length) {
             setGroup((await db.query('SELECT uuid FROM group_members WHERE group_id = $1', [member.group_id])).map((r) => r.uuid), member.group_id);

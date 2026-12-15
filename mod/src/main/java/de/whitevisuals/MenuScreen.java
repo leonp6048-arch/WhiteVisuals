@@ -23,7 +23,7 @@ import org.lwjgl.glfw.GLFW;
 public final class MenuScreen extends Screen {
     private static final int ROW = 15, COLUMN = 108, GAP = 5, HEAD = 22, VISIBLE = 10;
     /** Fenster für Einstellungen und Configs */
-    private static final int W = 276, H = 236;
+    private static final int W = 300, H = 250;
     private static final int WHITE = 0xFFFFFFFF, SOFT = 0xFF9C9CA6, FAINT = 0x14FFFFFF;
     private static final String[] SWATCHES = {"accent", "#ffffff", "#ff4d5e", "#ff9a3d", "#ffd23f", "#4dff88", "#4fe3ff", "#8fc4ff", "#8f7bff", "#ff74d4"};
     private static final Catalog.Module DESIGN = new Catalog.Module("design", "design", Catalog.THEME);
@@ -79,6 +79,57 @@ public final class MenuScreen extends Screen {
         return tr("whitevisuals.module." + id);
     }
 
+    /** Farbthemen: Akzent (Schalter, Ränder, HUD-Elemente mit „Akzent“) und Tönung des Glases; „Eigene“ lässt beides frei */
+    private static final Map<String, String[]> THEMES = Map.of(
+        "midnight", new String[] {"#8fc4ff", "#000000"}, "ocean", new String[] {"#4fe3ff", "#062a3a"}, "sakura", new String[] {"#ff9ccf", "#2a0a1c"},
+        "emerald", new String[] {"#4dff88", "#06241a"}, "sunset", new String[] {"#ff9a3d", "#2a1206"}, "violet", new String[] {"#a98bff", "#160a2e"},
+        "ruby", new String[] {"#ff4d5e", "#2a0608"}, "mono", new String[] {"#ffffff", "#000000"});
+
+    private void theme(String id) {
+        String[] colors = THEMES.get(id);
+        if (colors == null) return;
+        settings.set(Catalog.ACCENT.key(), colors[0]);
+        settings.set("design.glasscolor", colors[1]);
+    }
+
+    /** Anordnung „Gruppen“: fünf Spalten mit passenden Namen statt der sechs Kategorien (nur, wenn es die sechs gibt) */
+    private static final Map<String, List<String>> GROUPS = new java.util.LinkedHashMap<>();
+    static {
+        GROUPS.put("interface", List.of("hud"));
+        GROUPS.put("effects", List.of("effects"));
+        GROUPS.put("world", List.of("world"));
+        GROUPS.put("player", List.of("hand", "cosmetics"));
+        GROUPS.put("utility", List.of("extra"));
+    }
+
+    private boolean grouped() {
+        return settings.get("design.layout").equals("groups") && Catalog.CATEGORIES.containsAll(List.of("hud", "effects", "world", "hand", "cosmetics", "extra"));
+    }
+
+    private List<String> columns() {
+        return grouped() ? List.copyOf(GROUPS.keySet()) : Catalog.CATEGORIES;
+    }
+
+    private List<Catalog.Module> modulesOf(String column) {
+        if (!grouped()) return Catalog.inCategory(column);
+        List<Catalog.Module> all = new ArrayList<>();
+        for (String category : GROUPS.get(column)) all.addAll(Catalog.inCategory(category));
+        return all;
+    }
+
+    private static Ui.Icon columnIcon(String id) {
+        return switch (id) {
+            case "interface" -> Ui.Icon.LAYOUT;
+            case "player" -> Ui.Icon.PERSON;
+            case "utility" -> Ui.Icon.GEAR;
+            default -> CATEGORY_ICONS.getOrDefault(id, Ui.Icon.SWORD);
+        };
+    }
+
+    private boolean glassMode() {
+        return settings.on("design.glassmode");
+    }
+
     private int accent() {
         return settings.color(Catalog.ACCENT.key());
     }
@@ -103,107 +154,74 @@ public final class MenuScreen extends Screen {
         // Unschärfe statt schwerer Abdunklung: Welt bzw. Saturn bleiben als weicher Hintergrund erkennbar, nur leicht schwarz getönt;
         // darüber leise driftende Sterne, mit dem Menü ein- und ausgeblendet
         float appear = shown.value();
-        applyBlur(context);
-        context.fillGradient(0, 0, width, height, Ui.alpha(Ui.base(), 0.5f * appear), Ui.alpha(Ui.base(), 0.32f * appear));
+        if (settings.on("design.blur")) applyBlur(context);
+        float dim = settings.number("design.dim") / 50f; // 50 = wie bisher
+        context.fillGradient(0, 0, width, height, Ui.alpha(Ui.base(), Math.min(1, 0.5f * dim) * appear), Ui.alpha(Ui.base(), Math.min(1, 0.32f * dim) * appear));
         Stars.draw(context, appear);
         if (settings.enabled("menuwaves")) waves(context);
     }
 
-    private static final net.minecraft.util.Identifier WAVE = net.minecraft.util.Identifier.of("whitevisuals", "textures/gui/wave.png");
-
-    /** Weiche Lichtringe, die von der Mitte nach außen laufen und verblassen; liegen unter den Karten */
-    private static final net.minecraft.util.Identifier LINE = net.minecraft.util.Identifier.of("whitevisuals", "textures/effect/glow.png");
+    /** Seidenbänder hinter den Karten: Höhe im Bild, Wellenzahl, Phase, Helligkeit */
+    private static final float[][] RIBBONS = {{0.74f, 5.2f, 0f, 1f}, {0.26f, 4.1f, 2.4f, 0.8f}, {0.5f, 6.3f, 4.4f, 0.55f}, {0.9f, 4.6f, 1.3f, 0.7f}, {0.1f, 5.6f, 5.5f, 0.6f}};
+    private static final int STRANDS = 11, STEPS = 72;
 
     /**
-     * Bögen wie in der Vorlage, vermessen an einem 1280×720-Bild: Mittelpunkt x/y, Radius (Bildpunkte der Vorlage),
-     * Anfangs- und Endwinkel (Grad), Helligkeit, Dicke, Phase der Bewegung. Die Enden laufen weich aus.
+     * Wellen: jedes Band besteht aus feinen Fäden, die sich langsam umeinander drehen (wie Seide im Wind), links weiß und nach rechts
+     * in die Farbe laufend. Enden blenden aus. Alles geht in einem Rutsch in die Zeichenliste.
      */
-    private static final float[][] ARCS = {
-        {-203, 588, 367, -64, 32, 1f, 1.25f, 0f},          // links: dicker Bogen vom Rand nach unten
-        {597, 1618, 1458, -85, -57, 0.9f, 1f, 1.7f},       // rechts oben: flacher Bogen hinter dem Menü
-        {-2440, -3967, 5052, 50.3f, 58.8f, 0.8f, 0.85f, 3.1f}, // lange, fast gerade Linie von oben schräg nach links
-        {-149, 1420, 1396, -46, -24, 0.85f, 1f, 4.4f},     // rechts unten
-        {-144, 1448, 1052, -61, -40, 0.55f, 0.8f, 5.6f}};  // Mitte unten, leise
-
-    /** Große, weiche Lichtbögen quer über den Bildschirm (wie in der Vorlage); bewegen sich langsam, alles einstellbar */
     private void waves(DrawContext context) {
-        float opacity = settings.number("menuwaves.opacity") / 100f, speed = settings.number("menuwaves.speed") / 100f;
-        float thick = settings.number("menuwaves.thickness") / 100f, glow = settings.number("menuwaves.glow") / 100f;
-        float motion = settings.number("menuwaves.motion") / 100f;
-        int rgb = settings.color("menuwaves.color"), count = Math.round(settings.number("menuwaves.count"));
-        float appear = Math.min(1, (System.currentTimeMillis() - opened) / 700f);
-        float pixel = 1f / (float) client.getWindow().getScaleFactor(); // ein Bildschirmpixel in GUI-Einheiten
-        float scale = Math.max(width / 1280f, height / 720f); // Vorlage füllt den Bildschirm, Mitte bleibt Mitte
-        double clock = (System.currentTimeMillis() - opened) / 1000.0 * speed;
-        for (int n = 0; n < Math.min(count, ARCS.length); n++) {
-            float[] arc = ARCS[n];
-            double drift = clock * 0.22 + arc[7];
-            float cx = width / 2f + (arc[0] - 640 + 14 * motion * (float) Math.sin(drift)) * scale;
-            float cy = height / 2f + (arc[1] - 360 + 10 * motion * (float) Math.cos(drift * 0.8)) * scale;
-            float r = arc[2] * scale * (1 + 0.012f * motion * (float) Math.sin(drift * 1.3));
-            float turn = 1.4f * motion * (float) Math.sin(drift * 0.6); // leichtes Schwingen in Grad
-            float core = Math.max(1.5f * pixel, height * 0.0065f * thick * arc[6]);
-            arc(context, cx, cy, r, arc[3] + turn, arc[4] + turn, opacity * appear * arc[5], core, glow, rgb, pixel, drift);
-        }
-        // ein leiser Ring, der um das Suchfeld herum aufgeht und verblasst (wie in der Vorlage)
-        float phase = (float) ((clock / 4.0) % 1.0);
-        float ringAlpha = opacity * appear * 0.5f * (float) Math.pow(1 - phase, 1.6) * Math.min(1, phase * 6);
-        float rx = (30 + phase * 70) * scale;
-        ring(context, width / 2f + 130 * scale, height / 2f + 115 * scale, rx, rx * 0.32f, ringAlpha, pixel, rgb);
-    }
-
-    /** Kreisbogen von a0 bis a1 (Grad): weiter Schein, klarer Kern, Enden blenden aus, ein hellerer Abschnitt wandert */
-    private void arc(DrawContext context, float cx, float cy, float r, float a0, float a1, float alpha, float core, float glow, int rgb, float pixel, double light) {
-        if (alpha < 0.01f) return;
-        double from = Math.toRadians(a0), span = Math.toRadians(a1 - a0);
-        int steps = Math.max(24, Math.min(400, Math.round((float) (r * Math.abs(span)) / (12 * pixel)))); // lange Stücke: wenige Stöße
-        float px = 0, py = 0;
-        for (int i = 0; i <= steps; i++) {
-            float t = i / (float) steps;
-            double a = from + span * t;
-            float x = cx + (float) Math.cos(a) * r, y = cy + (float) Math.sin(a) * r;
-            if (i > 0 && Math.max(x, px) > -30 && Math.min(x, px) < width + 30 && Math.max(y, py) > -30 && Math.min(y, py) < height + 30) {
-                float k = alpha * (float) Math.pow(Math.sin(Math.PI * (t - 0.5f / steps)), 0.7)
-                    * (0.7f + 0.3f * (float) Math.cos(t * 6.28 - light * 0.8));
-                if (glow > 0) segment(context, px, py, x, y, core * 6, Ui.alpha(rgb, Math.min(1, 0.06f * k * glow)));
-                segment(context, px, py, x, y, core * 2.4f, Ui.alpha(rgb, Math.min(1, 0.2f * k)));
-                segment(context, px, py, x, y, core, Ui.alpha(Ui.mix(rgb, 0xFFFFFF, 0.5f), Math.min(1, 0.6f * k)));
+        float opacity = settings.number("menuwaves.opacity") / 100f * shown.value(), glow = settings.number("menuwaves.glow") / 100f;
+        float motion = settings.number("menuwaves.motion") / 100f, pixel = 1f / (float) client.getWindow().getScaleFactor();
+        float thin = Math.max(1.6f * pixel, height * 0.0028f * settings.number("menuwaves.thickness") / 100f);
+        int rgb = settings.color("menuwaves.color"), count = Math.min(RIBBONS.length, Math.round(settings.number("menuwaves.count")));
+        if (opacity < 0.01f) return;
+        double clock = (System.currentTimeMillis() % 100_000_000L) / 1000.0 * settings.number("menuwaves.speed") / 100.0;
+        float[] quads = new float[count * (STRANDS + 1) * STEPS * 28];
+        int used = 0;
+        for (int b = 0; b < count; b++) {
+            float[] ribbon = RIBBONS[b];
+            for (int strand = -1; strand < STRANDS; strand++) { // -1 = breiter, leiser Schein unter dem Band
+                boolean halo = strand < 0;
+                if (halo && glow <= 0) continue;
+                double place = halo ? 0 : (strand / (STRANDS - 1.0) - 0.5) * 2;
+                float thick = halo ? height * 0.16f : thin, strength = halo ? 0.05f * glow : strand == 0 || strand == STRANDS - 1 ? 0.42f : 0.15f;
+                float px = 0, py = 0, pa = 0;
+                int pc = 0;
+                for (int i = 0; i <= STEPS; i++) {
+                    double t = i / (double) STEPS, a = t * ribbon[1], drift = clock * 0.28 + ribbon[2];
+                    double twist = Math.sin(a * 0.9 + drift * 0.8 + ribbon[2]); // wo es 0 ist, kreuzen sich die Fäden
+                    double wave = Math.sin(a + drift) * 0.06 + Math.sin(a * 1.7 - drift * 0.7) * 0.03;
+                    float x = (float) (t * 1.1 - 0.05) * width;
+                    float y = (float) (ribbon[0] + wave * (0.5 + 0.5 * motion) + place * (0.012 + 0.05 * twist)) * height;
+                    float alpha = opacity * ribbon[3] * strength * (float) Math.pow(Math.sin(Math.PI * t), 0.8);
+                    int color = Ui.mix(0xFFFFFF, rgb, (float) Math.min(1, t * 1.15));
+                    if (i > 0) {
+                        float dx = x - px, dy = y - py, length = Math.max(0.001f, (float) Math.hypot(dx, dy)), nx = -dy / length * thick / 2, ny = dx / length * thick / 2;
+                        used = corner(quads, used, px + nx, py + ny, pc, pa, 0);
+                        used = corner(quads, used, x + nx, y + ny, color, alpha, 0);
+                        used = corner(quads, used, x - nx, y - ny, color, alpha, 1);
+                        used = corner(quads, used, px - nx, py - ny, pc, pa, 1);
+                    }
+                    px = x;
+                    py = y;
+                    pa = alpha;
+                    pc = color;
+                }
             }
-            px = x;
-            py = y;
         }
+        FlatQuads.add(context, quads, 0, used, 1, new net.minecraft.client.gui.ScreenRect(0, 0, width, height));
     }
 
-    /** Dünne Ellipse (Ring) mit leichtem Schein */
-    private void ring(DrawContext context, float cx, float cy, float rx, float ry, float alpha, float pixel, int rgb) {
-        if (alpha < 0.01f) return;
-        int steps = Math.max(48, Math.min(240, Math.round((float) (Math.PI * (rx + ry)) / (5 * pixel))));
-        float px = 0, py = 0;
-        for (int i = 0; i <= steps; i++) {
-            double a = Math.PI * 2 * i / steps;
-            float x = cx + (float) Math.cos(a) * rx, y = cy + (float) Math.sin(a) * ry;
-            if (i > 0) {
-                segment(context, px, py, x, y, 6 * pixel, Ui.alpha(rgb, 0.08f * alpha));
-                segment(context, px, py, x, y, 1.4f * pixel, Ui.alpha(0xFFFFFF, Math.min(1, 0.6f * alpha)));
-            }
-            px = x;
-            py = y;
-        }
-    }
-
-    /** Ein Linienstück: Rechteck entlang der Strecke, quer läuft die Textur weich aus */
-    private void segment(DrawContext context, float x0, float y0, float x1, float y1, float thick, int argb) {
-        float dx = x1 - x0, dy = y1 - y0, length = (float) Math.hypot(dx, dy);
-        if (length < 0.01f) return;
-        var matrices = context.getMatrices();
-        matrices.pushMatrix();
-        matrices.translate(x0, y0);
-        matrices.rotate((float) Math.atan2(dy, dx));
-        // Stöße ohne Überlappung: doppelt gedeckte Stellen wären hellere Perlen; bei flachen Bögen bleibt keine sichtbare Lücke
-        matrices.translate(0, -thick / 2);
-        matrices.scale(length / 8f, thick / 64f);
-        context.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, LINE, 0, 0, 80, 0, 8, 64, 128, 64, argb);
-        matrices.popMatrix();
+    /** Eine Ecke für FlatQuads; u liegt im Linienteil der Schein-Textur, v läuft quer zur Linie */
+    private static int corner(float[] quads, int at, float x, float y, int rgb, float alpha, float v) {
+        quads[at++] = x;
+        quads[at++] = y;
+        quads[at++] = 0;
+        quads[at++] = Float.intBitsToFloat(rgb & 0xFFFFFF);
+        quads[at++] = alpha;
+        quads[at++] = 0.65f;
+        quads[at++] = v;
+        return at;
     }
 
     @Override
@@ -242,7 +260,8 @@ public final class MenuScreen extends Screen {
 
     /** Spalten wie in der Vorlage: je Kategorie eine Karte, Suche darunter */
     private void board(DrawContext context, int mouseX, int mouseY, float appear) {
-        int count = Catalog.CATEGORIES.size();
+        List<String> columns = columns();
+        int count = columns.size();
         // Alle Spalten in voller Breite, mittig. Nur wenn das Bild dafür zu schmal ist (sie würden unter MIN_SCALE schrumpfen),
         // zeigt es so viele ganze Spalten wie passen; der Rest scrollt waagerecht (Shift + Mausrad, Touchpad, Pfeile)
         float wide = count * COLUMN + (count - 1) * GAP, columnHeight = HEAD + VISIBLE * ROW + 6, top = 24;
@@ -261,7 +280,8 @@ public final class MenuScreen extends Screen {
         float brandW = Ui.boldWidth("WhiteVisuals") + 32, full = RAIL + GAP + total;
         Ui.black(context, full / 2 - brandW / 2, 0, brandW, 18, 9, panel(), 0.9f * glass() * appear);
         Ui.icon(context, Ui.Icon.PLANET, full / 2 - brandW / 2 + 9, 4, 10, WHITE);
-        Ui.bold(context, "WhiteVisuals", full / 2 - brandW / 2 + 23, 5, WHITE);
+        Ui.bold(context, "White", full / 2 - brandW / 2 + 23, 5, WHITE);
+        Ui.bold(context, "Visuals", full / 2 + brandW / 2 - 9 - Ui.boldWidth("Visuals"), 5, 0xFF000000 | Ui.mix(0xFFFFFF, accent(), 0.8f));
         rail(context, top, columnHeight, appear);
         // Spalten rechts neben der Seitenleiste
         context.getMatrices().translate(RAIL + GAP, 0);
@@ -275,13 +295,21 @@ public final class MenuScreen extends Screen {
         context.getMatrices().translate(-side, 0);
         pointerX += side;
         shiftX -= side;
-        for (String id : Catalog.CATEGORIES) {
+        for (String id : columns) {
             Ui.black(context, x, top, COLUMN, columnHeight, 11, panel(), 0.92f * glass() * appear);
-            Ui.bold(context, tr("whitevisuals.category." + id), x + 9, top + 7, WHITE);
-            List<Catalog.Module> modules = Catalog.inCategory(id);
+            List<Catalog.Module> modules = modulesOf(id);
             String enabled = String.valueOf(modules.stream().filter(m -> settings.chosen(m.id())).count());
-            Ui.icon(context, CATEGORY_ICONS.getOrDefault(id, Ui.Icon.SWORD), x + COLUMN - 17, top + 6.5f, 8, SOFT);
-            Ui.text(context, enabled, x + COLUMN - 21 - Ui.width(enabled), top + 7, SOFT);
+            if (glassMode()) { // Glas: Icon und Titel mittig, Zahl der aktiven klein rechts
+                String title = tr("whitevisuals.category." + id);
+                float tw = Ui.boldWidth(title) + 12, tx = x + COLUMN / 2f - tw / 2;
+                Ui.icon(context, columnIcon(id), tx, top + 6.5f, 8, Ui.alpha(Ui.mix(accent(), 0xFFFFFF, 0.3f), 1));
+                Ui.bold(context, title, tx + 12, top + 7, WHITE);
+                Ui.text(context, enabled, x + COLUMN - 9 - Ui.width(enabled), top + 7, 0xFF6C6C76);
+            } else {
+                Ui.bold(context, tr("whitevisuals.category." + id), x + 9, top + 7, WHITE);
+                Ui.icon(context, columnIcon(id), x + COLUMN - 17, top + 6.5f, 8, SOFT);
+                Ui.text(context, enabled, x + COLUMN - 21 - Ui.width(enabled), top + 7, SOFT);
+            }
             // Liste der Spalte, scrollt für sich
             paneX = x + 4;
             paneW = COLUMN - 8;
@@ -311,7 +339,7 @@ public final class MenuScreen extends Screen {
             columnScroll.put(id, scroll + (goal - scroll) * 0.35f);
             if (content > room) {
                 // Weiche Kanten: oben, sobald gescrollt ist, unten, solange noch mehr folgt; dazu eine schmale Leiste (heller über der Spalte)
-                int edge = Ui.alpha(Ui.base(), 0.9f * appear), clear = Ui.alpha(Ui.base(), 0);
+                int edge = Ui.alpha(Ui.base(), (glassMode() ? 0.3f : 0.9f) * appear), clear = Ui.alpha(Ui.base(), 0);
                 float fadeTop = Math.min(1, scroll / 8), fadeBottom = Math.min(1, (content - room - scroll) / 8);
                 if (fadeTop > 0.02f) context.fillGradient(Math.round(paneX), Math.round(paneTop), Math.round(paneX + paneW), Math.round(paneTop + 8 * fadeTop), edge, clear);
                 if (fadeBottom > 0.02f) context.fillGradient(Math.round(paneX), Math.round(paneBottom - 8 * fadeBottom), Math.round(paneX + paneW), Math.round(paneBottom), clear, edge);
@@ -339,16 +367,105 @@ public final class MenuScreen extends Screen {
             }
         }
 
-        // Suche
-        float sy = top + columnHeight + 6, sw = 130;
-        Ui.black(context, total / 2 - sw / 2, sy, sw, 16, 8, panel(), 0.92f * glass() * appear);
-        if (!search.isEmpty()) Ui.outline(context, total / 2 - sw / 2, sy, sw, 16, 8, 0x80FFFFFF);
-        Ui.icon(context, Ui.Icon.SEARCH, total / 2 - sw / 2 + 7, sy + 4, 8, SOFT);
-        String shown = search.isEmpty() ? tr("whitevisuals.search") : search + (System.currentTimeMillis() / 500 % 2 == 0 ? "_" : "");
-        Ui.text(context, shown, total / 2 - sw / 2 + 19, sy + 4, search.isEmpty() ? 0xFF6C6C76 : WHITE);
         pointerX += RAIL + GAP;
         shiftX = 0;
+        context.getMatrices().translate(-RAIL - GAP, 0);
+        dock(context, full, top + columnHeight + 6, appear);
         context.getMatrices().popMatrix();
+    }
+
+    /* ---------- Untere Leiste: Suche (mittig unter dem Logo), Schnellauswahl der Farbe, Einstellungen des Menüs ---------- */
+
+    private static final List<String> QUICK = List.of("mono", "midnight", "ocean", "violet", "sakura", "ruby", "sunset", "emerald");
+    private boolean dockOpen;
+
+    private void dock(DrawContext context, float full, float y, float appear) {
+        float sw = 130, sx = full / 2 - sw / 2;
+        Ui.black(context, sx, y, sw, 16, 8, panel(), 0.92f * glass() * appear);
+        if (!search.isEmpty()) Ui.outline(context, sx, y, sw, 16, 8, 0x80FFFFFF);
+        Ui.icon(context, Ui.Icon.SEARCH, sx + 7, y + 4, 8, SOFT);
+        String typed = search.isEmpty() ? tr("whitevisuals.search") : search + (System.currentTimeMillis() / 500 % 2 == 0 ? "_" : "");
+        Ui.text(context, typed, sx + 19, y + 4, search.isEmpty() ? 0xFF6C6C76 : WHITE);
+
+        // Zahnrad ganz rechts, links davon die Farben; bei wenigen Spalten nur so viele Farben, wie neben die Suche passen
+        float gear = full - 22;
+        boolean over = over(gear, y, 22, 16);
+        Ui.black(context, gear, y, 22, 16, 8, panel(), 0.92f * glass() * appear);
+        if (dockOpen || over) Ui.round(context, gear, y, 22, 16, 8, dockOpen ? Ui.alpha(accent(), 0.22f) : 0x14FFFFFF);
+        Ui.icon(context, Ui.Icon.SLIDERS, gear + 7, y + 4, 8, dockOpen || over ? WHITE : SOFT);
+        spot(gear, y, 22, 16, false, (px, py, b) -> {
+            dockOpen = !dockOpen;
+            Sounds.play(dockOpen, volume());
+        });
+        int fits = Math.max(0, Math.min(QUICK.size(), (int) ((gear - GAP - (sx + sw + GAP) - 10) / 19)));
+        if (fits > 0) {
+            float w = fits * 19 + 7, x = gear - GAP - w;
+            Ui.black(context, x, y, w, 16, 8, panel(), 0.92f * glass() * appear);
+            for (int i = 0; i < fits; i++) {
+                String id = QUICK.get(i);
+                int rgb = Integer.parseInt(THEMES.get(id)[0].substring(1), 16);
+                float cx = x + 5 + i * 19;
+                boolean active = accent() == rgb;
+                blend(context, cx, y + 4, 16, 8, 4, 0xFFFFFF, rgb);
+                if (active || over(cx - 1, y, 18, 16)) Ui.outline(context, cx - 1.5f, y + 2.5f, 19, 11, 5.5f, active ? WHITE : 0x80FFFFFF);
+                spot(cx - 1, y, 18, 16, false, (px, py, b) -> {
+                    settings.set("design.theme", id);
+                    theme(id);
+                    Sounds.play(true, volume());
+                });
+            }
+        }
+        if (dockOpen) dockPanel(context, full, y, appear);
+    }
+
+    /** Kleine Karte über dem Zahnrad: das Aussehen des Menüs selbst, jede Zeile ein Schalter */
+    private void dockPanel(DrawContext context, float full, float bottom, float appear) {
+        String[][] rows = {{"design.blur", tr("whitevisuals.option.blur")}, {"menuwaves", moduleName("menuwaves")}, {"design.glassmode", tr("whitevisuals.option.glassmode")},
+            {"design.stars", tr("whitevisuals.option.stars")}, {"design.glare", tr("whitevisuals.option.glare")}, {"design.icons", tr("whitevisuals.option.icons")},
+            {"design.layout", tr("whitevisuals.choice.groups")}};
+        float w = 128, h = rows.length * 16 + 25, x = full - w, y = bottom - h - 4;
+        Ui.round(context, x, y, w, h, 10, Ui.alpha(0x0B0B0F, 0.99f * appear)); // liegt über den Spalten: kräftiger Grund
+        Ui.outline(context, x, y, w, h, 10, 0x2EFFFFFF);
+        spot(x, y, w, h, false, (px, py, b) -> {}); // Klicks neben den Zeilen nicht an die Module darunter geben
+        float ry = y + 4;
+        for (String[] row : rows) {
+            String key = row[0];
+            boolean module = key.equals("menuwaves"), layout = key.equals("design.layout");
+            boolean on = module ? settings.chosen(key) : layout ? settings.get(key).equals("groups") : settings.on(key);
+            if (over(x + 3, ry, w - 6, 16)) Ui.round(context, x + 3, ry, w - 6, 16, 6, 0x14FFFFFF);
+            Ui.text(context, Ui.fit(row[1], w - 36), x + 9, ry + 4, on ? WHITE : SOFT);
+            Ui.toggle(context, x + w - 24, ry + 3.5f, accent(), glide("dock:" + key, on));
+            spot(x + 3, ry, w - 6, 16, false, (px, py, b) -> {
+                if (module) settings.toggle(key);
+                else settings.set(key, layout ? on ? "classic" : "groups" : on ? "off" : "on");
+                Sounds.play(!on, volume());
+            });
+            ry += 16;
+        }
+        button(context, x + 4, ry + 2, w - 8, tr("whitevisuals.design.more"), () -> {
+            dockOpen = false;
+            openPanel("design", 24);
+        });
+    }
+
+    /** Weicher Übergang eines Schalters, 0 = aus, 1 = an */
+    private float glide(String key, boolean on) {
+        float value = switches.getOrDefault(key, on ? 1f : 0f);
+        value += ((on ? 1 : 0) - value) * 0.28f;
+        switches.put(key, value);
+        return value;
+    }
+
+    /** Pille mit Verlauf von links nach rechts; jede Stufe liegt mit eigener Rundung über der vorigen */
+    private static void blend(DrawContext context, float x, float y, float w, float h, float radius, int from, int to) {
+        Ui.round(context, x, y, w, h, radius, 0xFF000000 | from);
+        float room = w - 2 * radius;
+        for (int i = 1; i <= 8 && room > 0; i++) Ui.round(context, x + room * i / 8, y, w - room * i / 8, h, radius, 0xFF000000 | Ui.mix(from, to, i / 8f));
+    }
+
+    /** Farbton einer Zeile: oben in der Spalte fast weiß, nach unten die gewählte Farbe */
+    private int tone(float y) {
+        return Ui.mix(0xFFFFFF, accent(), Math.max(0.2f, Math.min(1, (y - scroll - paneTop) / Math.max(1, paneBottom - paneTop - ROW))));
     }
 
     /* ---------- Seitenleiste: Configs, Design, HUD-Editor, Wegpunkte, Freunde, Events ---------- */
@@ -698,10 +815,16 @@ public final class MenuScreen extends Screen {
         boolean on = settings.chosen(module.id());
         boolean locked = settings.blocked(module.id());
         float w = paneW;
+        int tone = tone(y);
         float h = ROW - 2, mid = y + h / 2; // Mittellinie: Icon, Text, Schild und Schalter sitzen darauf
         boolean hover = over(x, y, w, h);
-        if (on || hover) Ui.round(context, x, y, w, h, 4, on ? (hover ? 0x1AFFFFFF : 0x10FFFFFF) : 0x09FFFFFF);
-        if (on) Ui.round(context, x, mid - 3, 1.5f, 6, 0.75f, 0xFF000000 | accent()); // feiner Akzentstrich links
+        if (glassMode()) { // Glas: jede Zeile eine eigene Pille, aktive heller und mit Hauch der Akzentfarbe
+            Ui.round(context, x, y + 0.5f, w, h - 1, 5, on ? Ui.alpha(Ui.mix(0xFFFFFF, tone, 0.25f), hover ? 0.2f : 0.15f) : hover ? 0x16FFFFFF : 0x0AFFFFFF);
+            if (on) Ui.outline(context, x, y + 0.5f, w, h - 1, 5, Ui.alpha(tone, 0.35f));
+        } else {
+            if (on || hover) Ui.round(context, x, y, w, h, 4, on ? (hover ? 0x1AFFFFFF : 0x10FFFFFF) : 0x09FFFFFF);
+            if (on) Ui.round(context, x, mid - 3, 1.5f, 6, 0.75f, 0xFF000000 | tone); // feiner Akzentstrich links
+        }
         float progress = switches.getOrDefault(module.id(), on ? 1f : 0f);
         progress += ((on ? 1 : 0) - progress) * 0.28f;
         switches.put(module.id(), progress);
@@ -715,8 +838,8 @@ public final class MenuScreen extends Screen {
             pop += ((hover ? 1 : 0) - pop) * 0.3f;
             iconPop.put(module.id(), pop);
             float size = 8 + 1.6f * pop, breath = on ? 0.5f + 0.5f * (float) Math.sin(System.currentTimeMillis() / 700.0 + module.id().hashCode()) : 0;
-            if (on) Ui.round(context, x + 4.5f, mid - 5.5f, 11, 11, 5.5f, Ui.alpha(accent(), 0.10f + 0.10f * breath));
-            int tint = locked ? 0xFF6C6C76 : on ? Ui.alpha(Ui.mix(accent(), 0xFFFFFF, 0.35f), 0.85f + 0.15f * breath) : hover ? WHITE : SOFT;
+            if (on) Ui.round(context, x + 4.5f, mid - 5.5f, 11, 11, 5.5f, Ui.alpha(tone, 0.10f + 0.10f * breath));
+            int tint = locked ? 0xFF6C6C76 : on ? Ui.alpha(Ui.mix(tone, 0xFFFFFF, 0.35f), 0.85f + 0.15f * breath) : hover ? WHITE : SOFT;
             if (!Ui.moduleIcon(context, module.id(), x + 10 - size / 2, mid - size / 2, size, tint)) {
                 Ui.icon(context, CATEGORY_ICONS.getOrDefault(Catalog.HOME.getOrDefault(module.id(), module.category()), Ui.Icon.SWORD), x + 6, mid - 4, 8, tint);
             }
@@ -734,7 +857,7 @@ public final class MenuScreen extends Screen {
         float labelEnd = textX + Ui.width(label) * squeeze;
         // rotes Schild nur, wenn der Server-Schutz das Modul hier gerade sperrt
         if (locked) Ui.icon(context, Ui.Icon.SHIELD, labelEnd + 3, mid - 3.5f, 7, 0xFFFF4D5E);
-        Ui.toggle(context, toggleX, mid - 4.5f, accent(), progress);
+        Ui.toggle(context, toggleX, mid - 4.5f, tone, progress);
         spot(x, y, w, h, false, (px, py, button) -> {
             if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && hasOptions) edit(module);
             else toggle(module.id());
@@ -759,38 +882,40 @@ public final class MenuScreen extends Screen {
     private float options(DrawContext context) {
         float y = paneTop + 2;
         if (editing != DESIGN) y = about(context, y);
-        for (Catalog.Option option : editing.options()) {
-            String label = tr("whitevisuals.option." + option.key().substring(option.key().indexOf('.') + 1));
+        List<Catalog.Option> all = editing.options();
+        for (int i = 0; i < all.size(); i++) {
+            Catalog.Option option = all.get(i);
+            String label = label(option);
             switch (option.kind()) {
                 case SLIDER -> {
-                    card(context, y, 30);
-                    Ui.text(context, label, paneX + 8, y + 6, 0xFFD6D6DC);
+                    card(context, y, 25);
+                    Ui.text(context, label, paneX + 8, y + 5, 0xFFD6D6DC);
                     String value = String.valueOf(Math.round(settings.number(option.key())));
-                    float vw = Math.max(20, Ui.width(value) + 10);
-                    Ui.round(context, paneX + paneW - 6 - vw, y + 3.5f, vw, 12, 6, 0x1AFFFFFF);
-                    Ui.text(context, value, paneX + paneW - 6 - vw / 2 - Ui.width(value) / 2f, y + 6, WHITE);
+                    boolean changed = !settings.get(option.key()).equals(option.fallback());
+                    float vw = Math.max(20, Ui.width(value) + 10), vx = paneX + paneW - 6 - vw;
                     float share = Math.max(0, Math.min(1, (settings.number(option.key()) - option.min()) / (option.max() - option.min())));
                     float track = paneW - 20, tx = paneX + 10;
-                    Ui.round(context, tx, y + 21, track, 3, 1.5f, 0xFF26262C);
-                    Ui.round(context, tx, y + 21, Math.max(3, track * share), 3, 1.5f, 0xFF000000 | accent());
-                    slider(context, tx, y + 21, track, share,
+                    Ui.round(context, tx, y + 18, track, 3, 1.5f, 0xFF26262C);
+                    blend(context, tx, y + 18, Math.max(3, track * share), 3, 1.5f, 0xFFFFFF, accent());
+                    slider(context, tx, y + 18, track, share,
                         t -> settings.set(option.key(), String.valueOf(Math.round(option.min() + t * (option.max() - option.min())))));
-                    y += 34;
+                    // Wert rechts; geändert: hervorgehoben, ein Klick setzt auf die Vorgabe zurück
+                    Ui.round(context, vx, y + 3, vw, 11, 5.5f, changed ? Ui.alpha(accent(), over(vx, y + 3, vw, 11) ? 0.4f : 0.22f) : 0x14FFFFFF);
+                    Ui.text(context, value, vx + vw / 2 - Ui.width(value) / 2f, y + 5, WHITE);
+                    if (changed) spot(vx, y + 2, vw, 12, false, (px, py, b) -> settings.set(option.key(), option.fallback()));
+                    y += 28;
                 }
                 case CHOICE -> y = choiceRow(context, option, label, y);
                 case TOGGLE -> {
-                    boolean on = settings.on(option.key());
-                    card(context, y, 18);
-                    Ui.text(context, label, paneX + 8, y + 5, on ? WHITE : 0xFFD6D6DC);
-                    float progress = switches.getOrDefault(option.key(), on ? 1f : 0f);
-                    progress += ((on ? 1 : 0) - progress) * 0.28f;
-                    switches.put(option.key(), progress);
-                    Ui.toggle(context, paneX + paneW - 22, y + 4.5f, accent(), progress);
-                    spot(paneX, y, paneW, 18, false, (px, py, b) -> {
-                        settings.set(option.key(), on ? "off" : "on");
-                        Sounds.play(!on, volume());
-                    });
-                    y += 22;
+                    // zwei Schalter nebeneinander, wenn beide Namen in die halbe Breite passen
+                    float half = (paneW - 4) / 2;
+                    Catalog.Option next = i + 1 < all.size() ? all.get(i + 1) : null;
+                    if (next != null && next.kind() == Catalog.Kind.TOGGLE && Ui.width(label) <= half - 34 && Ui.width(label(next)) <= half - 34) {
+                        switchCell(context, option, paneX, half, y);
+                        switchCell(context, next, paneX + half + 4, half, y);
+                        i++;
+                    } else switchCell(context, option, paneX, paneW, y);
+                    y += 21;
                 }
                 case KEY -> {
                     card(context, y, 18);
@@ -810,6 +935,21 @@ public final class MenuScreen extends Screen {
         }
         button(context, paneX, y + 2, paneW, tr("whitevisuals.reset"), () -> settings.reset(editing));
         return y + 22;
+    }
+
+    private static String label(Catalog.Option option) {
+        return tr("whitevisuals.option." + option.key().substring(option.key().indexOf('.') + 1));
+    }
+
+    private void switchCell(DrawContext context, Catalog.Option option, float x, float w, float y) {
+        boolean on = settings.on(option.key());
+        Ui.round(context, x, y, w, 18, 7, on ? Ui.alpha(accent(), over(x, y, w, 18) ? 0.16f : 0.1f) : over(x, y, w, 18) ? 0x14FFFFFF : 0x0AFFFFFF);
+        Ui.text(context, Ui.fit(label(option), w - 34), x + 8, y + 5, on ? WHITE : 0xFFD6D6DC);
+        Ui.toggle(context, x + w - 22, y + 4.5f, accent(), glide(option.key(), on));
+        spot(x, y, w, 18, false, (px, py, b) -> {
+            settings.set(option.key(), on ? "off" : "on");
+            Sounds.play(!on, volume());
+        });
     }
 
     /** Beschreibung in einer Karte; Warnungen darunter in Gelb (Rot, wenn hier gerade gesperrt) */
@@ -902,6 +1042,7 @@ public final class MenuScreen extends Screen {
             Ui.text(context, name, cx + cell / 2 - Ui.width(name) / 2f, cy + (segmented ? 3.5f : 3), active ? (dark ? 0xFF000000 : WHITE) : 0xFFD6D6DC);
             spot(cx, cy, cell, 13, false, (px, py, b) -> {
                 settings.set(option.key(), choice);
+                if (option.key().equals("design.theme")) theme(choice);
                 if (sound) Sounds.preview(choice, volume()); // Klang direkt vorhören
                 else Sounds.play(true, volume());
             });
@@ -1372,6 +1513,11 @@ public final class MenuScreen extends Screen {
     }
 
     /** Für den Spieltest: Einstellungen eines Moduls öffnen */
+    /** Für den Spieltest: Einstellungen des Menüs aufklappen */
+    public void showDock() {
+        dockOpen = true;
+    }
+
     public void edit(String module) {
         edit(Catalog.MODULES.get(module));
     }

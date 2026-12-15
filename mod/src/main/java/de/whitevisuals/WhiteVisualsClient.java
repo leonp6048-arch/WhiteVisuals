@@ -282,10 +282,14 @@ public final class WhiteVisualsClient implements ClientModInitializer {
                     var at = look.getType() == net.minecraft.util.hit.HitResult.Type.MISS
                         ? client.player.getEyePos().add(client.player.getRotationVec(1f).multiply(12)) : look.getPos().add(client.player.getRotationVec(1f).multiply(-0.3));
                     float volume = client.options.getSoundVolume(net.minecraft.sound.SoundCategory.MASTER);
-                    if (client.player.isSneaking()) Sounds.play(waypoints.toggle(client, at, "mark"), volume); // Shift: langer Wegpunkt
-                    else {
+                    if (client.player.isSneaking()) { // Shift: langer Wegpunkt
+                        boolean set = waypoints.toggle(client, at, "mark");
+                        Sounds.play(set, volume);
+                        if (set) OnlineClient.shareWaypoint(client, at, "mark");
+                    } else {
                         waypoints.addQuick(client, at); // schneller Wegpunkt, 6 Sekunden
                         Sounds.play(true, volume);
+                        OnlineClient.shareWaypoint(client, at, "quick");
                     }
                 }
             }

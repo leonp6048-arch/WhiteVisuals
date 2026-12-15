@@ -283,6 +283,15 @@ final class Ui {
 
     /** Schwarzes Glas fürs Modulmenü: fast deckend schwarz, haarfeiner Rand, leise Lichtkante; tint färbt nur den Rand */
     static void black(DrawContext context, float x, float y, float width, float height, float radius, int tint, float opacity) {
+        if (Visuals.settings != null && Visuals.settings.on("design.glassmode")) { // Milchglas: hell getönt, durchscheinend, deutlicher Lichtrand
+            round(context, x - 0.5f, y + 1.5f, width + 1, height + 0.5f, radius, alpha(0x000000, 0.25f * opacity));
+            round(context, x, y, width, height, radius, alpha(mix(0x2a2c34, tint, 0.25f), 0.62f * opacity));
+            round(context, x + 1, y + 1, width - 2, height * 0.5f, Math.max(0, radius - 1), alpha(0xFFFFFF, 0.045f * opacity));
+            outline(context, x, y, width, height, radius, alpha(0xFFFFFF, 0.16f * Math.min(1, opacity * 1.25f)));
+            round(context, x + radius * 0.8f, y, width - radius * 1.6f, 0.7f, 0, alpha(0xFFFFFF, 0.4f * opacity));
+            glare(context, x, y, width, height, radius, opacity);
+            return;
+        }
         round(context, x - 0.5f, y + 1, width + 1, height + 0.5f, radius, alpha(0x000000, 0.3f * opacity));          // Schatten
         round(context, x, y, width, height, radius, alpha(mix(0x040405, tint, 0.1f), 0.9f * opacity));               // Körper, leicht getönt
         round(context, x + 1, y + 1, width - 2, height * 0.4f, Math.max(0, radius - 1), alpha(0xFFFFFF, 0.02f * opacity)); // Glanz oben
@@ -295,11 +304,12 @@ final class Ui {
     /** Glanz (design.glare): ein weicher Lichtstreif wandert alle paar Sekunden über die Fläche */
     private static void glare(DrawContext context, float x, float y, float width, float height, float radius, float opacity) {
         if (Visuals.settings == null || !Visuals.settings.on("design.glare")) return;
-        float period = 4200f, k = (System.currentTimeMillis() % (long) period) / period;
-        float band = Math.max(10, width * 0.12f), pos = x - band + k * (width + band * 2) * 1.6f; // nach dem Durchlauf eine Pause
-        for (int layer = 0; layer < 3; layer++) {
-            float w = band * (1 - layer * 0.3f), left = Math.max(x + radius * 0.5f, pos - w / 2), right = Math.min(x + width - radius * 0.5f, pos + w / 2);
-            if (right > left) round(context, left, y + 1, right - left, height - 2, 0, alpha(0xFFFFFF, (0.025f + layer * 0.02f) * opacity));
+        float period = 6000f, k = (System.currentTimeMillis() % (long) period) / period;
+        float band = Math.max(16, width * 0.3f), middle = x - band + k * (width + band * 2) * 1.6f; // nach dem Durchlauf eine Pause
+        // viele schmale Lagen, außen fast nichts: ein weicher Schimmer ohne sichtbare Kanten
+        for (int layer = 1; layer <= 14; layer++) {
+            float half = band / 2 * layer / 14f, left = Math.max(x + radius, middle - half), right = Math.min(x + width - radius, middle + half);
+            if (right - left > 0.5f) round(context, left, y + 0.6f, right - left, height - 1.2f, 0, alpha(0xFFFFFF, 0.0045f * opacity));
         }
     }
 

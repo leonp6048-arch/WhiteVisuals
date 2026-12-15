@@ -155,14 +155,18 @@ public final class OnlineClient {
             }
         }
         if (ticks % 20 == 10) {
+            // geteilte Pings laufen wie eigene nach wenigen Sekunden ab und verschwinden auch beim Server
+            long clock = System.currentTimeMillis();
+            for (Online.Waypoint point : online.waypoints) if (point.quick() && clock - point.at() > Waypoints.QUICK_MS) online.dismiss(point);
             // Inventar nur senden, wenn eingeschaltet, ein Freund zuschaut und sich etwas geändert hat
             // auf gesperrten (strengen) Servern wird auch das Inventar nicht geteilt
             if (online.inventoryWanted > 0 && settings.on("online.inventory") && client.player != null && !settings.blocked("hitboxes")) {
                 List<Online.Item> items = inventory(client);
-                String now = items.toString();
+                int selected = client.player.getInventory().getSelectedSlot();
+                String now = items.toString() + selected;
                 if (!now.equals(sentInventory) || ticks % 200 == 10) {
                     sentInventory = now;
-                    online.sendInventory(items);
+                    online.sendInventory(items, selected);
                 }
             } else {
                 sentInventory = "";
@@ -172,7 +176,8 @@ public final class OnlineClient {
             for (Online.Friend friend : online.friends) {
                 if (!friend.state().equals("accepted")) continue;
                 boolean want = looking && friend.online();
-                if (want != watching.contains(friend.uuid())) {
+                // alle 10 s erneut anmelden: nach einer Wiederverbindung kennt der Server das Zuschauen sonst nicht mehr
+                if (want != watching.contains(friend.uuid()) || want && ticks % 200 == 10) {
                     online.watchInventory(friend.uuid(), want);
                     if (want) watching.add(friend.uuid());
                     else watching.remove(friend.uuid());
@@ -182,6 +187,15 @@ public final class OnlineClient {
     }
 
     private static final java.util.Set<String> watching = new java.util.HashSet<>();
+
+    /** Gesetzten Wegpunkt mit Freunden oder der Gruppe teilen (Wegpunkte → Teilen mit); label „quick“ oder die Art */
+    static void shareWaypoint(MinecraftClient client, net.minecraft.util.math.Vec3d at, String label) {
+        String to = settings == null ? "off" : settings.get("waypoints.share");
+        if (to.equals("off") || online == null || !online.online() || client.world == null) return;
+        var server = client.getCurrentServerEntry();
+        String address = server != null && settings.on("online.presence") ? server.address : "";
+        online.share(to, (int) Math.floor(at.x), (int) Math.floor(at.y), (int) Math.floor(at.z), client.world.getRegistryKey().getValue().toString(), address, label, false);
+    }
 
     private static List<Online.Item> inventory(MinecraftClient client) {
         List<Online.Item> items = new ArrayList<>();

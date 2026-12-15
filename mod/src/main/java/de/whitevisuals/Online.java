@@ -41,7 +41,12 @@ final class Online {
     interface Joiner { void join(String serverId) throws Exception; }
 
     record Friend(String uuid, String name, String state, boolean online, String server, long skinAt, boolean slim) {}
-    record Waypoint(String id, String from, String name, int x, int y, int z, String dimension, String server, String label) {}
+    /** at = wann gesetzt (Serverzeit beim Abholen, sonst Empfang); label „quick“ = schneller Wegpunkt, sonst Art oder freier Text */
+    record Waypoint(String id, String from, String name, int x, int y, int z, String dimension, String server, String label, long at) {
+        boolean quick() {
+            return label.equals("quick");
+        }
+    }
     record Item(int slot, String id, int count, int damage) {}
     record Emote(String id, long at) {}
     /** Config in der Cloud; json = {"modules": [...], "settings": {...}} */
@@ -79,6 +84,8 @@ final class Online {
     final Map<String, Map<String, String>> looks = new ConcurrentHashMap<>();
     final Map<String, Emote> emotes = new ConcurrentHashMap<>();
     final Map<String, List<Item>> inventories = new ConcurrentHashMap<>();
+    /** Platz der Haupthand (0–8) je Freund, kommt mit dem Inventar */
+    final Map<String, Integer> selectedSlots = new ConcurrentHashMap<>();
     /** Configs des verknüpften Kontos (nach refreshCloud) */
     final List<CloudConfig> cloud = new CopyOnWriteArrayList<>();
     /** Gekaufte Stücke und solche, die andere nicht sehen (nicht gekauft) */
@@ -244,6 +251,7 @@ final class Online {
         looks.clear();
         emotes.clear();
         inventories.clear();
+        selectedSlots.clear();
         friends.clear();
         inventoryWanted = 0;
         if (old != null) old.abort();
@@ -334,7 +342,7 @@ final class Online {
                 Waypoint point = waypoint(m);
                 waypoints.removeIf(w -> w.id().equals(point.id()));
                 waypoints.add(point);
-                notices.accept(new String[] {"whitevisuals.online.waypoint", point.name()});
+                if (!point.quick()) notices.accept(new String[] {"whitevisuals.online.waypoint", point.name()}); // Pings ohne Chat-Hinweis
             }
             case "profile" -> looks.put(text(m, "uuid"), map(m.getAsJsonObject("look")));
             case "emote" -> {
@@ -348,6 +356,7 @@ final class Online {
                     items.add(new Item(i.get("slot").getAsInt(), text(i, "id"), i.get("count").getAsInt(), i.get("damage").getAsInt()));
                 }
                 inventories.put(text(m, "uuid"), List.copyOf(items));
+                selectedSlots.put(text(m, "uuid"), m.has("selected") ? m.get("selected").getAsInt() : 0);
             }
             case "inv-wanted" -> inventoryWanted = m.get("count").getAsInt();
             case "web-look" -> {
@@ -476,17 +485,17 @@ final class Online {
         message(object("type", "inv-watch", "uuid", friend, "on", on));
     }
 
-    void sendInventory(List<Item> items) {
+    void sendInventory(List<Item> items, int selected) {
         JsonArray array = new JsonArray();
         for (Item item : items) array.add(object("slot", item.slot(), "id", item.id(), "count", item.count(), "damage", item.damage()));
-        message(object("type", "inventory", "items", array));
+        message(object("type", "inventory", "items", array, "selected", selected));
     }
 
     /* ---------- Wegpunkte ---------- */
 
     private static Waypoint waypoint(JsonObject w) {
         return new Waypoint(text(w, "id"), text(w, "from"), text(w, "name"), w.get("x").getAsInt(), w.get("y").getAsInt(), w.get("z").getAsInt(),
-            text(w, "dimension"), text(w, "server"), text(w, "label"));
+            text(w, "dimension"), text(w, "server"), text(w, "label"), w.has("created") ? w.get("created").getAsLong() : System.currentTimeMillis());
     }
 
     private void refreshWaypoints() throws IOException, InterruptedException {
@@ -498,9 +507,14 @@ final class Online {
     }
 
     void share(String to, int x, int y, int z, String dimension, String server, String label) {
+        share(to, x, y, z, dimension, server, label, true);
+    }
+
+    /** notice = Hinweis „geteilt“ im Chat (beim automatischen Teilen jedes Wegpunkts aus) */
+    void share(String to, int x, int y, int z, String dimension, String server, String label, boolean notice) {
         action(() -> {
             send("POST", "/api/mc/waypoints", object("to", to, "x", x, "y", y, "z", z, "dimension", dimension, "server", server, "label", label), true);
-            notices.accept(new String[] {"whitevisuals.online.shared", ""});
+            if (notice) notices.accept(new String[] {"whitevisuals.online.shared", ""});
         });
     }
 

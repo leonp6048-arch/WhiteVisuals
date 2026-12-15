@@ -39,6 +39,14 @@ public final class HudGameTest implements FabricClientGameTest {
             perf(context, Path.of(System.getProperty("wv.perf")));
             return;
         }
+        if (Boolean.getBoolean("wv.v22")) {
+            v22Shots(context);
+            return;
+        }
+        if (Boolean.getBoolean("wv.v21")) {
+            v21Shots(context);
+            return;
+        }
         if (Boolean.getBoolean("wv.motion")) {
             motionShots(context);
             return;
@@ -2166,6 +2174,123 @@ public final class HudGameTest implements FabricClientGameTest {
     }
 
     /** Nachladen am Fadenkreuz, neue Schwert-Designs, neue Wurf-Spuren, Partikel an der Handspur */
+    /** 0.4.15: Account Manager und Himmel mit den Einstellungen eines Spielers (Russisch, GUI 3, Full HD), Menü-Leiste, Haltung der Waffe */
+    private void v22Shots(ClientGameTestContext context) {
+        context.waitForScreen(TitleScreen.class);
+        context.getInput().resizeWindow(1920, 1080);
+        context.runOnClient(client -> {
+            client.options.getGuiScale().setValue(3);
+            client.onResolutionChanged();
+            client.options.language = "ru_ru";
+            client.getLanguageManager().setLanguage("ru_ru");
+            client.reloadResources();
+        });
+        context.waitTicks(80);
+        context.runOnClient(client -> client.setScreen(new de.whitevisuals.OfflineAccountsScreen(client.currentScreen)));
+        context.waitTicks(30);
+        context.takeScreenshot("v22-accounts");
+        context.getInput().pressKey(GLFW.GLFW_KEY_LEFT);
+        context.waitTicks(15);
+        context.takeScreenshot("v22-accounts-add");
+        context.runOnClient(client -> client.setScreen(new TitleScreen()));
+        context.waitTicks(5);
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            world.getClientWorld().waitForChunksRender();
+            for (String command : new String[] {"time set 6000", "weather clear", "tp @a 0 -60 0 60 -8"}) world.getServer().runCommand(command);
+            context.waitTicks(40);
+            for (String[] sky : new String[][] {{"black", "\"sky.color\":\"#000000\",\"sky.time\":\"server\""}, {"default", ""},
+                {"day", "\"sky.color\":\"#3a7bd5\",\"sky.time\":\"day\",\"sky.preset\":\"none\""}, {"aurora", "\"sky.preset\":\"aurora\""}}) {
+                configRoot = "\"fog2\":true,"; // neue Datei: Himmel ohne Nebel-Modul
+                config("\"sky\"", sky[1]);
+                context.waitTicks(70);
+                context.takeScreenshot("v22-sky-" + sky[0]);
+            }
+            for (String command : new String[] {"time set 6000", "tp @a 0 -60 0 60 5", "item replace entity @a weapon.mainhand with minecraft:netherite_sword"}) world.getServer().runCommand(command);
+            for (String pose : new String[] {"posegame", "poseclean", "poselow", "poseclose", "poseside", "posetilt"}) {
+                config("\"swing\"", "\"swing.style\":\"cleancut\",\"swing.pose\":\"" + pose + "\"");
+                context.waitTicks(35);
+                context.takeScreenshot("v22-" + pose);
+            }
+            for (String[] look : new String[][] {{"#8fc4ff", "off"}, {"#ff9ccf", "on"}}) {
+                config("\"menuwaves\",\"swing\",\"sky\",\"hat\",\"zoom\"", "\"design.accent\":\"" + look[0] + "\",\"design.glassmode\":\"" + look[1] + "\"");
+                context.waitTicks(25);
+                context.getInput().pressKey(GLFW.GLFW_KEY_RIGHT_SHIFT);
+                context.waitForScreen(MenuScreen.class);
+                context.waitTicks(15);
+                context.takeScreenshot("v22-menu-" + look[1]);
+                context.runOnClient(client -> ((MenuScreen) client.currentScreen).showDock());
+                context.waitTicks(8);
+                context.takeScreenshot("v22-dock-" + look[1]);
+                context.runOnClient(client -> ((MenuScreen) client.currentScreen).edit("swing"));
+                context.waitTicks(10);
+                context.takeScreenshot("v22-options-" + look[1]);
+                context.runOnClient(client -> client.setScreen(null));
+                context.waitTicks(10);
+            }
+        }
+        context.getInput().resizeWindow(854, 480);
+    }
+
+    /** 0.4.15: Island in einer Zeile, Tränke, An/Aus, Rüstung als Island, Verzauberungs-Zeichen, Ping, neue Emotes, Menü in Glas */
+    private void v21Shots(ClientGameTestContext context) {
+        context.waitForScreen(TitleScreen.class);
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            world.getClientWorld().waitForChunksRender();
+            for (String command : new String[] {"time set 6000", "weather clear", "tp @a 0 -60 0 0 10",
+                "item replace entity @a armor.head with minecraft:diamond_helmet", "item replace entity @a armor.chest with minecraft:netherite_chestplate",
+                "item replace entity @a armor.legs with minecraft:iron_leggings", "item replace entity @a armor.feet with minecraft:golden_boots",
+                "give @a minecraft:totem_of_undying 3", "effect give @a minecraft:speed 120 1", "effect give @a minecraft:strength 40 0", "effect give @a minecraft:poison 20 0",
+                "item replace entity @a weapon.mainhand with minecraft:diamond_sword[enchantments={sharpness:5,unbreaking:3,looting:2,fire_aspect:2}]"}) world.getServer().runCommand(command);
+            context.waitTicks(30);
+            String hud = "\"island\",\"potions\",\"armorhud\",\"enchants\",\"notifications\",\"waypoints\"";
+            config(hud, "\"island.rows\":\"onerow\",\"island.istps\":\"off\",\"armorhud.layout\":\"islandbar\",\"enchants.mode\":\"ensigns\"");
+            context.waitTicks(25);
+            context.runOnClient(client -> client.player.getInventory().setSelectedSlot(1));
+            context.waitTicks(3);
+            context.runOnClient(client -> client.player.getInventory().setSelectedSlot(0)); // Wechsel aufs Schwert: Zeichen erscheinen
+            context.waitTicks(8);
+            context.runOnClient(client -> {
+                de.whitevisuals.Hud.toggled("zoom", true);
+                de.whitevisuals.Hud.toggled("fullbright", false);
+            });
+            context.waitTicks(12);
+            context.takeScreenshot("v21-hud");
+            world.getServer().runCommand("effect clear @a"); // Trank-Partikel vor der Kamera und Giftschaden (bricht Emotes ab) stören die Bilder
+            config("\"waypoints\"", "");
+            context.waitTicks(25);
+            context.takeScreenshot("v21-before-ping");
+            context.runOnClient(client -> de.whitevisuals.Visuals.testQuick(client.player.getEyePos().add(client.player.getRotationVec(1f).multiply(6)).add(0, -1.2, 0)));
+            context.waitTicks(10);
+            context.takeScreenshot("v21-ping");
+            context.runOnClient(client -> client.options.setPerspective(net.minecraft.client.option.Perspective.THIRD_PERSON_BACK));
+            context.waitTicks(5);
+            context.takeScreenshot("v21-ping-third");
+            context.runOnClient(client -> client.options.setPerspective(net.minecraft.client.option.Perspective.FIRST_PERSON));
+            context.waitTicks(130); // Ping abgelaufen
+            config("\"emotes\"", "\"emotes.camera\":\"on\"");
+            context.waitTicks(25);
+            for (String emote : new String[] {"salute", "airguitar", "zombie", "bow"}) {
+                context.runOnClient(client -> de.whitevisuals.Emotes.play(client, emote));
+                context.runOnClient(client -> client.options.setPerspective(net.minecraft.client.option.Perspective.THIRD_PERSON_FRONT));
+                context.waitTicks(14);
+                context.takeScreenshot("v21-emote-" + emote);
+                context.runOnClient(client -> de.whitevisuals.Emotes.stop(client));
+                context.waitTicks(4);
+            }
+            for (String[] look : new String[][] {{"on", "groups", "#4fe3ff", "#062a3a"}, {"off", "classic", "#ff9ccf", "#2a0a1c"}}) {
+                config("\"menuwaves\"", "\"design.glassmode\":\"" + look[0] + "\",\"design.layout\":\"" + look[1] + "\",\"design.accent\":\"" + look[2]
+                    + "\",\"design.glasscolor\":\"" + look[3] + "\"");
+                context.waitTicks(25);
+                context.getInput().pressKey(GLFW.GLFW_KEY_RIGHT_SHIFT);
+                context.waitForScreen(MenuScreen.class);
+                context.waitTicks(15);
+                context.takeScreenshot("v21-menu-" + look[1]);
+                context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+                context.waitTicks(10);
+            }
+        }
+    }
+
     /** Motion Blur: Kamera gleichmäßig drehen, fotografieren und die Bildrate mit und ohne vergleichen */
     private void motionShots(ClientGameTestContext context) {
         context.waitForScreen(TitleScreen.class);
@@ -2717,12 +2842,15 @@ public final class HudGameTest implements FabricClientGameTest {
         context.waitTicks(40);
     }
 
+    /** Zusätze ganz oben in der Config-Datei */
+    private String configRoot = "";
+
     private void config(String modules, String settings) {
         Path folder = FabricLoader.getInstance().getGameDir().resolve("whitevisuals");
         try {
             Files.createDirectories(folder);
             Path file = folder.resolve("config.json");
-            Files.writeString(file, "{\"modules\":[" + modules + "],\"settings\":{" + settings + "}}");
+            Files.writeString(file, "{" + configRoot + "\"modules\":[" + modules + "],\"settings\":{" + settings + "}}");
             // Eindeutiger Zeitstempel, damit jede Änderung sicher neu gelesen wird
             Files.setLastModifiedTime(file, FileTime.fromMillis(System.currentTimeMillis() + ++writes));
         } catch (IOException error) {

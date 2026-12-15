@@ -250,6 +250,12 @@ async function scenario(injectedDb, expectedKind) {
 
     /* Wegpunkte: Freundschaft allein reicht nicht, erst die Gruppe */
     assert.strictEqual((await api('POST', '/api/mc/waypoints', { token: a.token, body: { to: b.uuid, x: 10, y: 64, z: -5, dimension: 'minecraft:overworld' } })).data.error, 'group_only');
+    /* an alle Freunde (ohne Gruppe): kommt beim Freund an, mit Absender und Art im Label */
+    const toFriends = await api('POST', '/api/mc/waypoints', { token: a.token, body: { to: 'friends', x: 3, y: 64, z: 9, dimension: 'minecraft:overworld', label: 'quick' } });
+    assert.strictEqual(toFriends.status, 201);
+    assert.deepStrictEqual(await wb.next('waypoint').then((m) => [m.group, m.label, m.name]), [false, 'quick', ALICE.name]);
+    assert.ok((await api('GET', '/api/mc/waypoints', { token: b.token })).data.waypoints[0].created > 0);
+    await api('DELETE', `/api/mc/waypoints/${toFriends.data.id}`, { token: b.token });
     assert.strictEqual((await api('POST', '/api/mc/waypoints', { token: a.token, body: { to: 'group', x: 10, y: 64, z: -5, dimension: 'minecraft:overworld' } })).data.error, 'no_group');
 
     /* Gruppen: nur Freunde einladen, beitreten mit Einladung, Chat und Sprache nur an Mitglieder */
@@ -293,6 +299,12 @@ async function scenario(injectedDb, expectedKind) {
     assert.strictEqual((await api('PUT', '/api/mc/skin', { token: a.token, body: { png: png(32, 32).toString('base64') } })).status, 400);
     assert.strictEqual((await api('PUT', '/api/mc/skin', { token: a.token, body: { png: Buffer.from('kein png').toString('base64') } })).status, 400);
     assert.strictEqual((await api('PUT', '/api/mc/skin', { token: a.token, body: { png: png().toString('base64'), model: 'slim' } })).status, 200);
+    /* Inventar: ein neu verbundener Freund erfährt sofort, dass jemand zuschaut, und schickt die Haupthand mit */
+    const wa2 = socket(base, a.token);
+    assert.strictEqual((await wa2.next('inv-wanted')).count, 1);
+    wa2.send({ type: 'inventory', selected: 4, items: [{ slot: 4, id: 'minecraft:diamond_sword', count: 1 }] });
+    assert.strictEqual((await wb.next('inventory')).selected, 4);
+
     const skin = await api('GET', `/api/players/${a.uuid}/skin`, { token: b.token });
     assert.deepStrictEqual([skin.status, skin.headers.get('x-skin-model'), skin.buffer.equals(png())], [200, 'slim', true]);
     await api('DELETE', `/api/mc/friends/${a.uuid}`, { token: b.token });
@@ -300,6 +312,7 @@ async function scenario(injectedDb, expectedKind) {
 
     /* Abmeldung meldet Freunde ab */
     wa.ws.close();
+    wa2.ws.close();
     await settle();
     wb.ws.close();
 

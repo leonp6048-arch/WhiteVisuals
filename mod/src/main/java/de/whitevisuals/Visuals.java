@@ -42,8 +42,9 @@ public final class Visuals {
 
     /** Färbt den Nebel ein; Helligkeit folgt nicht mehr der Tageszeit, die Farbe ist genau die gewählte. */
     public static void fogColor(Vector4f color) {
-        if (!on("fog")) return;
-        int rgb = settings.color("fog.fog");
+        if (!on("fog") && !on("sky")) return;
+        // Nur Himmel an: der Horizont nimmt die etwas hellere Himmelsfarbe, sonst steht ein dunkler Himmel über hellem Nebel (harte Kante)
+        int rgb = on("fog") ? settings.color("fog.fog") : Ui.mix(settings.color("sky.color"), 0xFFFFFF, 0.14f);
         color.set(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, color.w);
     }
 
@@ -243,6 +244,25 @@ public final class Visuals {
         if (settings.on("swing.onlyhit") && testSwing < 0 && System.currentTimeMillis() - Stats.lastHitTime() > 400) return null;
         String style = settings.get("swing.style");
         return style.equals("vanilla") ? null : style;
+    }
+
+    /** Haltung je Vorlage: x, y, z (wie ViewModel, 160 = 1 Block), Größe in %, Drehung x, y, z in Grad */
+    private static final java.util.Map<String, float[]> POSES = java.util.Map.of("posegame", new float[] {0, 0, 0, 100, 0, 0, 0},
+        "poseclean", new float[] {8, -14, -10, 82, 0, -4, 0}, "poselow", new float[] {4, -26, -4, 92, 0, 0, 0}, "poseclose", new float[] {-12, -6, 12, 105, 0, 4, 0},
+        "poseside", new float[] {12, -10, -8, 86, 0, 6, -4}, "posetilt", new float[] {2, -6, -6, 90, 0, -12, 16});
+
+    /** Haltung aus der Schwung-Animation (Vorlage plus eigene Regler) oder null; die Nebenhand nur, wenn eingeschaltet */
+    public static float[] swingPose(boolean offHand) {
+        if (!on("swing") || offHand && !settings.on("swing.posoff")) return null;
+        float[] p = POSES.get(settings.get("swing.pose")).clone();
+        p[0] += settings.number("swing.posx");
+        p[1] += settings.number("swing.posy");
+        p[2] += settings.number("swing.posz");
+        p[3] *= settings.number("swing.posscale") / 100f;
+        p[4] += settings.number("swing.posrx");
+        p[5] += settings.number("swing.posry");
+        p[6] += settings.number("swing.posrz");
+        return p;
     }
 
     public static boolean swingCubic() {

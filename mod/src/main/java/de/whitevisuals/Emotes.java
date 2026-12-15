@@ -128,6 +128,29 @@ public final class Emotes {
                 s = Math.sin(t * 7);
                 set(p, Y, Math.abs(s) * 0.9, ARX, -1.35, ARZ, 0.55, ALX, -1.35, ALZ, -0.55, LRX, -Math.max(0, s) * 1.35, LLX, -Math.max(0, -s) * 1.35, LEAN, s * 0.05);
             }
+            case "salute" -> set(p, ARX, -2.55, ARZ, 0.6 + Math.sin(t * 2) * 0.03, ALX, 0, ALZ, 0.05, HX, -0.06, HY, 0, HZ, 0, LEAN, -0.03);
+            case "shuffle" -> {
+                s = Math.sin(t * 9);
+                set(p, Y, Math.abs(s) * 0.5, X, s * 0.6, LEAN, s * 0.04, ARX, -0.6, ARZ, -0.3 + s * 0.2, ALX, -0.6, ALZ, 0.3 + s * 0.2,
+                    LRZ, -Math.max(0, s) * 0.5, LLZ, Math.max(0, -s) * 0.5);
+            }
+            case "headbang" -> {
+                s = Math.sin(t * 12);
+                set(p, HX, 0.35 + s * 0.35, HY, 0, HZ, 0, LEAN, 0.08 + s * 0.06, ARX, -0.4, ARZ, -0.2, ALX, -0.4, ALZ, 0.2);
+            }
+            case "zombie" -> {
+                s = Math.sin(t * 1.5);
+                set(p, X, s * 0.4, SPIN, s * 0.15, HX, 0.15, HY, s * 0.25, HZ, s * 0.1, ARX, -1.57, ARZ, -0.05, ALX, -1.57, ALZ, 0.05,
+                    LRX, Math.sin(t * 3) * 0.3, LLX, -Math.sin(t * 3) * 0.3);
+            }
+            case "airguitar" -> {
+                double k = Math.abs(Math.sin(t * 7));
+                set(p, Y, k * 0.4, LEAN, 0.12, HX, 0.2 + k * 0.2, HY, 0.2, HZ, 0, ARX, -0.8 + Math.sin(t * 14) * 0.25, ARZ, -0.3, ALX, -1.2, ALZ, 0.9, LRZ, -0.15, LLZ, 0.15);
+            }
+            case "bow" -> {
+                double k = Math.min(1, Math.abs(Math.sin(t * 1.6)) * 1.4);
+                set(p, LEAN, 0.5 * k, HX, 0.3 * k, HY, 0, HZ, 0, ARX, 0.3 * k, ARZ, -0.05, ALX, 0.3 * k, ALZ, 0.05);
+            }
             case "mood_happy" -> set(p, Y, Math.abs(Math.sin(t * 6)) * 2.2, ARX, 0, ARZ, -2.4 - Math.sin(t * 12) * 0.2, ALX, 0, ALZ, 2.4 + Math.sin(t * 12) * 0.2);
             case "mood_angry" -> set(p, X, Math.sin(t * 34) * 0.35, HX, 0.18, HY, Math.sin(t * 17) * 0.12, HZ, 0, ARX, -0.25, ARZ, -0.38, ALX, -0.25, ALZ, 0.38, LRX, Math.sin(t * 9) * 0.25);
             case "mood_sad" -> set(p, LEAN, Math.sin(t * 1.2) * 0.04, HX, 0.45 + Math.sin(t * 2.4) * 0.05, HY, 0, HZ, 0, ARX, -0.12, ARZ, 0.02, ALX, -0.12, ALZ, -0.02);

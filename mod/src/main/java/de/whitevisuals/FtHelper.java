@@ -30,6 +30,8 @@ public final class FtHelper {
         event("Воздушный корабль", "воздушн\\S*\\s+корабл|airship");
         event("Шахта", "шахт|\\bmine\\b");
         event("Босс", "босс|boss");
+        event("Адская резня", "адск\\S*\\s+резн");
+        event("Проклятое кладбище", "проклят\\S*\\s+кладбищ");
         event("Ивент", "ивент|event");
     }
     /** Stufe des Ereignisses (Wortanfang → Anzeige) */
@@ -42,6 +44,7 @@ public final class FtHelper {
         TIERS.put("эпическ", "Эпический");
         TIERS.put("мифическ", "Мифический");
         TIERS.put("легендарн", "Легендарный");
+        TIERS.put("богат", "Богатый"); // Вулкан: „Уровень лута: Богатый“
     }
     private static final Pattern IN = Pattern.compile("через\\s+(\\d+)\\s*(сек|с\\b|мин|м\\b|час|ч\\b)|in\\s+(\\d+)\\s*(sec|s\\b|min|m\\b|hour|h\\b)");
     private static final Pattern CLOCK = Pattern.compile("(?<![\\d:])(\\d{1,2}):(\\d{2})(?![\\d:])");
@@ -218,7 +221,30 @@ public final class FtHelper {
      * Anarchien der Liste fehlten. Überschriften „Анархия #N“ gelten für die Zeilen darunter (context).
      */
     static void block(String text, long now) {
-        for (String part : text.toLowerCase(Locale.ROOT).split("\\R|\\s\\|\\s")) if (!part.isBlank()) parse(part.strip(), now);
+        String lower = text.toLowerCase(Locale.ROOT);
+        // Spieler-Chat („Ⓖ Name ⇨ тепну на вулкан…“), Werbung und Ansagen von Spielern sind keine Server-Ereignisse
+        if (lower.contains("⇨") || lower.contains("реклама") || lower.contains("объявлени")) return;
+        // FunTime-Ansage als Kasten: „||| [Метеоритный дождь] |||“, darunter „Появится уже через 3 минуты!“.
+        // Name und Zeit stehen in verschiedenen Zeilen: Zeilen ohne eigenes Ereignis hängen am letzten Ereignis der Nachricht.
+        String pending = null;
+        for (String raw : lower.split("\\R|\\s\\|\\s")) {
+            String part = raw.replaceAll("[║╔╗╚╝╠╣═╦╩|\\[\\]]", " ").strip();
+            if (part.isEmpty()) continue;
+            if (named(part)) {
+                pending = part;
+                parse(part, now);
+            } else if (pending != null) {
+                pending += " " + part;
+                parse(pending, now);
+            } else {
+                parse(part, now);
+            }
+        }
+    }
+
+    private static boolean named(String line) {
+        for (Pattern event : EVENTS.values()) if (event.matcher(line).find()) return true;
+        return false;
     }
 
     /** Eigene Befehle: true = abgefangen, nicht an den Server */
@@ -387,6 +413,16 @@ public final class FtHelper {
         if (find(all(true, now), "Аирдроп", "501").start() != now + 180_000 || find(all(true, now), "Вулкан", "502").start() != now + 540_000
             || find(all(true, now), "Метеорит", "503").start() != now + 60_000) throw new IllegalStateException("FT Helper: mehrere Anarchien in einer Nachricht");
         entries.keySet().removeIf(k -> k.contains(":50"));
+        // echte FunTime-Ansage (aus einem Spiel-Log): Name im Kasten, Zeit eine Zeile tiefer, Lootstufe dazwischen
+        anarchy = "601";
+        context = null; // Überschrift aus dem /event-Test oben gilt hier nicht
+        block(" ╔═══╦═╦══╗\n ║\n ║     |||   [Вулкан]   |||\n ║   Уровень лута: Богатый\n ║   Появится уже через 3 минуты!\n ║\n ╚═══╩═╩══╝", now);
+        block("\n ╔══╦══╗\n ║\n ║      |||   [Адская резня]   |||\n ║   Портал активируется через 3 минуты!\n ║   Телепортация: /warp portal\n ╚══╩══╝\n", now);
+        block("\n[$] Реклама ⇨ тепну на вулкан за 100к через 5 минут\n", now); // Werbung: kein Eintrag
+        if (find(all(true, now), "Вулкан • Богатый", "601").start() != now + 180_000 || find(all(true, now), "Адская резня", "601").start() != now + 180_000
+            || all(true, now).stream().filter(e -> e.anarchy().equals("601")).count() != 2) throw new IllegalStateException("FT Helper: FunTime-Kasten");
+        entries.keySet().removeIf(k -> k.contains(":601:"));
+        anarchy = "212";
         context = null;
         Entry chest = find(list, "Мист", "212");
         Entry volcano = find(list, "Вулкан", "212");

@@ -1078,6 +1078,12 @@ T.update({
     "whitevisuals.choice.snow": ["Flocken", "Flakes", "Сніжинки", "Хлопья"],
     "whitevisuals.choice.cape_mono": ["Monolith", "Monolith", "Моноліт", "Монолит"],
     "whitevisuals.emote.floss": ["Floss", "Floss", "Флос", "Флосс"],
+    "whitevisuals.emote.salute": ["Salutieren", "Salute", "Салют", "Салют"],
+    "whitevisuals.emote.shuffle": ["Shuffle", "Shuffle", "Шафл", "Шаффл"],
+    "whitevisuals.emote.headbang": ["Headbang", "Headbang", "Хедбенг", "Хедбэнг"],
+    "whitevisuals.emote.zombie": ["Zombie", "Zombie", "Зомбі", "Зомби"],
+    "whitevisuals.emote.airguitar": ["Luftgitarre", "Air guitar", "Повітряна гітара", "Воздушная гитара"],
+    "whitevisuals.emote.bow": ["Verbeugen", "Bow", "Уклін", "Поклон"],
     "whitevisuals.emote.dab": ["Dab", "Dab", "Деб", "Дэб"],
     "whitevisuals.emote.wave": ["Winkewelle", "Big Wave", "Велика хвиля", "Большая волна"],
     "whitevisuals.emote.robot": ["Roboter", "Robot", "Робот", "Робот"],
@@ -2145,6 +2151,104 @@ T.update({
     "whitevisuals.module.fogglow": ["Nebel-Leuchten", "Fog glow", "Світний туман", "Свет тумана"],
 })
 
+# Account Manager (standen nur in den Sprachdateien und gingen beim Erzeugen verloren)
+T.update({
+    "whitevisuals.accounts.active": ["Aktuell", "Current", "Поточний", "Текущий"],
+    "whitevisuals.accounts.add": ["Hinzufügen", "Add", "Додати", "Добавить"],
+    "whitevisuals.accounts.addHint": ["Neuer Name", "New nickname", "Новий нік", "Новый ник"],
+    "whitevisuals.accounts.addLabel": ["Konto hinzufügen", "Add account", "Додати акаунт", "Добавить аккаунт"],
+    "whitevisuals.accounts.added": ["Hinzugefügt %s", "Added %s", "Додано %s", "Добавлен %s"],
+    "whitevisuals.accounts.brandGreeting": ["Willkommen zurück bei WhiteVisuals", "Welcome back to WhiteVisuals", "З поверненням до WhiteVisuals", "С возвращением в WhiteVisuals"],
+    "whitevisuals.accounts.continue": ["Weiter als %s", "Continue as %s", "Продовжити як %s", "Продолжить как %s"],
+    "whitevisuals.accounts.controls": ["+ hinzufügen · Profil anklicken · Esc zurück", "+ add · click a profile to select · Esc to go back", "+ додати · натисни профіль · Esc назад", "+ добавить · клик по профилю — выбрать · Esc — назад"],
+    "whitevisuals.accounts.copy": ["Name kopieren", "Copy name", "Копіювати нік", "Копировать ник"],
+    "whitevisuals.accounts.exists": ["Dieses Profil gibt es schon", "That profile already exists", "Такий профіль уже є", "Такой профиль уже есть"],
+    "whitevisuals.accounts.greeting": ["Willkommen zurück, %s", "Welcome back, %s", "З поверненням, %s", "С возвращением, %s"],
+    "whitevisuals.accounts.hint": ["Lokale Offline-Profile · 3–16 Zeichen", "Local offline profiles · 3–16 characters", "Локальні офлайн-профілі · 3–16 символів", "Локальные офлайн-профили · 3–16 символов"],
+    "whitevisuals.accounts.hint.back": ["zurück", "back", "назад", "назад"],
+    "whitevisuals.accounts.hint.enter": ["beitreten", "join", "увійти", "войти"],
+    "whitevisuals.accounts.hint.select": ["wählen", "select", "вибрати", "выбрать"],
+    "whitevisuals.accounts.hint.wheelKey": ["Mausrad / Pfeile", "Wheel / arrows", "Коліщатко / стрілки", "Колесико / стрелки"],
+    "whitevisuals.accounts.history": ["Serververlauf", "Server history", "Історія серверів", "История серверов"],
+    "whitevisuals.accounts.invalid": ["Buchstaben, Zahlen und _ (3–16)", "Use letters, numbers and _ (3–16)", "Літери, цифри та _ (3–16)", "Имя: латиница, цифры и _ (3–16)"],
+    "whitevisuals.accounts.limit": ["Du kannst bis zu 8 Profile speichern", "You can save up to 8 profiles", "Можна зберегти до 8 профілів", "Можно сохранить до 8 профилей"],
+    "whitevisuals.accounts.name": ["Profilname", "Profile name", "Назва профілю", "Имя профиля"],
+    "whitevisuals.accounts.nameHint": ["Nickname eingeben...", "Enter nickname...", "Введи нікнейм...", "Введите ник..."],
+    "whitevisuals.accounts.new": ["Neu", "New", "Новий", "Новый"],
+    "whitevisuals.accounts.offline": ["Offline", "Offline", "Офлайн", "Офлайн"],
+    "whitevisuals.accounts.old": ["Gespeichert", "Saved", "Збережені", "Старый"],
+    "whitevisuals.accounts.options": ["Optionen", "Options", "Опції", "Опции"],
+    "whitevisuals.accounts.random": ["Generieren", "Generate", "Згенерувати", "Сгенерировать"],
+    "whitevisuals.accounts.remove": ["Löschen", "Remove", "Видалити", "Удалить"],
+    "whitevisuals.accounts.subtitle": ["Wer spielt heute?", "Who will play?", "Хто гратиме?", "Кто будет играть?"],
+    "whitevisuals.accounts.title": ["Deine Konten", "Your accounts", "Твої акаунти", "Ваши аккаунты"],
+    "whitevisuals.accounts.use": ["Wählen", "Select", "Вибрати", "Выбрать"],
+})
+
+# Menü: Themen, Glas, Gruppen
+T.update({
+    "whitevisuals.option.theme": ["Thema", "Theme", "Тема", "Тема"],
+    "whitevisuals.option.glassmode": ["Glas-Modus", "Glass mode", "Скляний режим", "Стеклянный режим"],
+    "whitevisuals.choice.emerald": ["Smaragd", "Emerald", "Смарагд", "Изумруд"],
+    "whitevisuals.choice.violet": ["Violett", "Violet", "Фіолет", "Фиолет"],
+    "whitevisuals.choice.groups": ["5 Gruppen", "5 groups", "5 груп", "5 групп"],
+    "whitevisuals.category.interface": ["Interface", "Interface", "Інтерфейс", "Интерфейс"],
+    "whitevisuals.category.player": ["Spieler", "Player", "Гравець", "Игрок"],
+    "whitevisuals.category.utility": ["Nützlich", "Utility", "Корисне", "Полезное"],
+})
+
+# Island: Zeilen und Inhalt
+T.update({
+    "whitevisuals.option.rows": ["Zeilen", "Rows", "Рядки", "Строки"],
+    "whitevisuals.choice.tworows": ["2 Zeilen", "2 rows", "2 рядки", "2 строки"],
+    "whitevisuals.choice.onerow": ["1 Zeile", "1 row", "1 рядок", "1 строка"],
+    "whitevisuals.option.isname": ["Name", "Name", "Ім'я", "Имя"],
+    "whitevisuals.option.isfps": ["FPS", "FPS", "FPS", "FPS"],
+    "whitevisuals.option.isping": ["Ping", "Ping", "Пінг", "Пинг"],
+    "whitevisuals.option.isclock": ["Uhrzeit", "Clock", "Годинник", "Часы"],
+    "whitevisuals.option.iscoords": ["Koordinaten", "Coordinates", "Координати", "Координаты"],
+    "whitevisuals.option.istps": ["TPS", "TPS", "TPS", "TPS"],
+    "whitevisuals.option.isbps": ["Tempo (bps)", "Speed (bps)", "Швидкість (bps)", "Скорость (bps)"],
+})
+
+# HUD: Rüstung als Island, Verzauberungs-Zeichen
+T.update({
+    "whitevisuals.choice.islandbar": ["Island-Leiste", "Island bar", "Острівна смуга", "Островная полоса"],
+    "whitevisuals.choice.enlist": ["Liste", "List", "Список", "Список"],
+    "whitevisuals.choice.ensigns": ["Zeichen beim Wechsel", "Signs on switch", "Знаки при зміні", "Знаки при смене"],
+})
+
+# Menü-Leiste, Haltung in der Schwung-Animation
+T.update({
+    "whitevisuals.option.blur": ["Hintergrund unscharf", "Blur background", "Розмити фон", "Размытый фон"],
+    "whitevisuals.option.dim": ["Hintergrund abdunkeln", "Darken background", "Затемнити фон", "Затемнить фон"],
+    "whitevisuals.design.more": ["Alle Einstellungen", "All settings", "Усі налаштування", "Все настройки"],
+    "whitevisuals.desc.menuwaves": ["Feine Seidenbänder hinter dem Modulmenü, von Weiß in deine Farbe.", "Fine silk ribbons behind the module menu, from white into your colour.", "Тонкі шовкові стрічки за меню модулів, від білого до твого кольору.", "Тонкие шёлковые ленты за меню модулей, от белого к твоему цвету."],
+    "whitevisuals.choice.cleancut": ["Clean", "Clean", "Clean", "Clean"],
+    "whitevisuals.choice.crisp": ["Knackig", "Crisp", "Чіткий", "Чёткий"],
+    "whitevisuals.option.pose": ["Haltung", "Hold", "Тримання", "Хват"],
+    "whitevisuals.choice.posegame": ["Wie im Spiel", "Like the game", "Як у грі", "Как в игре"],
+    "whitevisuals.choice.poseclean": ["PvP clean", "PvP clean", "PvP clean", "PvP clean"],
+    "whitevisuals.choice.poselow": ["Tief", "Low", "Низько", "Низко"],
+    "whitevisuals.choice.poseclose": ["Nah", "Close", "Близько", "Близко"],
+    "whitevisuals.choice.poseside": ["Außen", "Side", "Збоку", "Сбоку"],
+    "whitevisuals.choice.posetilt": ["Geneigt", "Tilted", "Нахилено", "С наклоном"],
+    "whitevisuals.option.posx": ["Haltung · Seite", "Hold · side", "Тримання · вбік", "Хват · в сторону"],
+    "whitevisuals.option.posy": ["Haltung · Höhe", "Hold · height", "Тримання · висота", "Хват · высота"],
+    "whitevisuals.option.posz": ["Haltung · Abstand", "Hold · distance", "Тримання · відстань", "Хват · расстояние"],
+    "whitevisuals.option.posscale": ["Haltung · Größe", "Hold · size", "Тримання · розмір", "Хват · размер"],
+    "whitevisuals.option.posrx": ["Haltung · Drehung X", "Hold · rotation X", "Тримання · оберт X", "Хват · поворот X"],
+    "whitevisuals.option.posry": ["Haltung · Drehung Y", "Hold · rotation Y", "Тримання · оберт Y", "Хват · поворот Y"],
+    "whitevisuals.option.posrz": ["Haltung · Drehung Z", "Hold · rotation Z", "Тримання · оберт Z", "Хват · поворот Z"],
+    "whitevisuals.option.posoff": ["Haltung auch für die Nebenhand", "Hold also for the off hand", "Тримання і для другої руки", "Хват и для второй руки"],
+})
+
+# Wegpunkte teilen
+T.update({
+    "whitevisuals.option.share": ["Teilen mit", "Share with", "Ділитися з", "Делиться с"],
+    "whitevisuals.choice.group": ["Gruppe", "Group", "Група", "Группа"],
+})
+
 # Chunk-Animation
 T.update({
     "whitevisuals.module.chunkanim": ["Chunk-Animation", "Chunk animation", "Анімація чанків", "Анимация чанков"],
@@ -2160,6 +2264,14 @@ T.update({
     "whitevisuals.module.fog": ["Nebel", "Fog", "Туман", "Туман"],
     "whitevisuals.desc.fog": ["Nebelfarbe und Sichtweite im Nebel.", "Fog colour and how far you see in fog.", "Колір туману й видимість у ньому.", "Цвет тумана и видимость в нём."],
 })
+
+# Jeder ausgeschriebene Schlüssel im Code braucht einen Text, sonst steht im Spiel der Schlüssel selbst
+import re as _re
+_used = set()
+for _java in (assets.parents[2] / "java").rglob("*.java"):
+    _used |= set(_re.findall(r'"(whitevisuals\.[a-zA-Z0-9_.]*[a-zA-Z0-9])"', _java.read_text(encoding="utf-8")))
+_missing = sorted(k for k in _used if k not in T and not any(other.startswith(k + ".") for other in T))
+assert not _missing, f"Ohne Text: {_missing}"
 
 # Alle vier Sprachen ausliefern (Umschalter im Hauptmenü); andere Spielsprachen nehmen en_us
 for index, code in [(0, "de_de"), (1, "en_us"), (2, "uk_ua"), (3, "ru_ru")]:
