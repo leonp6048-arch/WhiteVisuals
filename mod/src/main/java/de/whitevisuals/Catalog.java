@@ -22,12 +22,12 @@ public final class Catalog {
     static final java.util.Set<String> ADDON = java.util.concurrent.ConcurrentHashMap.newKeySet();
     public static final Map<String, Module> MODULES = new LinkedHashMap<>();
     /** Elemente, die der HUD-Editor verschieben kann */
-    public static final List<String> LAYOUT = List.of("island", "column", "potions", "keystrokes", "inventory", "targethud", "compass", "bossbar", "scoreboard", "paperdoll", "fthelper", "enchants", "itemcounter", "debuginfo", "killcards", "hotkeys", "playtime", "arraylist", "gauge", "badges");
+    public static final List<String> LAYOUT = List.of("island", "column", "potions", "keystrokes", "inventory", "targethud", "compass", "bossbar", "scoreboard", "paperdoll", "fthelper", "rwhelper", "enchants", "itemcounter", "debuginfo", "killcards", "hotkeys", "playtime", "arraylist", "gauge", "badges");
     /** Gilt für alles, was keine eigene Farbe hat. */
     public static final Option ACCENT = color("design.accent", "#ffffff");
     /** ClickGUI-Thema: Akzent, Tönung und Deckkraft der Glasflächen, Modul-Icons */
     public static final List<Option> THEME = List.of(choice("design.theme", "midnight", "midnight", "ocean", "sakura", "emerald", "sunset", "violet", "ruby", "mono", "custom"),
-        toggle("design.glassmode", false), toggle("design.blur", true), slider("design.dim", 50, 0, 100), choice("design.layout", "classic", "classic", "groups"), ACCENT, color("design.glasscolor", "#000000"), slider("design.opacity", 92, 40, 100), toggle("design.icons", true), toggle("design.stars", true), color("design.starcolor", "#ffffff"), toggle("design.glare", true));
+        toggle("design.glassmode", false), toggle("design.blur", true), slider("design.dim", 50, 0, 100), choice("design.layout", "classic", "classic", "groups"), slider("design.menusize", 100, 60, 160), ACCENT, color("design.glasscolor", "#000000"), slider("design.opacity", 92, 40, 100), toggle("design.icons", true), toggle("design.stars", true), color("design.starcolor", "#ffffff"), toggle("design.glare", true));
     /** Namen der eingebauten Klänge, in Sounds.java erzeugt (vor dem static-Block, der sie braucht) */
     /** Zuerst die aufgenommenen Klänge aus dem Spiel (Sounds.RECORDED), dann die im Code erzeugten */
     public static final List<String> SOUNDS = List.of("punch", "smack", "slice", "ding", "xp", "crystal", "crack", "heavy", "metal", "glass", "bubble", "pop", "chime", "kalimba", "marimba", "coin", "boop", "sparkle", "drop", "duck", "strike", "slash", "shimmer", "thud");
@@ -57,11 +57,12 @@ public final class Catalog {
         module("inventory", "hud", color("inventory.color", "accent"));
         module("saturation", "hud", color("saturation.color", "#ffb020"));
         module("cooldowns", "hud", color("cooldowns.color", "accent"));
-        module("flighttrails", "effects", choice("flighttrails.style", "glimmer", "glimmer", "ribbon", "sparks", "stars", "smoke", "spiral", "pixels", "rainbow", "comet", "fairy", "flames", "electric", "blizzard", "cosmos", "hearts"),
+        module("flighttrails", "effects", choice("flighttrails.style", "glimmer", "glimmer", "ribbon", "sparks", "stars", "smoke", "spiral", "pixels", "rainbow", "comet", "fairy", "flames", "electric", "blizzard", "cosmos", "hearts", "fxrunes", "fxpetals", "fxfeathers", "fxbubbles", "fxnebula"),
+            choice("flighttrails.elytrastyle", "fxsame", "fxsame", "fxrunes", "fxpetals", "fxfeathers", "fxbubbles", "fxnebula", "glimmer", "ribbon", "fairy", "flames", "electric", "blizzard", "cosmos", "rainbow"),
             color("flighttrails.color", "#9cc8ff"), color("flighttrails.color2", "#ff9ad5"), slider("flighttrails.length", 24, 6, 60), toggle("flighttrails.projectiles", true),
             toggle("flighttrails.pearl", true), toggle("flighttrails.arrow", true), toggle("flighttrails.trident", true), toggle("flighttrails.windcharge", true),
             toggle("flighttrails.thrown", true), toggle("flighttrails.other", true), toggle("flighttrails.elytra", true));
-        module("enchants", "hud", color("enchants.color", "#c8a8ff"), choice("enchants.mode", "enlist", "enlist", "ensigns"));
+        module("enchants", "hud", color("enchants.color", "#c8a8ff"), choice("enchants.mode", "enicons", "enicons", "enlist", "ensigns"));
         // Item-Zähler: wie viele vom gehaltenen Item (und Pfeile für Bogen/Armbrust, Raketen für die Elytra) im Inventar sind
         module("debuginfo", "hud", color("debuginfo.color", "accent"), toggle("debuginfo.ping", true), toggle("debuginfo.direction", true), toggle("debuginfo.speed", true));
         module("killcards", "hud", color("killcards.color", "#ff4d5e"), toggle("killcards.mobs", false), toggle("killcards.glow", true));
@@ -245,7 +246,8 @@ public final class Catalog {
         module("blockoutline", "effects", choice("blockoutline.style", "line", "line", "energy", "neon", "dashed", "corners", "breathe", "rainbow", "gradient", "pastel"),
             color("blockoutline.color", "#ff5a36"), color("blockoutline.color2", "#8fc4ff"), slider("blockoutline.width", 100, 50, 300), toggle("blockoutline.glow", true),
             choice("blockoutline.target", "block", "block", "face"), slider("blockoutline.tint", 0, 0, 60));
-        module("blockoverlay", "effects", choice("blockoverlay.style", "fill", "fill", "glass", "pulse", "corners", "scan", "lightning"), color("blockoverlay.color", "accent"), slider("blockoverlay.opacity", 22, 5, 70));
+        module("blockoverlay", "effects", choice("blockoverlay.style", "fill", "fill", "glass", "pulse", "corners", "scan", "lightning", "bowaves", "boripple", "boplasma", "boliquid", "bohex", "borunes", "bogalaxy"), color("blockoverlay.color", "accent"),
+            color("blockoverlay.color2", "#ffffff"), slider("blockoverlay.opacity", 22, 5, 70), slider("blockoverlay.speed", 100, 10, 300), toggle("blockoverlay.boedges", true));
 
         module("sky", "world", color("sky.color", "#1a1440"),
             choice("sky.time", "night", "server", "sunrise", "day", "sunset", "night", "cycle"),
@@ -306,9 +308,16 @@ public final class Catalog {
         module("blockanim", "world", color("blockanim.color", "#ffffff"), slider("blockanim.duration", 400, 100, 1000));
         // Ohne Shaderpack (im Launcher aus): Film-Look, Dunst in der Ferne, leise Lichtpunkte; mit Shaderpack wirkungslos
         module("vanillaplus", "world", slider("vanillaplus.strength", 70, 0, 100), toggle("vanillaplus.haze", true), toggle("vanillaplus.particles", true));
+        // Better Minecraft: ein Schalter für ein satteres, klareres Bild (Farbkorrektur, Schärfe, weiches Leuchten)
+        module("betterminecraft", "world", choice("betterminecraft.bmlook", "bmrich", "bmrich", "natural", "bmwarm", "bmcold", "cinema"), slider("betterminecraft.strength", 100, 10, 150),
+            slider("betterminecraft.bmsharp", 25, 0, 100), toggle("betterminecraft.bmglow", true));
         module("shader", "world", choice("shader.mode", "bloom", "bloom", "glass", "cinema", "mono", "vivid"), slider("shader.strength", 60, 0, 100),
             toggle("shader.smooth", true));
 
+        // Teilchen schweben um die Hand: Zaubertisch-Zeichen, Sterne, Glut …
+        module("handaura", "hand", choice("handaura.style", "fxrunes", "fxrunes", "stars", "hearts", "embers", "snow", "orbit"), choice("handaura.which", "haoff", "haoff", "hamain", "haboth"),
+            color("handaura.color", "#ffffff"), color("handaura.color2", "accent"), slider("handaura.amount", 14, 4, 40), slider("handaura.size", 100, 40, 250), slider("handaura.speed", 100, 20, 300),
+            toggle("handaura.haitem", true));
         module("handtrail", "hand", choice("handtrail.mode", "energy", "normal", "energy", "ribbons"), color("handtrail.color", "accent"), color("handtrail.color2", "#4fe3ff"),
             toggle("handtrail.onhit", true), toggle("handtrail.oneat", true), toggle("handtrail.always", false), slider("handtrail.length", 350, 100, 1500),
             slider("handtrail.width", 100, 30, 300), slider("handtrail.brightness", 100, 20, 150), slider("handtrail.rise", 30, 0, 200), slider("handtrail.sway", 30, 0, 200),
@@ -359,6 +368,7 @@ public final class Catalog {
         module("itemscroller", "extra", slider("itemscroller.delay", 0, 0, 200));
         // Nur auf FunTime (funtime.su): Ereignisse der Anarchien aus dem Chat und eigene Timer, reine Anzeige
         module("fthelper", "hud", color("fthelper.color", "accent"), toggle("fthelper.eventcoords", true));
+        module("rwhelper", "hud", color("rwhelper.color", "accent"), toggle("rwhelper.rwdrop", true), toggle("rwhelper.rwbeacon", true), toggle("rwhelper.rwpvp", true));
         module("trajectories", "extra", color("trajectories.color", "#ffffff"), color("trajectories.color2", "#8fc4ff"), toggle("trajectories.marker", true), toggle("trajectories.info", true),
             toggle("trajectories.pearl", true), toggle("trajectories.bow", true), toggle("trajectories.crossbow", true), toggle("trajectories.trident", true), toggle("trajectories.throwables", true), toggle("trajectories.windcharge", true), toggle("trajectories.potions", true), toggle("trajectories.xp", true), toggle("trajectories.rod", true));
         module("waypoints", "extra", color("waypoints.color", "#4fe3ff"), toggle("waypoints.labels", true), toggle("waypoints.arrows", true), toggle("waypoints.arrowdistance", true), toggle("waypoints.friends", true), color("waypoints.friendcolor", "#7fb2ff"),

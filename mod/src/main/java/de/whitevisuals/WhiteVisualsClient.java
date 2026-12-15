@@ -296,6 +296,7 @@ public final class WhiteVisualsClient implements ClientModInitializer {
             moduleKeys(client, settings);
             Emotes.tick(client);
             OnlineClient.tick(client);
+            RwHelper.tick(client);
             FtHelper.tick(client); // eigene Anarchie aus der Seitenleiste, einmal je Sekunde
             guard(client, settings);
             while (emotes.wasPressed()) {

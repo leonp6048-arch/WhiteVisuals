@@ -303,6 +303,7 @@ public final class Hud {
         if (settings.enabled("bossbar") && !Visuals.removed("bossbar")) element(context, "bossbar", () -> bossbars(context, client));
         if (settings.enabled("scoreboard") && !Visuals.removed("scoreboard")) element(context, "scoreboard", () -> scoreboard(context, client));
         if (FtHelper.active()) element(context, "fthelper", () -> ftHelper(context, client));
+        if (RwHelper.active() || settings.enabled("rwhelper") && client.currentScreen instanceof HudEditorScreen) element(context, "rwhelper", () -> rwHelper(context, client));
         matrices.popMatrix();
         if (settings.enabled("paperdoll") && !client.player.isInvisible()) paperdoll(context, client);
         if (settings.enabled("hitmarker")) hitmarker(context);
@@ -845,6 +846,7 @@ public final class Hud {
 
     private float[] enchants(DrawContext context, MinecraftClient client) {
         if (settings.get("enchants.mode").equals("ensigns")) return enchantSigns(context, client);
+        if (settings.get("enchants.mode").equals("enicons")) return enchantIcons(context, client);
         ItemStack stack = client.player.getMainHandStack();
         var list = net.minecraft.enchantment.EnchantmentHelper.getEnchantments(stack);
         boolean example = list.isEmpty() && client.currentScreen instanceof HudEditorScreen;
@@ -887,6 +889,84 @@ public final class Hud {
             Ui.bold(context, rows.get(i)[1], x + w - 7 - Ui.boldWidth(rows.get(i)[1]), ry, c);
         }
         return new float[] {x, y, w, h};
+    }
+
+    /** Symbol je Verzauberung: ein Gegenstand des Spiels, der sie erklärt */
+    private static final java.util.Map<String, net.minecraft.item.Item> ENCHANT_ICONS = java.util.Map.ofEntries(
+        java.util.Map.entry("sharpness", net.minecraft.item.Items.DIAMOND_SWORD), java.util.Map.entry("smite", net.minecraft.item.Items.ZOMBIE_HEAD), java.util.Map.entry("bane_of_arthropods", net.minecraft.item.Items.SPIDER_EYE),
+        java.util.Map.entry("knockback", net.minecraft.item.Items.PISTON), java.util.Map.entry("fire_aspect", net.minecraft.item.Items.BLAZE_POWDER), java.util.Map.entry("looting", net.minecraft.item.Items.EMERALD),
+        java.util.Map.entry("sweeping_edge", net.minecraft.item.Items.IRON_SWORD), java.util.Map.entry("efficiency", net.minecraft.item.Items.GOLDEN_PICKAXE), java.util.Map.entry("silk_touch", net.minecraft.item.Items.FEATHER),
+        java.util.Map.entry("fortune", net.minecraft.item.Items.DIAMOND), java.util.Map.entry("unbreaking", net.minecraft.item.Items.ANVIL), java.util.Map.entry("mending", net.minecraft.item.Items.EXPERIENCE_BOTTLE),
+        java.util.Map.entry("protection", net.minecraft.item.Items.SHIELD), java.util.Map.entry("fire_protection", net.minecraft.item.Items.MAGMA_CREAM), java.util.Map.entry("blast_protection", net.minecraft.item.Items.TNT),
+        java.util.Map.entry("projectile_protection", net.minecraft.item.Items.ARROW), java.util.Map.entry("feather_falling", net.minecraft.item.Items.FEATHER), java.util.Map.entry("thorns", net.minecraft.item.Items.CACTUS),
+        java.util.Map.entry("respiration", net.minecraft.item.Items.PUFFERFISH), java.util.Map.entry("aqua_affinity", net.minecraft.item.Items.HEART_OF_THE_SEA), java.util.Map.entry("depth_strider", net.minecraft.item.Items.PRISMARINE_SHARD),
+        java.util.Map.entry("frost_walker", net.minecraft.item.Items.ICE), java.util.Map.entry("soul_speed", net.minecraft.item.Items.SOUL_SAND), java.util.Map.entry("swift_sneak", net.minecraft.item.Items.SCULK),
+        java.util.Map.entry("power", net.minecraft.item.Items.BOW), java.util.Map.entry("punch", net.minecraft.item.Items.PISTON), java.util.Map.entry("flame", net.minecraft.item.Items.FIRE_CHARGE), java.util.Map.entry("infinity", net.minecraft.item.Items.SPECTRAL_ARROW),
+        java.util.Map.entry("quick_charge", net.minecraft.item.Items.CROSSBOW), java.util.Map.entry("multishot", net.minecraft.item.Items.FIREWORK_ROCKET), java.util.Map.entry("piercing", net.minecraft.item.Items.TIPPED_ARROW),
+        java.util.Map.entry("loyalty", net.minecraft.item.Items.LEAD), java.util.Map.entry("riptide", net.minecraft.item.Items.TRIDENT), java.util.Map.entry("channeling", net.minecraft.item.Items.LIGHTNING_ROD), java.util.Map.entry("impaling", net.minecraft.item.Items.PRISMARINE_CRYSTALS),
+        java.util.Map.entry("density", net.minecraft.item.Items.HEAVY_CORE), java.util.Map.entry("breach", net.minecraft.item.Items.MACE), java.util.Map.entry("wind_burst", net.minecraft.item.Items.WIND_CHARGE),
+        java.util.Map.entry("lure", net.minecraft.item.Items.FISHING_ROD), java.util.Map.entry("luck_of_the_sea", net.minecraft.item.Items.NAUTILUS_SHELL), java.util.Map.entry("vanishing_curse", net.minecraft.item.Items.ENDER_EYE), java.util.Map.entry("binding_curse", net.minecraft.item.Items.CHAIN_COMMAND_BLOCK));
+
+    /** Schild-Farbe je Stufe: I grau, II grün, III blau, IV lila, V rot, darüber (Server-Items) gold */
+    private static final int[] LEVEL_COLORS = {0x8A8A94, 0x3FA45B, 0x2F6FD0, 0x8A4DD8, 0xD8343F, 0xE0A020};
+
+    /** true, solange die eigene Anzeige mit Namen zu sehen ist: dann bleibt der Name des Spiels über der Schnellleiste weg */
+    public static boolean enchantTitle() {
+        Settings settings = Visuals.settings;
+        return settings != null && settings.enabled("enchants") && settings.get("enchants.mode").equals("enicons") && System.currentTimeMillis() - enchantSince < 3500
+            && !net.minecraft.enchantment.EnchantmentHelper.getEnchantments(enchantSeen).isEmpty();
+    }
+
+    /**
+     * Symbol-Modus (wie auf PvP-Packs): nach dem Wechsel auf ein verzaubertes Item stehen mittig über der Lebensleiste der Name und
+     * darunter je Zeile Symbol, Verzauberung und ein farbiges Schild mit der Stufe. Blendet nach 3,5 s aus.
+     */
+    private float[] enchantIcons(DrawContext context, MinecraftClient client) {
+        boolean editor = client.currentScreen instanceof HudEditorScreen;
+        ItemStack stack = client.player.getMainHandStack();
+        long now = System.currentTimeMillis();
+        if (!ItemStack.areItemsEqual(stack, enchantSeen) || !java.util.Objects.equals(stack.get(net.minecraft.component.DataComponentTypes.ENCHANTMENTS), enchantSeen.get(net.minecraft.component.DataComponentTypes.ENCHANTMENTS))) {
+            enchantSeen = stack.copy();
+            enchantSince = now;
+        }
+        var list = net.minecraft.enchantment.EnchantmentHelper.getEnchantments(stack);
+        float age = (now - enchantSince) / 1000f;
+        if (!editor && (list.isEmpty() || age > 3.5f)) return null;
+        float fade = editor ? 1 : Math.min(1, Math.min(age / 0.18f, (3.5f - age) / 0.5f));
+        record Row(net.minecraft.item.Item icon, String name, int level, boolean curse) {}
+        List<Row> rows = new ArrayList<>();
+        for (var entry : list.getEnchantmentEntries()) {
+            if (rows.size() == 9) break;
+            var enchantment = entry.getKey();
+            String path = enchantment.getKey().map(k -> k.getValue().getPath()).orElse("");
+            rows.add(new Row(ENCHANT_ICONS.getOrDefault(path, net.minecraft.item.Items.ENCHANTED_BOOK), enchantment.value().description().getString(),
+                enchantment.value().getMaxLevel() == 1 && entry.getIntValue() == 1 ? 0 : entry.getIntValue(), enchantment.isIn(net.minecraft.registry.tag.EnchantmentTags.CURSE)));
+        }
+        if (rows.isEmpty()) {
+            rows.add(new Row(net.minecraft.item.Items.GOLDEN_PICKAXE, "Efficiency", 5, false));
+            rows.add(new Row(net.minecraft.item.Items.ANVIL, "Unbreaking", 3, false));
+            rows.add(new Row(net.minecraft.item.Items.EXPERIENCE_BOTTLE, "Mending", 0, false));
+        }
+        String title = stack.isEmpty() ? "Pickaxe" : stack.getName().getString();
+        boolean island = settings.enabled("armorhud") && settings.get("armorhud.layout").equals("islandbar");
+        float bottom = height - (island ? 82 : 60) / SCALE, h = 14 + rows.size() * 12, y = bottom - h + (1 - fade) * 4, widest = Ui.boldWidth(title);
+        Ui.bold(context, title, width / 2f - Ui.boldWidth(title) / 2f, y, Ui.alpha(settings.color("enchants.color"), fade));
+        float ry = y + 13;
+        for (Row row : rows) {
+            String level = row.level() == 0 ? "" : row.level() <= 10 ? Text.translatable("enchantment.level." + row.level()).getString() : String.valueOf(row.level());
+            float badge = level.isEmpty() ? 0 : Ui.boldWidth(level) + 8, w = 13 + Ui.width(row.name()) + (badge > 0 ? 5 + badge : 0), x = width / 2f - w / 2;
+            widest = Math.max(widest, w);
+            if (fade > 0.35f) itemAt(context, new ItemStack(row.icon()), x, ry, 0.62f); // Gegenstände lassen sich nicht blass zeichnen
+            Ui.text(context, row.name(), x + 13, ry + 1, Ui.alpha(row.curse() ? 0xFF6A74 : 0xD6D6DE, fade));
+            if (badge > 0) {
+                int tone = LEVEL_COLORS[Math.min(LEVEL_COLORS.length, row.level()) - 1];
+                Ui.round(context, x + w - badge, ry - 0.5f, badge, 11, 3, Ui.alpha(tone, fade));
+                Ui.round(context, x + w - badge + 0.5f, ry, badge - 1, 4.5f, 2.5f, Ui.alpha(0xFFFFFF, 0.18f * fade));
+                Ui.bold(context, level, x + w - badge + 4, ry + 1, Ui.alpha(0xFFFFFF, fade));
+            }
+            ry += 12;
+        }
+        return new float[] {width / 2f - widest / 2, y, widest, h};
     }
 
     /**
@@ -2034,6 +2114,64 @@ public final class Hud {
         context.getMatrices().scale(0.62f, 0.62f);
         Ui.bold(context, text, -Ui.boldWidth(text) / 2, 0, Ui.alpha(0xFFFFFF, alpha * 0.9f));
         context.getMatrices().popMatrix();
+    }
+
+    /** RW Helper: PvP-Modus, vom Server genannte Frist und der letzte Airdrop mit Richtung und Entfernung; nichts los = nichts zu sehen */
+    private float[] rwHelper(DrawContext context, MinecraftClient client) {
+        long now = System.currentTimeMillis(), pvp = settings.on("rwhelper.rwpvp") ? RwHelper.pvpSeconds(now) : -1, left = settings.on("rwhelper.rwpvp") ? RwHelper.left(now) : -1;
+        RwHelper.Drop drop = settings.on("rwhelper.rwdrop") ? RwHelper.drop(now) : null;
+        if (pvp < 0 && left < 0 && drop == null) {
+            if (!(client.currentScreen instanceof HudEditorScreen)) return null;
+            drop = new RwHelper.Drop("Аирдроп", new int[] {-2276, -564}, now, null);
+        }
+        int color = settings.color("rwhelper.color");
+        List<String[]> rows = new ArrayList<>(); // links, rechts
+        List<Integer> tones = new ArrayList<>();
+        if (pvp >= 0) {
+            rows.add(new String[] {Text.translatable("whitevisuals.rw.pvp").getString(), String.format(Locale.ROOT, "%d:%02d", pvp / 60, pvp % 60)});
+            tones.add(0xFF4D5E);
+        }
+        if (left >= 0) {
+            rows.add(new String[] {Text.translatable(RwHelper.pickup() ? "whitevisuals.rw.loot" : "whitevisuals.rw.round").getString(), String.format(Locale.ROOT, "%d:%02d", left / 60, left % 60)});
+            tones.add(0xFFC34D);
+        }
+        double dx = 0, dz = 0;
+        if (drop != null) {
+            String right = "";
+            if (drop.at() != null) {
+                dx = drop.at()[0] + 0.5 - client.player.getX();
+                dz = drop.at()[1] + 0.5 - client.player.getZ();
+                right = navDistance(Math.sqrt(dx * dx + dz * dz));
+            }
+            rows.add(new String[] {drop.name(), right});
+            tones.add(color);
+        }
+        String detail = drop == null ? "" : (drop.at() == null ? "" : drop.at()[0] + " ; " + drop.at()[1]) + (drop.boss() == null ? "" : "  ·  " + Text.translatable("whitevisuals.rw.boss", drop.boss()).getString());
+        float w = Math.max(130, Ui.width(detail) + 38);
+        for (String[] row : rows) w = Math.max(w, Ui.width(row[0]) + Ui.boldWidth(row[1]) + 46);
+        float h = 20 + rows.size() * 14 + (detail.isEmpty() ? 2 : 13), x = 5, y = height / 2f - h / 2;
+        Ui.card(context, x, y, w, h, 8, color, 0.85f);
+        Ui.icon(context, Ui.Icon.CHEST, x + 7, y + 5.5f, 9, 0xFF000000 | color);
+        Ui.bold(context, "RW Helper", x + 20, y + 6, WHITE);
+        float ry = y + 20;
+        for (int i = 0; i < rows.size(); i++) {
+            String[] row = rows.get(i);
+            boolean last = drop != null && i == rows.size() - 1;
+            if (last && drop.at() != null) { // kleiner Pfeil zeigt zum Airdrop, oben = geradeaus
+                double diff = Math.toRadians(Math.toDegrees(Math.atan2(-dx, dz)) - client.player.getYaw());
+                var m = context.getMatrices();
+                m.pushMatrix();
+                m.translate(x + 12, ry + 4.5f);
+                m.rotate((float) diff);
+                for (int s = 0; s < 9; s++) Ui.round(context, -s * 0.36f - 0.2f, -4.5f + s * 0.9f, s * 0.72f + 0.4f, 1, 0, 0xFF000000 | color); // schlankes Dreieck
+                m.popMatrix();
+            } else Ui.round(context, x + 10, ry + 2.5f, 4, 4, 2, 0xFF000000 | tones.get(i));
+            Ui.text(context, row[0], x + 20, ry, WHITE);
+            Ui.bold(context, row[1], x + w - 8 - Ui.boldWidth(row[1]), ry, 0xFF000000 | tones.get(i));
+            ry += 14;
+        }
+        if (!detail.isEmpty()) Ui.text(context, detail, x + 20, ry - 2, SOFT);
+        return new float[] {x, y, w, h};
     }
 
     /** FT Helper: Ereignisse der Anarchie mit Countdown oder „läuft“, darunter die vom Server genannten Koordinaten und Entfernung */

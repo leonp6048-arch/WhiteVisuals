@@ -19,6 +19,12 @@ abstract class InGameHudMixin {
         if (screen != null && de.whitevisuals.Loading.handles(screen)) info.cancel();
     }
 
+    /** Verzauberungs-Anzeige mit eigenem Namen: der des Spiels stünde mitten darin */
+    @Inject(method = "renderHeldItemTooltip", at = @At("HEAD"), cancellable = true)
+    private void whitevisuals$itemName(DrawContext context, CallbackInfo info) {
+        if (de.whitevisuals.Hud.enchantTitle()) info.cancel();
+    }
+
     @Inject(method = "renderOverlay", at = @At("HEAD"), cancellable = true)
     private void whitevisuals$pumpkin(DrawContext context, Identifier texture, float opacity, CallbackInfo info) {
         if (texture.getPath().contains("pumpkinblur") && Visuals.noPumpkin()) info.cancel();

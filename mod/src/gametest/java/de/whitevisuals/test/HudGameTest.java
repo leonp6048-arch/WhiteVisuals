@@ -39,6 +39,10 @@ public final class HudGameTest implements FabricClientGameTest {
             perf(context, Path.of(System.getProperty("wv.perf")));
             return;
         }
+        if (Boolean.getBoolean("wv.v23")) {
+            v23Shots(context);
+            return;
+        }
         if (Boolean.getBoolean("wv.v22")) {
             v22Shots(context);
             return;
@@ -2174,6 +2178,88 @@ public final class HudGameTest implements FabricClientGameTest {
     }
 
     /** Nachladen am Fadenkreuz, neue Schwert-Designs, neue Wurf-Spuren, Partikel an der Handspur */
+    /** 0.4.16: Better Minecraft, Verzauberungs-Symbole, Hand-Aura, Block-Muster, Elytra-Spuren, RW Helper, Menügröße */
+    private void v23Shots(ClientGameTestContext context) {
+        context.waitForScreen(TitleScreen.class);
+        context.getInput().resizeWindow(1920, 1080);
+        context.runOnClient(client -> {
+            client.options.getGuiScale().setValue(3);
+            client.onResolutionChanged();
+        });
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            world.getClientWorld().waitForChunksRender();
+            for (String command : new String[] {"time set 6000", "weather clear", "gamemode creative @a", "fill -6 -60 6 6 -55 6 minecraft:oak_planks", "fill -3 -60 5 3 -58 5 minecraft:cherry_log",
+                "setblock -2 -60 3 minecraft:grass_block", "setblock 0 -60 3 minecraft:stone", "setblock 3 -60 4 minecraft:blue_wool", "tp @a 0.5 -60 0.5 0 22",
+                "item replace entity @a weapon.offhand with minecraft:totem_of_undying",
+                "item replace entity @a hotbar.0 with minecraft:diamond_pickaxe[custom_name='\"Mags Number 1\"',enchantments={silk_touch:1,efficiency:5,unbreaking:3,mending:1}]",
+                "item replace entity @a hotbar.1 with minecraft:netherite_sword[enchantments={sharpness:5,fire_aspect:2,looting:3,sweeping_edge:3,knockback:1,vanishing_curse:1}]"}) world.getServer().runCommand(command);
+            context.waitTicks(40);
+            configRoot = "\"fog2\":true,\"plus\":true,";
+            for (String look : new String[] {"off", "natural", "bmrich", "bmwarm", "bmcold", "cinema"}) {
+                config(look.equals("off") ? "" : "\"betterminecraft\"", look.equals("off") ? "" : "\"betterminecraft.bmlook\":\"" + look + "\"");
+                context.waitTicks(30);
+                context.takeScreenshot("v23-better-" + look);
+            }
+            for (String style : new String[] {"bowaves", "boripple", "boplasma", "boliquid", "bohex", "borunes", "bogalaxy"}) {
+                config("\"blockoverlay\"", "\"blockoverlay.style\":\"" + style + "\",\"blockoverlay.color\":\"#4d7bff\",\"blockoverlay.color2\":\"#ff9ad5\",\"blockoverlay.opacity\":\"45\"");
+                context.waitTicks(35);
+                context.takeScreenshot("v23-block-" + style);
+            }
+            config("\"enchants\",\"handaura\"", "\"handaura.amount\":\"18\"");
+            context.waitTicks(25);
+            for (int slot : new int[] {1, 0}) {
+                context.runOnClient(client -> client.player.getInventory().setSelectedSlot(slot));
+                context.waitTicks(15);
+                context.takeScreenshot("v23-enchant-" + slot);
+            }
+            for (String style : new String[] {"stars", "hearts", "embers", "orbit"}) {
+                config("\"handaura\"", "\"handaura.which\":\"haboth\",\"handaura.color\":\"#ff9ad5\",\"handaura.color2\":\"#8fc4ff\",\"handaura.style\":\"" + style + "\"");
+                context.waitTicks(35);
+                context.takeScreenshot("v23-aura-" + style);
+            }
+            // RW Helper mit echten Chat-Zeilen
+            config("\"rwhelper\"", "");
+            context.waitTicks(25);
+            context.runOnClient(client -> {
+                de.whitevisuals.RwHelper.testServer = true;
+                for (String line : new String[] {"22:59  Аирдроп » Появился Обычный аирдроп!", "22:59  Аирдроп » Координаты: [40; 70]", "23:03  Аирдроп » Босса убил игрок Kai_1135",
+                    "АнтиРелог » Вы вошли в PVP режим. За выход с сервера - смерть", "ReallyWorld » У вас осталось 15 сек. чтобы подобрать ресурсы."}) de.whitevisuals.RwHelper.chat(line);
+            });
+            context.waitTicks(25);
+            context.takeScreenshot("v23-rw");
+            context.runOnClient(client -> de.whitevisuals.RwHelper.testServer = false);
+            // Elytra: seitlich hinter dem Flieger
+            for (String command : new String[] {"gamemode survival @a", "effect give @a minecraft:resistance 600 4 true", "item replace entity @a armor.chest with minecraft:elytra"}) world.getServer().runCommand(command);
+            context.runOnClient(client -> client.options.setPerspective(Perspective.THIRD_PERSON_BACK));
+            for (String style : new String[] {"fxrunes", "fxpetals", "fxfeathers", "fxbubbles", "fxnebula"}) {
+                config("\"flighttrails\"", "\"flighttrails.elytrastyle\":\"" + style + "\",\"flighttrails.length\":\"40\"");
+                world.getServer().runCommand("tp @a 0.5 60 0.5 0 8");
+                context.waitTicks(22);
+                context.runOnClient(client -> {
+                    if (client.player.isGliding()) return; // gleitet noch vom vorigen Bild: ein zweiter Befehl würde es beenden
+                    client.player.startGliding();
+                    client.getNetworkHandler().sendPacket(new net.minecraft.network.packet.c2s.play.ClientCommandC2SPacket(client.player, net.minecraft.network.packet.c2s.play.ClientCommandC2SPacket.Mode.START_FALL_FLYING));
+                    client.player.setVelocity(0, 0.1, 1.1);
+                });
+                context.waitTicks(24);
+                context.takeScreenshot("v23-elytra-" + style);
+            }
+            context.runOnClient(client -> client.options.setPerspective(Perspective.FIRST_PERSON));
+            for (String size : new String[] {"80", "140"}) {
+                config("\"menuwaves\"", "\"design.accent\":\"#8fc4ff\",\"design.menusize\":\"" + size + "\"");
+                context.waitTicks(25);
+                context.getInput().pressKey(GLFW.GLFW_KEY_RIGHT_SHIFT);
+                context.waitForScreen(MenuScreen.class);
+                context.runOnClient(client -> ((MenuScreen) client.currentScreen).showDock());
+                context.waitTicks(15);
+                context.takeScreenshot("v23-menu-" + size);
+                context.runOnClient(client -> client.setScreen(null));
+                context.waitTicks(8);
+            }
+        }
+        context.getInput().resizeWindow(854, 480);
+    }
+
     /** 0.4.15: Account Manager und Himmel mit den Einstellungen eines Spielers (Russisch, GUI 3, Full HD), Menü-Leiste, Haltung der Waffe */
     private void v22Shots(ClientGameTestContext context) {
         context.waitForScreen(TitleScreen.class);

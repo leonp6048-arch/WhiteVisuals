@@ -1367,7 +1367,7 @@ public final class Visuals {
         boolean haze = on("heathaze") && heat > 0.01f, motion = on("motionblur");
         int grade = gradeSetup();
         // Jahreszeit direkt vor dem Bildlook: beide in einer Kette (ein Rückkopieren ins Bild weniger), Ergebnis gleich
-        boolean colorgrade = on("colorgrade");
+        boolean colorgrade = on("colorgrade") || on("betterminecraft");
         if (seasons && grade >= 0 && !summer && !haze && !motion && !colorgrade && seasonParams(client) && GRADE.params(client, grade, PostShader.clock())
             && SEASON_GRADE.run(client, pool)) return;
         if (seasons && seasonParams(client)) {
@@ -1382,8 +1382,8 @@ public final class Visuals {
         else motionSeen = false; // beim Wiedereinschalten nicht die ganze Drehung seit dem Ausschalten verwischen
         if (colorgrade) {
             COLORGRADE.render(client, pool, rgb(half("exposure"), half("contrast"), half("saturation")), rgb(half("vibrance"), half("gamma"), half("temperature")),
-                rgb(half("tint"), settings.number("colorgrade.sharpness") / 100f, settings.number("colorgrade.vignette") / 100f),
-                rgb(settings.number("colorgrade.strength") / 100f, 0, 0));
+                rgb(half("tint"), extra("sharpness"), extra("vignette")),
+                rgb(on("colorgrade") ? settings.number("colorgrade.strength") / 100f : 1, 0, 0));
         }
         if (grade >= 0) GRADE.render(client, pool, grade, PostShader.clock());
         if (on("hiteffect") && lensAt != null) hitLens(client, pool);
@@ -1461,8 +1461,38 @@ public final class Visuals {
         ATMOSPHERE = new PostShader("atmosphere"), WETWORLD = new PostShader("wetworld");
 
     /** Regler 0..200 (100 = unverändert) als Anteil 0..1 */
+    /** 0,5 = neutral; Farbkorrektur und Better Minecraft teilen sich einen Durchgang, ihre Änderungen zählen zusammen */
     private static float half(String option) {
-        return settings.number("colorgrade." + option) / 200f;
+        return (on("colorgrade") ? settings.number("colorgrade." + option) / 200f : 0.5f) + better(option);
+    }
+
+    /** Schärfe und Vignette: 0 = aus */
+    private static float extra(String option) {
+        return (on("colorgrade") ? settings.number("colorgrade." + option) / 100f : 0) + better(option);
+    }
+
+    /** Better Minecraft: Änderung je Wert, nach Look und Stärke */
+    private static float better(String option) {
+        if (!on("betterminecraft")) return 0;
+        if (option.equals("sharpness")) return settings.number("betterminecraft.bmsharp") / 100f * 0.5f;
+        // Belichtung, Kontrast, Sättigung, Lebendigkeit, Temperatur, Vignette
+        float[] v = switch (settings.get("betterminecraft.bmlook")) {
+            case "natural" -> new float[] {0.004f, 0.015f, 0.05f, 0.08f, 0, 0.04f};
+            case "bmwarm" -> new float[] {0.01f, 0.03f, 0.11f, 0.12f, 0.07f, 0.1f};
+            case "bmcold" -> new float[] {0.004f, 0.035f, 0.1f, 0.12f, -0.06f, 0.1f};
+            case "cinema" -> new float[] {-0.006f, 0.06f, 0.06f, 0.1f, 0.025f, 0.28f};
+            default -> new float[] {0.01f, 0.035f, 0.15f, 0.16f, 0.015f, 0.08f}; // satt
+        };
+        float strength = settings.number("betterminecraft.strength") / 100f;
+        return strength * switch (option) {
+            case "exposure" -> v[0];
+            case "contrast" -> v[1];
+            case "saturation" -> v[2];
+            case "vibrance" -> v[3];
+            case "temperature" -> v[4];
+            case "vignette" -> v[5];
+            default -> 0;
+        };
     }
 
     private static int rgb(float r, float g, float b) {
@@ -1557,6 +1587,8 @@ public final class Visuals {
     private static int gradeSetup() {
         if (!on("shader")) {
             // Vanilla Plus: weicher Film-Look mit leichtem Leuchten und Kantenglättung
+            if (!plus() && on("betterminecraft") && settings.on("betterminecraft.bmglow") && !HandShader.irisPack())
+                return (5 << 16) | (PostShader.byteOf(Math.min(1, 0.7f * settings.number("betterminecraft.strength") / 100f)) << 8) | 255;
             return plus() ? (5 << 16) | (PostShader.byteOf(settings.number("vanillaplus.strength") / 100f) << 8) | 255 : -1;
         }
         int mode = switch (settings.get("shader.mode")) {

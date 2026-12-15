@@ -251,7 +251,9 @@ public final class MenuScreen extends Screen {
         // Öffnen wächst von 86 % mit einem kleinen Überschwinger auf 100 %, Schließen schrumpft ohne Überschwinger zurück
         float pop = 0.86f + 0.14f * appear + (closing ? 0 : 0.035f * (float) Math.sin(Math.PI * appear));
         // eingebettet (Fenster der Seitenleiste): das Fenster ist schon im Menü-Maßstab, also nur einpassen
-        scale = embedded ? Math.min(1f, Math.min(width / w, height / h)) * pop : Math.min(0.68f, Math.min(width * 0.82f / w, height * 0.82f / h)) * pop;
+        // Menügröße (Design): ab 100 % darf das Menü bis fast an den Rand
+        float size = settings.number("design.menusize") / 100f, room = Math.min(0.96f, 0.82f * Math.max(1, size));
+        scale = embedded ? Math.min(1f, Math.min(width / w, height / h)) * pop : Math.min(0.68f * size, Math.min(width * room / w, height * room / h)) * pop;
         originX = (width - w * scale) / 2;
         originY = (height - h * scale) / 2;
         pointerX = (mouseX - originX) / scale;
@@ -281,7 +283,7 @@ public final class MenuScreen extends Screen {
         Ui.black(context, full / 2 - brandW / 2, 0, brandW, 18, 9, panel(), 0.9f * glass() * appear);
         Ui.icon(context, Ui.Icon.PLANET, full / 2 - brandW / 2 + 9, 4, 10, WHITE);
         Ui.bold(context, "White", full / 2 - brandW / 2 + 23, 5, WHITE);
-        Ui.bold(context, "Visuals", full / 2 + brandW / 2 - 9 - Ui.boldWidth("Visuals"), 5, 0xFF000000 | Ui.mix(0xFFFFFF, accent(), 0.8f));
+        Ui.bold(context, "Visuals", full / 2 - brandW / 2 + 23 + Ui.boldWidth("White", scale), 5, 0xFF000000 | Ui.mix(0xFFFFFF, accent(), 0.8f));
         rail(context, top, columnHeight, appear);
         // Spalten rechts neben der Seitenleiste
         context.getMatrices().translate(RAIL + GAP, 0);
@@ -423,7 +425,7 @@ public final class MenuScreen extends Screen {
         String[][] rows = {{"design.blur", tr("whitevisuals.option.blur")}, {"menuwaves", moduleName("menuwaves")}, {"design.glassmode", tr("whitevisuals.option.glassmode")},
             {"design.stars", tr("whitevisuals.option.stars")}, {"design.glare", tr("whitevisuals.option.glare")}, {"design.icons", tr("whitevisuals.option.icons")},
             {"design.layout", tr("whitevisuals.choice.groups")}};
-        float w = 128, h = rows.length * 16 + 25, x = full - w, y = bottom - h - 4;
+        float w = 128, h = rows.length * 16 + 43, x = full - w, y = bottom - h - 4;
         Ui.round(context, x, y, w, h, 10, Ui.alpha(0x0B0B0F, 0.99f * appear)); // liegt über den Spalten: kräftiger Grund
         Ui.outline(context, x, y, w, h, 10, 0x2EFFFFFF);
         spot(x, y, w, h, false, (px, py, b) -> {}); // Klicks neben den Zeilen nicht an die Module darunter geben
@@ -442,6 +444,21 @@ public final class MenuScreen extends Screen {
             });
             ry += 16;
         }
+        // Größe in Schritten: ein Regler würde das Menü unter der Maus wegziehen
+        int size = Math.round(settings.number("design.menusize"));
+        Ui.text(context, tr("whitevisuals.option.menusize"), x + 9, ry + 5, WHITE);
+        String shown = size + " %";
+        Ui.text(context, shown, x + w - 34 - Ui.width(shown) / 2f, ry + 5, WHITE);
+        for (int step : new int[] {-10, 10}) {
+            float bx = step < 0 ? x + w - 67 : x + w - 20;
+            Ui.round(context, bx, ry + 2, 14, 13, 6, over(bx, ry + 2, 14, 13) ? 0x33FFFFFF : 0x1AFFFFFF);
+            Ui.bold(context, step < 0 ? "–" : "+", bx + 7 - Ui.boldWidth(step < 0 ? "–" : "+") / 2f, ry + 4.5f, WHITE);
+            spot(bx, ry + 2, 14, 13, false, (px, py, b) -> {
+                settings.set("design.menusize", String.valueOf(Math.max(60, Math.min(160, size + step))));
+                Sounds.play(true, volume());
+            });
+        }
+        ry += 18;
         button(context, x + 4, ry + 2, w - 8, tr("whitevisuals.design.more"), () -> {
             dockOpen = false;
             openPanel("design", 24);
