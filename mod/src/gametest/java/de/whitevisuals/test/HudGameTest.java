@@ -2333,13 +2333,13 @@ public final class HudGameTest implements FabricClientGameTest {
                     context.getInput().setCursorPos(700, 478);
                     context.waitTicks(25);
                     context.takeScreenshot("v25-menu-" + layout + "-" + gui);
-                    if (gui == 3) for (int[] at : new int[][] {{1318, 0}, {601, 1}, {634, 2}}) { // Zahnrad, Configs, Design
-                        context.getInput().setCursorPos(at[0], 869);
+                    if (gui == 3) for (int[] at : new int[][] {{1304, 0}, {621, 1}, {661, 2}}) { // Zahnrad, Configs, Design
+                        context.getInput().setCursorPos(at[0], 883);
                         context.waitTicks(3);
                         context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
                         context.waitTicks(20);
                         context.takeScreenshot("v25-dock-" + at[1]);
-                        context.getInput().setCursorPos(at[1] == 0 ? 1318 : 960, at[1] == 0 ? 869 : 60);
+                        context.getInput().setCursorPos(at[1] == 0 ? 1304 : 960, at[1] == 0 ? 883 : 60);
                         context.waitTicks(3);
                         context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
                         context.waitTicks(15);

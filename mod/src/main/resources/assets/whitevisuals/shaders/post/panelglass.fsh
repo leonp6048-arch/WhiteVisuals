@@ -33,17 +33,19 @@ void main() {
     float d = card(p, corner + vec2(index * pitch, 0.0), size, radius);
     if (barWidth > 0.0) {
         float middle = corner.x + ((count - 1.0) * pitch + size.x) * 0.5;
-        d = min(d, card(p, vec2(middle - barWidth * 0.5, read16(6) * res.y), vec2(barWidth, texelFetch(ParamsSampler, ivec2(5, 0), 0).b * 255.0), radius));
+        // unten drei Pillen: Suche in der Mitte (74 von 312), links und rechts je eine (112 von 312), dazwischen 7 frei
+        float top = read16(6) * res.y, high = texelFetch(ParamsSampler, ivec2(5, 0), 0).b * 255.0, off = abs(p.x - middle);
+        d = min(d, card(vec2(off, p.y), vec2(-barWidth * 37.0 / 312.0, top), vec2(barWidth * 74.0 / 312.0, high), radius));
+        d = min(d, card(vec2(off, p.y), vec2(barWidth * 44.0 / 312.0, top), vec2(barWidth * 112.0 / 312.0, high), radius));
     }
     float appear = last.b / 255.0;
     vec3 base = texture(InSampler, texCoord).rgb;
-    base *= 1.0 - 0.3 * appear * exp(-max(d, 0.0) / (radius * 0.9));
-    // Mattes Glas: entsättigt, leicht milchig, feines Korn, heller Schimmer an der Oberkante
+    base *= 1.0 - 0.38 * appear * exp(-max(d, 0.0) / (radius * 0.7));
+    // Mattes Glas: entsättigt, kaum milchig, feines Korn
     vec3 glass = texture(BlurSampler, texCoord).rgb;
     glass = mix(vec3(dot(glass, vec3(0.299, 0.587, 0.114))), glass, 0.82);
-    glass = mix(glass, vec3(0.52, 0.53, 0.58), 0.16);
+    glass = mix(glass, vec3(0.42, 0.42, 0.47), 0.07);
     float grain = hash(floor(p)) * 0.6 + hash(floor(p / 2.0) + 71.0) * 0.4 - 0.5;
-    glass += grain * 0.075;
-    glass += 0.05 * exp(d / (radius * 0.5)) + 0.03 * (1.0 - clamp((p.y - corner.y) / size.y, 0.0, 1.0));
+    glass += grain * 0.05;
     fragColor = vec4(mix(base, glass, clamp(0.5 - d, 0.0, 1.0) * appear), 1.0);
 }

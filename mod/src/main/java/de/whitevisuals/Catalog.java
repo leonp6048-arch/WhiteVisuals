@@ -21,6 +21,8 @@ public final class Catalog {
     static final Map<String, String> HOME = new java.util.concurrent.ConcurrentHashMap<>();
     static final java.util.Set<String> ADDON = java.util.concurrent.ConcurrentHashMap.newKeySet();
     public static final Map<String, Module> MODULES = new LinkedHashMap<>();
+    /** Reihenfolge der Anmeldung: danach liegen die Modul-Icons im Bild (MODULES darf ein Addon umordnen) */
+    static final List<String> ORDER = new ArrayList<>();
     /** Elemente, die der HUD-Editor verschieben kann */
     public static final List<String> LAYOUT = List.of("island", "column", "coordspill", "speedpill", "potions", "keystrokes", "inventory", "targethud", "compass", "bossbar", "scoreboard", "paperdoll", "fthelper", "rwhelper", "enchants", "itemcounter", "debuginfo", "killcards", "hotkeys", "playtime", "arraylist", "gauge", "badges");
     /** Gilt für alles, was keine eigene Farbe hat. */
@@ -437,6 +439,7 @@ public final class Catalog {
     /** Jedes Modul bekommt zusätzlich eine frei wählbare Taste zum Ein- und Ausschalten */
     private static void module(String id, String category, Option... options) {
         HOME.put(id, category);
+        ORDER.add(id);
         List<Option> all = new ArrayList<>(List.of(options));
         all.add(new Option(id + ".key", Kind.KEY, "0", 0, 512, List.of()));
         MODULES.put(id, new Module(id, category, List.copyOf(all)));
