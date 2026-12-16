@@ -42,13 +42,13 @@ body[data-page="home"] .window-buttons button { color: #dfe6f3; }
 body[data-page="home"] .rail { --text: #eef2fa; --soft: #a9b4c8; --line: rgb(255 255 255 / .08); --line-strong: rgb(255 255 255 / .2); --glass: rgb(8 11 20 / .55); --lift-strong: rgb(255 255 255 / .12); --ice: #8fc4ff; color: var(--text); }
 .rail .brand { margin-bottom: 34px; -webkit-app-region: drag; }
 .rail nav { position: relative; display: grid; gap: 6px; }
-.rail nav button { position: relative; display: grid; justify-items: center; gap: 4px; width: 68px; padding: 10px 2px 8px; border: 0; border-radius: 14px; background: none; color: var(--soft); font-size: 10.5px; font-weight: 650; transition: color .25s; }
+.rail nav button { position: relative; display: grid; justify-items: center; gap: 4px; width: 68px; padding: 10px 2px 8px; border: 0; border-radius: 14px; background: none; color: var(--soft); font-size: 11px; font-weight: 650; transition: color .25s; }
 .rail nav button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rail nav button:hover { color: var(--text); }
 .rail nav button[aria-selected="true"] { color: var(--text); }
 .rail nav button[aria-selected="true"] svg { color: var(--ice); }
 .indicator { position: absolute; inset: 0 auto auto 0; width: 0; height: 0; border-radius: 14px; background: var(--lift-strong); transition: translate .45s var(--ease), height .45s var(--ease); }
-.app-version { margin-top: auto; color: var(--soft); font-size: 10.5px; font-weight: 600; text-align: center; line-height: 1.35; }
+.app-version { margin-top: auto; color: var(--soft); font-size: 11px; font-weight: 600; text-align: center; line-height: 1.35; }
 
 /* ---------- Hintergrund ---------- */
 .backdrop { position: fixed; inset: 0; z-index: 0; overflow: hidden; background: #05070d; opacity: 0; visibility: hidden; transition: opacity .5s, visibility .5s; }
@@ -107,9 +107,9 @@ main { position: relative; z-index: 1; min-width: 0; }
 .folders { display: flex; flex-wrap: wrap; gap: 2px 12px; }
 .folders .btn.btn-sm { min-height: 0; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--soft); font-size: 11.5px; font-weight: 600; }
 .folders .btn.btn-sm:enabled:hover { background: none; color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
-.btn.play { position: relative; min-width: 190px; min-height: 58px; overflow: hidden; border: 0; border-radius: 14px; background: var(--play); color: var(--ink); font-size: 16px; font-weight: 800; letter-spacing: -.01em; box-shadow: 0 10px 34px rgb(100 150 255 / .3), inset 0 1px 0 rgb(255 255 255 / .55); transition: filter .25s, translate .3s var(--ease), box-shadow .3s; }
+.btn.play { position: relative; min-width: 190px; min-height: 58px; overflow: hidden; border: 0; border-radius: 14px; background: var(--play); color: var(--ink); font-size: 16px; font-weight: 800; letter-spacing: -.01em; box-shadow: 0 8px 22px rgb(0 0 0 / .3), inset 0 1px 0 rgb(255 255 255 / .55); transition: filter .25s, translate .3s var(--ease), box-shadow .3s; }
 .btn.play svg { width: 18px; height: 18px; fill: currentColor; stroke: none; }
-.btn.play:enabled:hover { background: var(--play); color: var(--ink); filter: brightness(1.07); translate: 0 -1px; box-shadow: 0 14px 44px rgb(100 150 255 / .45), inset 0 1px 0 rgb(255 255 255 / .55); }
+.btn.play:enabled:hover { background: var(--play); color: var(--ink); filter: brightness(1.07); translate: 0 -1px; box-shadow: 0 12px 28px rgb(0 0 0 / .38), inset 0 1px 0 rgb(255 255 255 / .55); }
 .btn.play:disabled { background: var(--lift-strong); color: var(--soft); box-shadow: none; }
 .play.busy svg { width: 16px; height: 16px; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; }
 .play.busy svg path { display: none; }

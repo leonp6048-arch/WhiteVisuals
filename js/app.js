@@ -9,6 +9,8 @@
   /* Installer des Launchers; neu bauen mit „npm run dist“ im Ordner launcher/ */
   // Adresse des Installationsprogramms: <meta name="wv-download"> (setzt tools/release.js publish), sonst downloads/
   const DOWNLOAD_URL = document.querySelector('meta[name="wv-download"]')?.content || 'downloads/WhiteVisuals-Setup.exe';
+  // Fassung ohne Server (launcher/tools/pages.js): Zahl der Setup-Teile, Prüfsumme, Mod-Datei; Konten und Shop sind dort aus
+  const STATIC = document.querySelector('meta[name="wv-static"]')?.content.split(' ');
   const BACK_VIEW = 2.75, FRONT_VIEW = 0.5; // Drehwinkel der Figur
   const STORE = 'wv-state';
 
@@ -622,6 +624,7 @@
   }
 
   function openAuth(mode, then = null) {
+    if (STATIC) return openInfo(t('static.title'), `<p>${t('static.text')}</p><div class="row"><button class="btn btn-solid btn-lg" type="button" data-action="download">${t('dl.button')}</button><a class="btn btn-lg" href="${STATIC[2]}" download>${t('static.mod')}</a></div>`);
     closeDialogs();
     $('#authForm').reset();
     setAuthMode(mode);
@@ -838,6 +841,34 @@
     setTimeout(() => URL.revokeObjectURL(anchor.href), 1000);
   }
 
+  /* Ohne Server liegt das Setup in Teilen: laden, zusammensetzen, Prüfsumme vergleichen, speichern */
+  let joining = false;
+  async function joinSetup() {
+    if (joining) return;
+    joining = true;
+    try {
+      const count = Number(STATIC[0]), parts = [];
+      for (let i = 1; i <= count; i++) {
+        toast(t('static.loading', { n: i, all: count }));
+        const response = await fetch(`${DOWNLOAD_URL}.part${i}`);
+        if (!response.ok) throw new Error(String(response.status));
+        parts.push(await response.arrayBuffer());
+      }
+      const blob = new Blob(parts, { type: 'application/octet-stream' });
+      const sum = [...new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()))].map((b) => b.toString(16).padStart(2, '0')).join('');
+      if (sum !== STATIC[1]) throw new Error('sha256');
+      const anchor = document.createElement('a');
+      anchor.href = URL.createObjectURL(blob);
+      anchor.download = 'NightClient-Setup.exe';
+      anchor.click();
+      setTimeout(() => URL.revokeObjectURL(anchor.href), 60000);
+      openInfo(t('static.doneTitle'), `<p>${t('static.done')}</p><a class="btn btn-lg" href="${STATIC[2]}" download>${t('static.mod')}</a>`);
+    } catch (error) {
+      toast(t('static.failed'));
+    }
+    joining = false;
+  }
+
   const actions = {
     skip(target, e) {
       e.preventDefault(); // Sprung zum sichtbaren Inhalt, ohne das Kabinett zu verlassen
@@ -1033,7 +1064,8 @@
         openInfo(t('dl.missingTitle'), `<p>${t('dl.missingText')}</p>${link('#konto', 'dl.back')}`);
         return;
       }
-      location.assign(DOWNLOAD_URL);
+      if (STATIC) joinSetup();
+      else location.assign(DOWNLOAD_URL);
     },
     info(button) {
       const id = button.dataset.id;
@@ -1156,7 +1188,7 @@
 
   /* Server suchen; ohne Antwort bleibt alles wie in der Demo */
   const paid = new URLSearchParams(location.search).get('paid');
-  api.detect().then(async (health) => {
+  if (!STATIC) api.detect().then(async (health) => {
     if (!health) return;
     server = health;
     // Texte, die nur für die Demo im Browser stimmen, durch die Server-Fassung ersetzen
