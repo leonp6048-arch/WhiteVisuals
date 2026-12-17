@@ -47,6 +47,8 @@ function cleanSettings(raw, totalBytes = os.totalmem()) {
     offlineUsername: typeof input.offlineUsername === 'string' && /^[A-Za-z0-9_]{3,16}$/.test(input.offlineUsername.trim()) ? input.offlineUsername.trim() : '',
     lang: LANGS.includes(input.lang) ? input.lang : 'en',
     theme: input.theme === 'light' ? 'light' : 'dark',
+    accent: ['auto', 'ice', 'peach', 'amber', 'ember', 'sakura', 'mint', 'cyan', 'violet', 'mono'].includes(input.accent) ? input.accent : 'auto', // Akzentfarbe; auto = passend zum Hintergrund
+    style: ['glass', 'solid', 'clear', 'sharp'].includes(input.style) ? input.style : 'glass', // Struktur der Flächen
     shaders: input.shaders !== false,
     variant: input.variant === 'noshaders' ? 'noshaders' : 'full',
     version: Object.hasOwn(VERSIONS, input.version) ? input.version : MOD_MC,

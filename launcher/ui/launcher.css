@@ -5,15 +5,18 @@
 :root {
   --bg: #080b14; --text: #eef2fa; --soft: #98a3b8; --line: rgb(255 255 255 / .08); --line-strong: rgb(255 255 255 / .18);
   --glass: rgb(13 17 29 / .62); --lift: rgb(255 255 255 / .05); --lift-strong: rgb(255 255 255 / .1);
-  --ice: #8fc4ff; --play: linear-gradient(180deg, #b6d7ff, #7fa6ff); --ink: #07101f; --danger: #ff9aa5;
+  /* Akzent aus den Einstellungen (launcher.js setzt --accent), alles Blau leitet sich davon ab */
+  --accent: #8fc4ff; --ice: var(--accent); --ice-hi: color-mix(in srgb, var(--accent) 60%, #fff); --ice-lo: color-mix(in srgb, var(--accent) 78%, #2a1f5a);
+  --ice-wash: color-mix(in srgb, var(--accent) 34%, #070a13);
+  --play: linear-gradient(180deg, var(--ice-hi), var(--ice-lo)); --ink: #07101f; --danger: #ff9aa5;
   --radius: 18px; --ease: cubic-bezier(.16, 1, .3, 1); color-scheme: dark;
 }
 [data-theme="light"] {
   --bg: #eef2f9; --text: #101828; --soft: #5a667c; --line: rgb(16 24 40 / .1); --line-strong: rgb(16 24 40 / .24);
-  --glass: rgb(255 255 255 / .72); --lift: rgb(16 24 40 / .045); --lift-strong: rgb(16 24 40 / .09); --ice: #2f6fe0; --danger: #b3261e; color-scheme: light;
+  --glass: rgb(255 255 255 / .72); --lift: rgb(16 24 40 / .045); --lift-strong: rgb(16 24 40 / .09); --ice: color-mix(in srgb, var(--accent) 55%, #10234a); --danger: #b3261e; color-scheme: light;
 }
 /* Über der Landschaft bleibt es immer dunkel */
-.on-dark { --text: #eef2fa; --soft: #b3bdd0; --line: rgb(255 255 255 / .1); --line-strong: rgb(255 255 255 / .24); --glass: rgb(9 12 22 / .58); --lift: rgb(255 255 255 / .07); --lift-strong: rgb(255 255 255 / .13); --ice: #8fc4ff; color: var(--text); color-scheme: dark; }
+.on-dark { --text: #eef2fa; --soft: #b3bdd0; --line: rgb(255 255 255 / .1); --line-strong: rgb(255 255 255 / .24); --glass: rgb(9 12 22 / .58); --lift: rgb(255 255 255 / .07); --lift-strong: rgb(255 255 255 / .13); --ice: var(--accent); color: var(--text); color-scheme: dark; }
 
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -82,9 +85,9 @@ main { position: relative; z-index: 1; min-width: 0; }
 .home-content > * { animation: rise .7s var(--ease) backwards; }
 .home-content > :nth-child(2) { animation-delay: .07s; }
 .home-content > :nth-child(3) { animation-delay: .14s; }
-.eyebrow { color: #c3d9f7; font-size: 12px; font-weight: 650; }
+.eyebrow { color: var(--ice-hi); font-size: 12px; font-weight: 650; }
 .home h1 { margin: 6px 0 8px; font-size: clamp(44px, 6vw, 68px); font-weight: 800; line-height: 1; letter-spacing: -.045em; text-shadow: 0 8px 40px rgb(0 0 0 / .4); }
-.home h1 em { color: #a9cdff; font-style: normal; }
+.home h1 em { color: var(--ice-hi); font-style: normal; }
 .lead { max-width: 34ch; color: #d3dbe9; font-size: 16px; text-wrap: pretty; text-shadow: 0 2px 14px rgb(0 0 0 / .5); }
 
 .launch-area { display: grid; gap: 12px; max-width: 900px; animation: rise .7s .2s var(--ease) backwards; }
@@ -94,7 +97,7 @@ main { position: relative; z-index: 1; min-width: 0; }
 .versions b { font-size: 17px; font-weight: 750; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .versions i { align-self: center; padding: 1px 8px; border-radius: 7px; background: var(--lift-strong); color: #cbd6e8; font-size: 11px; font-style: normal; font-weight: 650; }
 .versions small { grid-column: 1 / -1; overflow: hidden; color: var(--soft); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-.versions button[aria-pressed="true"] { border-color: var(--ice); background: rgb(33 52 92 / .62); }
+.versions button[aria-pressed="true"] { border-color: var(--ice); background: color-mix(in srgb, var(--accent) 22%, rgb(10 14 26 / .62)); }
 .versions button[aria-pressed="true"] i { background: var(--ice); color: var(--ink); }
 .versions button:disabled { opacity: .45; cursor: not-allowed; translate: none; }
 
@@ -175,7 +178,7 @@ main { position: relative; z-index: 1; min-width: 0; }
 .options button[aria-pressed="true"] { border-color: transparent; background: var(--text); color: var(--bg); }
 
 /* ---------- Anmeldung, Start, Meldungen ---------- */
-.gate { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: radial-gradient(ellipse 80% 60% at 50% 110%, #22406f, transparent 70%), #070a13; animation: page .4s var(--ease); }
+.gate { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: radial-gradient(ellipse 80% 60% at 50% 110%, var(--ice-wash), transparent 70%), #070a13; animation: page .4s var(--ease); }
 .gate-card { display: grid; gap: 14px; width: min(380px, 90vw); }
 .gate-card img { margin-bottom: 4px; }
 .gate-card h2 { font-size: 30px; font-weight: 800; letter-spacing: -.035em; line-height: 1.1; }
@@ -186,21 +189,17 @@ main { position: relative; z-index: 1; min-width: 0; }
 .error { color: var(--danger); font-size: 13px; font-weight: 600; }
 .toast { position: fixed; z-index: 50; left: 50%; bottom: 24px; translate: -50% 0; max-width: calc(100% - 32px); padding: 11px 18px; border-radius: 13px; background: var(--text); color: var(--bg); font-size: 13px; font-weight: 650; box-shadow: 0 16px 50px rgb(0 0 0 / .4); animation: toast .35s var(--ease); }
 @keyframes toast { from { opacity: 0; translate: -50% 12px; } }
-.boot { position: fixed; inset: 0; z-index: 30; display: grid; place-content: center; background: radial-gradient(ellipse 70% 50% at 50% 115%, #22406f, transparent 70%), #070a13; transition: opacity .6s, visibility .6s; }
-/* Start: erst baut sich das A mit seiner Bahn auf, dann gleitet der Name heraus (zusammen 2,4 s; launcher.js wartet darauf) */
+.boot { position: fixed; inset: 0; z-index: 30; display: grid; place-content: center; background: radial-gradient(ellipse 70% 50% at 50% 115%, var(--ice-wash), transparent 70%), #070a13; transition: opacity .6s, visibility .6s; }
+/* Start: erst dreht sich der Stern herein, dann gleitet AETHERIS heraus (zusammen 2,4 s; launcher.js wartet darauf) */
 .boot { grid-auto-flow: row; justify-items: center; gap: 14px; }
-.boot-mark { display: flex; align-items: center; color: var(--ice); filter: drop-shadow(0 0 26px rgb(143 196 255 / .35)); }
+.boot-mark { display: flex; align-items: center; color: var(--ice); filter: drop-shadow(0 0 26px color-mix(in srgb, var(--accent) 35%, transparent)); }
 .boot-mark svg { width: 86px; height: 86px; fill: currentColor; overflow: visible; }
-.boot-mark .b1 { animation: boot-up .75s var(--ease) both; }
-.boot-mark .b2 { animation: boot-down .75s .12s var(--ease) both; }
-.boot-mark .b3 { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-dasharray: 1; stroke-dashoffset: 1; animation: boot-orbit .7s .45s var(--ease) forwards; } /* die Bahn zeichnet sich um das A */
+.boot-mark .b1 { transform-box: fill-box; transform-origin: center; animation: boot-spin .9s var(--ease) both; } /* der Stern dreht sich herein */
 .boot-word { display: flex; overflow: hidden; max-width: 0; margin-left: 0; font: 800 64px/1 "Manrope", "Segoe UI", sans-serif; letter-spacing: .02em; animation: boot-open .9s 1s var(--ease) forwards; }
 .boot-word i { font-style: normal; opacity: 0; translate: -18px 0; filter: blur(8px); animation: boot-letter .6s calc(1.05s + var(--i) * 70ms) var(--ease) forwards; }
 .boot-sub { font: 700 12px/1 "Manrope", sans-serif; letter-spacing: .62em; margin-right: -.62em; color: var(--soft); opacity: 0; animation: boot-fade .7s 1.7s var(--ease) forwards; }
-@keyframes boot-up { from { opacity: 0; translate: 0 22px; } }
-@keyframes boot-down { from { opacity: 0; translate: 0 -22px; } }
-@keyframes boot-orbit { to { stroke-dashoffset: 0; } }
-@keyframes boot-open { to { max-width: 320px; margin-left: 4px; } }
+@keyframes boot-spin { from { opacity: 0; scale: .3; rotate: -135deg; } }
+@keyframes boot-open { to { max-width: 380px; margin-left: 14px; } }
 @keyframes boot-letter { to { opacity: 1; translate: 0 0; filter: none; } }
 @keyframes boot-fade { from { translate: 0 6px; } to { opacity: 1; translate: 0 0; } }
 .boot.gone { opacity: 0; visibility: hidden; }
@@ -208,3 +207,33 @@ main { position: relative; z-index: 1; min-width: 0; }
 
 @media (max-height: 680px) { .home-content { padding-top: 24px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* Farbe: runde Muster, „Automatisch“ als Farbkreis */
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.swatches button { width: 30px; height: 30px; border: 2px solid transparent; border-radius: 50%; background: var(--swatch); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .25); transition: transform .2s var(--ease), border-color .2s; }
+.swatches button:hover { transform: scale(1.08); }
+.swatches button[aria-pressed="true"] { border-color: var(--text); }
+
+/* Strukturen: Matt = deckend ohne Unschärfe, Klar = durchsichtig mit deutlichen Kanten, Kantig = kleine Rundungen */
+[data-style="solid"], [data-style="solid"] :is(.on-dark, .rail) { --glass: rgb(12 14 22 / .94); --lift: rgb(255 255 255 / .06); }
+[data-style="solid"] :is(.rail, .scenes, .versions button, .launch, .gate-card, .toast) { backdrop-filter: none; }
+[data-style="clear"], [data-style="clear"] :is(.on-dark, .rail) { --glass: rgb(10 12 20 / .2); --line: rgb(255 255 255 / .26); --line-strong: rgb(255 255 255 / .4); }
+[data-style="clear"] :is(.rail, .scenes, .versions button, .launch) { backdrop-filter: blur(6px); }
+[data-style="sharp"] { --radius: 6px; }
+[data-style="sharp"] :is(.versions button, .launch, .btn, .btn.play, .scenes, .scenes button, .segment, .segment button, .gate-card, .toast, .panel, .rail button, input) { border-radius: 5px; }
+
+/* Hintergrundfarbe überall: Leiste, Hintergrund-Auswahl, Versionen, Startleiste und Knöpfe bekommen einen Hauch der Akzentfarbe */
+:root { --tint: color-mix(in srgb, var(--accent) 16%, transparent); --tint-strong: color-mix(in srgb, var(--accent) 30%, transparent); }
+:is(.rail, .scenes, .versions button, .launch) { background: linear-gradient(var(--tint), var(--tint)), var(--glass); border-color: color-mix(in srgb, var(--accent) 22%, var(--line)); }
+.rail nav button[aria-selected="true"] { background: var(--tint-strong); }
+.rail nav button:hover:not([aria-selected="true"]) { background: var(--tint); }
+.scenes button[aria-pressed="true"] { background: var(--ice-hi); color: var(--ink); }
+.scenes button:hover:not([aria-pressed="true"]) { background: var(--tint-strong); }
+.btn:enabled:hover { border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: var(--tint); }
+.segment button[aria-pressed="true"] { background: var(--ice-hi); color: var(--ink); }
+.panel { border-color: color-mix(in srgb, var(--accent) 14%, var(--line)); }
+input:focus-visible, .btn:focus-visible { outline-color: var(--ice); }
+
+/* Marke im Launcher: SVG in der Akzentfarbe */
+.mark { display: block; width: 34px; height: 34px; color: var(--ice); }
+.gate-card .mark { width: 52px; height: 52px; }

@@ -25,6 +25,19 @@ public final class MainMenu {
     /** Name der Ausgabe, steht neben der Versionsnummer */
     static final String EDITION = "Nova";
 
+    /** Akzent passend zum Menü-Hintergrund, dieselben Farben wie im Launcher (launcher/ui/launcher.js, SCENE_ACCENT) */
+    private static final java.util.Map<String, Integer> SCENE_ACCENT = java.util.Map.of("mbsaturn", 0x8FC4FF, "mbspring", 0xFF9CCF,
+        "mbsummer", 0xFFC46B, "mbautumn", 0xFF8A6B, "mbwinter", 0x8FC4FF, "mbaurora", 0x79DCFF);
+
+    static int accent() {
+        return Visuals.settings == null ? 0x8FC4FF : SCENE_ACCENT.getOrDefault(Visuals.settings.get("mainmenu.background"), 0x8FC4FF);
+    }
+
+    /** Hellere Fassung des Akzents für Schrift (vorher fest 0xA9CDFF) */
+    static int accentLight() {
+        return Ui.mix(accent(), 0xFFFFFF, 0.3f);
+    }
+
     private MainMenu() {}
 
     /**
@@ -78,7 +91,7 @@ public final class MainMenu {
         float head = arrive(0), name = arrive(1), under = arrive(2);
         Ui.logo(context, x - (1 - head) * 12, y - 4, 16);
         Ui.bold(context, "Aetheris", x + 21 - (1 - head) * 12, y + 0.5f, Ui.alpha(0xFFFFFF, head));
-        Ui.bold(context, "Client", x + 21 + Ui.boldWidth("Aetheris ") - (1 - head) * 12, y + 0.5f, Ui.alpha(0xA9CDFF, head));
+        Ui.bold(context, "Client", x + 21 + Ui.boldWidth("Aetheris ") - (1 - head) * 12, y + 0.5f, Ui.alpha(accentLight(), head));
         if (height >= 190) {
             matrices.pushMatrix();
             matrices.translate(x - (1 - name) * 14, y + 17);
@@ -101,7 +114,7 @@ public final class MainMenu {
         float cx = x + 23;
         Ui.bold(context, own, cx, y + 4.8f, Ui.alpha(0xFFFFFF, in));
         cx += Ui.boldWidth(own) + 4;
-        Ui.text(context, EDITION, cx, y + 4.8f, Ui.alpha(0xA9CDFF, in));
+        Ui.text(context, EDITION, cx, y + 4.8f, Ui.alpha(accentLight(), in));
         cx += Ui.width(EDITION) + 7;
         Ui.round(context, cx, y + 5, 0.7f, 8, 0, Ui.alpha(0xFFFFFF, 0.2f * in));
         Ui.text(context, game, cx + 7, y + 4.8f, Ui.alpha(0xFFFFFF, 0.6f * in));
@@ -122,8 +135,8 @@ public final class MainMenu {
     /** Dunkles, klares Glas: gleiche Fläche für alle Knöpfe und Leisten der Menüs; glow 0…1 = überfahren */
     static void glass(DrawContext context, float x, float y, float w, float h, float radius, float glow, float alpha) {
         Ui.round(context, x - 0.5f, y + 1, w + 1, h + 0.5f, radius, Ui.alpha(0x000000, 0.18f * alpha));
-        Ui.round(context, x, y, w, h, radius, Ui.alpha(Ui.mix(0x0C0F18, 0x35486B, glow * 0.55f), (0.52f + 0.1f * glow) * alpha));
-        Ui.outline(context, x, y, w, h, radius, Ui.alpha(Ui.mix(0xFFFFFF, 0xA9CDFF, glow), (0.1f + 0.35f * glow) * alpha));
+        Ui.round(context, x, y, w, h, radius, Ui.alpha(Ui.mix(Ui.mix(0x0C0F18, accent(), 0.08f), Ui.mix(0x1A2030, accent(), 0.45f), glow * 0.55f), (0.52f + 0.1f * glow) * alpha));
+        Ui.outline(context, x, y, w, h, radius, Ui.alpha(Ui.mix(Ui.mix(0xFFFFFF, accent(), 0.25f), accentLight(), glow), (0.1f + 0.35f * glow) * alpha));
     }
 
     public static List<PressableWidget> buttons(Screen parent) {
@@ -368,7 +381,7 @@ public final class MainMenu {
             int text;
             if (primary) {
                 Ui.round(context, x - 0.5f, y + 1, w + 1, h + 0.5f, 6, Ui.alpha(0x000000, 0.2f * in));
-                Ui.round(context, x, y, w, h, 6, Ui.alpha(Ui.mix(0xF1F5FC, 0xFFFFFF, glow), 0.95f * in));
+                Ui.round(context, x, y, w, h, 6, Ui.alpha(Ui.mix(Ui.mix(0xFFFFFF, accent(), 0.22f), Ui.mix(0xFFFFFF, accent(), 0.08f), glow), 0.95f * in));
                 text = Ui.alpha(0x0B0E16, in);
             } else {
                 glass(context, x, y, w, h, 6, active ? glow : 0, in);
@@ -377,7 +390,7 @@ public final class MainMenu {
             // Icon immer; lange Texte („Выйти из игры“ im halben Knopf) werden schmaler gesetzt
             String label = getMessage().getString();
             float middle = y + (h - 9) / 2f + 0.4f, shift = 2 * glow, tx = x + 20 + shift, textWidth = Ui.width(label), room = w - 24 - (w > 100 ? 8 : 0);
-            Ui.icon(context, icon, x + 7 + shift, y + (h - 8) / 2f, 8, primary ? text : Ui.alpha(Ui.mix(0xFFFFFF, 0xA9CDFF, 0.6f), (active ? 0.75f + 0.25f * glow : 0.3f) * in));
+            Ui.icon(context, icon, x + 7 + shift, y + (h - 8) / 2f, 8, primary ? text : Ui.alpha(Ui.mix(0xFFFFFF, accentLight(), 0.75f), (active ? 0.75f + 0.25f * glow : 0.3f) * in));
             var matrices = context.getMatrices();
             matrices.pushMatrix();
             matrices.translate(tx, middle);

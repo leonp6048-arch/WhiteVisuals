@@ -359,7 +359,7 @@ final class Ui {
         matrices.identity();
         matrices.scale(1 / gui, 1 / gui);
         matrices.translate(left, top);
-        context.drawTexture(RenderPipelines.GUI_TEXTURED, id("textures/gui/logo/" + px + ".png"), 0, 0, 0, 0, px, px, px, px, faded(0xFFFFFFFF));
+        context.drawTexture(RenderPipelines.GUI_TEXTURED, id("textures/gui/logo/" + px + ".png"), 0, 0, 0, 0, px, px, px, px, faded(0xFF000000 | MainMenu.accent())); // Textur ist weiß
         matrices.popMatrix();
     }
 

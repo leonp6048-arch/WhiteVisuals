@@ -1,4 +1,4 @@
-"""Aetheris-Zeichen: ein A mit Umlaufbahn, einfarbig. Einzige Quelle für alle Fassungen.
+"""Aetheris-Zeichen: ein Stern mit A, einfarbig. Einzige Quelle für alle Fassungen.
 Schreibt die kleinen Stufen für den Mod (textures/gui/logo/<px>.png) und mit --icons auch App-Icons, Favicons und assets/logo.svg.
 Aufruf im Projektordner: python mod/tools/logo.py [--icons]"""
 import math
@@ -18,16 +18,16 @@ def curve(a, b, c, n=14):
     return [tuple((1 - t) ** 2 * a[k] + 2 * t * (1 - t) * b[k] + t * t * c[k] for k in (0, 1)) for t in (i / n for i in range(n + 1))]
 
 
-# Aetheris: ein A, um das eine Umlaufbahn läuft. Zwei Schenkel (Spitze flach), davor ein Bogen um einen Mittelpunkt
-# unter dem Zeichen; um den Bogen ist das A ausgespart. Punkte im 48er-Raster; dieselben Formen stehen als SVG-Symbol
-# „mark“ in index.html und im Startbild von launcher/ui/index.html
-LEGS = [
-    [(20, 4), (28, 4), (14, 44), (5, 44)],
-    [(28, 4), (43, 44), (34, 44), (24, 15)],
-]
-ORBIT = (24, 62, 32.75)       # Mittelpunkt und Radius des Bogens
-RING, GAP = 2.5, 5.0          # Breite des Bogens und der Aussparung darum
-SPAN, CUT = (224, 316), (216, 324)  # Winkel in Grad (0 = rechts, im Uhrzeigersinn, y nach unten)
+# Aetheris: ein vierzackiger Stern („Aether“ = Himmel), darin ein A als Aussparung. Punkte im 48er-Raster; dieselbe
+# Form steht als SVG-Symbol „mark“ in index.html und im Launcher (launcher/ui/index.html, Leiste und Startbild)
+def _star(cx, cy, outer, inner, points=4):
+    import math
+    return [(round(cx + (outer if i % 2 == 0 else inner) * math.cos(math.radians(-90 + i * 180 / points)), 2),
+             round(cy + (outer if i % 2 == 0 else inner) * math.sin(math.radians(-90 + i * 180 / points)), 2)) for i in range(2 * points)]
+
+
+SHAPE = _star(24, 24, 23, 7.5)
+HOLE = [(24, 13), (30, 31.5), (26.8, 31.5), (24, 22.5), (21.2, 31.5), (18, 31.5)]
 
 
 def mark(size, over=8):
@@ -36,33 +36,17 @@ def mark(size, over=8):
     k = n / 48
     img = Image.new("L", (n, n), 0)
     draw = ImageDraw.Draw(img)
-    for leg in LEGS:
-        draw.polygon([(x * k, y * k) for x, y in leg], fill=255)
-    cx, cy, r = ORBIT
-
-    def arc(width, span, value):
-        outer = r + width / 2
-        draw.arc([(cx - outer) * k, (cy - outer) * k, (cx + outer) * k, (cy + outer) * k], span[0], span[1], fill=value, width=max(1, round(width * k)))
-
-    arc(GAP, CUT, 0)
-    arc(RING, SPAN, 255)
+    draw.polygon([(x * k, y * k) for x, y in SHAPE], fill=255)
+    draw.polygon([(x * k, y * k) for x, y in HOLE], fill=0)
     return img.resize((size, size), Image.BOX)
 
 
-def svg_arc(span):
-    cx, cy, r = ORBIT
-    point = lambda a: (cx + r * math.cos(math.radians(a)), cy + r * math.sin(math.radians(a)))
-    (x1, y1), (x2, y2) = point(span[0]), point(span[1])
-    return f"M{x1:.2f} {y1:.2f}A{r:g} {r:g} 0 0 1 {x2:.2f} {y2:.2f}"
+def svg_d():
+    return "".join("M" + "L".join(f"{x:g} {y:g}" for x, y in shape) + "Z" for shape in (SHAPE, HOLE))
 
 
-def svg_paths(prefix="m"):
-    """Schenkel mit ausgesparter Bahn (SVG-Maske), dazu die Bahn als Strich"""
-    legs = "".join('<path d="M' + "L".join(f"{x:g} {y:g}" for x, y in leg) + 'Z"/>' for leg in LEGS)
-    return (f'<mask id="{prefix}cut" maskUnits="userSpaceOnUse" x="0" y="0" width="48" height="48"><rect width="48" height="48" fill="#fff"/>'
-            f'<path d="{svg_arc(CUT)}" fill="none" stroke="#000" stroke-width="{GAP:g}"/></mask>'
-            f'<g fill="currentColor" mask="url(#{prefix}cut)">{legs}</g>'
-            f'<path d="{svg_arc(SPAN)}" fill="none" stroke="currentColor" stroke-width="{RING:g}"/>')
+def svg_paths():
+    return f'<path fill="currentColor" fill-rule="evenodd" d="{svg_d()}"/>'
 
 
 def ramp(size, top, bottom):
@@ -71,9 +55,9 @@ def ramp(size, top, bottom):
     return column.resize((size, size))
 
 
-def coloured(size):
-    """Einfarbig: Eisblau, ohne Verlauf"""
-    img = Image.new("RGBA", (size, size), ICE + (0,))
+def coloured(size, rgb=ICE):
+    """Einfarbig, ohne Verlauf"""
+    img = Image.new("RGBA", (size, size), rgb + (0,))
     img.putalpha(mark(size))
     return img
 
@@ -112,7 +96,7 @@ def main():
     out = ASSETS / "textures/gui/logo"
     out.mkdir(parents=True, exist_ok=True)
     for size in SIZES:
-        coloured(size).save(out / f"{size}.png", optimize=True)
+        coloured(size, WHITE).save(out / f"{size}.png", optimize=True)  # weiß, Ui.logo färbt ein
     if "--icons" in sys.argv:
         tile(256).save(ASSETS / "icon.png", optimize=True)
         tile(256).save(ROOT / "launcher/ui/icon.png", optimize=True)

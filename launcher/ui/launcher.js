@@ -118,6 +118,9 @@
       `<button type="button" class="btn btn-sm${owns(id) ? ' owned' : ''}" data-slot="${slot}" data-id="${id}" aria-pressed="${current[slot] === id}">${t(`item.${id}`)}${shopItem(id) ? `<small>${owns(id) ? t('l.owned') : money(50)}</small>` : ''}</button>`).join('')}</div></fieldset>`).join('');
   }
 
+  const ACCENTS = { ice: '#8fc4ff', peach: '#ffb48a', amber: '#ffc46b', ember: '#ff8a6b', sakura: '#ff9ccf', mint: '#7ee0b0', cyan: '#79dcff', violet: '#b49cff', mono: '#e6e8ee' };
+  const SCENE_ACCENT = { saturn: 'ice', spring: 'sakura', summer: 'amber', autumn: 'ember', winter: 'ice', aurora: 'cyan' };
+
   function renderSettings() {
     const { settings, maxRam } = data;
     $('#ram').max = maxRam;
@@ -126,6 +129,9 @@
     $('#gameDir').textContent = settings.gameDir;
     $$('#langs button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.id === settings.lang));
     $$('#themes button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.id === settings.theme));
+    if ($('#accents').childElementCount === 0) $('#accents').innerHTML = ['auto', ...Object.keys(ACCENTS)].map((id) => `<button type="button" data-id="${id}" style="--swatch:${ACCENTS[id] || 'conic-gradient(#ffb48a, #ffc46b, #7ee0b0, #79dcff, #b49cff, #ff9ccf, #ffb48a)'}"></button>`).join('');
+    $$('#accents button').forEach((b) => { b.setAttribute('aria-pressed', b.dataset.id === settings.accent); b.setAttribute('aria-label', t(`l.accent.${b.dataset.id}`)); b.title = t(`l.accent.${b.dataset.id}`); });
+    $$('#styles button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.id === settings.style));
     $$('#shaders button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.id === (settings.shaders ? 'on' : 'off')));
     $$('#shaders button').forEach((b) => (b.disabled = settings.variant === 'noshaders'));
     $$('#variants button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.id === settings.variant));
@@ -167,6 +173,9 @@
     const { settings } = data;
     document.documentElement.lang = I18N.set(settings.lang);
     document.documentElement.dataset.theme = settings.theme;
+    document.documentElement.dataset.style = settings.style;
+    // Akzent: fest gewählt oder passend zum Hintergrund (Frühling warm, Winter eisblau …)
+    document.documentElement.style.setProperty('--accent', ACCENTS[settings.accent === 'auto' ? SCENE_ACCENT[settings.scene] || 'ice' : settings.accent]);
     $$('[data-i18n]').forEach((el) => (el.textContent = t(el.dataset.i18n)));
     $$('[data-i18n-aria]').forEach((el) => el.setAttribute('aria-label', t(el.dataset.i18nAria)));
     // Neu zeichnen darf den Tastaturfokus nicht verlieren
@@ -243,6 +252,8 @@
     else if (button.id === 'chooseDir') { data = await api.chooseDir(); message = null; render(); }
     else if (button.closest('#langs')) await save({ lang: id });
     else if (button.closest('#themes')) await save({ theme: id });
+    else if (button.closest('#accents')) await save({ accent: id });
+    else if (button.closest('#styles')) await save({ style: id });
     else if (button.closest('#shaders')) await save({ shaders: id === 'on' });
     else if (button.closest('#variants')) await save({ variant: id });
     else if (button.id === 'checkUpdates') { data = await api.checkUpdates(); render(); }
