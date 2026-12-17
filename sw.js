@@ -5,11 +5,11 @@
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
 
-const SOURCE = /^releases\/v[\d.]+\/WhiteVisuals-Setup\.exe$/;
+const SOURCE = /^releases\/v[\d.]+\/AetherisClient-0\.7\.0-Windows\.zip$/;
 
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
-  if (url.origin !== location.origin || !url.pathname.endsWith('/download/Aetheris-Setup.exe')) return;
+  if (url.origin !== location.origin || !url.pathname.endsWith('/download/AetherisClient-0.7.0-Windows.zip')) return;
   const src = url.searchParams.get('src') || '', parts = Number(url.searchParams.get('n')), size = Number(url.searchParams.get('size'));
   if (!SOURCE.test(src) || !(parts >= 1 && parts <= 16) || !(size > 0)) return; // nur die eigenen Setup-Teile
   const base = new URL(`../${src}`, url).href;
@@ -31,6 +31,6 @@ self.addEventListener('fetch', (event) => {
     cancel() { reader?.cancel(); },
   });
   event.respondWith(new Response(body, { headers: {
-    'Content-Type': 'application/octet-stream', 'Content-Length': String(size), 'Content-Disposition': 'attachment; filename="Aetheris-Setup.exe"',
+    'Content-Type': 'application/octet-stream', 'Content-Length': String(size), 'Content-Disposition': 'attachment; filename="AetherisClient-0.7.0-Windows.zip"',
   } }));
 });

@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#000000">
-  <!-- Adresse des Aetheris-Servers; leer = dieselbe Adresse wie diese Seite -->
-  <meta name="wv-static" content="4 cd6b902278a1adb6ec855e4a0538a40eb59630967366017d816b9631fa4fa964 releases/v0.6.9/whitevisuals-0.6.9.jar 143300986">
-  <meta name="wv-download" content="releases/v0.6.9/WhiteVisuals-Setup.exe">
-  <title>Aetheris Client – Fabric 1.21.11 Visual-Mod für Minecraft</title>
-  <meta name="description" content="Aetheris ist eine reine Visual-Mod für Minecraft (Fabric 1.21.11): Optik, HUD und Animationen. Keine Cheats.">
+  <!-- Adresse des AetherisClient-Servers; leer = dieselbe Adresse wie diese Seite -->
+  <meta name="wv-static" content="5 7f583faa45339f1981f5294d2879c2f06e4049d279f5b4ac2330624f5e7a177f - 228086286">
+  <meta name="wv-download" content="releases/v0.7.0/AetherisClient-0.7.0-Windows.zip">
+  <title>AetherisClient – Fabric 1.21.11 Visual-Mod für Minecraft</title>
+  <meta name="description" content="AetherisClient ist eine reine Visual-Mod für Minecraft (Fabric 1.21.11): Optik, HUD und Animationen. Keine Cheats.">
   <link rel="icon" href="assets/icon-64.png" type="image/png">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
   <link rel="stylesheet" href="css/styles.css?v=20261216">
@@ -17,7 +17,7 @@
   </script>
 </head>
 <body>
-  <!-- Logo-Signet: Aetheris-A, einfarbig -->
+  <!-- Logo-Signet: AetherisClient-A, einfarbig -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <symbol id="mark" viewBox="0 0 48 48">
       <path fill="currentColor" fill-rule="evenodd" d="M24 1L29.3 18.7L47 24L29.3 29.3L24 47L18.7 29.3L1 24L18.7 18.7ZM24 9L27.25 20.75L39 24L27.25 27.25L24 39L20.75 27.25L9 24L20.75 20.75ZM24 15.5L25.91 22.09L32.5 24L25.91 25.91L24 32.5L22.09 25.91L15.5 24L22.09 22.09Z"/>
@@ -32,9 +32,9 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.500 20c.800-4 3.800-6 7.500-6s6.700 2 7.500 6"/></svg>
         <span data-i18n="nav.cabinet">Kabinett</span>
       </button>
-      <a class="brand" href="#start" data-i18n-aria="nav.home" aria-label="Aetheris Startseite">
+      <a class="brand" href="#start" data-i18n-aria="nav.home" aria-label="AetherisClient Startseite">
         <svg viewBox="0 0 48 48" aria-hidden="true"><use href="#mark"/></svg>
-        <span class="brand-name">Aetheris</span>
+        <span class="brand-name">AetherisClient</span>
       </a>
       <div class="island-panel" id="nav">
         <div class="island-panel-in">
@@ -70,11 +70,11 @@
       <canvas class="hero-w-snow" id="snow" aria-hidden="true"></canvas>
       <div class="wrap hero-w-copy">
         <svg class="hero-mark" viewBox="0 0 48 48" aria-hidden="true"><use href="#mark"/></svg>
-        <h1 id="heroTitle" class="hero-name">Aetheris</h1>
-        <p class="hero-head"><span data-i18n="hero.b1">Mehr sehen.</span> <span><span data-i18n="hero.b2">Besser spielen mit</span> <em>aetheris.</em></span></p>
+        <h1 id="heroTitle" class="hero-name">AetherisClient</h1>
+        
         <p class="lead" data-i18n="hero.w.lead"></p>
         <div class="row">
-          <button class="btn btn-solid btn-lg btn-brand" type="button" data-action="download" data-i18n="dl.button">Konto erstellen</button>
+          <button class="btn btn-solid btn-lg btn-brand" type="button" data-action="download" data-i18n="dl.button">Launcher herunterladen</button>
           <a class="btn btn-lg btn-ghost" href="#funktionen" data-i18n="hero.more">Module ansehen</a>
         </div>
         <p class="hero-w-meta" data-i18n="hero.w.meta"></p>
@@ -131,7 +131,7 @@
       <p class="wrap film-note" data-i18n="film.note"></p>
     </section>
 
-    <!-- Vorher / nachher: dieselbe Stelle ohne und mit Aetheris -->
+    <!-- Vorher / nachher: dieselbe Stelle ohne und mit AetherisClient -->
     <section class="section compare-sec" id="vergleich" aria-labelledby="cmpTitle">
       <div class="wrap">
         <header class="section-head">
@@ -142,13 +142,13 @@
           <img src="assets/shots/compare-wv.jpg" alt="" data-i18n-alt="cmp.after" width="1920" height="1080" loading="lazy" decoding="async">
           <div class="compare-before"><img src="assets/shots/compare-vanilla.jpg" alt="" data-i18n-alt="cmp.before" width="1920" height="1080" loading="lazy" decoding="async"></div>
           <span class="compare-tag compare-tag-l" data-i18n="cmp.vanilla"></span>
-          <span class="compare-tag compare-tag-r">Aetheris</span>
+          <span class="compare-tag compare-tag-r">AetherisClient</span>
           <i class="compare-line" aria-hidden="true"></i>
           <input class="compare-range" type="range" min="0" max="100" value="50" data-i18n-aria="cmp.slider" aria-label="Vergleich">
         </div>
         <dl class="facts" id="facts">
           <div><dt data-i18n="facts.modules"></dt><dd id="factModules">170</dd></div>
-          <div><dt data-i18n="facts.cosmetics"></dt><dd id="factCosmetics">61</dd></div>
+          <div><dt data-i18n="facts.cosmetics"></dt><dd id="factCosmetics">71</dd></div>
           <div><dt data-i18n="facts.langs"></dt><dd>4</dd></div>
           <div><dt data-i18n="facts.version"></dt><dd>1.21.11</dd></div>
         </dl>
@@ -209,6 +209,7 @@
             <p id="shopSub"></p>
           </header>
           <div class="tabs tabs-center" role="group" data-i18n-aria="shop.filter" id="shopFilters"></div>
+          <div class="catalog-search"><input type="search" id="cosSearch" autocomplete="off" data-i18n-placeholder="cos.search" aria-label="Search cosmetics"><output id="cosCount" aria-live="polite"></output></div>
           <ul class="shop-grid" id="shopGrid"></ul>
           <p class="note" data-i18n="pricing.note">Demo-Website: Es ist keine Zahlung angebunden, es wird nichts abgebucht.</p>
         </div>
@@ -278,7 +279,7 @@
       <div class="wrap final-in">
         <h2 data-i18n="cta.title" data-split>Dein Spiel. Dein Look.</h2>
         <p data-i18n="cta.sub">Konto erstellen, Laufzeit wählen, Launcher laden.</p>
-        <button class="btn btn-solid btn-lg" type="button" data-action="register" data-i18n="hero.cta">Konto erstellen</button>
+        <button class="btn btn-solid btn-lg" type="button" data-action="download" data-i18n="dl.button">Launcher herunterladen</button>
       </div>
     </section>
   </main>
@@ -322,7 +323,7 @@
       <div>
         <a class="brand" href="#start">
           <svg viewBox="0 0 48 48" aria-hidden="true"><use href="#mark"/></svg>
-          <span>Aetheris</span>
+          <span>AetherisClient</span>
         </a>
         <p data-i18n="foot.tag">Fabric 1.21.11 Visual-Mod für Minecraft. Keine Cheats.</p>
       </div>
@@ -353,7 +354,7 @@
       </nav>
     </div>
     <div class="wrap footer-legal">
-      <span>© <span id="year"></span> Aetheris</span>
+      <span>© <span id="year"></span> AetherisClient</span>
       <span>Shader: <a href="https://www.complementary.dev" rel="noopener">Complementary Reimagined</a> · Complementary Development</span>
       <span data-i18n="foot.disclaimer">Kein offizielles Minecraft-Produkt. Nicht von Mojang oder Microsoft genehmigt oder mit ihnen verbunden.</span>
     </div>

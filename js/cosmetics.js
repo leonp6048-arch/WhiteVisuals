@@ -66,7 +66,25 @@
     return c.done([1, 13]);
   }
 
+  function cometWing(colors, sweep, count) {
+    const c = canvas();
+    for (let i = count - 1; i >= 0; i--) {
+      const f = i / (count - 1);
+      const root = [2 + 5 * f, 14 + f * 4];
+      const tip = [33 - f * 16, 1 + f * 31];
+      const mid = [16 + sweep * Math.sin(f * Math.PI), 2 + f * 22];
+      c.curve(root, mid, tip, 4.8, 0.6, (t, side) => ramp(colors, 0.15 + f * 0.4 + t * 0.38 + side * 0.08), 1.4 - f);
+      c.curve(root, mid, tip, 1.2, 0.2, t => ramp(colors, t * 0.5), 1.7 - f);
+    }
+    c.polygon([[3,14],[9,9],[13,13],[9,21]], (x,y) => ramp(colors, (y-9)/12), 2);
+    return c.done([2,14]);
+  }
+
   const DESIGNS = {
+    polarwing: () => cometWing(['#ffffff','#8af1ff','#5876e0','#203268'], 6, 6),
+    emberwing: () => cometWing(['#fff9b0','#ff9954','#da3156','#621943'], -6, 8),
+    lilacwing: () => feathered(['#fff1ff','#d7adff','#553694'], 16),
+    tidewing: () => cometWing(['#edfff8','#65ffbb','#168c9c','#152955'], 13, 4),
     verdant() {
       const c = canvas();
       for (let i = 0; i < 7; i++) {

@@ -8,7 +8,7 @@
 
   /* Installer des Launchers; neu bauen mit „npm run dist“ im Ordner launcher/ */
   // Adresse des Installationsprogramms: <meta name="wv-download"> (setzt tools/release.js publish), sonst downloads/
-  const DOWNLOAD_URL = document.querySelector('meta[name="wv-download"]')?.content || 'downloads/WhiteVisuals-Setup.exe';
+  const DOWNLOAD_URL = document.querySelector('meta[name="wv-download"]')?.content || 'downloads/AetherisClient-0.7.0-Windows.zip';
   // Fassung ohne Server (launcher/tools/pages.js): Zahl der Setup-Teile, Prüfsumme, Mod-Datei; Konten und Shop sind dort aus
   const STATIC = document.querySelector('meta[name="wv-static"]')?.content.split(' ');
   const BACK_VIEW = 2.75, FRONT_VIEW = 0.5; // Drehwinkel der Figur
@@ -420,6 +420,20 @@
     return `<canvas class="view fill" ${attrs} data-look="${s.slot}:${s.id}" role="img" aria-label="${itemTitle(s.id)}"></canvas>`;
   }
 
+  function searchCosmetics() {
+    const field = $('#cosSearch');
+    field.placeholder = t('cos.search');
+    field.setAttribute('aria-label', field.placeholder);
+    const query = field.value.trim().toLocaleLowerCase();
+    const cards = $$('#shopGrid [data-item-card]');
+    let count = 0;
+    for (const card of cards) {
+      card.hidden = !card.querySelector('h3').textContent.toLocaleLowerCase().includes(query);
+      if (!card.hidden) count++;
+    }
+    $('#cosCount').textContent = count + ' / ' + cards.length;
+  }
+  $('#cosSearch').addEventListener('input', searchCosmetics);
   function buildShop() {
     $('#shopSub').textContent = t('shop.sub', { price: itemPrice() });
     $('#shopFilters').innerHTML = tabButtons('shopFilter', [['all', t('cat.all')], ...shopSlots.map((slot) => [slot, t(`slot.${slot}`)])]);
@@ -438,6 +452,7 @@
       canvas.look = { [slot]: id };
     });
     updateShop();
+    searchCosmetics();
   }
 
   function updateShop() {
@@ -624,7 +639,7 @@
   }
 
   function openAuth(mode, then = null) {
-    if (STATIC) return openInfo(t('static.title'), `<p>${t('static.text')}</p><div class="row"><button class="btn btn-solid btn-lg" type="button" data-action="download">${t('dl.button')}</button><a class="btn btn-lg" href="${STATIC[2]}" download>${t('static.mod')}</a></div>`);
+    if (STATIC) return openInfo(t('static.title'), `<p>${t('static.text')}</p><div class="row"><button class="btn btn-solid btn-lg" type="button" data-action="download">${t('dl.button')}</button></div>`);
     closeDialogs();
     $('#authForm').reset();
     setAuthMode(mode);
@@ -844,13 +859,13 @@
   /* Ohne Server liegt das Setup in Teilen: laden, zusammensetzen, Prüfsumme vergleichen, speichern */
   let joining = false;
   // Service Worker (sw.js) fügt die Setup-Teile beim Herunterladen zusammen: der Download startet sofort
-  if (STATIC && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if (STATIC && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js?v=0.7.0').catch(() => {});
 
   async function joinSetup() {
     if (joining) return;
-    if (navigator.serviceWorker?.controller && STATIC[3]) {
-      location.assign(`download/Aetheris-Setup.exe?src=${encodeURIComponent(DOWNLOAD_URL)}&n=${STATIC[0]}&size=${STATIC[3]}`);
-      setTimeout(() => openInfo(t('static.doneTitle'), `<p>${t('static.done')}</p><a class="btn btn-lg" href="${STATIC[2]}" download>${t('static.mod')}</a>`), 800);
+    if (navigator.serviceWorker?.controller?.scriptURL.endsWith('sw.js?v=0.7.0') && STATIC[3]) {
+      location.assign(`download/AetherisClient-0.7.0-Windows.zip?src=${encodeURIComponent(DOWNLOAD_URL)}&n=${STATIC[0]}&size=${STATIC[3]}`);
+      setTimeout(() => openInfo(t('static.doneTitle'), `<p>${t('static.done')}</p>`), 800);
       return;
     }
     joining = true;
@@ -871,10 +886,10 @@
       if (sum !== STATIC[1]) throw new Error('sha256');
       const anchor = document.createElement('a');
       anchor.href = URL.createObjectURL(blob);
-      anchor.download = 'Aetheris-Setup.exe';
+      anchor.download = 'AetherisClient-0.7.0-Windows.zip';
       anchor.click();
       setTimeout(() => URL.revokeObjectURL(anchor.href), 60000);
-      openInfo(t('static.doneTitle'), `<p>${t('static.done')}</p><a class="btn btn-lg" href="${STATIC[2]}" download>${t('static.mod')}</a>`);
+      openInfo(t('static.doneTitle'), `<p>${t('static.done')}</p>`);
     } catch (error) {
       toast(t('static.failed'));
     }
@@ -1018,7 +1033,7 @@
           ? `<ul class="list">${p.friends.map((f) => `<li><span>${esc(f.name)}</span><b>${status(f)}</b></li>`).join('')}</ul>` : `<p>${t('friends.none')}</p>`}`).join(''));
       });
     },
-    exportData() { remote(() => api.exportData(), (data) => download('whitevisuals-daten.json', JSON.stringify(data, null, 2))); },
+    exportData() { remote(() => api.exportData(), (data) => download('AetherisClient-data.json', JSON.stringify(data, null, 2))); },
     logout() {
       trial = {};
       if (server) {
@@ -1053,7 +1068,7 @@
     exportConfig(button) {
       const config = button.dataset.id === 'current' ? { name: t('cloud.current'), modules: activeModules() } : account().configs[button.dataset.id];
       const safe = config.name.replace(/[^\p{L}\p{N}_-]+/gu, '_');
-      download(`whitevisuals-${safe}.json`, JSON.stringify({ client: 'WhiteVisuals', ...config, look: equippedLook() }, null, 2));
+      download(`AetherisClient-${safe}.json`, JSON.stringify({ client: 'AetherisClient', ...config, look: equippedLook() }, null, 2));
       toast(t('cloud.exported'));
     },
     askRemoveConfig(button) {
