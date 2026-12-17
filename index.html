@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000000">
+  <!-- Adresse des Aetheris-Servers; leer = dieselbe Adresse wie diese Seite -->
+  <meta name="wv-static" content="4 cd6b902278a1adb6ec855e4a0538a40eb59630967366017d816b9631fa4fa964 releases/v0.6.9/whitevisuals-0.6.9.jar 143300986">
+  <meta name="wv-download" content="releases/v0.6.9/WhiteVisuals-Setup.exe">
+  <title>Aetheris Client – Fabric 1.21.11 Visual-Mod für Minecraft</title>
+  <meta name="description" content="Aetheris ist eine reine Visual-Mod für Minecraft (Fabric 1.21.11): Optik, HUD und Animationen. Keine Cheats.">
+  <link rel="icon" href="assets/icon-64.png" type="image/png">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/styles.css?v=20261216">
+  <script>
+    try { if (localStorage.getItem('wv-theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
+  </script>
+</head>
+<body>
+  <!-- Logo-Signet: Aetheris-A, einfarbig -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="mark" viewBox="0 0 48 48">
+      <path fill="currentColor" fill-rule="evenodd" d="M24 1L29.3 18.7L47 24L29.3 29.3L24 47L18.7 29.3L1 24L18.7 18.7ZM24 9L27.25 20.75L39 24L27.25 27.25L24 39L20.75 27.25L9 24L20.75 20.75ZM24 15.5L25.91 22.09L32.5 24L25.91 25.91L24 32.5L22.09 25.91L15.5 24L22.09 22.09Z"/>
+    </symbol>
+  </svg>
+
+  <a class="skip" href="#inhalt" data-action="skip" data-i18n="skip">Zum Inhalt springen</a>
+
+  <header class="island" id="island">
+    <div class="island-bar">
+      <button class="btn btn-solid island-cab" type="button" data-action="account" id="accountBtn">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.500 20c.800-4 3.800-6 7.500-6s6.700 2 7.500 6"/></svg>
+        <span data-i18n="nav.cabinet">Kabinett</span>
+      </button>
+      <a class="brand" href="#start" data-i18n-aria="nav.home" aria-label="Aetheris Startseite">
+        <svg viewBox="0 0 48 48" aria-hidden="true"><use href="#mark"/></svg>
+        <span class="brand-name">Aetheris</span>
+      </a>
+      <div class="island-panel" id="nav">
+        <div class="island-panel-in">
+          <nav class="island-links" data-i18n-aria="nav.main" aria-label="Hauptnavigation">
+            <a class="island-link" href="#funktionen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg><span data-i18n="nav.modules">Module</span></a>
+            <a class="island-link" href="#tarife"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.500"/><path d="M3 10h18"/></svg><span data-i18n="nav.pricing">Tarife</span></a>
+            <a class="island-link" href="#doku"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.500C9.500 4.500 6.500 4.500 3 5.500v13c3.500-1 6.500-1 9 1 2.500-2 5.500-2 9-1v-13c-3.500-1-6.500-1-9 1zM12 6.500v13"/></svg><span data-i18n="nav.docs">Dokumentation</span></a>
+            <a class="island-link" href="#support"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h3.500v5H6a2 2 0 0 1-2-2zM20 14h-3.500v5H18a2 2 0 0 0 2-2z"/></svg><span data-i18n="nav.support">Support</span></a>
+          </nav>
+          <div class="lang" role="group" data-i18n-aria="nav.lang" aria-label="Sprache wählen">
+            <button type="button" data-action="lang" data-id="de" lang="de" title="Deutsch">DE</button>
+            <button type="button" data-action="lang" data-id="en" lang="en" title="English">EN</button>
+            <button type="button" data-action="lang" data-id="uk" lang="uk" title="Українська">UA</button>
+            <button type="button" data-action="lang" data-id="ru" lang="ru" title="Русский">RU</button>
+          </div>
+        </div>
+      </div>
+      <button class="island-btn" type="button" data-action="theme" id="themeBtn">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg>
+      </button>
+      <button class="island-btn menu-btn" type="button" data-action="menu" aria-controls="nav" aria-expanded="false" data-i18n-aria="nav.menu" aria-label="Menü">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16M4 16h16"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div id="inhalt">
+  <main id="home">
+    <!-- 1 Hero: Eisstacheln bei Nacht, echte Config, darüber das echte Menü -->
+    <section class="hero-w on-dark" id="start" aria-labelledby="heroTitle">
+      <img class="hero-w-bg" src="assets/shots/hero-960.jpg" srcset="assets/shots/hero-960.jpg 960w, assets/shots/hero.jpg 1920w" sizes="100vw" alt="" data-i18n-alt="hero.w.alt" width="1920" height="1080" fetchpriority="high">
+      <div class="hero-w-shade" aria-hidden="true"></div>
+      <canvas class="hero-w-snow" id="snow" aria-hidden="true"></canvas>
+      <div class="wrap hero-w-copy">
+        <svg class="hero-mark" viewBox="0 0 48 48" aria-hidden="true"><use href="#mark"/></svg>
+        <h1 id="heroTitle" class="hero-name">Aetheris</h1>
+        <p class="hero-head"><span data-i18n="hero.b1">Mehr sehen.</span> <span><span data-i18n="hero.b2">Besser spielen mit</span> <em>aetheris.</em></span></p>
+        <p class="lead" data-i18n="hero.w.lead"></p>
+        <div class="row">
+          <button class="btn btn-solid btn-lg btn-brand" type="button" data-action="download" data-i18n="dl.button">Konto erstellen</button>
+          <a class="btn btn-lg btn-ghost" href="#funktionen" data-i18n="hero.more">Module ansehen</a>
+        </div>
+        <p class="hero-w-meta" data-i18n="hero.w.meta"></p>
+      </div>
+    </section>
+
+    <!-- 2 In drei Schritten zum Spiel -->
+    <section class="section how" id="schritte" aria-labelledby="howTitle">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="howTitle" data-i18n="how.title">In einer Minute im Spiel</h2>
+          <p class="lead" data-i18n="how.lead"></p>
+        </div>
+        <ol class="how-steps"><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><h3 data-i18n="how.s1.t"></h3><p data-i18n="how.s1.p"></p></li><li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 12l2 2 4-4"/></svg><h3 data-i18n="how.s2.t"></h3><p data-i18n="how.s2.p"></p></li><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg><h3 data-i18n="how.s3.t"></h3><p data-i18n="how.s3.p"></p></li></ol>
+      </div>
+    </section>
+
+    <section class="film on-dark" id="film" aria-labelledby="filmTitle">
+      <div class="wrap film-head">
+        <h2 id="filmTitle" data-i18n="film.title" data-split></h2>
+        <p data-i18n="film.sub"></p>
+        <div class="film-nav">
+          <span class="film-count" id="filmCount" aria-live="polite">01 / 04</span>
+          <button class="island-btn" type="button" data-action="filmPrev" data-i18n-aria="slides.prev" aria-label="Zurück"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+          <button class="island-btn" type="button" data-action="filmNext" data-i18n-aria="slides.next" aria-label="Weiter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+        </div>
+      </div>
+      <ol class="film-track" id="filmTrack" tabindex="0" data-i18n-aria="film.title" aria-label="Filmstreifen">
+          <li class="film-frame">
+            <figure>
+              <img src="assets/shots/film-inventory-960.jpg" srcset="assets/shots/film-inventory-960.jpg 960w, assets/shots/film-inventory.jpg 1920w" sizes="(min-width: 900px) 70vw, 88vw" alt="" data-i18n-alt="film.inventory.name" width="1920" height="1080" loading="lazy" decoding="async">
+              <figcaption><span class="film-no">01</span><b data-i18n="film.inventory.name"></b><span class="film-cat" data-i18n="film.inventory.cat"></span></figcaption>
+            </figure>
+          </li>
+          <li class="film-frame">
+            <figure>
+              <img src="assets/shots/film-menu-960.jpg?v=4" srcset="assets/shots/film-menu-960.jpg?v=4 960w, assets/shots/film-menu.jpg?v=4 1920w" sizes="(min-width: 900px) 70vw, 88vw" alt="" data-i18n-alt="film.menu.name" width="1920" height="1080" loading="lazy" decoding="async">
+              <figcaption><span class="film-no">02</span><b data-i18n="film.menu.name"></b><span class="film-cat" data-i18n="film.menu.cat"></span></figcaption>
+            </figure>
+          </li>
+          <li class="film-frame">
+            <figure>
+              <img src="assets/shots/film-outline-960.jpg" srcset="assets/shots/film-outline-960.jpg 960w, assets/shots/film-outline.jpg 1920w" sizes="(min-width: 900px) 70vw, 88vw" alt="" data-i18n-alt="film.outline.name" width="1920" height="1080" loading="lazy" decoding="async">
+              <figcaption><span class="film-no">03</span><b data-i18n="film.outline.name"></b><span class="film-cat" data-i18n="film.outline.cat"></span></figcaption>
+            </figure>
+          </li>
+          <li class="film-frame">
+            <figure>
+              <img src="assets/shots/film-cubes-960.jpg" srcset="assets/shots/film-cubes-960.jpg 960w, assets/shots/film-cubes.jpg 1920w" sizes="(min-width: 900px) 70vw, 88vw" alt="" data-i18n-alt="film.cubes.name" width="1920" height="1080" loading="lazy" decoding="async">
+              <figcaption><span class="film-no">04</span><b data-i18n="film.cubes.name"></b><span class="film-cat" data-i18n="film.cubes.cat"></span></figcaption>
+            </figure>
+          </li>
+      </ol>
+      <p class="wrap film-note" data-i18n="film.note"></p>
+    </section>
+
+    <!-- Vorher / nachher: dieselbe Stelle ohne und mit Aetheris -->
+    <section class="section compare-sec" id="vergleich" aria-labelledby="cmpTitle">
+      <div class="wrap">
+        <header class="section-head">
+          <h2 id="cmpTitle" data-i18n="cmp.title" data-split></h2>
+          <p data-i18n="cmp.sub"></p>
+        </header>
+        <div class="compare" id="compare" style="--at:50%">
+          <img src="assets/shots/compare-wv.jpg" alt="" data-i18n-alt="cmp.after" width="1920" height="1080" loading="lazy" decoding="async">
+          <div class="compare-before"><img src="assets/shots/compare-vanilla.jpg" alt="" data-i18n-alt="cmp.before" width="1920" height="1080" loading="lazy" decoding="async"></div>
+          <span class="compare-tag compare-tag-l" data-i18n="cmp.vanilla"></span>
+          <span class="compare-tag compare-tag-r">Aetheris</span>
+          <i class="compare-line" aria-hidden="true"></i>
+          <input class="compare-range" type="range" min="0" max="100" value="50" data-i18n-aria="cmp.slider" aria-label="Vergleich">
+        </div>
+        <dl class="facts" id="facts">
+          <div><dt data-i18n="facts.modules"></dt><dd id="factModules">170</dd></div>
+          <div><dt data-i18n="facts.cosmetics"></dt><dd id="factCosmetics">61</dd></div>
+          <div><dt data-i18n="facts.langs"></dt><dd>4</dd></div>
+          <div><dt data-i18n="facts.version"></dt><dd>1.21.11</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <!-- Was drin ist: Module je Bereich, gezählt aus dem Mod -->
+    <section class="section bars-sec" id="umfang" aria-labelledby="barsTitle">
+      <div class="wrap bars-wrap">
+        <header class="section-head">
+          <h2 id="barsTitle"><span class="ice" data-i18n="bars.t1"></span> <span data-i18n="bars.t2"></span><br><span data-i18n="bars.t3"></span></h2>
+          <p data-i18n="bars.sub"></p>
+        </header>
+        <div class="bars" id="bars"></div>
+        <p class="bars-note" data-i18n="bars.note"></p>
+      </div>
+    </section>
+
+    <!-- 3 Module: wie das Spielmenü, je Kategorie; Klick öffnet ein kleines Fenster -->
+    <section class="section" id="funktionen" aria-labelledby="modsTitle">
+      <div class="wrap">
+        <header class="section-head">
+          <h2 id="modsTitle" data-i18n="fx.title" data-split>Alles für Optik, Übersicht und Komfort</h2>
+          <p data-i18n="mods.sub"></p>
+        </header>
+        <div class="mods-bar">
+          <div class="tabs" role="group" data-i18n-aria="fx.cats" id="modTabs"></div>
+          <label class="mods-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input type="search" id="modSearch" data-i18n-ph="mods.search" placeholder="Suchen"></label>
+        </div>
+        <ul class="mods" id="modList"></ul>
+      </div>
+      <dialog class="mod-win" id="modWin" aria-labelledby="modWinName">
+        <div class="mod-win-top">
+          <span class="mod-ico mod-ico-lg" id="modWinIco" aria-hidden="true"></span>
+          <div><p class="mod-win-cat" id="modWinCat"></p><h3 id="modWinName"></h3></div>
+          <button class="island-btn mod-win-x" type="button" data-close data-i18n-aria="close" aria-label="Schließen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        </div>
+        <figure class="mod-win-view" id="modWinView"></figure>
+        <p id="modWinText"></p>
+        <div class="mod-win-foot">
+          <span id="modWinOpts"></span>
+          <label class="mod-win-switch"><input type="checkbox" id="modWinOn"><i aria-hidden="true"></i><span data-i18n="mods.inconfig"></span></label>
+        </div>
+      </dialog>
+    </section>
+
+    <!-- 4 Cosmetics -->
+    <section class="section" id="cosmetics">
+      <div class="wrap">
+        <header class="section-head">
+          <h2 data-i18n="cos.title" data-split>Dein Look, live in 3D</h2>
+          <p data-i18n="cos.sub">Capes, Hüte, Trails, Partikel-Styles und HUD-Rahmen. Ziehe die Figur oder nutze die Pfeiltasten zum Drehen.</p>
+        </header>
+        <div class="wardrobe" data-wardrobe></div>
+        <div class="shop" id="shop">
+          <header class="section-head">
+            <h2 data-i18n="shop.title" data-split>Cosmetics-Shop</h2>
+            <p id="shopSub"></p>
+          </header>
+          <div class="tabs tabs-center" role="group" data-i18n-aria="shop.filter" id="shopFilters"></div>
+          <ul class="shop-grid" id="shopGrid"></ul>
+          <p class="note" data-i18n="pricing.note">Demo-Website: Es ist keine Zahlung angebunden, es wird nichts abgebucht.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5 Client-Menü -->
+    <section class="section" id="menue">
+      <div class="wrap">
+        <header class="section-head">
+          <h2 data-i18n="menu.title" data-split>Ein Menü für alles</h2>
+          <p data-i18n="menu.sub">Account, Inventar, Cosmetics, Shop, Community und Download an einem Ort.</p>
+        </header>
+        <div class="clientmenu panel">
+          <div class="tabs tabs-side" role="tablist" data-i18n-aria="menu.label" id="menuTabs"></div>
+          <div class="clientmenu-body" role="tabpanel" id="menuBody"></div>
+        </div>
+        <ul class="cards">
+          <li class="panel"><h3 data-i18n="card.packs">Resource Packs</h3><p data-i18n="card.packsText"></p><a class="link" href="#funktionen" data-i18n="card.packsLink">Passende Optik ansehen</a></li>
+          <li class="panel"><h3 data-i18n="card.configs">Configs</h3><p data-i18n="card.configsText"></p><a class="link" href="#konto-cloud" data-i18n="card.configsLink">Meine Configs öffnen</a></li>
+          <li class="panel"><h3 data-i18n="card.launcher">Launcher &amp; Updates</h3><p data-i18n="card.launcherText"></p><a class="link" href="#konto-download" data-i18n="menu.toDownload">Zum Download</a></li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 6 Dokumentation -->
+    <section class="section" id="doku">
+      <div class="wrap">
+        <header class="section-head">
+          <h2 data-i18n="docs.title" data-split>Dokumentation</h2>
+          <p data-i18n="docs.sub">Vom ersten Konto bis zum eigenen Profil.</p>
+        </header>
+        <div class="accordion" id="docs"></div>
+      </div>
+    </section>
+
+    <!-- 7 Support -->
+    <section class="section" id="support">
+      <div class="wrap">
+        <header class="section-head">
+          <h2 data-i18n="support.title" data-split>Support</h2>
+          <p data-i18n="support.sub">Antworten auf häufige Fragen.</p>
+        </header>
+        <div class="accordion" id="faq"></div>
+        <div class="contact panel">
+          <h3 data-i18n="support.contact">Noch Fragen?</h3>
+          <p data-i18n="support.contactText">Eine Support-Adresse ist noch nicht hinterlegt. Sie erscheint hier, sobald sie feststeht.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8 Tarife -->
+    <section class="section" id="tarife">
+      <div class="wrap">
+        <header class="section-head">
+          <h2 data-i18n="pricing.title" data-split>Wähle deine Laufzeit</h2>
+          <p data-i18n="pricing.sub">Alle Tarife enthalten dieselbe Visual-Mod. Sie unterscheiden sich in Laufzeit und Preis.</p>
+        </header>
+        <div class="pricing" id="pricing">
+          <div class="proscons panel" id="proscons" aria-live="polite"></div>
+        </div>
+        <p class="note" data-i18n="pricing.note">Demo-Website: Es ist keine Zahlung angebunden, es wird nichts abgebucht.</p>
+      </div>
+    </section>
+    <!-- Schluss -->
+    <section class="final" id="los">
+      <div class="wrap final-in">
+        <h2 data-i18n="cta.title" data-split>Dein Spiel. Dein Look.</h2>
+        <p data-i18n="cta.sub">Konto erstellen, Laufzeit wählen, Launcher laden.</p>
+        <button class="btn btn-solid btn-lg" type="button" data-action="register" data-i18n="hero.cta">Konto erstellen</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Spieler-Kabinett -->
+  <main id="cabinet" class="cabinet" hidden>
+    <div class="wrap">
+      <header class="cab-head">
+        <div>
+          <h1 id="cabTitle" tabindex="-1"></h1>
+          <p class="cab-sub" data-i18n="cab.sub">Dein Spieler-Kabinett</p>
+        </div>
+        <fieldset class="demo">
+          <legend data-i18n="cab.demo">Demo-Umschalter</legend>
+          <div class="segment" id="demoSwitch">
+            <button type="button" data-action="demo" data-id="none" data-i18n="cab.demoNone">Ohne Tarif</button>
+            <button type="button" data-action="demo" data-id="d30" data-i18n="plan.d30.name">30 Tage</button>
+            <button type="button" data-action="demo" data-id="d90" data-i18n="plan.d90.name">90 Tage</button>
+            <button type="button" data-action="demo" data-id="life" data-i18n="plan.life.name">Für immer</button>
+          </div>
+        </fieldset>
+      </header>
+      <section class="status panel" id="status" aria-live="polite"></section>
+      <div class="cab-layout">
+        <nav class="cab-nav panel" data-i18n-aria="cab.nav" id="cabNav">
+          <a href="#konto" data-i18n="cab.profile">Mein Profil</a>
+          <a href="#konto-inventar" data-i18n="cab.inventory">Inventar</a>
+          <a href="#konto-cosmetics" data-i18n="cab.cosmetics">Cosmetics</a>
+          <a href="#konto-kaeufe" data-i18n="cab.purchases">Meine Käufe</a>
+          <a href="#konto-cloud" data-i18n="cab.cloud">Cloud &amp; Configs</a>
+          <a href="#konto-download" data-i18n="cab.download">Download</a>
+        </nav>
+        <section class="cab-body panel" id="cabBody" tabindex="-1" data-i18n-aria="cab.content"></section>
+      </div>
+    </div>
+  </main>
+  </div>
+
+  <footer class="footer">
+    <div class="wrap footer-grid">
+      <div>
+        <a class="brand" href="#start">
+          <svg viewBox="0 0 48 48" aria-hidden="true"><use href="#mark"/></svg>
+          <span>Aetheris</span>
+        </a>
+        <p data-i18n="foot.tag">Fabric 1.21.11 Visual-Mod für Minecraft. Keine Cheats.</p>
+      </div>
+      <nav data-i18n-aria="foot.page">
+        <h2 data-i18n="foot.page">Seite</h2>
+        <a href="#film" data-i18n="film.title">Bild für Bild aus dem Spiel</a>
+        <a href="#funktionen" data-i18n="nav.modules">Module</a>
+        <a href="#cosmetics" data-i18n="menu.cosmetics">Cosmetics</a>
+        <a href="#menue" data-i18n="menu.label">Client-Menü</a>
+        <a href="#tarife" data-i18n="nav.pricing">Tarife</a>
+      </nav>
+      <nav data-i18n-aria="foot.account">
+        <h2 data-i18n="foot.account">Konto</h2>
+        <a href="#konto" data-i18n="cab.profile">Mein Profil</a>
+        <a href="#konto-download" data-i18n="cab.download">Download</a>
+        <a href="#doku" data-i18n="nav.docs">Dokumentation</a>
+        <a href="#support" data-i18n="nav.support">Support</a>
+        <button type="button" data-action="info" data-id="community" data-i18n="info.community.title">Community &amp; Partner</button>
+      </nav>
+      <nav data-i18n-aria="foot.legal">
+        <h2 data-i18n="foot.legal">Rechtliches</h2>
+        <a href="impressum.html" data-i18n="info.impressum.title">Impressum</a>
+        <a href="datenschutz.html" data-i18n="info.datenschutz.title">Datenschutz</a>
+        <a href="agb.html" data-i18n="info.agb.title">AGB</a>
+        <a href="widerruf.html" data-i18n="legal.withdrawal">Widerrufsbelehrung</a>
+        <a href="widerruf.html#erklaeren" data-i18n="legal.withdrawNow">Vertrag hier widerrufen</a>
+        <a href="lizenzen.html" data-i18n="legal.licences">Lizenzen</a>
+      </nav>
+    </div>
+    <div class="wrap footer-legal">
+      <span>© <span id="year"></span> Aetheris</span>
+      <span>Shader: <a href="https://www.complementary.dev" rel="noopener">Complementary Reimagined</a> · Complementary Development</span>
+      <span data-i18n="foot.disclaimer">Kein offizielles Minecraft-Produkt. Nicht von Mojang oder Microsoft genehmigt oder mit ihnen verbunden.</span>
+    </div>
+  </footer>
+
+  <!-- Login / Registrierung -->
+  <dialog class="modal" id="auth" aria-labelledby="authTitle">
+    <div class="modal-box">
+      <div class="modal-head">
+        <svg class="modal-mark" viewBox="0 0 48 48" aria-hidden="true"><use href="#mark"/></svg>
+        <button class="btn btn-sm" type="button" data-action="close" data-i18n="close">Schließen</button>
+      </div>
+      <h2 id="authTitle">Willkommen zurück</h2>
+      <div class="segment" role="group" data-i18n-aria="auth.mode">
+        <button type="button" data-action="authMode" data-id="login" data-i18n="auth.login">Login</button>
+        <button type="button" data-action="authMode" data-id="register" data-i18n="auth.register">Registrieren</button>
+      </div>
+      <form id="authForm" novalidate>
+        <label class="field" data-register><span data-i18n="auth.name">Spielername</span>
+          <input name="name" autocomplete="nickname" data-i18n-ph="auth.namePh" maxlength="16">
+        </label>
+        <label class="field"><span data-i18n="auth.email" id="authEmailLabel">E-Mail</span>
+          <input name="email" type="email" autocomplete="email" placeholder="name@example.com" required maxlength="120">
+        </label>
+        <label class="field"><span data-i18n="auth.password">Passwort</span>
+          <input name="password" type="password" autocomplete="current-password" data-i18n-ph="auth.passwordPh" required minlength="8">
+        </label>
+        <label class="field" data-register><span data-i18n="auth.repeat">Passwort wiederholen</span>
+          <input name="repeat" type="password" autocomplete="new-password" data-i18n-ph="auth.repeatPh">
+        </label>
+        <label class="check" data-register><input type="checkbox" name="terms"><span><span data-i18n="auth.terms">Ich akzeptiere die AGB und habe die Datenschutzerklärung gelesen.</span> <a href="agb.html" target="_blank" rel="noopener" data-i18n="info.agb.title">AGB</a> · <a href="datenschutz.html" target="_blank" rel="noopener" data-i18n="info.datenschutz.title">Datenschutz</a></span></label>
+        <p class="error" id="authError" role="alert" hidden></p>
+        <button class="btn btn-solid btn-lg btn-block" type="submit" id="authSubmit">Einloggen</button>
+        <p class="hint" id="authHint" data-i18n="auth.hint">Demo ohne Server: Daten bleiben nur in diesem Browser. Das Passwort wird weder gespeichert noch geprüft. Nutze kein echtes Passwort.</p>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Allgemeines Fenster (Kauf, Hinweise, Rechtliches) -->
+  <dialog class="modal" id="info" aria-labelledby="infoTitle">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h2 id="infoTitle"></h2>
+        <button class="btn btn-sm" type="button" data-action="close" data-i18n="close">Schließen</button>
+      </div>
+      <div id="infoBody"></div>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+  <noscript><p class="note wrap">JavaScript required / JavaScript wird benötigt.</p></noscript>
+
+  <script src="js/logic.js?v=20261216"></script>
+  <script src="js/modules-data.js?v=20261216"></script>
+  <script src="js/api.js?v=20261216"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/saturn.js?v=20261216"></script>
+  <script src="js/cosmetics.js?v=20261216"></script>
+  <script src="js/models.js?v=20261216"></script>
+  <script src="js/rigs.js?v=20261216"></script>
+  <script src="js/voxel.js?v=20261216"></script>
+  <script src="js/scene.js?v=20261216"></script>
+  <script src="js/visuals.js?v=20261216"></script>
+  <script src="js/showcase.js?v=20261216"></script>
+  <script src="js/modules.js?v=20261216"></script>
+  <script src="js/app.js?v=20261216"></script>
+</body>
+</html>

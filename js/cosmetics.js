@@ -1,0 +1,287 @@
+/* Eigene Pixel-Designs der Shop-Cosmetics. Reine Daten, läuft auch in test/check.js.
+   Ein Sprite ist eine Liste farbiger Pixel mit Tiefe; voxel.js macht daraus ein 3D-Modell. */
+(function (root) {
+  'use strict';
+
+  const SIZE = 36;
+  const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+  const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  /* Farbverlauf über mehrere Stützfarben */
+  const ramp = (colors, t) => {
+    const k = Math.min(0.999, Math.max(0, t)) * (colors.length - 1);
+    const i = Math.floor(k);
+    return mix(rgb(colors[i]), rgb(colors[i + 1] ?? colors[i]), k - i);
+  };
+  const bezier = (a, b, c, t) => [0, 1].map((i) => (1 - t) ** 2 * a[i] + 2 * (1 - t) * t * b[i] + t * t * c[i]);
+
+  function canvas() {
+    const cells = new Map();
+    const set = (x, y, color, depth) => { if (x >= 0 && y >= 0 && x < SIZE && y < SIZE) cells.set(`${x},${y}`, { x, y, color, depth }); };
+    /* Strich von a nach b, Breite läuft von w0 nach w1 aus */
+    const stroke = (a, b, w0, w1, color, depth = 1, t0 = 0, t1 = 1) => {
+      const dx = b[0] - a[0], dy = b[1] - a[1], len = dx * dx + dy * dy || 1;
+      for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
+        const t = Math.min(1, Math.max(0, ((x - a[0]) * dx + (y - a[1]) * dy) / len));
+        const side = Math.sign((x - a[0]) * dy - (y - a[1]) * dx);
+        if (Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t) <= (w0 + (w1 - w0) * t) / 2) set(x, y, color(t0 + (t1 - t0) * t, side), depth);
+      }
+    };
+    const curve = (a, b, c, w0, w1, color, depth = 1) => {
+      for (let i = 0; i < 10; i++) stroke(bezier(a, b, c, i / 10), bezier(a, b, c, (i + 1) / 10), w0 + ((w1 - w0) * i) / 10, w0 + ((w1 - w0) * (i + 1)) / 10, color, depth, i / 10, (i + 1) / 10);
+    };
+    const polygon = (points, color, depth = 1) => {
+      for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
+        let inside = false;
+        points.forEach(([x1, y1], i) => {
+          const [x2, y2] = points[(i + points.length - 1) % points.length];
+          if ((y1 > y) !== (y2 > y) && x < ((x2 - x1) * (y - y1)) / (y2 - y1) + x1) inside = !inside;
+        });
+        if (inside) set(x, y, color(x, y), depth);
+      }
+    };
+    const done = (origin) => ({
+      origin,
+      pixels: [...cells.values()].map((p) => {
+        const noise = (((p.x * 7 + p.y * 13) % 5) - 2) * 7; // Pixel-Körnung
+        return { ...p, color: p.color.map((v) => Math.min(255, Math.max(0, v + noise))) };
+      }),
+    });
+    return { set, stroke, curve, polygon, done };
+  }
+
+  /* Gefiederter Flügel: Armknochen, lange Schwungfedern, kurze Deckfedern */
+  function feathered(colors, reach) {
+    const c = canvas();
+    const arm = [[1, 13], [12, 1], [27, 6]];
+    for (let i = 9; i >= 0; i--) {
+      const [x, y] = bezier(...arm, i / 9);
+      const long = 7 + reach * Math.sin((i / 9) * 2.3);
+      c.stroke([x, y], [x + 2 + i * 0.75, y + long], 3.8, 0.8, (t, side) => ramp(colors, 0.25 + t * 0.6 + (side > 0 ? 0.18 : 0)), 1 + (i % 2) * 0.35);
+    }
+    for (let i = 6; i >= 0; i--) {
+      const [x, y] = bezier(...arm, i / 7);
+      c.stroke([x, y], [x + 2 + i * 0.3, y + 5], 3, 1, (t) => ramp(colors, t * 0.45), 1.8);
+    }
+    c.curve(...arm, 3.2, 1.6, () => rgb(colors[0]), 2.4);
+    return c.done([1, 13]);
+  }
+
+  const DESIGNS = {
+    verdant() {
+      const c = canvas();
+      for (let i = 0; i < 7; i++) {
+        const from = [2 + i * 1.2, 20 - i * 0.4], to = [7 + i * 4.3, 1 + i * i * 0.55];
+        const bend = [from[0] + i * 2, to[1] + 3];
+        c.curve(from, bend, to, 4.6, 0.7, (t, side) => ramp(['#0f4a1c', '#2f9e36', '#8cef5e'], t * 0.8 + (side > 0 ? 0.2 : 0)), 1 + (i % 2) * 0.5);
+        c.curve(from, bend, to, 0.6, 0.4, () => rgb('#0b3314'), 1.9);
+      }
+      return c.done([2, 18]);
+    },
+    sunstrike() {
+      const c = canvas();
+      for (let i = 0; i < 7; i++) {
+        const base = bezier([1, 14], [10, 6], [24, 8], i / 6);
+        c.stroke(base, [base[0] + 5 + i * 0.9, base[1] + 10 - i * 0.7], 4.4, 0.3, (t) => ramp(['#1c140c', '#7a4f0c', '#f5b313', '#fff0a0'], t), 1);
+      }
+      c.curve([1, 14], [10, 4], [27, 6], 3.6, 0.8, (t) => ramp(['#2a1d10', '#4a3312', '#ffd23f'], t), 2.4);
+      return c.done([1, 14]);
+    },
+    nightshade() {
+      const c = canvas();
+      for (let i = 0; i < 8; i++) {
+        const base = bezier([1, 20], [12, 18], [22, 22], i / 7);
+        c.curve(base, [base[0] + 3, base[1] - 9], [base[0] + 7 + i * 0.8, 1 + i * 2.1], 3.8, 0.5, (t, side) => ramp(['#0e0a16', '#2a1650', '#8a35e8', '#e2b3ff'], t + (side > 0 ? 0.08 : -0.05)), 1 + (i % 2) * 0.5);
+      }
+      c.curve([1, 20], [12, 17], [22, 22], 3.4, 1.4, () => rgb('#171022'), 2.4);
+      return c.done([1, 19]);
+    },
+    crimson() {
+      const c = canvas();
+      const color = (t, side) => ramp(['#3d030a', '#a30f1d', '#ff3b3b', '#ff8a6a'], t * 0.85 + (side > 0 ? 0.14 : 0));
+      for (const [a, b, d, w] of [[[1, 14], [13, -4], [32, 8], 5], [[2, 15], [20, 3], [31, 21], 4.2], [[2, 16], [17, 10], [21, 28], 3.8], [[1, 17], [8, 15], [10, 29], 3.2]]) {
+        c.curve(a, b, d, w, 0.8, color, 1.2 + w * 0.2);
+        c.stroke(d, [d[0] - 3, d[1] + 2.5], 1.4, 0.5, () => rgb('#ff8a6a'), 1);
+      }
+      return c.done([1, 15]);
+    },
+    raven: () => feathered(['#9aa0b4', '#4a4f61', '#14161e'], 13),
+    seraph: () => feathered(['#ffffff', '#e6edf8', '#9fb2d4'], 11),
+    basalt() {
+      const c = canvas();
+      const color = (t, side) => rgb(side > 0 ? '#8d929c' : side < 0 ? '#565b64' : '#b9bdc6');
+      for (const [a, b, w] of [[[1, 13], [11, 6], 3.8], [[11, 6], [25, 9], 3.2], [[25, 9], [33, 17], 2.4], [[11, 6], [14, 19], 2.2], [[14, 19], [11, 24], 1.4], [[25, 9], [25, 22], 2], [[25, 22], [29, 26], 1.2]]) c.stroke(a, b, w, w * 0.65, color, w * 0.75);
+      for (const [x, y] of [[1, 13], [11, 6], [25, 9]]) c.stroke([x, y], [x + 0.1, y], 4.6, 4.6, () => rgb('#d5d8de'), 3.4);
+      return c.done([1, 13]);
+    },
+    glacier() {
+      const c = canvas();
+      c.polygon([[1, 13], [9, 6], [22, 6], [32, 10], [25, 14], [29, 19], [20, 18], [21, 25], [13, 20], [9, 24], [5, 17], [1, 16]], (x, y) => ramp(['#0a4a9e', '#1e8ee8', '#5fd6ff', '#d8f8ff'], Math.hypot(x - 1, y - 14) / 30));
+      for (const tip of [[32, 10], [29, 19], [21, 25], [9, 24]]) c.stroke([2, 13], tip, 1.8, 0.5, (t) => ramp(['#ffffff', '#bff0ff'], t), 1.9);
+      c.curve([1, 13], [12, 1], [32, 10], 2.4, 0.8, () => rgb('#eafcff'), 2.4);
+      return c.done([1, 14]);
+    },
+    blossom() {
+      const c = canvas();
+      const branches = [[[1, 15], [10, 3], [27, 4]], [[2, 16], [16, 9], [30, 15]], [[2, 17], [12, 17], [19, 27]], [[9, 9], [14, 2], [13, 0]]];
+      for (const b of branches) c.curve(...b, 2.2, 0.8, (t) => ramp(['#7a3b52', '#d96f9d', '#ffc2da'], t), 1);
+      const petals = ['#ffffff', '#ff9ec4', '#ff6fa8', '#ffd1e3'];
+      [[27, 4], [20, 4], [30, 15], [23, 11], [19, 27], [13, 20], [13, 2], [8, 8], [15, 12], [7, 20], [26, 20]].forEach(([x, y], i) => {
+        const color = rgb(petals[i % petals.length]);
+        for (const [dx, dy] of [[0, -1], [-1, 0], [1, 0], [0, 1], [0, -2], [-2, 0], [2, 0], [0, 2]]) c.set(x + dx, y + dy, color, 1.8);
+        c.set(x, y, rgb('#ffd84a'), 2.8);
+      });
+      for (const [x, y, hex] of [[24, 24, '#8fe8c4'], [9, 27, '#ffd84a'], [31, 23, '#9fc4ff']]) c.stroke([x, y], [x, y + 1.6], 3, 2.4, () => rgb(hex), 2.6);
+      return c.done([1, 15]);
+    },
+    obsidian() {
+      const c = canvas();
+      c.polygon([[1, 12], [14, 4], [35, 6], [27, 12], [30, 22], [21, 18], [19, 28], [13, 20], [7, 25], [5, 18], [1, 17]], (x, y) => ramp(['#16171d', '#2c2f3b', '#454a5c'], ((x + y * 2) % 17) / 17), 0.6);
+      for (const [a, b, w] of [[[1, 13], [14, 5], 3.6], [[14, 5], [34, 6], 2.4], [[14, 5], [29, 21], 2], [[14, 5], [19, 27], 2], [[14, 5], [7, 24], 1.8]]) c.stroke(a, b, w, 0.8, (t) => ramp(['#565c70', '#8b92a8'], t), 2.2);
+      c.stroke([14, 5], [13, 0], 2, 0.4, () => rgb('#d4d8e4'), 1.4);
+      return c.done([1, 13]);
+    },
+    sapphire() {
+      const c = canvas();
+      const color = (t, side) => ramp(['#10286b', '#2767d4', '#52d8ff', '#e8fcff'], t * 0.85 + (side > 0 ? 0.15 : 0));
+      c.curve([1, 18], [20, 30], [30, 2], 6, 0.6, color, 2.4);
+      c.curve([5, 19], [17, 17], [19, 3], 4, 0.5, color, 1.6);
+      c.curve([13, 22], [31, 22], [35, 9], 3.6, 0.4, color, 1.4);
+      for (const [a, b] of [[[9, 22], [10, 29]], [[18, 21], [21, 28]], [[3, 17], [6, 9]]]) c.stroke(a, b, 3.2, 0.3, color, 1.2);
+      return c.done([1, 17]);
+    },
+    tidebreaker() {
+      const c = canvas();
+      const teal = (t, side) => rgb(side > 0 ? '#7fe0cc' : side < 0 ? '#246b62' : '#45b09c');
+      c.stroke([6, 9], [6, 34], 2.2, 2.2, teal, 1.6);
+      c.stroke([1, 10], [11, 10], 2.4, 2.4, teal, 2);
+      for (const [x, top] of [[1, 3], [6, 0], [11, 3]]) {
+        c.stroke([x, 10], [x, top + 1], 2, 1.6, (t) => ramp(['#45b09c', '#d9fff5'], t), 1.6);
+        c.set(x, top, rgb('#ffffff'), 1.6);
+      }
+      for (const y of [20, 23, 26, 33]) c.stroke([5, y], [7, y], 1.4, 1.4, () => rgb('#14403a'), 2.4);
+      return c.done([6, 23]); // Griffpunkt
+    },
+    /* Kostenlose Flügel der Mod: Drache (rot, Hautsegel zwischen Knochen), Phönix (Federn mit Flammenspitzen),
+       Schmetterling (zwei Flügelpaare mit Augenflecken), Mecha (Metallplatten mit Leuchtfugen) */
+    wing_dragon() {
+      const c = canvas();
+      const bones = [[[1, 14], [12, 3], [33, 2]], [[12, 3], [24, 14], [30, 24]], [[12, 3], [16, 18], [17, 30]], [[12, 3], [9, 18], [6, 28]]];
+      // Hautsegel: Flächen zwischen den Fingerknochen, zum Rand hin dunkler
+      c.polygon([[1, 14], [12, 3], [33, 2], [30, 9], [30, 24], [24, 21], [17, 30], [12, 24], [6, 28], [4, 20], [1, 17]],
+        (x, y) => ramp(['#ff5a3d', '#c8141f', '#6a0610'], Math.hypot(x - 12, y - 3) / 30), 0.7);
+      for (const [x, y] of [[30, 9], [24, 21], [12, 24], [4, 20]]) c.stroke([x, y], [x - 1, y - 2], 1.6, 0.4, () => rgb('#3a0308'), 1.1); // Einbuchtungen
+      for (const [a, b, d] of bones) c.curve(a, b, d, 2.2, 0.8, (t, side) => ramp(['#2a0a0e', '#5a1418', '#8a2a2a'], t + (side > 0 ? 0.2 : 0)), 1.8);
+      c.stroke([12, 3], [13, -1], 2, 0.4, () => rgb('#e8d8c0'), 2); // Kralle
+      return c.done([1, 14]);
+    },
+    wing_phoenix() {
+      const c = canvas();
+      for (let i = 0; i < 9; i++) {
+        const base = bezier([1, 16], [12, 4], [26, 6], i / 8);
+        const tip = [base[0] + 4 + i * 0.7, base[1] + 12 - i * 0.6];
+        c.stroke(base, tip, 4, 0.6, (t) => ramp(['#5a0a08', '#d8261a', '#ff8a1f', '#ffe066'], t), 1 + (i % 2) * 0.4);
+        c.stroke(tip, [tip[0] + 1, tip[1] + 3], 1.6, 0.3, (t) => ramp(['#ffe066', '#fff8d0'], t), 1.4); // Flammenspitze
+      }
+      c.curve([1, 16], [12, 2], [28, 5], 3.4, 1, (t) => ramp(['#3a0606', '#a8140e', '#ffb02e'], t), 2.4);
+      return c.done([1, 16]);
+    },
+    wing_butterfly() {
+      const c = canvas();
+      const upper = (x, y) => ramp(['#1a1a3a', '#4a2ac8', '#4fd8ff'], Math.hypot(x - 2, y - 14) / 26);
+      c.polygon([[1, 14], [6, 3], [18, 0], [30, 3], [31, 10], [22, 15], [1, 16]], upper, 1);
+      c.polygon([[1, 16], [12, 17], [22, 22], [20, 30], [10, 31], [3, 24]], (x, y) => ramp(['#2a1a5a', '#8a3ad8', '#ff74d4'], Math.hypot(x - 2, y - 16) / 18), 0.9);
+      for (const [x, y, r] of [[22, 7, 2.6], [13, 24, 2.2]]) { // Augenflecken
+        c.stroke([x, y], [x, y], r * 2, r * 2, () => rgb('#ffd23f'), 1.4);
+        c.stroke([x, y], [x, y], r, r, () => rgb('#14102a'), 1.6);
+      }
+      c.curve([1, 14], [14, 4], [30, 3], 1, 0.6, () => rgb('#0e0a20'), 1.6);
+      return c.done([1, 15]);
+    },
+    wing_mecha() {
+      const c = canvas();
+      // sechs kantige Metallfedern fächern vom Gelenk aus, jede mit Leuchtfuge
+      for (let i = 5; i >= 0; i--) {
+        const a = -0.35 + i * 0.3, len = 31 - i * 2.6, w = 3.4 - i * 0.2;
+        const from = [2 + i * 0.6, 13 + i * 0.4], dir = [Math.cos(a), Math.sin(a)], side = [-dir[1], dir[0]];
+        const tip = [from[0] + dir[0] * len, from[1] + dir[1] * len];
+        const p = (t, k) => [from[0] + dir[0] * len * t + side[0] * w * k, from[1] + dir[1] * len * t + side[1] * w * k];
+        c.polygon([p(0, -0.6), p(0.85, -1), tip, p(0.85, 0.6), p(0, 0.6)], (x, y) => ramp(['#3a3e48', '#8a90a0', '#dfe3ec'], 0.3 + 0.5 * ((x + y) % 7) / 7 + (i % 2) * 0.15), 1.2 + (i % 2) * 0.3);
+        c.stroke(p(0.1, 0), p(0.8, 0), 0.8, 0.6, () => rgb('#4fe3ff'), 1.9);
+      }
+      c.stroke([1, 13], [3, 15], 4, 4, () => rgb('#2a2d35'), 2.4); // Gelenk
+      return c.done([1, 14]);
+    },
+    /* Kostenlose Stücke der Mod (Held Item): Griffpunkt jeweils dort, wo die Faust greift */
+    item_lantern() {
+      const c = canvas();
+      const iron = (t, side) => rgb(side > 0 ? '#8a8f9c' : '#4a4e58');
+      c.curve([5, 7], [8, -1], [11, 7], 1.3, 1.3, iron, 1.4);
+      c.stroke([4, 8], [12, 8], 2, 2, iron, 2.2);
+      c.polygon([[5, 9], [12, 9], [12, 18], [5, 18]], (x, y) => ramp(['#fff3c0', '#ffc04a', '#ff8a1f'], Math.hypot(x - 8.5, y - 13) / 6), 2);
+      for (const x of [5, 11]) c.stroke([x, 9], [x, 18], 1.2, 1.2, iron, 2.6);
+      c.stroke([4, 19], [12, 19], 2, 2, iron, 2.4);
+      c.set(8, 13, rgb('#ffffff'), 2.2);
+      return c.done([8, 2]);
+    },
+    item_staff() {
+      const c = canvas();
+      c.stroke([8, 11], [8, 35], 2.2, 2.2, (t, side) => rgb(side > 0 ? '#a7744a' : '#6b4526'), 1.6);
+      for (const y of [16, 26]) c.stroke([7, y], [9, y], 1.4, 1.4, () => rgb('#d9b45a'), 2.2);
+      c.stroke([8, 12], [4, 5], 1.4, 0.8, () => rgb('#d9b45a'), 1.8);
+      c.stroke([8, 12], [12, 5], 1.4, 0.8, () => rgb('#d9b45a'), 1.8);
+      c.stroke([8, 6], [8, 6], 7, 7, (t) => ramp(['#6a3cff', '#b98cff'], t), 2.2);
+      c.stroke([7, 5], [7, 5], 3, 3, () => rgb('#efe4ff'), 2.6);
+      return c.done([8, 26]);
+    },
+    item_katana() {
+      const c = canvas();
+      c.curve([6, 22], [6, 8], [12, 0], 2.4, 1, (t, side) => rgb(side > 0 ? '#f2f5fa' : '#9aa3b4'), 1);
+      c.curve([7, 21], [7, 9], [12, 1], 0.8, 0.5, () => rgb('#ffffff'), 1.2);
+      c.stroke([3, 23], [9, 23], 2, 2, () => rgb('#c9a24a'), 2.2);
+      c.stroke([6, 24], [6, 34], 2.4, 2.4, (t) => rgb(Math.floor(t * 8) % 2 ? '#1c1c24' : '#7a1f2b'), 1.8);
+      c.set(6, 35, rgb('#c9a24a'), 2);
+      return c.done([6, 29]);
+    },
+    item_torch() {
+      const c = canvas();
+      c.stroke([6, 14], [6, 31], 2.2, 2, (t, side) => rgb(side > 0 ? '#a7744a' : '#6b4526'), 1.6);
+      c.stroke([6, 13], [6, 3], 5, 1, (t) => ramp(['#ff5a1f', '#ffb020', '#fff2a0'], t), 1.8);
+      c.stroke([6, 12], [6, 7], 2, 0.6, () => rgb('#fffbe6'), 2.2);
+      return c.done([6, 25]);
+    },
+    item_rose() {
+      const c = canvas();
+      const green = (t, side) => rgb(side > 0 ? '#5fbf4a' : '#2f7a2a');
+      c.curve([6, 34], [5, 22], [7, 13], 1.4, 1.2, green, 1.2);
+      c.polygon([[5, 22], [1, 19], [2, 24]], () => rgb('#3f9a35'), 1.4);
+      c.polygon([[6, 26], [10, 24], [9, 28]], () => rgb('#3f9a35'), 1.4);
+      c.stroke([7, 9], [7, 9], 7.5, 7.5, (t) => ramp(['#ff4060', '#b0102c'], t), 2);
+      c.curve([5, 8], [7, 6], [9, 9], 1, 1, () => rgb('#7a0a20'), 2.4);
+      c.set(7, 9, rgb('#ff8aa0'), 2.4);
+      return c.done([6, 27]);
+    },
+    item_wand() {
+      const c = canvas();
+      c.stroke([6, 14], [6, 31], 1.8, 1.6, (t, side) => rgb(side > 0 ? '#3c3460' : '#1e1a33'), 1.4);
+      c.stroke([5, 26], [7, 26], 1.2, 1.2, () => rgb('#e8c25a'), 1.8);
+      const star = [];
+      for (let i = 0; i < 10; i++) {
+        const a = -Math.PI / 2 + (Math.PI * i) / 5, r = i % 2 ? 2.2 : 5.5;
+        star.push([6 + Math.cos(a) * r, 9 + Math.sin(a) * r]);
+      }
+      c.polygon(star, (x, y) => ramp(['#fff8d0', '#ffd23f', '#ff9a1f'], Math.hypot(x - 6, y - 9) / 5.5), 1.8);
+      return c.done([6, 26]);
+    },
+  };
+
+  const cache = new Map();
+  function sprite(id) {
+    if (!Object.hasOwn(DESIGNS, id)) return null;
+    if (!cache.has(id)) cache.set(id, DESIGNS[id]());
+    return cache.get(id);
+  }
+
+  const api = { SIZE, sprite };
+  if (typeof module !== 'undefined') module.exports = api;
+  else root.WSprites = api;
+})(this);
