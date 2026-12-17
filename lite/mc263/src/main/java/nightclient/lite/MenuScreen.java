@@ -13,7 +13,7 @@ public final class MenuScreen extends Screen {
     private final Menu menu = new Menu();
 
     MenuScreen() {
-        super(Component.literal("NightClient Lite"));
+        super(Component.literal("Aetheris Lite"));
     }
 
     private static double pixels(double value) {

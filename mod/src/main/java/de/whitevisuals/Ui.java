@@ -348,7 +348,7 @@ final class Ui {
     /** Icon mit der Kantenlänge size, passend zur Pixelgröße gewählt */
     private static final int[] LOGO_SIZES = {12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 36, 40, 44, 48, 56, 64, 72, 80, 96, 112, 128};
 
-    /** NightClient-Zeichen (textures/gui/logo/<px>.png), immer in echter Bildschirmgröße, nie verwaschen skaliert */
+    /** Aetheris-Zeichen (textures/gui/logo/<px>.png), immer in echter Bildschirmgröße, nie verwaschen skaliert */
     static void logo(DrawContext context, float x, float y, float size) {
         Matrix3x2fStack matrices = context.getMatrices();
         float gui = gui(), wanted = size * gui * matrices.m00();

@@ -1,4 +1,4 @@
-"""Schrift und Logo für NightClient Lite aus den Bildern des großen Mods (mod/tools/assets.py erzeugt sie).
+"""Schrift und Logo für Aetheris Lite aus den Bildern des großen Mods (mod/tools/assets.py erzeugt sie).
 Aufruf im Projektordner: python lite/fonts.py"""
 import json
 import shutil

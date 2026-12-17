@@ -180,7 +180,7 @@ module.exports = function mcRoutes(db, config, hub) {
   router.post('/mc/friends/request', auth, byPlayer(20, 10 * 60e3), async (req, res) => {
     const name = S.mcName(req.body?.name);
     const other = name && await db.one('SELECT uuid FROM players WHERE name_lower = $1 ORDER BY last_seen DESC', [name.toLowerCase()]);
-    if (!other) return res.status(404).json({ error: 'unknown_player' }); // hat NightClient noch nie online benutzt
+    if (!other) return res.status(404).json({ error: 'unknown_player' }); // hat Aetheris noch nie online benutzt
     if (other.uuid === req.subject) return res.status(400).json({ error: 'self' });
     const existing = await db.one('SELECT a, b, state FROM friends WHERE (a = $1 AND b = $2) OR (a = $3 AND b = $4)', [req.subject, other.uuid, other.uuid, req.subject]);
     if (existing) {

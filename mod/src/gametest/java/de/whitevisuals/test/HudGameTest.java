@@ -2270,7 +2270,7 @@ public final class HudGameTest implements FabricClientGameTest {
         }
     }
 
-    /** 0.5.4: NightClient-Zeichen, runde Pfeile, größere HUD-Schrift, Menü mit Umrandung statt Schaltern */
+    /** 0.5.4: Aetheris-Zeichen, runde Pfeile, größere HUD-Schrift, Menü mit Umrandung statt Schaltern */
     /** Hand-Editor und Rechtsklick-Fenster im HUD-Editor */
     private void v26Shots(ClientGameTestContext context) {
         context.waitForScreen(TitleScreen.class);

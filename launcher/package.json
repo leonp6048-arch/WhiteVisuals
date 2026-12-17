@@ -1,7 +1,7 @@
 {
   "name": "whitevisuals-launcher",
   "productName": "WhiteVisuals Launcher",
-  "version": "0.6.2",
+  "version": "0.6.5",
   "description": "WhiteVisuals Launcher",
   "author": "WhiteVisuals",
   "private": true,
@@ -40,8 +40,8 @@
       "perMachine": false,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "NightClient",
-      "uninstallDisplayName": "NightClient",
+      "shortcutName": "Aetheris Client",
+      "uninstallDisplayName": "Aetheris Client",
       "artifactName": "WhiteVisuals-Setup.exe"
     },
     "extraResources": [

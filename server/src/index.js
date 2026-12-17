@@ -5,7 +5,7 @@ const payments = require('./payments.js');
 
 createApp(config).then(({ server, db, close }) => {
   server.listen(config.port, () => {
-    console.log(`NightClient-Server auf Port ${config.port} · Datenbank: ${db.kind} · Zahlungen: ${payments.mode(config)}`);
+    console.log(`Aetheris-Server auf Port ${config.port} · Datenbank: ${db.kind} · Zahlungen: ${payments.mode(config)}`);
     if (config.production && db.kind !== 'postgres') console.warn('WARNUNG: Ohne DATABASE_URL gehen Daten bei jedem Neustart des Hosters verloren.');
     if (payments.mode(config) === 'beta') console.log('Beta: Tarife und Cosmetics werden kostenlos freigeschaltet, es fließt kein Geld.');
   });

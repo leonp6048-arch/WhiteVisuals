@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#000000">
-  <!-- Adresse des NightClient-Servers; leer = dieselbe Adresse wie diese Seite -->
+  <!-- Adresse des Aetheris-Servers; leer = dieselbe Adresse wie diese Seite -->
   <meta name="wv-api" content="">
-  <meta name="wv-download" content="releases/v0.6.2/WhiteVisuals-Setup.exe">
-  <title>NightClient – Fabric 1.21.11 Visual-Mod für Minecraft</title>
-  <meta name="description" content="NightClient ist eine reine Visual-Mod für Minecraft (Fabric 1.21.11): Optik, HUD und Animationen. Keine Cheats.">
+  <meta name="wv-download" content="releases/v0.6.5/WhiteVisuals-Setup.exe">
+  <title>Aetheris Client – Fabric 1.21.11 Visual-Mod für Minecraft</title>
+  <meta name="description" content="Aetheris ist eine reine Visual-Mod für Minecraft (Fabric 1.21.11): Optik, HUD und Animationen. Keine Cheats.">
   <link rel="icon" href="assets/icon-64.png" type="image/png">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
   <link rel="stylesheet" href="css/styles.css?v=20261216">
@@ -17,10 +17,10 @@
   </script>
 </head>
 <body>
-  <!-- Logo-Signet: Planet aus Lichtbändern mit Ringen -->
+  <!-- Logo-Signet: Aetheris-A, einfarbig -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <symbol id="mark" viewBox="0 0 48 48">
-      <path fill="currentColor" opacity=".62" d="M43 5V34Q43 43 35 43H31L9 8.5L34 30.5V14Z"/><path fill="currentColor" d="M5 43V14Q5 5 13 5H17L39 39.5L14 17.5V34Z"/>
+      <path fill="currentColor" d="M21 4L28 4L13.5 44L4 44Z"/><path fill="currentColor" d="M30.5 10.5L44 44L34.5 44L26.6 21.2Z"/><path fill="currentColor" d="M19.4 37.5L29.4 37.5L24.4 28.5Z"/>
     </symbol>
   </svg>
 
@@ -32,9 +32,9 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.500 20c.800-4 3.800-6 7.500-6s6.700 2 7.500 6"/></svg>
         <span data-i18n="nav.cabinet">Kabinett</span>
       </button>
-      <a class="brand" href="#start" data-i18n-aria="nav.home" aria-label="NightClient Startseite">
+      <a class="brand" href="#start" data-i18n-aria="nav.home" aria-label="Aetheris Startseite">
         <svg viewBox="0 0 48 48" aria-hidden="true"><use href="#mark"/></svg>
-        <span class="brand-name">NightClient</span>
+        <span class="brand-name">Aetheris</span>
       </a>
       <div class="island-panel" id="nav">
         <div class="island-panel-in">
@@ -69,7 +69,7 @@
       <div class="hero-w-shade" aria-hidden="true"></div>
       <canvas class="hero-w-snow" id="snow" aria-hidden="true"></canvas>
       <div class="wrap hero-w-copy">
-        <h1 id="heroTitle" data-i18n="hero.title">NightClient</h1>
+        <h1 id="heroTitle" data-i18n="hero.title">Aetheris</h1>
         <p class="lead" data-i18n="hero.w.lead"></p>
         <div class="row">
           <button class="btn btn-solid btn-lg" type="button" data-action="register" data-i18n="hero.cta">Konto erstellen</button>
@@ -175,7 +175,7 @@
       <p class="wrap film-note" data-i18n="film.note"></p>
     </section>
 
-    <!-- Vorher / nachher: dieselbe Stelle ohne und mit NightClient -->
+    <!-- Vorher / nachher: dieselbe Stelle ohne und mit Aetheris -->
     <section class="section compare-sec" id="vergleich" aria-labelledby="cmpTitle">
       <div class="wrap">
         <header class="section-head">
@@ -186,7 +186,7 @@
           <img src="assets/shots/compare-wv.jpg" alt="" data-i18n-alt="cmp.after" width="1920" height="1080" loading="lazy" decoding="async">
           <div class="compare-before"><img src="assets/shots/compare-vanilla.jpg" alt="" data-i18n-alt="cmp.before" width="1920" height="1080" loading="lazy" decoding="async"></div>
           <span class="compare-tag compare-tag-l" data-i18n="cmp.vanilla"></span>
-          <span class="compare-tag compare-tag-r">NightClient</span>
+          <span class="compare-tag compare-tag-r">Aetheris</span>
           <i class="compare-line" aria-hidden="true"></i>
           <input class="compare-range" type="range" min="0" max="100" value="50" data-i18n-aria="cmp.slider" aria-label="Vergleich">
         </div>
@@ -366,7 +366,7 @@
       <div>
         <a class="brand" href="#start">
           <svg viewBox="0 0 48 48" aria-hidden="true"><use href="#mark"/></svg>
-          <span>NightClient</span>
+          <span>Aetheris</span>
         </a>
         <p data-i18n="foot.tag">Fabric 1.21.11 Visual-Mod für Minecraft. Keine Cheats.</p>
       </div>
@@ -398,7 +398,7 @@
       </nav>
     </div>
     <div class="wrap footer-legal">
-      <span>© <span id="year"></span> NightClient</span>
+      <span>© <span id="year"></span> Aetheris</span>
       <span>Shader: <a href="https://www.complementary.dev" rel="noopener">Complementary Reimagined</a> · Complementary Development</span>
       <span data-i18n="foot.disclaimer">Kein offizielles Minecraft-Produkt. Nicht von Mojang oder Microsoft genehmigt oder mit ihnen verbunden.</span>
     </div>

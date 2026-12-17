@@ -10,7 +10,7 @@ web
 All Minecraft Java players (1.21.11, Fabric) who want a better-looking game: HUD, effects, world look, hand and item looks, cosmetics. They compare visual clients and decide by how good it looks in game. Site visitors read German, English, Ukrainian or Russian.
 
 ## Product Purpose
-NightClient is a Fabric mod (plus Windows launcher) that redesigns how Minecraft looks: HUD styles, hit and kill effects, sky, weather, particles, hand and item designs, cosmetics, and performance options. The website makes players want it, lets them create an account and download the launcher, and hosts the account dashboard, pricing and legal pages. Success: a visitor sees the visuals and creates an account.
+Aetheris is a Fabric mod (plus Windows launcher) that redesigns how Minecraft looks: HUD styles, hit and kill effects, sky, weather, particles, hand and item designs, cosmetics, and performance options. The website makes players want it, lets them create an account and download the launcher, and hosts the account dashboard, pricing and legal pages. Success: a visitor sees the visuals and creates an account.
 
 ## Positioning
 Visuals, HUD and comfort only; no cheats (no ESP, reach, wallhack). Everything is designed and drawn in-house (own textures, models, sounds), with a black-and-white identity and premium polish. Modules and configs are set up in game (right Shift menu), not on the website.
@@ -25,7 +25,7 @@ Visitors arrive from video/social clips of the mod. They download `WhiteVisuals-
 - No invented testimonials, user counts, reviews or benchmarks.
 
 ## Brand Commitments
-Name "NightClient". Page UI black and white (grey only where unavoidable); colour only inside module, cosmetic and in-game previews. Font Manrope (Delta-client-like layout). Dynamic-Island style navigation with the dashboard button on the far left. Ringed planet (Saturn) emblem shared with launcher and in-game menu. Decided 2026-12-11 by the user: the Modules and Cosmetics sections use black with ice blue #8fc4ff (the accent of their own config, like the in-game menu); the rest of the page stays black and white. Rejected earlier: cheap-looking CSS block models and flat isometric scenes.
+Name "Aetheris". Page UI black and white (grey only where unavoidable); colour only inside module, cosmetic and in-game previews. Font Manrope (Delta-client-like layout). Dynamic-Island style navigation with the dashboard button on the far left. Ringed planet (Saturn) emblem shared with launcher and in-game menu. Decided 2026-12-11 by the user: the Modules and Cosmetics sections use black with ice blue #8fc4ff (the accent of their own config, like the in-game menu); the rest of the page stays black and white. Rejected earlier: cheap-looking CSS block models and flat isometric scenes.
 
 ## Evidence on Hand
 In-game screenshots produced by the mod's game tests (`mod/build/run/prodGameTest/screenshots`, regenerated per run); existing site shots in `assets/shots/`. No testimonials, press or usage numbers exist.

@@ -1,6 +1,6 @@
-# Third-party software in NightClient
+# Third-party software in Aetheris
 
-NightClient is not an official Minecraft product. It is not approved by or associated with Mojang or Microsoft.
+Aetheris is not an official Minecraft product. It is not approved by or associated with Mojang or Microsoft.
 The jar contains no Minecraft files.
 
 ## Included in whitevisuals-<version>.jar (unmodified, as nested jar in META-INF/jars/)
@@ -18,8 +18,8 @@ SIL Open Font License 1.1 (OFL-1.1.txt).
 
 ## Not included: Sodium, Iris, Complementary Reimagined
 
-These are independent projects. NightClient does not contain, modify or redistribute them.
-The NightClient launcher (and the .mrpack) downloads the official, unmodified files directly from Modrinth
+These are independent projects. Aetheris does not contain, modify or redistribute them.
+The Aetheris launcher (and the .mrpack) downloads the official, unmodified files directly from Modrinth
 and verifies their SHA-1 and SHA-512 checksums. Their own licences apply:
 
 | Project | Authors | Licence | Page |

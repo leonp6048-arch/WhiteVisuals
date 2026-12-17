@@ -1,4 +1,4 @@
-/* NightClient-Konto im Launcher: Anmeldung beim Server, Sitzung, Look und Freunde, Übergabe an die Mod.
+/* Aetheris-Konto im Launcher: Anmeldung beim Server, Sitzung, Look und Freunde, Übergabe an die Mod.
    Reines Node, damit test/check.js es prüfen kann. */
 'use strict';
 const fs = require('node:fs');

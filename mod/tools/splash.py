@@ -1,4 +1,4 @@
-"""Wortmarke für den Startbildschirm (statt Mojang Studios): Saturn-Logo + „NightClient“ in Manrope, weiß auf transparent.
+"""Wortmarke für den Startbildschirm (statt Mojang Studios): Saturn-Logo + „Aetheris“ in Manrope, weiß auf transparent.
 
 Der Startbildschirm erscheint, bevor die Ressourcen des Spiels geladen sind: Splash.java liest diese Bilder direkt aus dem Jar
 und zeichnet sie 1:1 in Bildschirmpixeln, deshalb eine Datei je Höhe. Aufruf aus WhiteVisuals/: python mod/tools/splash.py
@@ -16,7 +16,7 @@ def wordmark(height):
     n = height * SS
     font = ImageFont.truetype(str(ROOT / "assets/fonts/manrope-latin.woff2"), round(n * 0.58))
     font.set_variation_by_axes([780])
-    text = "NightClient"
+    text = "Aetheris"
     gap = round(n * 0.3)
     text_w = round(font.getlength(text))
     img = Image.new("RGBA", (n + gap + text_w + SS * 2, n), (0, 0, 0, 0))

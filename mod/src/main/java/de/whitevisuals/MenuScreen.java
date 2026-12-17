@@ -68,7 +68,7 @@ public final class MenuScreen extends Screen {
     private final Map<String, float[]> columnArea = new HashMap<>();
 
     MenuScreen(Settings settings, Screen parent) {
-        super(Text.literal("NightClient"));
+        super(Text.literal("Aetheris Client"));
         this.settings = settings;
         this.parent = parent;
     }

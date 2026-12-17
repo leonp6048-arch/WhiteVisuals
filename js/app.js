@@ -859,7 +859,7 @@
       if (sum !== STATIC[1]) throw new Error('sha256');
       const anchor = document.createElement('a');
       anchor.href = URL.createObjectURL(blob);
-      anchor.download = 'NightClient-Setup.exe';
+      anchor.download = 'Aetheris-Setup.exe';
       anchor.click();
       setTimeout(() => URL.revokeObjectURL(anchor.href), 60000);
       openInfo(t('static.doneTitle'), `<p>${t('static.done')}</p><a class="btn btn-lg" href="${STATIC[2]}" download>${t('static.mod')}</a>`);

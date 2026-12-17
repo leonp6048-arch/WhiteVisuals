@@ -74,7 +74,7 @@ final class Discord {
         }
         JsonObject assets = new JsonObject();
         assets.addProperty("large_image", "logo");
-        assets.addProperty("large_text", "NightClient");
+        assets.addProperty("large_text", "Aetheris");
         activity.add("assets", assets);
         return activity;
     }

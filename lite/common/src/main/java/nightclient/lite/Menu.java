@@ -87,7 +87,7 @@ public final class Menu {
             if (lite.accent == Lite.ACCENTS[i]) d.round(cx + 0.5f, y + 4, 12, 12, 6, 0x50FFFFFF);
             d.round(cx + 3, y + 6.5f, 7, 7, 3.5f, 0xFF000000 | Lite.ACCENTS[i]);
         }
-        String version = "NightClient Lite " + Lite.VERSION;
+        String version = "Aetheris Lite " + Lite.VERSION;
         d.text(version, (d.screenWidth() - d.width(version, 0.9f, false)) / 2, y + 32, 0xFFFFFF, 0.5f, 0.9f, false);
     }
 

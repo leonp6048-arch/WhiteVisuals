@@ -1,4 +1,4 @@
-// NightClient Lite: kleine Ausgabe für andere Minecraft-Versionen. Gemeinsamer Kern in common/, je Version ein dünner Anschluss.
+// Aetheris Lite: kleine Ausgabe für andere Minecraft-Versionen. Gemeinsamer Kern in common/, je Version ein dünner Anschluss.
 //   gradlew build  →  mc1165/build/libs, mc263/build/libs      Starttest mit Bildern:  gradlew :mc263:runClient -Pshots
 plugins {
     id 'net.fabricmc.fabric-loom-remap' version '1.14-SNAPSHOT' apply false

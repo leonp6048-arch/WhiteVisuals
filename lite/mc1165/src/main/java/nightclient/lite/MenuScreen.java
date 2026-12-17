@@ -9,7 +9,7 @@ public final class MenuScreen extends Screen {
     private final Menu menu = new Menu();
 
     MenuScreen() {
-        super(new LiteralText("NightClient Lite"));
+        super(new LiteralText("Aetheris Lite"));
     }
 
     private static double pixels(double value) {

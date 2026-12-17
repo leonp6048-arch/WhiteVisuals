@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 
-/** Kern von NightClient Lite: Module, Einstellungen, HUD. Läuft unverändert in jeder Minecraft-Version (Java 8, keine Spiel-Klassen). */
+/** Kern von Aetheris Lite: Module, Einstellungen, HUD. Läuft unverändert in jeder Minecraft-Version (Java 8, keine Spiel-Klassen). */
 public final class Lite {
     /** aus der eigenen Mod-Datei gelesen */
     static final String VERSION = version();
@@ -84,9 +84,9 @@ public final class Lite {
         out.setProperty("accent", String.valueOf(accent));
         file().getParentFile().mkdirs();
         try (java.io.Writer writer = Files.newBufferedWriter(file().toPath(), StandardCharsets.UTF_8)) {
-            out.store(writer, "NightClient Lite");
+            out.store(writer, "Aetheris Lite");
         } catch (java.io.IOException error) {
-            System.err.println("NightClient Lite: " + error);
+            System.err.println("Aetheris Lite: " + error);
         }
     }
 

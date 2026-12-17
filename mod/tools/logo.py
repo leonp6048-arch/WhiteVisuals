@@ -1,6 +1,7 @@
-"""NightClient-Zeichen: ein N aus zwei ineinandergreifenden Klingen. Einzige Quelle für alle Fassungen.
+"""Aetheris-Zeichen: ein A wie ein Delta, einfarbig. Einzige Quelle für alle Fassungen.
 Schreibt die kleinen Stufen für den Mod (textures/gui/logo/<px>.png) und mit --icons auch App-Icons, Favicons und assets/logo.svg.
 Aufruf im Projektordner: python mod/tools/logo.py [--icons]"""
+import re
 import sys
 from pathlib import Path
 
@@ -16,23 +17,26 @@ def curve(a, b, c, n=14):
     return [tuple((1 - t) ** 2 * a[k] + 2 * t * (1 - t) * b[k] + t * t * c[k] for k in (0, 1)) for t in (i / n for i in range(n + 1))]
 
 
-# Zwei gleiche Klingen, die zweite um 180° gedreht: zusammen ein N. Punkte im 48er-Raster; dieselben Formen stehen als
-# SVG-Symbol „mark“ in index.html und launcher/ui/index.html
-BLADE = [(5, 43), (5, 14)] + curve((5, 14), (5, 5), (13, 5)) + [(17, 5), (39, 39.5), (14, 17.5), (14, 34)]
-BLADES = [BLADE, [(48 - x, 48 - y) for x, y in BLADE]]
-SHADES = [(WHITE, (160, 200, 255)), ((143, 190, 255), (86, 112, 255))]  # je Klinge oben → unten
+# Aetheris: ein A wie ein Delta. Linker Schenkel bis zur Spitze, der rechte setzt tiefer an (Schlitz), im Innenraum
+# schwebt ein kleines Dreieck. Punkte im 48er-Raster; dieselben Formen stehen als SVG-Symbol „mark“ in index.html
+SHAPES = [
+    [(21, 4), (28, 4), (13.5, 44), (4, 44)],
+    [(30.5, 10.5), (44, 44), (34.5, 44), (26.6, 21.2)],
+    [(19.4, 37.5), (29.4, 37.5), (24.4, 28.5)],
+]
 
 
-def blade(index, size, over=8):
+def mark(size, over=8):
+    """Einfarbige Maske des ganzen Zeichens"""
     img = Image.new("L", (size * over, size * over), 0)
-    ImageDraw.Draw(img).polygon([(x / 48 * size * over, y / 48 * size * over) for x, y in BLADES[index]], fill=255)
+    draw = ImageDraw.Draw(img)
+    for shape in SHAPES:
+        draw.polygon([(x / 48 * size * over, y / 48 * size * over) for x, y in shape], fill=255)
     return img.resize((size, size), Image.BOX)
 
 
-def mark(size):
-    """Einfarbige Maske: die zweite Klinge etwas blasser, damit beide Teile zu unterscheiden sind"""
-    from PIL import ImageChops
-    return ImageChops.lighter(blade(0, size), blade(1, size).point(lambda v: round(v * 0.72)))
+def svg_paths():
+    return "".join('<path fill="currentColor" d="M' + "L".join(f"{x:g} {y:g}" for x, y in shape) + 'Z"/>' for shape in SHAPES)
 
 
 def ramp(size, top, bottom):
@@ -42,11 +46,9 @@ def ramp(size, top, bottom):
 
 
 def coloured(size):
-    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    for index in (1, 0):
-        part = ramp(size, *SHADES[index]).convert("RGBA")
-        part.putalpha(blade(index, size))
-        img.alpha_composite(part)
+    """Einfarbig: Eisblau, ohne Verlauf"""
+    img = Image.new("RGBA", (size, size), ICE + (0,))
+    img.putalpha(mark(size))
     return img
 
 
@@ -97,6 +99,12 @@ def main():
         logo = coloured(1200)
         big.alpha_composite(logo, (424, 424))
         big.save(ROOT / "launcher/build/logo-2048.png", optimize=True)
+        coloured(184).save(ROOT / "launcher/ui/mark.png", optimize=True)
+        for page in ("index.html",):  # SVG-Symbol der Website
+            path = ROOT / page
+            html = path.read_text(encoding="utf-8")
+            html = re.sub(r'(<symbol id="mark" viewBox="0 0 48 48">)\s*.*?\s*(</symbol>)', lambda m: m.group(1) + "\n      " + svg_paths() + "\n    " + m.group(2), html, count=1, flags=re.S)
+            path.write_text(html, encoding="utf-8", newline="\n")
     print("ok", len(SIZES), "Logos")
 
 

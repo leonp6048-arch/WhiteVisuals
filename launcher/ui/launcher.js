@@ -316,7 +316,8 @@
     window.WVoxel.start();
     await document.fonts.ready;
     moveIndicator();
-    await pause(900);
+    // Startanimation (A, dann der Name) zu Ende zeigen, mindestens 2,7 s nach dem Laden der Seite
+    await pause(matchMedia('(prefers-reduced-motion: reduce)').matches ? 300 : Math.max(400, 2700 - performance.now()));
     $('#boot').classList.add('gone');
   })();
 })();

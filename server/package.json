@@ -2,7 +2,7 @@
   "name": "whitevisuals-server",
   "version": "0.4.10",
   "private": true,
-  "description": "NightClient backend: accounts, cosmetics and skin sync, friends, shop, updates, crash reports",
+  "description": "Aetheris backend: accounts, cosmetics and skin sync, friends, shop, updates, crash reports",
   "main": "src/index.js",
   "engines": {
     "node": ">=22.13"

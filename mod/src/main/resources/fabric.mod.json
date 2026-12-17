@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "whitevisuals",
   "version": "${version}",
-  "name": "NightClient",
+  "name": "Aetheris Client",
   "description": "HUD module im Schwarz-Weiß-Design.",
   "environment": "client",
   "entrypoints": {

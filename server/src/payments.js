@@ -43,12 +43,12 @@ async function price(db, user, kind, ref) {
   if (kind === 'item') {
     if (!shopItem(ref)) return { error: 'unknown_item' };
     if ((await ownedSet(db, user.id)).has(ref)) return { error: 'already_owned' };
-    return { cents: ITEM_PRICE.cents, title: `NightClient Cosmetic ${ref}` };
+    return { cents: ITEM_PRICE.cents, title: `Aetheris Cosmetic ${ref}` };
   }
   if (kind === 'plan') {
     if (!Object.hasOwn(PLANS, ref)) return { error: 'unknown_plan' };
     if (planStatus(planOf(user), Date.now()).lifetime) return { error: 'already_lifetime' };
-    return { cents: PLANS[ref].cents, title: `NightClient Tarif ${ref}` };
+    return { cents: PLANS[ref].cents, title: `Aetheris Tarif ${ref}` };
   }
   return { error: 'unknown_kind' };
 }

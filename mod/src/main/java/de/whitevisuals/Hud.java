@@ -876,7 +876,7 @@ public final class Hud {
     private float[] column(DrawContext context, MinecraftClient client) {
         columnWidth = 0;
         int y = pillShown("coords", "island.iscoords") && settings.number("layout.coordspill.x") < 0 ? 26 : 5; // Platz für die Koordinaten-Pille
-        if (settings.enabled("watermark")) y = chip(context, 5, y, Ui.Icon.LOGO, "NightClient", settings.color("watermark.color"));
+        if (settings.enabled("watermark")) y = chip(context, 5, y, Ui.Icon.LOGO, "Aetheris", settings.color("watermark.color"));
         if (settings.enabled("fps")) y = fps(context, client, y);
         if (settings.enabled("coords") && !Ui.clean) y = chip(context, 5, y, Ui.Icon.PIN, position(client), settings.color("coords.color"));
         if (settings.enabled("saturation")) {

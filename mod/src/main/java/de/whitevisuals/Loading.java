@@ -39,7 +39,7 @@ public final class Loading {
         Matrix3x2fStack matrices = context.getMatrices();
         matrices.pushMatrix();
         matrices.translate(0, (1 - ease) * 8);
-        String brand = "NightClient";
+        String brand = "Aetheris";
         float bw = 18 + 5 + Ui.boldWidth(brand) * 1.3f;
         matrices.pushMatrix();
         matrices.translate(cx - bw / 2, y);
@@ -71,7 +71,7 @@ public final class Loading {
             }
         }
         matrices.popMatrix();
-        String foot = "NightClient " + UpdateCheck.current() + " " + MainMenu.EDITION + "  ·  Minecraft 1.21.11";
+        String foot = "Aetheris " + UpdateCheck.current() + " " + MainMenu.EDITION + "  ·  Minecraft 1.21.11";
         Ui.text(context, foot, cx - Ui.width(foot) / 2f, height - 18, Ui.alpha(0x6C6C76, ease));
     }
 }
