@@ -445,14 +445,14 @@ public final class MenuScreen extends Screen {
     /** Configs, Design, HUD-Editor usw. als Symbole links in der Leiste */
     private void shortcuts(DrawContext context, float x, float y) {
         List<RailItem> items = railItems();
-        x += (SIDE_W - items.size() * 17) / 2f;
+        x += (SIDE_W - items.size() * 15) / 2f;
         for (RailItem item : items) {
-            boolean hover = over(x, y, 17, BAR_H), open = item.id().equals(panelId) && panelScreen != null;
-            if (hover || open) Ui.round(context, x + 1, y + 2, 15, BAR_H - 4, 5, open ? 0x2EFFFFFF : 0x18FFFFFF);
-            Ui.icon(context, item.icon(), x + 5, y + BAR_H / 2f - 3.5f, 7, hover || open ? WHITE : 0xA0FFFFFF);
-            if (hover) tip(context, item.label(), x + 8.5f, y);
-            spot(x, y, 17, BAR_H, false, (px, py, b) -> openPanel(item.id(), 24));
-            x += 17;
+            boolean hover = over(x, y, 15, BAR_H), open = item.id().equals(panelId) && panelScreen != null;
+            if (hover || open) Ui.round(context, x + 0.5f, y + 2, 14, BAR_H - 4, 5, open ? 0x2EFFFFFF : 0x18FFFFFF);
+            Ui.icon(context, item.icon(), x + 4, y + BAR_H / 2f - 3.5f, 7, hover || open ? WHITE : 0xA0FFFFFF);
+            if (hover) tip(context, item.label(), x + 7.5f, y);
+            spot(x, y, 15, BAR_H, false, (px, py, b) -> openPanel(item.id(), 24));
+            x += 15;
         }
     }
 
@@ -578,6 +578,7 @@ public final class MenuScreen extends Screen {
     private List<RailItem> railItems() {
         List<RailItem> items = new java.util.ArrayList<>(List.of(new RailItem("configs", Ui.Icon.SLIDERS, "Configs"),
             new RailItem("design", Ui.Icon.PALETTE, "Design"), new RailItem("hud", Ui.Icon.LAYOUT, tr("whitevisuals.module.layout"))));
+        if (client.world != null) items.add(new RailItem("hands", Ui.Icon.HAND, tr("whitevisuals.hands.title")));
         if (client.world != null) items.add(new RailItem("waypoints", Ui.Icon.PIN, tr("whitevisuals.module.waypoints")));
         items.add(new RailItem("friends", Ui.Icon.PERSON, tr("whitevisuals.module.friends")));
         items.add(new RailItem("events", Ui.Icon.CLOCK, tr("whitevisuals.events.title")));
@@ -589,6 +590,10 @@ public final class MenuScreen extends Screen {
         Sounds.play(true, volume());
         if (id.equals("hud")) {
             client.setScreen(new HudEditorScreen(settings, this));
+            return;
+        }
+        if (id.equals("hands")) {
+            client.setScreen(new HandEditorScreen(settings, this));
             return;
         }
         if (id.equals(panelId) && panelScreen != null) {

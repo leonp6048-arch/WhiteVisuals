@@ -14,6 +14,8 @@ public final class HudEditorScreen extends Screen {
     private final Screen parent;
     private Hud.Box dragging;
     private float grabX, grabY;
+    /** Fenster nach einem Rechtsklick, und für welches Element (null = Liste aller Widgets) */
+    private OptionPanel panel;
 
     /** Für den Spieltest: direkt aus dem Spiel geöffnet */
     public HudEditorScreen(Screen parent) {
@@ -63,6 +65,71 @@ public final class HudEditorScreen extends Screen {
         Ui.card(context, rx, ry, rw, 16, 8, 0xFFFFFF, 0.9f);
         if (overReset) Ui.outline(context, rx, ry, rw, 16, 8, 0xCCFFFFFF);
         Ui.text(context, reset, rx + 10, ry + 4, 0xFFFFFFFF);
+        if (panel != null) panel.draw(context, mouseX, mouseY);
+    }
+
+    /** Aus dem Chat: gleich mit dem Fenster des angeklickten Elements öffnen; null = keins getroffen */
+    static HudEditorScreen fromChat(double x, double y) {
+        for (int i = hud().boxes().size() - 1; i >= 0; i--) {
+            Hud.Box box = hud().boxes().get(i);
+            if (!contains(box, x, y)) continue;
+            HudEditorScreen screen = new HudEditorScreen(Visuals.settings, null);
+            screen.openAt = new double[] {x, y};
+            screen.openFor = box.id();
+            return screen;
+        }
+        return null;
+    }
+
+    private double[] openAt;
+    private String openFor;
+
+    @Override
+    protected void init() {
+        if (openFor != null) open(openFor, openAt[0], openAt[1]);
+        openFor = null;
+    }
+
+    /** Module, die in einem Element stecken: die linke Spalte und die Widgets sammeln mehrere */
+    private static java.util.List<String> modules(String id) {
+        return switch (id) {
+            case "column" -> java.util.List.of("watermark", "fps", "coords", "saturation", "hitcounter", "cps", "streak", "totems", "speed", "cooldowns");
+            case "coordspill" -> java.util.List.of("coords");
+            case "speedpill" -> java.util.List.of("speed");
+            case "gauge", "badges" -> java.util.List.of("widgets");
+            default -> java.util.List.of(id);
+        };
+    }
+
+    /** Rechtsklick-Fenster: Animation, Hintergrund, Größe und was im Element steht */
+    private void open(String id, double x, double y) {
+        java.util.List<String> modules = modules(id);
+        String name = id.equals("column") ? OptionPanel.tr("whitevisuals.editor.column") : OptionPanel.tr("whitevisuals.module." + modules.get(0));
+        panel = new OptionPanel(settings, name, 140).option("layout." + id + ".haanim").option("layout." + id + ".backdrop").option("layout." + id + ".scale");
+        for (String module : modules) if (Catalog.MODULES.containsKey(module)) panel.module(module);
+        if (modules.size() == 1 && Catalog.MODULES.containsKey(modules.get(0))) {
+            int room = 9; // lange Listen (etwa Tastenbelegungen) stehen im Menü
+            for (Catalog.Option option : Catalog.MODULES.get(modules.get(0)).options()) {
+                if (option.kind() != Catalog.Kind.KEY && room-- > 0) panel.option(option.key());
+            }
+        }
+        panel.button(OptionPanel.tr("whitevisuals.editor.again"), () -> hud().replay(id));
+        panel.button(OptionPanel.tr("whitevisuals.reset"), () -> {
+            for (String part : new String[] {"x", "y"}) settings.set("layout." + id + "." + part, "-1");
+            settings.set("layout." + id + ".scale", "100");
+            settings.set("layout." + id + ".haanim", "hapop");
+            settings.set("layout." + id + ".backdrop", "on");
+        });
+        panel.button(OptionPanel.tr("whitevisuals.editor.all"), () -> all(x, y));
+        panel.at((float) x, (float) y, width, height);
+    }
+
+    /** Alle Anzeigen zum An- und Ausschalten */
+    private void all(double x, double y) {
+        panel = new OptionPanel(settings, OptionPanel.tr("whitevisuals.editor.all"), 140).option("design.hudstyle").option("design.glassmode");
+        for (String module : new String[] {"island", "targethud", "watermark", "fps", "coords", "speed", "cps", "potions", "inventory", "keystrokes", "hotkeys", "arraylist",
+            "enchants", "itemcounter", "playtime", "compass", "armorhud", "notifications", "killcards", "widgets"}) if (Catalog.MODULES.containsKey(module)) panel.module(module);
+        panel.at((float) x, (float) y, width, height);
     }
 
     private static boolean contains(Hud.Box box, double x, double y) {
@@ -71,6 +138,8 @@ public final class HudEditorScreen extends Screen {
 
     @Override
     public boolean mouseClicked(Click click, boolean doubled) {
+        if (panel != null && panel.click(click.x(), click.y(), click.button())) return true;
+        panel = null;
         String reset = Text.translatable("whitevisuals.editor.reset").getString();
         float rw = Ui.width(reset) + 20, rx = (width - rw) / 2, ry = height - 26;
         if (click.x() >= rx && click.x() < rx + rw && click.y() >= ry && click.y() < ry + 16) {
@@ -83,9 +152,7 @@ public final class HudEditorScreen extends Screen {
             Hud.Box box = hud().boxes().get(i);
             if (!contains(box, click.x(), click.y())) continue;
             if (click.button() == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
-                settings.set("layout." + box.id() + ".x", "-1");
-                settings.set("layout." + box.id() + ".y", "-1");
-                settings.set("layout." + box.id() + ".scale", "100");
+                open(box.id(), click.x(), click.y());
                 return true;
             }
             dragging = box;
@@ -93,11 +160,13 @@ public final class HudEditorScreen extends Screen {
             grabY = (float) click.y() - box.y();
             return true;
         }
-        return false;
+        if (click.button() == GLFW.GLFW_MOUSE_BUTTON_RIGHT) all(click.x(), click.y());
+        return true;
     }
 
     @Override
     public boolean mouseDragged(Click click, double deltaX, double deltaY) {
+        if (panel != null && panel.drag(click.x())) return true;
         if (dragging == null) return false;
         // Gespeichert wird die linke obere Ecke in Promille, eingerastet an der Bildmitte
         float x = Math.max(0, Math.min(width - dragging.width(), (float) click.x() - grabX));
@@ -125,6 +194,7 @@ public final class HudEditorScreen extends Screen {
     @Override
     public boolean mouseReleased(Click click) {
         dragging = null;
+        if (panel != null) panel.release();
         return true;
     }
 

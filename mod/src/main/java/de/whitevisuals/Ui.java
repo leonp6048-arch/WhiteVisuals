@@ -280,7 +280,11 @@ final class Ui {
         outline(context, x, y, width, height, r, alpha(0xFFFFFF, 0.055f * Math.min(1, opacity)));
     }
 
+    /** HUD-Element ohne Hintergrund (HUD-Editor): card und black zeichnen dann nichts */
+    static boolean bare;
+
     static void card(DrawContext context, float x, float y, float width, float height, float radius, int accent, float opacity) {
+        if (bare) return;
         if (clean) {
             cleanCard(context, x, y, width, height, radius, accent, opacity);
             return;
@@ -305,6 +309,7 @@ final class Ui {
 
     /** Schwarzes Glas fürs Modulmenü: fast deckend schwarz, haarfeiner Rand, leise Lichtkante; tint färbt nur den Rand */
     static void black(DrawContext context, float x, float y, float width, float height, float radius, int tint, float opacity) {
+        if (bare) return;
         if (clean) {
             cleanCard(context, x, y, width, height, radius, tint, opacity);
             return;

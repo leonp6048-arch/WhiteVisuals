@@ -43,6 +43,10 @@ public final class HudGameTest implements FabricClientGameTest {
             sceneShots(context);
             return;
         }
+        if (Boolean.getBoolean("wv.v26")) {
+            v26Shots(context);
+            return;
+        }
         if (Boolean.getBoolean("wv.v25")) {
             v25Shots(context);
             return;
@@ -2267,6 +2271,79 @@ public final class HudGameTest implements FabricClientGameTest {
     }
 
     /** 0.5.4: NightClient-Zeichen, runde Pfeile, größere HUD-Schrift, Menü mit Umrandung statt Schaltern */
+    /** Hand-Editor und Rechtsklick-Fenster im HUD-Editor */
+    private void v26Shots(ClientGameTestContext context) {
+        context.waitForScreen(TitleScreen.class);
+        context.getInput().resizeWindow(1920, 1080);
+        context.runOnClient(client -> {
+            client.options.getGuiScale().setValue(3);
+            client.onResolutionChanged();
+        });
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            world.getClientWorld().waitForChunksRender();
+            for (String command : new String[] {"time set 13500", "gamerule spawn_mobs false", "gamerule advance_time false", "item replace entity @a weapon.offhand with shield", "item replace entity @a hotbar.0 with netherite_sword",
+                "effect give @a speed 900 1", "tp @a 0.5 -60 0.5 0 0"}) world.getServer().runCommand(command);
+            config("\"island\",\"watermark\",\"fps\",\"coords\",\"targethud\",\"potions\",\"keystrokes\",\"outline\"", "\"design.accent\":\"#8fc4ff\",\"design.menufps\":\"60\"");
+            context.waitTicks(40);
+            context.runOnClient(client -> client.setScreen(new de.whitevisuals.HandEditorScreen(null)));
+            context.waitTicks(15);
+            context.takeScreenshot("v26-hands");
+            // rechte Hand nach links oben ziehen, dann drehen, dann größer
+            drag(context, 1500, 700, 1300, 560);
+            context.getInput().scroll(3);
+            context.waitTicks(5);
+            context.takeScreenshot("v26-hands-moved");
+            context.getInput().holdKey(GLFW.GLFW_KEY_LEFT_SHIFT);
+            drag(context, 400, 700, 520, 640);
+            context.getInput().releaseKey(GLFW.GLFW_KEY_LEFT_SHIFT);
+            context.getInput().setCursorPos(1500, 700);
+            context.waitTick();
+            context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+            context.waitTicks(15);
+            context.takeScreenshot("v26-hands-panel");
+            float turned = context.computeOnClient(client -> de.whitevisuals.Visuals.value("viewmodel.roty"));
+            if (Math.abs(turned) < 5) throw new AssertionError("Umschalt + Ziehen dreht nicht: " + turned);
+            context.runOnClient(client -> client.currentScreen.close());
+            context.waitTicks(5);
+            // aus dem Chat: Rechtsklick auf die linke Spalte
+            context.runOnClient(client -> client.setScreen(new net.minecraft.client.gui.screen.ChatScreen("", false)));
+            context.waitTicks(5);
+            double[] at = context.computeOnClient(client -> de.whitevisuals.Visuals.testBox("column"));
+            context.getInput().setCursorPos(at[0] * 3, at[1] * 3);
+            context.waitTick();
+            context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+            context.waitTicks(10);
+            context.takeScreenshot("v26-chat-popup");
+            if (!context.computeOnClient(client -> client.currentScreen instanceof de.whitevisuals.HudEditorScreen)) throw new AssertionError("Chat: Rechtsklick öffnet den HUD-Editor nicht");
+            int fps = context.computeOnClient(client -> de.whitevisuals.Visuals.menuFps());
+            if (fps != 60) throw new AssertionError("FPS-Grenze " + fps);
+            context.getInput().setCursorPos(1000, 800);
+            context.waitTick();
+            context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+            context.waitTicks(2);
+            context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+            context.waitTicks(10);
+            context.takeScreenshot("v26-all");
+            context.runOnClient(client -> client.currentScreen.close());
+            config("\"island\",\"watermark\",\"fps\",\"coords\",\"potions\",\"keystrokes\"", "\"layout.column.backdrop\":\"off\",\"layout.keystrokes.backdrop\":\"off\"");
+            context.waitTicks(40);
+            context.takeScreenshot("v26-bare");
+        }
+    }
+
+    private static void drag(ClientGameTestContext context, double fromX, double fromY, double toX, double toY) {
+        context.getInput().setCursorPos(fromX, fromY);
+        context.waitTick();
+        context.getInput().holdMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+        context.waitTick();
+        for (int i = 1; i <= 5; i++) {
+            context.getInput().setCursorPos(fromX + (toX - fromX) * i / 5, fromY + (toY - fromY) * i / 5);
+            context.waitTick();
+        }
+        context.getInput().releaseMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+        context.waitTicks(8);
+    }
+
     private void v25Shots(ClientGameTestContext context) {
         context.waitForScreen(TitleScreen.class);
         context.getInput().resizeWindow(1920, 1080);

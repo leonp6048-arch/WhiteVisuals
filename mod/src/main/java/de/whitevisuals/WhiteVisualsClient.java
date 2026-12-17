@@ -209,6 +209,17 @@ public final class WhiteVisualsClient implements ClientModInitializer {
         });
 
         // Eigener Mauszeiger über jedem Menü
+        // Rechtsklick im offenen Chat auf eine Anzeige: HUD-Editor mit ihrem Fenster
+        net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
+            if (!(screen instanceof net.minecraft.client.gui.screen.ChatScreen)) return;
+            net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents.allowMouseClick(screen).register((chat, click) -> {
+                if (click.button() != org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_RIGHT || Visuals.hud == null) return true;
+                HudEditorScreen editor = HudEditorScreen.fromChat(click.x(), click.y());
+                if (editor == null) return true;
+                client.setScreen(editor);
+                return false;
+            });
+        });
         net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register((client, screen, w, h) ->
             net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.afterRender(screen).register((shown, context, mouseX, mouseY, delta) -> Cursor.draw(context, mouseX, mouseY)));
 

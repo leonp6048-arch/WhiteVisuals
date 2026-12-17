@@ -782,11 +782,25 @@ public final class Hud {
         if (last != null) {
             matrices.translate(tx, ty);
             matrices.scale(k, k);
+            appear(matrices, id, last, tx, ty, k);
             matrices.translate(-last[0], -last[1]);
         }
-        float[] box = element.draw();
+        float fade = Ui.fade;
+        Ui.fade = fade * Math.min(1, shown(id) * 1.6f);
+        Ui.bare = !settings.on("layout." + id + ".backdrop");
+        float[] box;
+        try {
+            box = element.draw();
+        } finally {
+            Ui.fade = fade;
+            Ui.bare = false;
+        }
         matrices.popMatrix();
         if (box == null || box[2] <= 0 || box[3] <= 0) return;
+        long now = System.currentTimeMillis();
+        long[] times = born.computeIfAbsent(id, key -> new long[] {now, now});
+        if (now - times[1] > 250) times[0] = now; // war weg und kommt wieder
+        times[1] = now;
         if (last == null) {
             tx = box[0];
             ty = box[1];
@@ -794,6 +808,49 @@ public final class Hud {
         }
         defaults.put(id, box);
         boxes.add(new Box(id, tx * SCALE, ty * SCALE, box[2] * k * SCALE, box[3] * k * SCALE));
+    }
+
+    /** Je Element: seit wann es zu sehen ist, wann es zuletzt gezeichnet wurde */
+    private final java.util.Map<String, long[]> born = new java.util.HashMap<>();
+
+    /** Einblenden noch einmal zeigen (Vorschau im HUD-Editor) */
+    void replay(String id) {
+        long[] times = born.get(id);
+        if (times != null) times[0] = System.currentTimeMillis();
+    }
+
+    /** Fortschritt des Einblendens, 0 … 1 in 340 ms; ohne Animation immer 1 */
+    private float shown(String id) {
+        if (settings.get("layout." + id + ".haanim").equals("hanone")) return 1;
+        long[] times = born.get(id);
+        long now = System.currentTimeMillis();
+        return times == null || now - times[1] > 250 ? 0 : Math.min(1, (now - times[0]) / 340f);
+    }
+
+    /** Einblend-Animation um die Mitte des Elements: Aufploppen, Hereingleiten von der nächsten Kante oder Umklappen */
+    private void appear(Matrix3x2fStack matrices, String id, float[] last, float tx, float ty, float k) {
+        float t = shown(id);
+        if (t >= 1) return;
+        float ease = 1 - (float) Math.pow(1 - t, 3), cx = last[2] / 2, cy = last[3] / 2;
+        switch (settings.get("layout." + id + ".haanim")) {
+            case "hapop" -> {
+                float back = 1 + 2.7f * (float) Math.pow(t - 1, 3) + 1.7f * (float) Math.pow(t - 1, 2), size = 0.55f + 0.45f * back; // schwingt leicht über
+                matrices.translate(cx, cy);
+                matrices.scale(size, size);
+                matrices.translate(-cx, -cy);
+            }
+            case "haslide" -> {
+                float mx = tx + cx * k, my = ty + cy * k;
+                float left = mx, right = width - mx, up = my, down = height - my, nearest = Math.min(Math.min(left, right), Math.min(up, down)), away = 40 * (1 - ease);
+                matrices.translate(nearest == left ? -away : nearest == right ? away : 0, nearest == left || nearest == right ? 0 : nearest == up ? -away : away);
+            }
+            case "haflip" -> {
+                matrices.translate(cx, cy);
+                matrices.scale(1, Math.max(0.02f, ease));
+                matrices.translate(-cx, -cy);
+            }
+            default -> { }
+        }
     }
 
     /** Größe eines Elements aus dem HUD-Editor (Mausrad), 0,5 … 2 */

@@ -213,6 +213,12 @@ public final class Visuals {
         if (waypoints != null) waypoints.add(net.minecraft.client.MinecraftClient.getInstance(), at, "mark");
     }
 
+    /** Für den Spieltest: Mitte eines HUD-Elements in GUI-Einheiten */
+    public static double[] testBox(String id) {
+        for (Hud.Box box : hud.boxes()) if (box.id().equals(id)) return new double[] {box.x() + box.width() / 2, box.y() + box.height() / 2};
+        throw new IllegalStateException("Nicht im Bild: " + id);
+    }
+
     public static void testTarget(net.minecraft.entity.Entity entity) {
         Stats.attacked(entity);
     }
@@ -993,6 +999,13 @@ public final class Visuals {
     }
 
     /** Anteil der Originalgröße für Gegenstände in der Ego-Ansicht */
+    /** Höchste Bildrate in offenen Menüs, 0 = keine eigene Grenze */
+    public static int menuFps() {
+        if (settings == null || net.minecraft.client.MinecraftClient.getInstance().currentScreen == null) return 0;
+        int limit = Math.round(settings.number("design.menufps"));
+        return limit == 0 ? 0 : Math.max(30, limit);
+    }
+
     public static float itemScale() {
         return on("miniitems") ? settings.number("miniitems.size") / 100f : 1f;
     }
