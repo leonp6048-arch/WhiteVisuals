@@ -1,6 +1,7 @@
-"""Aetheris-Zeichen: ein A wie ein Delta, einfarbig. Einzige Quelle für alle Fassungen.
+"""Aetheris-Zeichen: ein A mit Umlaufbahn, einfarbig. Einzige Quelle für alle Fassungen.
 Schreibt die kleinen Stufen für den Mod (textures/gui/logo/<px>.png) und mit --icons auch App-Icons, Favicons und assets/logo.svg.
 Aufruf im Projektordner: python mod/tools/logo.py [--icons]"""
+import math
 import re
 import sys
 from pathlib import Path
@@ -17,26 +18,51 @@ def curve(a, b, c, n=14):
     return [tuple((1 - t) ** 2 * a[k] + 2 * t * (1 - t) * b[k] + t * t * c[k] for k in (0, 1)) for t in (i / n for i in range(n + 1))]
 
 
-# Aetheris: ein A wie ein Delta. Linker Schenkel bis zur Spitze, der rechte setzt tiefer an (Schlitz), im Innenraum
-# schwebt ein kleines Dreieck. Punkte im 48er-Raster; dieselben Formen stehen als SVG-Symbol „mark“ in index.html
-SHAPES = [
-    [(21, 4), (28, 4), (13.5, 44), (4, 44)],
-    [(30.5, 10.5), (44, 44), (34.5, 44), (26.6, 21.2)],
-    [(19.4, 37.5), (29.4, 37.5), (24.4, 28.5)],
+# Aetheris: ein A, um das eine Umlaufbahn läuft. Zwei Schenkel (Spitze flach), davor ein Bogen um einen Mittelpunkt
+# unter dem Zeichen; um den Bogen ist das A ausgespart. Punkte im 48er-Raster; dieselben Formen stehen als SVG-Symbol
+# „mark“ in index.html und im Startbild von launcher/ui/index.html
+LEGS = [
+    [(20, 4), (28, 4), (14, 44), (5, 44)],
+    [(28, 4), (43, 44), (34, 44), (24, 15)],
 ]
+ORBIT = (24, 62, 32.75)       # Mittelpunkt und Radius des Bogens
+RING, GAP = 2.5, 5.0          # Breite des Bogens und der Aussparung darum
+SPAN, CUT = (224, 316), (216, 324)  # Winkel in Grad (0 = rechts, im Uhrzeigersinn, y nach unten)
 
 
 def mark(size, over=8):
     """Einfarbige Maske des ganzen Zeichens"""
-    img = Image.new("L", (size * over, size * over), 0)
+    n = size * over
+    k = n / 48
+    img = Image.new("L", (n, n), 0)
     draw = ImageDraw.Draw(img)
-    for shape in SHAPES:
-        draw.polygon([(x / 48 * size * over, y / 48 * size * over) for x, y in shape], fill=255)
+    for leg in LEGS:
+        draw.polygon([(x * k, y * k) for x, y in leg], fill=255)
+    cx, cy, r = ORBIT
+
+    def arc(width, span, value):
+        outer = r + width / 2
+        draw.arc([(cx - outer) * k, (cy - outer) * k, (cx + outer) * k, (cy + outer) * k], span[0], span[1], fill=value, width=max(1, round(width * k)))
+
+    arc(GAP, CUT, 0)
+    arc(RING, SPAN, 255)
     return img.resize((size, size), Image.BOX)
 
 
-def svg_paths():
-    return "".join('<path fill="currentColor" d="M' + "L".join(f"{x:g} {y:g}" for x, y in shape) + 'Z"/>' for shape in SHAPES)
+def svg_arc(span):
+    cx, cy, r = ORBIT
+    point = lambda a: (cx + r * math.cos(math.radians(a)), cy + r * math.sin(math.radians(a)))
+    (x1, y1), (x2, y2) = point(span[0]), point(span[1])
+    return f"M{x1:.2f} {y1:.2f}A{r:g} {r:g} 0 0 1 {x2:.2f} {y2:.2f}"
+
+
+def svg_paths(prefix="m"):
+    """Schenkel mit ausgesparter Bahn (SVG-Maske), dazu die Bahn als Strich"""
+    legs = "".join('<path d="M' + "L".join(f"{x:g} {y:g}" for x, y in leg) + 'Z"/>' for leg in LEGS)
+    return (f'<mask id="{prefix}cut" maskUnits="userSpaceOnUse" x="0" y="0" width="48" height="48"><rect width="48" height="48" fill="#fff"/>'
+            f'<path d="{svg_arc(CUT)}" fill="none" stroke="#000" stroke-width="{GAP:g}"/></mask>'
+            f'<g fill="currentColor" mask="url(#{prefix}cut)">{legs}</g>'
+            f'<path d="{svg_arc(SPAN)}" fill="none" stroke="currentColor" stroke-width="{RING:g}"/>')
 
 
 def ramp(size, top, bottom):

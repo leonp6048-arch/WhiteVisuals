@@ -187,19 +187,19 @@ main { position: relative; z-index: 1; min-width: 0; }
 .toast { position: fixed; z-index: 50; left: 50%; bottom: 24px; translate: -50% 0; max-width: calc(100% - 32px); padding: 11px 18px; border-radius: 13px; background: var(--text); color: var(--bg); font-size: 13px; font-weight: 650; box-shadow: 0 16px 50px rgb(0 0 0 / .4); animation: toast .35s var(--ease); }
 @keyframes toast { from { opacity: 0; translate: -50% 12px; } }
 .boot { position: fixed; inset: 0; z-index: 30; display: grid; place-content: center; background: radial-gradient(ellipse 70% 50% at 50% 115%, #22406f, transparent 70%), #070a13; transition: opacity .6s, visibility .6s; }
-/* Start: erst steht das A, dann gleitet der Name heraus (zusammen 2,4 s; launcher.js wartet darauf) */
+/* Start: erst baut sich das A mit seiner Bahn auf, dann gleitet der Name heraus (zusammen 2,4 s; launcher.js wartet darauf) */
 .boot { grid-auto-flow: row; justify-items: center; gap: 14px; }
 .boot-mark { display: flex; align-items: center; color: var(--ice); filter: drop-shadow(0 0 26px rgb(143 196 255 / .35)); }
 .boot-mark svg { width: 86px; height: 86px; fill: currentColor; overflow: visible; }
 .boot-mark .b1 { animation: boot-up .75s var(--ease) both; }
 .boot-mark .b2 { animation: boot-down .75s .12s var(--ease) both; }
-.boot-mark .b3 { transform-origin: 24.4px 34px; animation: boot-pop .55s .5s cubic-bezier(.34, 1.56, .64, 1) both; }
+.boot-mark .b3 { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-dasharray: 1; stroke-dashoffset: 1; animation: boot-orbit .7s .45s var(--ease) forwards; } /* die Bahn zeichnet sich um das A */
 .boot-word { display: flex; overflow: hidden; max-width: 0; margin-left: 0; font: 800 64px/1 "Manrope", "Segoe UI", sans-serif; letter-spacing: .02em; animation: boot-open .9s 1s var(--ease) forwards; }
 .boot-word i { font-style: normal; opacity: 0; translate: -18px 0; filter: blur(8px); animation: boot-letter .6s calc(1.05s + var(--i) * 70ms) var(--ease) forwards; }
 .boot-sub { font: 700 12px/1 "Manrope", sans-serif; letter-spacing: .62em; margin-right: -.62em; color: var(--soft); opacity: 0; animation: boot-fade .7s 1.7s var(--ease) forwards; }
 @keyframes boot-up { from { opacity: 0; translate: 0 22px; } }
 @keyframes boot-down { from { opacity: 0; translate: 0 -22px; } }
-@keyframes boot-pop { from { opacity: 0; scale: 0; } }
+@keyframes boot-orbit { to { stroke-dashoffset: 0; } }
 @keyframes boot-open { to { max-width: 320px; margin-left: 4px; } }
 @keyframes boot-letter { to { opacity: 1; translate: 0 0; filter: none; } }
 @keyframes boot-fade { from { translate: 0 6px; } to { opacity: 1; translate: 0 0; } }

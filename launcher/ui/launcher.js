@@ -139,7 +139,7 @@
   let friends = null; // letzter Stand der Freundesliste
   function renderAccount() {
     const { me, beta } = data.account;
-    $('#gate').hidden = signedIn();
+    $('#gate').hidden = signedIn() || !data.account.required; // Konten pausiert: kein Anmeldefenster
     if (!me) return;
     const status = window.WV.planStatus(me.plan, Date.now());
     $('#accName').textContent = me.name;

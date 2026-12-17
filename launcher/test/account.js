@@ -26,10 +26,11 @@ module.exports = async function check(root) {
   await assert.rejects(account.call('', 'GET', '/api/health', { fetchImpl: fake }), { code: 'noServer' });
 
   /* Spielen nur mit aktivem Tarif */
-  assert.strictEqual(account.mayPlay(null), false);
-  assert.strictEqual(account.mayPlay({ plan: null }), false);
-  assert.strictEqual(account.mayPlay({ plan: { id: 'life', start: 1, end: null } }), true);
-  assert.strictEqual(account.mayPlay({ plan: { id: 'd30', start: 1, end: 2 } }, 3), false, 'abgelaufen');
+  assert.strictEqual(account.mayPlay(null, Date.now(), true), false);
+  assert.strictEqual(account.mayPlay({ plan: null }, Date.now(), true), false);
+  assert.strictEqual(account.mayPlay({ plan: { id: 'life', start: 1, end: null } }, Date.now(), true), true);
+  assert.strictEqual(account.mayPlay({ plan: { id: 'd30', start: 1, end: 2 } }, 3, true), false, 'abgelaufen');
+  assert.strictEqual(account.mayPlay(null), true, 'Konten pausiert: Spielen ohne Anmeldung');
 
   /* Sitzung: verschlüsselt gespeichert, kaputte Datei = abgemeldet */
   const file = path.join(root, 'session.bin');

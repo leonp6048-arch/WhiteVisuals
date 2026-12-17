@@ -843,17 +843,29 @@
 
   /* Ohne Server liegt das Setup in Teilen: laden, zusammensetzen, Prüfsumme vergleichen, speichern */
   let joining = false;
+  // Service Worker (sw.js) fügt die Setup-Teile beim Herunterladen zusammen: der Download startet sofort
+  if (STATIC && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
   async function joinSetup() {
     if (joining) return;
+    if (navigator.serviceWorker?.controller && STATIC[3]) {
+      location.assign(`download/Aetheris-Setup.exe?src=${encodeURIComponent(DOWNLOAD_URL)}&n=${STATIC[0]}&size=${STATIC[3]}`);
+      setTimeout(() => openInfo(t('static.doneTitle'), `<p>${t('static.done')}</p><a class="btn btn-lg" href="${STATIC[2]}" download>${t('static.mod')}</a>`), 800);
+      return;
+    }
     joining = true;
     try {
-      const count = Number(STATIC[0]), parts = [];
-      for (let i = 1; i <= count; i++) {
-        toast(t('static.loading', { n: i, all: count }));
-        const response = await fetch(`${DOWNLOAD_URL}.part${i}`);
+      // ohne Service Worker: alle Teile gleichzeitig laden, dann zusammensetzen
+      const count = Number(STATIC[0]);
+      let loaded = 0;
+      toast(t('static.loading', { n: 0, all: count }));
+      const parts = await Promise.all(Array.from({ length: count }, async (_, i) => {
+        const response = await fetch(`${DOWNLOAD_URL}.part${i + 1}`);
         if (!response.ok) throw new Error(String(response.status));
-        parts.push(await response.arrayBuffer());
-      }
+        const bytes = await response.arrayBuffer();
+        toast(t('static.loading', { n: ++loaded, all: count }));
+        return bytes;
+      }));
       const blob = new Blob(parts, { type: 'application/octet-stream' });
       const sum = [...new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()))].map((b) => b.toString(16).padStart(2, '0')).join('');
       if (sum !== STATIC[1]) throw new Error('sha256');

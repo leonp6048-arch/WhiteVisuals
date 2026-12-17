@@ -28,8 +28,12 @@ async function call(server, method, route, { token, body, fetchImpl = fetch } = 
   return data;
 }
 
+/* Konto zum Spielen nötig? Aus, solange Konten pausiert sind (Server offline, Website ohne Anmeldung, Beta kostenlos).
+   Shop-Cosmetics bleiben ans Konto gebunden (writeOwned). Wieder einschalten, wenn der Server zurück ist. */
+const ACCOUNT_REQUIRED = false;
+
 /* Darf gespielt werden? Aktiver Tarif (in der Beta hat jedes Konto einen) */
-const mayPlay = (me, now = Date.now()) => Boolean(me) && planStatus(me.plan, now).active;
+const mayPlay = (me, now = Date.now(), required = ACCOUNT_REQUIRED) => !required || Boolean(me) && planStatus(me.plan, now).active;
 
 /* ---------- Sitzung: verschlüsselt auf der Festplatte (Windows-Anmeldung), sonst nur im Speicher ---------- */
 
@@ -65,4 +69,4 @@ function writeLinkCode(instance, code) {
   fs.writeFileSync(file, `${code}\n`);
 }
 
-module.exports = { call, mayPlay, readSession, writeSession, writeOwned, writeLinkCode };
+module.exports = { ACCOUNT_REQUIRED, call, mayPlay, readSession, writeSession, writeOwned, writeLinkCode };

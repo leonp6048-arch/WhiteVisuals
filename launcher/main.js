@@ -120,7 +120,7 @@ function snapshot() {
     appVersion: VERSION,
     updates,
     canSend: Boolean(release.server),
-    account: { state: session.state, me: session.me, beta: session.beta, mayPlay: account.mayPlay(session.me) },
+    account: { state: session.state, me: session.me, beta: session.beta, mayPlay: account.mayPlay(session.me), required: account.ACCOUNT_REQUIRED },
     server: release.server,
     ms: { setUp: Boolean(release.msClientId), pending: msLogin && !msLogin.cancelled ? { userCode: msLogin.userCode, url: msLogin.url } : null },
   };

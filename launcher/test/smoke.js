@@ -51,9 +51,11 @@ app.on('browser-window-created', (_, win) => {
       const saved = () => JSON.parse(fs.readFileSync(path.join(user, 'settings.json'), 'utf8'));
       await wait(1500);
       assert.deepStrictEqual(await run('[typeof require, typeof process, Object.keys(window.launcher).length]'), ['undefined', 'undefined', 21], 'Oberfläche läuft abgeschottet');
-      // Ohne Anmeldung: Anmeldefenster davor, Spielen gesperrt
-      assert.ok(await run('!document.querySelector("#gate").hidden'), 'Anmeldung zuerst');
-      assert.ok(await run('document.querySelector("#play").disabled'), 'ohne Konto kein Spielen');
+      // Ohne Anmeldung: solange Konten pausiert sind (account.ACCOUNT_REQUIRED), kein Anmeldefenster und Spielen frei; sonst umgekehrt
+      const required = require('../lib/account.js').ACCOUNT_REQUIRED;
+      assert.strictEqual(await run('!document.querySelector("#gate").hidden'), required, 'Anmeldefenster nur mit Kontopflicht');
+      if (required) assert.ok(await run('document.querySelector("#play").disabled'), 'ohne Konto kein Spielen');
+      else assert.ok(await run('!document.querySelector("#play").disabled'), 'Spielen ohne Konto');
       await shot('login');
       await run(`{ const f = document.querySelector("#loginForm"); f.elements.login.value = "SmokeTest"; f.elements.password.value = "falsch-123"; f.requestSubmit(); }`);
       await wait(1500);
