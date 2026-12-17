@@ -928,3 +928,13 @@ html { scrollbar-color: #5a5a5a #000; }
 @media (prefers-reduced-motion: reduce) {
   .cbar i::after, .mod-win[open] { animation: none; }
 }
+
+/* Kopf: großer Stern in mattem Lila über der Wortmarke; der Name gesperrt, darunter „Client“ klein und weit gespreizt */
+.hero-mark { width: clamp(84px, 11vw, 132px); height: auto; color: #9b87d2; filter: drop-shadow(0 10px 40px rgb(0 0 0 / .55)); animation: hero-mark-in 1.1s cubic-bezier(.16, 1, .3, 1) both; }
+.wordmark { display: grid; justify-items: center; gap: 10px; margin: 0; line-height: 1; }
+.wordmark span { font-size: clamp(3rem, 9vw, 5.6rem); font-weight: 800; letter-spacing: .14em; margin-right: -.14em; text-transform: uppercase; }
+.wordmark small { font-size: clamp(.72rem, 1.1vw, .9rem); font-weight: 700; letter-spacing: .7em; margin-right: -.7em; text-transform: uppercase; color: rgb(255 255 255 / .62); }
+@keyframes hero-mark-in { from { opacity: 0; scale: .6; rotate: -90deg; } }
+@media (prefers-reduced-motion: reduce) { .hero-mark { animation: none; } }
+/* Logo überall auf der Seite (Kopfzeile, Fuß, Fenster): mattes Lila */
+svg:has(> use[href="#mark"]) { color: #9b87d2; }

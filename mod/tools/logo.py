@@ -11,14 +11,14 @@ from PIL import Image, ImageDraw, ImageFilter
 ROOT = Path(__file__).resolve().parents[2]
 ASSETS = ROOT / "mod/src/main/resources/assets/whitevisuals"
 SIZES = [12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 36, 40, 44, 48, 56, 64, 72, 80, 96, 112, 128]  # dieselbe Liste steht in Ui.java
-ICE, WHITE = (143, 196, 255), (255, 255, 255)
+ICE, WHITE = (155, 135, 210), (255, 255, 255)  # ICE heißt noch so, ist aber das matte Lila des Logos
 
 
 def curve(a, b, c, n=14):
     return [tuple((1 - t) ** 2 * a[k] + 2 * t * (1 - t) * b[k] + t * t * c[k] for k in (0, 1)) for t in (i / n for i in range(n + 1))]
 
 
-# Aetheris: ein vierzackiger Stern („Aether“ = Himmel), darin ein A als Aussparung. Punkte im 48er-Raster; dieselbe
+# Aetheris: ein vierzackiger Stern („Aether“ = Himmel), darin ein ausgesparter Stern und in dessen Mitte ein kleiner Stern. Punkte im 48er-Raster; dieselbe
 # Form steht als SVG-Symbol „mark“ in index.html und im Launcher (launcher/ui/index.html, Leiste und Startbild)
 def _star(cx, cy, outer, inner, points=4):
     import math
@@ -27,7 +27,8 @@ def _star(cx, cy, outer, inner, points=4):
 
 
 SHAPE = _star(24, 24, 23, 7.5)
-HOLE = [(24, 13), (30, 31.5), (26.8, 31.5), (24, 22.5), (21.2, 31.5), (18, 31.5)]
+HOLE = _star(24, 24, 15, 4.6)
+INNER = _star(24, 24, 8.5, 2.7)
 
 
 def mark(size, over=8):
@@ -38,11 +39,12 @@ def mark(size, over=8):
     draw = ImageDraw.Draw(img)
     draw.polygon([(x * k, y * k) for x, y in SHAPE], fill=255)
     draw.polygon([(x * k, y * k) for x, y in HOLE], fill=0)
+    draw.polygon([(x * k, y * k) for x, y in INNER], fill=255)
     return img.resize((size, size), Image.BOX)
 
 
 def svg_d():
-    return "".join("M" + "L".join(f"{x:g} {y:g}" for x, y in shape) + "Z" for shape in (SHAPE, HOLE))
+    return "".join("M" + "L".join(f"{x:g} {y:g}" for x, y in shape) + "Z" for shape in (SHAPE, HOLE, INNER))
 
 
 def svg_paths():

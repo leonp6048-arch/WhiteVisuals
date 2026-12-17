@@ -119,7 +119,7 @@
   }
 
   const ACCENTS = { ice: '#8fc4ff', peach: '#ffb48a', amber: '#ffc46b', ember: '#ff8a6b', sakura: '#ff9ccf', mint: '#7ee0b0', cyan: '#79dcff', violet: '#b49cff', mono: '#e6e8ee' };
-  const SCENE_ACCENT = { saturn: 'ice', spring: 'sakura', summer: 'amber', autumn: 'ember', winter: 'ice', aurora: 'cyan' };
+  const SCENE_ACCENT = { saturn: 'violet', spring: 'sakura', summer: 'amber', autumn: 'ember', winter: 'ice', aurora: 'cyan' };
 
   function renderSettings() {
     const { settings, maxRam } = data;

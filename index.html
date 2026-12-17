@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#000000">
   <!-- Adresse des Aetheris-Servers; leer = dieselbe Adresse wie diese Seite -->
   <meta name="wv-api" content="">
-  <meta name="wv-download" content="releases/v0.6.8/WhiteVisuals-Setup.exe">
+  <meta name="wv-download" content="releases/v0.6.9/WhiteVisuals-Setup.exe">
   <title>Aetheris Client – Fabric 1.21.11 Visual-Mod für Minecraft</title>
   <meta name="description" content="Aetheris ist eine reine Visual-Mod für Minecraft (Fabric 1.21.11): Optik, HUD und Animationen. Keine Cheats.">
   <link rel="icon" href="assets/icon-64.png" type="image/png">
@@ -20,7 +20,7 @@
   <!-- Logo-Signet: Aetheris-A, einfarbig -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <symbol id="mark" viewBox="0 0 48 48">
-      <path fill="currentColor" fill-rule="evenodd" d="M24 1L29.3 18.7L47 24L29.3 29.3L24 47L18.7 29.3L1 24L18.7 18.7ZM24 13L30 31.5L26.8 31.5L24 22.5L21.2 31.5L18 31.5Z"/>
+      <path fill="currentColor" fill-rule="evenodd" d="M24 1L29.3 18.7L47 24L29.3 29.3L24 47L18.7 29.3L1 24L18.7 18.7ZM24 9L27.25 20.75L39 24L27.25 27.25L24 39L20.75 27.25L9 24L20.75 20.75ZM24 15.5L25.91 22.09L32.5 24L25.91 25.91L24 32.5L22.09 25.91L15.5 24L22.09 22.09Z"/>
     </symbol>
   </svg>
 
@@ -69,73 +69,16 @@
       <div class="hero-w-shade" aria-hidden="true"></div>
       <canvas class="hero-w-snow" id="snow" aria-hidden="true"></canvas>
       <div class="wrap hero-w-copy">
-        <h1 id="heroTitle" data-i18n="hero.title">Aetheris</h1>
+        <svg class="hero-mark" viewBox="0 0 48 48" aria-hidden="true"><use href="#mark"/></svg>
+        <h1 id="heroTitle" class="wordmark"><span>Aetheris</span><small>Client</small></h1>
         <p class="lead" data-i18n="hero.w.lead"></p>
         <div class="row">
           <button class="btn btn-solid btn-lg" type="button" data-action="register" data-i18n="hero.cta">Konto erstellen</button>
-          <a class="btn btn-lg btn-ghost" href="#kampf" data-i18n="story.more"></a>
         </div>
         <p class="hero-w-meta" data-i18n="hero.w.meta"></p>
       </div>
-      <figure class="hero-w-gui">
-        <img src="assets/shots/clickgui.png?v=3" alt="" data-i18n-alt="hero.w.gui" width="1345" height="598" decoding="async">
-        <figcaption data-i18n="hero.w.guicap"></figcaption>
-      </figure>
     </section>
 
-    <!-- 2 Ein Kampf, beim Scrollen: vier echte Bilder aus dem Spiel -->
-    <section class="story on-dark" id="kampf" data-i18n-aria="story.nav" aria-label="Kampf">
-      <div class="story-stage" aria-hidden="true">
-          <img class="story-frame story-frame-aim is-on" src="assets/shots/story-1-aim-960.jpg" srcset="assets/shots/story-1-aim-960.jpg 960w, assets/shots/story-1-aim.jpg 1920w" sizes="100vw" alt="" width="1920" height="1080" loading="lazy" decoding="async">
-          <img class="story-frame story-frame-hit" src="assets/shots/story-2-hit-960.jpg" srcset="assets/shots/story-2-hit-960.jpg 960w, assets/shots/story-2-hit.jpg 1920w" sizes="100vw" alt="" width="1920" height="1080" loading="lazy" decoding="async">
-          <img class="story-frame story-frame-kill" src="assets/shots/story-3-kill-960.jpg" srcset="assets/shots/story-3-kill-960.jpg 960w, assets/shots/story-3-kill.jpg 1920w" sizes="100vw" alt="" width="1920" height="1080" loading="lazy" decoding="async">
-          <img class="story-frame story-frame-after" src="assets/shots/story-4-after-960.jpg" srcset="assets/shots/story-4-after-960.jpg 960w, assets/shots/story-4-after.jpg 1920w" sizes="100vw" alt="" width="1920" height="1080" loading="lazy" decoding="async">
-        <div class="story-floor"></div>
-      </div>
-      <nav class="story-steps" data-i18n-aria="story.nav" aria-label="Kampf">
-        <div class="story-steps-in">
-        <ol>
-            <li><a href="#step-aim" data-step="0" aria-current="step"><b>01</b><span data-i18n="story.aim.tab">aim</span></a></li>
-            <li><a href="#step-hit" data-step="1"><b>02</b><span data-i18n="story.hit.tab">hit</span></a></li>
-            <li><a href="#step-kill" data-step="2"><b>03</b><span data-i18n="story.kill.tab">kill</span></a></li>
-            <li><a href="#step-after" data-step="3"><b>04</b><span data-i18n="story.after.tab">after</span></a></li>
-        </ol>
-        <i class="story-rail" aria-hidden="true"><i id="storyRail"></i></i>
-        </div>
-      </nav>
-      <div class="story-beats">
-        <article class="story-beat" id="step-aim" data-step="0">
-          <div class="wrap">
-            <h2 data-i18n="story.aim.title"></h2>
-            <p data-i18n="story.aim.text"></p>
-            <p class="story-mod"><span data-i18n="story.aim.mod"></span></p>
-          </div>
-        </article>
-        <article class="story-beat" id="step-hit" data-step="1">
-          <div class="wrap">
-            <h2 data-i18n="story.hit.title"></h2>
-            <p data-i18n="story.hit.text"></p>
-            <p class="story-mod"><span data-i18n="story.hit.mod"></span></p>
-          </div>
-        </article>
-        <article class="story-beat" id="step-kill" data-step="2">
-          <div class="wrap">
-            <h2 data-i18n="story.kill.title"></h2>
-            <p data-i18n="story.kill.text"></p>
-            <p class="story-mod"><span data-i18n="story.kill.mod"></span></p>
-          </div>
-        </article>
-        <article class="story-beat" id="step-after" data-step="3">
-          <div class="wrap">
-            <h2 data-i18n="story.after.title"></h2>
-            <p data-i18n="story.after.text"></p>
-            <p class="story-mod"><span data-i18n="story.after.mod"></span></p>
-          </div>
-        </article>
-      </div>
-    </section>
-
-    <!-- 3 Filmstreifen: weitere Module, Bild für Bild -->
     <section class="film on-dark" id="film" aria-labelledby="filmTitle">
       <div class="wrap film-head">
         <h2 id="filmTitle" data-i18n="film.title" data-split></h2>
@@ -372,7 +315,6 @@
       </div>
       <nav data-i18n-aria="foot.page">
         <h2 data-i18n="foot.page">Seite</h2>
-        <a href="#kampf" data-i18n="story.nav">Ein Kampf in vier Momenten</a>
         <a href="#film" data-i18n="film.title">Bild für Bild aus dem Spiel</a>
         <a href="#funktionen" data-i18n="nav.modules">Module</a>
         <a href="#cosmetics" data-i18n="menu.cosmetics">Cosmetics</a>

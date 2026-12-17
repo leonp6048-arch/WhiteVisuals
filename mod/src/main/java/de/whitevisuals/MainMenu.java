@@ -26,7 +26,7 @@ public final class MainMenu {
     static final String EDITION = "Nova";
 
     /** Akzent passend zum Menü-Hintergrund, dieselben Farben wie im Launcher (launcher/ui/launcher.js, SCENE_ACCENT) */
-    private static final java.util.Map<String, Integer> SCENE_ACCENT = java.util.Map.of("mbsaturn", 0x8FC4FF, "mbspring", 0xFF9CCF,
+    private static final java.util.Map<String, Integer> SCENE_ACCENT = java.util.Map.of("mbsaturn", 0xB49CFF, "mbspring", 0xFF9CCF,
         "mbsummer", 0xFFC46B, "mbautumn", 0xFF8A6B, "mbwinter", 0x8FC4FF, "mbaurora", 0x79DCFF);
 
     static int accent() {
