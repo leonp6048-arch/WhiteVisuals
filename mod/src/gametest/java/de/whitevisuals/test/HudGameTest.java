@@ -43,6 +43,10 @@ public final class HudGameTest implements FabricClientGameTest {
             sceneShots(context);
             return;
         }
+        if (Boolean.getBoolean("wv.v27")) {
+            fireShots(context);
+            return;
+        }
         if (Boolean.getBoolean("wv.v26")) {
             v26Shots(context);
             return;
@@ -2271,6 +2275,32 @@ public final class HudGameTest implements FabricClientGameTest {
     }
 
     /** 0.5.4: Aetheris-Zeichen, runde Pfeile, größere HUD-Schrift, Menü mit Umrandung statt Schaltern */
+    /** Feuer-Aura der Hand: still, beim Drehen nach rechts und links, hoch eingestellt */
+    private void fireShots(ClientGameTestContext context) {
+        context.waitForScreen(TitleScreen.class);
+        context.getInput().resizeWindow(1920, 1080);
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            world.getClientWorld().waitForChunksRender();
+            for (String command : new String[] {"gamerule spawn_mobs false", "gamerule advance_time false", "item replace entity @a weapon.offhand with shield",
+                "item replace entity @a hotbar.0 with netherite_sword", "tp @a 0.5 -60 0.5 0 -5"}) world.getServer().runCommand(command);
+            for (String[] look : new String[][] {{"18000", "#ff7a2a\",\"fireaura.color2\":\"#ffd27a", "55"}, {"18000", "#8fc4ff\",\"fireaura.color2\":\"#ffffff", "55"},
+                {"6000", "#ff7a2a\",\"fireaura.color2\":\"#ffd27a", "55"}, {"18000", "#ff7a2a\",\"fireaura.color2\":\"#ffd27a", "100"}}) {
+                world.getServer().runCommand("time set " + look[0]);
+                config("\"fireaura\"", "\"fireaura.color\":\"" + look[1] + "\",\"fireaura.height\":\"" + look[2] + "\"");
+                context.waitTicks(40);
+                context.takeScreenshot("v27-fire-" + look[0] + "-" + look[1].substring(1, 4) + "-" + look[2]);
+            }
+            for (int dir : new int[] {1, -1}) { // Kamera dreht schnell: die Flammen bleiben zurück
+                for (int i = 0; i < 6; i++) {
+                    context.runOnClient(client -> client.player.setYaw(client.player.getYaw() + dir * 9));
+                    context.waitTick();
+                }
+                context.takeScreenshot("v27-fire-turn" + (dir > 0 ? "right" : "left"));
+                context.waitTicks(30);
+            }
+        }
+    }
+
     /** Hand-Editor und Rechtsklick-Fenster im HUD-Editor */
     private void v26Shots(ClientGameTestContext context) {
         context.waitForScreen(TitleScreen.class);

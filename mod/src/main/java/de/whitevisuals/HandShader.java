@@ -35,7 +35,8 @@ final class HandShader {
         if ((!outline && !fire) || client.player == null || !client.options.getPerspective().isFirstPerson() || client.options.hudHidden) return;
         // Zeit in 16 Bit (Schleife nach 60 s); im selben Pixel liegt die Randbreite
         int time = PostShader.clock();
-        lean(client);
+        lean(client, settings.number("fireaura.sway") / 100f);
+        int fireTilt = (PostShader.byteOf(0.5f + fireX * 0.5f) << 16) | (PostShader.byteOf(0.5f + fireY * 0.5f) << 8);
         int depth = irisDepth ? 0xFF0000 : 0;
         int tilt = (PostShader.byteOf(0.5f + leanX * 0.5f) << 16) | (PostShader.byteOf(0.5f + leanY * 0.5f) << 8);
         // Erst der Hand-Shader, dann das Feuer darüber: beide zusammen (zwei Durchgänge über dieselbe Hand)
@@ -64,18 +65,23 @@ final class HandShader {
             int first = Ui.mix(settings.color("fireaura.color"), settings.color("fireaura.hit"), Stats.hitFade());
             int setup = (3 << 16) | (PostShader.byteOf(0.12f) << 8) | PostShader.byteOf(settings.number("fireaura.intensity") / 100f);
             int width = PostShader.byteOf(settings.number("fireaura.size") / 100f * 0.35f);
-            if (!flame.params(client, first, settings.color("fireaura.color2"), setup, time | width, depth, tilt | 255)) fire = false;
+            int tune = (PostShader.byteOf(settings.number("fireaura.height") / 100f) << 16) | (PostShader.byteOf(settings.number("fireaura.speed") / 100f) << 8);
+            if (!flame.params(client, first, settings.color("fireaura.color2"), setup, time | width, depth, fireTilt | 255, tune)) fire = false;
         }
         if (outline && fire && both.run(client, pool)) return; // sonst (Kette fehlt oder abgeschaltet) beide einzeln
         if (outline) shader.run(client, pool);
         if (fire) flame.run(client, pool);
     }
 
-    private static float leanX, leanY;
+    private static float leanX, leanY, fireX, fireY, lastYaw = Float.NaN, lastPitch;
     private static long leanFrame;
 
-    /** Flammen neigen sich gegen die Bewegung: seitlich nach rechts laufen = Flammen wehen nach links; vorwärts = flacher */
-    private static void lean(MinecraftClient client) {
+    /**
+     * Flammen neigen sich gegen die Bewegung: seitlich nach rechts laufen = Flammen wehen nach links; vorwärts = flacher.
+     * Das Feuer folgt zusätzlich der Kamera: nach rechts drehen = Flammen bleiben links zurück, nach oben sehen = flacher.
+     * sway (0…1, „Mitschwingen“) bestimmt, wie stark; der Rand-Shader behält die ruhige Neigung ohne Kamera.
+     */
+    private static void lean(MinecraftClient client, float sway) {
         long now = System.nanoTime();
         float seconds = leanFrame == 0 ? 0.016f : Math.min(0.1f, (now - leanFrame) / 1e9f);
         leanFrame = now;
@@ -87,6 +93,16 @@ final class HandShader {
         float k = 1 - (float) Math.exp(-seconds * 6); // weich, wie Feuer im Luftzug
         leanX += (goalX - leanX) * k;
         leanY += (goalY - leanY) * k;
+        float yaw2 = client.player.getYaw(), pitch2 = client.player.getPitch();
+        float turn = Float.isNaN(lastYaw) ? 0 : net.minecraft.util.math.MathHelper.wrapDegrees(yaw2 - lastYaw) / seconds; // Grad je Sekunde
+        float nod = Float.isNaN(lastYaw) ? 0 : (pitch2 - lastPitch) / seconds;
+        lastYaw = yaw2;
+        lastPitch = pitch2;
+        float camX = Math.max(-1, Math.min(1, turn / 260f)), camY = Math.max(-1, Math.min(1, -nod / 260f));
+        float fireGoalX = Math.max(-1, Math.min(1, goalX * (0.4f + sway) + camX * sway * 1.4f)), fireGoalY = Math.max(-1, Math.min(1, goalY * (0.4f + sway) + camY * sway));
+        float quick = 1 - (float) Math.exp(-seconds * 9); // Feuer folgt schneller, schwingt beim Anhalten nach
+        fireX += (fireGoalX - fireX) * quick;
+        fireY += (fireGoalY - fireY) * quick;
     }
 
     private static Method instance, inUse;

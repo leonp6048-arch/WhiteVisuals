@@ -24,10 +24,11 @@ void main() {
     ivec2 reach = ivec2(ceil(ring / aspect * 192.0), ceil(ring * 108.0)) + 1;
     ivec2 side = reach;
     int below = reach.y;
-    if (mode == 3 || mode == 7) { // Aura/Feuer tastet bis 0,3 Bildhöhen nach unten, seitlich Neigung, Biegung und Streuung
-        float sideways = 0.14 * abs(extra.r - 0.5) * 2.0 + 0.07;
+    if (mode == 3 || mode == 7) { // Aura/Feuer tastet so hoch nach unten, wie die Flammen reichen (Pixel 6), seitlich Neigung, Biegung und Streuung
+        float height = mode == 3 ? 0.12 + 0.5 * texelFetch(ParamsSampler, ivec2(6, 0), 0).r : (extra.b > 0.5 ? 0.3 : 0.22);
+        float sideways = 0.24 * abs(extra.r - 0.5) * 2.0 + 0.1;
         side.x = max(side.x, int(ceil(sideways * 192.0)) + 1);
-        below = max(below, int(ceil((extra.b > 0.5 ? 0.3 : 0.22) * 108.0)) + 1);
+        below = max(below, int(ceil(height * 108.0)) + 1);
     }
 
     ivec2 cell = ivec2(gl_FragCoord.xy), last = ivec2(191, 107);
