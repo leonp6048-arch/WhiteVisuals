@@ -1314,7 +1314,7 @@ public final class MenuScreen extends Screen {
             var filters = stack.mallocPointer(1);
             filters.put(stack.UTF8("*.json"));
             filters.flip();
-            path = org.lwjgl.util.tinyfd.TinyFileDialogs.tinyfd_saveFileDialog(tr("whitevisuals.config.file"), "whitevisuals-" + name + ".json", filters, "JSON");
+            path = org.lwjgl.util.tinyfd.TinyFileDialogs.tinyfd_saveFileDialog(tr("whitevisuals.config.file"), "aetherisclient-" + name + ".json", filters, "JSON");
         }
         if (path == null) return;
         try {

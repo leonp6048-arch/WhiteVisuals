@@ -10,7 +10,7 @@ subprojects {
     version = number
     group = 'nightclient.lite'
     afterEvaluate {
-        base.archivesName = 'nightclient-lite-' + ext.game
+        base.archivesName = 'aetherisclient-lite-' + ext.game
         sourceSets.main.java.srcDir '../common/src/main/java'
         sourceSets.main.resources.srcDir '../common/src/main/resources'
         def java = ext.java

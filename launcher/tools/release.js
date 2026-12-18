@@ -64,7 +64,7 @@ function publish(releaseFile = path.join(root, 'release.json')) {
   const launcherVersion = require('../package.json').version;
   const folder = `v${launcherVersion}`;
   const base = `${release.server}/releases/${folder}`;
-  const files = { setup: path.join(root, 'dist', 'WhiteVisuals-Setup.exe'), jar: path.join(root, 'bundle', MOD_MC, `whitevisuals-${modVersion}.jar`) };
+  const files = { setup: path.join(root, 'dist', 'AetherisClient-Setup.exe'), jar: path.join(root, 'bundle', MOD_MC, `aetherisclient-${modVersion}.jar`) };
   const payload = {
     created: new Date().toISOString(),
     launcher: { version: launcherVersion, ...entry(files.setup, base) },
@@ -80,7 +80,7 @@ function publish(releaseFile = path.join(root, 'release.json')) {
   const html = fs.readFileSync(page, 'utf8');
   const meta = /<meta name="wv-download" content="[^"]*">/;
   if (!meta.test(html)) throw new Error('index.html: <meta name="wv-download"> fehlt');
-  fs.writeFileSync(page, html.replace(meta, `<meta name="wv-download" content="releases/${folder}/WhiteVisuals-Setup.exe">`));
+  fs.writeFileSync(page, html.replace(meta, `<meta name="wv-download" content="releases/${folder}/AetherisClient-Setup.exe">`));
   return { payload, folder: path.join(out, folder) };
 }
 

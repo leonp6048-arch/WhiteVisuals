@@ -76,8 +76,10 @@ const failure = (code) => Object.assign(new Error(code), { code });
 const MOD_MC = '1.21.11';
 const FABRIC = require(`./fabric-${MOD_MC}.json`);
 const BUNDLE = path.join(__dirname, '..', 'bundle', MOD_MC);
+/* Eigene Mod-Datei: aetherisclient-<version>.jar, bis 0.7.2 whitevisuals-<version>.jar (alte Namen werden erkannt und ersetzt) */
+const MOD_JAR = /^(?:aetherisclient|whitevisuals)-([\d.]+?)\.jar$/;
 /* Version aus dem Namen der mitgelieferten Mod-Datei */
-const modVersion = (bundle = BUNDLE) => /^whitevisuals-([\d.]+?)\.jar$/.exec((bundleJars(bundle) || []).find((n) => n.startsWith('whitevisuals-')) || '')?.[1] || '0.0.0';
+const modVersion = (bundle = BUNDLE) => MOD_JAR.exec((bundleJars(bundle) || []).find((n) => MOD_JAR.test(n)) || '')?.[1] || '0.0.0';
 const instanceDir = (gameDir, version = MOD_MC) => path.join(gameDir, 'whitevisuals', `instance-${version}`);
 
 /* Minecraft-Versionen im Launcher. full = der ganze Mod, lite = kleine Ausgabe aus lite/ (eine Jar, ohne Fabric API).
@@ -88,7 +90,7 @@ const VERSIONS = {
   '1.16.5': { edition: 'lite', java: 8, runtime: 'jre-legacy', fabric: require('./fabric-1.16.5.json') },
 };
 const bundleFor = (version) => (version === MOD_MC ? BUNDLE : path.join(BUNDLE, '..', version));
-const LITE_JAR = /^nightclient-lite-.*\.jar$/;
+const LITE_JAR = /^(?:aetherisclient|nightclient)-lite-.*\.jar$/; // bis 0.7.2 nightclient-lite-…
 /* Jar der Lite-Ausgabe oder null */
 function liteJar(version, bundle = bundleFor(version)) {
   try { const name = fs.readdirSync(bundle).find((n) => LITE_JAR.test(n)); return name ? path.join(bundle, name) : null; } catch { return null; }
@@ -101,7 +103,7 @@ const versionList = () => Object.entries(VERSIONS).map(([id, { edition }]) => ({
 function bundleJars(bundle = BUNDLE) {
   let jars;
   try { jars = fs.readdirSync(bundle).filter((name) => name.endsWith('.jar')); } catch { return null; }
-  return ['whitevisuals-', 'fabric-api-'].every((prefix) => jars.some((name) => name.startsWith(prefix))) ? jars : null;
+  return jars.some((name) => MOD_JAR.test(name)) && jars.some((name) => name.startsWith('fabric-api-')) ? jars : null;
 }
 
 /* Eigene Spiel-Instanz, damit fremde Mods im normalen mods-Ordner nicht stören.
@@ -110,14 +112,14 @@ function installMod(gameDir, bundle = BUNDLE, update = null) {
   const jars = bundleJars(bundle);
   if (!jars) return null;
   // eine geladene, neuere Mod-Datei ersetzt die mitgelieferte
-  const sources = jars.map((name) => (update && name.startsWith('whitevisuals-') ? update : path.join(bundle, name)));
+  const sources = jars.map((name) => (update && MOD_JAR.test(name) ? update : path.join(bundle, name)));
   const names = sources.map((file) => path.basename(file));
   const instance = instanceDir(gameDir);
   const mods = path.join(instance, 'mods');
   fs.mkdirSync(mods, { recursive: true });
   // Nur ältere Fassungen der zwei eigenen Jars entfernen; selbst hinzugefügte Mods bleiben
   for (const name of fs.readdirSync(mods)) {
-    if (/^(whitevisuals|fabric-api)-.*\.jar$/.test(name) && !names.includes(name)) fs.rmSync(path.join(mods, name));
+    if (/^(aetherisclient|whitevisuals|fabric-api)-.*\.jar$/.test(name) && !names.includes(name)) fs.rmSync(path.join(mods, name));
   }
   for (const [i, file] of sources.entries()) fs.copyFileSync(file, path.join(mods, names[i]));
   return instance;

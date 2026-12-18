@@ -8,7 +8,7 @@
 
   /* Installer des Launchers; neu bauen mit „npm run dist“ im Ordner launcher/ */
   // Adresse des Installationsprogramms: <meta name="wv-download"> (setzt tools/release.js publish), sonst downloads/
-  const DOWNLOAD_URL = document.querySelector('meta[name="wv-download"]')?.content || 'downloads/WhiteVisuals-Setup.exe';
+  const DOWNLOAD_URL = document.querySelector('meta[name="wv-download"]')?.content || 'downloads/AetherisClient-Setup.exe';
   // Fassung ohne Server (launcher/tools/pages.js): Zahl der Setup-Teile, Prüfsumme, Mod-Datei; Konten und Shop sind dort aus
   const STATIC = document.querySelector('meta[name="wv-static"]')?.content.split(' ');
   const BACK_VIEW = 2.75, FRONT_VIEW = 0.5; // Drehwinkel der Figur
@@ -866,7 +866,7 @@
   async function joinSetup() {
     if (joining) return;
     if (navigator.serviceWorker?.controller && STATIC[3]) {
-      location.assign(`download/Aetheris-Setup.exe?src=${encodeURIComponent(DOWNLOAD_URL)}&n=${STATIC[0]}&size=${STATIC[3]}`);
+      location.assign(`download/AetherisClient-Setup.exe?src=${encodeURIComponent(DOWNLOAD_URL)}&n=${STATIC[0]}&size=${STATIC[3]}`);
       setTimeout(() => openInfo(t('static.doneTitle'), `<p>${t('static.done')}</p><a class="btn btn-lg" href="${STATIC[2]}" download>${t('static.mod')}</a>`), 800);
       return;
     }
@@ -888,7 +888,7 @@
       if (sum !== STATIC[1]) throw new Error('sha256');
       const anchor = document.createElement('a');
       anchor.href = URL.createObjectURL(blob);
-      anchor.download = 'Aetheris-Setup.exe';
+      anchor.download = 'AetherisClient-Setup.exe';
       anchor.click();
       setTimeout(() => URL.revokeObjectURL(anchor.href), 60000);
       openInfo(t('static.doneTitle'), `<p>${t('static.done')}</p><a class="btn btn-lg" href="${STATIC[2]}" download>${t('static.mod')}</a>`);
@@ -1070,7 +1070,7 @@
     exportConfig(button) {
       const config = button.dataset.id === 'current' ? { name: t('cloud.current'), modules: activeModules() } : account().configs[button.dataset.id];
       const safe = config.name.replace(/[^\p{L}\p{N}_-]+/gu, '_');
-      download(`whitevisuals-${safe}.json`, JSON.stringify({ client: 'WhiteVisuals', ...config, look: equippedLook() }, null, 2));
+      download(`aetherisclient-${safe}.json`, JSON.stringify({ client: 'WhiteVisuals', ...config, look: equippedLook() }, null, 2));
       toast(t('cloud.exported'));
     },
     askRemoveConfig(button) {

@@ -1,7 +1,7 @@
 {
   "name": "whitevisuals-launcher",
   "productName": "WhiteVisuals Launcher",
-  "version": "0.7.2",
+  "version": "0.7.3",
   "description": "WhiteVisuals Launcher",
   "author": "WhiteVisuals",
   "private": true,
@@ -10,13 +10,14 @@
     "start": "electron .",
     "test": "node test/check.js",
     "smoke": "electron test/smoke.js",
-    "dist": "electron-builder --win nsis && node -e \"require('fs').mkdirSync('../downloads',{recursive:true});require('fs').copyFileSync('dist/WhiteVisuals-Setup.exe','../downloads/WhiteVisuals-Setup.exe')\"",
+    "dist": "electron-builder --win nsis && node -e \"require('fs').mkdirSync('../downloads',{recursive:true});require('fs').copyFileSync('dist/AetherisClient-Setup.exe','../downloads/AetherisClient-Setup.exe')\"",
     "bundle": "node tools/build-mod.js",
     "release": "node tools/release.js"
   },
   "build": {
     "appId": "de.whitevisuals.launcher",
     "productName": "WhiteVisuals Launcher",
+    "executableName": "AetherisClient",
     "asar": false,
     "files": [
       "main.js",
@@ -42,7 +43,7 @@
       "createStartMenuShortcut": true,
       "shortcutName": "Aetheris Client",
       "uninstallDisplayName": "Aetheris Client",
-      "artifactName": "WhiteVisuals-Setup.exe"
+      "artifactName": "AetherisClient-Setup.exe"
     },
     "extraResources": [
       {

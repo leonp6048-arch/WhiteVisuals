@@ -63,12 +63,12 @@ try {
   const bundle = path.join(dir, 'bundle');
   assert.strictEqual(mc.installMod(dir, bundle), null);
   fs.mkdirSync(bundle);
-  for (const jar of ['whitevisuals-0.2.0.jar', 'fabric-api-1.jar']) fs.writeFileSync(path.join(bundle, jar), jar);
+  for (const jar of ['aetherisclient-0.2.0.jar', 'fabric-api-1.jar']) fs.writeFileSync(path.join(bundle, jar), jar);
   const mods = path.join(mc.instanceDir(dir), 'mods');
   fs.mkdirSync(mods, { recursive: true });
   for (const jar of ['whitevisuals-0.1.0.jar', 'sodium.jar']) fs.writeFileSync(path.join(mods, jar), 'x');
   mc.installMod(dir, bundle);
-  assert.deepStrictEqual(fs.readdirSync(mods).sort(), ['fabric-api-1.jar', 'sodium.jar', 'whitevisuals-0.2.0.jar']);
+  assert.deepStrictEqual(fs.readdirSync(mods).sort(), ['aetherisclient-0.2.0.jar', 'fabric-api-1.jar', 'sodium.jar'] /* alte whitevisuals-0.1.0.jar ist weg */);
 
   /* Fabric-Version: vollständig, wird nur bei Bedarf geschrieben */
   assert.strictEqual(mc.FABRIC.inheritsFrom, mc.MOD_MC);
@@ -92,7 +92,7 @@ try {
   assert.deepStrictEqual(JSON.parse(fs.readFileSync(versionFile, 'utf8')), mc.FABRIC);
   const profile = JSON.parse(fs.readFileSync(path.join(game, 'launcher_profiles.json'), 'utf8')).profiles;
   assert.deepStrictEqual([profile.whitevisuals.lastVersionId, profile.whitevisuals.gameDir, profile.other.name], [mc.FABRIC.id, instance, 'Meins']);
-  assert.ok(fs.existsSync(path.join(instance, 'mods', 'whitevisuals-0.2.0.jar')) && fs.existsSync(path.join(instance, 'whitevisuals', 'config.json')));
+  assert.ok(fs.existsSync(path.join(instance, 'mods', 'aetherisclient-0.2.0.jar')) && fs.existsSync(path.join(instance, 'whitevisuals', 'config.json')));
   // Eine vorhandene Versionsdatei wird nicht überschrieben, eine beschädigte ersetzt
   fs.writeFileSync(versionFile, JSON.stringify({ mainClass: 'eigene' }));
   mc.prepare(game, clean, bundle);

@@ -298,7 +298,7 @@ const collectReport = () => report.zip(report.collect({
   system: { launcher: VERSION, mod: modNow()?.version ?? mc.modVersion(bundleNow()), variant: settings.variant, shaders: settings.shaders, ramGB: settings.ram },
 }));
 handle('exportReport', async () => {
-  const name = `whitevisuals-report-${new Date().toISOString().slice(0, 10)}.zip`;
+  const name = `aetherisclient-report-${new Date().toISOString().slice(0, 10)}.zip`;
   const result = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('desktop'), name), filters: [{ name: 'ZIP', extensions: ['zip'] }] });
   if (result.canceled || !result.filePath) return { canceled: true };
   try {
