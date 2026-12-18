@@ -28,6 +28,8 @@ for (const part of parts) {
 
 // Launcher für macOS und Linux (launcher/tools/platforms.py --place): je Datei Teile, Prüfsumme, Größe
 const extra = 'releases/launcher';
+const repo = /github\.com[/:]([^/]+\/[^/.]+)/.exec(execFileSync('git', ['remote', 'get-url', 'origin'], { cwd: project, encoding: 'utf8' }))[1];
+const MAC_RELEASE = `https://github.com/${repo}/releases/download/launcher-macos`;
 const others = (fs.existsSync(path.join(project, extra)) ? fs.readdirSync(path.join(project, extra)) : [])
   .filter((f) => /\.part1$/.test(f)).map((f) => f.slice(0, -'.part1'.length)).sort().map((file) => {
     const pieces = fs.readdirSync(path.join(project, extra)).filter((f) => f.startsWith(`${file}.part`));
@@ -38,6 +40,8 @@ const others = (fs.existsSync(path.join(project, extra)) ? fs.readdirSync(path.j
       hash.update(data);
       bytes += data.length;
     }
+    // macOS: die auf einem Mac signierte Fassung aus dem Release (.github/workflows/macos-sign.yml), direkt verlinkt
+    if (/-macOS-/.test(file)) return `${MAC_RELEASE}/${file}|0|-|0`; // Größe der signierten Fassung kennt erst das Release
     return `${extra}/${file}|${pieces.length}|${hash.digest('hex')}|${bytes}`;
   });
 const setupSum = sum.digest('hex');

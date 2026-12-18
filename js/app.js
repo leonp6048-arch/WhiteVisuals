@@ -948,7 +948,7 @@
           <div class="os-files">${sys.files.map(([name, label]) => {
             const file = fileFor(name);
             if (!file) return `<span class="os-file is-off">${t(label)}</span>`;
-            return `<button type="button" class="os-file" data-action="getFile" data-id="${name}"><span>${t(label)}</span><small>${name.slice(name.indexOf('.'))} · ${t('dl.os.mb', { n: Math.round(file.size / 1048576) })}</small><i aria-hidden="true">↓</i></button>`;
+            return `<button type="button" class="os-file" data-action="getFile" data-id="${name}"><span>${t(label)}</span><small>${name.slice(name.indexOf('.'))}${file.size ? ` · ${t('dl.os.mb', { n: Math.round(file.size / 1048576) })}` : ''}</small><i aria-hidden="true">↓</i></button>`;
           }).join('')}</div>
           ${sys.id === 'windows' ? '' : `<p class="os-note">${t(`dl.os.${sys.id}Note`)}</p>`}
         </div>
