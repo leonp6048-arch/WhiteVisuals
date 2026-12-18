@@ -70,15 +70,14 @@ module.exports = async function modrinth(root) {
     original.forEach((f, i) => Object.assign(mc.MODRINTH[i], f));
   }
 
-  // Hold My Items: nur mit eingeschaltetem Modul, sonst entfernt; Ladefehler verhindern das Spielen nicht
+  // Hold My Items: immer geladen (die Mod schaltet es im Spiel an und aus), alte Fassung weg; Ladefehler verhindern das Spielen nicht
   const hmi = path.join(root, 'hmi');
   fs.mkdirSync(path.join(hmi, 'mods'), { recursive: true });
   fs.writeFileSync(path.join(hmi, 'mods', 'HMI 5.0 (1.21.11).jar'), 'alt');
-  assert.strictEqual(await mc.installHmi(hmi, async () => assert.fail('ohne Modul geladen')), false);
-  assert.deepStrictEqual(fs.readdirSync(path.join(hmi, 'mods')), []);
-  fs.mkdirSync(path.join(hmi, 'whitevisuals'), { recursive: true });
-  fs.writeFileSync(path.join(hmi, 'whitevisuals', 'config.json'), JSON.stringify({ modules: ['holdmyitems'] }));
   assert.strictEqual(await mc.installHmi(hmi, async () => { throw new Error('offline'); }), false);
+  assert.deepStrictEqual(fs.readdirSync(path.join(hmi, 'mods')), [], 'alte Fassung entfernt, auch ohne Netz');
+  fs.mkdirSync(path.join(hmi, 'whitevisuals'), { recursive: true });
+  fs.writeFileSync(path.join(hmi, 'whitevisuals', 'config.json'), JSON.stringify({ modules: [], anim2: true }));
   const data = Buffer.alloc(mc.HMI.size, 'h'), saved = { ...mc.HMI };
   Object.assign(mc.HMI, { sha1: crypto.createHash('sha1').update(data).digest('hex'), sha512: crypto.createHash('sha512').update(data).digest('hex') });
   try {
@@ -87,7 +86,7 @@ module.exports = async function modrinth(root) {
   } finally {
     Object.assign(mc.HMI, saved);
   }
-  // Not Enough Animations: gleiche Regel, eigenes Modul; HMI bleibt dabei unberührt
+  // Not Enough Animations: nach Modul (seit „anim2“ Standard an; ältere Dateien ohne Marke bekommen es), HMI bleibt unberührt
   assert.strictEqual(await mc.installNea(hmi, async () => assert.fail('ohne Modul geladen')), false);
   fs.writeFileSync(path.join(hmi, 'mods', 'notenoughanimations-fabric-1.0-mc1.21.11.jar'), 'alt');
   fs.writeFileSync(path.join(hmi, 'whitevisuals', 'config.json'), JSON.stringify({ modules: ['nea'] }));

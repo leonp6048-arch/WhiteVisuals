@@ -25,7 +25,7 @@ import java.util.stream.Stream;
  */
 public final class Settings {
     /** Gilt, solange noch nichts gespeichert wurde. */
-    static final Set<String> DEFAULTS = Set.of("island", "targethud", "targetfx", "outline", "mainmenu", "miniitems", "lowfire", "menuwaves", "customsounds", "shulker", "freelook", "totempop", "serverguard", "vanillaplus");
+    static final Set<String> DEFAULTS = Set.of("nea", "island", "targethud", "targetfx", "outline", "mainmenu", "miniitems", "lowfire", "menuwaves", "customsounds", "shulker", "freelook", "totempop", "serverguard", "vanillaplus");
     static final int MAX_PRESETS = 12;
     private static final Pattern PRESET = Pattern.compile("[\\p{L}\\p{N}_-]([\\p{L}\\p{N} _-]{0,22}[\\p{L}\\p{N}_-])?");
     private static final long MAX_BYTES = 256 * 1024;
@@ -181,6 +181,8 @@ public final class Settings {
             if (!root.has("guard")) nextModules.add("serverguard");
             // Ältere Dateien kennen Vanilla Plus noch nicht: einmal einschalten
             if (!root.has("plus")) nextModules.add("vanillaplus");
+            // Einmalig: Not Enough Animations an (die Mod lädt der Launcher dazu; Hold My Items schaltet das Modul im Spiel)
+            if (!root.has("anim2")) nextModules.add("nea");
             Map<String, String> nextValues = new TreeMap<>();
             if (root.has("settings")) {
                 for (Map.Entry<String, JsonElement> entry : root.getAsJsonObject("settings").entrySet()) {
@@ -238,6 +240,7 @@ public final class Settings {
             root.addProperty("guard", true);
             root.addProperty("plus", true);
             root.addProperty("sounds2", true);
+            root.addProperty("anim2", true);
             root.addProperty("fog2", true);
             root.add("modules", list);
             root.add("settings", stored);

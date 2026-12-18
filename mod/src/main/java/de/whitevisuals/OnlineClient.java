@@ -304,4 +304,15 @@ public final class OnlineClient {
         return friend != null && friend.slim() ? PlayerSkinType.SLIM : PlayerSkinType.WIDE;
     }
 
+    /** Eigenen Skin für Freunde in Aetheris hochladen oder entfernen (nach dem Wählen im Skin-Menü) */
+    static void uploadSkin(boolean remove) {
+        if (online == null || !online.online()) return;
+        try {
+            if (remove) online.skin(null, false);
+            else if (Files.isRegularFile(Skins.file()) && Files.size(Skins.file()) <= 32768) online.skin(Files.readAllBytes(Skins.file()), Skins.slim());
+        } catch (IOException error) {
+            // bleibt nur lokal
+        }
+    }
+
 }

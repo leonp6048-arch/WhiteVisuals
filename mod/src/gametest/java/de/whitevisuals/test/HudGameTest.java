@@ -2318,6 +2318,13 @@ public final class HudGameTest implements FabricClientGameTest {
     private void v34Shots(ClientGameTestContext context) {
         context.waitForScreen(TitleScreen.class);
         context.getInput().resizeWindow(1280, 720);
+        context.waitTicks(40);
+        context.takeScreenshot("v34-title");
+        context.runOnClient(client -> client.setScreen(new de.whitevisuals.SkinScreen(new TitleScreen())));
+        context.waitTicks(20);
+        context.takeScreenshot("v34-skin");
+        context.runOnClient(client -> client.setScreen(new TitleScreen()));
+        context.waitTicks(5);
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             world.getClientWorld().waitForChunksRender();
             for (String command : new String[] {"time set 6000", "gamerule advance_time false", "tp @a 0.5 -60 0.5 0 10",
