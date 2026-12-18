@@ -596,6 +596,7 @@ T = {
     "whitevisuals.option.cfrange": ["Reichweite (Blöcke)", "Range (blocks)", "Радіус (блоки)", "Радиус (блоки)"],
     "whitevisuals.choice.pvpslash": ["PvP-Hieb", "PvP slash", "PvP-удар", "PvP-удар"],
     "whitevisuals.choice.poseflat": ["Waagrecht (PvP)", "Flat (PvP)", "Горизонтально (PvP)", "Горизонтально (PvP)"],
+    "whitevisuals.guard.hmirestart": ["Hände ändern sich erst nach Neustart des Spiels über den Launcher (Hold My Items lässt sich nicht im Spiel entladen).", "Hands change after restarting the game via the launcher (Hold My Items cannot be unloaded in game).", "Руки зміняться після перезапуску гри через лаунчер (Hold My Items не вивантажується в грі).", "Руки изменятся после перезапуска игры через лаунчер (Hold My Items нельзя выгрузить в игре)."],
     "whitevisuals.choice.glow": ["Lichter", "Lights", "Вогники", "Огоньки"],
     "whitevisuals.choice.self": ["Ich", "Me", "Я", "Я"],
     "whitevisuals.choice.target": ["Ziel", "Target", "Ціль", "Цель"],

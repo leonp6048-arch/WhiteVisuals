@@ -123,6 +123,7 @@
   "whitevisuals.option.cfrange": "Range (blocks)",
   "whitevisuals.choice.pvpslash": "PvP slash",
   "whitevisuals.choice.poseflat": "Flat (PvP)",
+  "whitevisuals.guard.hmirestart": "Hands change after restarting the game via the launcher (Hold My Items cannot be unloaded in game).",
   "whitevisuals.choice.glow": "Lights",
   "whitevisuals.choice.self": "Me",
   "whitevisuals.choice.target": "Target",

@@ -123,6 +123,7 @@
   "whitevisuals.option.cfrange": "Reichweite (Blöcke)",
   "whitevisuals.choice.pvpslash": "PvP-Hieb",
   "whitevisuals.choice.poseflat": "Waagrecht (PvP)",
+  "whitevisuals.guard.hmirestart": "Hände ändern sich erst nach Neustart des Spiels über den Launcher (Hold My Items lässt sich nicht im Spiel entladen).",
   "whitevisuals.choice.glow": "Lichter",
   "whitevisuals.choice.self": "Ich",
   "whitevisuals.choice.target": "Ziel",

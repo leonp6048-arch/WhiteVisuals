@@ -123,6 +123,7 @@
   "whitevisuals.option.cfrange": "Радиус (блоки)",
   "whitevisuals.choice.pvpslash": "PvP-удар",
   "whitevisuals.choice.poseflat": "Горизонтально (PvP)",
+  "whitevisuals.guard.hmirestart": "Руки изменятся после перезапуска игры через лаунчер (Hold My Items нельзя выгрузить в игре).",
   "whitevisuals.choice.glow": "Огоньки",
   "whitevisuals.choice.self": "Я",
   "whitevisuals.choice.target": "Цель",

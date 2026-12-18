@@ -1244,6 +1244,8 @@ public final class MenuScreen extends Screen {
         if (Safety.NO_EFFECT_WITH_SHADERS.contains(editing.id()) && HandShader.irisPack()) warnings.addAll(wrap(tr("whitevisuals.guard.shaderpack"), paneW - 34));
         if (Safety.NOT_WITH_HMI.contains(editing.id())) warnings.addAll(wrap(tr(HoldMyItems.active(settings) ? "whitevisuals.guard.hmi" : "whitevisuals.guard.hmimaybe"), paneW - 34));
         if (editing.id().equals("realhands") && HoldMyItems.installed()) warnings.addAll(wrap(tr("whitevisuals.guard.realhmi"), paneW - 34));
+        if ((editing.id().equals("realhands") || editing.id().equals("holdmyitems")) && HoldMyItems.installed() != HoldMyItems.wanted(settings))
+            warnings.addAll(wrap(tr("whitevisuals.guard.hmirestart"), paneW - 34));
         if (Safety.LIMITED_WITH_SHADERS.contains(editing.id()) && HandShader.irisPack()) warnings.addAll(wrap(tr("whitevisuals.guard.shaderbright"), paneW - 34));
         float h = 8 + lines.size() * 10 + (warnings.isEmpty() ? 0 : 4 + warnings.size() * 10);
         Ui.round(context, paneX, y, paneW, h, 7, 0x0AFFFFFF);
@@ -1694,6 +1696,8 @@ public final class MenuScreen extends Screen {
 
     void toggle(String module) {
         Sounds.play(settings.toggle(module), volume());
+        // Hold My Items lässt sich im laufenden Spiel nicht entladen: Hände kommen/gehen erst beim nächsten Start über den Launcher
+        if ((module.equals("realhands") || module.equals("holdmyitems")) && HoldMyItems.installed() != HoldMyItems.wanted(settings)) notice(tr("whitevisuals.guard.hmirestart"));
     }
 
     @Override

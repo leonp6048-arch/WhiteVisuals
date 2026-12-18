@@ -21,7 +21,11 @@ final class HoldMyItems {
 
     /** Hand-Animationen von Hold My Items gewünscht: eigenes Modul oder „Echte Hände“ (die nutzen die Mod, wenn sie da ist) */
     static boolean active(Settings settings) {
-        return installed() && (settings.enabled("holdmyitems") || settings.enabled("realhands"));
+        return installed() && wanted(settings);
+    }
+
+    static boolean wanted(Settings settings) {
+        return settings.enabled("holdmyitems") || settings.enabled("realhands");
     }
 
     /** Alle 20 Ticks: Paket an/aus wie das Modul, nie während eines Ladevorgangs */
