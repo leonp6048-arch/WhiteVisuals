@@ -529,7 +529,14 @@ public final class Visuals {
     }
 
     public static boolean blockOutline() {
-        return on("blockoutline") || on("blockoverlay") && settings.on("blockoverlay.boedges") && WorldFx.GLASS_BLOCKS.contains(settings.get("blockoverlay.style"));
+        return on("blockoutline") || on("blockoverlay") && (settings.on("blockoverlay.boedges") && WorldFx.GLASS_BLOCKS.contains(settings.get("blockoverlay.style")) || plantTarget());
+    }
+
+    /** Ziel ist eine Pflanze (ohne Kollision): dann kein Spiel-Umriss um den ganzen Block, das Overlay sitzt eng an der Pflanze */
+    private static boolean plantTarget() {
+        var client = net.minecraft.client.MinecraftClient.getInstance();
+        if (client.world == null || !(client.crosshairTarget instanceof net.minecraft.util.hit.BlockHitResult hit) || hit.getType() != net.minecraft.util.hit.HitResult.Type.BLOCK) return false;
+        return client.world.getBlockState(hit.getBlockPos()).getCollisionShape(client.world, hit.getBlockPos()).isEmpty();
     }
 
     public static boolean chatStack() {
@@ -735,7 +742,13 @@ public final class Visuals {
                         if (player == client.player ? !firstPerson : player.squaredDistanceTo(client.player) < 48 * 48 && visible(client, player)) next.put(player.getId(), glowColor(player) & 0xFEFFFF);
                     }
                 }
-                default -> { if (target instanceof net.minecraft.entity.player.PlayerEntity && target != client.player) next.put(target.getId(), glowColor(target) & 0xFEFFFF); }
+                case "plmobs" -> { // Spieler und Mobs in Sichtweite
+                    for (var entity : client.world.getEntities()) {
+                        if (!(entity instanceof net.minecraft.entity.LivingEntity living) || entity instanceof net.minecraft.entity.decoration.ArmorStandEntity || !living.isAlive()) continue;
+                        if (entity == client.player ? !firstPerson : entity.squaredDistanceTo(client.player) < 48 * 48 && visible(client, entity)) next.put(entity.getId(), glowColor(entity) & 0xFEFFFF);
+                    }
+                }
+                default -> { if (target != null && target != client.player) next.put(target.getId(), glowColor(target) & 0xFEFFFF); } // Ziel: Spieler oder Mob
             }
         }
         // Freunde-Leuchten: nur sichtbare Freunde (Sichtlinie), Gruppe auf Wunsch in ihrer Farbe

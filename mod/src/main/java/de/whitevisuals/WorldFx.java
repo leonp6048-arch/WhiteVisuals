@@ -5572,9 +5572,14 @@ final class WorldFx {
     }
 
     private void block(MinecraftClient client, BlockPos pos, long now) {
-        var shape = client.world.getBlockState(pos).getOutlineShape(client.world, pos);
+        var state = client.world.getBlockState(pos);
+        var shape = state.getOutlineShape(client.world, pos);
         if (shape.isEmpty()) return;
         Box box = shape.getBoundingBox().offset(pos).expand(0.004);
+        if (state.getCollisionShape(client.world, pos).isEmpty()) { // Pflanzen, Gras, Blumen: Rahmen eng um die Pflanze statt um den ganzen Block
+            box = box.contract(box.getLengthX() * 0.18, 0, box.getLengthZ() * 0.18);
+            box = new Box(box.minX, box.minY, box.minZ, box.maxX, box.minY + (box.maxY - box.minY) * 0.88, box.maxZ);
+        }
         int color = settings.color("blockoverlay.color");
         String style = settings.get("blockoverlay.style");
         if (GLASS_BLOCKS.contains(style)) {

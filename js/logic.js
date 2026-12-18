@@ -49,11 +49,17 @@
     return { id, slot, color: `#${hex}`, isNew: NEW_ITEMS.includes(id) };
   }));
   const shopItem = (id) => SHOP.find((s) => s.id === id);
+  /* Neue kostenlose Stücke (in der Mod für alle frei): im Shop zum Anprobieren, ohne Kauf */
+  const FREE_SHOWN = ['angelwing', 'aetherwing', 'aurorawing', 'voidwing', 'sakurawing', 'stormwing', 'goldwing', 'bloodwing', 'frostwing', 'nebulawing']
+    .map((id) => ({ id, slot: 'wings', color: '#ffffff', free: true }))
+    .concat(['pack_aetheris', 'pack_galaxy', 'pack_crystal', 'pack_ember', 'pack_neon', 'pack_sakura', 'pack_crown', 'pack_snow', 'pack_wave', 'pack_comet']
+      .map((id) => ({ id, slot: 'back', color: '#ffffff', free: true })));
   const ITEM_PRICE = { cents: 39, rub: 39 };
 
   /* Alle Auswahlmöglichkeiten je Slot: kostenlose Basis plus Shop-Stücke */
   const FREE = {
-    wings: [], item: [], cape: ['orbit', 'raster', 'mono'], hat: ['cone'], back: [], mood: [],
+    wings: ['angelwing', 'aetherwing', 'aurorawing', 'voidwing', 'sakurawing', 'stormwing', 'goldwing', 'bloodwing', 'frostwing', 'nebulawing'], item: [], cape: ['orbit', 'raster', 'mono'], hat: ['cone'],
+    back: ['pack_aetheris', 'pack_galaxy', 'pack_crystal', 'pack_ember', 'pack_neon', 'pack_sakura', 'pack_crown', 'pack_snow', 'pack_wave', 'pack_comet'], mood: [],
     trail: ['line', 'cubes'], particles: ['snow', 'stars'], frame: [],
   };
   const COSMETICS = Object.fromEntries(Object.entries(FREE).map(([slot, free]) => [slot,
@@ -125,7 +131,7 @@
     return state;
   }
 
-  const api = { HOUR, DAY, PLANS, SHOP, shopItem, ITEM_PRICE, CATEGORIES, MODULES, COSMETICS, DEFAULT_LOOK, DEFAULT_MODULES, planStatus, buyPlan, newAccount, sanitize };
+  const api = { FREE_SHOWN, HOUR, DAY, PLANS, SHOP, shopItem, ITEM_PRICE, CATEGORIES, MODULES, COSMETICS, DEFAULT_LOOK, DEFAULT_MODULES, planStatus, buyPlan, newAccount, sanitize };
   if (typeof module !== 'undefined') module.exports = api;
   else root.WV = api;
 })(this);

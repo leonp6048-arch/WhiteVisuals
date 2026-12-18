@@ -1,7 +1,7 @@
 /* Oberfläche: Sprache, Navigation, Slides, Module, Cosmetics, Tarife, Login und Kabinett. */
 (function () {
   'use strict';
-  const { PLANS, SHOP, shopItem, ITEM_PRICE, CATEGORIES, MODULES, COSMETICS, DEFAULT_LOOK, DEFAULT_MODULES, DAY, HOUR, planStatus, buyPlan, newAccount, sanitize } = window.WV;
+  const { PLANS, SHOP, FREE_SHOWN, shopItem, ITEM_PRICE, CATEGORIES, MODULES, COSMETICS, DEFAULT_LOOK, DEFAULT_MODULES, DAY, HOUR, planStatus, buyPlan, newAccount, sanitize } = window.WV;
   const I18N = window.I18N;
   const { t, money, date, duration } = I18N;
   const { previews, world, rows, COLORS } = window.WVisuals;
@@ -23,7 +23,7 @@
   const planName = (id) => t(`plan.${id}.name`);
   const moduleName = (id) => t(`m.${id}.name`);
   const itemPrice = () => `${money(ITEM_PRICE.cents)} / ${ITEM_PRICE.rub} ₽`;
-  const itemTitle = (id) => `${t(`type.${shopItem(id).slot}`)} – ${t(`item.${id}`)}`;
+  const itemTitle = (id) => `${t(`type.${(shopItem(id) || FREE_SHOWN.find((s) => s.id === id)).slot}`)} – ${t(`item.${id}`)}`;
   const owns = (id) => Boolean(account()?.owned.includes(id));
 
   /* ---------- Server (optional) ---------- */
@@ -490,14 +490,14 @@
     $('#shopSub').textContent = t('shop.sub', { price: itemPrice() });
     $('#shopFilters').innerHTML = tabButtons('shopFilter', [['all', t('cat.all')], ...shopSlots.map((slot) => [slot, t(`slot.${slot}`)])]);
     selectTab($('#shopFilters'), shopFilter);
-    $('#shopGrid').innerHTML = SHOP.filter((s) => shopFilter === 'all' || s.slot === shopFilter).map((s) => `
+    $('#shopGrid').innerHTML = [...FREE_SHOWN, ...SHOP].filter((s) => shopFilter === 'all' || s.slot === shopFilter).map((s) => `
       <li class="item panel" data-item-card="${s.id}" style="--c:${s.color}">
         <div class="item-view on-dark">${itemPreview(s)}
-          ${s.isNew ? `<span class="badge">${t('shop.new')}</span>` : ''}<span class="badge badge-owned" hidden>${t('shop.owned')}</span></div>
+          ${s.isNew || s.free ? `<span class="badge">${t('shop.new')}</span>` : ''}<span class="badge badge-owned" hidden>${t('shop.owned')}</span></div>
         <h3>${itemTitle(s.id)}</h3>
-        <p class="item-meta"><span>${t(`slot.${s.slot}`)}</span><b>${itemPrice()}</b></p>
+        <p class="item-meta"><span>${t(`slot.${s.slot}`)}</span><b>${s.free ? t('shop.free') : itemPrice()}</b></p>
         <div class="row"><button type="button" class="btn btn-sm" data-action="try" data-id="${s.id}">${t('shop.try')}</button>
-        <button type="button" class="btn btn-sm btn-solid" data-action="shopMain" data-id="${s.id}"></button></div>
+        ${s.free ? '' : `<button type="button" class="btn btn-sm btn-solid" data-action="shopMain" data-id="${s.id}"></button>`}</div>
       </li>`).join('');
     $$('#shopGrid canvas[data-view="player"]').forEach((canvas) => {
       const [slot, id] = canvas.dataset.look.split(':');
@@ -1005,7 +1005,7 @@
       face(button.closest('[data-wardrobe]'), button.dataset.slot);
     },
     try(button) {
-      const { slot } = shopItem(button.dataset.id);
+      const { slot } = shopItem(button.dataset.id) || FREE_SHOWN.find((s) => s.id === button.dataset.id);
       wear(slot, button.dataset.id);
       const wardrobe = $('#home [data-wardrobe]');
       face(wardrobe, slot);
@@ -1250,6 +1250,7 @@
   addEventListener('storage', (e) => { if (e.key === STORE && !server) { state = load(); refresh(); route(); } });
   setInterval(() => { if (!$('#cabinet').hidden && account()) renderStatus(); }, 60e3);
 
+  intro(); // zuerst: ein Fehler weiter unten darf das Intro nie stehen lassen
   const startHash = location.hash; // vor dem ersten route(): das ersetzt #konto, solange niemand angemeldet ist
   $('#year').textContent = new Date().getFullYear();
   if ($('#scCosmetics')) $('#scCosmetics').textContent = SHOP.length;
@@ -1269,7 +1270,6 @@
   if (float) float.innerHTML = ['watermark', 'keys', 'fps', 'targethud', 'fps', 'keys'].map((id, i) => `<div class="x-w x-w-${i}">${previews[id]()}</div>`).join('');
   const hud = $('#featHud');
   if (hud) hud.innerHTML = ['watermark', 'fps', 'keys', 'targethud'].map((id) => `<div class="x-hud-i">${previews[id]()}</div>`).join('');
-  intro();
   window.WVoxel.start();
 
   /* Server suchen; ohne Antwort bleibt alles wie in der Demo */

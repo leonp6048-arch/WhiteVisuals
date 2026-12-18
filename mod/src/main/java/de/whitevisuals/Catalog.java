@@ -24,7 +24,7 @@ public final class Catalog {
     /** Reihenfolge der Anmeldung: danach liegen die Modul-Icons im Bild (MODULES darf ein Addon umordnen) */
     static final List<String> ORDER = new ArrayList<>();
     /** Elemente, die der HUD-Editor verschieben kann */
-    public static final List<String> LAYOUT = List.of("island", "column", "coordspill", "speedpill", "potions", "keystrokes", "inventory", "targethud", "compass", "bossbar", "scoreboard", "paperdoll", "fthelper", "rwhelper", "enchants", "itemcounter", "debuginfo", "killcards", "hotkeys", "playtime", "arraylist", "gauge", "badges");
+    public static final List<String> LAYOUT = List.of("island", "column", "coordspill", "speedpill", "potions", "keystrokes", "inventory", "targethud", "compass", "bossbar", "scoreboard", "paperdoll", "fthelper", "rwhelper", "enchants", "itemcounter", "debuginfo", "killcards", "hotkeys", "playtime", "arraylist", "gauge", "badges", "armorhud");
     /** Gilt für alles, was keine eigene Farbe hat. */
     public static final Option ACCENT = color("design.accent", "#ffffff");
     /** ClickGUI-Thema: Akzent, Tönung und Deckkraft der Glasflächen, Modul-Icons */
@@ -51,7 +51,7 @@ public final class Catalog {
         module("armorwarn", "hud", color("armorwarn.color", "#ffb020"), choice("armorwarn.value", "percent", "percent", "number"), slider("armorwarn.below", 20, 5, 50));
         // Namensschilder anderer Spieler: nur Werte, die der Client ohnehin kennt; sichtbar wie im Spiel (nie durch Wände)
         module("nametags", "hud", toggle("nametags.health", true), toggle("nametags.armor", true), toggle("nametags.ping", true), toggle("nametags.totem", true));
-        module("armorhud", "hud", color("armorhud.color", "accent"), choice("armorhud.layout", "row", "row", "column", "split", "islandbar", "ahclean"), choice("armorhud.value", "percent", "none", "bar", "percent", "number"),
+        module("armorhud", "hud", color("armorhud.color", "accent"), choice("armorhud.layout", "row", "row", "column", "split", "islandbar", "islandsplit", "ahclean"), choice("armorhud.value", "percent", "none", "bar", "percent", "number"),
             toggle("armorhud.held", true), toggle("armorhud.totems", true));
         // kleine Anzeigen: Ziel-Bogen und Plaketten für Tage, Sitzung und FPS
         module("widgets", "hud", color("widgets.color", "accent"), toggle("widgets.gauge", true), choice("widgets.source", "xp", "xp", "durability", "day", "blocks", "hits", "health"),
@@ -179,7 +179,7 @@ public final class Catalog {
         module("deathmark", "effects", color("deathmark.color", "#ff4d5e"), slider("deathmark.lifetime", 30, 5, 300), toggle("deathmark.players", true), toggle("deathmark.mobs", false));
         module("killspray", "effects", choice("killspray.style", "skull", "skull", "star", "crown", "heart"), color("killspray.color", "accent"),
             toggle("killspray.playersonly", true), slider("killspray.size", 100, 50, 250), slider("killspray.duration", 20, 3, 120));
-        module("playerglow", "effects", choice("playerglow.scope", "target", "self", "target", "players"), choice("playerglow.style", "outline", "outline", "glow"),
+        module("playerglow", "effects", choice("playerglow.scope", "target", "self", "target", "players", "plmobs"), choice("playerglow.style", "outline", "outline", "glow"),
             choice("playerglow.colormode", "custom", "basic", "custom", "rainbow", "team"), color("playerglow.color", "accent"),
             slider("playerglow.width", 8, 2, 20), slider("playerglow.softness", 60, 0, 100), slider("playerglow.brightness", 70, 10, 100));
         // Freunde (und Gruppe) leuchten, nur wenn sichtbar

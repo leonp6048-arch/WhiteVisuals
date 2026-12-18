@@ -43,6 +43,10 @@ public final class HudGameTest implements FabricClientGameTest {
             sceneShots(context);
             return;
         }
+        if (Boolean.getBoolean("wv.v31")) {
+            v31Shots(context);
+            return;
+        }
         if (Boolean.getBoolean("wv.v29")) {
             v29Shots(context);
             return;
@@ -2321,6 +2325,45 @@ public final class HudGameTest implements FabricClientGameTest {
                 context.waitTick();
             }
             context.takeScreenshot("v29-trail-aether");
+        }
+    }
+
+    /** 0.7.7: Menü, Einstellungen eines Moduls, Design-Fenster; Armor-HUD geteilt; Umriss um Mobs; Blockrahmen an Pflanzen */
+    private void v31Shots(ClientGameTestContext context) {
+        context.waitForScreen(TitleScreen.class);
+        context.getInput().resizeWindow(1280, 720);
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            world.getClientWorld().waitForChunksRender();
+            for (String command : new String[] {"time set 6000", "gamerule advance_time false", "gamerule spawn_mobs false", "tp @a 0.5 -60 0.5 0 20",
+                "item replace entity @a armor.head with netherite_helmet", "item replace entity @a armor.chest with netherite_chestplate",
+                "item replace entity @a armor.legs with netherite_leggings", "item replace entity @a armor.feet with netherite_boots",
+                "item replace entity @a weapon.mainhand with netherite_sword", "give @a totem_of_undying 3",
+                "summon husk 0.5 -60 4.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b}", "setblock 2 -60 3 poppy", "setblock -1 -60 3 short_grass"}) world.getServer().runCommand(command);
+            context.waitTicks(30);
+            for (String what : new String[] {"", "armorhud", "design", "invstyle", "keystrokes", "blockoverlay"}) {
+                context.runOnClient(client -> de.whitevisuals.MenuScreen.testShow(what));
+                context.waitTicks(30);
+                context.takeScreenshot("v31-menu-" + (what.isEmpty() ? "main" : what));
+                context.runOnClient(client -> client.setScreen(null));
+            }
+            for (String layout : new String[] {"islandbar", "islandsplit"}) {
+                context.runOnClient(client -> de.whitevisuals.Visuals.testApply(java.util.List.of("armorhud"), java.util.Map.of("armorhud.layout", layout)));
+                context.waitTicks(30);
+                context.takeScreenshot("v31-armor-" + layout);
+            }
+            context.runOnClient(client -> de.whitevisuals.Visuals.testApply(java.util.List.of("playerglow"), java.util.Map.of("playerglow.scope", "plmobs")));
+            context.waitTicks(20);
+            context.takeScreenshot("v31-mob-outline");
+            for (String look : new String[] {"-33.7 20", "18.4 22.5"}) { // Blick auf Mohn, dann auf Gras
+                world.getServer().runCommand("tp @p 0.5 -60 0.5 " + look);
+                context.runOnClient(client -> de.whitevisuals.Visuals.testApply(java.util.List.of("blockoverlay"), java.util.Map.of("blockoverlay.style", "glass")));
+                context.waitTicks(15);
+                context.takeScreenshot("v31-overlay-" + (look.startsWith("-") ? "poppy" : "grass"));
+            }
+            context.runOnClient(client -> client.options.setPerspective(net.minecraft.client.option.Perspective.THIRD_PERSON_FRONT));
+            context.runOnClient(client -> de.whitevisuals.Visuals.testApply(java.util.List.of("armorfx"), java.util.Map.of("armorfx.style", "energy")));
+            context.waitTicks(20);
+            context.takeScreenshot("v31-armorfx");
         }
     }
 

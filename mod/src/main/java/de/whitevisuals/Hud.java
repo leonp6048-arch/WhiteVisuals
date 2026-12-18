@@ -279,11 +279,6 @@ public final class Hud {
         trajectoryInfo(context);
         if (settings.enabled("crosshair") && client.options.getPerspective().isFirstPerson()) crosshair(context);
         if (settings.enabled("waypoints") && settings.on("waypoints.arrows") && client.options.getPerspective().isFirstPerson()) waypointArrows(context, client);
-        if (settings.enabled("armorhud")) {
-            Ui.hudText(false); // Werte sitzen dicht unter den Stücken
-            armor(context, client);
-            Ui.hudText(true);
-        }
         if (settings.enabled("group")) speakers(context, client);
 
         boxes.clear();
@@ -315,6 +310,19 @@ public final class Hud {
         if (settings.enabled("widgets") && settings.on("widgets.gauge")) element(context, "gauge", () -> gauge(context, client));
         if (settings.enabled("widgets")) element(context, "badges", () -> badges(context, client));
         if (settings.enabled("keystrokes")) element(context, "keystrokes", () -> keystrokes(context, client));
+        if (settings.enabled("armorhud")) element(context, "armorhud", () -> { // gezeichnet in GUI-Einheiten wie bisher, Fläche in HUD-Einheiten
+            Matrix3x2fStack inner = context.getMatrices();
+            inner.pushMatrix();
+            inner.scale(1 / SCALE, 1 / SCALE);
+            Ui.hudText(false); // Werte sitzen dicht unter den Stücken
+            try {
+                float[] b = armor(context, client);
+                return b == null ? null : new float[] {b[0] / SCALE, b[1] / SCALE, b[2] / SCALE, b[3] / SCALE};
+            } finally {
+                Ui.hudText(true);
+                inner.popMatrix();
+            }
+        });
         if (settings.enabled("armorwarn")) armorWarning(context, client);
         effectNotify(context, client);
         if (settings.enabled("targethud")) element(context, "targethud", () -> targetHud(context, client));
@@ -810,6 +818,78 @@ public final class Hud {
         boxes.add(new Box(id, tx * SCALE, ty * SCALE, box[2] * k * SCALE, box[3] * k * SCALE));
     }
 
+    /** Modul → HUD-Element, das es zeichnet (für die Vorschau im Menü) */
+    private Element previewElement(DrawContext context, MinecraftClient client, String module) {
+        return switch (module) {
+            case "island" -> () -> island(context, client);
+            case "coords" -> () -> pill(context, Ui.Icon.PIN, 5, 5, settings.color("coords.color"),
+                "XYZ: " + client.player.getBlockX() + ", " + client.player.getBlockY() + ", " + client.player.getBlockZ(), "");
+            case "speed" -> () -> pill(context, Ui.Icon.WING, 5, 5, settings.color("speed.color"), String.format(Locale.ROOT, "%.2f", Stats.bps()), "BPS");
+            case "potions" -> () -> potions(context, client);
+            case "inventory" -> () -> inventory(context, client);
+            case "enchants" -> () -> enchants(context, client);
+            case "itemcounter" -> () -> itemCounter(context, client);
+            case "debuginfo" -> () -> debugInfo(context, client);
+            case "killcards" -> () -> killCards(context, client);
+            case "hotkeys" -> () -> hotkeys(context, client);
+            case "arraylist" -> () -> arrayList(context);
+            case "playtime" -> () -> playtime(context, client);
+            case "widgets" -> () -> settings.on("widgets.gauge") ? gauge(context, client) : badges(context, client);
+            case "keystrokes" -> () -> keystrokes(context, client);
+            case "targethud" -> () -> targetHud(context, client);
+            case "compass" -> () -> compass(context, client);
+            case "scoreboard" -> () -> scoreboard(context, client);
+            case "armorhud" -> () -> {
+                Matrix3x2fStack inner = context.getMatrices();
+                inner.pushMatrix();
+                inner.scale(1 / SCALE, 1 / SCALE);
+                Ui.hudText(false);
+                try {
+                    float[] b = armor(context, client);
+                    return b == null ? null : new float[] {b[0] / SCALE, b[1] / SCALE, b[2] / SCALE, b[3] / SCALE};
+                } finally {
+                    Ui.hudText(true);
+                    inner.popMatrix();
+                }
+            };
+            default -> null;
+        };
+    }
+
+    boolean hasPreview(String module) {
+        return previewElement(null, null, module) != null;
+    }
+
+    /** Größe des Elements beim letzten Vorschaubild, damit das nächste genau ins Fenster passt */
+    private final java.util.Map<String, float[]> previewBoxes = new java.util.HashMap<>();
+
+    /**
+     * Zeichnet das HUD-Element eines Moduls in der gerade gewählten Einstellung mittig und passend verkleinert in das
+     * Rechteck x, y, w, h (Einheiten der aufrufenden Matrix). Das erste Bild misst nur (unsichtbar), ab dem zweiten passt es.
+     */
+    void preview(DrawContext context, MinecraftClient client, String module, float x, float y, float w, float h) {
+        Element element = client.player == null ? null : previewElement(context, client, module);
+        if (element == null) return;
+        float[] last = previewBoxes.get(module);
+        Matrix3x2fStack matrices = context.getMatrices();
+        matrices.pushMatrix();
+        float fade = Ui.fade;
+        if (last == null) Ui.fade = 0;
+        else {
+            float k = Math.min(1.6f, Math.min(w / last[2], h / last[3]));
+            matrices.translate(x + (w - last[2] * k) / 2, y + (h - last[3] * k) / 2);
+            matrices.scale(k, k);
+            matrices.translate(-last[0], -last[1]);
+        }
+        try {
+            float[] box = element.draw();
+            if (box != null && box[2] > 0 && box[3] > 0) previewBoxes.put(module, box);
+        } finally {
+            Ui.fade = fade;
+            matrices.popMatrix();
+        }
+    }
+
     /** Je Element: seit wann es zu sehen ist, wann es zuletzt gezeichnet wurde */
     private final java.util.Map<String, long[]> born = new java.util.HashMap<>();
 
@@ -1024,7 +1104,7 @@ public final class Hud {
             rows.add(new Row(net.minecraft.item.Items.EXPERIENCE_BOTTLE, "Mending", 0, false));
         }
         String title = stack.isEmpty() ? "Pickaxe" : stack.getName().getString();
-        boolean island = settings.enabled("armorhud") && settings.get("armorhud.layout").equals("islandbar");
+        boolean island = settings.enabled("armorhud") && settings.get("armorhud.layout").startsWith("island");
         float bottom = height - (island ? 82 : 60) / SCALE, h = 14 + rows.size() * 12, y = bottom - h + (1 - fade) * 4, widest = Ui.boldWidth(title);
         Ui.bold(context, title, width / 2f - Ui.boldWidth(title) / 2f, y, Ui.alpha(settings.color("enchants.color"), fade));
         float ry = y + 13;
@@ -1731,7 +1811,8 @@ public final class Hud {
      * Rüstung mit Haltbarkeit neben der Schnellleiste (nicht verkleinert). Anordnung: Reihe rechts, Spalte rechts oder
      * geteilt (Werkzeug und Elytra links, Rüstung rechts); Wert als Prozent, Zahl oder feiner Balken; dazu die Totems.
      */
-    private void armor(DrawContext context, MinecraftClient client) {
+    /** Armor-HUD; gibt die gezeichnete Fläche in GUI-Einheiten zurück (für den HUD-Editor), null = nichts zu zeigen */
+    private float[] armor(DrawContext context, MinecraftClient client) {
         int color = settings.color("armorhud.color");
         String layout = settings.get("armorhud.layout"), value = settings.get("armorhud.value");
         List<ItemStack> worn = new ArrayList<>(), tools = new ArrayList<>();
@@ -1748,14 +1829,16 @@ public final class Hud {
             for (int i = 0; i < inventory.size(); i++) if (inventory.getStack(i).isOf(net.minecraft.item.Items.TOTEM_OF_UNDYING)) totems += inventory.getStack(i).getCount();
         }
         int sw = context.getScaledWindowWidth(), sh = context.getScaledWindowHeight();
-        if (layout.equals("islandbar")) {
+        boolean island = layout.equals("islandbar") || layout.equals("islandsplit");
+        // Teilen gleitet weich auf und zu (beim Umschalten zwischen Island und geteilter Island)
+        islandSplit += ((layout.equals("islandsplit") ? 1 : 0) - islandSplit) * 0.14f;
+        if (island) {
             worn.addAll(tools);
-            if (worn.isEmpty() && totems == 0) return;
-            armorIsland(context, worn, totems, sw, sh, color);
-            return;
+            if (worn.isEmpty() && totems == 0) return null;
+            return armorIsland(context, worn, totems, sw, sh, color, islandSplit);
         }
         if (layout.equals("ahclean")) { // nur die Stücke, darunter je ein feiner Balken; rechts über der Schnellleiste
-            if (worn.isEmpty()) return;
+            if (worn.isEmpty()) return null;
             float x = sw / 2f + 91 - worn.size() * 19, y = sh - 60;
             for (int i = 0; i < worn.size(); i++) {
                 ItemStack stack = worn.get(i);
@@ -1764,27 +1847,38 @@ public final class Hud {
                 Ui.round(context, x + i * 19, y + 15.5f, 15, 1.4f, 0.7f, 0x90101318);
                 Ui.round(context, x + i * 19, y + 15.5f, Math.max(1, 15 * f), 1.4f, 0.7f, 0xFF000000 | (f > 0.5f ? Ui.mix(0xFFD23F, 0x8BE04E, (f - 0.5f) * 2) : Ui.mix(0xFF4D5E, 0xFFD23F, f * 2)));
             }
-            return;
+            return new float[] {x, y, worn.size() * 19, 18};
         }
         if (layout.equals("row")) {
             worn.addAll(tools);
-            if (worn.isEmpty() && totems == 0) return;
+            if (worn.isEmpty() && totems == 0) return null;
             int x = sw / 2 + 99, y = sh - 20, n = worn.size() + (totems > 0 ? 1 : 0);
             Ui.card(context, x - 3, y - 2, n * 17 + 4, 20, 7, color, 0.8f);
             for (int i = 0; i < worn.size(); i++) armorItem(context, client, worn.get(i), x + i * 17, y, value, false);
             if (totems > 0) totemCount(context, x + worn.size() * 17, y, totems);
-            return;
+            return new float[] {x - 3, y - 2, n * 17 + 4, 20};
         }
         // Spalten: von unten nach oben, Wert rechts neben dem Symbol
         if (layout.equals("column")) worn.addAll(0, tools);
         int right = sw / 2 + 99, bottom = sh - 18;
         for (int i = 0; i < worn.size(); i++) armorItem(context, client, worn.get(worn.size() - 1 - i), right, bottom - i * 17, value, true);
         if (totems > 0) totemCount(context, right, bottom - worn.size() * 17, totems);
+        int rows = worn.size() + (totems > 0 ? 1 : 0);
+        float left = right, top = bottom - Math.max(0, rows - 1) * 17;
         if (layout.equals("split")) {
-            int left = sw / 2 - 91 - 26 - (client.player.getOffHandStack().isEmpty() ? 0 : 26) - (settings.enabled("hotbar") && settings.on("hotbar.head") ? 26 : 0) - 44;
-            for (int i = 0; i < tools.size(); i++) armorItem(context, client, tools.get(tools.size() - 1 - i), left, bottom - i * 17, value, true);
+            int l = sw / 2 - 91 - 26 - (client.player.getOffHandStack().isEmpty() ? 0 : 26) - (settings.enabled("hotbar") && settings.on("hotbar.head") ? 26 : 0) - 44;
+            for (int i = 0; i < tools.size(); i++) armorItem(context, client, tools.get(tools.size() - 1 - i), l, bottom - i * 17, value, true);
+            if (!tools.isEmpty()) {
+                left = l;
+                top = Math.min(top, bottom - (tools.size() - 1) * 17);
+            }
         }
+        if (rows == 0 && left == right) return null;
+        return new float[] {left, top, right + 46 - left, bottom + 17 - top};
     }
+
+    /** 0 = eine Island, 1 = jedes Stück in einer eigenen Pille; gleitet dazwischen */
+    private float islandSplit;
 
     /** Ein Gegenstand mit Haltbarkeit: Farbe von Grün über Gelb nach Rot; side = Wert rechts daneben statt im Symbol */
     private void armorItem(DrawContext context, MinecraftClient client, ItemStack stack, int x, int y, String value, boolean side) {
@@ -1808,39 +1902,47 @@ public final class Hud {
         } else count(context, text, x + 17, y + 17);
     }
 
-    /** Eine Glas-Pille wie die Island über der Lebensleiste: je Stück das Symbol und daneben die Haltbarkeit in Prozent */
-    private void armorIsland(DrawContext context, List<ItemStack> worn, int totems, int sw, int sh, int color) {
+    /**
+     * Glas-Pille wie die Island über der Lebensleiste: je Stück das Symbol und daneben die Haltbarkeit in Prozent.
+     * split 0 … 1: die Pille teilt sich in eine eigene Pille je Stück, die auseinandergleiten und danach leicht schweben.
+     */
+    private float[] armorIsland(DrawContext context, List<ItemStack> worn, int totems, int sw, int sh, int color, float split) {
         List<String> labels = new ArrayList<>();
-        float width = 10;
+        List<Float> inner = new ArrayList<>();
         for (ItemStack stack : worn) {
             String label = stack.isDamageable() ? Math.round(100f * (stack.getMaxDamage() - stack.getDamage()) / Math.max(1, stack.getMaxDamage())) + "%" : "";
             labels.add(label);
-            width += 13 + (label.isEmpty() ? 0 : Ui.boldWidth(label) + 2) + 8;
+            inner.add(13f + (label.isEmpty() ? 0 : Ui.boldWidth(label) + 2));
         }
-        if (totems > 0) width += 13 + Ui.boldWidth("×" + totems) + 2 + 8;
-        width -= 8;
-        float x = Math.round(sw / 2f - width / 2), y = sh - 78;
-        Ui.card(context, x, y, width, 17, 8.5f, color, 0.82f);
+        if (totems > 0) inner.add(13f + Ui.boldWidth("×" + totems) + 2);
+        int n = inner.size();
+        float gap = 8 + 9 * split, total = 10 - gap;
+        for (float w : inner) total += w + gap;
+        float x = Math.round(sw / 2f - total / 2), y = sh - 78;
+        double t = System.currentTimeMillis() / 1000.0;
+        if (split < 0.98f) Ui.card(context, x, y, total, 17, 8.5f, color, 0.82f * (1 - split));
         float cursor = x + 5;
-        for (int i = 0; i < worn.size(); i++) {
-            ItemStack stack = worn.get(i);
-            if (i > 0) Ui.round(context, cursor - 4.5f, y + 5, 0.6f, 7, 0, 0x2EFFFFFF);
-            itemAt(context, stack, cursor, y + 2.5f, 0.75f);
-            cursor += 13;
-            String label = labels.get(i);
-            if (!label.isEmpty()) {
-                float f = (stack.getMaxDamage() - stack.getDamage()) / (float) Math.max(1, stack.getMaxDamage());
-                int c = 0xFF000000 | (f > 0.5f ? Ui.mix(0xFFD23F, 0x6AFF7A, (f - 0.5f) * 2) : Ui.mix(0xFF4D5E, 0xFFD23F, f * 2));
-                Ui.bold(context, label, cursor + 1, y + 4.5f, c);
-                cursor += Ui.boldWidth(label) + 2;
+        for (int i = 0; i < n; i++) {
+            float w = inner.get(i);
+            float bob = split * (float) Math.sin(t * 2.2 + i * 0.9) * 1.2f; // geteilt: Pillen schweben versetzt
+            if (split > 0.02f) Ui.card(context, cursor - 5, y + bob, w + 10, 17, 8.5f, color, 0.82f * split);
+            else if (i > 0) Ui.round(context, cursor - 4.5f, y + 5, 0.6f, 7, 0, 0x2EFFFFFF);
+            if (i < worn.size()) {
+                ItemStack stack = worn.get(i);
+                itemAt(context, stack, cursor, y + 2.5f + bob, 0.75f);
+                String label = labels.get(i);
+                if (!label.isEmpty()) {
+                    float f = (stack.getMaxDamage() - stack.getDamage()) / (float) Math.max(1, stack.getMaxDamage());
+                    int c = 0xFF000000 | (f > 0.5f ? Ui.mix(0xFFD23F, 0x6AFF7A, (f - 0.5f) * 2) : Ui.mix(0xFF4D5E, 0xFFD23F, f * 2));
+                    Ui.bold(context, label, cursor + 14, y + 4.5f + bob, c);
+                }
+            } else {
+                itemAt(context, new ItemStack(net.minecraft.item.Items.TOTEM_OF_UNDYING), cursor, y + 2.5f + bob, 0.75f);
+                Ui.bold(context, "×" + totems, cursor + 14, y + 4.5f + bob, 0xFFFFD23F);
             }
-            cursor += 8;
+            cursor += w + gap;
         }
-        if (totems > 0) {
-            if (!worn.isEmpty()) Ui.round(context, cursor - 4.5f, y + 5, 0.6f, 7, 0, 0x2EFFFFFF);
-            itemAt(context, new ItemStack(net.minecraft.item.Items.TOTEM_OF_UNDYING), cursor, y + 2.5f, 0.75f);
-            Ui.bold(context, "×" + totems, cursor + 14, y + 4.5f, 0xFFFFD23F);
-        }
+        return new float[] {x, y - 2, total, 21};
     }
 
     private void totemCount(DrawContext context, int x, int y, int totems) {

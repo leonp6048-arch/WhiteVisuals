@@ -60,18 +60,14 @@ public final class ArmorFx {
         double t = (System.currentTimeMillis() % 3_600_000L) / 1000.0 * s.number("armorfx.speed") / 100f;
         Look look = look(style, t, s.color("armorfx.color"), s.color("armorfx.color2"));
         int rgb = look.rgb();
-        if (texture != null) submit(queue, model, state, matrices, RenderLayers.entityTranslucentEmissive(texture), intensity * look.beat() * 0.8f, rgb);
-        var equippable = stack.get(net.minecraft.component.DataComponentTypes.EQUIPPABLE);
-        boolean helmet = equippable != null && equippable.slot() == net.minecraft.entity.EquipmentSlot.HEAD;
-        if (helmet || !(style.equals("energy") || style.equals("glint") || style.equals("wave"))) return;
-        float scroll = (float) (t * 0.05 % 1.0);
-        RenderLayer layer = switch (style) {
-            case "energy" -> RenderLayers.energySwirl(tile("energy"), scroll, scroll * 0.7f);
-            case "glint" -> RenderLayers.energySwirl(tile("glint"), scroll * 1.6f, 0);
-            default -> RenderLayers.energySwirl(tile("wave"), 0, scroll * 1.5f);
-        };
-        // die Energie-Schicht addiert: Farbe schwach vormultiplizieren, sonst wird helle Rüstung weiß und fleckig
-        submit(queue, model, state, matrices, layer, 1, scale(rgb, 0.12f + 0.28f * intensity));
+        // Nur durch die Rüstungstextur maskiert: das Leuchten liegt auf den Pixeln der Rüstung, nie auf der Haut darunter.
+        // (Das frühere Wandermuster lag auf der ganzen Modellform und färbte so auch Haut und Lücken der Rüstung.)
+        if (texture == null) return;
+        submit(queue, model, state, matrices, RenderLayers.entityTranslucentEmissive(texture), intensity * look.beat() * 0.8f, rgb);
+        if (style.equals("energy") || style.equals("glint") || style.equals("wave")) { // zweiter, versetzt pulsierender Schimmer
+            float second = (float) (0.5 + 0.5 * Math.sin(t * (style.equals("glint") ? 4.1 : 2.6) + 1.3));
+            submit(queue, model, state, matrices, RenderLayers.entityTranslucentEmissive(texture), intensity * 0.45f * second * second, Ui.mix(rgb, 0xFFFFFF, 0.45f));
+        }
     }
 
     /**
@@ -118,14 +114,6 @@ public final class ArmorFx {
     private static <S> void submit(RenderCommandQueue queue, Model<? super S> model, S state, MatrixStack matrices, RenderLayer layer, float alpha, int rgb) {
         // volle Variante: die kurze setzt die Farbe fest auf Weiß (ihr drittes int ist die Umrissfarbe)
         queue.submitModel(model, state, matrices, layer, 0xF000F0, OverlayTexture.DEFAULT_UV, Math.round(Math.max(0, Math.min(1, alpha)) * 255) << 24 | rgb, null, 0, null);
-    }
-
-    private static int scale(int rgb, float k) {
-        return Math.round((rgb >> 16 & 255) * k) << 16 | Math.round((rgb >> 8 & 255) * k) << 8 | Math.round((rgb & 255) * k);
-    }
-
-    private static Identifier tile(String name) {
-        return Identifier.of("whitevisuals", "textures/effect/armor/" + name + ".png");
     }
 
     private static int mul(int a, int b) {

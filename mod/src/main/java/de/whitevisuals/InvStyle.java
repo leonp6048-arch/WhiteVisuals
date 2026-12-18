@@ -62,6 +62,45 @@ public final class InvStyle {
         fade = opacity;
         HandledScreenAccessor at = (HandledScreenAccessor) screen;
         int x = at.whitevisuals$x(), y = at.whitevisuals$y(), w = at.whitevisuals$width(), h = at.whitevisuals$height();
+        back(context, style, accent, x, y, w, h);
+        if (screen instanceof net.minecraft.client.gui.screen.ingame.GenericContainerScreen chest) {
+            float divider = y + 18 + chest.getScreenHandler().getRows() * 18;
+            Ui.round(context, x + 7, divider, w - 14, 1, 0.5f, Ui.alpha(accent, 0.46f * fade));
+            Ui.round(context, x + 7, y + h - 25, w - 14, 19, 3, Ui.alpha(accent, 0.13f * fade));
+        }
+        for (Slot slot : screen.getScreenHandler().slots) {
+            if (!slot.isEnabled()) continue;
+            slot(context, style, accent, x + slot.x - 0.5f, y + slot.y - 0.5f); // 17 px mit 1 px Abstand
+        }
+        if (screen instanceof InventoryScreen) {
+            // Fenster für die Spielerfigur und Pfeil zum Ergebnis der Werkbank
+            int window = style.equals("light") ? 0xFF1C1C22 : 0xB0000000;
+            Ui.round(context, x + 26, y + 8, 49, 70, 6, f(window));
+            int arrow = style.equals("light") ? 0xFF8A8A94 : Ui.alpha(accent, 0.8f);
+            context.fill(x + 135, y + 34, x + 145, y + 37, f(arrow));
+            for (int i = 0; i < 5; i++) context.fill(x + 145 + i, y + 31 + i, x + 146 + i, y + 40 - i, f(arrow));
+        }
+        fade = 1;
+    }
+
+    /** Vorschau im Menü: Fläche mit 5 × 3 Fächern im gewählten Stil, einige Gegenstände darin; oben links bei x, y */
+    static void preview(DrawContext context, int x, int y) {
+        String style = style();
+        int accent = accent();
+        fade = 1;
+        back(context, style, accent, x, y, 96, 62);
+        net.minecraft.item.Item[] items = {net.minecraft.item.Items.DIAMOND_SWORD, net.minecraft.item.Items.GOLDEN_APPLE, net.minecraft.item.Items.ENDER_PEARL,
+            net.minecraft.item.Items.TOTEM_OF_UNDYING, net.minecraft.item.Items.OAK_LOG, net.minecraft.item.Items.BOW, net.minecraft.item.Items.COOKED_BEEF};
+        for (int row = 0; row < 3; row++) for (int col = 0; col < 5; col++) {
+            float sx = x + 4 + col * 18, sy = y + 4 + row * 18;
+            slot(context, style, accent, sx, sy);
+            int i = row * 5 + col;
+            if (i < items.length && (row + col) % 2 == 0) context.drawItem(new net.minecraft.item.ItemStack(items[i]), Math.round(sx + 0.5f), Math.round(sy + 0.5f));
+        }
+    }
+
+    /** Fläche hinter dem Inventar je Stil */
+    private static void back(DrawContext context, String style, int accent, int x, int y, int w, int h) {
         switch (style) {
             case "dark" -> Ui.round(context, x, y, w, h, 8, f(0xF5121520));
             case "light" -> {
@@ -89,24 +128,6 @@ public final class InvStyle {
             }
             default -> Ui.card(context, x, y, w, h, 10, accent, 0.92f * fade); // glass
         }
-        if (screen instanceof net.minecraft.client.gui.screen.ingame.GenericContainerScreen chest) {
-            float divider = y + 18 + chest.getScreenHandler().getRows() * 18;
-            Ui.round(context, x + 7, divider, w - 14, 1, 0.5f, Ui.alpha(accent, 0.46f * fade));
-            Ui.round(context, x + 7, y + h - 25, w - 14, 19, 3, Ui.alpha(accent, 0.13f * fade));
-        }
-        for (Slot slot : screen.getScreenHandler().slots) {
-            if (!slot.isEnabled()) continue;
-            slot(context, style, accent, x + slot.x - 0.5f, y + slot.y - 0.5f); // 17 px mit 1 px Abstand
-        }
-        if (screen instanceof InventoryScreen) {
-            // Fenster für die Spielerfigur und Pfeil zum Ergebnis der Werkbank
-            int window = style.equals("light") ? 0xFF1C1C22 : 0xB0000000;
-            Ui.round(context, x + 26, y + 8, 49, 70, 6, f(window));
-            int arrow = style.equals("light") ? 0xFF8A8A94 : Ui.alpha(accent, 0.8f);
-            context.fill(x + 135, y + 34, x + 145, y + 37, f(arrow));
-            for (int i = 0; i < 5; i++) context.fill(x + 145 + i, y + 31 + i, x + 146 + i, y + 40 - i, f(arrow));
-        }
-        fade = 1;
     }
 
     /** Kreativ: Suchfeld, Fenster der Figur (Inventar-Reiter) und Schiene des Scrollbalkens */

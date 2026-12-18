@@ -3,7 +3,7 @@ plugins {
     id 'net.fabricmc.fabric-loom-remap' version '1.14-SNAPSHOT'
 }
 
-version = '0.7.6'
+version = '0.7.7'
 group = 'de.whitevisuals'
 base { archivesName = 'aetherisclient' } // Dateiname der Jar; Mod-ID und Paket bleiben whitevisuals
 
@@ -163,6 +163,7 @@ tasks.register('prodClientGameTest', net.fabricmc.loom.task.prod.ClientProductio
     if (project.hasProperty('saturn')) jvmArgs.add('-Dwv.saturn=true') // Saturn-Himmel, mit -PshaderTest auch unter einem Pack
     if (project.hasProperty('scenes')) jvmArgs.add('-Dwv.scenes=true') // Bilder für die Menü-Hintergründe
     if (project.hasProperty('v25')) jvmArgs.add('-Dwv.v25=true')
+    if (project.hasProperty('v31')) jvmArgs.add('-Dwv.v31=true') // Menü-Einstellungen, Armor-HUD, Mob-Umriss, Pflanzenrahmen
     if (project.hasProperty('v30')) jvmArgs.addAll(['-Dwv.v28=true', '-Dwv.v30=true']) // neue Auren und Welt-Partikel
     if (project.hasProperty('v28')) jvmArgs.add('-Dwv.v28=true') // neue Auren, Menü-Wellen im Spiel
     if (project.hasProperty('v29hands')) jvmArgs.add('-Dwv.v29hands=true')

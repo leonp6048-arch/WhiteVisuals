@@ -155,6 +155,7 @@ public final class MenuScreen extends Screen {
         if (client.world == null) MainMenu.sky(0.5f, 0.5f, 0.17f); // aus dem Hauptmenü geöffnet
         // Im Spiel bleibt die Welt klar, unscharf ist sie nur hinter den Karten (blurPanels); Sterne nur im Hauptmenü
         float appear = shown.value();
+        if (live()) return; // Welt-Effekt live ansehen: weder Unschärfe noch Abdunkeln
         if (settings.on("design.blur")) applyBlur(context);
         float dim = settings.number("design.dim") / 50f - 1; // bis 50 gar nicht abdunkeln
         if (dim > 0) context.fill(0, 0, width, height, Ui.alpha(Ui.base(), 0.7f * dim * appear));
@@ -664,11 +665,11 @@ public final class MenuScreen extends Screen {
         float fade = Ui.fade;
         Ui.fade = fade * t;
         try {
-            // deckender Grund, damit die Spalten nicht durchscheinen; darauf der Inhalt
-            Hud.glow(context, 0, 0, r[2], r[3], 12, accent(), 0.18f * t);
-            Ui.round(context, 0, 0, r[2], r[3], 12, Ui.alpha(0x050507, 0.97f * t));
-            Ui.black(context, 0, 0, r[2], r[3], 12, panel(), 0.98f);
-            Ui.outline(context, 0, 0, r[2], r[3], 12, 0x1FFFFFFF);
+            // dasselbe Glas wie die Einstellungen eines Moduls, nur fast deckend, damit die Spalten nicht durchscheinen
+            float corner = Math.min(CORNER, r[3] / 2);
+            Hud.glow(context, 0, 0, r[2], r[3], corner, accent(), 0.12f * t);
+            Ui.round(context, 0, 0, r[2], r[3], corner, Ui.alpha(Ui.mix(0x121117, panel(), panel() == 0 ? 0 : 0.35f), 0.96f * t));
+            Ui.outline(context, 0, 0, r[2], r[3], corner, 0x14FFFFFF);
             double[] at = toPanel(mouseX, mouseY);
             panelScreen.render(context, (int) Math.round(at[0]), (int) Math.round(at[1]), delta);
         } finally {
@@ -697,7 +698,20 @@ public final class MenuScreen extends Screen {
     private String lastLook = "";
 
     private boolean previewing() {
-        return !presetsOpen && editing != null && editing != DESIGN && ("cosmetics".equals(Catalog.HOME.get(editing.id())) && client.player != null || bars());
+        return !presetsOpen && editing != null && editing != DESIGN && client.player != null
+            && ("cosmetics".equals(Catalog.HOME.get(editing.id())) || bars() || flat());
+    }
+
+    /** Vorschau ohne Figur: ein HUD-Element oder das Inventar im gewählten Stil */
+    private boolean flat() {
+        return editing != null && (editing.id().equals("invstyle") || Visuals.hud != null && Visuals.hud.hasPreview(editing.id()));
+    }
+
+    /** Effekte in der Welt (Rahmen, Hitboxen, Partikel, Himmel …): solange ihre Einstellungen offen sind, bleibt die Welt dahinter klar */
+    private boolean live() {
+        if (presetsOpen || editing == null || editing == DESIGN || client.world == null) return false;
+        String home = Catalog.HOME.get(editing.id());
+        return ("effects".equals(home) || "world".equals(home)) && !previewing();
     }
 
     /** Leben, Hunger, Rüstung: Vorschau der Symbole statt der Figur */
@@ -713,6 +727,16 @@ public final class MenuScreen extends Screen {
         float x = W + 6;
         Ui.black(context, x, 0, PREVIEW, H, 14, panel(), 0.95f * glass() * appear);
         Ui.bold(context, tr("whitevisuals.preview"), x + 12, 11, WHITE);
+        if (flat()) { // HUD-Element oder Inventar im gewählten Stil, mittig
+            if (editing.id().equals("invstyle")) {
+                var matrices = context.getMatrices();
+                matrices.pushMatrix();
+                matrices.translate(x + (PREVIEW - 96) / 2f, H / 2f - 31);
+                InvStyle.preview(context, 0, 0);
+                matrices.popMatrix();
+            } else Visuals.hud.preview(context, client, editing.id(), x + 8, 32, PREVIEW - 16, H - 52);
+            return;
+        }
         if (bars()) { // Beispielwerte im gewählten Stil, zweifach vergrößert
             var matrices = context.getMatrices();
             matrices.pushMatrix();
@@ -817,8 +841,7 @@ public final class MenuScreen extends Screen {
         context.getMatrices().translate(originX, originY);
         context.getMatrices().scale(scale, scale);
         cards(0, 0, W, H, 0, 1, 0, 0);
-        if (embedded) Ui.black(context, 0, 0, W, H, 14, panel(), 0.95f * glass() * appear);
-        else slab(context, 0, 0, W, H, appear);
+        if (!embedded) slab(context, 0, 0, W, H, appear); // eingebettet liegt schon das Glas des Fensters darunter
         String title = presetsOpen ? "Configs" : editing == DESIGN ? tr("whitevisuals.design") : moduleName(editing.id());
         float titleX = paneX + 2;
         boolean module = !presetsOpen && editing != DESIGN;
@@ -853,8 +876,12 @@ public final class MenuScreen extends Screen {
         if (preview) preview(context, appear);
         context.getMatrices().popMatrix();
         // das bearbeitete Cosmetic ist in der Vorschau (und im Bild dahinter) zu sehen, auch wenn es noch aus ist
-        settings.preview = preview && !bars() ? editing.id() : null;
-        if (preview && !bars()) previewFigure(context);
+        settings.preview = preview && !bars() && !flat() ? editing.id() : null;
+        if (preview && !bars() && !flat()) previewFigure(context);
+        if (live()) { // Hinweis: der Effekt ist hinter dem Menü live zu sehen
+            String hint = tr("whitevisuals.preview.live");
+            Ui.text(context, hint, W / 2f - Ui.width(hint) / 2f, H + 6, SOFT);
+        }
     }
 
     private void back() {
@@ -913,6 +940,15 @@ public final class MenuScreen extends Screen {
     private void toggle(DrawContext context, float x, float y, float alpha, float progress) {
         Ui.round(context, x, y, 14.5f, 9, 4.5f, Ui.alpha(Ui.mix(0x24222C, Ui.mix(accent(), 0x3C3448, 0.3f), progress), alpha));
         Ui.round(context, x + 1.4f + 5.5f * progress, y + 1.4f, 6.2f, 6.2f, 3.1f, Ui.alpha(0xEAE6EE, alpha));
+    }
+
+    /** Nur für Spieltests: Menü öffnen mit offener Einstellung eines Moduls oder dem Design-Fenster */
+    public static void testShow(String what) {
+        net.minecraft.client.MinecraftClient client = net.minecraft.client.MinecraftClient.getInstance();
+        MenuScreen menu = new MenuScreen(Visuals.settings, null);
+        client.setScreen(menu);
+        if (what.equals("design")) menu.openPanel("design", 24);
+        else if (!what.isEmpty()) menu.edit(Catalog.MODULES.get(what));
     }
 
     private void edit(Catalog.Module module) {
