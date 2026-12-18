@@ -2340,12 +2340,13 @@ public final class HudGameTest implements FabricClientGameTest {
                 "item replace entity @a weapon.mainhand with netherite_sword", "give @a totem_of_undying 3",
                 "summon husk 0.5 -60 4.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b}", "setblock 2 -60 3 poppy", "setblock -1 -60 3 short_grass"}) world.getServer().runCommand(command);
             context.waitTicks(30);
-            for (String what : new String[] {"", "armorhud", "design", "invstyle", "keystrokes", "blockoverlay"}) {
+            for (String what : Boolean.getBoolean("wv.v32") ? new String[] {"blockoverlay", "fireaura", "events"} : new String[] {"", "armorhud", "design", "invstyle", "keystrokes", "blockoverlay"}) {
                 context.runOnClient(client -> de.whitevisuals.MenuScreen.testShow(what));
                 context.waitTicks(30);
                 context.takeScreenshot("v31-menu-" + (what.isEmpty() ? "main" : what));
                 context.runOnClient(client -> client.setScreen(null));
             }
+            if (Boolean.getBoolean("wv.v32")) return;
             for (String layout : new String[] {"islandbar", "islandsplit"}) {
                 context.runOnClient(client -> de.whitevisuals.Visuals.testApply(java.util.List.of("armorhud"), java.util.Map.of("armorhud.layout", layout)));
                 context.waitTicks(30);

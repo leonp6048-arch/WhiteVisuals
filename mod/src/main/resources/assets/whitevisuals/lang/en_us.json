@@ -308,7 +308,7 @@
   "whitevisuals.option.tintstrength": "Tint strength",
   "whitevisuals.update.available": "Update %s available · restart the launcher",
   "whitevisuals.preview": "Preview",
-  "whitevisuals.preview.live": "Live in the world behind the menu",
+  "whitevisuals.preview.live": "Preview: live in the game to the right",
   "whitevisuals.preview.hint": "Drag to rotate",
   "whitevisuals.owned.none": "No items yet. Unlock them in the launcher or on the website.",
   "whitevisuals.cloud.unavailable": "Cloud: no server configured",

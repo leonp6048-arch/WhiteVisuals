@@ -308,7 +308,7 @@
   "whitevisuals.option.tintstrength": "Сила відтінку",
   "whitevisuals.update.available": "Доступне оновлення %s · перезапусти лаунчер",
   "whitevisuals.preview": "Перегляд",
-  "whitevisuals.preview.live": "Наживо у світі за меню",
+  "whitevisuals.preview.live": "Перегляд: наживо у грі праворуч",
   "whitevisuals.preview.hint": "Тягни, щоб обернути",
   "whitevisuals.owned.none": "Ще немає предметів. Відкрий їх у лаунчері або на сайті.",
   "whitevisuals.cloud.unavailable": "Хмара: сервер не вказано",

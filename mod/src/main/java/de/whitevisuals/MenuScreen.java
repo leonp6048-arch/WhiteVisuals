@@ -624,6 +624,16 @@ public final class MenuScreen extends Screen {
         screen.init(Math.round(r[2]), Math.round(r[3])); // in Menü-Einheiten: Inhalt so groß wie die Spalten
     }
 
+    /** true, wenn screen gerade als Fenster in diesem Menü steckt (dann zeichnet es keine eigene Karte) */
+    boolean hosts(net.minecraft.client.gui.screen.Screen screen) {
+        return panelScreen == screen;
+    }
+
+    /** Für eingebettete Fenster: liegt schon das Glas des Menüfensters darunter? */
+    static boolean embeddedNow(net.minecraft.client.gui.screen.Screen screen) {
+        return net.minecraft.client.MinecraftClient.getInstance().currentScreen instanceof MenuScreen menu && menu.hosts(screen);
+    }
+
     private void closePanel() {
         panelShown.target(0);
     }
@@ -709,9 +719,8 @@ public final class MenuScreen extends Screen {
 
     /** Effekte in der Welt (Rahmen, Hitboxen, Partikel, Himmel …): solange ihre Einstellungen offen sind, bleibt die Welt dahinter klar */
     private boolean live() {
-        if (presetsOpen || editing == null || editing == DESIGN || client.world == null) return false;
-        String home = Catalog.HOME.get(editing.id());
-        return ("effects".equals(home) || "world".equals(home)) && !previewing();
+        // jedes Modul ohne eigene Vorschau (Effekte, Welt, Hand, Extras): live im Spiel neben dem Fenster
+        return !presetsOpen && editing != null && editing != DESIGN && !embedded && client.world != null && !previewing();
     }
 
     /** Leben, Hunger, Rüstung: Vorschau der Symbole statt der Figur */
@@ -832,6 +841,10 @@ public final class MenuScreen extends Screen {
     private void detail(DrawContext context, int mouseX, int mouseY, float appear) {
         boolean preview = previewing();
         place(preview ? W + 6 + PREVIEW : W, H, appear, mouseX, mouseY);
+        if (live()) { // Fenster an den linken Rand: Mitte, Fadenkreuz und Hand bleiben frei und zeigen die Änderung sofort
+            originX = Math.max(8, width * 0.025f);
+            pointerX = (mouseX - originX) / scale;
+        }
         paneX = 12;
         paneW = W - 24;
         paneTop = 30;
@@ -947,7 +960,7 @@ public final class MenuScreen extends Screen {
         net.minecraft.client.MinecraftClient client = net.minecraft.client.MinecraftClient.getInstance();
         MenuScreen menu = new MenuScreen(Visuals.settings, null);
         client.setScreen(menu);
-        if (what.equals("design")) menu.openPanel("design", 24);
+        if (what.equals("design") || what.equals("events")) menu.openPanel(what, 24);
         else if (!what.isEmpty()) menu.edit(Catalog.MODULES.get(what));
     }
 

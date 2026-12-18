@@ -782,7 +782,7 @@ T = {
     "whitevisuals.option.tintstrength": ["Stärke der Tönung", "Tint strength", "Сила відтінку", "Сила оттенка"],
     "whitevisuals.update.available": ["Update %s verfügbar · Launcher neu starten", "Update %s available · restart the launcher", "Доступне оновлення %s · перезапусти лаунчер", "Доступно обновление %s · перезапусти лаунчер"],
     "whitevisuals.preview": ["Vorschau", "Preview", "Перегляд", "Просмотр"],
-    "whitevisuals.preview.live": ["Live in der Welt hinter dem Menü", "Live in the world behind the menu", "Наживо у світі за меню", "Вживую в мире за меню"],
+    "whitevisuals.preview.live": ["Vorschau: live im Spiel rechts daneben", "Preview: live in the game to the right", "Перегляд: наживо у грі праворуч", "Превью: вживую в игре справа"],
     "whitevisuals.preview.hint": ["Ziehen zum Drehen", "Drag to rotate", "Тягни, щоб обернути", "Тяни, чтобы повернуть"],
     "whitevisuals.owned.none": ["Noch keine Stücke. Im Launcher oder auf der Website freischalten.", "No items yet. Unlock them in the launcher or on the website.", "Ще немає предметів. Відкрий їх у лаунчері або на сайті.", "Пока нет предметов. Открой их в лаунчере или на сайте."],
     "whitevisuals.cloud.unavailable": ["Cloud: kein Server eingetragen", "Cloud: no server configured", "Хмара: сервер не вказано", "Облако: сервер не указан"],

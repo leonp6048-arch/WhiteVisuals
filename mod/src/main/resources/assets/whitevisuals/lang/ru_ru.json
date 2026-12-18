@@ -308,7 +308,7 @@
   "whitevisuals.option.tintstrength": "Сила оттенка",
   "whitevisuals.update.available": "Доступно обновление %s · перезапусти лаунчер",
   "whitevisuals.preview": "Просмотр",
-  "whitevisuals.preview.live": "Вживую в мире за меню",
+  "whitevisuals.preview.live": "Превью: вживую в игре справа",
   "whitevisuals.preview.hint": "Тяни, чтобы повернуть",
   "whitevisuals.owned.none": "Пока нет предметов. Открой их в лаунчере или на сайте.",
   "whitevisuals.cloud.unavailable": "Облако: сервер не указан",

@@ -90,8 +90,10 @@ public final class FriendsScreen extends Screen {
         boolean linking = connected && !OnlineClient.online.linked();
         float h = 96 + visible * ROW + (linking ? 24 : 0);
         int accent = Visuals.settings.color("friends.color");
-        Hud.glow(context, x, y, W, h, 12, accent, 0.35f * appear);
-        Ui.card(context, x, y, W, h, 12, 0xFFFFFF, 0.95f * appear);
+        if (!MenuScreen.embeddedNow(this)) { // im Menü liegt schon dessen Glas darunter: keine zweite Karte
+            Hud.glow(context, x, y, W, h, 12, accent, 0.35f * appear);
+            Ui.card(context, x, y, W, h, 12, 0xFFFFFF, 0.95f * appear);
+        }
         Ui.icon(context, Ui.Icon.PERSON, x + 12, y + 11, 9, WHITE);
         Ui.bold(context, tr("whitevisuals.module.friends"), x + 25, y + 12, WHITE);
         String state = tr("whitevisuals.online.state." + (OnlineClient.online == null || !OnlineClient.online.configured() ? "none"

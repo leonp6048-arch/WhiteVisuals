@@ -61,8 +61,10 @@ public final class WaypointScreen extends Screen {
         float x = left(), y = top() + (1 - appear) * 8;
         List<Waypoints.Point> points = points();
         float h = 92 + Math.max(1, points.size()) * ROW;
-        Hud.glow(context, x, y, W, h, 12, 0x9CC8FF, 0.35f * appear);
-        Ui.card(context, x, y, W, h, 12, 0xFFFFFF, 0.95f * appear);
+        if (!MenuScreen.embeddedNow(this)) { // im Menü liegt schon dessen Glas darunter: keine zweite Karte
+            Hud.glow(context, x, y, W, h, 12, 0x9CC8FF, 0.35f * appear);
+            Ui.card(context, x, y, W, h, 12, 0xFFFFFF, 0.95f * appear);
+        }
         Ui.icon(context, Ui.Icon.PIN, x + 12, y + 11, 9, WHITE);
         Ui.bold(context, Text.translatable("whitevisuals.module.waypoints").getString(), x + 25, y + 12, WHITE);
         context.fill(Math.round(x + 12), Math.round(y + 27), Math.round(x + W - 12), Math.round(y + 28), 0x14FFFFFF);

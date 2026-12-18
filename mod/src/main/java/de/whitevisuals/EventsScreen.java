@@ -83,8 +83,10 @@ public final class EventsScreen extends Screen {
         long now = System.currentTimeMillis();
         float x = left(), h = height(), y = top() + (1 - appear) * 10;
         int accent = Visuals.settings.color("fthelper.color");
-        Hud.glow(context, x, y, W, h, 14, accent, 0.25f * appear);
-        Ui.card(context, x, y, W, h, 14, 0xFFFFFF, 0.95f);
+        if (!MenuScreen.embeddedNow(this)) { // im Menü liegt schon dessen Glas darunter: keine zweite Karte
+            Hud.glow(context, x, y, W, h, 14, accent, 0.25f * appear);
+            Ui.card(context, x, y, W, h, 14, 0xFFFFFF, 0.95f);
+        }
 
         // Reiter: Текущие / Предстоящие / Шахты
         float tx = x + 16;
