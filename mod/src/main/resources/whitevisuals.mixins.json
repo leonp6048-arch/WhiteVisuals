@@ -61,7 +61,6 @@
     "StatusBarsMixin",
     "XpBarMixin",
     "XpLevelMixin",
-    "HandSkinMixin",
     "MinecraftClientAccessor",
     "SwordModelMixin",
     "InGameHudMixin",

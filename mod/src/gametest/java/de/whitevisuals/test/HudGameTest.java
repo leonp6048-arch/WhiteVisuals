@@ -43,6 +43,14 @@ public final class HudGameTest implements FabricClientGameTest {
             sceneShots(context);
             return;
         }
+        if (Boolean.getBoolean("wv.v34")) {
+            v34Shots(context);
+            return;
+        }
+        if (Boolean.getBoolean("wv.v33")) {
+            v33Shots(context);
+            return;
+        }
         if (Boolean.getBoolean("wv.v31")) {
             v31Shots(context);
             return;
@@ -814,16 +822,6 @@ public final class HudGameTest implements FabricClientGameTest {
             context.runOnClient(client -> cosmetics[0].testEdit("aura"));
             context.waitTicks(25);
             context.takeScreenshot("v20-preview-aura");
-            // Haustiere in der Vorschau (Schulter), einige der neuen Modelle
-            for (String type : new String[] {"fox", "dragon", "owl", "axolotl"}) {
-                config("\"pet\"", "\"pet.type\":\"" + type + "\"");
-                context.runOnClient(client -> client.setScreen(null));
-                context.waitTicks(30);
-                context.runOnClient(client -> client.setScreen(cosmetics[0] = MenuScreen.testOpen(null)));
-                context.runOnClient(client -> cosmetics[0].testEdit("pet"));
-                context.waitTicks(20);
-                context.takeScreenshot("v20-pet-" + type);
-            }
             // v0.2.6: Vorschau mit vielen Cosmetics (passt ganz ins Fenster), Haltung des Gegenstands
             config("\"pet\",\"aura\",\"hat\",\"wings\",\"cape\",\"helditem\"", "\"pet.type\":\"dragon\",\"aura.style\":\"petals\",\"helditem.design\":\"item_katana\"");
             context.runOnClient(client -> client.setScreen(null));
@@ -1527,10 +1525,6 @@ public final class HudGameTest implements FabricClientGameTest {
         // Server-Schutz im Menü, Configs mit Datei-Knöpfen, Freunde-Menü ohne Server
         config("\"serverguard\",\"hitboxes\",\"online\"", "");
         context.waitTicks(30);
-        context.runOnClient(client -> client.setScreen(new de.whitevisuals.SkinScreen(new TitleScreen())));
-        context.waitTicks(25);
-        context.runOnClient(client -> client.setScreen(new TitleScreen()));
-        context.waitTicks(5);
         context.runOnClient(client -> client.setScreen(MenuScreen.testOpen(new TitleScreen())));
         context.waitTicks(15);
         context.takeScreenshot("q-menu-guard");
@@ -1551,9 +1545,6 @@ public final class HudGameTest implements FabricClientGameTest {
         context.getInput().resizeWindow(1920, 1080);
         context.waitTicks(20);
         context.takeScreenshot("q-worlds-hd");
-        context.runOnClient(client -> client.setScreen(new de.whitevisuals.SkinScreen(new TitleScreen())));
-        context.waitTicks(20);
-        context.takeScreenshot("q-skin-hd");
         context.getInput().resizeWindow(854, 480);
         context.runOnClient(client -> client.setScreen(new TitleScreen()));
         context.waitTicks(10);
@@ -2025,7 +2016,7 @@ public final class HudGameTest implements FabricClientGameTest {
             context.waitTicks(120);
             context.takeScreenshot("world-particles-far");
             // Neue Umgebungs-Module einzeln, dazu Debug-Panel
-            for (String module : new String[] {"cubefield", "floatcubes", "lineglyphs", "fireflies", "butterflies"}) {
+            for (String module : new String[] {"cubefield", "fireflies", "butterflies"}) {
                 config("\"" + module + "\",\"debuginfo\"", "");
                 context.waitTicks(module.equals("fireflies") ? 80 : 30);
                 context.takeScreenshot("world-" + module);
@@ -2324,6 +2315,158 @@ public final class HudGameTest implements FabricClientGameTest {
     }
 
     /** 0.7.7: Menü, Einstellungen eines Moduls, Design-Fenster; Armor-HUD geteilt; Umriss um Mobs; Blockrahmen an Pflanzen */
+    private void v34Shots(ClientGameTestContext context) {
+        context.waitForScreen(TitleScreen.class);
+        context.getInput().resizeWindow(1280, 720);
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            world.getClientWorld().waitForChunksRender();
+            for (String command : new String[] {"time set 6000", "gamerule advance_time false", "tp @a 0.5 -60 0.5 0 10",
+                "item replace entity @a weapon.mainhand with netherite_sword"}) world.getServer().runCommand(command);
+            context.waitTicks(20);
+            float[][] poses = {{-15, 70, -23, 95, 10, 30, -100}, {-15, 70, -23, 95, 30, 0, -100}, {-15, 70, -23, 95, 0, -55, -100}, {-15, 70, -23, 95, -35, 0, -100}};
+            for (int i = 0; i < poses.length; i++) {
+                float[] pose = poses[i];
+                context.runOnClient(client -> {
+                    System.arraycopy(pose, 0, de.whitevisuals.Visuals.FLAT, 0, 7);
+                    de.whitevisuals.Visuals.testSwing = -1;
+                    de.whitevisuals.Visuals.testApply(java.util.List.of("swing"), java.util.Map.of("swing.style", "pvpslash", "swing.pose", "poseflat"));
+                });
+                context.waitTicks(4);
+                context.takeScreenshot("v34-flat-" + i);
+                context.runOnClient(client -> de.whitevisuals.Visuals.testSwing = 0.22f);
+                context.waitTicks(3);
+                context.takeScreenshot("v34-flat-" + i + "-hit");
+            }
+            context.runOnClient(client -> de.whitevisuals.Visuals.testSwing = -1);
+            world.getServer().runCommand("item replace entity @a weapon.mainhand with air");
+            context.runOnClient(client -> {
+                de.whitevisuals.Visuals.testApply(java.util.List.of("helditem"), java.util.Map.of("helditem.design", "item_scythe"));
+                client.options.setPerspective(net.minecraft.client.option.Perspective.THIRD_PERSON_BACK);
+            });
+            world.getServer().runCommand("tp @a 0.5 -60 0.5 90 10");
+            context.waitTicks(20);
+            context.takeScreenshot("v34-held-side");
+        }
+    }
+
+    private void v33Shots(ClientGameTestContext context) {
+        context.waitForScreen(TitleScreen.class);
+        context.getInput().resizeWindow(1280, 720);
+        context.waitTicks(10);
+        context.takeScreenshot("v33-title");
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            world.getClientWorld().waitForChunksRender();
+            for (String command : new String[] {"time set 6000", "gamerule advance_time false", "gamerule spawn_mobs false", "tp @a 0.5 -60 0.5 0 15",
+                "item replace entity @a weapon.mainhand with netherite_sword"}) world.getServer().runCommand(command);
+            context.waitTicks(30);
+            // Schwung: Größe 78 % bleibt beim Schlag gleich (vorher schrumpfte das Schwert kurz)
+            context.runOnClient(client -> de.whitevisuals.Visuals.testApply(java.util.List.of("swing"), java.util.Map.of("swing.style", "oldblock", "swing.itemsize", "78", "swing.pose", "poseclean")));
+            context.waitTicks(10);
+            context.takeScreenshot("v33-swing-idle");
+            context.runOnClient(client -> de.whitevisuals.Visuals.testSwing = 0.5f);
+            context.waitTicks(3);
+            context.takeScreenshot("v33-swing-mid");
+            // PvP: waagrechte Haltung, Hieb in der Mitte
+            context.runOnClient(client -> {
+                de.whitevisuals.Visuals.testSwing = -1;
+                de.whitevisuals.Visuals.testApply(java.util.List.of("swing"), java.util.Map.of("swing.style", "pvpslash", "swing.pose", "poseflat"));
+            });
+            context.waitTicks(5);
+            context.takeScreenshot("v33-pvp-idle");
+            context.runOnClient(client -> de.whitevisuals.Visuals.testSwing = 0.22f);
+            context.waitTicks(3);
+            context.takeScreenshot("v33-pvp-hit");
+            context.runOnClient(client -> de.whitevisuals.Visuals.testSwing = -1);
+            // Totem-Designs in der Hand und beim Pop (vorher kam mitten in der Animation das normale Totem)
+            world.getServer().runCommand("item replace entity @a weapon.mainhand with totem_of_undying");
+            for (String design : new String[] {"royal", "neon", "crystal"}) {
+                context.runOnClient(client -> de.whitevisuals.Visuals.testApply(java.util.List.of("totemskin", "totempop"), java.util.Map.of("totemskin.design", design)));
+                context.waitTicks(8);
+                context.takeScreenshot("v33-totem-" + design);
+            }
+            context.runOnClient(client -> client.gameRenderer.showFloatingItem(new net.minecraft.item.ItemStack(net.minecraft.item.Items.TOTEM_OF_UNDYING)));
+            for (int i = 0; i < 3; i++) {
+                context.waitTicks(i == 0 ? 6 : 10);
+                context.takeScreenshot("v33-totempop-" + i);
+            }
+            // Bogen: Ring um das Fadenkreuz beim Spannen, eingerastet, Loslassen
+            world.getServer().runCommand("item replace entity @a weapon.mainhand with bow");
+            world.getServer().runCommand("give @a arrow 16");
+            context.runOnClient(client -> de.whitevisuals.Visuals.testApply(java.util.List.of("bowcharge"), java.util.Map.of()));
+            context.waitTicks(5);
+            context.getInput().holdKey(options -> options.useKey);
+            context.waitTicks(9);
+            context.takeScreenshot("v33-bow-half");
+            context.waitTicks(16);
+            context.takeScreenshot("v33-bow-full");
+            context.getInput().releaseKey(options -> options.useKey);
+            context.waitTicks(4);
+            context.takeScreenshot("v33-bow-release");
+            // Farbauswahl
+            world.getServer().runCommand("item replace entity @a weapon.mainhand with netherite_sword");
+            context.runOnClient(client -> {
+                de.whitevisuals.Visuals.testApply(java.util.List.of("killcards"), java.util.Map.of("killcards.mobs", "on"));
+                de.whitevisuals.MenuScreen.testShow("killcards");
+                ((de.whitevisuals.MenuScreen) client.currentScreen).openColor("killcards.color");
+            });
+            context.waitTicks(20);
+            context.takeScreenshot("v33-colorpicker");
+            context.runOnClient(client -> client.setScreen(null));
+            // Kill-Karten: drei Kills nacheinander, Kill-Moment in mehreren Phasen, danach der Stapel
+            world.getServer().runCommand("summon husk 0.5 -60 2.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b}");
+            context.waitTicks(10);
+            for (int kill = 1; kill <= 3; kill++) {
+                context.runOnClient(client -> {
+                    var husk = client.world.getEntitiesByClass(net.minecraft.entity.mob.HuskEntity.class, client.player.getBoundingBox().expand(20), e -> true);
+                    de.whitevisuals.Visuals.testKillCard(husk.isEmpty() ? client.player : husk.get(0));
+                });
+                if (kill == 3) {
+                    context.waitTicks(3);
+                    context.takeScreenshot("v33-moment-pop");
+                    context.waitTicks(7);
+                    context.takeScreenshot("v33-moment-hold");
+                    context.waitTicks(6);
+                    context.takeScreenshot("v33-moment-fly");
+                }
+                context.waitTicks(kill == 3 ? 20 : 30);
+            }
+            context.takeScreenshot("v33-deck");
+            // Kill-Spray: Mob anvisieren, töten
+            context.runOnClient(client -> de.whitevisuals.Visuals.testApply(java.util.List.of("killspray"), java.util.Map.of("killspray.style", "star")));
+            world.getServer().runCommand("tp @p 0.5 -60 0.5 0 30");
+            context.waitTicks(10);
+            world.getServer().runCommand("kill @e[type=husk]");
+            context.waitTicks(30);
+            context.takeScreenshot("v33-killspray");
+            // Würfelhimmel
+            context.runOnClient(client -> de.whitevisuals.Visuals.testApply(java.util.List.of("cubefield"), java.util.Map.of()));
+            world.getServer().runCommand("tp @p 0.5 -60 0.5 0 -15");
+            context.waitTicks(120);
+            context.takeScreenshot("v33-cubesky");
+            // Motion Blur: während einer Drehung, danach wieder scharf
+            context.runOnClient(client -> de.whitevisuals.Visuals.testApply(java.util.List.of("motionblur"), java.util.Map.of("motionblur.strength", "45")));
+            context.waitTicks(5);
+            for (int i = 0; i < 6; i++) {
+                context.runOnClient(client -> client.player.setYaw(client.player.getYaw() + 7));
+                context.waitTicks(1);
+            }
+            context.takeScreenshot("v33-motion-turn");
+            context.waitTicks(30);
+            context.takeScreenshot("v33-motion-still");
+            // Gegenstand in der Hand (dritte Person, von vorn)
+            world.getServer().runCommand("item replace entity @a weapon.mainhand with air");
+            context.runOnClient(client -> {
+                de.whitevisuals.Visuals.testApply(java.util.List.of("helditem"), java.util.Map.of("helditem.design", "item_scythe"));
+                client.options.setPerspective(net.minecraft.client.option.Perspective.THIRD_PERSON_FRONT);
+            });
+            context.waitTicks(30);
+            context.takeScreenshot("v33-helditem-scythe");
+            context.runOnClient(client -> de.whitevisuals.Visuals.testApply(java.util.List.of("helditem"), java.util.Map.of("helditem.design", "item_blossom")));
+            context.waitTicks(20);
+            context.takeScreenshot("v33-helditem-blossom");
+        }
+    }
+
     private void v31Shots(ClientGameTestContext context) {
         context.waitForScreen(TitleScreen.class);
         context.getInput().resizeWindow(1280, 720);
@@ -3392,7 +3535,7 @@ public final class HudGameTest implements FabricClientGameTest {
             context.takeScreenshot("prev-statusbars-vanilla");
             config("", "");
             context.waitTicks(40);
-            for (String module : new String[] {"cape", "picture", "wings", "headwear", "backpack", "mood", "helditem", "mobcosmetics", "skin", "pet", "pixelart", "aura", "armorfx", "emotes", "trails", "hat"}) {
+            for (String module : new String[] {"cape", "picture", "wings", "headwear", "backpack", "mood", "helditem", "mobcosmetics", "aura", "armorfx", "trails", "hat"}) {
                 context.runOnClient(client -> ((MenuScreen) client.currentScreen).testEdit(module));
                 context.waitTicks(15);
                 context.takeScreenshot("prev-" + module);
@@ -3453,16 +3596,6 @@ public final class HudGameTest implements FabricClientGameTest {
             config("\"handskin\"", "\"handskin.style\":\"sleeve\"");
             context.waitTicks(40);
             context.takeScreenshot("refs-hand-sleeve");
-            // Haustier und Skin-Wechsel
-            config("\"pet\"", "\"pet.type\":\"totemling\"");
-            context.runOnClient(client -> client.options.setPerspective(net.minecraft.client.option.Perspective.THIRD_PERSON_FRONT));
-            context.waitTicks(40);
-            context.takeScreenshot("refs-pet-totemling");
-            context.runOnClient(client -> client.options.setPerspective(net.minecraft.client.option.Perspective.FIRST_PERSON));
-            context.runOnClient(client -> client.setScreen(new de.whitevisuals.SkinScreen(null)));
-            context.waitTicks(20);
-            context.takeScreenshot("refs-skin");
-            context.runOnClient(client -> client.setScreen(null));
             // Aus dem Video: No Sky (Abend, Blick nach Westen), Blitz-Overlay, Leere-Falter, weißes Aufblühen beim Treffer
             world.getServer().runCommand("time set 12600");
             world.getServer().runCommand("tp @a ~ ~ ~ 90 -25");

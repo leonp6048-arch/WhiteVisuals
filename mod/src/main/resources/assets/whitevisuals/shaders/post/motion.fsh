@@ -24,7 +24,7 @@ void main() {
     vec2 then = vec2(before.x / (-before.z) / (tanHalf * aspect), before.y / (-before.z) / tanHalf);
     vec2 step = (then - ndc) * 0.5;
     float len = length(step);
-    if (len > 0.05) step *= 0.05 / len; // sehr schnelle Drehungen nicht endlos verwischen
+    if (len > 0.04) step *= 0.04 / len; // sehr schnelle Drehungen nicht endlos verwischen
     vec4 now = texture(InSampler, texCoord);
     if (len * float(textureSize(InSampler, 0).x) < 0.75) {
         fragColor = now;
@@ -34,9 +34,10 @@ void main() {
     float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     vec3 sum = vec3(0.0);
     float weights = 0.0;
-    for (int i = 0; i < 12; i++) {
-        float f = (float(i) + jitter) / 12.0 - 0.5;
-        float w = 1.0 - abs(f) * 1.6;
+    // 16 Proben, glockenförmige Gewichte: weicher Verlauf ohne sichtbare Stufen
+    for (int i = 0; i < 16; i++) {
+        float f = (float(i) + jitter) / 16.0 - 0.5;
+        float w = 0.5 + 0.5 * cos(f * 6.2831853);
         sum += texture(InSampler, texCoord + step * f).rgb * w;
         weights += w;
     }

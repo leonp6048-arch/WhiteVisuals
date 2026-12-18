@@ -178,6 +178,11 @@ public final class Visuals {
         return OnlineClient.online == null ? "-" : OnlineClient.online.state().name();
     }
 
+    /** Für den Spieltest: Kill-Karte (Stapel und Kill-Moment) wie nach einem echten Kill */
+    public static void testKillCard(net.minecraft.entity.LivingEntity victim) {
+        Hud.killed(victim, net.minecraft.client.MinecraftClient.getInstance().player.getMainHandStack());
+    }
+
     /** Für den Spieltest: Todes-Effekt, Sprungkreis und Ziel setzen */
     public static void testKill(net.minecraft.entity.LivingEntity entity) {
         if (effects != null) effects.testKill(entity);
@@ -262,10 +267,14 @@ public final class Visuals {
         return style.equals("vanilla") ? null : style;
     }
 
+    /** Waagrechte PvP-Haltung (Klinge liegt quer, Spitze nach innen), für Spieltests veränderbar */
+    public static final float[] FLAT = {-10, 72, -23, 95, 30, 0, -110};
+
     /** Haltung je Vorlage: x, y, z (wie ViewModel, 160 = 1 Block), Größe in %, Drehung x, y, z in Grad */
     private static final java.util.Map<String, float[]> POSES = java.util.Map.of("posegame", new float[] {0, 0, 0, 100, 0, 0, 0},
         "poseclean", new float[] {8, -14, -10, 82, 0, -4, 0}, "poselow", new float[] {4, -26, -4, 92, 0, 0, 0}, "poseclose", new float[] {-12, -6, 12, 105, 0, 4, 0},
-        "poseside", new float[] {12, -10, -8, 86, 0, 6, -4}, "posetilt", new float[] {2, -6, -6, 90, 0, -12, 16});
+        "poseside", new float[] {12, -10, -8, 86, 0, 6, -4}, "posetilt", new float[] {2, -6, -6, 90, 0, -12, 16},
+        "poseflat", FLAT);
 
     /** Haltung aus der Schwung-Animation (Vorlage plus eigene Regler) oder null; die Nebenhand nur, wenn eingeschaltet */
     public static float[] swingPose(boolean offHand) {
@@ -280,6 +289,9 @@ public final class Visuals {
         p[6] += settings.number("swing.posrz");
         return p;
     }
+
+    /** Ausschlag des PvP-Hiebs „slash“ in Grad (für Spieltests veränderbar) */
+    public static float SLASH = 45;
 
     public static boolean swingCubic() {
         return on("swing") && settings.on("swing.cubic");
@@ -637,6 +649,7 @@ public final class Visuals {
     private static final org.joml.Quaternionf motionLast = new org.joml.Quaternionf();
     private static final org.joml.Vector3f motionTurn = new org.joml.Vector3f();
     private static boolean motionSeen;
+    private static float motionDt = 1 / 60f;
 
     /**
      * Motion Blur aus der Kameradrehung: Drehung seit dem letzten Bild, auf 1/60 s umgerechnet (gleich stark bei 30 und 240 FPS)
@@ -644,21 +657,31 @@ public final class Visuals {
      */
     private static void motionBlur(net.minecraft.client.MinecraftClient client, net.minecraft.client.util.memory.ObjectAllocator pool) {
         long now = System.nanoTime();
-        float dt = motionFrame == 0 ? 1 / 60f : Math.max(1 / 1000f, Math.min(0.1f, (now - motionFrame) / 1e9f));
+        float raw = motionFrame == 0 ? 1 / 60f : Math.max(1 / 1000f, Math.min(0.1f, (now - motionFrame) / 1e9f));
         motionFrame = now;
+        // Bildzeit geglättet: ein einzelnes kurzes Bild (Bildraten-Sprung) blähte die Unschärfe sonst auf das Vielfache auf
+        motionDt += (raw - motionDt) * 0.12f;
         org.joml.Quaternionf rotation = new org.joml.Quaternionf(client.gameRenderer.getCamera().getRotation());
         if (!motionSeen) {
             motionLast.set(rotation);
+            motionTurn.zero();
+            motionDt = 1 / 60f;
             motionSeen = true;
             return;
         }
         org.joml.Quaternionf delta = new org.joml.Quaternionf(motionLast).conjugate().mul(rotation);
         motionLast.set(rotation);
-        org.joml.AxisAngle4f axis = new org.joml.AxisAngle4f().set(delta);
-        float angle = axis.angle > Math.PI ? (float) (axis.angle - 2 * Math.PI) : axis.angle;
-        org.joml.Vector3f turn = new org.joml.Vector3f(axis.x, axis.y, axis.z).mul(angle * (1 / 60f) / dt * settings.number("motionblur.strength") / 50f);
-        motionTurn.lerp(turn, 1 - (float) Math.exp(-dt / 0.04f));
-        if (motionTurn.length() < 1e-4f) return;
+        if (delta.w < 0) delta.mul(-1); // kürzerer Weg (q und -q sind dieselbe Drehung)
+        float sin = (float) Math.sqrt(delta.x * delta.x + delta.y * delta.y + delta.z * delta.z);
+        float angle = 2 * (float) Math.atan2(sin, delta.w);
+        org.joml.Vector3f turn = new org.joml.Vector3f();
+        // Sprung über 30° in einem Bild (Teleport, Respawn, F5): nicht verwischen
+        if (sin > 1e-6f && angle < 0.52f) {
+            turn.set(delta.x / sin, delta.y / sin, delta.z / sin).mul(angle * (1 / 60f) / motionDt * settings.number("motionblur.strength") / 50f);
+        }
+        motionTurn.lerp(turn, 1 - (float) Math.exp(-raw / 0.05f)); // weich an und weich aus
+        if (!Float.isFinite(motionTurn.x) || !Float.isFinite(motionTurn.y) || !Float.isFinite(motionTurn.z)) motionTurn.zero();
+        if (motionTurn.length() < 2e-4f) return;
         double tan = Math.tan(Math.toRadians(client.options.getFov().getValue()) / 2);
         float aspect = client.getWindow().getFramebufferWidth() / (float) Math.max(1, client.getWindow().getFramebufferHeight());
         MOTION.render(client, pool, signed(motionTurn.x), signed(motionTurn.y), signed(motionTurn.z), PostShader.share(tan / 4), PostShader.share(aspect / 4));
@@ -907,6 +930,8 @@ public final class Visuals {
 
     /** Zwinkern, solange der Totem groß vor dem Bild steht; endet, sobald er wegfliegt (Spiel: 40 Ticks, Abflug ab etwa Tick 30) */
     public static boolean totemWink(long ms) {
+        // Eigenes Totem-Design: kein Zwinker-Modell, das wäre das normale Totem mitten in der Animation
+        if (on("totemskin")) return false;
         return totemAnim() && ms >= 0.23f * totemDuration() && ms < 0.73f * totemDuration();
     }
 
@@ -973,7 +998,8 @@ public final class Visuals {
     }
 
     public static boolean realHands() {
-        return on("realhands");
+        // Mit Hold My Items bewegt die Mod Hand und Gegenstand; die eigene Hand-Logik hält sich dann heraus
+        return on("realhands") && !HoldMyItems.active(settings);
     }
 
     private static long inspectAt = -10_000;
@@ -993,12 +1019,6 @@ public final class Visuals {
     public static float sprintBlend(net.minecraft.entity.player.PlayerEntity player) {
         sprint += ((player.isSprinting() ? 1 : 0) - sprint) * 0.08f;
         return sprint;
-    }
-
-    /** Überzug für den Arm in der Ich-Ansicht (Modul „handskin“); null = keiner */
-    public static net.minecraft.util.Identifier handSkin() {
-        if (!on("handskin")) return null;
-        return net.minecraft.util.Identifier.of("whitevisuals", "textures/entity/hand_" + settings.get("handskin.style") + ".png");
     }
 
     /** Shulker-Vorschau: mit Shift über einer Box im Inventar; true = gezeichnet, normaler Tooltip entfällt */
@@ -1441,11 +1461,13 @@ public final class Visuals {
         if (grade >= 0) GRADE.render(client, pool, grade, PostShader.clock());
         if (on("hiteffect") && lensAt != null) hitLens(client, pool);
         if (heatAt != null && System.currentTimeMillis() - heatSeen < 150 && heatStrength > 0.01f) targetHeat(client, pool);
+        float slow = Hud.killSlow(); // Kill-Karten: kurzer Zeitlupen-Moment mit Farbe von den Seiten
+        if (slow > 0.001f) KILLSLOW.render(client, pool, rgb(slow, 1, 0), Hud.killSlowTint());
         float edit = killEditStrength();
         if (edit > 0.001f) KILLEDIT.render(client, pool, rgb(edit, killEditFlash(), (System.currentTimeMillis() % 1000) / 1000f), settings.color("killedit.color"));
     }
 
-    private static final PostShader HITLENS = new PostShader("hitlens"), KILLEDIT = new PostShader("killedit");
+    private static final PostShader HITLENS = new PostShader("hitlens"), KILLEDIT = new PostShader("killedit"), KILLSLOW = new PostShader("killslow");
     private static net.minecraft.util.math.Vec3d lensAt;
     private static long lensBorn;
     private static int lensColor;

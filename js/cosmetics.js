@@ -322,6 +322,49 @@
       c.polygon(star, (x, y) => ramp(['#fff8d0', '#ffd23f', '#ff9a1f'], Math.hypot(x - 6, y - 9) / 5.5), 1.8);
       return c.done([6, 26]);
     },
+    item_scythe() {
+      const c = canvas();
+      c.stroke([7, 6], [7, 35], 2, 1.8, (t, side) => rgb(side > 0 ? '#5a5f6e' : '#2c2f38'), 1.4);
+      for (const y of [14, 24]) c.stroke([6, y], [8, y], 1.4, 1.4, () => rgb('#9aa3b4'), 2);
+      // Klinge: weiter Bogen nach links, innen heller Schliff
+      c.curve([7, 6], [-2, 2], [-9, 13], 3, 0.6, (t, side) => rgb(side > 0 ? '#eef2f8' : '#8a93a6'), 1);
+      c.curve([6, 7], [-1, 4], [-7, 12], 0.8, 0.3, () => rgb('#4fe3ff'), 1.3);
+      c.set(7, 6, rgb('#c9a24a'), 2.2);
+      return c.done([7, 28]);
+    },
+    item_spear() {
+      const c = canvas();
+      c.stroke([6, 9], [6, 36], 1.8, 1.8, (t, side) => rgb(side > 0 ? '#b07c4a' : '#6b4526'), 1.4);
+      c.polygon([[6, -1], [9, 6], [6, 10], [3, 6]], (x, y) => ramp(['#ffffff', '#cfd6e2', '#7d8698'], (y + 1) / 11), 1.6);
+      c.stroke([6, 0], [6, 8], 0.6, 0.6, () => rgb('#ffffff'), 2.2);
+      for (const y of [11, 13]) c.stroke([4.6, y], [7.4, y], 1, 1, () => rgb('#d9b45a'), 2);
+      c.stroke([6, 11], [3, 17], 0.8, 0.4, () => rgb('#ff4d5e'), 1.8); // Wimpel
+      return c.done([6, 27]);
+    },
+    item_orb() {
+      const c = canvas();
+      c.stroke([7, 15], [7, 33], 2, 1.6, (t, side) => rgb(side > 0 ? '#3c3460' : '#1e1a33'), 1.4);
+      c.curve([3, 13], [7, 10], [11, 13], 1.2, 1.2, () => rgb('#d9b45a'), 1.8);
+      c.stroke([7, 8], [7, 8], 9, 9, (t) => ramp(['#e8fbff', '#7fdcff', '#3a5cff'], t), 1.8);
+      c.stroke([5, 6], [5, 6], 2.6, 2.6, () => rgb('#ffffff'), 2.4);
+      c.set(9, 10, rgb('#b8f0ff'), 2.4);
+      return c.done([7, 26]);
+    },
+    item_blossom() {
+      const c = canvas();
+      const bark = (t, side) => rgb(side > 0 ? '#7a5038' : '#4a2e1e');
+      c.curve([6, 35], [5, 22], [9, 8], 1.6, 0.9, bark, 1.2);
+      c.curve([6, 22], [2, 17], [0, 12], 1, 0.6, bark, 1.4);
+      const flower = (x, y, s) => {
+        for (let i = 0; i < 5; i++) {
+          const a = (Math.PI * 2 * i) / 5;
+          c.stroke([x + Math.cos(a) * s, y + Math.sin(a) * s], [x + Math.cos(a) * s, y + Math.sin(a) * s], s * 1.4, s * 1.4, () => rgb('#ffc2dc'), 2);
+        }
+        c.set(x, y, rgb('#ff6fa8'), 2.4);
+      };
+      flower(9, 7, 1.6); flower(1, 11, 1.4); flower(7, 14, 1.2); flower(11, 12, 1);
+      return c.done([6, 28]);
+    },
   };
 
   const cache = new Map();

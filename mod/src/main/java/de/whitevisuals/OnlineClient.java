@@ -27,7 +27,6 @@ public final class OnlineClient {
     private static final String[][] SLOTS = {
         {"cape", "cape", "cape.design"}, {"hat", "headwear", "headwear.design"}, {"wings", "wings", "wings.design"},
         {"item", "helditem", "helditem.design"}, {"back", "backpack", "backpack.design"}, {"mood", "mood", "mood.design"},
-        {"pet", "pet", "pet.type"},
     };
 
     static Online online;
@@ -227,7 +226,6 @@ public final class OnlineClient {
         }
         // China-Hut der Website: Modul „hat“, wenn keine andere Kopfbedeckung getragen wird
         if (look.get("hat").equals("none") && settings.enabled("hat")) look.put("hat", "cone");
-        if (settings.enabled("pet")) look.put("petspot", settings.get("pet.spot"));
         return look;
     }
 
@@ -306,16 +304,4 @@ public final class OnlineClient {
         return friend != null && friend.slim() ? PlayerSkinType.SLIM : PlayerSkinType.WIDE;
     }
 
-    /** Eigenen Skin hochladen oder entfernen (nach dem Wählen im Skin-Menü) */
-    static void uploadSkin(boolean remove) {
-        if (online == null || !online.online()) return;
-        try {
-            if (remove) online.skin(null, false);
-            else if (Files.isRegularFile(Skins.file()) && Files.size(Skins.file()) <= 32768) {
-                online.skin(Files.readAllBytes(Skins.file()), settings.get("skin.model").equals("slim"));
-            }
-        } catch (IOException error) {
-            // bleibt nur lokal
-        }
-    }
 }

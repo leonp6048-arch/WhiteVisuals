@@ -1242,6 +1242,8 @@ public final class MenuScreen extends Screen {
         boolean blocked = settings.blocked(editing.id());
         if (risk != null && blocked) warnings.addAll(wrap(tr("whitevisuals.guard.here") + " " + tr("whitevisuals.guard.reason." + risk.reason()), paneW - 34));
         if (Safety.NO_EFFECT_WITH_SHADERS.contains(editing.id()) && HandShader.irisPack()) warnings.addAll(wrap(tr("whitevisuals.guard.shaderpack"), paneW - 34));
+        if (Safety.NOT_WITH_HMI.contains(editing.id())) warnings.addAll(wrap(tr(HoldMyItems.active(settings) ? "whitevisuals.guard.hmi" : "whitevisuals.guard.hmimaybe"), paneW - 34));
+        if (editing.id().equals("realhands") && HoldMyItems.installed()) warnings.addAll(wrap(tr("whitevisuals.guard.realhmi"), paneW - 34));
         if (Safety.LIMITED_WITH_SHADERS.contains(editing.id()) && HandShader.irisPack()) warnings.addAll(wrap(tr("whitevisuals.guard.shaderbright"), paneW - 34));
         float h = 8 + lines.size() * 10 + (warnings.isEmpty() ? 0 : 4 + warnings.size() * 10);
         Ui.round(context, paneX, y, paneW, h, 7, 0x0AFFFFFF);
@@ -1336,7 +1338,7 @@ public final class MenuScreen extends Screen {
     private float colorRow(DrawContext context, Catalog.Option option, String label, float y) {
         boolean open = option.key().equals(openColor);
         int current = settings.color(option.key());
-        card(context, y, open ? 102 : 18);
+        card(context, y, open ? 136 : 18);
         Ui.text(context, label, paneX + 8, y + 5, open ? WHITE : 0xFFD6D6DC);
         String value = settings.get(option.key()).equals("accent") ? tr("whitevisuals.color.accent") : String.format("#%06X", current);
         Ui.text(context, value, paneX + paneW - 26 - Ui.width(value), y + 5, SOFT);
@@ -1347,38 +1349,83 @@ public final class MenuScreen extends Screen {
         if (!open) return y + 2;
 
         float[] hsb = Color.RGBtoHSB((current >> 16) & 255, (current >> 8) & 255, current & 255, null);
-        float fx = paneX + 8, fw = paneW - 16, fh = 46;
+        // Links das Feld (Sättigung nach rechts, Helligkeit nach oben), rechts daneben der Farbton senkrecht
+        float fx = paneX + 8, fh = 62, hw = 8, fw = paneW - 16 - hw - 6, hx = fx + fw + 6;
         int hue = Color.HSBtoRGB(hsb[0], 1, 1) & 0xFFFFFF;
-        // Feld: links weiß, rechts reiner Farbton, nach unten schwarz
-        Ui.round(context, fx, y, fw, fh, 5, WHITE);
+        Ui.round(context, fx, y, fw, fh, 6, WHITE);
         Ui.gradient(context, Ui.RAMP, fx, y, fw, fh, 0xFF000000 | hue);
         context.fillGradient(Math.round(fx), Math.round(y), Math.round(fx + fw), Math.round(y + fh), 0x00000000, 0xFF000000);
-        Ui.outline(context, fx, y, fw, fh, 5, 0x26FFFFFF);
+        Ui.outline(context, fx, y, fw, fh, 6, 0x33FFFFFF);
         float kx = fx + hsb[1] * fw, ky = y + (1 - hsb[2]) * fh;
-        Ui.outline(context, kx - 4, ky - 4, 8, 8, 4, WHITE);
+        Ui.round(context, kx - 5.5f, ky - 5.5f, 11, 11, 5.5f, 0x66000000); // Schatten, damit der Knopf auf Weiß sichtbar bleibt
+        Ui.round(context, kx - 5, ky - 5, 10, 10, 5, WHITE);
+        Ui.round(context, kx - 3.5f, ky - 3.5f, 7, 7, 3.5f, 0xFF000000 | current);
         float top = y, base = scroll;
         spot(fx, y, fw, fh, true, (px, py, b) -> {
             float s = Math.max(0, Math.min(1, (px - fx) / fw));
             float v = 1 - Math.max(0, Math.min(1, (py + base - top) / fh));
             settings.set(option.key(), String.format("#%06x", Color.HSBtoRGB(hsb[0], s, v) & 0xFFFFFF));
         });
-        y += fh + 7;
-        Ui.gradient(context, Ui.HUE, fx, y, fw, 4, WHITE);
-        slider(context, fx, y, fw, hsb[0], t -> {
+        // Farbton: der Verlauf ist waagrecht gespeichert, hier um 90° gedreht
+        var m = context.getMatrices();
+        m.pushMatrix();
+        m.translate(hx + hw, y);
+        m.rotate((float) Math.PI / 2);
+        Ui.gradient(context, Ui.HUE, 0, 0, fh, hw, WHITE);
+        m.popMatrix();
+        Ui.outline(context, hx, y, hw, fh, 4, 0x33FFFFFF);
+        float hy = y + hsb[0] * fh;
+        Ui.round(context, hx - 2, hy - 3, hw + 4, 6, 3, 0x66000000);
+        Ui.round(context, hx - 1.5f, hy - 2.5f, hw + 3, 5, 2.5f, WHITE);
+        spot(hx - 3, y, hw + 6, fh, true, (px, py, b) -> {
+            float t = Math.max(0, Math.min(0.999f, (py + base - top) / fh));
             float s = hsb[1] < 0.15f ? 0.75f : hsb[1], v = hsb[2] < 0.3f ? 1f : hsb[2];
             settings.set(option.key(), String.format("#%06x", Color.HSBtoRGB(t, s, v) & 0xFFFFFF));
         });
-        y += 11;
-        float sx = fx;
-        for (String swatch : SWATCHES) {
-            if (option == Catalog.ACCENT && swatch.equals("accent")) continue;
-            boolean isAccent = swatch.equals("accent");
-            int rgb = isAccent ? accent() : Integer.parseInt(swatch.substring(1), 16);
-            Ui.round(context, sx, y, 10, 10, 5, 0xFF000000 | rgb);
-            if (settings.get(option.key()).equals(swatch)) Ui.outline(context, sx - 2, y - 2, 14, 14, 7, WHITE);
-            if (isAccent) Ui.bold(context, "A", sx + 5 - Ui.boldWidth("A") / 2f, y + 1, 0xFF000000);
-            spot(sx, y, 10, 10, false, (px, py, b) -> settings.set(option.key(), swatch));
-            sx += 17;
+        y += fh + 7;
+        // Vorschau, HEX (Klick kopiert; steht eine Farbe in der Zwischenablage, wird sie übernommen), Akzent
+        Ui.round(context, fx, y, 24, 16, 5, 0xFF000000 | current);
+        Ui.outline(context, fx, y, 24, 16, 5, 0x40FFFFFF);
+        String hex = String.format("#%06X", current);
+        float ex = fx + 30, ew = 64;
+        boolean overHex = over(ex, y, ew, 16);
+        Ui.round(context, ex, y, ew, 16, 5, overHex ? 0x26FFFFFF : 0x14FFFFFF);
+        Ui.text(context, "HEX", ex + 6, y + 4, 0x80FFFFFF);
+        Ui.text(context, hex, ex + ew - 6 - Ui.width(hex), y + 4, WHITE);
+        spot(ex, y, ew, 16, false, (px, py, b) -> {
+            String clip = client.keyboard.getClipboard().trim();
+            if (clip.matches("#?[0-9a-fA-F]{6}")) {
+                settings.set(option.key(), "#" + clip.replace("#", "").toLowerCase(Locale.ROOT));
+                notice(tr("whitevisuals.color.pasted"));
+            } else {
+                client.keyboard.setClipboard(hex);
+                notice(tr("whitevisuals.color.copied"));
+            }
+        });
+        if (option != Catalog.ACCENT) {
+            boolean isAccent = settings.get(option.key()).equals("accent");
+            String name = tr("whitevisuals.color.accent");
+            float aw = Ui.width(name) + 22, ax = fx + fw + hw + 6 - aw;
+            Ui.round(context, ax, y, aw, 16, 8, isAccent ? 0xFF000000 | accent() : over(ax, y, aw, 16) ? 0x26FFFFFF : 0x14FFFFFF);
+            Ui.round(context, ax + 5, y + 4.5f, 7, 7, 3.5f, 0xFF000000 | accent());
+            Ui.outline(context, ax + 5, y + 4.5f, 7, 7, 3.5f, 0x60FFFFFF);
+            Ui.text(context, name, ax + 16, y + 4, isAccent && Ui.luminance(accent()) > 0.55f ? 0xFF000000 : WHITE);
+            spot(ax, y, aw, 16, false, (px, py, b) -> settings.set(option.key(), "accent"));
+        }
+        y += 22;
+        // Vorlagen: gleichmäßig über die Breite, die gewählte mit Ring
+        List<String> swatches = java.util.Arrays.stream(SWATCHES).filter(sw -> !sw.equals("accent")).toList();
+        float cell = (fw + hw + 6) / swatches.size();
+        for (int i = 0; i < swatches.size(); i++) {
+            String swatch = swatches.get(i);
+            int rgb = Integer.parseInt(swatch.substring(1), 16);
+            float cx = fx + i * cell + cell / 2;
+            boolean chosen = settings.get(option.key()).equalsIgnoreCase(swatch), hover = over(cx - cell / 2, y, cell, 14);
+            float d = hover ? 12 : 10;
+            Ui.round(context, cx - d / 2, y + 7 - d / 2, d, d, d / 2, 0xFF000000 | rgb);
+            if (rgb == 0xFFFFFF || rgb < 0x202020) Ui.outline(context, cx - d / 2, y + 7 - d / 2, d, d, d / 2, 0x40FFFFFF);
+            if (chosen) Ui.outline(context, cx - 7.5f, y - 0.5f, 15, 15, 7.5f, WHITE);
+            spot(cx - cell / 2, y, cell, 14, false, (px, py, b) -> settings.set(option.key(), swatch));
         }
         return y + 22;
     }

@@ -197,8 +197,6 @@ final class WorldFx {
             if (splashes.size() > 24) splashes.remove(0);
         }
         else tntSeen.clear();
-        if (settings.enabled("pixelart")) pixelTick(client);
-        else pixels.clear();
         for (Entity entity : near) if (entity instanceof LivingEntity living && living.isDead()) Visuals.forgetPops(living);
         // Kill-Effekt: das zuletzt getroffene Ziel ist gestorben
         LivingEntity target = Stats.target();
@@ -531,7 +529,6 @@ final class WorldFx {
         if (!pearls.isEmpty()) pearls(client, tickDelta);
         if (settings.enabled("flighttrails")) flightTrails(client, tickDelta);
         else if (!flights.isEmpty()) flights.clear();
-        if (!pixels.isEmpty()) pixelDraw(tickDelta);
         if (settings.enabled("aura") && !client.options.getPerspective().isFirstPerson()) aura(client, tickDelta, now);
         if (settings.enabled("breadcrumbs") && crumbs.size() > 1 && (!client.options.getPerspective().isFirstPerson() || settings.on("breadcrumbs.firstperson"))) breadcrumbs();
         if (Visuals.customChunks() && (now - Visuals.chunkFrame < 250 || settings.get("chunkborders.show").equals("always"))) chunkBorders(client, now);
@@ -568,8 +565,6 @@ final class WorldFx {
         if (settings.enabled("chestview") && settings.on("chestview.highlight")) chest(client, now);
         if (settings.enabled("birds")) birds(client, tickDelta, now);
         if (settings.enabled("cubefield")) clear(() -> cubeField(client, tickDelta, now));
-        if (settings.enabled("floatcubes")) clear(() -> floatCubes(client, tickDelta, now));
-        if (settings.enabled("lineglyphs")) lineGlyphs(client, tickDelta, now);
         if (settings.enabled("fireflies")) fireflies(client, tickDelta, now);
         else if (!fireflies.isEmpty()) fireflies.clear();
         if (settings.enabled("butterflies")) butterflies(client, now);
@@ -3982,114 +3977,6 @@ final class WorldFx {
         }
     }
 
-    /* ---------- Pixel-Art-Modus: beim Gehen und Elytra-Flug zerfällt der Körper in Würfel in den Farben des Skins ---------- */
-
-    /** Ein Würfel: Ort und Geschwindigkeit je Tick, Farbe, Lebensdauer und Alter in Ticks, Größe (halbe Kante) */
-    private static final class Pixel {
-        Vec3d pos, prev, vel;
-        final int rgb;
-        int life, age;
-        final double half;
-
-        Pixel(Vec3d pos, Vec3d vel, int rgb, int life, double half) {
-            this.pos = this.prev = pos;
-            this.vel = vel;
-            this.rgb = rgb;
-            this.life = life;
-            this.half = half;
-        }
-    }
-
-    private final List<Pixel> pixels = new ArrayList<>();
-    /** Farben je Skin-Textur: aus Kopf, Rumpf, Armen und Beinen gesammelt */
-    private final java.util.Map<net.minecraft.util.Identifier, int[]> skinColors = new java.util.HashMap<>();
-
-    /** Gehen (am Boden, in Bewegung) oder Elytra-Flug; sonst nichts Neues, und Vorhandenes zerfällt rasch */
-    private void pixelTick(MinecraftClient client) {
-        boolean everyone = settings.get("pixelart.who").equals("players");
-        double amount = settings.number("pixelart.amount") / 100.0, size = settings.number("pixelart.size") / 100.0;
-        java.util.Random rnd = new java.util.Random();
-        for (var player : client.world.getPlayers()) {
-            if (player != client.player && (!everyone || player.squaredDistanceTo(client.player) > 48 * 48)) continue;
-            if (player.isInvisible()) continue;
-            if (player == client.player && client.options.getPerspective().isFirstPerson() && !settings.on("pixelart.firstperson")) continue; // eigene Spur nur von außen
-            // nur beim Elytra-Flug: die Figur zerfällt hinter sich in Pixel
-            boolean gliding = player.isGliding();
-            if (!gliding) continue;
-            int[] colors = skinColors(client, player);
-            Vec3d feet = player.getEntityPos();
-            double yaw = Math.toRadians(player.getBodyYaw());
-            Vec3d side = new Vec3d(Math.cos(yaw), 0, Math.sin(yaw)), back = player.getVelocity().multiply(-1);
-            int count = (int) Math.round(16 * amount);
-            for (int i = 0; i < count; i++) {
-                Vec3d at;
-                if (gliding && rnd.nextFloat() < 0.6f) { // Flügel: entlang der ausgebreiteten Arme
-                    double span = (rnd.nextDouble() * 2 - 1) * 1.5;
-                    at = feet.add(side.multiply(span)).add(0, 0.3 + rnd.nextDouble() * 0.3, 0);
-                } else { // auf dem Körper, innerhalb seiner Breite und Höhe
-                    // eigene Figur in der Ich-Sicht: nur unterhalb der Kamera, sonst flimmert es vor den Augen
-                    double top = player == client.player && client.options.getPerspective().isFirstPerson() ? 1.1 : player.getHeight();
-                    at = feet.add(side.multiply((rnd.nextDouble() - 0.5) * 0.6)).add(0, rnd.nextDouble() * top, 0)
-                        .add((rnd.nextDouble() - 0.5) * 0.3, 0, (rnd.nextDouble() - 0.5) * 0.3);
-                }
-                // bleiben in der Welt stehen und treiben leicht nach hinten und unten: der Spieler läuft oder fliegt aus ihnen heraus
-                Vec3d vel = back.multiply(gliding ? 0.08 : 0.25).add((rnd.nextDouble() - 0.5) * 0.04, rnd.nextDouble() * 0.04, (rnd.nextDouble() - 0.5) * 0.04);
-                int life = gliding ? 22 + rnd.nextInt(18) : 10 + rnd.nextInt(10);
-                pixels.add(new Pixel(at, vel, colors[rnd.nextInt(colors.length)], life, (0.05 + rnd.nextDouble() * 0.04) * size));
-            }
-        }
-        for (var it = pixels.iterator(); it.hasNext();) {
-            Pixel p = it.next();
-            p.prev = p.pos;
-            p.pos = p.pos.add(p.vel);
-            p.vel = p.vel.multiply(0.92).add(0, -0.012, 0);
-            if (++p.age >= p.life) it.remove();
-        }
-        if (pixels.size() > 1500) pixels.subList(0, pixels.size() - 1500).clear(); // älteste zuerst weg
-    }
-
-    private void pixelDraw(float tickDelta) {
-        Vec3d fwd = up.crossProduct(right);
-        for (Pixel p : pixels) {
-            double k = 1 - (p.age + tickDelta) / p.life; // schrumpft bis zum Verschwinden
-            if (k <= 0) continue;
-            box(p.prev.lerp(p.pos, tickDelta), right, fwd, p.half * k, p.half * k, p.half * k, p.rgb);
-        }
-    }
-
-    /** Farbpalette eines Skins (deckende Pixel aus Kopf, Rumpf, Armen, Beinen); ohne Zugriff auf die Textur ein neutrales Grau-Blau */
-    private int[] skinColors(MinecraftClient client, net.minecraft.client.network.AbstractClientPlayerEntity player) {
-        var id = player.getSkin().body().texturePath();
-        return skinColors.computeIfAbsent(id, key -> {
-            net.minecraft.client.texture.NativeImage image = null;
-            boolean own = false;
-            if (client.getTextureManager().getTexture(key) instanceof net.minecraft.client.texture.NativeImageBackedTexture backed) image = backed.getImage();
-            if (image == null) {
-                try (var in = client.getResourceManager().open(key)) {
-                    image = net.minecraft.client.texture.NativeImage.read(in);
-                    own = true;
-                } catch (java.io.IOException | RuntimeException missing) {
-                    return new int[] {0x8A92AD, 0x4F6FA8, 0xC9CED8, 0x3A3F4A};
-                }
-            }
-            List<Integer> found = new ArrayList<>();
-            int[][] areas = {{8, 8, 16, 16}, {20, 20, 28, 32}, {44, 20, 48, 32}, {4, 20, 8, 32}}; // Kopf, Rumpf, Arm, Bein (je Vorderseite)
-            for (int[] r : areas) {
-                for (int y = r[1]; y < r[3] && y < image.getHeight(); y += 2) {
-                    for (int x = r[0]; x < r[2] && x < image.getWidth(); x += 2) {
-                        int argb = image.getColorArgb(x, y);
-                        if ((argb >>> 24) > 200) found.add(argb & 0xFFFFFF);
-                    }
-                }
-            }
-            if (own) image.close();
-            if (found.isEmpty()) return new int[] {0x8A92AD, 0x4F6FA8, 0xC9CED8, 0x3A3F4A};
-            int[] out = new int[found.size()];
-            for (int i = 0; i < out.length; i++) out[i] = found.get(i);
-            return out;
-        });
-    }
-
     /* ---------- Flugspuren: Dreizack, Enderperle, Pfeil, Elytra ---------- */
 
     /** Schlüssel (Wesen, bei Elytra je Flügelspitze) → letzte Punkte, neueste zuletzt */
@@ -6038,8 +5925,54 @@ final class WorldFx {
         return (h >>> 11) * 0x1.0p-53;
     }
 
+    /** Ein schwebender Würfel: Ort beim Erscheinen, Drift je Sekunde, Größe, Drehachse und -tempo, Lebensdauer */
+    private record SkyCube(Vec3d at, Vec3d drift, double size, double spin, double tilt, long born, long life, int seed) {}
+    private final List<SkyCube> skyCubes = new ArrayList<>();
+    private long skyCubeSpawned;
+
+    /**
+     * Würfelfeld „Himmel“: weiche, gläserne Würfel verteilt in der Luft und am Himmel um dich, verschieden groß. Sie tauchen
+     * nach und nach auf (wachsen und blenden ein), treiben langsam, drehen sich gemächlich und vergehen wieder.
+     */
+    private void skyCubes(MinecraftClient client, float tickDelta, long now) {
+        Vec3d base = client.player.getLerpedPos(tickDelta);
+        int wanted = Math.max(1, Math.round(settings.number("cubefield.count")));
+        double range = settings.number("cubefield.cfrange"), scale = settings.number("cubefield.size") / 100.0;
+        skyCubes.removeIf(c -> now - c.born() > c.life() || horizontal(c.at(), base) > range + 8);
+        if (skyCubes.size() < wanted && now - skyCubeSpawned > 180) { // einzeln nachfüllen, nie eine ganze Welle auf einmal
+            skyCubeSpawned = now;
+            double a = random.nextDouble() * Math.PI * 2, r = 3 + Math.sqrt(random.nextDouble()) * (range - 3);
+            Vec3d at = base.add(Math.cos(a) * r, 1.5 + random.nextDouble() * (4 + range * 0.5), Math.sin(a) * r);
+            Vec3d drift = new Vec3d(random.nextGaussian() * 0.08, 0.02 + random.nextDouble() * 0.05, random.nextGaussian() * 0.08);
+            double size = (0.2 + Math.pow(random.nextDouble(), 1.4) * 0.6) * scale;
+            skyCubes.add(new SkyCube(at, drift, size, (random.nextDouble() - 0.5) * 0.7, random.nextDouble() * Math.PI, now,
+                7000 + random.nextInt(8000), random.nextInt(100000)));
+        }
+        for (SkyCube c : skyCubes) {
+            double age = (now - c.born()) / 1000.0, life = c.life() / 1000.0;
+            float in = (float) Math.min(1, age / 1.4), out = (float) Math.min(1, (life - age) / 1.8);
+            float fade = in * in * (3 - 2 * in) * out;
+            double grow = 0.55 + 0.45 * (1 - Math.pow(1 - Math.min(1, age / 1.1), 3)); // wächst beim Erscheinen sanft auf
+            Vec3d p = c.at().add(c.drift().multiply(age)).add(0, Math.sin(age * 0.8 + c.seed() % 7) * 0.12, 0);
+            double near = p.distanceTo(eye) - c.size() * 2;
+            if (near < 1) continue;
+            fade *= (float) Math.min(1, (near - 1) / 2.5); // ganz nah nicht vor der Kamera
+            int tone = themed("cubefield", c.seed());
+            orb(p, c.size() * grow * 2.6, tone, 0.32f * fade); // weicher Schein: wirkt wie mattes Glas statt nur Kanten
+            glassCube(p, c.size() * grow, age * c.spin() + c.seed(), c.tilt() + age * c.spin() * 0.4, tone, fade);
+        }
+    }
+
+    private static double horizontal(Vec3d a, Vec3d b) {
+        return Math.hypot(a.x - b.x, a.z - b.z);
+    }
+
     /** Würfelfeld: gläserne Würfel springen und drehen sich in einem Ring um den Spieler */
     private void cubeField(MinecraftClient client, float tickDelta, long now) {
+        if (!settings.get("cubefield.layout").equals("cfring")) {
+            skyCubes(client, tickDelta, now);
+            return;
+        }
         Vec3d base = client.player.getLerpedPos(tickDelta);
         int count = Math.max(1, Math.round(settings.number("cubefield.count")));
         double size = settings.number("cubefield.size") / 100.0 * 0.22, t = now / 1000.0;
@@ -6050,67 +5983,6 @@ final class WorldFx {
             double near = p.distanceTo(eye) - size * 2;
             if (near < 1.2) continue;
             glassCube(p, size, t * 0.9 + slot, 0.55, themed("cubefield", i), (float) Math.min(1, (near - 1.2) / 2.5));
-        }
-    }
-
-    /** Schwebende Würfel oder Dreiecke: verstreut um den Spieler aufsteigend oder von oben fallend, in Schleife */
-    private void floatCubes(MinecraftClient client, float tickDelta, long now) {
-        Vec3d base = client.player.getLerpedPos(tickDelta);
-        int amount = Math.round(settings.number("floatcubes.amount"));
-        double size = settings.number("floatcubes.size") / 100.0 * 0.12, speed = settings.number("floatcubes.speed") / 100.0, t = now / 1000.0 * speed;
-        boolean falling = settings.get("floatcubes.animation").equals("falling"), triangles = settings.get("floatcubes.shape").equals("triangles");
-        int color = settings.color("floatcubes.color");
-        for (int i = 0; i < amount; i++) {
-            double phase = (t / (5 + hash(i, 1) * 4) + hash(i, 2)) % 1.0;
-            float fade = (float) Math.min(1, Math.min(phase * 6, (1 - phase) * 4));
-            double angle = hash(i, 3) * Math.PI * 2, radius = 1.5 + hash(i, 4) * 5;
-            Vec3d p;
-            if (falling) p = base.add(Math.cos(angle) * radius, 7 - phase * 8, Math.sin(angle) * radius);
-            else { // verstreut: von nah am Spieler nach außen und oben
-                double out = radius * (0.3 + phase * 0.9);
-                p = base.add(Math.cos(angle + phase) * out, 0.3 + phase * 3 + hash(i, 5) * 1.5, Math.sin(angle + phase) * out);
-            }
-            double s = size * (0.6 + hash(i, 6) * 0.8), spin = t * (1 + hash(i, 7) * 2) + i;
-            double near = p.distanceTo(eye) - s * 2; // dicht vor der Kamera weich ausblenden statt riesig
-            if (near < 1.2) continue;
-            fade *= (float) Math.min(1, (near - 1.2) / 2.5);
-            int tone = Ui.mix(color, 0xFFFFFF, (float) hash(i, 8) * 0.4f);
-            if (triangles) {
-                Vec3d a = new Vec3d(Math.cos(spin), Math.sin(spin * 0.7) * 0.5, Math.sin(spin)).normalize();
-                Vec3d b = a.crossProduct(new Vec3d(0.3, 1, 0.2)).normalize();
-                Vec3d[] k = new Vec3d[3];
-                for (int j = 0; j < 3; j++) k[j] = p.add(a.multiply(Math.cos(j * 2.0944) * s * 1.6)).add(b.multiply(Math.sin(j * 2.0944) * s * 1.6));
-                quad(k[0], k[1], k[2], k[2], tone, 0.25f * fade, 0.25f * fade);
-                for (int j = 0; j < 3; j++) line(k[j], k[(j + 1) % 3], 0.012, Ui.mix(tone, 0xFFFFFF, 0.5f), 0.9f * fade);
-                orb(p, s * 3, tone, 0.18f * fade);
-            } else {
-                glassCube(p, s, spin, spin * 0.6, tone, fade);
-            }
-        }
-    }
-
-    /** Neon-Zickzack: leuchtende Zackenlinien kreisen in verschiedenen Höhen um den Spieler, auf Wunsch gestrichelt */
-    private void lineGlyphs(MinecraftClient client, float tickDelta, long now) {
-        Vec3d base = client.player.getLerpedPos(tickDelta);
-        int count = Math.max(1, Math.round(settings.number("lineglyphs.count")));
-        double t = now / 1000.0 * (settings.on("lineglyphs.slow") ? 0.45 : 1);
-        boolean dashed = settings.on("lineglyphs.dashed");
-        int gap = Math.max(1, Math.round(settings.number("lineglyphs.dashgap") / 25f));
-        int color = settings.color("lineglyphs.color"), core = Ui.mix(color, 0xFFFFFF, 0.55f), segments = 16;
-        // geordnet: gleichmäßig über die Höhe verteilt, gleicher Abstand, gleichmäßiger Zickzack; beide Enden blenden weich aus
-        for (int n = 0; n < count; n++) {
-            double height = 0.35 + (count == 1 ? 0.8 : 1.8 * n / (count - 1)), start = t * 0.7 * (n % 2 == 0 ? 1 : -1) + n * 2.4;
-            Vec3d previous = null;
-            for (int k = 0; k <= segments; k++) {
-                double a = start + 1.6 * k / segments, zig = (k % 2 == 0 ? 1 : -1) * 0.12;
-                Vec3d point = base.add(Math.cos(a) * 1.7, height + zig, Math.sin(a) * 1.7);
-                if (previous != null && (!dashed || (k / gap) % 2 == 0)) {
-                    float ends = (float) Math.sin(Math.PI * (k - 0.5) / segments);
-                    line(previous, point, 0.034, color, 0.16f * ends);
-                    line(previous, point, 0.011, core, 0.95f * ends);
-                }
-                previous = point;
-            }
         }
     }
 
@@ -6349,8 +6221,9 @@ final class WorldFx {
         Vec3d look = player.getRotationVec(tickDelta);
         Vec3d hand = first ? eye.add(forward.multiply(0.7)).add(up.multiply(-0.05))
             : player.getLerpedPos(tickDelta).add(0, player.getHeight() * 0.78, 0).add(look.multiply(0.55));
-        if (pull > 0 && (first ? settings.on("bowcharge.firstperson") : settings.on("bowcharge.thirdperson"))) bowStrands(hand, look, pull, strands, size, color, bright, now);
-        if (pull == 0 && lastPull > 0.2f && settings.on("bowcharge.pulse")) bowPulses.add(new Pulse(hand, look, now));
+        // Ich-Sicht: Ring um das Fadenkreuz (Hud.bowRing), hier nur die dritte Person
+        if (pull > 0 && !first && settings.on("bowcharge.thirdperson")) bowStrands(hand, look, pull, strands, size, color, bright, now);
+        if (pull == 0 && lastPull > 0.2f && !first && settings.on("bowcharge.pulse")) bowPulses.add(new Pulse(hand, look, now));
         lastPull = pull;
         bowPulses.removeIf(p -> now - p.born() > pulseTime);
         for (Pulse p : bowPulses) {
@@ -6377,7 +6250,7 @@ final class WorldFx {
     }
 
     /** Spannung 0..1 eines Bogens oder einer Armbrust in der Hand; 0 = nicht gespannt */
-    private static float pull(LivingEntity entity) {
+    static float pull(LivingEntity entity) {
         if (!entity.isUsingItem()) return 0;
         var stack = entity.getActiveItem();
         int used = entity.getItemUseTime();

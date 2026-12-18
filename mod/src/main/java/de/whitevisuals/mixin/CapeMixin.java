@@ -22,13 +22,11 @@ abstract class CapeMixin {
             whitevisuals$others((AbstractClientPlayerEntity) (Object) this, info);
             return;
         }
-        AssetInfo.TextureAsset body = de.whitevisuals.Skins.asset();
-        boolean cape = Visuals.cape();
-        if (body == null && !cape) return;
+        if (!Visuals.cape()) return;
         SkinTextures skin = info.getReturnValue();
-        info.setReturnValue(new SkinTextures(body != null ? body : skin.body(),
-            cape ? CAPES.computeIfAbsent(Visuals.capeDesign(), d -> new AssetInfo.TextureAssetInfo(Identifier.of("whitevisuals", "cape/" + d))) : skin.cape(),
-            skin.elytra(), body != null ? de.whitevisuals.Skins.model() : skin.model(), skin.secure()));
+        info.setReturnValue(new SkinTextures(skin.body(),
+            CAPES.computeIfAbsent(Visuals.capeDesign(), d -> new AssetInfo.TextureAssetInfo(Identifier.of("whitevisuals", "cape/" + d))),
+            skin.elytra(), skin.model(), skin.secure()));
     }
 
     /** Andere WhiteVisuals-Spieler: ihr Umhang; Freunde zusätzlich mit ihrem hochgeladenen Skin */

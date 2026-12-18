@@ -20,7 +20,7 @@
     'timechanger', 'colorgrade', 'flighttrails', 'fireflies', 'bowcharge', 'hitwave', 'tntwave', 'breadcrumbs', 'deathmark', 'killspray', 'friendglow',
     'critfx', 'animations', 'camera', 'handtrail', 'potionfx', 'itemscroller', 'shulker', 'online', 'group', 'autorespawn', 'swapwheel', 'elytraswap',
     'fastxp', 'fastswap', 'usetracker', 'nbttooltips', 'lockslot', 'scoreboardhp', 'armorfx', 'wings', 'backpack', 'mobcosmetics', 'helditem', 'skin',
-    'pixelart', 'aura', 'emotes', 'butterflies', 'atmosphere', 'fogglow', 'nosky', 'invstyle', 'chestview', 'nohurtcam', 'equipsmooth', 'nea',
+    'aura', 'emotes', 'butterflies', 'atmosphere', 'fogglow', 'nosky', 'invstyle', 'chestview', 'nohurtcam', 'equipsmooth', 'nea',
     'bright', 'scoreboard', 'totempop']);
   // Echte Spielbilder, auf denen das Modul zu sehen ist
   const SHOT = {

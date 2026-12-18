@@ -122,6 +122,13 @@ abstract class HeldItemRendererMixin {
             matrices.translate(-px, -py, -pz);
         }
         // Eigener Schwung: der Originalwert, den das Spiel gleich auf 0 bekommt (siehe whitevisuals$noSwing)
+        // Größe gilt immer, nicht nur während des Schlags: sonst schrumpft der Gegenstand bei jedem Treffer kurz
+        float size = item.isEmpty() ? 1 : Visuals.swingItemSize();
+        if (size != 1) {
+            matrices.translate(px, py, pz);
+            matrices.scale(size, size, size);
+            matrices.translate(-px, -py, -pz);
+        }
         String style = Visuals.swingStyle();
         if (style == null) return;
         float s = Visuals.testSwing >= 0 ? Visuals.testSwing : hand == player.preferredHand ? player.getHandSwingProgress(tickProgress) : 0;
@@ -132,9 +139,8 @@ abstract class HeldItemRendererMixin {
         arc *= amount;
         half *= amount;
         matrices.translate(px, py, pz);
-        float tilt = Visuals.swingTilt(), size = Visuals.swingItemSize();
+        float tilt = Visuals.swingTilt();
         if (tilt != 0) matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * tilt * (float) Math.sin(s * Math.PI)));
-        if (size != 1) matrices.scale(size, size, size);
         switch (style) {
             case "short" -> { // verkürzt: kleiner, schneller Hieb
                 matrices.translate(side * -0.05f * half, 0.02f * arc, -0.05f * half);
@@ -150,6 +156,12 @@ abstract class HeldItemRendererMixin {
                 matrices.translate(side * -0.06f * hit, 0.03f * hit, -0.1f * hit);
                 matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * -18 * hit));
                 matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-42 * hit));
+            }
+            case "pvpslash" -> { // PvP: Spitze schnellt hoch und leicht nach vorn, kehrt ruhig in die waagrechte Lage zurück
+                float snap = s < 0.22f ? s / 0.22f : (1 - s) / 0.78f, hit = snap * snap * (3 - 2 * snap) * amount;
+                matrices.translate(side * -0.03f * hit, 0.05f * hit, -0.08f * hit);
+                matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * Visuals.SLASH * hit));
+                matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-12 * hit));
             }
             case "wave" -> { // Welle: Klinge schwingt in einer Acht
                 matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * 25 * (float) Math.sin(s * Math.PI * 2) * amount));

@@ -19,12 +19,17 @@ final class HoldMyItems {
         return FabricLoader.getInstance().isModLoaded("holdmyitems");
     }
 
+    /** Hand-Animationen von Hold My Items gewünscht: eigenes Modul oder „Echte Hände“ (die nutzen die Mod, wenn sie da ist) */
+    static boolean active(Settings settings) {
+        return installed() && (settings.enabled("holdmyitems") || settings.enabled("realhands"));
+    }
+
     /** Alle 20 Ticks: Paket an/aus wie das Modul, nie während eines Ladevorgangs */
     static void tick(MinecraftClient client, Settings settings) {
         if (++ticks % 20 != 0 || !installed() || client.getOverlay() != null) return;
         ResourcePackManager manager = client.getResourcePackManager();
         if (manager.getProfile(PACK) == null) return;
-        boolean wanted = settings.enabled("holdmyitems");
+        boolean wanted = active(settings);
         if (wanted == manager.getEnabledIds().contains(PACK)) return;
         if (wanted) manager.enable(PACK);
         else manager.disable(PACK);

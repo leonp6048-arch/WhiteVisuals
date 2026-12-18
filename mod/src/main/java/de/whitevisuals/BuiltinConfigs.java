@@ -28,7 +28,7 @@ final class BuiltinConfigs {
 
     static {
         CONFIGS.put("DonutSMP", new Config(join(BASE, "coords", "compass", "targethud", "totems", "totempop", "cooldowns", "saturation", "lowhp", "paperdoll",
-                "killfx", "damagenumbers", "healthbar", "hitcolor", "waypoints", "shulker", "itemphysics", "potionfx", "cape", "pet"),
+                "killfx", "damagenumbers", "healthbar", "hitcolor", "waypoints", "shulker", "itemphysics", "potionfx", "cape"),
             Map.of("killfx.style", "grave", "critfx.style", "star", "paperdoll.size", "26", "cape.design", "whitevisuals")));
         CONFIGS.put("Hypixel", new Config(join(BASE, "cps", "keystrokes", "streak", "hitcounter", "cooldowns", "killfx", "jump", "chathelper", "autogg", "cape", "trails"),
             Map.of("killfx.style", "confetti", "trails.style", "comet", "critfx.style", "flare")));

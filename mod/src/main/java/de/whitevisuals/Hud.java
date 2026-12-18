@@ -302,7 +302,7 @@ public final class Hud {
         if (settings.enabled("debuginfo")) element(context, "debuginfo", () -> debugInfo(context, client));
         if (settings.enabled("deathcam") && settings.on("deathcam.banner") && Visuals.deathSeconds() >= 0) deathBanner(context, client);
         if (Visuals.killEditTime() >= 0 && !settings.get("killedit.text").equals("none")) killEditText(context);
-        if (settings.enabled("killcards")) element(context, "killcards", () -> killCards(context, client));
+        if (settings.enabled("killcards")) element(context, "killcards", () -> deckStyle() ? killDeck(context, client) : killCards(context, client));
         if (settings.enabled("hotkeys")) element(context, "hotkeys", () -> hotkeys(context, client));
         if (settings.enabled("arraylist")) element(context, "arraylist", () -> arrayList(context));
         if (settings.enabled("notifications")) notifications(context);
@@ -334,6 +334,8 @@ public final class Hud {
         matrices.popMatrix();
         if (settings.enabled("paperdoll") && !client.player.isInvisible()) paperdoll(context, client);
         if (settings.enabled("hitmarker")) hitmarker(context);
+        if (settings.enabled("bowcharge") && settings.on("bowcharge.firstperson") && client.options.getPerspective().isFirstPerson()) bowRing(context, client);
+        if (settings.enabled("killcards") && deckStyle()) killMoment(context);
         PotionGlitter.hand(context, client);
     }
 
@@ -458,6 +460,63 @@ public final class Hud {
     }
 
     /** Kurzes Kreuz am Fadenkreuz bei einem Treffer */
+    private float bowPull, bowShown;
+    private long bowReleased, bowFull;
+
+    /**
+     * Bogen spannen (Ich-Sicht): ein feiner Ring genau um das Fadenkreuz füllt sich im Uhrzeigersinn mit der Spannung,
+     * voll gespannt rastet er ein (Aufleuchten, ruhiges Pulsieren). Beim Loslassen läuft ein Lichtring nach außen.
+     */
+    private void bowRing(DrawContext context, MinecraftClient client) {
+        long now = System.currentTimeMillis();
+        float pull = WorldFx.pull(client.player);
+        if (pull == 0 && bowPull > 0.2f && settings.on("bowcharge.pulse")) bowReleased = now;
+        if (pull >= 1 && bowPull < 1) bowFull = now;
+        bowPull = pull;
+        bowShown += ((pull > 0 ? 1 : 0) - bowShown) * 0.25f; // weich ein- und ausblenden
+        float cx = context.getScaledWindowWidth() / 2f, cy = context.getScaledWindowHeight() / 2f;
+        float size = settings.number("bowcharge.size") / 100f, bright = Math.min(1, settings.number("bowcharge.brightness") / 100f);
+        int color = settings.color("bowcharge.color");
+        float r = 10 * size;
+        if (bowShown > 0.01f) {
+            float a = bowShown * bright;
+            Ui.circle(context, cx - r, cy - r, 2 * r, 1, Ui.alpha(0xFFFFFF, 0.16f * a)); // Spur
+            int steps = 96, filled = Math.round(steps * Math.min(1, pull));
+            for (int i = 0; i < filled; i++) { // Bogen von oben im Uhrzeigersinn, zum Ende hin in der Farbe
+                double ang = -Math.PI / 2 + Math.PI * 2 * i / steps;
+                float x = cx + (float) Math.cos(ang) * r, y = cy + (float) Math.sin(ang) * r, k = i / (float) steps;
+                int c = Ui.mix(0xFFFFFF, color, 0.35f + 0.65f * k);
+                Ui.round(context, x - 1.6f, y - 1.6f, 3.2f, 3.2f, 1.6f, Ui.alpha(c, 0.16f * a)); // weicher Schein
+                Ui.round(context, x - 0.75f, y - 0.75f, 1.5f, 1.5f, 0.75f, Ui.alpha(c, 0.95f * a));
+            }
+            if (filled > 0 && pull < 1) { // Kopf des Bogens: kleiner heller Punkt
+                double ang = -Math.PI / 2 + Math.PI * 2 * pull;
+                float x = cx + (float) Math.cos(ang) * r, y = cy + (float) Math.sin(ang) * r;
+                Ui.round(context, x - 1.6f, y - 1.6f, 3.2f, 3.2f, 1.6f, Ui.alpha(0xFFFFFF, a));
+            }
+            if (pull >= 1) { // eingerastet: kurzes Aufleuchten, danach ruhiges Atmen nach außen
+                float snap = Math.min(1, (now - bowFull) / 260f), wave = ((now - bowFull) % 900) / 900f;
+                float flash = (1 - snap) * (1 - snap);
+                Ui.circle(context, cx - r - 2 * flash, cy - r - 2 * flash, 2 * r + 4 * flash, 1.4f, Ui.alpha(Ui.mix(color, 0xFFFFFF, 0.5f), (0.5f + 0.5f * flash) * a));
+                float out = r + 7 * wave;
+                Ui.circle(context, cx - out, cy - out, 2 * out, 1, Ui.alpha(color, 0.35f * (1 - wave) * a));
+            }
+        }
+        long since = now - bowReleased;
+        float life = Math.max(200, settings.number("bowcharge.pulseduration"));
+        if (bowReleased > 0 && since < life) { // Loslassen: Lichtring läuft nach außen, vier kurze Strahlen
+            float k = since / life, ease = 1 - (1 - k) * (1 - k) * (1 - k), fade = (1 - k) * bright;
+            float out = r + 26 * size * ease;
+            Ui.circle(context, cx - out, cy - out, 2 * out, 1.5f * (1 - k) + 0.5f, Ui.alpha(Ui.mix(color, 0xFFFFFF, 0.3f), 0.9f * fade));
+            for (int i = 0; i < 4; i++) {
+                double ang = Math.PI / 4 + Math.PI / 2 * i;
+                float from = r + 4 + 14 * size * ease, to = from + 5 * size * (1 - k);
+                for (float d = from; d < to; d += 0.8f)
+                    Ui.round(context, cx + (float) Math.cos(ang) * d - 0.6f, cy + (float) Math.sin(ang) * d - 0.6f, 1.2f, 1.2f, 0.6f, Ui.alpha(0xFFFFFF, fade));
+            }
+        }
+    }
+
     private void hitmarker(DrawContext context) {
         float t = (System.currentTimeMillis() - Stats.lastHitTime()) / settings.number("hitmarker.duration");
         if (t >= 1 || t < 0) return;
@@ -830,7 +889,7 @@ public final class Hud {
             case "enchants" -> () -> enchants(context, client);
             case "itemcounter" -> () -> itemCounter(context, client);
             case "debuginfo" -> () -> debugInfo(context, client);
-            case "killcards" -> () -> killCards(context, client);
+            case "killcards" -> () -> deckStyle() ? killDeck(context, client) : killCards(context, client);
             case "hotkeys" -> () -> hotkeys(context, client);
             case "arraylist" -> () -> arrayList(context);
             case "playtime" -> () -> playtime(context, client);
@@ -1428,6 +1487,202 @@ public final class Hud {
     static void killed(net.minecraft.entity.LivingEntity victim, ItemStack weapon) {
         KILL_CARDS.addFirst(new KillCard(victim.getName().getString(), weapon.copy(), System.currentTimeMillis(), victim instanceof net.minecraft.entity.player.PlayerEntity));
         while (KILL_CARDS.size() > 5) KILL_CARDS.removeLast();
+        Settings s = Visuals.settings;
+        if (s == null || !(victim instanceof net.minecraft.entity.player.PlayerEntity) && !s.on("killcards.mobs")) return;
+        long now = System.currentTimeMillis();
+        if (now - deckLast > s.number("killcards.reset") * 1000) deckCount = 0; // neue Runde
+        deckCount++;
+        deckLast = now;
+        deckBorn = now;
+        momentAt = s.on("killcards.effect") ? now : 0;
+    }
+
+    /* ---------- Kill-Karten wie in CS2: je Kill eine Karte mit Muster und Nummer, gestapelt wie ein Blatt Karten ---------- */
+
+    private static int deckCount;
+    private static long deckLast, deckBorn, momentAt;
+    /** Mitte der vordersten Karte auf dem Bildschirm und ihr Maßstab (vom letzten Bild), Ziel des Flugs */
+    private static float deckX = -1, deckY, deckScale = 1;
+    private static final float CARD_W = 22, CARD_H = 31, MOMENT = 1150;
+
+    private boolean deckStyle() {
+        return !settings.get("killcards.style").equals("feed");
+    }
+
+    /** Stärke des Zeitlupen-Moments 0…1 (für den Shader killslow) */
+    static float killSlow() {
+        if (momentAt == 0 || Visuals.settings == null || !Visuals.settings.enabled("killcards")) return 0;
+        float t = (System.currentTimeMillis() - momentAt) / MOMENT;
+        if (t >= 1) return 0;
+        return Math.min(1, Math.min(t / 0.07f, (1 - t) / 0.35f));
+    }
+
+    static int killSlowTint() {
+        return Visuals.settings.color("killcards.edge");
+    }
+
+    /** Leiste mit dem Stapel: links neben der Schnellleiste, die neueste Karte vorn; ältere ragen gefächert dahinter hervor */
+    private float[] killDeck(DrawContext context, MinecraftClient client) {
+        long now = System.currentTimeMillis();
+        boolean editor = client.currentScreen instanceof HudEditorScreen || client.currentScreen instanceof MenuScreen; // Vorschau: Beispiel-Stapel
+        if (client.player != null && client.player.isDead()) deckCount = 0;
+        if (deckCount > 0 && now - deckLast > settings.number("killcards.reset") * 1000) deckCount = 0;
+        int count = editor && deckCount == 0 ? 3 : deckCount;
+        float idle = (now - deckLast) / 1000f, hide = editor ? 1 : Math.max(0, Math.min(1, (settings.number("killcards.reset") - idle) / 0.8f));
+        if (count == 0 || hide <= 0) {
+            deckX = -1;
+            return null;
+        }
+        int color = settings.color("killcards.color");
+        float s = 1 / SCALE, cw = CARD_W * s, ch = CARD_H * s;
+        float right = width / 2f - 128 * s, bottom = height - 5 * s, frontX = right - cw / 2, frontY = bottom - ch / 2;
+        // Leiste: schmales Glas unter dem Stapel, Zähler rechts
+        int shown = Math.min(5, count);
+        float trayW = cw + (shown - 1) * 8 * s + 34 * s, trayX = right - trayW + 30 * s;
+        Ui.card(context, trayX - 4 * s, bottom - 12 * s, trayW + 4 * s, 13 * s, 6.5f * s, color, 0.8f * hide);
+        Ui.round(context, trayX, bottom - 7 * s, trayW - 8 * s, 1.2f * s, 0.6f * s, Ui.alpha(color, 0.5f * hide));
+        String label = "×" + count;
+        Ui.bold(context, label, right + 4 * s, bottom - 10 * s, Ui.alpha(0xFFFFFF, hide));
+        // Karte, die gerade noch fliegt, erscheint erst nach der Landung im Stapel
+        float flight = momentAt == 0 ? 1 : (now - momentAt) / MOMENT;
+        boolean landing = !editor && flight < 1 && momentAt == deckBorn;
+        var m = context.getMatrices();
+        for (int i = shown - 1; i >= 0; i--) {
+            int number = count - i;
+            if (i == 0 && landing) continue;
+            float bump = i == 0 ? bump(now - deckBorn - (momentAt == deckBorn ? (long) (MOMENT * 0.86f) : 0)) : 0;
+            m.pushMatrix();
+            m.translate(frontX - i * 8 * s, frontY - i * 2.2f * s - bump * 3 * s);
+            m.rotate((float) Math.toRadians(-7 * i + bump * 4));
+            m.scale(s * (1 + bump * 0.12f), s * (1 + bump * 0.12f));
+            drawCard(context, number, color, hide * (i == 0 ? 1 : 0.92f - i * 0.08f), i == 0);
+            m.popMatrix();
+        }
+        // Ziel des Flugs: Mitte der vordersten Karte in Bildschirm-Koordinaten
+        org.joml.Vector2f at = m.transformPosition(frontX, frontY, new org.joml.Vector2f());
+        deckX = at.x;
+        deckY = at.y;
+        deckScale = m.m00() * s;
+        // Landung ohne Zeitlupe: kleiner Lichtstoß an der vordersten Karte
+        long sinceBorn = now - deckBorn - (momentAt == deckBorn ? (long) (MOMENT * 0.86f) : 0);
+        if (sinceBorn >= 0 && sinceBorn < 450 && !landing) burst(context, frontX, frontY, ch * 0.9f, sinceBorn / 450f, color);
+        return new float[] {trayX - 4 * s - (shown - 1) * 2 * s, frontY - ch / 2 - (shown - 1) * 2.2f * s - 3 * s, trayW + 4 * s + 30 * s, ch + (shown - 1) * 2.2f * s + 6 * s};
+    }
+
+    /** Kleiner Hüpfer nach dem Erscheinen: 0 → 1 → 0 in 0,35 s */
+    private static float bump(long ms) {
+        if (ms < 0 || ms > 350) return 0;
+        float t = ms / 350f;
+        return (float) Math.sin(t * Math.PI) * (1 - t);
+    }
+
+    /**
+     * Eine Karte um (0, 0), Größe CARD_W × CARD_H: dunkler Grund mit diagonalem Muster in der Farbe, Neonkante,
+     * große Nummer in der Mitte, kleine Nummern in den Ecken wie bei Spielkarten.
+     */
+    private void drawCard(DrawContext context, int number, int color, float alpha, boolean front) {
+        float w = CARD_W, h = CARD_H, x = -w / 2, y = -h / 2, r = 3.2f;
+        Ui.round(context, x + 1.2f, y + 1.8f, w, h, r, Ui.alpha(0x000000, 0.45f * alpha)); // Schatten
+        if (settings.on("killcards.glow") && front) glow(context, x, y, w, h, r, color, 0.55f * alpha);
+        Ui.round(context, x, y, w, h, r, Ui.alpha(Ui.mix(0x0C0C12, color, 0.14f), 0.97f * alpha));
+        // Muster: nur innerhalb des Rahmens (ohne Schere, damit gedrehte Karten sauber bleiben)
+        int pattern = Ui.alpha(color, 0.22f * alpha);
+        float ix = x + 2.5f, iy = y + 2.5f, iw = w - 5, ih = h - 5;
+        switch (settings.get("killcards.pattern")) {
+            case "pdots" -> {
+                for (float py = iy + 1.5f; py < iy + ih - 0.5f; py += 3) for (float px = ix + ((py - iy) % 6 < 3 ? 1.5f : 3f); px < ix + iw - 0.5f; px += 3)
+                    Ui.round(context, px - 0.5f, py - 0.5f, 1, 1, 0.5f, pattern);
+            }
+            case "pgrid" -> {
+                for (float px = ix + 3; px < ix + iw; px += 3.5f) Ui.round(context, px, iy, 0.5f, ih, 0, pattern);
+                for (float py = iy + 3; py < iy + ih; py += 3.5f) Ui.round(context, ix, py, iw, 0.5f, 0, pattern);
+            }
+            case "pchevron" -> {
+                for (float py = iy - 2; py < iy + ih; py += 4) for (float px = ix; px < ix + iw; px += 0.8f) {
+                    float yy = py + Math.abs(px - (ix + iw / 2)) * 0.6f;
+                    if (yy > iy && yy < iy + ih - 0.6f) Ui.round(context, px, yy, 0.8f, 0.8f, 0, pattern);
+                }
+            }
+            default -> { // Streifen diagonal
+                for (float k = -ih; k < iw; k += 3.2f) for (float t = 0; t < ih; t += 0.8f) {
+                    float px = ix + k + t * 0.75f, py = iy + t;
+                    if (px > ix && px < ix + iw - 0.6f) Ui.round(context, px, py, 0.8f, 0.8f, 0, pattern);
+                }
+            }
+        }
+        Ui.outline(context, x + 1.5f, y + 1.5f, w - 3, h - 3, r - 1, Ui.alpha(color, 0.35f * alpha));
+        Ui.outline(context, x, y, w, h, r, Ui.alpha(Ui.mix(color, 0xFFFFFF, front ? 0.35f : 0.1f), 0.95f * alpha));
+        String n = String.valueOf(number);
+        var m = context.getMatrices();
+        float big = n.length() > 1 ? 1.35f : 1.75f;
+        m.pushMatrix();
+        m.translate(-Ui.boldWidth(n) * big / 2, -4.6f * big);
+        m.scale(big, big);
+        Ui.bold(context, n, 0.6f, 0.6f, Ui.alpha(color, 0.8f * alpha));
+        Ui.bold(context, n, 0, 0, Ui.alpha(0xFFFFFF, alpha));
+        m.popMatrix();
+        m.pushMatrix();
+        m.translate(x + 2.3f, y + 2.1f);
+        m.scale(0.45f, 0.45f);
+        Ui.bold(context, n, 0, 0, Ui.alpha(0xFFFFFF, 0.85f * alpha));
+        m.popMatrix();
+        m.pushMatrix();
+        m.translate(x + w - 2.3f, y + h - 2.1f);
+        m.rotate((float) Math.PI);
+        m.scale(0.45f, 0.45f);
+        Ui.bold(context, n, 0, 0, Ui.alpha(0xFFFFFF, 0.85f * alpha));
+        m.popMatrix();
+    }
+
+    /** Kleine weiße Neon-Explosion um (cx, cy): Ring läuft aus, kurze Strahlen, Funken; t 0…1 */
+    private static void burst(DrawContext context, float cx, float cy, float size, float t, int color) {
+        float ease = 1 - (1 - t) * (1 - t) * (1 - t), fade = 1 - t;
+        float out = size * (0.35f + 0.9f * ease);
+        Ui.circle(context, cx - out, cy - out, 2 * out, 1.2f + 1.4f * fade, Ui.alpha(Ui.mix(0xFFFFFF, color, 0.25f), 0.9f * fade));
+        Ui.round(context, cx - size * 0.3f * fade, cy - size * 0.3f * fade, size * 0.6f * fade, size * 0.6f * fade, size * 0.3f * fade, Ui.alpha(0xFFFFFF, 0.5f * fade));
+        for (int i = 0; i < 12; i++) {
+            double a = Math.PI * 2 * i / 12 + (i % 2) * 0.12;
+            float from = size * (0.25f + 0.8f * ease), len = size * (i % 2 == 0 ? 0.45f : 0.25f) * fade;
+            for (float d = 0; d < len; d += 0.9f) {
+                float px = cx + (float) Math.cos(a) * (from + d), py = cy + (float) Math.sin(a) * (from + d);
+                Ui.round(context, px - 0.6f, py - 0.6f, 1.2f, 1.2f, 0.6f, Ui.alpha(i % 3 == 0 ? color : 0xFFFFFF, fade * (1 - d / Math.max(1, len))));
+            }
+        }
+    }
+
+    /** Kill-Moment in Bildschirm-Koordinaten: große Karte in der Mitte mit Explosion, dann Flug hinunter in den Stapel */
+    private void killMoment(DrawContext context) {
+        if (momentAt == 0) return;
+        float t = (System.currentTimeMillis() - momentAt) / MOMENT;
+        if (t >= 1) return;
+        int color = settings.color("killcards.color");
+        float cx = context.getScaledWindowWidth() / 2f, cy = context.getScaledWindowHeight() * 0.42f, big = 2.6f;
+        float x = cx, y = cy, scale, turn;
+        if (t < 0.3f) { // Erscheinen mit Überschwinger und leichter Drehung
+            float k = t / 0.3f;
+            scale = big * Visuals.easeOutBack(k);
+            turn = (1 - k) * -14;
+        } else if (t < 0.62f) { // kurz stehen, leise schweben
+            scale = big;
+            turn = (float) Math.sin((t - 0.3f) * 12) * 1.5f;
+            y -= (t - 0.3f) * 10;
+        } else { // Flug in den Stapel: erst leicht hoch, dann im Bogen hinunter
+            float k = (t - 0.62f) / 0.38f, e = k < 0.5f ? 4 * k * k * k : 1 - (float) Math.pow(-2 * k + 2, 3) / 2;
+            float tx = deckX < 0 ? cx - 150 : deckX, ty = deckX < 0 ? context.getScaledWindowHeight() - 30 : deckY;
+            float sy = cy - 3.2f;
+            x = cx + (tx - cx) * e;
+            y = sy + (ty - sy) * e - (float) Math.sin(k * Math.PI) * 30;
+            scale = big + (deckScale - big) * e;
+            turn = 1.5f - 10 * (float) Math.sin(k * Math.PI);
+        }
+        if (t < 0.45f) burst(context, cx, cy, 42, t / 0.45f, color);
+        var m = context.getMatrices();
+        m.pushMatrix();
+        m.translate(x, y);
+        m.rotate((float) Math.toRadians(turn));
+        m.scale(scale, scale);
+        drawCard(context, Math.max(1, deckCount), color, Math.min(1, t / 0.05f), true);
+        m.popMatrix();
     }
 
     /** Kill-Karten oben rechts im Stil eines Killfeeds: Waffe, Totenkopf-Strich, Name; gleiten ein und verblassen nach 6 s */

@@ -32,6 +32,8 @@ final class Safety {
 
     /** Wirken mit einem Shaderpack nicht (das Pack berechnet Licht und Nebel selbst) */
     static final Set<String> NO_EFFECT_WITH_SHADERS = Set.of("fogdistance");
+    /** Ohne Wirkung, solange Hold My Items Hand und Gegenstand animiert (die Mod rendert die Ich-Sicht selbst) */
+    static final Set<String> NOT_WITH_HMI = Set.of("viewmodel", "swing", "miniitems", "equipsmooth", "itemswap", "lowfire");
     /** Wirken mit Shaderpack nur, wenn das Pack die Nachtsicht auswertet (die meisten tun das, z. B. Complementary) */
     static final Set<String> LIMITED_WITH_SHADERS = Set.of("bright");
 

@@ -525,11 +525,14 @@ public final class Cosmetics {
         return client.player != null && state.id == client.player.getId() && !state.invisible;
     }
 
+    /** Neigung des gehaltenen Gegenstands nach vorn (Bogenmaß) */
+    static float TILT = 0.55f;
+
     /** Was ein Spieler trägt; null = nicht getragen */
     record Worn(String hat, String mood, boolean moodIcon, String back, String wings, boolean flap, String pet, String petSpot, String item) {
         static Worn own(Settings s) {
             return new Worn(mine(s, "headwear"), mine(s, "mood"), s.on("mood.icon"), mine(s, "backpack"), mine(s, "wings"), s.on("wings.flap"),
-                s.enabled("pet") ? s.get("pet.type") : null, s.get("pet.spot"), mine(s, "helditem"));
+                null, null, mine(s, "helditem")); // Haustiere gibt es nicht mehr
         }
 
         /** Gewähltes Design, wenn das Modul an und das Stück frei oder gekauft ist */
@@ -542,7 +545,7 @@ public final class Cosmetics {
         static Worn remote(Map<String, String> look) {
             String hat = pick(look, "hat");
             return new Worn("cone".equals(hat) ? null : hat, pick(look, "mood"), true, pick(look, "back"), pick(look, "wings"), true,
-                pick(look, "pet"), look.getOrDefault("petspot", "shoulder"), pick(look, "item"));
+                null, null, pick(look, "item"));
         }
 
         private static String pick(Map<String, String> look, String slot) {
@@ -586,7 +589,7 @@ public final class Cosmetics {
             // eigene Einfärbung nur am eigenen Spieler (andere sehen die Originalfarben)
             Settings settings = Visuals.settings;
             int hatTint = own ? tint(settings, "headwear") : 0, backTint = own ? tint(settings, "backpack") : 0, wingTint = own ? tint(settings, "wings") : 0;
-            int petTint = own ? tint(settings, "pet") : 0, itemTint = own ? tint(settings, "helditem") : 0;
+            int itemTint = own ? tint(settings, "helditem") : 0;
             float t = (System.currentTimeMillis() % 1_000_000L) / 1000f;
             boolean walking = state.limbSwingAmplitude > 0.15f;
             boolean packed = worn.back() != null;
@@ -637,62 +640,15 @@ public final class Cosmetics {
                 }
                 matrices.pop();
             }
-            // Haustier: auf der linken Schulter (wippt leicht) oder schwebend neben dem Kopf
-            if (worn.pet() != null) {
-                String pet = "pet:" + worn.pet();
-                int glow = pet.equals("pet:spirit") ? 0xF000F0 : light; // der Geist leuchtet selbst
-                boolean floating = "float".equals(worn.petSpot());
-                Matrix4f at;
-                if (floating) {
-                    at = figure(0, 0).translate(12, 31 + (float) Math.sin(t * 2.2) * 1.2f, -2).rotateY((float) Math.sin(t * 0.9) * 0.5f).scale(0.6f);
-                } else {
-                    matrices.push();
-                    model.body.applyTransform(matrices);
-                    at = figure(0, 0).translate(6, 24 + Math.abs((float) Math.sin(t * 3)) * 0.4f, -0.5f).rotateY(0.35f).scale(0.48f);
-                }
-                // Atmen und leichtes Wiegen; beim Laufen hält es sich fester (weniger Wiegen)
-                float sway = (walking ? 0.025f : 0.06f) * (float) Math.sin(t * 1.3);
-                at.rotateZ(sway).rotateX(0.04f * (float) Math.sin(t * 0.7)).scale(1, 1 + 0.03f * (float) Math.sin(t * 2.4), 1);
-                Cosmetics.draw(matrices, queue, voxels(pet), at, glow, petTint);
-                PetMotion motion = PET_MOTION.getOrDefault(pet, STILL);
-                Mesh wing = voxels(pet + "_wing");
-                if (wing != null) {
-                    // Flügelschlag: schnell hoch, langsamer runter; beim Laufen etwas kräftiger
-                    Vector3f joint = pivot(pet + "_wing");
-                    double beat = t * motion.speed() * (walking ? 1.3 : 1);
-                    float lift = motion.rest() + motion.swing() * (float) (Math.sin(beat) + 0.25 * Math.sin(beat * 2 - 0.6));
-                    for (int side = -1; side <= 1; side += 2) {
-                        Matrix4f m = new Matrix4f(at).translate(side * joint.x, joint.y, joint.z).rotateZ(side * lift).scale(side, 1, 1);
-                        Cosmetics.draw(matrices, queue, wing, m, glow, petTint);
-                    }
-                }
-                Mesh tail = voxels(pet + "_tail");
-                if (tail != null) {
-                    // Wedeln zur Seite, dazu leichtes Heben; beim Laufen schneller
-                    float wag = motion.wag() * (float) Math.sin(t * motion.wagSpeed() * (walking ? 1.6 : 1));
-                    Matrix4f m = new Matrix4f(at).translate(pivot(pet + "_tail")).rotateY(wag).rotateX(0.08f * (float) Math.sin(t * 1.1));
-                    Cosmetics.draw(matrices, queue, tail, m, glow, petTint);
-                }
-                Mesh eyes = voxels(pet + "_eyes");
-                if (eyes != null) {
-                    // alle gut 4 Sekunden kurz blinzeln (Lider zu, wieder auf), je Tier versetzt
-                    double cycle = (t + Math.floorMod(pet.hashCode(), 7)) % 4.2;
-                    float open = cycle < 0.14 ? Math.max(0.1f, (float) Math.abs(cycle / 0.07 - 1)) : 1;
-                    Vector3f c = centre(eyes);
-                    Matrix4f m = new Matrix4f(at).translate(c).scale(1, open, 1).translate(-c.x, -c.y, -c.z);
-                    Cosmetics.draw(matrices, queue, eyes, m, motion.glowingEyes() ? 0xF000F0 : glow, 0);
-                }
-                if (!floating) matrices.pop();
-            }
             // Gegenstand in der rechten Hand, nur mit leerer Hand
             if (worn.item() != null && player.getMainHandStack().isEmpty()) {
                 matrices.push();
                 model.rightArm.applyTransform(matrices);
                 // Faust: unteres Ende des Arms (Teil-Pixel x −1 / schmal −0,5, y 10), Stiel knapp vor dem Arm
                 boolean slim = state.skinTextures.model() == net.minecraft.entity.player.PlayerSkinType.SLIM;
-                // leises Wiegen in der Hand, damit das Stück lebendig wirkt
-                Matrix4f held = new Matrix4f().scale(1 / 16f).translate(slim ? -0.5f : -1, 9.6f, -2.4f).scale(1, -1, -1).rotateX(0.1f)
-                    .rotateY(0.6f + (float) Math.sin(t * 1.3) * 0.08f).rotateZ((float) Math.sin(t * 1.7) * 0.05f).scale(0.85f);
+                // Wie in einer echten Hand: Griff in der Faust, Spitze nach vorn geneigt; leises Wiegen, damit das Stück lebt
+                Matrix4f held = new Matrix4f().scale(1 / 16f).translate(slim ? -0.5f : -1, 9.6f, -2.4f).scale(1, -1, -1)
+                    .rotateX(TILT + (float) Math.sin(t * 1.3) * 0.04f).rotateY(0.45f).rotateZ((float) Math.sin(t * 1.7) * 0.04f).scale(0.85f);
                 Cosmetics.draw(matrices, queue, sprite(worn.item()), held, light, itemTint);
                 matrices.pop();
             }
