@@ -1,0 +1,56 @@
+# macOS-Launcher signieren: unter Windows gebaut (launcher/tools/platforms.py) ist die .app ohne gültige Signatur,
+# macOS meldet dann „beschädigt“. Hier auf einem echten Mac ad-hoc signieren, prüfen und als Release-Datei ablegen.
+# Die Website verlinkt die Dateien des Releases „launcher-macos“. Ad-hoc ist keine Apple-Notarisierung:
+# beim ersten Start fragt macOS einmal („Trotzdem öffnen“ in den Systemeinstellungen).
+name: macOS signieren
+
+on:
+  push:
+    branches: [main]
+    paths: ['releases/launcher/AetherisClient-macOS-*', '.github/workflows/macos-sign.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: macos-sign
+  cancel-in-progress: true
+
+jobs:
+  sign:
+    runs-on: macos-latest
+    steps:
+      - name: Nur die macOS-Teile holen
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          sparse-checkout: releases/launcher
+          sparse-checkout-cone-mode: false
+
+      - name: Zusammensetzen, signieren, prüfen
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          for arch in arm64 x64; do
+            name="AetherisClient-macOS-$arch.zip"
+            cat $(ls releases/launcher/"$name".part* | sort -V) > "$name"
+            rm -rf "work-$arch" && mkdir "work-$arch"
+            ditto -x -k "$name" "work-$arch"
+            app="work-$arch/Aetheris Client.app"
+            codesign --force --deep --sign - "$app"
+            codesign --verify --deep --strict --verbose=2 "$app"
+            ditto -c -k --keepParent "$app" "out/$name"
+            echo "$name: $(du -h "out/$name" | cut -f1)"
+          done
+
+      - name: Als Release ablegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if ! gh release view launcher-macos --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create launcher-macos --repo "$GITHUB_REPOSITORY" --title "Aetheris Client für macOS" \
+              --notes "Ad-hoc signiert. Beim ersten Start: Systemeinstellungen → Datenschutz & Sicherheit → Trotzdem öffnen."
+          fi
+          gh release upload launcher-macos out/*.zip --clobber --repo "$GITHUB_REPOSITORY"
