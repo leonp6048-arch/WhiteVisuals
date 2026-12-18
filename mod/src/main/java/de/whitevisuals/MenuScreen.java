@@ -153,14 +153,13 @@ public final class MenuScreen extends Screen {
     @Override
     public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
         if (client.world == null) MainMenu.sky(0.5f, 0.5f, 0.17f); // aus dem Hauptmenü geöffnet
-        // Im Spiel bleibt die Welt klar, unscharf ist sie nur hinter den Karten (blurPanels); Wellen und Sterne gehören zum Hauptmenü
+        // Im Spiel bleibt die Welt klar, unscharf ist sie nur hinter den Karten (blurPanels); Sterne nur im Hauptmenü
         float appear = shown.value();
         if (settings.on("design.blur")) applyBlur(context);
         float dim = settings.number("design.dim") / 50f - 1; // bis 50 gar nicht abdunkeln
         if (dim > 0) context.fill(0, 0, width, height, Ui.alpha(Ui.base(), 0.7f * dim * appear));
-        if (client.world != null) return;
-        Stars.draw(context, appear);
-        if (settings.enabled("menuwaves")) waves(context);
+        if (client.world == null) Stars.draw(context, appear);
+        if (settings.enabled("menuwaves")) waves(context); // auch im Spiel: hinter den Karten
     }
 
     private static final PostShader GLASS = new PostShader("panelglass");

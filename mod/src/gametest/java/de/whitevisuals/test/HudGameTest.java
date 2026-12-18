@@ -43,6 +43,14 @@ public final class HudGameTest implements FabricClientGameTest {
             sceneShots(context);
             return;
         }
+        if (Boolean.getBoolean("wv.v28")) {
+            v28Shots(context);
+            return;
+        }
+        if (Boolean.getBoolean("wv.modcheck")) {
+            modCheck(context);
+            return;
+        }
         if (Boolean.getBoolean("wv.v27")) {
             fireShots(context);
             return;
@@ -2275,6 +2283,86 @@ public final class HudGameTest implements FabricClientGameTest {
     }
 
     /** 0.5.4: Aetheris-Zeichen, runde Pfeile, größere HUD-Schrift, Menü mit Umrandung statt Schaltern */
+    /** Neue Auren (Aetheris-Stern, Sternenkrone, Kometen, Sternbild) in der Außenansicht und das Modulmenü mit Wellen im Spiel */
+    private void v28Shots(ClientGameTestContext context) {
+        context.waitForScreen(TitleScreen.class);
+        context.getInput().resizeWindow(1280, 720);
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            world.getClientWorld().waitForChunksRender();
+            for (String command : new String[] {"time set 18000", "gamerule advance_time false", "gamerule spawn_mobs false", "tp @a 0.5 -60 0.5 0 0"}) world.getServer().runCommand(command);
+            context.runOnClient(client -> client.options.setPerspective(net.minecraft.client.option.Perspective.THIRD_PERSON_FRONT));
+            for (String style : new String[] {"aetheris", "starcrown", "comets", "constellation"}) {
+                context.runOnClient(client -> de.whitevisuals.Visuals.testApply(java.util.List.of("aura"), java.util.Map.of("aura.style", style, "aura.color", "#b49cff", "aura.color2", "#ffffff")));
+                context.waitTicks(30);
+                context.takeScreenshot("v28-aura-" + style);
+            }
+            context.runOnClient(client -> client.options.setPerspective(net.minecraft.client.option.Perspective.FIRST_PERSON));
+            context.runOnClient(client -> de.whitevisuals.Visuals.testApply(java.util.List.of("menuwaves"), java.util.Map.of()));
+            context.getInput().pressKey(GLFW.GLFW_KEY_RIGHT_SHIFT);
+            context.waitForScreen(MenuScreen.class);
+            context.waitTicks(30);
+            context.takeScreenshot("v28-menu-waves");
+        }
+    }
+
+    /**
+     * Wirkt jedes Modul? Je Modul ein Bild aus und an (Cosmetics in der Außenansicht), dazu ein zweites „aus“ als Rauschen.
+     * Ausgabe: MODCHECK <id> <geändert> <Rauschen>; geändert = Anteil Pixel mit deutlicher Abweichung.
+     */
+    private void modCheck(ClientGameTestContext context) {
+        context.waitForScreen(TitleScreen.class);
+        context.getInput().resizeWindow(960, 540);
+        context.runOnClient(client -> client.options.getEnableVsync().setValue(false));
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            world.getClientWorld().waitForChunksRender();
+            for (String command : new String[] {"gamemode survival @a", "time set 6000", "gamerule advance_time false", "gamerule advance_weather false", "gamerule spawn_mobs false",
+                "tp @a 0.5 -60 0.5 0 5", "fill -8 -60 -8 8 -55 8 air", "fill -6 -60 6 6 -57 6 bricks",
+                "item replace entity @a weapon.mainhand with diamond_sword", "item replace entity @a weapon.offhand with totem_of_undying",
+                "item replace entity @a armor.chest with diamond_chestplate", "effect give @a speed 2000 0 true",
+                "summon husk 0.5 -60 3.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b}", "summon item 2 -60 2 {Item:{id:\"minecraft:diamond\",count:3},PickupDelay:32767}"})
+                world.getServer().runCommand(command);
+            context.waitTicks(40);
+            context.runOnClient(client -> {
+                for (net.minecraft.entity.Entity e : client.world.getEntities()) if (e instanceof net.minecraft.entity.mob.HuskEntity) de.whitevisuals.Visuals.testTarget(e);
+            });
+            java.util.List<String> ids = context.computeOnClient(client -> de.whitevisuals.Visuals.testCases().stream().filter(c -> c[1].isEmpty()).map(c -> c[0]).toList());
+            for (String id : ids) {
+                if (id.equals("layout")) continue;
+                boolean third = context.computeOnClient(client -> "cosmetics".equals(de.whitevisuals.Visuals.testHome(id)));
+                context.runOnClient(client -> client.options.setPerspective(third ? net.minecraft.client.option.Perspective.THIRD_PERSON_FRONT : net.minecraft.client.option.Perspective.FIRST_PERSON));
+                context.runOnClient(client -> de.whitevisuals.Visuals.testApply(java.util.List.of(), java.util.Map.of()));
+                context.waitTicks(12);
+                java.nio.file.Path off1 = context.takeScreenshot("m-" + id + "-a");
+                context.waitTicks(3);
+                java.nio.file.Path off2 = context.takeScreenshot("m-" + id + "-b");
+                context.runOnClient(client -> de.whitevisuals.Visuals.testApply(java.util.List.of(id), java.util.Map.of()));
+                context.waitTicks(25);
+                java.nio.file.Path on = context.takeScreenshot("m-" + id + "-on");
+                System.out.println(String.format(java.util.Locale.ROOT, "MODCHECK %s %.4f %.4f", id, changed(off1, on), changed(off1, off2)));
+                try {
+                    java.nio.file.Files.deleteIfExists(off2);
+                } catch (java.io.IOException ignored) {
+                }
+            }
+        }
+    }
+
+    /** Anteil der Pixel, die sich deutlich unterscheiden (Summe RGB-Abstand über 60) */
+    private static double changed(java.nio.file.Path a, java.nio.file.Path b) {
+        try {
+            java.awt.image.BufferedImage x = javax.imageio.ImageIO.read(a.toFile()), y = javax.imageio.ImageIO.read(b.toFile());
+            int w = Math.min(x.getWidth(), y.getWidth()), h = Math.min(x.getHeight(), y.getHeight()), diff = 0;
+            for (int j = 0; j < h; j += 2) for (int i = 0; i < w; i += 2) {
+                int p = x.getRGB(i, j), q = y.getRGB(i, j);
+                int d = Math.abs((p >> 16 & 255) - (q >> 16 & 255)) + Math.abs((p >> 8 & 255) - (q >> 8 & 255)) + Math.abs((p & 255) - (q & 255));
+                if (d > 60) diff++;
+            }
+            return diff / (double) ((w / 2) * (h / 2));
+        } catch (Exception error) {
+            return -1;
+        }
+    }
+
     /** Feuer-Aura der Hand: still, beim Drehen nach rechts und links, hoch eingestellt */
     private void fireShots(ClientGameTestContext context) {
         context.waitForScreen(TitleScreen.class);

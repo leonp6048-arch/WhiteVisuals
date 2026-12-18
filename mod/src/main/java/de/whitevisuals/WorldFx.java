@@ -4721,6 +4721,57 @@ final class WorldFx {
                     }
                 }
             }
+            case "aetheris" -> { // das Aetheris-Zeichen: vierzackiger Stern mit Stern darin, schwebt über dem Kopf und dreht sich
+                Vec3d head = feet.add(0, client.player.getHeight() + 0.55 + Math.sin(t * 1.6) * 0.06, 0);
+                double spin = t * 0.9, size = 0.34;
+                orb(head, size * 1.3, first, 0.16f);
+                star(head, size, spin, first, 0.95f);
+                star(head, size * 0.58, spin, 0x0E0F14, 0.85f); // Aussparung
+                star(head, size * 0.34, spin, second, 1f);
+                for (int i = 0; i < 4; i++) { // kleine Funken kreisen darum
+                    double a = -t * 1.4 + i * Math.PI / 2;
+                    star(head.add(Math.cos(a) * 0.55, Math.sin(t * 2 + i) * 0.08, Math.sin(a) * 0.55), 0.06, -spin * 2, second, 0.8f);
+                }
+            }
+            case "starcrown" -> { // Krone aus kleinen Sternen, die um den Kopf kreisen und funkeln
+                Vec3d head = feet.add(0, client.player.getHeight() + 0.12, 0);
+                for (int i = 0; i < 8; i++) {
+                    double a = t * 0.8 + i * Math.PI / 4;
+                    float twinkle = 0.55f + 0.45f * (float) Math.sin(t * 4 + i * 1.7);
+                    star(head.add(Math.cos(a) * 0.42, Math.sin(a * 2 + t) * 0.04, Math.sin(a) * 0.42), 0.075 + 0.02 * twinkle, t * 2 + i, i % 2 == 0 ? first : second, twinkle);
+                }
+                circle(head, 0.42, 0.008, first, 0.3f);
+            }
+            case "comets" -> { // drei Kometen ziehen Schweife um den Körper
+                Vec3d centre = feet.add(0, 1.0, 0);
+                for (int c = 0; c < 3; c++) {
+                    double tilt = c * 0.9, speed = 1.3 + c * 0.25;
+                    Vec3d previous = null;
+                    for (int k = 0; k < 14; k++) {
+                        double a = t * speed + c * 2.1 - k * 0.09, r = 0.75;
+                        Vec3d at = centre.add(Math.cos(a) * r, Math.sin(a + tilt) * 0.45, Math.sin(a) * r * Math.cos(tilt * 0.5));
+                        float fade = 1 - k / 14f;
+                        if (previous != null) line(previous, at, 0.03 * fade, c % 2 == 0 ? first : second, 0.7f * fade);
+                        if (k == 0) {
+                            orb(at, 0.09, 0xFFFFFF, 0.9f);
+                            orb(at, 0.2, c % 2 == 0 ? first : second, 0.35f);
+                        }
+                        previous = at;
+                    }
+                }
+            }
+            case "constellation" -> { // Sternbild: helle Punkte um den Körper, verbunden durch feine Linien, die ein- und ausblenden
+                Vec3d[] points = new Vec3d[9];
+                for (int i = 0; i < points.length; i++) {
+                    double a = rnd.nextDouble() * Math.PI * 2 + t * 0.15, r = 0.6 + rnd.nextDouble() * 0.35, h = 0.2 + rnd.nextDouble() * 1.9;
+                    points[i] = feet.add(Math.cos(a) * r, h + Math.sin(t + i) * 0.05, Math.sin(a) * r);
+                }
+                for (int i = 0; i < points.length; i++) {
+                    float twinkle = 0.5f + 0.5f * (float) Math.sin(t * 3 + i * 2.3);
+                    star(points[i], 0.05 + 0.03 * twinkle, 0, i % 3 == 0 ? second : first, 0.6f + 0.4f * twinkle);
+                    if (i > 0) line(points[i - 1], points[i], 0.008, first, 0.25f + 0.25f * (float) Math.sin(t * 1.5 + i));
+                }
+            }
             case "bubbles" -> { // Blasen steigen auf, schwanken, zerplatzen oben
                 for (int i = 0; i < 18; i++) {
                     double a = rnd.nextDouble() * Math.PI * 2, r = 0.4 + rnd.nextDouble() * 0.45, life = (t * (0.25 + rnd.nextDouble() * 0.2) + rnd.nextDouble()) % 1;
@@ -4768,6 +4819,17 @@ final class WorldFx {
     }
 
     /** Kreis zur Kamera gedreht */
+    /** Vierzackiger Stern zur Kamera gedreht: vier Spitzen, jede als schmales Viereck von der Mitte aus */
+    private void star(Vec3d at, double size, double spin, int color, float alpha) {
+        for (int k = 0; k < 4; k++) {
+            double a = spin + k * Math.PI / 2;
+            Vec3d tip = right.multiply(Math.cos(a) * size).add(up.multiply(Math.sin(a) * size));
+            Vec3d sideA = right.multiply(Math.cos(a + Math.PI / 4) * size * 0.3).add(up.multiply(Math.sin(a + Math.PI / 4) * size * 0.3));
+            Vec3d sideB = right.multiply(Math.cos(a - Math.PI / 4) * size * 0.3).add(up.multiply(Math.sin(a - Math.PI / 4) * size * 0.3));
+            quad(at, at.add(sideA), at.add(tip), at.add(sideB), color, alpha, alpha);
+        }
+    }
+
     private void ring(Vec3d at, double r, int color, float alpha) {
         for (int i = 0; i < 16; i++) {
             double a = Math.PI * 2 * i / 16, b = Math.PI * 2 * (i + 1) / 16;

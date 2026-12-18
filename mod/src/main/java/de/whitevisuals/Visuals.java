@@ -164,6 +164,11 @@ public final class Visuals {
         return cases;
     }
 
+    /** Für den Spieltest: ursprüngliche Kategorie eines Moduls */
+    public static String testHome(String id) {
+        return Catalog.HOME.get(id);
+    }
+
     /** Für den Spieltest: genau diese Module an, alle Werte auf Vorgabe außer den genannten (sofort wirksam) */
     public static void testApply(java.util.Collection<String> modules, java.util.Map<String, String> values) {
         settings.testReplace(modules, values);
