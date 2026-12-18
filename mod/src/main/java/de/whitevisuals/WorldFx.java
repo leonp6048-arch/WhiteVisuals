@@ -263,6 +263,8 @@ final class WorldFx {
         boolean menu = client.currentScreen instanceof MenuScreen && settings.enabled("menuwaves");
         int wanted = settings.enabled("worldparticles") || menu ? Math.round(settings.number("worldparticles.amount") * (mini < 0.5 ? 1.6f : 1) * (float) Math.max(1, moteRange / 55)) : plusMotes && !menu ? 26 : 0; // kleine Würfel: mehr davon; weiter weg mehr, nah gleich dicht
         wanted = Math.min(wanted, 1500);
+        if (moteStyle.equals("meteors")) wanted = Math.max(4, wanted / 14); // wenige, schnelle Sternschnuppen
+        else if (moteStyle.equals("lanterns")) wanted = Math.max(10, wanted / 3);
         for (int i = 0; i < 24 && motes.size() < wanted; i++) {
             if (!cubes) {
                 motes.add(ambient(client, moteStyle, now));
@@ -1977,6 +1979,9 @@ final class WorldFx {
                 if (roll < 18) yield new Mote(at, wind.multiply(0.3), now, 4000 + random.nextInt(4000), 9, 0.09 + random.nextDouble() * 0.1);
                 yield new Mote(at.add(0, 1, 0), wind.multiply(0.25), now, 7000 + random.nextInt(5000), 1, 0.1 + random.nextDouble() * 0.2);
             }
+            case "souls" -> new Mote(feet.add(x, random.nextDouble() * 3, z), new Vec3d(gx * 0.04, 0.12 + random.nextDouble() * 0.12, gz * 0.04), now, 5000 + random.nextInt(4000), 13, 0.07 + random.nextDouble() * 0.05);
+            case "lanterns" -> new Mote(feet.add(x, random.nextDouble() * 4, z), new Vec3d(gx * 0.03, 0.18 + random.nextDouble() * 0.1, gz * 0.03), now, 9000 + random.nextInt(5000), 14, 0.11 + random.nextDouble() * 0.05);
+            case "meteors" -> new Mote(feet.add(x, 14 + random.nextDouble() * 10, z), new Vec3d(6 + gx, -4 - random.nextDouble() * 2, 3 + gz), now, 900 + random.nextInt(700), 15, 0.05);
             case "sparkles" -> new Mote(feet.add(x, random.nextDouble() * 5, z), new Vec3d(gx * 0.02, 0.02, gz * 0.02), now, 3000 + random.nextInt(4000), 9, 0.08 + random.nextDouble() * 0.08);
             case "notes", "hanzi" -> new Mote(feet.add(x, random.nextDouble() * 4, z), new Vec3d(gx * 0.04, 0.08 + random.nextDouble() * 0.1, gz * 0.04), now,
                 5000 + random.nextInt(4000), style.equals("notes") ? 11 : 12, 0.28 + random.nextDouble() * 0.16);
@@ -2138,6 +2143,28 @@ final class WorldFx {
             case 11, 12 -> { // Musiknoten, Schriftzeichen: steigen langsam auf, pendeln und pulsieren leicht
                 double pulse = 1 + 0.06 * Math.sin(age * 2.2 + mote.born % 23);
                 symbol(mote.kind == 11, (int) (mote.born % 9973), p, s * pulse, Math.sin(age * 1.2 + mote.born % 17) * 0.3, tint >= 0 ? tint : Ui.mix(color, color2, tone(mote)), fade);
+            }
+            case 13 -> { // Seelen: blasse Flamme mit hellem Kern, die nach oben ausfranst
+                float flick = fade * (0.7f + 0.3f * (float) Math.sin(age * 9 + mote.born % 41));
+                int tone = tint >= 0 ? tint : Ui.mix(0x7FE8FF, color, 0.3f);
+                orb(p, s * 3, tone, 0.18f * flick);
+                line(p, p.add(Math.sin(age * 3 + mote.born % 13) * 0.05, s * 4, 0), s * 0.9, tone, 0.45f * flick);
+                orb(p, s * 0.7, 0xFFFFFF, 0.9f * flick);
+            }
+            case 14 -> { // Himmelslaternen: warmes Licht in einem kleinen Papierkörper, steigen ruhig auf
+                int tone = tint >= 0 ? tint : Ui.mix(0xFFB24A, color, 0.15f);
+                float glow = fade * (0.8f + 0.2f * (float) Math.sin(age * 2 + mote.born % 17));
+                orb(p, s * 3.2, tone, 0.2f * glow);
+                Vec3d w = right.multiply(s * 0.55), h = up.multiply(s * 0.8);
+                quad(p.subtract(w).subtract(h), p.subtract(w).add(h), p.add(w).add(h), p.add(w).subtract(h), tone, 0.75f * glow, 0.75f * glow);
+                orb(p.subtract(h.multiply(0.5)), s * 0.4, 0xFFF2C0, glow);
+            }
+            case 15 -> { // Meteore: heller Kopf mit langem Schweif quer über den Himmel
+                Vec3d tail = mote.drift().normalize().multiply(-1.6);
+                int tone = tint >= 0 ? tint : Ui.mix(0xFFFFFF, color, 0.25f);
+                line(p, p.add(tail), 0.08, tone, 0.25f * fade);
+                line(p, p.add(tail.multiply(0.6)), 0.025, 0xFFFFFF, 0.9f * fade);
+                orb(p, 0.12, 0xFFFFFF, fade);
             }
             case 3 -> { // Schnee
                 orb(p, s * 2.2, tint >= 0 ? tint : 0xE8F2FF, 0.35f * fade);
@@ -4771,6 +4798,59 @@ final class WorldFx {
                     star(points[i], 0.05 + 0.03 * twinkle, 0, i % 3 == 0 ? second : first, 0.6f + 0.4f * twinkle);
                     if (i > 0) line(points[i - 1], points[i], 0.008, first, 0.25f + 0.25f * (float) Math.sin(t * 1.5 + i));
                 }
+            }
+            case "halolight" -> { // Lichtkranz über dem Kopf, pulsiert; feine Strahlen fallen nach unten
+                Vec3d head = feet.add(0, client.player.getHeight() + 0.28 + Math.sin(t * 1.8) * 0.03, 0);
+                float pulse = 0.75f + 0.25f * (float) Math.sin(t * 2.4);
+                circle(head, 0.3, 0.05, first, 0.25f * pulse);
+                circle(head, 0.3, 0.018, Ui.mix(first, 0xFFFFFF, 0.6f), 0.95f);
+                for (int i = 0; i < 12; i++) {
+                    double a = t * 0.5 + i * Math.PI / 6;
+                    Vec3d from = head.add(Math.cos(a) * 0.3, 0, Math.sin(a) * 0.3);
+                    float ray = 0.15f + 0.15f * (float) Math.sin(t * 3 + i * 1.3);
+                    line(from, from.add(Math.cos(a) * 0.25, -0.9, Math.sin(a) * 0.25), 0.012, second, ray);
+                }
+            }
+            case "vortex" -> { // Wirbelsturm aus Funken: Spirale steigt um den Körper, oben weiter
+                for (int i = 0; i < 46; i++) {
+                    double life = (t * 0.45 + i / 46.0) % 1, a = life * Math.PI * 7 + t * 2.2 + (i % 2) * Math.PI, r = 0.3 + life * 0.6;
+                    Vec3d at = feet.add(Math.cos(a) * r, life * 2.3, Math.sin(a) * r);
+                    float alpha = (float) Math.sin(Math.PI * life);
+                    orb(at, 0.045 + life * 0.03, Ui.mix(first, second, (float) life), 0.85f * alpha);
+                }
+            }
+            case "wisps" -> { // Seelenlichter: weiche Kugeln schweben um dich und ziehen einen kurzen Schweif
+                for (int w = 0; w < 5; w++) {
+                    Vec3d previous = null;
+                    for (int k = 0; k < 10; k++) {
+                        double tt = t * 0.7 - k * 0.06 + w * 1.3, a = tt * (0.8 + w * 0.13) + w * 1.25;
+                        Vec3d at = feet.add(Math.cos(a) * (0.7 + 0.15 * Math.sin(tt * 1.7)), 0.6 + 0.9 * (0.5 + 0.5 * Math.sin(tt * 0.9 + w)), Math.sin(a) * (0.7 + 0.15 * Math.sin(tt * 1.7)));
+                        float fade = 1 - k / 10f;
+                        int tone = w % 2 == 0 ? first : second;
+                        if (k == 0) { orb(at, 0.16, tone, 0.3f); orb(at, 0.05, 0xFFFFFF, 0.9f); }
+                        else if (previous != null) line(previous, at, 0.035 * fade, tone, 0.45f * fade);
+                        previous = at;
+                    }
+                }
+            }
+            case "feathers" -> { // helle Federn schweben vom Rücken herab und schaukeln dabei
+                for (int i = 0; i < 12; i++) {
+                    double a = rnd.nextDouble() * Math.PI * 2, r = 0.4 + rnd.nextDouble() * 0.5, life = (t * (0.16 + rnd.nextDouble() * 0.08) + rnd.nextDouble()) % 1;
+                    double sway = Math.sin(t * 2.2 + i) * 0.18;
+                    Vec3d at = feet.add(Math.cos(a) * r + sway, 2.3 - life * 2.3, Math.sin(a) * r);
+                    Vec3d along = right.multiply(Math.cos(sway * 3) * 0.11).add(up.multiply(Math.sin(sway * 3) * 0.11));
+                    float alpha = (float) Math.min(1, Math.min(life * 5, (1 - life) * 4));
+                    line(at.subtract(along), at.add(along), 0.045, i % 3 == 0 ? second : first, 0.8f * alpha); // Fahne
+                    line(at.subtract(along.multiply(1.25)), at.add(along), 0.008, 0xFFFFFF, 0.9f * alpha); // Kiel
+                }
+            }
+            case "pulse" -> { // Energiewellen laufen vom Boden nach außen, darüber ein ruhiger Kern
+                Vec3d ground = feet.add(0, 0.05, 0);
+                for (int i = 0; i < 3; i++) {
+                    double life = (t * 0.6 + i / 3.0) % 1;
+                    circle(ground, 0.2 + life * 1.4, 0.03 * (1 - life) + 0.008, i % 2 == 0 ? first : second, (float) (1 - life) * 0.85f);
+                }
+                orb(feet.add(0, 0.9, 0), 0.55, first, 0.06f + 0.04f * (float) Math.sin(t * 2.4));
             }
             case "bubbles" -> { // Blasen steigen auf, schwanken, zerplatzen oben
                 for (int i = 0; i < 18; i++) {

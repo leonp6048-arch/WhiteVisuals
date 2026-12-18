@@ -146,7 +146,7 @@ public final class Catalog {
             color("killfx.color", "accent"), color("killfx.color2", "#8fc4ff"),
             slider("killfx.size", 100, 50, 200), slider("killfx.duration", 100, 50, 250), toggle("killfx.nomobs", false), toggle("killfx.totem", false),
             slider("killfx.density", 100, 20, 250));
-        module("worldparticles", "effects", choice("worldparticles.style", "cubes", "cubes", "minicubes", "starfield", "glow", "snow", "fireflies", "embers", "bubbles", "leaves", "petals", "sparkles", "dust", "notes", "hanzi", "hearts", "crowns", "dollars", "bolts", "diamonds", "triangles", "flakes", "lines", "cubeburst", "stars", "stars2", "glows", "twinkles", "swords", "mixed", "wpfrost"), color("worldparticles.color", "#9cc8ff"), color("worldparticles.color2", "#ffffff"),
+        module("worldparticles", "effects", choice("worldparticles.style", "cubes", "cubes", "minicubes", "starfield", "glow", "snow", "fireflies", "embers", "bubbles", "leaves", "petals", "sparkles", "dust", "notes", "hanzi", "hearts", "crowns", "dollars", "bolts", "diamonds", "triangles", "flakes", "lines", "cubeburst", "stars", "stars2", "glows", "twinkles", "swords", "mixed", "wpfrost", "souls", "lanterns", "meteors"), color("worldparticles.color", "#9cc8ff"), color("worldparticles.color2", "#ffffff"),
             color("worldparticles.color3", "#ffd27a"), choice("worldparticles.colormode", "single", "single", "rainbow", "perparticle", "palette"),
             slider("worldparticles.saturation", 100, 0, 150), slider("worldparticles.brightness", 100, 20, 150), slider("worldparticles.colorspeed", 100, 0, 300),
             slider("worldparticles.amount", 220, 20, 400), slider("worldparticles.reach", 110, 20, 200),
@@ -217,7 +217,7 @@ public final class Catalog {
         module("pet", "cosmetics", choice("pet.type", "fox", "fox", "cat", "slime", "spirit", "bee", "phantom", "owl", "bat", "dragon", "penguin", "axolotl", "frog", "totemling", "mushroom", "star"), choice("pet.spot", "shoulder", "shoulder", "float"), color("pet.tint", "#8fc4ff"), slider("pet.tintstrength", 0, 0, 100));
         module("pixelart", "cosmetics", toggle("pixelart.firstperson", false), slider("pixelart.amount", 100, 30, 250),
             slider("pixelart.size", 100, 50, 200), choice("pixelart.who", "self", "self", "players"));
-        module("aura", "cosmetics", choice("aura.style", "stars", "stars", "snow", "orbit", "embers", "runes", "hearts", "galaxy", "bubbles", "petals", "lightning", "rings", "aetheris", "starcrown", "comets", "constellation"), color("aura.color", "#ffd140"), color("aura.color2", "#ff80cc"));
+        module("aura", "cosmetics", choice("aura.style", "stars", "stars", "snow", "orbit", "embers", "runes", "hearts", "galaxy", "bubbles", "petals", "lightning", "rings", "aetheris", "starcrown", "comets", "constellation", "halolight", "vortex", "wisps", "feathers", "pulse"), color("aura.color", "#ffd140"), color("aura.color2", "#ff80cc"));
         module("armorfx", "cosmetics", choice("armorfx.style", "glow", "glow", "heartbeat", "energy", "glint", "shimmer", "wave", "rainbow", "frost", "ember", "duo"), color("armorfx.color", "accent"),
             color("armorfx.color2", "#ffffff"), slider("armorfx.intensity", 55, 10, 100), slider("armorfx.speed", 100, 30, 250),
             color("armorfx.tint", "accent"), slider("armorfx.tintstrength", 25, 0, 100), choice("armorfx.who", "players", "self", "players"));

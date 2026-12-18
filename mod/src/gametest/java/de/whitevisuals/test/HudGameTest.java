@@ -2331,10 +2331,20 @@ public final class HudGameTest implements FabricClientGameTest {
             world.getClientWorld().waitForChunksRender();
             for (String command : new String[] {"time set 18000", "gamerule advance_time false", "gamerule spawn_mobs false", "tp @a 0.5 -60 0.5 0 0"}) world.getServer().runCommand(command);
             context.runOnClient(client -> client.options.setPerspective(net.minecraft.client.option.Perspective.THIRD_PERSON_FRONT));
-            for (String style : new String[] {"aetheris", "starcrown", "comets", "constellation"}) {
+            for (String style : Boolean.getBoolean("wv.v30") ? new String[] {"halolight", "vortex", "wisps", "feathers", "pulse"} : new String[] {"aetheris", "starcrown", "comets", "constellation"}) {
                 context.runOnClient(client -> de.whitevisuals.Visuals.testApply(java.util.List.of("aura"), java.util.Map.of("aura.style", style, "aura.color", "#b49cff", "aura.color2", "#ffffff")));
                 context.waitTicks(30);
                 context.takeScreenshot("v28-aura-" + style);
+            }
+            if (Boolean.getBoolean("wv.v30")) { // neue Welt-Partikel
+                context.runOnClient(client -> client.options.setPerspective(net.minecraft.client.option.Perspective.FIRST_PERSON));
+                world.getServer().runCommand("tp @a 0.5 -60 0.5 0 -25");
+                for (String style : new String[] {"souls", "lanterns", "meteors"}) {
+                    context.runOnClient(client -> de.whitevisuals.Visuals.testApply(java.util.List.of("worldparticles"), java.util.Map.of("worldparticles.style", style)));
+                    context.waitTicks(80);
+                    context.takeScreenshot("v30-particles-" + style);
+                }
+                return;
             }
             context.runOnClient(client -> client.options.setPerspective(net.minecraft.client.option.Perspective.FIRST_PERSON));
             context.runOnClient(client -> de.whitevisuals.Visuals.testApply(java.util.List.of("menuwaves"), java.util.Map.of()));
