@@ -1093,7 +1093,7 @@
         openInfo(t('dl.missingTitle'), `<p>${t('dl.missingText')}</p>${link('#konto', 'dl.back')}`);
         return;
       }
-      if (STATIC) joinSetup();
+      if (STATIC && !DOWNLOAD_URL.startsWith('https://')) joinSetup();
       else location.assign(DOWNLOAD_URL);
     },
     info(button) {
