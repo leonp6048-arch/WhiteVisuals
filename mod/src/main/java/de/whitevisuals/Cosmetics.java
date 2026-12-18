@@ -579,7 +579,7 @@ public final class Cosmetics {
         /** Geglättete Öffnung der Flügel je Spieler (Wechsel der Haltung ohne Sprung) */
         private static final Map<Integer, Float> WING_POSE = new java.util.concurrent.ConcurrentHashMap<>();
         /** Flügel aus Licht: voll hell, auch nachts */
-        private static final java.util.Set<String> GLOW_WINGS = java.util.Set.of("angelwing", "aetherwing", "aurorawing", "stormwing", "sakurawing", "polarwing", "tidewing");
+        private static final java.util.Set<String> GLOW_WINGS = java.util.Set.of("angelwing", "aetherwing", "aurorawing", "stormwing", "sakurawing", "goldwing", "frostwing", "nebulawing", "polarwing", "tidewing");
 
         private void draw(Worn worn, net.minecraft.entity.player.PlayerEntity player, MatrixStack matrices, OrderedRenderCommandQueue queue, int light, PlayerEntityRenderState state, boolean own) {
             PlayerEntityModel model = getContextModel();

@@ -6,12 +6,12 @@
   <meta name="theme-color" content="#000000">
   <!-- Adresse des Aetheris-Servers; leer = dieselbe Adresse wie diese Seite -->
   <meta name="wv-api" content="">
-  <meta name="wv-download" content="releases/v0.7.5/AetherisClient-Setup.exe">
+  <meta name="wv-download" content="releases/v0.7.6/AetherisClient-Setup.exe">
   <title>Aetheris Client – Fabric 1.21.11 Visual-Mod für Minecraft</title>
   <meta name="description" content="Aetheris ist eine reine Visual-Mod für Minecraft (Fabric 1.21.11): Optik, HUD und Animationen. Keine Cheats.">
   <link rel="icon" href="assets/icon-64.png" type="image/png">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="css/styles.css?v=20261218">
+  <link rel="stylesheet" href="css/styles.css?v=20261218b">
   <script>
     try { if (localStorage.getItem('wv-theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
   </script>
@@ -23,6 +23,13 @@
       <path fill="currentColor" fill-rule="evenodd" d="M24 1L29.3 18.7L47 24L29.3 29.3L24 47L18.7 29.3L1 24L18.7 18.7ZM24 9L27.25 20.75L39 24L27.25 27.25L24 39L20.75 27.25L9 24L20.75 20.75ZM24 15.5L25.91 22.09L32.5 24L25.91 25.91L24 32.5L22.09 25.91L15.5 24L22.09 22.09Z"/>
     </symbol>
   </svg>
+
+  <!-- Intro: das Zeichen wird gezeichnet, dann blendet die Seite ein (einmal je Sitzung) -->
+  <div class="x-intro" id="intro" aria-hidden="true">
+    <svg viewBox="0 0 48 48"><path pathLength="1" d="M24 1L29.3 18.7L47 24L29.3 29.3L24 47L18.7 29.3L1 24L18.7 18.7Z"/><path pathLength="1" d="M24 15.5L25.91 22.09L32.5 24L25.91 25.91L24 32.5L22.09 25.91L15.5 24L22.09 22.09Z"/></svg>
+  </div>
+  <canvas class="x-sky" id="snow" aria-hidden="true"></canvas>
+  <div class="x-rails" aria-hidden="true"><i></i><i></i></div>
 
   <a class="skip" href="#inhalt" data-action="skip" data-i18n="skip">Zum Inhalt springen</a>
 
@@ -62,41 +69,54 @@
 
   <div id="inhalt">
   <main id="home">
-    <!-- 1 Hero: Sternenhimmel, großer Titel, ringsum schweben HUD-Elemente aus dem Client -->
-    <section class="sys-hero on-dark" id="start" aria-labelledby="heroTitle">
-      <canvas class="sys-stars" id="snow" aria-hidden="true"></canvas>
-      <div class="sys-float" id="heroFloat" aria-hidden="true"></div>
-      <div class="wrap sys-hero-copy">
-        <svg class="hero-mark" viewBox="0 0 48 48" aria-hidden="true"><use href="#mark"/></svg>
-        <h1 id="heroTitle" class="sys-title"><span data-i18n="sys.t1">Mehr sehen.</span><br><span data-i18n="sys.t2">Schöner spielen.</span></h1>
+    <!-- 1 Hero: großer Titel, der sich Buchstabe für Buchstabe aus der Unschärfe schärft und das letzte Stück wechselt -->
+    <section class="x-hero on-dark" id="start" aria-labelledby="heroTitle">
+      <div class="x-float" id="heroFloat" aria-hidden="true"></div>
+      <div class="wrap x-hero-copy">
+        <h1 id="heroTitle" class="x-title"><span class="x-line" data-i18n="x.t1">Aetheris macht</span><span class="x-line x-swap" id="heroSwap" data-i18n="x.w1">Minecraft schöner.</span></h1>
         <p class="lead" data-i18n="hero.w.lead"></p>
         <div class="row">
-          <button class="btn btn-solid btn-lg" type="button" data-action="register" data-i18n="hero.cta">Konto erstellen</button>
-          <a class="btn btn-lg btn-ghost" href="#funktionen" data-i18n="hero.more">Module ansehen</a>
+          <a class="btn btn-solid btn-lg x-cta" href="#film"><span data-i18n="x.explore">Aetheris entdecken</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg></a>
         </div>
-        <p class="hero-w-meta" data-i18n="hero.w.meta"></p>
       </div>
+      <figure class="wrap x-gui">
+        <img src="assets/shots/film-menu-960.jpg?v=4" srcset="assets/shots/film-menu-960.jpg?v=4 960w, assets/shots/film-menu.jpg?v=4 1920w" sizes="(min-width: 1200px) 1100px, 92vw" alt="" data-i18n-alt="film.menu.name" width="1920" height="1080" fetchpriority="high">
+        <figcaption class="hero-w-meta" data-i18n="hero.w.meta"></figcaption>
+      </figure>
     </section>
 
-    <!-- 2 Was Aetheris kann: vier echte Bilder aus dem Spiel im Raster mit Leuchtpunkten an den Ecken -->
-    <section class="section sys-frame" id="film" aria-labelledby="filmTitle">
-      <i class="sys-node sys-node-tl" aria-hidden="true"></i><i class="sys-node sys-node-tr" aria-hidden="true"></i>
+    <!-- 2 Möglichkeiten: Raster aus vier Feldern mit Leuchtpunkten an den Ecken -->
+    <section class="x-sec" id="film" aria-labelledby="filmTitle">
       <div class="wrap">
-        <header class="section-head">
+        <header class="x-head">
           <h2 id="filmTitle" data-i18n="sys.feat" data-split>Was Aetheris kann</h2>
           <p data-i18n="film.sub"></p>
         </header>
-        <ol class="sys-grid">
-          <li><img src="assets/shots/film-menu-960.jpg?v=4" alt="" data-i18n-alt="film.menu.name" width="960" height="540" loading="lazy" decoding="async"><span class="sys-no">01</span><h3 data-i18n="film.menu.name"></h3><p data-i18n="film.menu.cat"></p></li>
-          <li><img src="assets/shots/film-inventory-960.jpg" alt="" data-i18n-alt="film.inventory.name" width="960" height="540" loading="lazy" decoding="async"><span class="sys-no">02</span><h3 data-i18n="film.inventory.name"></h3><p data-i18n="film.inventory.cat"></p></li>
-          <li><img src="assets/shots/film-outline-960.jpg" alt="" data-i18n-alt="film.outline.name" width="960" height="540" loading="lazy" decoding="async"><span class="sys-no">03</span><h3 data-i18n="film.outline.name"></h3><p data-i18n="film.outline.cat"></p></li>
-          <li><img src="assets/shots/film-cubes-960.jpg" alt="" data-i18n-alt="film.cubes.name" width="960" height="540" loading="lazy" decoding="async"><span class="sys-no">04</span><h3 data-i18n="film.cubes.name"></h3><p data-i18n="film.cubes.cat"></p></li>
-        </ol>
+        <div class="x-board">
+          <i class="x-dot" style="--x:0;--y:0" aria-hidden="true"></i><i class="x-dot" style="--x:1;--y:0" aria-hidden="true"></i>
+          <i class="x-dot" style="--x:0;--y:1" aria-hidden="true"></i><i class="x-dot" style="--x:1;--y:1" aria-hidden="true"></i>
+          <article class="x-cell">
+            <div class="x-view"><img src="assets/shots/film-menu-960.jpg?v=4" alt="" data-i18n-alt="film.menu.name" width="960" height="540" loading="lazy" decoding="async"></div>
+            <p class="x-cap"><span>01</span><b data-i18n="x.f1">Menü im Spiel</b> <span data-i18n="x.f1t">Jedes Modul direkt im Spiel einstellen, ohne es zu verlassen.</span></p>
+          </article>
+          <article class="x-cell">
+            <div class="x-view x-hud" id="featHud" aria-hidden="true"></div>
+            <p class="x-cap"><span>02</span><b data-i18n="x.f2">HUD-Elemente</b> <span data-i18n="x.f2t">Ziel, Tasten, FPS, Tränke und mehr: frei verschiebbar und im eigenen Stil.</span></p>
+          </article>
+          <article class="x-cell">
+            <div class="x-view"><img src="assets/shots/film-inventory-960.jpg" alt="" data-i18n-alt="film.inventory.name" width="960" height="540" loading="lazy" decoding="async"></div>
+            <p class="x-cap"><span>03</span><b data-i18n="x.f3">Inventar und Oberfläche</b> <span data-i18n="x.f3t">Glas-Inventar, Effekt-Karten und eigene Ladebildschirme.</span></p>
+          </article>
+          <article class="x-cell">
+            <div class="x-view"><img src="assets/shots/film-cubes-960.jpg" alt="" data-i18n-alt="film.cubes.name" width="960" height="540" loading="lazy" decoding="async"></div>
+            <p class="x-cap"><span>04</span><b data-i18n="x.f4">Welt und Effekte</b> <span data-i18n="x.f4t">Partikel, Auren, Himmel und Trefferbilder, die das Spiel lebendig machen.</span></p>
+          </article>
+        </div>
       </div>
     </section>
 
     <!-- 3 Module: wie das Spielmenü, je Kategorie; Klick öffnet ein kleines Fenster -->
-    <section class="section" id="funktionen" aria-labelledby="modsTitle">
+    <section class="x-sec" id="funktionen" aria-labelledby="modsTitle">
       <div class="wrap">
         <header class="section-head">
           <h2 id="modsTitle" data-i18n="fx.title" data-split>Alles für Optik, Übersicht und Komfort</h2>
@@ -124,7 +144,7 @@
     </section>
 
     <!-- 4 Cosmetics -->
-    <section class="section" id="cosmetics">
+    <section class="x-sec" id="cosmetics">
       <div class="wrap">
         <header class="section-head">
           <h2 data-i18n="cos.title" data-split>Dein Look, live in 3D</h2>
@@ -144,30 +164,10 @@
       </div>
     </section>
 
-    <!-- 7 Support -->
-    <section class="section sys-frame" id="support">
-      <i class="sys-node sys-node-tl" aria-hidden="true"></i><i class="sys-node sys-node-tr" aria-hidden="true"></i>
-      <div class="wrap">
-        <header class="section-head">
-          <h2 data-i18n="support.title" data-split>Support</h2>
-          <p data-i18n="support.sub">Antworten auf häufige Fragen.</p>
-        </header>
-        <div class="sys-help">
-          <div class="accordion" id="faq"></div>
-          <div class="accordion" id="docs"></div>
-        </div>
-        <div class="contact panel">
-          <h3 data-i18n="support.contact">Noch Fragen?</h3>
-          <p data-i18n="support.contactText">Eine Support-Adresse ist noch nicht hinterlegt. Sie erscheint hier, sobald sie feststeht.</p>
-        </div>
-      </div>
-    </section>
-
     <!-- 8 Tarife -->
-    <section class="section sys-frame" id="tarife">
-      <i class="sys-node sys-node-tl" aria-hidden="true"></i><i class="sys-node sys-node-tr" aria-hidden="true"></i>
+    <section class="x-sec" id="tarife">
       <div class="wrap">
-        <header class="section-head">
+        <header class="x-head">
           <h2 data-i18n="pricing.title" data-split>Wähle deine Laufzeit</h2>
           <p data-i18n="pricing.sub">Alle Tarife enthalten dieselbe Visual-Mod. Sie unterscheiden sich in Laufzeit und Preis.</p>
         </header>
@@ -177,8 +177,31 @@
         <p class="note" data-i18n="pricing.note">Demo-Website: Es ist keine Zahlung angebunden, es wird nichts abgebucht.</p>
       </div>
     </section>
+
+    <!-- 7 Hilfe: links die Wege zu uns, rechts häufige Fragen und Anleitung -->
+    <section class="x-sec" id="support">
+      <div class="wrap">
+        <header class="x-head">
+          <h2 data-i18n="x.help" data-split>Brauchst du Hilfe?</h2>
+          <p data-i18n="support.sub">Antworten auf häufige Fragen.</p>
+        </header>
+        <div class="x-help">
+          <ul class="x-ways">
+            <li><a href="#konto-download"><b data-i18n="cab.download">Download</b><span data-i18n="x.wdl">Launcher und Updates im Kabinett.</span><i aria-hidden="true">↗</i></a></li>
+            <li><a href="#funktionen"><b data-i18n="nav.modules">Module</b><span data-i18n="x.wmods">Alle Module mit Beschreibung und Vorschau.</span><i aria-hidden="true">↗</i></a></li>
+            <li><a href="impressum.html"><b data-i18n="support.contact">Noch Fragen?</b><span data-i18n="x.wcontact">Schreib uns über das Kontaktformular.</span><i aria-hidden="true">↗</i></a></li>
+            <li><button type="button" data-action="account"><b data-i18n="nav.cabinet">Kabinett</b><span data-i18n="x.wcab">Tarif, Configs und Konto an einem Ort.</span><i aria-hidden="true">↗</i></button></li>
+          </ul>
+          <div class="x-faq">
+            <div class="accordion" id="faq"></div>
+            <div class="accordion" id="docs"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- Schluss -->
-    <section class="final" id="los">
+    <section class="final x-final" id="los">
       <div class="wrap final-in">
         <h2 data-i18n="cta.title" data-split>Dein Spiel. Dein Look.</h2>
         <p data-i18n="cta.sub">Konto erstellen, Laufzeit wählen, Launcher laden.</p>
@@ -310,19 +333,19 @@
   <div class="toast" id="toast" role="status" hidden></div>
   <noscript><p class="note wrap">JavaScript required / JavaScript wird benötigt.</p></noscript>
 
-  <script src="js/logic.js?v=20261216"></script>
-  <script src="js/modules-data.js?v=20261216"></script>
-  <script src="js/api.js?v=20261216"></script>
+  <script src="js/logic.js?v=20261218"></script>
+  <script src="js/modules-data.js?v=20261218"></script>
+  <script src="js/api.js?v=20261218"></script>
   <script src="js/i18n.js"></script>
-  <script src="js/saturn.js?v=20261216"></script>
-  <script src="js/cosmetics.js?v=20261216"></script>
-  <script src="js/models.js?v=20261216"></script>
-  <script src="js/rigs.js?v=20261216"></script>
-  <script src="js/voxel.js?v=20261216"></script>
-  <script src="js/scene.js?v=20261216"></script>
-  <script src="js/visuals.js?v=20261216"></script>
-  <script src="js/showcase.js?v=20261216"></script>
-  <script src="js/modules.js?v=20261216"></script>
-  <script src="js/app.js?v=20261216"></script>
+  <script src="js/saturn.js?v=20261218"></script>
+  <script src="js/cosmetics.js?v=20261218"></script>
+  <script src="js/models.js?v=20261218"></script>
+  <script src="js/rigs.js?v=20261218"></script>
+  <script src="js/voxel.js?v=20261218"></script>
+  <script src="js/scene.js?v=20261218"></script>
+  <script src="js/visuals.js?v=20261218"></script>
+  <script src="js/showcase.js?v=20261218"></script>
+  <script src="js/modules.js?v=20261218"></script>
+  <script src="js/app.js?v=20261218"></script>
 </body>
 </html>

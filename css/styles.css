@@ -980,62 +980,132 @@ h2 { font-size: clamp(1.7rem, 3.4vw, 2.6rem); font-weight: 700; letter-spacing: 
 #cosCount { font-variant-numeric: tabular-nums; opacity: .78; }
 .shop-grid .item[hidden] { display: none; }
 
-/* ============ Startseite im Stil „Sternenhimmel“: großer Titel, schwebende HUD-Elemente, Raster mit Leuchtpunkten ============ */
-.sys-hero { position: relative; min-height: 100svh; display: grid; place-items: center; overflow: hidden; background: #000; color: #fff; padding: 130px 0 90px; isolation: isolate; }
-.sys-hero::after { content: ""; position: absolute; inset: auto 0 0; height: 40%; background: linear-gradient(transparent, #000); z-index: -1; }
-.sys-stars { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; }
-.sys-hero-copy { position: relative; z-index: 2; display: grid; justify-items: center; text-align: center; gap: 22px; }
-.sys-hero-copy .hero-mark { width: 46px; height: 46px; animation: hero-rise 1.4s var(--ease) both; }
-.sys-title { font-size: clamp(2.8rem, 9vw, 7.6rem); font-weight: 700; line-height: 0.96; letter-spacing: -0.055em; animation: hero-rise 1.4s 0.1s var(--ease) both; }
-.sys-title span:last-child { color: rgba(255, 255, 255, 0.55); }
-.sys-hero-copy .lead { max-width: 52ch; color: rgba(255, 255, 255, 0.72); animation: hero-rise 1.4s 0.2s var(--ease) both; }
-.sys-hero-copy .row { justify-content: center; animation: hero-rise 1.4s 0.3s var(--ease) both; }
-.sys-float { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
-.sys-w { position: absolute; opacity: 0.38; filter: blur(0.4px); animation: sys-drift 9s ease-in-out infinite alternate; }
-.sys-w-0 { top: 16%; left: 5%; }
-.sys-w-1 { bottom: 18%; left: 8%; animation-delay: -3s; }
-.sys-w-2 { top: 20%; right: 6%; animation-delay: -5s; }
-.sys-w-3 { bottom: 16%; right: 7%; animation-delay: -1.5s; }
+/* ============ Startseite (Stil 2026-12): Sternenhimmel über die ganze Seite, feine Führungslinien mit Leuchtpunkten,
+   großer Serifentitel, der sich Buchstabe für Buchstabe schärft, Raster-Felder, ruhige Karten ============ */
+:root { --line: rgba(255, 255, 255, .09); --soft: rgba(255, 255, 255, .58); --rail: max(var(--pad), calc(50% - 600px)); }
+[data-theme="light"] { --line: rgba(0, 0, 0, .1); --soft: rgba(0, 0, 0, .58); }
+.x-sky { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; }
+[data-theme="light"] .x-sky { display: none; }
+.x-rails { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+.x-rails i { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); left: var(--rail); }
+.x-rails i + i { left: auto; right: var(--rail); }
+:root:not([data-theme="light"]) .panel { border-color: rgba(255, 255, 255, .13); }
+
+/* Intro */
+.x-intro { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: #000; transition: opacity .8s var(--ease), visibility .8s; cursor: pointer; }
+.x-intro.gone { opacity: 0; visibility: hidden; }
+.x-intro svg { width: min(150px, 34vw); overflow: visible; filter: drop-shadow(0 0 14px rgba(255, 255, 255, .55)); }
+.x-intro path { fill: none; stroke: #fff; stroke-width: .5; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: x-draw 1.4s var(--ease) forwards, x-fill .6s 1.3s ease forwards; }
+.x-intro path + path { animation-delay: .35s, 1.4s; }
+@keyframes x-draw { to { stroke-dashoffset: 0; } }
+@keyframes x-fill { to { fill: rgba(255, 255, 255, .92); } }
+
+/* Hero */
+.x-hero { position: relative; overflow: hidden; padding: clamp(150px, 20vh, 210px) 0 0; text-align: center; color: #fff; }
+.x-hero-copy { position: relative; z-index: 2; display: grid; justify-items: center; gap: 26px; }
+.x-title { display: grid; font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", "Times New Roman", Georgia, serif; font-weight: 400;
+  font-size: clamp(2.6rem, 7vw, 7.2rem); line-height: .96; letter-spacing: -0.045em; }
+.x-line { display: block; min-height: 1em; white-space: nowrap; }
+.x-ch, .x-sp { display: inline-block; }
+html.x-ready .x-ch { animation: x-in 1s var(--ease) both; animation-delay: calc(var(--i) * 34ms + 80ms); }
+html:not(.x-ready) .x-ch { opacity: 0; }
+.x-swap.out .x-ch { animation: x-out .6s ease both; animation-delay: 0s; }
+@keyframes x-in {
+  from { opacity: 0; filter: blur(14px); translate: 0 .08em; text-shadow: 0 0 28px #fff; }
+  55% { opacity: 1; text-shadow: 0 0 18px rgba(255, 255, 255, .85); }
+  to { opacity: 1; filter: none; translate: 0 0; text-shadow: 0 0 0 transparent; }
+}
+@keyframes x-out { to { opacity: 0; filter: blur(12px); translate: 0 -.06em; } }
+.x-hero .lead { max-width: 54ch; color: var(--soft); font-size: clamp(1rem, 1.3vw, 1.15rem); }
+html:not(.x-ready) .x-hero .lead, html:not(.x-ready) .x-hero .row, html:not(.x-ready) .x-gui { opacity: 0; }
+html.x-ready .x-hero .lead { animation: hero-rise 1.2s .55s var(--ease) both; }
+html.x-ready .x-hero .row { animation: hero-rise 1.2s .7s var(--ease) both; }
+.x-cta { border-radius: 99px; padding-inline: 26px; }
+.x-cta svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; }
+.x-gui { position: relative; z-index: 2; margin-top: clamp(56px, 8vw, 96px); perspective: 1800px; }
+.x-gui img { display: block; width: 100%; max-width: 1100px; height: auto; margin-inline: auto; border-radius: 16px; border: 1px solid rgba(255, 255, 255, .16);
+  box-shadow: 0 40px 120px -30px rgba(0, 0, 0, .95), 0 0 0 8px rgba(255, 255, 255, .025); transform: rotateX(16deg); transform-origin: 50% 100%;
+  -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); }
+html.x-ready .x-gui { animation: hero-rise 1.6s .85s var(--ease) both; }
+.x-gui figcaption { margin-top: 18px; position: relative; color: var(--soft); }
+.x-float { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.x-w { position: absolute; opacity: .2; filter: blur(1.2px); animation: sys-drift 10s ease-in-out infinite alternate; }
+.x-w-0 { top: 120px; left: 4%; } .x-w-1 { top: 300px; left: 9%; animation-delay: -3s; } .x-w-2 { top: 140px; right: 6%; animation-delay: -5s; }
+.x-w-3 { top: 330px; right: 4%; animation-delay: -1.5s; } .x-w-4 { top: 470px; left: 3%; animation-delay: -6s; } .x-w-5 { top: 480px; right: 10%; animation-delay: -2s; }
 @keyframes sys-drift { from { transform: translateY(-8px); } to { transform: translateY(10px); } }
-@keyframes hero-rise { from { opacity: 0; transform: translateY(22px); } to { opacity: 1; transform: none; } }
+@keyframes hero-rise { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
 
-/* Abschnitte mit feinem Rahmen oben und Leuchtpunkten an den Ecken */
-.sys-frame { position: relative; border-top: 1px solid rgba(255, 255, 255, 0.09); }
-[data-theme="light"] .sys-frame { border-top-color: rgba(0, 0, 0, 0.1); }
-.sys-node { position: absolute; top: -4px; width: 7px; height: 7px; border-radius: 50%; background: var(--text); box-shadow: 0 0 10px 3px rgba(255, 255, 255, 0.55); }
-.sys-node-tl { left: max(var(--pad), calc(50% - 600px)); }
-.sys-node-tr { right: max(var(--pad), calc(50% - 600px)); }
-[data-theme="light"] .sys-node { box-shadow: none; }
+/* Abschnitte: Linie oben mit zwei Leuchtpunkten auf den Führungslinien */
+.x-sec { position: relative; padding: clamp(96px, 12vw, 150px) 0; border-top: 1px solid var(--line); }
+.x-sec::before, .x-sec::after { content: ""; position: absolute; top: -4px; left: calc(var(--rail) - 3px); width: 7px; height: 7px; border-radius: 50%; background: var(--text);
+  box-shadow: 0 0 12px 3px rgba(255, 255, 255, .6); }
+.x-sec::after { left: auto; right: calc(var(--rail) - 4px); }
+[data-theme="light"] .x-sec::before, [data-theme="light"] .x-sec::after { box-shadow: none; }
+.x-head { display: grid; justify-items: center; gap: 14px; margin-bottom: clamp(40px, 6vw, 64px); text-align: center; }
+.x-head h2 { font-weight: 600; font-size: clamp(2.3rem, 5vw, 4rem); letter-spacing: -0.045em; }
+.x-head p { color: var(--soft); max-width: 58ch; }
+.x-sec .section-head { margin-bottom: clamp(40px, 6vw, 64px); }
+.x-sec .section-head h2 { font-weight: 600; letter-spacing: -0.045em; }
 
-/* Vier Fähigkeiten als Raster aus echten Bildern */
-.sys-grid { list-style: none; margin: 40px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); border: 1px solid rgba(255, 255, 255, 0.09); counter-reset: sys; }
-.sys-grid li { position: relative; padding: 22px; display: grid; gap: 6px; align-content: start; border: 1px solid rgba(255, 255, 255, 0.06); }
-.sys-grid img { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius-sm); margin-bottom: 12px; filter: saturate(0.9); transition: transform 0.6s var(--ease); }
-.sys-grid li:hover img { transform: scale(1.015); }
-.sys-no { font-size: 0.8rem; color: var(--dim); font-variant-numeric: tabular-nums; }
-.sys-grid p { color: var(--dim); font-size: 0.95rem; }
-[data-theme="light"] .sys-grid, [data-theme="light"] .sys-grid li { border-color: rgba(0, 0, 0, 0.08); }
+/* Raster der Möglichkeiten */
+.x-board { position: relative; display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); background: rgba(255, 255, 255, .012); }
+.x-cell { display: grid; gap: 18px; padding: clamp(16px, 2vw, 26px); border: 1px solid var(--line); margin: -1px 0 0 -1px; }
+.x-view { position: relative; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 12px; background: #050507; border: 1px solid var(--line); }
+.x-view img { width: 100%; height: 100%; object-fit: cover; transition: transform .8s var(--ease); }
+.x-cell:hover .x-view img { transform: scale(1.03); }
+.x-cap { color: var(--soft); font-size: .95rem; max-width: none; }
+.x-cap span:first-child { margin-right: 10px; font-variant-numeric: tabular-nums; font-size: .8rem; opacity: .7; }
+.x-cap b { color: var(--text); font-weight: 700; }
+.x-dot { position: absolute; z-index: 2; left: calc(var(--x) * 100%); top: calc(var(--y) * 100%); width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%;
+  background: var(--text); box-shadow: 0 0 12px 3px rgba(255, 255, 255, .6); }
+.x-hud { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 14px; padding: 20px;
+  background: radial-gradient(ellipse at 50% 40%, #12121a, #050507 70%); }
+.x-hud-i { animation: sys-drift 7s ease-in-out infinite alternate; }
+.x-hud-i:nth-child(2n) { animation-delay: -3s; }
 
-/* Hilfe: Fragen und Anleitung nebeneinander */
-.sys-help { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); }
-@media (max-width: 860px) {
-  .sys-grid, .sys-help { grid-template-columns: 1fr; }
-  .sys-w { display: none; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .sys-w, .sys-title, .sys-hero-copy > * { animation: none; }
-}
-/* Mittlere und kleine Fenster: kein leerer Bildschirm unter dem Titel, schwebende HUD-Teile nur mit Platz daneben */
-@media (max-width: 1240px) {
-  .sys-w { display: none; }
-  .sys-hero { min-height: auto; padding: 150px 0 110px; }
-}
-@media (max-width: 1100px) {
-  .sys-node { display: none; }
-  .sys-title { font-size: clamp(2.6rem, 11vw, 5.4rem); }
+/* Tarife als ruhige Karten nebeneinander */
+.x-sec .pricing { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); grid-template-rows: auto; max-width: 1040px; margin-inline: auto; }
+.x-sec .plan { grid-column: auto; display: flex; flex-direction: column; align-items: stretch; gap: 22px; border-radius: 18px;
+  background: linear-gradient(rgba(255, 255, 255, .045), rgba(255, 255, 255, .01)); translate: none; }
+.x-sec .plan.active { translate: none; box-shadow: inset 0 0 0 1px var(--text); }
+.x-sec .plan .price { display: grid; gap: 4px; }
+.x-sec .plan .price b { font-size: clamp(2.6rem, 4vw, 3.4rem); font-weight: 600; letter-spacing: -0.04em; line-height: 1; }
+.x-sec .plan .price span { color: var(--soft); font-size: .85rem; }
+.x-sec .plan .row { flex-direction: column; margin-top: auto; }
+.x-sec .plan .row .btn { width: 100%; }
+.x-sec .proscons { grid-column: 1 / -1; }
+
+/* Hilfe: links Wege, rechts nummerierte Fragen in zwei Spalten */
+.x-help { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: 24px; align-items: start; }
+.x-ways { display: grid; gap: 12px; }
+.x-ways a, .x-ways button { position: relative; display: grid; gap: 4px; width: 100%; padding: 18px 44px 18px 20px; border: 1px solid var(--line); border-radius: 14px;
+  background: rgba(255, 255, 255, .02); color: inherit; text-align: left; text-decoration: none; font: inherit; cursor: pointer; transition: border-color .25s, background-color .25s; }
+.x-ways a:hover, .x-ways button:hover { border-color: var(--text); background: rgba(255, 255, 255, .05); }
+.x-ways span { color: var(--soft); font-size: .9rem; }
+.x-ways i { position: absolute; top: 18px; right: 18px; font-style: normal; }
+.x-faq { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; counter-reset: q; }
+.x-faq .accordion { display: contents; }
+.x-faq .accordion details { border: 1px solid var(--line); border-radius: 14px; background: rgba(255, 255, 255, .02); }
+.x-faq .accordion summary { padding: 16px 18px; font-weight: 600; font-size: .95rem; justify-content: flex-start; }
+.x-faq .accordion summary::before { counter-increment: q; content: counter(q, decimal-leading-zero); color: var(--soft); font-size: .8rem; font-variant-numeric: tabular-nums; }
+.x-faq .accordion summary span { flex: 1; }
+.x-faq .accordion details p { padding: 0 18px 18px; color: var(--soft); }
+.x-final { border-top: 1px solid var(--line); }
+.footer { border-top-color: var(--line); }
+.footer-legal { border-top-color: var(--line); }
+
+@media (max-width: 1240px) { .x-w { display: none; } }
+@media (max-width: 900px) {
+  .x-board, .x-help, .x-faq { grid-template-columns: 1fr; }
+  .x-dot { display: none; }
+  .x-gui img { transform: none; }
 }
 @media (max-width: 560px) {
-  .sys-hero { padding: 120px 0 80px; }
-  .sys-hero-copy .row, .sys-hero-copy .row .btn { width: 100%; }
-  .sys-hero-copy { justify-items: stretch; }
+  .x-hero { padding-top: 130px; }
+  .x-line { white-space: normal; }
+  .x-hero .row, .x-hero .row .btn { width: 100%; }
+  .x-rails, .x-sec::before, .x-sec::after { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html .x-ch, .x-w, .x-hud-i, html.x-ready .x-hero .lead, html.x-ready .x-hero .row, html.x-ready .x-gui { animation: none; }
 }

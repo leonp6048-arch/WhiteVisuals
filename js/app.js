@@ -160,6 +160,57 @@
     fill();
   }
 
+  /* ---------- Intro und Titel: das Zeichen wird gezeichnet, danach schärft sich der Titel Buchstabe für Buchstabe;
+     das letzte Stück wechselt alle paar Sekunden (raus in Unschärfe, rein aus Unschärfe) ---------- */
+
+  const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function letters(el, text, delay = 0) {
+    el.replaceChildren(...[...text].map((ch, i) => {
+      const span = document.createElement('span');
+      span.className = ch === ' ' ? 'x-sp' : 'x-ch';
+      span.textContent = ch === ' ' ? '\u00a0' : ch;
+      span.style.setProperty('--i', delay + i);
+      return span;
+    }));
+  }
+  let swapIndex = 0, swapTimer = 0;
+  function heroTitle() {
+    const title = $('#heroTitle'), first = $('#heroTitle .x-line'), swap = $('#heroSwap');
+    if (!first || !swap) return;
+    const start = t('x.t1');
+    letters(first, start);
+    letters(swap, t(`x.w${swapIndex + 1}`), start.length);
+    title.setAttribute('aria-label', `${start} ${t(`x.w${swapIndex + 1}`)}`);
+    clearInterval(swapTimer);
+    if (calm()) return;
+    swapTimer = setInterval(() => {
+      swap.classList.add('out');
+      setTimeout(() => {
+        swapIndex = (swapIndex + 1) % 3;
+        swap.classList.remove('out');
+        letters(swap, t(`x.w${swapIndex + 1}`));
+      }, 650);
+    }, 4200);
+  }
+  function intro() {
+    const box = $('#intro');
+    let seen = false;
+    try { seen = sessionStorage.getItem('aetheris-intro') === '1'; sessionStorage.setItem('aetheris-intro', '1'); } catch (e) { /* ohne Speicher: Intro zeigen */ }
+    const ready = () => document.documentElement.classList.add('x-ready');
+    if (!box || seen || calm() || location.hash) {
+      if (box) box.hidden = true;
+      ready();
+      return;
+    }
+    const done = () => {
+      box.classList.add('gone');
+      ready();
+      setTimeout(() => { box.hidden = true; }, 900);
+    };
+    box.addEventListener('click', done, { once: true });
+    setTimeout(done, 2100);
+  }
+
   /* ---------- Schnee im Hero: leise fallende Flocken, nur solange der Hero zu sehen ist ---------- */
 
   function snow() {
@@ -179,7 +230,7 @@
     if ('IntersectionObserver' in window) new IntersectionObserver(([e]) => (visible = e.isIntersecting)).observe(canvas);
     const frame = (time) => {
       requestAnimationFrame(frame);
-      if (!visible) return;
+      if (!visible || document.hidden) return;
       const dt = Math.min(0.05, (time - last) / 1000 || 0);
       last = time;
       ctx.clearRect(0, 0, w, h);
@@ -781,6 +832,7 @@
       if (el.hasAttribute('data-split')) splitWords(el, t(el.dataset.i18n));
       else el.textContent = t(el.dataset.i18n);
     });
+    heroTitle();
     $$('[data-i18n-aria]').forEach((el) => el.setAttribute('aria-label', t(el.dataset.i18nAria)));
     $$('[data-i18n-ph]').forEach((el) => (el.placeholder = t(el.dataset.i18nPh)));
     $$('[data-i18n-alt]').forEach((el) => (el.alt = `${t('shot')}: ${t(el.dataset.i18nAlt)}`));
@@ -1214,7 +1266,10 @@
   film();
   snow();
   const float = $('#heroFloat');
-  if (float) float.innerHTML = ['watermark', 'keys', 'fps', 'targethud'].map((id, i) => `<div class="sys-w sys-w-${i}">${previews[id]()}</div>`).join('');
+  if (float) float.innerHTML = ['watermark', 'keys', 'fps', 'targethud', 'fps', 'keys'].map((id, i) => `<div class="x-w x-w-${i}">${previews[id]()}</div>`).join('');
+  const hud = $('#featHud');
+  if (hud) hud.innerHTML = ['watermark', 'fps', 'keys', 'targethud'].map((id) => `<div class="x-hud-i">${previews[id]()}</div>`).join('');
+  intro();
   window.WVoxel.start();
 
   /* Server suchen; ohne Antwort bleibt alles wie in der Demo */

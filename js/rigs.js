@@ -397,6 +397,24 @@
       }
       return null;
     }),
+    pack_crown: () => pack('#2a1d3f', '#ffd23f', (x, y) => {
+      if (y > 1 && y < 5 && Math.abs(x) < 5) return y === 4 || y === 3.5 ? '#c99a1a' : '#ffd23f';
+      if (y <= 1 && y > -4 && Math.abs(x) < 5) { const peak = [-4, 0, 4].some((c) => Math.abs(x - c) < 1.6 - (1 - y) * 0.3); return peak ? '#ffd23f' : null; }
+      return Math.hypot(x, y + 5) < 0.9 ? '#ff3b6b' : null;
+    }),
+    pack_snow: () => pack('#173a5e', '#cfeaff', (x, y) => {
+      const a = Math.atan2(y - 1, x), r = Math.hypot(x, y - 1), arm = Math.abs(Math.sin(a * 3));
+      return r < 6 && arm < 0.16 ? '#ffffff' : r < 6 && r > 2.5 && Math.abs(Math.sin(a * 3 + 0.5)) < 0.1 ? '#cfeaff' : r < 1.2 ? '#ffffff' : null;
+    }),
+    pack_wave: () => pack('#0e2a4a', '#4fd8ff', (x, y) => {
+      const w = Math.sin(x * 0.8) * 1.4;
+      return Math.abs(y - 3 - w) < 0.8 ? '#4fd8ff' : Math.abs(y + 1 - w) < 0.7 ? '#9fe9ff' : Math.abs(y + 5 - w) < 0.6 ? '#ffffff' : null;
+    }),
+    pack_comet: () => pack('#0b0b18', '#ff9a4a', (x, y) => {
+      const d = (x - y) / Math.SQRT2, e = (x + y) / Math.SQRT2;
+      if (Math.hypot(x - 3, y + 3) < 2) return '#fff2c0';
+      return d > -9 && d < 5 && Math.abs(e) < 1.4 * (1 - (5 - d) / 14) + 0.2 ? '#ff9a4a' : noise(Math.round(x * 3), Math.round(y * 3), 7) > 0.96 ? '#ffffff' : null;
+    }),
   };
 
   const DESIGNS = { ...HATS, ...PACKS };
