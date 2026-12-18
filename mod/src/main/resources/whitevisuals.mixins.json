@@ -24,8 +24,6 @@
     "CreativeStyleMixin",
     "CullMixin",
     "EatHelperMixin",
-    "EmoteBodyMixin",
-    "EmotePoseMixin",
     "EquipDipMixin",
     "FogRendererMixin",
     "FriendNameMixin",

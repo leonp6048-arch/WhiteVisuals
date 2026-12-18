@@ -481,7 +481,7 @@ final class WorldFx {
         LivingEntity extra = Visuals.extraTarget; // von einem Addon gesetzt: Zieleffekt auch ohne eigenen Schlag
         if (extra != null && extra.isAlive() && extra != client.player) target(extra, tickDelta, now);
         else if (!Visuals.extraTargetOnly && settings.enabled("targetfx") && target != null && target != client.player) target(target, tickDelta, now);
-        if (settings.enabled("wardenflash") && target instanceof net.minecraft.entity.mob.WardenEntity && target.hurtTime > 0) {
+        if (settings.enabled("wardenflash") && target != null && target != client.player && target.hurtTime > 0) { // jedes getroffene Wesen
             double progress = 1 - Math.clamp((target.hurtTime - tickDelta) / 10.0, 0.0, 1.0);
             Vec3d origin = target.getLerpedPos(tickDelta);
             Vec3d previous = null;
@@ -5300,6 +5300,25 @@ final class WorldFx {
                 Vec3d p = a.add(0, middle, 0), q = b.add(0, middle, 0);
                 line(p, q, 0.1 * width * taperA, color, 0.22f * fadeA);
                 line(p, q, 0.028 * width * taperA, Ui.mix(color, 0xFFFFFF, 0.45f), fadeA);
+            }
+            case "aether" -> { // Lichtströme: drei leuchtende Fäden winden sich umeinander, dazwischen funkeln Sterne
+                for (int strand = 0; strand < 3; strand++) {
+                    double phase = strand * Math.PI * 2 / 3;
+                    double a0 = time * 2.6 - odoA * 1.8 + phase, a1 = time * 2.6 - odoB * 1.8 + phase;
+                    double r0 = 0.16 * width * taperA, r1 = 0.16 * width * taperB;
+                    Vec3d p = a.add(0, middle + Math.sin(a0) * r0 * 0.7, 0).add(side.multiply(Math.cos(a0) * r0));
+                    Vec3d q = b.add(0, middle + Math.sin(a1) * r1 * 0.7, 0).add(side.multiply(Math.cos(a1) * r1));
+                    int tone = strand == 1 ? paint.of(second, 0.5f) : color;
+                    line(p, q, 0.2 * width * taperA, tone, 0.09f * fadeA); // weicher Schein
+                    line(p, q, 0.06 * width * taperA, tone, 0.4f * fadeA);
+                    line(p, q, 0.016 * width, Ui.mix(tone, 0xFFFFFF, 0.7f), 0.9f * fadeA); // heller Kern
+                }
+                long mark = (long) Math.floor(odoA * 3);
+                if (mark != (long) Math.floor(odoB * 3) && Math.floorMod(mark * 2654435761L, 5) < 2) { // an der Welt verankert, nicht jedes Stück
+                    double jitter = (Math.floorMod(mark * 40503L, 100) / 100.0 - 0.5) * 0.5 * width;
+                    Vec3d at = a.add(0, middle + jitter * 0.8, 0).add(side.multiply(jitter));
+                    star(at, 0.09 * width * (0.6 + 0.4 * Math.sin(time * 6 + mark)), time * 1.5 + mark, Ui.mix(color, 0xFFFFFF, 0.6f), 0.9f * fadeA);
+                }
             }
             case "comet" -> { // dünner heller Kern mit weichem Schweif
                 Vec3d p = a.add(0, middle, 0), q = b.add(0, middle, 0);

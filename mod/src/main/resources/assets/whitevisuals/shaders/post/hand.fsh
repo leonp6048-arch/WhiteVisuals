@@ -124,7 +124,8 @@ void main() {
         vec2 lean = (extra.rg - 0.5) * 2.0;
         bool flame = extra.b > 0.5;
         float aspect = size.x / size.y, speed = 0.4 + tune.g * 2.0;
-        float reach = (0.12 + 0.5 * tune.r) * (flame ? 1.0 : 0.7) * (1.0 - clamp(lean.y, 0.0, 1.0) * 0.25);
+        // eng am Umriss wie echtes Feuer um einen Gegenstand; hohe Säulen über breiten Teilen sahen wie eine Wand aus
+        float reach = (0.05 + 0.24 * tune.r) * (flame ? 1.0 : 0.7) * (1.0 - clamp(lean.y, 0.0, 1.0) * 0.25);
         float t = time * speed;
         vec2 q = texCoord * vec2(aspect, 1.0);
         float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
@@ -141,7 +142,7 @@ void main() {
         // Abstand zur Hand darunter (0 = direkt am Gegenstand, 1 = so weit, wie Flammen reichen); der Weg biegt sich im
         // langsamen Wirbel und mit der Neigung (oben stärker), so wehen die Spitzen zur Seite
         float swirl = noise(q * vec2(2.4, 1.6) + vec2(0.0, -t * 0.45)) - 0.5;
-        float near = 1.0;
+        float near = 1.0, cover = 0.0;
         for (int i = 0; i < 40; i++) {
             float k = (float(i) + jitter) / 40.0;
             float bend = swirl * 0.14 * k * k - lean.x * 0.22 * k * k;
@@ -149,25 +150,37 @@ void main() {
             float spread = (0.002 + 0.012 * k) / aspect;
             if (hand(at) + hand(at + vec2(spread, 0.0)) * 0.5 + hand(at - vec2(spread, 0.0)) * 0.5 > 0.9) {
                 near = k;
+                // wie viel Gegenstand liegt seitlich darunter: am Rand laufen die Flammen weich aus statt senkrecht abzubrechen
+                for (int j = -3; j <= 3; j++) cover += hand(at + vec2(float(j) * (0.006 + 0.02 * k) / aspect, 0.0));
+                cover /= 7.0;
                 break;
             }
         }
         float v = 1.0 - near; // 1 am Gegenstand, 0 an der Grenze der Reichweite
 
-        // Flammenzungen: dreifaches Rauschen, nach oben gezogen und laufend; hohe Werte reichen weit, niedrige bleiben kurz
-        vec2 f = vec2(q.x * 6.0 + swirl * 2.2 + lean.x * texCoord.y * 2.5, q.y * 2.4 - t * 1.7);
-        float tongues = noise(f) * 0.55 + noise(f * 2.1 + 7.3) * 0.3 + noise(f * 4.3 - 3.1) * 0.15;
-        float shape = v - (1.0 - tongues * 1.15);
-        float alpha = smoothstep(0.0, 0.14, shape) * smoothstep(0.0, 0.08, v);
-        float heat = clamp(shape * 1.6 + v * 0.35, 0.0, 1.0);
+        // Flammen aus dünnen, durchscheinenden Schlieren statt weicher Blasen: verwirbeltes Rauschen (domain warp),
+        // daraus scharfe Grate (1 - |2n - 1|), die nach oben laufen, ausfransen und flackern. Leuchtet additiv.
+        float warp = noise(q * vec2(3.2, 1.4) + vec2(0.0, -t * 1.1)) * 0.6 + noise(q * vec2(6.5, 2.8) + vec2(3.7, -t * 1.9)) * 0.4;
+        vec2 f = vec2(q.x * 7.5 + (warp - 0.5) * 3.2 + lean.x * texCoord.y * 2.5, q.y * 3.0 - t * 2.3);
+        float r1 = 1.0 - abs(noise(f) * 2.0 - 1.0);
+        float r2 = 1.0 - abs(noise(f * 2.3 + vec2(5.1, -t * 0.7)) * 2.0 - 1.0);
+        float wisps = pow(r1, 4.0) * 0.7 + pow(r2, 6.0) * 0.45; // dünne helle Fäden
+        float body = noise(f * 0.6 + 11.0); // wie weit eine Zunge reicht
+        float flicker = 0.85 + 0.15 * noise(vec2(t * 3.7, 0.5));
+        // jede Zunge hat ihre eigene Länge (0,3 … 1 der Reichweite); darüber ist nichts, sonst entstünde eine helle Säule
+        float len = 0.3 + 0.7 * body;
+        float lift = smoothstep(0.0, 0.3, v - (1.0 - len)) * pow(v, 0.9) * smoothstep(0.2, 0.8, cover); // oben dünn, seitlich weich
+        float tongue = clamp(wisps * lift * 1.6 + smoothstep(0.78, 1.0, v) * 0.35 * body, 0.0, 1.0) * flicker;
+        float heat = clamp(v * 0.75 + wisps * 0.35, 0.0, 1.0);
 
-        // Farbe nach Hitze: Spitzen in der ersten Farbe, darunter die zweite, nur dicht am Gegenstand fast weiß
-        vec3 light = mix(first, second, smoothstep(0.35, 0.8, heat));
-        light = mix(light, vec3(1.0), smoothstep(0.93, 1.0, heat) * 0.35);
-        float halo = pow(rim, 1.8) * 0.45; // weicher Schein dicht am Gegenstand
-        float dens = clamp(alpha * (0.3 + 0.32 * heat) * (0.55 + 0.45 * tongues) + halo, 0.0, 0.8) * (0.3 + 0.7 * glow);
+        // Farbe: Spitzen in der ersten Farbe, innen die zweite, direkt am Gegenstand ein Hauch Weiß
+        vec3 light = mix(first, second, smoothstep(0.35, 0.85, heat));
+        light = mix(light, vec3(1.0), smoothstep(0.85, 1.0, heat) * 0.45);
+        float halo = pow(rim, 1.3) * 0.38; // weicher Schein (Bloom) dicht am Gegenstand
+        float dens = clamp(tongue * (0.55 + 0.35 * heat) + halo, 0.0, 0.9) * (0.3 + 0.7 * glow);
         if (inside > 0.5) dens = halo * 0.25 * (0.3 + 0.7 * glow); // der Gegenstand selbst bleibt zu sehen
-        color = 1.0 - (1.0 - base.rgb * (1.0 - 0.2 * dens)) * (1.0 - light * dens * 1.15); // leuchtet über dem Bild, ohne es zuzudecken
+        color = base.rgb + light * dens * 0.95; // additiv wie Licht
+        color = color / (1.0 + max(color - 1.0, 0.0)); // weiche Obergrenze statt hartem Abschneiden
     } else if (mode == 7) {
         // Rauch: heller Lichtsaum direkt am Umriss, darüber ziehen dichte, weiße Schwaden nach oben weg
         vec3 extra = texelFetch(ParamsSampler, ivec2(5, 0), 0).rgb;

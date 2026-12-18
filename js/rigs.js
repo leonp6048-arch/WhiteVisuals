@@ -377,6 +377,26 @@
     pack_star: () => pack('#101a3a', '#ffd23f', (x, y) => { const a = Math.atan2(y - 1, x), r = Math.hypot(x, y - 1); return r < 2.4 + 3 * Math.pow(Math.abs(Math.cos(a * 2.5)), 6) ? '#ffd23f' : noise(Math.round(x * 3), Math.round(y * 3), 9) > 0.97 ? '#ffffff' : null; }),
     pack_saturn: () => pack('#0b0b0f', '#e8e8e8', (x, y) => { const p = Math.hypot(x, y - 2); const ring = Math.abs((x * x) / 49 + ((y - 2) * 2.6) ** 2 / 49 - 1) < 0.22; return p < 3.3 ? (x - y > 0 ? '#d6d6d6' : '#f6f6f6') : ring ? '#f2f2f2' : null; }),
     pack_heart: () => pack('#f2f2f2', '#ff3b6b', (x, y) => { const u = x / 5.5, v = (y - 1) / 5.5; return u * u + (v - Math.sqrt(Math.abs(u)) * 0.8) ** 2 < 1 ? (u < -0.2 && v > 0.3 ? '#ff7a99' : '#ff3b6b') : null; }),
+    // Stern im Stern (Aetheris-Logo) in mattem Lila
+    pack_aetheris: () => pack('#1a1430', '#a58de0', (x, y) => {
+      const a = Math.atan2(y - 1, x) + Math.PI / 2, r = Math.hypot(x, y - 1), k = Math.pow(Math.abs(Math.cos(a * 2.5)), 6);
+      return r < 1.4 + 2.2 * k ? '#a58de0' : r < 2.6 + 3.4 * k ? '#1a1430' : r < 3.2 + 4.2 * k ? '#e8e0ff' : null;
+    }),
+    pack_galaxy: () => pack('#0a0d24', '#6a5cff', (x, y) => {
+      const a = Math.atan2(y - 1, x), r = Math.hypot(x, y - 1), arm = Math.sin(2 * a - r * 0.9);
+      return r < 1.3 ? '#ffffff' : r < 7 && arm > 0.75 ? '#c9bfff' : r < 7.5 && arm > 0.45 ? '#6a5cff' : noise(Math.round(x * 3), Math.round(y * 3), 4) > 0.95 ? '#ffffff' : null;
+    }),
+    pack_crystal: () => pack('#d8f4ff', '#38a6ff', (x, y) => (ramp(x, y - 1) < 2.2 ? '#ffffff' : ramp(x, y - 1) < 5 ? '#5fd6ff' : ramp(x - 5, y + 5) < 1.6 || ramp(x + 5, y + 5) < 1.6 ? '#9fe6ff' : null)),
+    pack_ember: () => pack('#1a0d08', '#ff5a1f', (x, y) => { const c = Math.abs(Math.sin(x * 1.3 + y * 0.7) + Math.cos(y * 1.7 - x * 0.4)); return c < 0.12 ? '#ffe14d' : c < 0.32 ? '#ff7a1f' : null; }),
+    pack_neon: () => pack('#0d1117', '#4fe3ff', (x, y) => ((Math.round(x) + 40) % 4 === 0 || (Math.round(y) + 40) % 4 === 0 ? '#4fe3ff' : null)),
+    pack_sakura: () => pack('#fff1f6', '#ff8fbe', (x, y) => {
+      for (const [cx, cy, s] of [[-3, -2, 1], [3, 4, 0.8]]) {
+        const a = Math.atan2(y - cy, x - cx), r = Math.hypot(x - cx, y - cy) / s;
+        if (r < 0.9) return '#ffd23f';
+        if (r < 1.8 + 1.6 * Math.abs(Math.cos(a * 2.5))) return '#ff8fbe';
+      }
+      return null;
+    }),
   };
 
   const DESIGNS = { ...HATS, ...PACKS };

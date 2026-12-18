@@ -43,6 +43,10 @@ public final class HudGameTest implements FabricClientGameTest {
             sceneShots(context);
             return;
         }
+        if (Boolean.getBoolean("wv.v29")) {
+            v29Shots(context);
+            return;
+        }
         if (Boolean.getBoolean("wv.v28")) {
             v28Shots(context);
             return;
@@ -578,16 +582,7 @@ public final class HudGameTest implements FabricClientGameTest {
             context.runOnClient(client -> client.options.setPerspective(Perspective.THIRD_PERSON_FRONT));
             context.waitTicks(40);
             context.takeScreenshot("cosmetics-front-2");
-            // Emotes
-            for (String emote : new String[] {"dab", "floss", "jacks", "mood_love"}) {
-                context.runOnClient(client -> de.whitevisuals.Emotes.play(client, emote));
-                context.waitTicks(12);
-                context.takeScreenshot("emote-" + emote);
-            }
-            context.runOnClient(client -> {
-                de.whitevisuals.Emotes.stop(client);
-                client.options.setPerspective(Perspective.FIRST_PERSON);
-            });
+            context.runOnClient(client -> client.options.setPerspective(Perspective.FIRST_PERSON));
             // Krit-Zeichen in der Mitte der Hitbox
             world.getServer().runCommand("execute as @p at @s run summon minecraft:husk ^ ^ ^2.6 {NoAI:1b,Silent:1b,Invulnerable:1b,Tags:[\"crit\"]}");
             for (String style : new String[] {"star", "claws", "slash", "burst"}) {
@@ -2284,6 +2279,51 @@ public final class HudGameTest implements FabricClientGameTest {
 
     /** 0.5.4: Aetheris-Zeichen, runde Pfeile, größere HUD-Schrift, Menü mit Umrandung statt Schaltern */
     /** Neue Auren (Aetheris-Stern, Sternenkrone, Kometen, Sternbild) in der Außenansicht und das Modulmenü mit Wellen im Spiel */
+    /** 0.7.4: Hände mit Feuer, Ansehen, Trefferblitz an einer Kuh, neue Flügel und Rucksäcke, Lichtströme-Spur */
+    private void v29Shots(ClientGameTestContext context) {
+        context.waitForScreen(TitleScreen.class);
+        context.getInput().resizeWindow(1280, 720);
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            world.getClientWorld().waitForChunksRender();
+            for (String command : new String[] {"time set 18000", "gamerule advance_time false", "gamerule spawn_mobs false", "tp @a 0.5 -60 0.5 0 0",
+                "item replace entity @a weapon.mainhand with diamond_sword", "item replace entity @a weapon.offhand with totem_of_undying",
+                "summon cow 0.5 -60 3.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b,Invulnerable:0b}"}) world.getServer().runCommand(command);
+            context.waitTicks(30);
+            context.runOnClient(client -> de.whitevisuals.Visuals.testApply(java.util.List.of("realhands", "fireaura"),
+                java.util.Map.of("fireaura.hand", "on", "fireaura.color", "#b49cff", "fireaura.color2", "#ffffff", "fireaura.who", "off")));
+            context.waitTicks(30);
+            context.takeScreenshot("v29-hands-fire");
+            context.runOnClient(client -> de.whitevisuals.Visuals.inspect());
+            context.waitTicks(22);
+            context.takeScreenshot("v29-inspect");
+            if (Boolean.getBoolean("wv.v29hands")) return;
+            context.waitTicks(40);
+            context.runOnClient(client -> de.whitevisuals.Visuals.testApply(java.util.List.of("wardenflash"), java.util.Map.of("wardenflash.color", "#b49cff")));
+            context.runOnClient(client -> {
+                for (net.minecraft.entity.Entity e : client.world.getEntities()) if (e instanceof net.minecraft.entity.passive.CowEntity) de.whitevisuals.Visuals.testTarget(e);
+            });
+            world.getServer().runCommand("damage @e[type=cow,limit=1] 1 minecraft:player_attack");
+            context.waitTicks(3);
+            context.takeScreenshot("v29-hitflash-cow");
+            world.getServer().runCommand("kill @e[type=cow]");
+            context.runOnClient(client -> client.options.setPerspective(net.minecraft.client.option.Perspective.THIRD_PERSON_BACK));
+            String[][] looks = {{"angelwing", "pack_aetheris"}, {"aetherwing", "pack_galaxy"}, {"aurorawing", "pack_crystal"}, {"voidwing", "pack_neon"}, {"sakurawing", "pack_sakura"}, {"stormwing", "pack_ember"}};
+            for (String[] look : looks) {
+                context.runOnClient(client -> de.whitevisuals.Visuals.testApply(java.util.List.of("wings", "backpack"), java.util.Map.of("wings.design", look[0], "backpack.design", look[1])));
+                context.waitTicks(20);
+                context.takeScreenshot("v29-wings-" + look[0]);
+            }
+            context.runOnClient(client -> client.options.setPerspective(net.minecraft.client.option.Perspective.THIRD_PERSON_FRONT));
+            context.runOnClient(client -> de.whitevisuals.Visuals.testApply(java.util.List.of("trails", "wings"),
+                java.util.Map.of("trails.style", "aether", "trails.color", "#7fb6ff", "trails.color2", "#c9a8ff", "wings.design", "angelwing")));
+            for (int i = 0; i < 40; i++) {
+                world.getServer().runCommand("tp @a " + (0.5 + i * 0.15) + " -60 " + (0.5 - i * 0.1) + " 0 0");
+                context.waitTick();
+            }
+            context.takeScreenshot("v29-trail-aether");
+        }
+    }
+
     private void v28Shots(ClientGameTestContext context) {
         context.waitForScreen(TitleScreen.class);
         context.getInput().resizeWindow(1280, 720);
@@ -2847,16 +2887,6 @@ public final class HudGameTest implements FabricClientGameTest {
             context.takeScreenshot("v21-ping-third");
             context.runOnClient(client -> client.options.setPerspective(net.minecraft.client.option.Perspective.FIRST_PERSON));
             context.waitTicks(130); // Ping abgelaufen
-            config("\"emotes\"", "\"emotes.camera\":\"on\"");
-            context.waitTicks(25);
-            for (String emote : new String[] {"salute", "airguitar", "zombie", "bow"}) {
-                context.runOnClient(client -> de.whitevisuals.Emotes.play(client, emote));
-                context.runOnClient(client -> client.options.setPerspective(net.minecraft.client.option.Perspective.THIRD_PERSON_FRONT));
-                context.waitTicks(14);
-                context.takeScreenshot("v21-emote-" + emote);
-                context.runOnClient(client -> de.whitevisuals.Emotes.stop(client));
-                context.waitTicks(4);
-            }
             for (String[] look : new String[][] {{"on", "groups", "#4fe3ff", "#062a3a"}, {"off", "classic", "#ff9ccf", "#2a0a1c"}}) {
                 config("\"menuwaves\"", "\"design.glassmode\":\"" + look[0] + "\",\"design.layout\":\"" + look[1] + "\",\"design.accent\":\"" + look[2]
                     + "\",\"design.glasscolor\":\"" + look[3] + "\"");

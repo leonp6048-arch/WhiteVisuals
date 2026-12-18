@@ -27,8 +27,6 @@ final class Owned {
         "pumpkinwitch", "voidcap", "limeslime", "springfruit", "halo", "stoneguard", "desertmask", "deepsea", "bearcap", "rustplate",
         "capybara", "chicken", "frogking", "sheep", "crown", "wizard", "mushroom", "headphones", "cowboy", "astronaut",
         "pack_silver", "pack_moon", "pack_bolt", "pack_signal", "pack_flame", "pack_jungle", "pack_zigzag", "pack_star", "pack_saturn", "pack_heart",
-        "floss", "dab", "wave", "robot", "spin", "flex", "clap", "disco", "jacks", "kicks",
-        "salute", "shuffle", "headbang", "zombie", "airguitar", "bow",
         "mood_happy", "mood_angry", "mood_sad", "mood_love", "mood_wow", "mood_cool");
 
     /** Einstellungen, deren Auswahl Shop-Stücke enthält */

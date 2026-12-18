@@ -261,9 +261,10 @@ public final class WhiteVisualsClient implements ClientModInitializer {
             GLFW.GLFW_KEY_RIGHT_SHIFT, keys));
         KeyBinding zoom = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.whitevisuals.zoom", InputUtil.Type.KEYSYM,
             GLFW.GLFW_KEY_C, keys));
+        // Realistic Hands: Gegenstand in der Hand ansehen
+        KeyBinding inspect = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.whitevisuals.inspect", InputUtil.Type.KEYSYM,
+            GLFW.GLFW_KEY_Y, keys));
         // Mausrad-Klick: Wegpunkt dort, wohin man schaut (änderbar unter Steuerung)
-        KeyBinding emotes = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.whitevisuals.emotes", InputUtil.Type.KEYSYM,
-            org.lwjgl.glfw.GLFW.GLFW_KEY_B, keys));
         KeyBinding mark = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.whitevisuals.mark", InputUtil.Type.MOUSE,
             GLFW.GLFW_MOUSE_BUTTON_MIDDLE, keys));
         // Rechtsklick auf die Übungs-Puppe: nie an den Server
@@ -305,13 +306,12 @@ public final class WhiteVisualsClient implements ClientModInitializer {
                 }
             }
             moduleKeys(client, settings);
-            Emotes.tick(client);
             OnlineClient.tick(client);
             RwHelper.tick(client);
             FtHelper.tick(client); // eigene Anarchie aus der Seitenleiste, einmal je Sekunde
             guard(client, settings);
-            while (emotes.wasPressed()) {
-                if (client.currentScreen == null && client.player != null && settings.enabled("emotes")) client.setScreen(new EmoteScreen());
+            while (inspect.wasPressed()) {
+                if (client.currentScreen == null && Visuals.realHands()) Visuals.inspect();
             }
             while (menu.wasPressed()) {
                 if (client.currentScreen == null) {

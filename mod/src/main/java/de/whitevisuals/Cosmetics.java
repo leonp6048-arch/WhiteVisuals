@@ -576,6 +576,11 @@ public final class Cosmetics {
             }
         }
 
+        /** Geglättete Öffnung der Flügel je Spieler (Wechsel der Haltung ohne Sprung) */
+        private static final Map<Integer, Float> WING_POSE = new java.util.concurrent.ConcurrentHashMap<>();
+        /** Flügel aus Licht: voll hell, auch nachts */
+        private static final java.util.Set<String> GLOW_WINGS = java.util.Set.of("angelwing", "aetherwing", "aurorawing", "stormwing", "sakurawing", "polarwing", "tidewing");
+
         private void draw(Worn worn, net.minecraft.entity.player.PlayerEntity player, MatrixStack matrices, OrderedRenderCommandQueue queue, int light, PlayerEntityRenderState state, boolean own) {
             PlayerEntityModel model = getContextModel();
             // eigene Einfärbung nur am eigenen Spieler (andere sehen die Originalfarben)
@@ -613,11 +618,21 @@ public final class Cosmetics {
                 if (packed) Cosmetics.draw(matrices, queue, voxels(worn.back()), figure(0, 0).translate(0, 17.5f + hop, -2.1f).rotateX(hop * 0.08f).scale(0.5f), light, backTint);
                 if (worn.wings() != null) {
                     Mesh wing = sprite(worn.wings());
-                    float speed = walking ? 5 : 2.2f;
-                    float flap = worn.flap() ? 0.46f + (float) (0.25 * Math.sin(t * speed) + 0.055 * Math.sin(t * speed * 2 - 0.75)) : 0.42f;
+                    // Haltung nach Bewegung: geduckt angelegt, im Fall/Flug weit offen und gleitend, beim Sprinten kräftiger
+                    boolean falling = !player.isOnGround() && player.getVelocity().y < -0.15 || player.isGliding();
+                    float speed = player.isSprinting() ? 7 : walking ? 5 : 2.2f;
+                    double beat = t * speed;
+                    // Flügelschlag: schnell nach unten, langsamer hoch (zweiter Oberton verschiebt die Kurve)
+                    float stroke = (float) (Math.sin(beat) + 0.3 * Math.sin(beat * 2 - 0.75));
+                    float want = !worn.flap() ? 0.42f : player.isSneaking() ? 0.12f + 0.02f * (float) Math.sin(t * 1.4)
+                        : falling ? 0.98f + 0.05f * (float) Math.sin(t * 1.6) : 0.46f + 0.22f * stroke;
+                    float open = WING_POSE.merge(state.id, want, (old, next) -> old + (next - old) * 0.18f); // weich zwischen den Haltungen
+                    float lift = worn.flap() && !player.isSneaking() ? (falling ? 0.05f : 0.1f * stroke) : 0f;
+                    int glow = GLOW_WINGS.contains(worn.wings()) ? 0xF000F0 : light; // Licht-Flügel leuchten selbst
                     for (int side = -1; side <= 1; side += 2) {
-                        Matrix4f at = figure(0, 0).translate(side * 1.4f, 20.5f, packed ? -8 : -3.6f).scale(side * 0.66f, 0.66f, 0.66f).rotateY(flap).rotateZ(worn.flap() ? 0.065f * (float) Math.cos(t * speed) : 0f);
-                        Cosmetics.draw(matrices, queue, wing, at, light, wingTint);
+                        Matrix4f at = figure(0, 0).translate(side * 1.4f, 20.5f, packed ? -8 : -3.6f).scale(side * 0.66f, 0.66f, 0.66f)
+                            .rotateY(open).rotateX(lift).rotateZ(worn.flap() ? 0.065f * (float) Math.cos(beat) : 0f);
+                        Cosmetics.draw(matrices, queue, wing, at, glow, wingTint);
                     }
                 }
                 matrices.pop();

@@ -101,6 +101,26 @@ abstract class HeldItemRendererMixin {
             matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-25 * ease));
             matrices.translate(-px, -py, -pz);
         }
+        // Realistic Hands: Ansehen (Taste, Standard Y), beim Sprinten tiefer, ab und zu ein kleines Drehen im Stand
+        if (Visuals.realHands() && !item.isEmpty() && !eating) {
+            float look = hand == Hand.MAIN_HAND ? Visuals.inspectProgress() : 1;
+            float run = Visuals.sprintBlend(player);
+            double t = System.currentTimeMillis() / 1000.0;
+            double fidget = (t + (off ? 4.5 : 0)) % 11.0; // alle 11 s, die Off-Hand versetzt
+            float idle = fidget < 1.4 && player.getVelocity().horizontalLengthSquared() < 0.001 ? (float) Math.sin(fidget / 1.4 * Math.PI) : 0;
+            matrices.translate(px, py, pz);
+            matrices.translate(0, -0.06f * run, 0.03f * run);
+            matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-8 * run));
+            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * 9 * idle));
+            if (look < 1) {
+                float lift = (float) Math.sin(look * Math.PI), turn = look * look * (3 - 2 * look);
+                lift = lift * lift * (3 - 2 * lift);
+                matrices.translate(side * -0.16f * lift, 0.1f * lift, 0.04f * lift); // zur Mitte und hoch
+                matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-22 * lift));
+                matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * (-40 * lift + 360 * turn))); // einmal ganz herum
+            }
+            matrices.translate(-px, -py, -pz);
+        }
         // Eigener Schwung: der Originalwert, den das Spiel gleich auf 0 bekommt (siehe whitevisuals$noSwing)
         String style = Visuals.swingStyle();
         if (style == null) return;

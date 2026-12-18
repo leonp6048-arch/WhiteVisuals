@@ -199,14 +199,9 @@ final class Sounds {
             int delay = (int) (RATE * Visuals.EDIT_BEAT / 2000.0 / pitch);
             for (int i = delay; i < length; i++) out[i] += out[i - delay] * 0.32;
         }
-        // Spitze auf 0.9 bringen, sanft sättigen, Ende ausblenden
-        double peak = 1e-6;
-        for (double v : out) peak = Math.max(peak, Math.abs(v));
-        for (int i = 0; i < length; i++) {
-            double fade = Math.min(1, (length - i) / (RATE * 0.03));
-            out[i] = Math.tanh(out[i] / peak * 1.3) / Math.tanh(1.3) * 0.9 * fade;
-        }
-        return out;
+        // Tasten trocken, Schläge mit etwas Raum; Spitze auf 0.9, sanft gesättigt, Ende ausgeblendet
+        boolean key = name.equals("clicky") || name.equals("tactile") || name.equals("linear") || name.equals("thock") || name.equals("mouse");
+        return master(out, name.equals("phonk") || key ? 0 : 0.12);
     }
 
     private static byte[] bytes(double[] signal, float volume) {
@@ -240,9 +235,16 @@ final class Sounds {
         Note[] notes = preset(name);
         double longest = 0;
         for (Note note : notes) longest = Math.max(longest, note.delay + 6.0 / note.decay);
-        int length = (int) (RATE * Math.min(0.9, longest / pitch));
-        byte[] data = new byte[length * 2];
-        double[] phase = new double[notes.length];
+        int length = (int) (RATE * Math.min(0.95, longest / pitch + 0.25)); // + Hallfahne, unter einer Sekunde
+        double[] out = new double[length];
+        // Wie ein angeschlagener Klangstab statt reiner Sinuston: Grundton plus unharmonische Teiltöne (Stab 2,76 und 5,40,
+        // Glocke 2,0 / 2,76 / 4,07), höhere klingen schneller ab; dazu ein kurzer, gefilterter Anschlag (Schlägel)
+        boolean bell = name.equals("chime") || name.equals("sparkle") || name.equals("coin");
+        double[] ratios = bell ? new double[] {1, 2.0, 2.76, 4.07} : new double[] {1, 2.756, 5.404};
+        double[] gains = bell ? new double[] {1, 0.34, 0.22, 0.1} : new double[] {1, 0.28, 0.09};
+        double[][] phase = new double[notes.length][ratios.length];
+        java.util.Random noise = new java.util.Random(name.hashCode());
+        Filter mallet = new Filter();
         for (int i = 0; i < length; i++) {
             double t = i / (double) RATE * pitch;
             double mix = 0;
@@ -252,18 +254,61 @@ final class Sounds {
                 if (local < 0) continue;
                 double glide = Math.min(1, local / 0.12);
                 double freq = note.freq * Math.pow(note.end / note.freq, glide) * pitch;
-                phase[n] += 2 * Math.PI * freq / RATE;
-                double attack = Math.min(1, local / 0.01);
-                double envelope = attack * attack * Math.exp(-local * note.decay);
-                double vibrato = name.equals("duck") ? 1 + 0.25 * Math.sin(local * 60) : 1;
-                mix += envelope * vibrato * (Math.sin(phase[n]) + note.h2 * Math.sin(2 * phase[n]) + note.h3 * Math.sin(3 * phase[n]));
+                double attack = Math.min(1, local / 0.0025);
+                for (int k = 0; k < ratios.length; k++) {
+                    phase[n][k] += 2 * Math.PI * freq * ratios[k] / RATE;
+                    double decay = note.decay * Math.pow(ratios[k], 0.7);
+                    double harmonics = k == 0 ? 1 + note.h2 * 0.5 * Math.sin(phase[n][k]) + note.h3 * 0.3 * Math.sin(2 * phase[n][k]) : 1;
+                    mix += gains[k] * attack * Math.exp(-local * decay) * Math.sin(phase[n][k]) * harmonics;
+                }
+                if (local < 0.006) mix += 0.35 * Math.min(1, local / 0.0006) * (1 - local / 0.006) * mallet.step(noise.nextDouble() * 2 - 1, Math.min(9000, freq * 3), 1.2)[1];
             }
-            double fade = Math.min(1, (length - i) / (RATE * 0.02)); // kein Knacken am Ende
-            short value = (short) Math.round(Math.max(-1, Math.min(1, mix * fade * 0.26 * volume)) * Short.MAX_VALUE);
-            data[i * 2] = (byte) value;
-            data[i * 2 + 1] = (byte) (value >> 8);
+            out[i] = mix;
         }
-        return data;
+        return bytes(master(out, 0.16), volume * 0.6f); // normiert: leiser ansetzen als die Synth-Klänge
+    }
+
+    /** Fertig mischen: Gleichanteil weg, kleiner Raumhall (vier Kammfilter, zwei Allpässe), weiche Sättigung, Spitze auf 0,9 */
+    static double[] master(double[] dry, double wet) {
+        int length = dry.length;
+        double[] out = new double[length];
+        double lowpass = 0;
+        for (int i = 0; i < length; i++) { // Hochpass ~30 Hz
+            lowpass += (dry[i] - lowpass) * (2 * Math.PI * 30 / RATE);
+            out[i] = dry[i] - lowpass;
+        }
+        if (wet > 0) {
+            int[] combs = {1116, 1188, 1277, 1356};
+            double[] room = new double[length];
+            for (int c : combs) {
+                double[] buffer = new double[c];
+                double damp = 0;
+                for (int i = 0; i < length; i++) {
+                    double delayed = buffer[i % c];
+                    damp = delayed * 0.6 + damp * 0.4; // Höhen verlieren sich im Raum
+                    buffer[i % c] = out[i] + damp * 0.72;
+                    room[i] += delayed / combs.length;
+                }
+            }
+            for (int a : new int[] {556, 441}) {
+                double[] buffer = new double[a];
+                for (int i = 0; i < length; i++) {
+                    double delayed = buffer[i % a];
+                    double v = room[i] + delayed * 0.5;
+                    buffer[i % a] = v;
+                    room[i] = delayed - v * 0.5;
+                }
+            }
+            for (int i = 0; i < length; i++) out[i] = out[i] * (1 - wet * 0.5) + room[i] * wet;
+        }
+        double peak = 1e-6;
+        for (double v : out) peak = Math.max(peak, Math.abs(v));
+        for (int i = 0; i < length; i++) {
+            double fade = Math.min(1, (length - i) / (RATE * 0.03)); // kein Knacken am Ende
+            double rise = Math.min(1, i / (RATE * 0.0015)); // kein Knacken am Anfang
+            out[i] = Math.tanh(out[i] / peak * 1.2) / Math.tanh(1.2) * 0.9 * fade * rise;
+        }
+        return out;
     }
 
     /** Menü- und Schaltklang: an = gewählter Klick, aus = derselbe etwas tiefer */

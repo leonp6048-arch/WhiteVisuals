@@ -979,3 +979,63 @@ h2 { font-size: clamp(1.7rem, 3.4vw, 2.6rem); font-weight: 700; letter-spacing: 
 .catalog-search input:focus { outline: 2px solid var(--brand); outline-offset: 3px; }
 #cosCount { font-variant-numeric: tabular-nums; opacity: .78; }
 .shop-grid .item[hidden] { display: none; }
+
+/* ============ Startseite im Stil „Sternenhimmel“: großer Titel, schwebende HUD-Elemente, Raster mit Leuchtpunkten ============ */
+.sys-hero { position: relative; min-height: 100svh; display: grid; place-items: center; overflow: hidden; background: #000; color: #fff; padding: 130px 0 90px; isolation: isolate; }
+.sys-hero::after { content: ""; position: absolute; inset: auto 0 0; height: 40%; background: linear-gradient(transparent, #000); z-index: -1; }
+.sys-stars { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; }
+.sys-hero-copy { position: relative; z-index: 2; display: grid; justify-items: center; text-align: center; gap: 22px; }
+.sys-hero-copy .hero-mark { width: 46px; height: 46px; animation: hero-rise 1.4s var(--ease) both; }
+.sys-title { font-size: clamp(2.8rem, 9vw, 7.6rem); font-weight: 700; line-height: 0.96; letter-spacing: -0.055em; animation: hero-rise 1.4s 0.1s var(--ease) both; }
+.sys-title span:last-child { color: rgba(255, 255, 255, 0.55); }
+.sys-hero-copy .lead { max-width: 52ch; color: rgba(255, 255, 255, 0.72); animation: hero-rise 1.4s 0.2s var(--ease) both; }
+.sys-hero-copy .row { justify-content: center; animation: hero-rise 1.4s 0.3s var(--ease) both; }
+.sys-float { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.sys-w { position: absolute; opacity: 0.38; filter: blur(0.4px); animation: sys-drift 9s ease-in-out infinite alternate; }
+.sys-w-0 { top: 16%; left: 5%; }
+.sys-w-1 { bottom: 18%; left: 8%; animation-delay: -3s; }
+.sys-w-2 { top: 20%; right: 6%; animation-delay: -5s; }
+.sys-w-3 { bottom: 16%; right: 7%; animation-delay: -1.5s; }
+@keyframes sys-drift { from { transform: translateY(-8px); } to { transform: translateY(10px); } }
+@keyframes hero-rise { from { opacity: 0; transform: translateY(22px); } to { opacity: 1; transform: none; } }
+
+/* Abschnitte mit feinem Rahmen oben und Leuchtpunkten an den Ecken */
+.sys-frame { position: relative; border-top: 1px solid rgba(255, 255, 255, 0.09); }
+[data-theme="light"] .sys-frame { border-top-color: rgba(0, 0, 0, 0.1); }
+.sys-node { position: absolute; top: -4px; width: 7px; height: 7px; border-radius: 50%; background: var(--text); box-shadow: 0 0 10px 3px rgba(255, 255, 255, 0.55); }
+.sys-node-tl { left: max(var(--pad), calc(50% - 600px)); }
+.sys-node-tr { right: max(var(--pad), calc(50% - 600px)); }
+[data-theme="light"] .sys-node { box-shadow: none; }
+
+/* Vier Fähigkeiten als Raster aus echten Bildern */
+.sys-grid { list-style: none; margin: 40px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); border: 1px solid rgba(255, 255, 255, 0.09); counter-reset: sys; }
+.sys-grid li { position: relative; padding: 22px; display: grid; gap: 6px; align-content: start; border: 1px solid rgba(255, 255, 255, 0.06); }
+.sys-grid img { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius-sm); margin-bottom: 12px; filter: saturate(0.9); transition: transform 0.6s var(--ease); }
+.sys-grid li:hover img { transform: scale(1.015); }
+.sys-no { font-size: 0.8rem; color: var(--dim); font-variant-numeric: tabular-nums; }
+.sys-grid p { color: var(--dim); font-size: 0.95rem; }
+[data-theme="light"] .sys-grid, [data-theme="light"] .sys-grid li { border-color: rgba(0, 0, 0, 0.08); }
+
+/* Hilfe: Fragen und Anleitung nebeneinander */
+.sys-help { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); }
+@media (max-width: 860px) {
+  .sys-grid, .sys-help { grid-template-columns: 1fr; }
+  .sys-w { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sys-w, .sys-title, .sys-hero-copy > * { animation: none; }
+}
+/* Mittlere und kleine Fenster: kein leerer Bildschirm unter dem Titel, schwebende HUD-Teile nur mit Platz daneben */
+@media (max-width: 1240px) {
+  .sys-w { display: none; }
+  .sys-hero { min-height: auto; padding: 150px 0 110px; }
+}
+@media (max-width: 1100px) {
+  .sys-node { display: none; }
+  .sys-title { font-size: clamp(2.6rem, 11vw, 5.4rem); }
+}
+@media (max-width: 560px) {
+  .sys-hero { padding: 120px 0 80px; }
+  .sys-hero-copy .row, .sys-hero-copy .row .btn { width: 100%; }
+  .sys-hero-copy { justify-items: stretch; }
+}

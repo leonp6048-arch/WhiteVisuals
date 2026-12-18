@@ -80,7 +80,35 @@
     return c.done([2,14]);
   }
 
+  /* Großer Federflügel in drei Lagen: lange Hand-Schwingen, mittlere Arm-Schwingen, kurze Deckfedern; jede Feder mit
+     dunklerem Kiel. sparks: einzelne helle Pixel (Sternfunken) auf den Federn. */
+  function grandWing(colors, reach, sparks = null) {
+    const c = canvas();
+    const arm = [[1, 15], [16, 1], [34, 3]]; // Schulter, Bug, Flügelspitze
+    for (let i = 11; i >= 0; i--) { // Schwingen: an der Spitze lang und nach außen gefächert, am Körper kurz und hängend
+      const f = i / 11;
+      const [x, y] = bezier(...arm, 0.12 + f * 0.86);
+      const len = 7 + reach * (0.5 + 0.5 * Math.sin(f * 1.9));
+      const angle = 1.5 - f * 0.8; // Richtung: am Körper fast senkrecht, außen schräg nach außen
+      const tip = [x + Math.cos(angle) * len, y + Math.sin(angle) * len];
+      c.stroke([x, y], tip, 4.6 - f * 0.8, 1.6, (t, side) => ramp(colors, 0.18 + t * 0.7 + (side > 0 ? 0.1 : -0.04)), 1 + (i % 2) * 0.4);
+    }
+    for (let i = 8; i >= 0; i--) { // Deckfedern entlang des Arms
+      const [x, y] = bezier(...arm, 0.05 + i / 9 * 0.8);
+      c.stroke([x, y], [x + 1.2 + i * 0.25, y + 5.5], 3.4, 1.6, (t) => ramp(colors, t * 0.35), 2);
+    }
+    c.curve(...arm, 3.2, 1.2, (t) => ramp(colors, t * 0.12), 2.6);
+    if (sparks) for (const [x, y] of [[12, 9], [21, 8], [28, 12], [9, 17], [24, 18], [31, 21], [16, 15]]) c.set(x, y, rgb(sparks), 2.9);
+    return c.done([1, 15]);
+  }
+
   const DESIGNS = {
+    angelwing: () => grandWing(['#ffffff', '#f2f7ff', '#bcd6ff', '#5f8fe8'], 25, '#e8f6ff'),
+    aetherwing: () => grandWing(['#ffffff', '#e4dcff', '#a58de0', '#4c3c86'], 24, '#ffffff'),
+    aurorawing: () => grandWing(['#f4fffb', '#7cf2d0', '#4fb6ff', '#8a5cff'], 23, '#eafffa'),
+    voidwing: () => grandWing(['#c9a8ff', '#5b2fb0', '#241044', '#0b0614'], 24, '#d7b8ff'),
+    sakurawing: () => grandWing(['#fff6fa', '#ffd2e4', '#ff8fbe', '#c4507e'], 22),
+    stormwing: () => grandWing(['#eef3ff', '#9aa9c9', '#4d5a7a', '#1e2436'], 24, '#ffe14d'),
     polarwing: () => cometWing(['#ffffff','#8af1ff','#5876e0','#203268'], 6, 6),
     emberwing: () => cometWing(['#fff9b0','#ff9954','#da3156','#621943'], -6, 8),
     lilacwing: () => feathered(['#fff1ff','#d7adff','#553694'], 16),

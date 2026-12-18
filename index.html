@@ -6,12 +6,12 @@
   <meta name="theme-color" content="#000000">
   <!-- Adresse des Aetheris-Servers; leer = dieselbe Adresse wie diese Seite -->
   <meta name="wv-api" content="">
-  <meta name="wv-download" content="releases/v0.7.3/AetherisClient-Setup.exe">
+  <meta name="wv-download" content="releases/v0.7.4/AetherisClient-Setup.exe">
   <title>Aetheris Client – Fabric 1.21.11 Visual-Mod für Minecraft</title>
   <meta name="description" content="Aetheris ist eine reine Visual-Mod für Minecraft (Fabric 1.21.11): Optik, HUD und Animationen. Keine Cheats.">
   <link rel="icon" href="assets/icon-64.png" type="image/png">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="css/styles.css?v=20261216">
+  <link rel="stylesheet" href="css/styles.css?v=20261218">
   <script>
     try { if (localStorage.getItem('wv-theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
   </script>
@@ -41,7 +41,6 @@
           <nav class="island-links" data-i18n-aria="nav.main" aria-label="Hauptnavigation">
             <a class="island-link" href="#funktionen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg><span data-i18n="nav.modules">Module</span></a>
             <a class="island-link" href="#tarife"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.500"/><path d="M3 10h18"/></svg><span data-i18n="nav.pricing">Tarife</span></a>
-            <a class="island-link" href="#doku"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.500C9.500 4.500 6.500 4.500 3 5.500v13c3.500-1 6.500-1 9 1 2.500-2 5.500-2 9-1v-13c-3.500-1-6.500-1-9 1zM12 6.500v13"/></svg><span data-i18n="nav.docs">Dokumentation</span></a>
             <a class="island-link" href="#support"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h3.500v5H6a2 2 0 0 1-2-2zM20 14h-3.500v5H18a2 2 0 0 0 2-2z"/></svg><span data-i18n="nav.support">Support</span></a>
           </nav>
           <div class="lang" role="group" data-i18n-aria="nav.lang" aria-label="Sprache wählen">
@@ -63,107 +62,36 @@
 
   <div id="inhalt">
   <main id="home">
-    <!-- 1 Hero: Eisstacheln bei Nacht, echte Config, darüber das echte Menü -->
-    <section class="hero-w on-dark" id="start" aria-labelledby="heroTitle">
-      <img class="hero-w-bg" src="assets/shots/hero-960.jpg" srcset="assets/shots/hero-960.jpg 960w, assets/shots/hero.jpg 1920w" sizes="100vw" alt="" data-i18n-alt="hero.w.alt" width="1920" height="1080" fetchpriority="high">
-      <div class="hero-w-shade" aria-hidden="true"></div>
-      <canvas class="hero-w-snow" id="snow" aria-hidden="true"></canvas>
-      <div class="wrap hero-w-copy">
+    <!-- 1 Hero: Sternenhimmel, großer Titel, ringsum schweben HUD-Elemente aus dem Client -->
+    <section class="sys-hero on-dark" id="start" aria-labelledby="heroTitle">
+      <canvas class="sys-stars" id="snow" aria-hidden="true"></canvas>
+      <div class="sys-float" id="heroFloat" aria-hidden="true"></div>
+      <div class="wrap sys-hero-copy">
         <svg class="hero-mark" viewBox="0 0 48 48" aria-hidden="true"><use href="#mark"/></svg>
-        <h1 id="heroTitle" class="hero-name">Aetheris</h1>
-        <p class="hero-head"><span data-i18n="hero.b1">Mehr sehen.</span> <span><span data-i18n="hero.b2">Besser spielen mit</span> <em>aetheris.</em></span></p>
+        <h1 id="heroTitle" class="sys-title"><span data-i18n="sys.t1">Mehr sehen.</span><br><span data-i18n="sys.t2">Schöner spielen.</span></h1>
         <p class="lead" data-i18n="hero.w.lead"></p>
         <div class="row">
-          <button class="btn btn-solid btn-lg btn-brand" type="button" data-action="register" data-i18n="hero.cta">Konto erstellen</button>
+          <button class="btn btn-solid btn-lg" type="button" data-action="register" data-i18n="hero.cta">Konto erstellen</button>
           <a class="btn btn-lg btn-ghost" href="#funktionen" data-i18n="hero.more">Module ansehen</a>
         </div>
         <p class="hero-w-meta" data-i18n="hero.w.meta"></p>
       </div>
     </section>
 
-    <!-- 2 In drei Schritten zum Spiel -->
-    <section class="section how" id="schritte" aria-labelledby="howTitle">
-      <div class="wrap">
-        <div class="section-head">
-          <h2 id="howTitle" data-i18n="how.title">In einer Minute im Spiel</h2>
-          <p class="lead" data-i18n="how.lead"></p>
-        </div>
-        <ol class="how-steps"><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><h3 data-i18n="how.s1.t"></h3><p data-i18n="how.s1.p"></p></li><li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 12l2 2 4-4"/></svg><h3 data-i18n="how.s2.t"></h3><p data-i18n="how.s2.p"></p></li><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg><h3 data-i18n="how.s3.t"></h3><p data-i18n="how.s3.p"></p></li></ol>
-      </div>
-    </section>
-
-    <section class="film on-dark" id="film" aria-labelledby="filmTitle">
-      <div class="wrap film-head">
-        <h2 id="filmTitle" data-i18n="film.title" data-split></h2>
-        <p data-i18n="film.sub"></p>
-        <div class="film-nav">
-          <span class="film-count" id="filmCount" aria-live="polite">01 / 04</span>
-          <button class="island-btn" type="button" data-action="filmPrev" data-i18n-aria="slides.prev" aria-label="Zurück"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-          <button class="island-btn" type="button" data-action="filmNext" data-i18n-aria="slides.next" aria-label="Weiter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
-        </div>
-      </div>
-      <ol class="film-track" id="filmTrack" tabindex="0" data-i18n-aria="film.title" aria-label="Filmstreifen">
-          <li class="film-frame">
-            <figure>
-              <img src="assets/shots/film-inventory-960.jpg" srcset="assets/shots/film-inventory-960.jpg 960w, assets/shots/film-inventory.jpg 1920w" sizes="(min-width: 900px) 70vw, 88vw" alt="" data-i18n-alt="film.inventory.name" width="1920" height="1080" loading="lazy" decoding="async">
-              <figcaption><span class="film-no">01</span><b data-i18n="film.inventory.name"></b><span class="film-cat" data-i18n="film.inventory.cat"></span></figcaption>
-            </figure>
-          </li>
-          <li class="film-frame">
-            <figure>
-              <img src="assets/shots/film-menu-960.jpg?v=4" srcset="assets/shots/film-menu-960.jpg?v=4 960w, assets/shots/film-menu.jpg?v=4 1920w" sizes="(min-width: 900px) 70vw, 88vw" alt="" data-i18n-alt="film.menu.name" width="1920" height="1080" loading="lazy" decoding="async">
-              <figcaption><span class="film-no">02</span><b data-i18n="film.menu.name"></b><span class="film-cat" data-i18n="film.menu.cat"></span></figcaption>
-            </figure>
-          </li>
-          <li class="film-frame">
-            <figure>
-              <img src="assets/shots/film-outline-960.jpg" srcset="assets/shots/film-outline-960.jpg 960w, assets/shots/film-outline.jpg 1920w" sizes="(min-width: 900px) 70vw, 88vw" alt="" data-i18n-alt="film.outline.name" width="1920" height="1080" loading="lazy" decoding="async">
-              <figcaption><span class="film-no">03</span><b data-i18n="film.outline.name"></b><span class="film-cat" data-i18n="film.outline.cat"></span></figcaption>
-            </figure>
-          </li>
-          <li class="film-frame">
-            <figure>
-              <img src="assets/shots/film-cubes-960.jpg" srcset="assets/shots/film-cubes-960.jpg 960w, assets/shots/film-cubes.jpg 1920w" sizes="(min-width: 900px) 70vw, 88vw" alt="" data-i18n-alt="film.cubes.name" width="1920" height="1080" loading="lazy" decoding="async">
-              <figcaption><span class="film-no">04</span><b data-i18n="film.cubes.name"></b><span class="film-cat" data-i18n="film.cubes.cat"></span></figcaption>
-            </figure>
-          </li>
-      </ol>
-      <p class="wrap film-note" data-i18n="film.note"></p>
-    </section>
-
-    <!-- Vorher / nachher: dieselbe Stelle ohne und mit Aetheris -->
-    <section class="section compare-sec" id="vergleich" aria-labelledby="cmpTitle">
+    <!-- 2 Was Aetheris kann: vier echte Bilder aus dem Spiel im Raster mit Leuchtpunkten an den Ecken -->
+    <section class="section sys-frame" id="film" aria-labelledby="filmTitle">
+      <i class="sys-node sys-node-tl" aria-hidden="true"></i><i class="sys-node sys-node-tr" aria-hidden="true"></i>
       <div class="wrap">
         <header class="section-head">
-          <h2 id="cmpTitle" data-i18n="cmp.title" data-split></h2>
-          <p data-i18n="cmp.sub"></p>
+          <h2 id="filmTitle" data-i18n="sys.feat" data-split>Was Aetheris kann</h2>
+          <p data-i18n="film.sub"></p>
         </header>
-        <div class="compare" id="compare" style="--at:50%">
-          <img src="assets/shots/compare-wv.jpg" alt="" data-i18n-alt="cmp.after" width="1920" height="1080" loading="lazy" decoding="async">
-          <div class="compare-before"><img src="assets/shots/compare-vanilla.jpg" alt="" data-i18n-alt="cmp.before" width="1920" height="1080" loading="lazy" decoding="async"></div>
-          <span class="compare-tag compare-tag-l" data-i18n="cmp.vanilla"></span>
-          <span class="compare-tag compare-tag-r">Aetheris</span>
-          <i class="compare-line" aria-hidden="true"></i>
-          <input class="compare-range" type="range" min="0" max="100" value="50" data-i18n-aria="cmp.slider" aria-label="Vergleich">
-        </div>
-        <dl class="facts" id="facts">
-          <div><dt data-i18n="facts.modules"></dt><dd id="factModules">170</dd></div>
-          <div><dt data-i18n="facts.cosmetics"></dt><dd id="factCosmetics">61</dd></div>
-          <div><dt data-i18n="facts.langs"></dt><dd>4</dd></div>
-          <div><dt data-i18n="facts.version"></dt><dd>1.21.11</dd></div>
-        </dl>
-      </div>
-    </section>
-
-    <!-- Was drin ist: Module je Bereich, gezählt aus dem Mod -->
-    <section class="section bars-sec" id="umfang" aria-labelledby="barsTitle">
-      <div class="wrap bars-wrap">
-        <header class="section-head">
-          <h2 id="barsTitle"><span class="ice" data-i18n="bars.t1"></span> <span data-i18n="bars.t2"></span><br><span data-i18n="bars.t3"></span></h2>
-          <p data-i18n="bars.sub"></p>
-        </header>
-        <div class="bars" id="bars"></div>
-        <p class="bars-note" data-i18n="bars.note"></p>
+        <ol class="sys-grid">
+          <li><img src="assets/shots/film-menu-960.jpg?v=4" alt="" data-i18n-alt="film.menu.name" width="960" height="540" loading="lazy" decoding="async"><span class="sys-no">01</span><h3 data-i18n="film.menu.name"></h3><p data-i18n="film.menu.cat"></p></li>
+          <li><img src="assets/shots/film-inventory-960.jpg" alt="" data-i18n-alt="film.inventory.name" width="960" height="540" loading="lazy" decoding="async"><span class="sys-no">02</span><h3 data-i18n="film.inventory.name"></h3><p data-i18n="film.inventory.cat"></p></li>
+          <li><img src="assets/shots/film-outline-960.jpg" alt="" data-i18n-alt="film.outline.name" width="960" height="540" loading="lazy" decoding="async"><span class="sys-no">03</span><h3 data-i18n="film.outline.name"></h3><p data-i18n="film.outline.cat"></p></li>
+          <li><img src="assets/shots/film-cubes-960.jpg" alt="" data-i18n-alt="film.cubes.name" width="960" height="540" loading="lazy" decoding="async"><span class="sys-no">04</span><h3 data-i18n="film.cubes.name"></h3><p data-i18n="film.cubes.cat"></p></li>
+        </ol>
       </div>
     </section>
 
@@ -216,44 +144,18 @@
       </div>
     </section>
 
-    <!-- 5 Client-Menü -->
-    <section class="section" id="menue">
-      <div class="wrap">
-        <header class="section-head">
-          <h2 data-i18n="menu.title" data-split>Ein Menü für alles</h2>
-          <p data-i18n="menu.sub">Account, Inventar, Cosmetics, Shop, Community und Download an einem Ort.</p>
-        </header>
-        <div class="clientmenu panel">
-          <div class="tabs tabs-side" role="tablist" data-i18n-aria="menu.label" id="menuTabs"></div>
-          <div class="clientmenu-body" role="tabpanel" id="menuBody"></div>
-        </div>
-        <ul class="cards">
-          <li class="panel"><h3 data-i18n="card.packs">Resource Packs</h3><p data-i18n="card.packsText"></p><a class="link" href="#funktionen" data-i18n="card.packsLink">Passende Optik ansehen</a></li>
-          <li class="panel"><h3 data-i18n="card.configs">Configs</h3><p data-i18n="card.configsText"></p><a class="link" href="#konto-cloud" data-i18n="card.configsLink">Meine Configs öffnen</a></li>
-          <li class="panel"><h3 data-i18n="card.launcher">Launcher &amp; Updates</h3><p data-i18n="card.launcherText"></p><a class="link" href="#konto-download" data-i18n="menu.toDownload">Zum Download</a></li>
-        </ul>
-      </div>
-    </section>
-
-    <!-- 6 Dokumentation -->
-    <section class="section" id="doku">
-      <div class="wrap">
-        <header class="section-head">
-          <h2 data-i18n="docs.title" data-split>Dokumentation</h2>
-          <p data-i18n="docs.sub">Vom ersten Konto bis zum eigenen Profil.</p>
-        </header>
-        <div class="accordion" id="docs"></div>
-      </div>
-    </section>
-
     <!-- 7 Support -->
-    <section class="section" id="support">
+    <section class="section sys-frame" id="support">
+      <i class="sys-node sys-node-tl" aria-hidden="true"></i><i class="sys-node sys-node-tr" aria-hidden="true"></i>
       <div class="wrap">
         <header class="section-head">
           <h2 data-i18n="support.title" data-split>Support</h2>
           <p data-i18n="support.sub">Antworten auf häufige Fragen.</p>
         </header>
-        <div class="accordion" id="faq"></div>
+        <div class="sys-help">
+          <div class="accordion" id="faq"></div>
+          <div class="accordion" id="docs"></div>
+        </div>
         <div class="contact panel">
           <h3 data-i18n="support.contact">Noch Fragen?</h3>
           <p data-i18n="support.contactText">Eine Support-Adresse ist noch nicht hinterlegt. Sie erscheint hier, sobald sie feststeht.</p>
@@ -262,7 +164,8 @@
     </section>
 
     <!-- 8 Tarife -->
-    <section class="section" id="tarife">
+    <section class="section sys-frame" id="tarife">
+      <i class="sys-node sys-node-tl" aria-hidden="true"></i><i class="sys-node sys-node-tr" aria-hidden="true"></i>
       <div class="wrap">
         <header class="section-head">
           <h2 data-i18n="pricing.title" data-split>Wähle deine Laufzeit</h2>
@@ -332,14 +235,14 @@
         <a href="#film" data-i18n="film.title">Bild für Bild aus dem Spiel</a>
         <a href="#funktionen" data-i18n="nav.modules">Module</a>
         <a href="#cosmetics" data-i18n="menu.cosmetics">Cosmetics</a>
-        <a href="#menue" data-i18n="menu.label">Client-Menü</a>
+        <a href="#support" data-i18n="support.title">Support</a>
         <a href="#tarife" data-i18n="nav.pricing">Tarife</a>
       </nav>
       <nav data-i18n-aria="foot.account">
         <h2 data-i18n="foot.account">Konto</h2>
         <a href="#konto" data-i18n="cab.profile">Mein Profil</a>
         <a href="#konto-download" data-i18n="cab.download">Download</a>
-        <a href="#doku" data-i18n="nav.docs">Dokumentation</a>
+        <a href="#support" data-i18n="nav.docs">Dokumentation</a>
         <a href="#support" data-i18n="nav.support">Support</a>
         <button type="button" data-action="info" data-id="community" data-i18n="info.community.title">Community &amp; Partner</button>
       </nav>

@@ -130,7 +130,7 @@ public final class Catalog {
         module("stardust", "effects", color("stardust.color", "accent"), color("stardust.color2", "#ffffff"), slider("stardust.amount", 14, 2, 60), slider("stardust.size", 100, 40, 300),
             slider("stardust.lifetime", 3, 1, 10), toggle("stardust.sdidle", true));
         module("trails", "cosmetics", choice("trails.style", "ribbon", "ribbon", "line", "comet", "wave", "double", "dots", "stars", "circles", "cubes", "sparkle", "notes", "hanzi",
-                "helix", "flame", "rainbow", "hoops", "dash", "ghosts"), choice("trails.position", "behind", "behind", "feet", "hands"), color("trails.color", "#8f7bff"),
+                "helix", "flame", "rainbow", "hoops", "dash", "ghosts", "aether"), choice("trails.position", "behind", "behind", "feet", "hands"), color("trails.color", "#8f7bff"),
             color("trails.color2", "#4fe3ff"), color("trails.color3", "#ffd27a"), choice("trails.colormode", "single", "single", "rainbow", "perparticle", "palette"),
             slider("trails.saturation", 100, 0, 150), slider("trails.brightness", 100, 20, 150), slider("trails.colorspeed", 100, 0, 300),
             slider("trails.length", 30, 8, 80), slider("trails.width", 100, 40, 200), toggle("trails.firstperson", false),
@@ -200,12 +200,12 @@ public final class Catalog {
         // Cosmetics der Website (Shop und Launcher), als Voxel-Modelle am eigenen Spieler
         module("picture", "cosmetics", choice("picture.image", "heart", "heart", "star", "crown", "ghost", "flame", "moon", "custom"), choice("picture.target", "self", "self", "friends", "all"),
             slider("picture.size", 100, 40, 250), slider("picture.height", 20, 0, 150), toggle("picture.spin", false));
-        module("wings", "cosmetics", choice("wings.design", "verdant", "verdant", "sunstrike", "nightshade", "crimson", "raven", "basalt", "glacier", "blossom", "seraph", "obsidian", "sapphire", "wing_dragon", "wing_phoenix", "wing_butterfly", "wing_mecha", "polarwing", "emberwing", "lilacwing", "tidewing"), toggle("wings.flap", true),
+        module("wings", "cosmetics", choice("wings.design", "verdant", "verdant", "sunstrike", "nightshade", "crimson", "raven", "basalt", "glacier", "blossom", "seraph", "obsidian", "sapphire", "wing_dragon", "wing_phoenix", "wing_butterfly", "wing_mecha", "polarwing", "emberwing", "lilacwing", "tidewing", "angelwing", "aetherwing", "aurorawing", "voidwing", "sakurawing", "stormwing"), toggle("wings.flap", true),
             color("wings.tint", "#ff3b50"), slider("wings.tintstrength", 0, 0, 100));
         module("headwear", "cosmetics", choice("headwear.design", "halo", "catears", "foxears", "bandana", "pumpkinwitch", "voidcap", "limeslime", "springfruit", "halo", "stoneguard", "desertmask", "deepsea", "bearcap", "rustplate", "capybara", "chicken", "frogking", "sheep",
             "crown", "wizard", "mushroom", "headphones", "cowboy", "astronaut", "headset_studio", "headset_neon", "headset_gamer", "headset_aurora", "headset_mono"),
             toggle("headwear.particles", true), color("headwear.color", "#8fc4ff"), color("headwear.tint", "#8fc4ff"), slider("headwear.tintstrength", 0, 0, 100));
-        module("backpack", "cosmetics", choice("backpack.design", "pack_silver", "pack_silver", "pack_moon", "pack_bolt", "pack_signal", "pack_flame", "pack_jungle", "pack_zigzag", "pack_star", "pack_saturn", "pack_heart"), color("backpack.tint", "#8fc4ff"), slider("backpack.tintstrength", 0, 0, 100));
+        module("backpack", "cosmetics", choice("backpack.design", "pack_silver", "pack_silver", "pack_moon", "pack_bolt", "pack_signal", "pack_flame", "pack_jungle", "pack_zigzag", "pack_star", "pack_saturn", "pack_heart", "pack_aetheris", "pack_galaxy", "pack_crystal", "pack_ember", "pack_neon", "pack_sakura"), color("backpack.tint", "#8fc4ff"), slider("backpack.tintstrength", 0, 0, 100));
         module("mood", "cosmetics", choice("mood.design", "mood_happy", "mood_happy", "mood_angry", "mood_sad", "mood_love", "mood_wow", "mood_cool"), toggle("mood.icon", true));
         module("helditem", "cosmetics", choice("helditem.design", "tidebreaker", "tidebreaker", "item_lantern", "item_staff", "item_katana", "item_torch", "item_rose", "item_wand"), color("helditem.tint", "#8fc4ff"), slider("helditem.tintstrength", 0, 0, 100));
         // Hüte auf Mobs (nur bei dir): benannte, alle Tiere oder alle; eigene Größe und Einfärbung
@@ -221,8 +221,6 @@ public final class Catalog {
         module("armorfx", "cosmetics", choice("armorfx.style", "glow", "glow", "heartbeat", "energy", "glint", "shimmer", "wave", "rainbow", "frost", "ember", "duo"), color("armorfx.color", "accent"),
             color("armorfx.color2", "#ffffff"), slider("armorfx.intensity", 55, 10, 100), slider("armorfx.speed", 100, 30, 250),
             color("armorfx.tint", "accent"), slider("armorfx.tintstrength", 25, 0, 100), choice("armorfx.who", "players", "self", "players"));
-        module("emotes", "cosmetics", color("emotes.color", "accent"), toggle("emotes.camera", true),
-            choice("emotes.visibility", "all", "all", "friends"));
         // Krit-Effekt: mehr Funken, ein Zeichen in der Mitte der Hitbox und ein eigener Klang
         module("critfx", "effects", choice("critfx.style", "star", "star", "claws", "slash", "burst", "cross", "bolt", "shards", "flare", "spiral", "comic"), color("critfx.color", "#ffd23f"),
             color("critfx.color2", "#ffffff"), slider("critfx.size", 100, 50, 200), sound("critfx.sound", "crystal"), toggle("critfx.particles", true));

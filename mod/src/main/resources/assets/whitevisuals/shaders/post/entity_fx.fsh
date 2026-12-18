@@ -105,16 +105,22 @@ void main() {
         if (flame > 0.0) {
             color = flameColor;
             isFire = true;
-            float a = noise(texCoord * vec2(70.0, 22.0) + vec2(0.0, time * 3.2));
-            float b = noise(texCoord * vec2(160.0, 40.0) + vec2(0.0, time * 5.5));
-            flame = smoothstep(0.0, 1.0, flame / 2.2) * smoothstep(0.12, 0.75, a * 0.65 + b * 0.55);
+            // dünne, verwirbelte Flammenfäden (Grate im Rauschen) statt weicher Flecken, oben ausgefranst
+            float aspect = size.x / size.y;
+            vec2 q = texCoord * vec2(aspect, 1.0);
+            float warp = noise(q * vec2(18.0, 7.0) + vec2(0.0, -time * 1.4));
+            vec2 f = vec2(q.x * 46.0 + (warp - 0.5) * 6.0, q.y * 16.0 - time * 4.2);
+            float r1 = 1.0 - abs(noise(f) * 2.0 - 1.0), r2 = 1.0 - abs(noise(f * 2.2 + 4.3) * 2.0 - 1.0);
+            float wisps = pow(r1, 3.5) * 0.75 + pow(r2, 5.0) * 0.45;
+            float lift = smoothstep(0.0, 1.0, flame / 2.2);
+            flame = clamp(lift * (wisps * 1.5 + lift * 0.25), 0.0, 1.0) * (0.85 + 0.15 * noise(vec2(time * 3.3, texCoord.x * 9.0)));
         }
     }
 
     float alpha = 0.0;
     vec3 outColor = color;
     if (isFire && flame > 0.0) {
-        alpha = clamp(flame * (0.6 + fireSetup.g * 1.4), 0.0, 1.0);
+        alpha = clamp(flame * (0.5 + fireSetup.g * 1.1), 0.0, 0.92); // durchscheinend, nie wie eine feste Masse
         outColor = mix(color, core, clamp(flame * 1.2 - 0.4, 0.0, 1.0) * 0.7); // Kern in der zweiten Farbe
     } else if (found < 90.0 && crisp) {
         // Umriss: nur außen, volle Deckkraft bis zur Breite, ein Pixel weich auslaufend; kein Schein nach außen, keine Innenkante.

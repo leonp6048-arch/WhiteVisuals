@@ -963,6 +963,25 @@ public final class Visuals {
         return on("realhands");
     }
 
+    private static long inspectAt = -10_000;
+    private static float sprint;
+
+    /** Taste „Ansehen“: startet die Dreh-Animation des Gegenstands, wenn keine läuft */
+    public static void inspect() {
+        if (inspectProgress() >= 1) inspectAt = System.currentTimeMillis();
+    }
+
+    /** 0 … 1 während des Ansehens (2,4 s), sonst 1 */
+    public static float inspectProgress() {
+        return Math.min(1, (System.currentTimeMillis() - inspectAt) / 2400f);
+    }
+
+    /** weich 0 … 1, solange der Spieler sprintet (für die tiefere Haltung der Hände) */
+    public static float sprintBlend(net.minecraft.entity.player.PlayerEntity player) {
+        sprint += ((player.isSprinting() ? 1 : 0) - sprint) * 0.08f;
+        return sprint;
+    }
+
     /** Überzug für den Arm in der Ich-Ansicht (Modul „handskin“); null = keiner */
     public static net.minecraft.util.Identifier handSkin() {
         if (!on("handskin")) return null;
@@ -1311,7 +1330,8 @@ public final class Visuals {
                 default -> { }
             }
         }
-        if (on("wardenflash") && Stats.target() instanceof net.minecraft.entity.mob.WardenEntity warden && warden.hurtTime > 0) color = settings.color("wardenflash.color");
+        if (on("wardenflash") && Stats.target() != null && Stats.target().hurtTime > 0) // alle Mobs, Tiere und Spieler, nicht nur der Wärter
+            color = settings.color("wardenflash.color");
         int alpha = on("hitcolor") ? Math.round(settings.number("hitcolor.strength") / 100f * 0xB2) : 0xB2;
         int wanted = (alpha << 24) | color;
         if (wanted == hitColor) return;

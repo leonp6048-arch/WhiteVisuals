@@ -175,7 +175,7 @@
     };
     size();
     addEventListener('resize', size, { passive: true });
-    for (let i = 0; i < 110; i++) flakes.push({ x: Math.random(), y: Math.random(), r: 0.6 + Math.random() * 1.8, s: 0.15 + Math.random() * 0.5, d: Math.random() * 6 });
+    for (let i = 0; i < 170; i++) flakes.push({ x: Math.random(), y: Math.random(), r: 0.4 + Math.random() * 1.3, s: 0.01 + Math.random() * 0.03, d: Math.random() * 6 });
     if ('IntersectionObserver' in window) new IntersectionObserver(([e]) => (visible = e.isIntersecting)).observe(canvas);
     const frame = (time) => {
       requestAnimationFrame(frame);
@@ -185,10 +185,9 @@
       ctx.clearRect(0, 0, w, h);
       ctx.fillStyle = '#fff';
       for (const f of flakes) {
-        f.y += f.s * dt * 0.35 * (1 + f.r * 0.3);
-        f.x += Math.sin(time / 1600 + f.d) * dt * 0.012;
-        if (f.y > 1.02) { f.y = -0.02; f.x = Math.random(); }
-        ctx.globalAlpha = 0.25 + f.r * 0.22;
+        f.y -= f.s * dt; // Sterne ziehen kaum merklich nach oben und funkeln
+        if (f.y < -0.02) { f.y = 1.02; f.x = Math.random(); }
+        ctx.globalAlpha = (0.2 + f.r * 0.3) * (0.55 + 0.45 * Math.sin(time / 700 + f.d * 3));
         ctx.beginPath();
         ctx.arc(f.x * w, f.y * h, f.r, 0, Math.PI * 2);
         ctx.fill();
@@ -544,6 +543,7 @@
   let menuTab = 'account';
   function showMenu(id) {
     menuTab = id;
+    if (!$('#menuTabs')) return; // Menü-Vorschau gibt es auf der neuen Startseite nicht mehr
     selectTab($('#menuTabs'), id);
     $('#menuBody').innerHTML = MENU[id][1]();
   }
@@ -795,7 +795,7 @@
     buildAccordion('docs', 'docs', 5);
     buildAccordion('faq', 'support', 4);
     if ($('#feelFaq')) buildAccordion('feelFaq', 'feel', 3);
-    $('#menuTabs').innerHTML = tabButtons('menuTab', Object.entries(MENU).map(([id, [key]]) => [id, t(key)]), () => 'menuBody');
+    if ($('#menuTabs')) $('#menuTabs').innerHTML = tabButtons('menuTab', Object.entries(MENU).map(([id, [key]]) => [id, t(key)]), () => 'menuBody');
     $$('#home [data-wardrobe]').forEach(buildWardrobe);
     setAuthMode(authMode);
     refresh();
@@ -1213,6 +1213,8 @@
   story();
   film();
   snow();
+  const float = $('#heroFloat');
+  if (float) float.innerHTML = ['watermark', 'keys', 'fps', 'targethud'].map((id, i) => `<div class="sys-w sys-w-${i}">${previews[id]()}</div>`).join('');
   window.WVoxel.start();
 
   /* Server suchen; ohne Antwort bleibt alles wie in der Demo */

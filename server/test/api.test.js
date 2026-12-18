@@ -222,14 +222,14 @@ async function scenario(injectedDb, expectedKind) {
     wa.send({ type: 'status', server: 'mc.example.org' });
     assert.strictEqual((await wb.next('presence', (m) => m.server === 'mc.example.org')).uuid, a.uuid);
 
-    /* Emotes: nur gekaufte, nur an Beobachter */
+    /* Stimmungen: nur gekaufte, nur an Beobachter (Tanz-Emotes gibt es nicht mehr) */
     wb.send({ type: 'watch', uuids: [a.uuid] });
     await settle();
-    wa.send({ type: 'emote', id: 'dab' });
-    assert.strictEqual((await wa.next('emote-locked')).id, 'dab');
-    await buy({ ...ok, kind: 'item', id: 'dab' });
-    wa.send({ type: 'emote', id: 'dab' });
-    assert.strictEqual((await wb.next('emote')).id, 'dab');
+    wa.send({ type: 'emote', id: 'mood_happy' });
+    assert.strictEqual((await wa.next('emote-locked')).id, 'mood_happy');
+    await buy({ ...ok, kind: 'item', id: 'mood_happy' });
+    wa.send({ type: 'emote', id: 'mood_happy' });
+    assert.strictEqual((await wb.next('emote')).id, 'mood_happy');
     await api('PUT', '/api/mc/profile', { token: a.token, body: { look: { wings: 'seraph' } } });
     assert.strictEqual((await wb.next('profile')).look.wings, 'seraph');
 
@@ -373,11 +373,11 @@ async function scenario(injectedDb, expectedKind) {
 
     /* Stripe: Sitzung anlegen, Gutschrift nur mit gültiger Signatur und genau einmal */
     Object.assign(config, { beta: false, stripeKey: 'sk_test_fake', stripeWebhookSecret: 'whsec_fake', stripeApi: fake.url, publicUrl: 'https://wv.example' });
-    assert.strictEqual((await buy({ kind: 'item', id: 'floss', termsAccepted: true })).data.error, 'waiver_required');
-    const pay = await buy({ ...ok, kind: 'item', id: 'floss' });
+    assert.strictEqual((await buy({ kind: 'item', id: 'pack_heart', termsAccepted: true })).data.error, 'waiver_required');
+    const pay = await buy({ ...ok, kind: 'item', id: 'pack_heart' });
     assert.ok(pay.data.url.startsWith('https://checkout.stripe.test/'));
     assert.strictEqual(fake.stripe.requests[0].form.get('line_items[0][price_data][unit_amount]'), '39');
-    assert.strictEqual((await api('GET', '/api/me', { token: web })).data.owned.includes('floss'), false, 'vor der Zahlung nichts');
+    assert.strictEqual((await api('GET', '/api/me', { token: web })).data.owned.includes('pack_heart'), false, 'vor der Zahlung nichts');
     const event = JSON.stringify({ type: 'checkout.session.completed', data: { object: { id: pay.data.url.split('/').pop(), payment_status: 'paid' } } });
     const sign = (secret, t = Math.floor(Date.now() / 1000)) => `t=${t},v1=${crypto.createHmac('sha256', secret).update(`${t}.${event}`).digest('hex')}`;
     const hook = (signature) => api('POST', '/api/shop/webhook', { raw: event, headers: { 'Content-Type': 'application/json', 'stripe-signature': signature } });
@@ -386,22 +386,22 @@ async function scenario(injectedDb, expectedKind) {
     assert.strictEqual((await hook(sign('whsec_fake'))).status, 200);
     assert.strictEqual((await hook(sign('whsec_fake'))).status, 200);
     const after = (await api('GET', '/api/me', { token: web })).data;
-    assert.strictEqual(after.owned.filter((i) => i === 'floss').length, 1);
-    assert.strictEqual(after.purchases.filter((p) => p.ref === 'floss').length, 1);
+    assert.strictEqual(after.owned.filter((i) => i === 'pack_heart').length, 1);
+    assert.strictEqual(after.purchases.filter((p) => p.ref === 'pack_heart').length, 1);
     /* Promo-Codes: prüfen, rabattierter Betrag bei Stripe, 100 % ohne Zahlung, unbekannter Code bricht ab */
     config.promoCodes = new Map([['HALB', 50], ['GRATIS', 100]]);
     const check = (body) => api('POST', '/api/shop/promo', { token: web, body });
-    assert.strictEqual((await check({ code: 'nope', kind: 'item', id: 'wave' })).status, 404);
+    assert.strictEqual((await check({ code: 'nope', kind: 'item', id: 'pack_moon' })).status, 404);
     assert.deepStrictEqual((await check({ code: 'halb', kind: 'plan', id: 'd30' })).data, { code: 'HALB', percent: 50, original: 199, cents: 100 });
-    assert.strictEqual((await check({ code: 'halb', kind: 'item', id: 'wave' })).data.cents, 39, 'unter der Stripe-Grenze kein Rabatt, nie über dem Preis');
-    assert.strictEqual((await buy({ ...ok, kind: 'item', id: 'wave', promo: 'falsch' })).data.error, 'invalid_code');
+    assert.strictEqual((await check({ code: 'halb', kind: 'item', id: 'pack_moon' })).data.cents, 39, 'unter der Stripe-Grenze kein Rabatt, nie über dem Preis');
+    assert.strictEqual((await buy({ ...ok, kind: 'item', id: 'pack_moon', promo: 'falsch' })).data.error, 'invalid_code');
     await buy({ ...ok, kind: 'plan', id: 'd30', promo: 'Halb' });
     assert.strictEqual(fake.stripe.requests.at(-1).form.get('line_items[0][price_data][unit_amount]'), '100');
-    assert.strictEqual((await buy({ ...ok, kind: 'item', id: 'wave', promo: 'GRATIS' })).data.done, true);
-    assert.ok((await api('GET', '/api/me', { token: web })).data.owned.includes('wave'));
+    assert.strictEqual((await buy({ ...ok, kind: 'item', id: 'pack_moon', promo: 'GRATIS' })).data.done, true);
+    assert.ok((await api('GET', '/api/me', { token: web })).data.owned.includes('pack_moon'));
     config.promoCodes = new Map();
     Object.assign(config, { stripeKey: '', stripeWebhookSecret: '' });
-    assert.strictEqual((await buy({ ...ok, kind: 'item', id: 'robot' })).data.error, 'payments_disabled');
+    assert.strictEqual((await buy({ ...ok, kind: 'item', id: 'pack_bolt' })).data.error, 'payments_disabled');
 
     /* Auskunft und Löschung */
     assert.strictEqual((await api('GET', '/api/me/export', { token: web })).data.players.length, 2); // Alice_1 und das per Microsoft verknüpfte Carol_3

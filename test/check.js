@@ -45,9 +45,9 @@ const need = (key) => assert.ok(Object.hasOwn(DICT, key), `Text fehlt: ${key}`);
 const Models = require('../js/models.js');
 const Rigs = require('../js/rigs.js');
 const Sprites = require('../js/cosmetics.js');
-assert.strictEqual(WV.SHOP.length, 71);
-assert.strictEqual(new Set(WV.SHOP.map((s) => s.id)).size, 71);
-assert.strictEqual(WV.SHOP.filter((s) => s.slot === 'emote').length, 16);
+assert.strictEqual(WV.SHOP.length, 55);
+assert.strictEqual(new Set(WV.SHOP.map((s) => s.id)).size, 55);
+assert.strictEqual(WV.SHOP.filter((s) => s.slot === 'emote').length, 0, 'Emotes sind entfernt');
 assert.deepStrictEqual(WV.ITEM_PRICE, { cents: 39, rub: 39 });
 for (const s of WV.SHOP) {
   if (s.slot === 'wings' || s.slot === 'item') {
