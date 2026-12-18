@@ -26,7 +26,7 @@ public final class MenuScreen extends Screen {
     private static final float TEXT = 0.72f, TITLE = 0.8f;
     /** Fenster für Einstellungen und Configs */
     private static final int W = 300, H = 250;
-    private static final int WHITE = 0xFFFFFFFF, SOFT = 0xFF9C9CA6, FAINT = 0x14FFFFFF;
+    private static final int WHITE = 0xFFFFFFFF, SOFT = 0xFFB8BDCE, FAINT = 0x14FFFFFF;
     private static final String[] SWATCHES = {"accent", "#ffffff", "#ff4d5e", "#ff9a3d", "#ffd23f", "#4dff88", "#4fe3ff", "#8fc4ff", "#8f7bff", "#ff74d4"};
     private static final Catalog.Module DESIGN = new Catalog.Module("design", "design", Catalog.THEME);
     /** Icon je Modul; sonst das der Kategorie */
@@ -371,12 +371,15 @@ public final class MenuScreen extends Screen {
             slab(context, x, top, COLUMN, columnHeight, appear);
             List<Catalog.Module> modules = modulesOf(id);
             String title = tr("whitevisuals.category." + id);
+            long active = modules.stream().filter(m -> settings.enabled(m.id())).count();
+            Ui.round(context, x + 7, top + HEAD - 2, COLUMN - 14, 1, 0.5f, 0x21FFFFFF);
+            if (active > 0) Ui.round(context, x + 7, top + HEAD - 2, (COLUMN - 14) * active / modules.size(), 1, 0.5f, Ui.alpha(accent(), 0.92f));
             float tx = x + (COLUMN - Ui.boldWidth(title) * TITLE - 9.5f) / 2;
             Ui.icon(context, columnIcon(id), tx, top + 5.8f, 7, 0xFF000000 | Ui.mix(accent(), 0xFFFFFF, 0.15f));
             context.getMatrices().pushMatrix();
             context.getMatrices().translate(tx + 9.5f, top + 9.3f - 4.3f * TITLE);
             context.getMatrices().scale(TITLE, TITLE);
-            Ui.bold(context, title, 0, 0, 0xFFDCDCE4);
+            Ui.bold(context, title, 0, 0, 0xFFF2F4FF);
             context.getMatrices().popMatrix();
             // Liste der Spalte, scrollt für sich
             paneX = x + 5;

@@ -86,6 +86,7 @@ public final class MainMenu {
 
     public static void render(DrawContext context, int width, int height) {
         sky(0.66f, 0.5f, 0.2f);
+        context.fillGradient(0, 0, width, height, 0x19081124, 0x7510182D);
         int x = left(width), y = top(height);
         Matrix3x2fStack matrices = context.getMatrices();
         float head = arrive(0), name = arrive(1), under = arrive(2);
@@ -95,7 +96,8 @@ public final class MainMenu {
         if (height >= 190) {
             matrices.pushMatrix();
             matrices.translate(x - (1 - name) * 14, y + 17);
-            matrices.scale(1.75f, 1.75f);
+            float heading = Math.min(1.75f, (width - x - 18f) / Math.max(1, Ui.boldWidth(MinecraftClient.getInstance().getSession().getUsername())));
+            matrices.scale(heading, heading);
             Ui.bold(context, Text.translatable("whitevisuals.menu.welcome").getString(), 0, 0, Ui.alpha(0xFFFFFF, name));
             Ui.bold(context, MinecraftClient.getInstance().getSession().getUsername(), 0, 10, Ui.alpha(0xFFFFFF, name));
             matrices.popMatrix();

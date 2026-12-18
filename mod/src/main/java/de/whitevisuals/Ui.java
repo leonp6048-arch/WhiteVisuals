@@ -116,6 +116,7 @@ final class Ui {
         Matrix3x2fStack matrices = context.getMatrices();
         // Schriftgröße aus der Höhe; nur waagrecht gestauchter Text (lange Namen) bleibt gleich hoch und wird schmaler
         float gui = gui(), wanted = em * gui * matrices.m11(), condense = matrices.m00() / matrices.m11();
+        if (!Float.isFinite(condense) || wanted < 1) return;
         int size = nearest(bold ? BOLD_SIZES : SIZES, wanted);
         float rest = wanted / size;
         int px = Math.round((matrices.m00() * x + matrices.m20()) * gui);
@@ -126,7 +127,7 @@ final class Ui {
         matrices.translate(px, baseline);
         if (Math.abs(condense - 1) > 0.01f) matrices.scale(condense, 1);
         // Nur außerhalb der vorhandenen Größen wird nachskaliert
-        if (Math.abs(rest - 1) > 0.075f) matrices.scale(rest, rest);
+        if (Math.abs(rest - 1) > 0.12f) matrices.scale(rest, rest);
         context.drawText(MinecraftClient.getInstance().textRenderer, styled(value, bold, size), 0, -7, faded(argb), false);
         matrices.popMatrix();
     }

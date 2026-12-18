@@ -2289,7 +2289,7 @@ public final class Hud {
             float fade = Math.min(1, (Math.abs(diff) - 6) / 8f); // fast genau vorn: der Punkt selbst ist im Bild
             if (fade <= 0) continue;
             float alpha = fade * (float) Math.max(0.45, 1 - distance / 400);
-            int color = Ui.mix(point.color(), 0xE4E7EE, 0.9f); // fast weiß wie ein Navigationspfeil, leicht getönt
+            int color = Ui.mix(point.color(), 0xE4E7EE, 0.38f); // fast weiß wie ein Navigationspfeil, leicht getönt
             used = navArrow(quads, used, cx, cy, diff, 34, 9, color, alpha);
             if (settings.on("waypoints.arrowdistance")) labels.add(new float[] {navX(cx, diff, 34), navY(cy, diff, 34) + 7, (float) distance, alpha});
         }
@@ -2315,7 +2315,7 @@ public final class Hud {
         float mx = (float) (cx + ux * radius), my = (float) (cy + uy * radius);
         float[][] corner = {{-1, -1, 0, 0}, {1, -1, 1, 0}, {1, 1, 1, 1}, {-1, 1, 0, 1}}; // Bild oben = außen
         for (float[] c : corner) {
-            double lx = c[0] * half, ly = c[1] * half; // erst im Bild, dann gedreht: y zeigt nach außen
+            double lx = c[0] * half * 0.88, ly = c[1] * half * 1.1; // erst im Bild, dann gedreht: y zeigt nach außen
             quads[used++] = (float) (mx + lx * -uy - ly * ux);
             quads[used++] = (float) (my + lx * ux - ly * uy);
             quads[used++] = 0;

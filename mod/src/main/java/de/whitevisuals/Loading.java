@@ -29,13 +29,13 @@ public final class Loading {
     /** progress 0…1, unter 0 = unbekannt */
     public static void draw(DrawContext context, int width, int height, Text status, float progress) {
         long now = System.currentTimeMillis();
-        String text = status == null ? "" : status.getString();
+        String text = status == null ? "" : Ui.fit(status.getString(), Math.max(40, width - 32));
         if (now - lastDraw > 1000) since = now; // neuer Ladevorgang: wieder einblenden
         lastDraw = now;
         MainMenu.sky(0.5f, 0.36f, 0.13f);
         context.fillGradient(0, 0, width, height, 0x00000000, 0x8C000000);
         float appear = Math.min(1, (now - since) / 500f), ease = 1 - (1 - appear) * (1 - appear) * (1 - appear);
-        float cx = width / 2f, y = height * 0.62f;
+        float cx = width / 2f, y = Math.max(12, height * 0.5f - 43);
         Matrix3x2fStack matrices = context.getMatrices();
         matrices.pushMatrix();
         matrices.translate(0, (1 - ease) * 8);

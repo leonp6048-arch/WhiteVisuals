@@ -22,7 +22,7 @@ final class Owned {
 
     /** Alle Shop-Stücke, wie in js/logic.js (SHOP); tools/assets.py prüft, dass beide Listen gleich sind */
     static final Set<String> SHOP = Set.of(
-        "verdant", "sunstrike", "nightshade", "crimson", "raven", "basalt", "glacier", "blossom", "seraph", "obsidian", "sapphire",
+        "verdant", "sunstrike", "nightshade", "crimson", "raven", "basalt", "glacier", "blossom", "seraph", "obsidian", "sapphire", "polarwing", "emberwing", "lilacwing", "tidewing",
         "tidebreaker", "cape_blade", "cape_night", "cape_silver",
         "pumpkinwitch", "voidcap", "limeslime", "springfruit", "halo", "stoneguard", "desertmask", "deepsea", "bearcap", "rustplate",
         "capybara", "chicken", "frogking", "sheep", "crown", "wizard", "mushroom", "headphones", "cowboy", "astronaut",

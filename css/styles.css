@@ -972,3 +972,10 @@ h2 { font-size: clamp(1.7rem, 3.4vw, 2.6rem); font-weight: 700; letter-spacing: 
 /* Kopf: Stern, darunter groß der Name, darunter kleiner der Satz */
 .hero-name { margin: -6px 0 0; font-size: clamp(3rem, 8.4vw, 6.2rem); font-weight: 800; line-height: 1; letter-spacing: -.045em; }
 .hero-w-copy .hero-head { display: block; font-size: clamp(1.2rem, 2.2vw, 1.7rem); font-weight: 650; letter-spacing: -.02em; line-height: 1.3; color: rgb(255 255 255 / .88); }
+
+/* Suche im Cosmetics-Shop */
+.catalog-search { display: flex; align-items: center; gap: 16px; max-width: 480px; margin: 0 auto 30px; }
+.catalog-search input { flex: 1; min-width: 0; background: transparent; color: inherit; border: 1px solid rgb(255 255 255 / .2); border-radius: 12px; padding: 13px 18px; font: inherit; }
+.catalog-search input:focus { outline: 2px solid var(--brand); outline-offset: 3px; }
+#cosCount { font-variant-numeric: tabular-nums; opacity: .78; }
+.shop-grid .item[hidden] { display: none; }

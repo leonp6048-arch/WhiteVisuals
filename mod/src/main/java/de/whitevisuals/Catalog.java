@@ -108,10 +108,10 @@ public final class Catalog {
             toggle("crosshair.reload", true), choice("crosshair.reloadstyle", "ring", "ring", "bar", "sides", "dots"), color("crosshair.reloadcolor", "accent"),
             slider("crosshair.reloadsize", 10, 5, 30), slider("crosshair.reloadthick", 2, 1, 5), toggle("crosshair.reloadready", true));
 
-        module("targetfx", "effects", choice("targetfx.mode", "orbits", "orbits", "orbitcrystals", "ghosts", "pointers", "ring", "marker", "contour", "crystals", "nova", "cube", "halo", "spiral", "brackets"),
+        module("targetfx", "effects", choice("targetfx.mode", "orbits", "orbits", "orbitcrystals", "ghosts", "pointers", "ring", "marker", "contour", "crystals", "nova", "cube", "halo", "spiral", "brackets", "eclipse", "starfall"),
             color("targetfx.color", "#8fc4ff"), color("targetfx.color2", "#ffffff"), color("targetfx.hit", "#ff3b50"), slider("targetfx.speed", 100, 20, 250), slider("targetfx.size", 100, 60, 160),
             slider("targetfx.count", 8, 3, 16), slider("targetfx.height", 100, 40, 160), slider("targetfx.spin", 100, 0, 300), toggle("targetfx.glow", true),
-            slider("targetfx.crystals", 28, 6, 64), choice("targetfx.crystalstyle", "neon", "neon", "glass", "solid", "shards"),
+            slider("targetfx.crystals", 28, 6, 64), choice("targetfx.crystalstyle", "neon", "neon", "glass", "solid", "shards", "prismhelix", "corona"),
             choice("targetfx.whirl", "always", "always", "onhit", "off"), slider("targetfx.whirlduration", 1000, 200, 3000), color("targetfx.whirlcolor", "#ffffff"),
             slider("targetfx.whirlsize", 100, 40, 250), slider("targetfx.whirlarms", 7, 3, 12), slider("targetfx.whirlspeed", 100, 0, 300),
             toggle("targetfx.heat", true), slider("targetfx.heatstrength", 50, 0, 100));
@@ -138,6 +138,7 @@ public final class Catalog {
         module("hat", "cosmetics", color("hat.color", "accent"), slider("hat.size", 55, 30, 90),
             choice("hat.mode", "normal", "normal", "gradient", "outline", "ghosts", "ghosts2", "ghosts3"), color("hat.color2", "#4fe3ff"), choice("hat.display", "self", "self", "friends", "players"), slider("hat.height", 50, 20, 120), slider("hat.speed", 100, 0, 300), slider("hat.opacity", 100, 20, 100), toggle("hat.always", false),
             slider("hat.padding", 0, 0, 60), slider("hat.trail", 4, 2, 8), slider("hat.coloroffset", 0, 0, 100));
+        module("wardenflash", "effects", color("wardenflash.color", "#ffffff"));
         module("hitcolor", "effects", color("hitcolor.color", "#ff3b50"), choice("hitcolor.style", "solid", "solid", "pulse", "burn"), color("hitcolor.color2", "#ffffff"),
             slider("hitcolor.strength", 100, 20, 140), slider("hitcolor.duration", 600, 150, 2000));
         module("tnttimer", "effects");
@@ -199,7 +200,7 @@ public final class Catalog {
         // Cosmetics der Website (Shop und Launcher), als Voxel-Modelle am eigenen Spieler
         module("picture", "cosmetics", choice("picture.image", "heart", "heart", "star", "crown", "ghost", "flame", "moon", "custom"), choice("picture.target", "self", "self", "friends", "all"),
             slider("picture.size", 100, 40, 250), slider("picture.height", 20, 0, 150), toggle("picture.spin", false));
-        module("wings", "cosmetics", choice("wings.design", "verdant", "verdant", "sunstrike", "nightshade", "crimson", "raven", "basalt", "glacier", "blossom", "seraph", "obsidian", "sapphire", "wing_dragon", "wing_phoenix", "wing_butterfly", "wing_mecha"), toggle("wings.flap", true),
+        module("wings", "cosmetics", choice("wings.design", "verdant", "verdant", "sunstrike", "nightshade", "crimson", "raven", "basalt", "glacier", "blossom", "seraph", "obsidian", "sapphire", "wing_dragon", "wing_phoenix", "wing_butterfly", "wing_mecha", "polarwing", "emberwing", "lilacwing", "tidewing"), toggle("wings.flap", true),
             color("wings.tint", "#ff3b50"), slider("wings.tintstrength", 0, 0, 100));
         module("headwear", "cosmetics", choice("headwear.design", "halo", "catears", "foxears", "bandana", "pumpkinwitch", "voidcap", "limeslime", "springfruit", "halo", "stoneguard", "desertmask", "deepsea", "bearcap", "rustplate", "capybara", "chicken", "frogking", "sheep",
             "crown", "wizard", "mushroom", "headphones", "cowboy", "astronaut", "headset_studio", "headset_neon", "headset_gamer", "headset_aurora", "headset_mono"),
@@ -279,7 +280,7 @@ public final class Catalog {
         module("wetworld", "world", slider("wetworld.reflection", 60, 0, 100), slider("wetworld.wetness", 40, 0, 100), slider("wetworld.softness", 30, 0, 100),
             slider("wetworld.activity", 50, 0, 100), slider("wetworld.distortion", 40, 0, 100), toggle("wetworld.splashes", true), toggle("wetworld.rainonly", false),
             choice("wetworld.quality", "medium", "low", "medium", "high"), toggle("wetworld.rainsounds", false), slider("wetworld.rainvolume", 50, 0, 100), slider("wetworld.splashstrength", 100, 30, 300), slider("wetworld.wavelife", 1, 1, 5));
-        module("butterflies", "world", choice("butterflies.style", "normal", "normal", "void", "aura", "bfglass"), color("butterflies.color", "#8a5cff"), slider("butterflies.radius", 12, 4, 32), slider("butterflies.density", 30, 5, 100), slider("butterflies.size", 100, 50, 250),
+        module("butterflies", "world", choice("butterflies.style", "normal", "normal", "void", "aura", "bfglass"), color("butterflies.color", "#8a5cff"), color("butterflies.color2", "#98eaff"), slider("butterflies.radius", 12, 4, 32), slider("butterflies.density", 30, 5, 100), slider("butterflies.size", 100, 50, 250),
             slider("butterflies.spawnrate", 100, 20, 400), slider("butterflies.auraradius", 16, 6, 60), toggle("butterflies.sparks", true));
         module("birds", "world", choice("birds.species", "ravens", "ravens", "crows", "gulls", "falcons", "owls", "doves", "mix"),
             slider("birds.amount", 8, 1, 30), slider("birds.height", 24, 6, 80), slider("birds.speed", 100, 20, 300), slider("birds.radius", 18, 6, 60),

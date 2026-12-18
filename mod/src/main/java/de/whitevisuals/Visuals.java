@@ -1306,6 +1306,7 @@ public final class Visuals {
                 default -> { }
             }
         }
+        if (on("wardenflash") && Stats.target() instanceof net.minecraft.entity.mob.WardenEntity warden && warden.hurtTime > 0) color = settings.color("wardenflash.color");
         int alpha = on("hitcolor") ? Math.round(settings.number("hitcolor.strength") / 100f * 0xB2) : 0xB2;
         int wanted = (alpha << 24) | color;
         if (wanted == hitColor) return;

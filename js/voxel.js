@@ -362,7 +362,8 @@
   const scale = (x, y = x, z = y) => new Float32Array([x, 0, 0, 0, 0, y, 0, 0, 0, 0, z, 0, 0, 0, 0, 1]);
 
   function drawWings(model, root, t, fast, [x, y, z], size) {
-    const flap = 0.42 + Math.sin(t * (fast ? 5 : 2.2)) * 0.26;
+    const phase = t * (fast ? 5 : 2.2);
+    const flap = 0.46 + Math.sin(phase) * 0.25 + 0.055 * Math.sin(phase * 2 - 0.75);
     for (const side of [1, -1]) draw(model.mesh, model.key, chain(root, move(side * x, y, z), scale(side * size, size, size), rotY(flap)));
   }
 

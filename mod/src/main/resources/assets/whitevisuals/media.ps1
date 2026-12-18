@@ -57,9 +57,15 @@ $last = ''
 $lastTrack = ''
 while ($true) {
     if ($parent -and -not (Get-Process -Id $parent -ErrorAction SilentlyContinue)) { exit }
+    $cover = ""
     $line = '{"title":"","artist":"","app":"","playing":false,"cover":""}'
     try {
         $session = $manager.GetCurrentSession()
+        foreach ($candidate in $manager.GetSessions()) {
+            if ($candidate.GetPlaybackInfo().PlaybackStatus -ne 'Playing') { continue }
+            if ($candidate.SourceAppUserModelId -match 'Spotify') { $session = $candidate; break }
+            if ($null -eq $session -or $session.GetPlaybackInfo().PlaybackStatus -ne 'Playing') { $session = $candidate }
+        }
         if ($null -ne $session) {
             $props = Await ($session.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
             if ($null -ne $props -and $props.Title) {
@@ -68,14 +74,15 @@ while ($true) {
                 $cover = ''
                 if ($track -ne $lastTrack) { try { $cover = Cover $props } catch { $cover = '' } }
                 $line = [ordered]@{ title = [string]$props.Title; artist = [string]$props.Artist; app = [string]$session.SourceAppUserModelId; playing = $playing; cover = $cover; track = $track } | ConvertTo-Json -Compress
-                $lastTrack = $track
+                if ($cover) { $lastTrack = $track }
             }
         }
     } catch {
         # Wiedergabe gerade nicht lesbar: als „nichts läuft“ melden
     }
+    if ($null -eq $session) { $lastTrack = "" }
     $key = $line -replace '"cover":"[^"]*",?', ''
-    if ($key -ne $last) {
+    if ($key -ne $last -or $cover) {
         $last = $key
         [Console]::Out.WriteLine($line)
         [Console]::Out.Flush()

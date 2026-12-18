@@ -219,6 +219,7 @@ ICONS = {
     "jump": lambda p: (p.line((128, 180), (128, 50)), p.fill([(128, 20), (90, 70), (166, 70)]), p.d.ellipse([40, 196, 216, 236], outline=255, width=W - 4)),
     "trails": lambda p: [p.dot(40 + i * 40, 200 - i * 34 + (i % 2) * 18, 18 - i) for i in range(5)],
     "hat": lambda p: (p.rect(76, 40, 104, 130, 12, glass=True), p.line((30, 176), (226, 176)), p.line((76, 140), (180, 140))),
+    "wardenflash": lambda p: (p.line(*[(128 + math.cos(t * 0.35) * (14 + t * 4.2), 128 + math.sin(t * 0.35) * (14 + t * 4.2)) for t in range(0, 26)]), p.dot(128, 128, 14)),
     "hitcolor": lambda p: (p.circle(128, 128, 96), p.d.pieslice([32, 32, 224, 224], 90, 270, fill=GLASS * 2)),
     "tnttimer": lambda p: (p.rect(30, 70, 150, 150, 10, glass=True), p.line((30, 120), (180, 120)), p.line((30, 170), (180, 170)), clock(p, 190, 60, 44)),
     "killfx": lambda p: (p.d.chord([46, 30, 210, 194], 150, 390, fill=GLASS, outline=255, width=W), p.rect(80, 160, 96, 60, 10), p.dot(96, 112, 22), p.dot(160, 112, 22)),

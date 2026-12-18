@@ -83,7 +83,7 @@ final class HandShader {
      */
     private static void lean(MinecraftClient client, float sway) {
         long now = System.nanoTime();
-        float seconds = leanFrame == 0 ? 0.016f : Math.min(0.1f, (now - leanFrame) / 1e9f);
+        float seconds = leanFrame == 0 ? 0.016f : Math.clamp((now - leanFrame) / 1e9f, 0.001f, 0.1f);
         leanFrame = now;
         var velocity = client.player.getVelocity();
         double yaw = Math.toRadians(client.player.getYaw());
@@ -100,7 +100,10 @@ final class HandShader {
         lastPitch = pitch2;
         float camX = Math.max(-1, Math.min(1, turn / 260f)), camY = Math.max(-1, Math.min(1, -nod / 260f));
         float fireGoalX = Math.max(-1, Math.min(1, goalX * (0.4f + sway) + camX * sway * 1.4f)), fireGoalY = Math.max(-1, Math.min(1, goalY * (0.4f + sway) + camY * sway));
-        float quick = 1 - (float) Math.exp(-seconds * 9); // Feuer folgt schneller, schwingt beim Anhalten nach
+        float quick = 1 - (float) Math.exp(-seconds * 12); // Feuer folgt schneller, schwingt beim Anhalten nach
+        float breath = (float) Math.sin(System.nanoTime() * 4.8e-9);
+        fireGoalX = Math.clamp(fireGoalX + breath * 0.055f * sway, -1f, 1f);
+        fireGoalY = Math.clamp(fireGoalY - (float) velocity.y * 0.7f * sway, -1f, 1f);
         fireX += (fireGoalX - fireX) * quick;
         fireY += (fireGoalY - fireY) * quick;
     }

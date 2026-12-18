@@ -614,9 +614,9 @@ public final class Cosmetics {
                 if (worn.wings() != null) {
                     Mesh wing = sprite(worn.wings());
                     float speed = walking ? 5 : 2.2f;
-                    float flap = worn.flap() ? 0.42f + (float) Math.sin(t * speed) * 0.26f : 0.42f;
+                    float flap = worn.flap() ? 0.46f + (float) (0.25 * Math.sin(t * speed) + 0.055 * Math.sin(t * speed * 2 - 0.75)) : 0.42f;
                     for (int side = -1; side <= 1; side += 2) {
-                        Matrix4f at = figure(0, 0).translate(side * 1.4f, 20.5f, packed ? -8 : -3.6f).scale(side * 0.66f, 0.66f, 0.66f).rotateY(flap);
+                        Matrix4f at = figure(0, 0).translate(side * 1.4f, 20.5f, packed ? -8 : -3.6f).scale(side * 0.66f, 0.66f, 0.66f).rotateY(flap).rotateZ(worn.flap() ? 0.065f * (float) Math.cos(t * speed) : 0f);
                         Cosmetics.draw(matrices, queue, wing, at, light, wingTint);
                     }
                 }

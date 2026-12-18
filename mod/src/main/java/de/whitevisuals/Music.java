@@ -29,7 +29,7 @@ final class Music {
 
     private static final Track NONE = new Track("", "", false);
     private static final Identifier COVER = Identifier.of("whitevisuals", "dynamic/music_cover");
-    private static Process process;
+    private static volatile Process process;
     private static volatile Track track = NONE;
     /** Neues Cover aus dem Helfer, wird im Render-Thread zur Textur */
     private static volatile byte[] pendingCover;
@@ -45,9 +45,15 @@ final class Music {
     /** Helfer starten oder beenden; gefahrlos jedes Bild aufrufbar */
     static void want(boolean on) {
         on &= supported();
+        if (process != null && !process.isAlive()) {
+            process = null;
+            track = NONE;
+            pendingCover = new byte[0];
+        }
         if (on == (process != null)) return;
         if (!on) {
             process.destroy();
+            pendingCover = new byte[0];
             process = null;
             track = NONE;
             return;
@@ -90,7 +96,7 @@ final class Music {
             Track next = new Track(clip(o.get("title").getAsString()), clip(o.get("artist").getAsString()), o.get("playing").getAsBoolean());
             String cover = o.has("cover") ? o.get("cover").getAsString() : "";
             if (!cover.isEmpty() && cover.length() < 200_000) pendingCover = Base64.getDecoder().decode(cover);
-            else if (!next.title().equals(track.title())) pendingCover = new byte[0]; // neuer Titel ohne Bild: altes weg
+            else if (!next.title().equals(track.title()) || !next.artist().equals(track.artist())) pendingCover = new byte[0]; // neuer Titel ohne Bild: altes weg
             if (!next.equals(track)) changedAt = System.currentTimeMillis();
             track = next;
         } catch (Exception broken) {
@@ -140,8 +146,8 @@ final class Music {
         upload();
         Track now = track;
         String artist = now.artist().isEmpty() ? "" : now.artist();
-        int max = 170;
-        String title = fit(now.title(), max, true);
+        int max = Math.clamp(screen - 68, 42, 205);
+        String title = fit(now.title(), artist.isEmpty() ? max : (int)(max * 0.67), true);
         artist = fit(artist, max - Ui.boldWidth(title) - 8, false);
         float text = Ui.boldWidth(title) + (artist.isEmpty() ? 0 : 6 + Ui.width(artist));
         float w = 8 + 13 + 6 + text + 8 + 11 + 8, h = 17;

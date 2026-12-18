@@ -63,13 +63,13 @@ public final class InvStyle {
         HandledScreenAccessor at = (HandledScreenAccessor) screen;
         int x = at.whitevisuals$x(), y = at.whitevisuals$y(), w = at.whitevisuals$width(), h = at.whitevisuals$height();
         switch (style) {
-            case "dark" -> Ui.round(context, x, y, w, h, 8, f(0xF2101014));
+            case "dark" -> Ui.round(context, x, y, w, h, 8, f(0xF5121520));
             case "light" -> {
                 Ui.round(context, x, y, w, h, 8, f(0xF5F2F2F6));
                 Ui.outline(context, x, y, w, h, 8, f(0xFFFFFFFF));
             }
             case "neon" -> {
-                Hud.glow(context, x, y, w, h, 10, accent, 0.6f * fade);
+                Hud.glow(context, x, y, w, h, 10, accent, 0.24f * fade);
                 Ui.round(context, x, y, w, h, 10, f(0xF4050507));
                 Ui.outline(context, x, y, w, h, 10, Ui.alpha(accent, 0.9f * fade));
             }
@@ -80,7 +80,7 @@ public final class InvStyle {
             }
             case "outline" -> Ui.outline(context, x, y, w, h, 9, Ui.alpha(accent, 0.85f * fade)); // nur ein feiner Rahmen
             case "smoke" -> { // dunkles Rauchglas, feiner heller Rand
-                Ui.round(context, x, y, w, h, 9, Ui.alpha(0x0B0B10, 0.72f * fade));
+                Ui.round(context, x, y, w, h, 9, Ui.alpha(0x101524, 0.86f * fade));
                 Ui.outline(context, x, y, w, h, 9, Ui.alpha(0xFFFFFF, 0.12f * fade));
             }
             case "carbon" -> { // tiefschwarz mit Sternen, Rand in der Farbe
@@ -88,6 +88,11 @@ public final class InvStyle {
                 Ui.outline(context, x, y, w, h, 9, Ui.alpha(accent, 0.45f * fade));
             }
             default -> Ui.card(context, x, y, w, h, 10, accent, 0.92f * fade); // glass
+        }
+        if (screen instanceof net.minecraft.client.gui.screen.ingame.GenericContainerScreen chest) {
+            float divider = y + 18 + chest.getScreenHandler().getRows() * 18;
+            Ui.round(context, x + 7, divider, w - 14, 1, 0.5f, Ui.alpha(accent, 0.46f * fade));
+            Ui.round(context, x + 7, y + h - 25, w - 14, 19, 3, Ui.alpha(accent, 0.13f * fade));
         }
         for (Slot slot : screen.getScreenHandler().slots) {
             if (!slot.isEnabled()) continue;
@@ -148,36 +153,36 @@ public final class InvStyle {
     public static boolean eatHint(DrawContext context, int x, int y, int color) {
         if (!on()) return false;
         float pulse = 0.55f + 0.25f * (float) Math.sin(System.currentTimeMillis() / 220.0);
-        Ui.round(context, x - 0.5f, y - 0.5f, 17, 17, 4, Ui.alpha(color, pulse * 0.6f));
-        Ui.outline(context, x - 0.5f, y - 0.5f, 17, 17, 4, Ui.alpha(color, 0.95f));
+        Ui.round(context, x - 0.5f, y - 0.5f, 17, 17, 2, Ui.alpha(color, pulse * 0.6f));
+        Ui.outline(context, x - 0.5f, y - 0.5f, 17, 17, 2, Ui.alpha(color, 0.95f));
         return true;
     }
 
     private static void slot(DrawContext context, String style, int accent, float x, float y) {
         switch (style) {
-            case "dark" -> Ui.round(context, x, y, 17, 17, 4, f(0xFF1E1E25));
+            case "dark" -> Ui.round(context, x, y, 17, 17, 2, f(0xFF212635));
             case "light" -> {
-                Ui.round(context, x, y, 17, 17, 4, f(0xFFB4B4BE)); // dunkel genug für die weißen Stapelzahlen
-                Ui.outline(context, x, y, 17, 17, 4, f(0xFF9C9CA6));
+                Ui.round(context, x, y, 17, 17, 2, f(0xFFB4B4BE)); // dunkel genug für die weißen Stapelzahlen
+                Ui.outline(context, x, y, 17, 17, 2, f(0xFF9C9CA6));
             }
             case "neon" -> {
-                Ui.round(context, x, y, 17, 17, 4, f(0xFF0C0C10));
-                Ui.outline(context, x, y, 17, 17, 4, f(Ui.alpha(accent, 0.55f)));
+                Ui.round(context, x, y, 17, 17, 2, f(0xFF0C0C10));
+                Ui.outline(context, x, y, 17, 17, 2, f(Ui.alpha(accent, 0.29f)));
             }
-            case "minimal" -> Ui.round(context, x, y, 17, 17, 5, f(0xA0000000));
+            case "minimal" -> Ui.round(context, x, y, 17, 17, 2, f(0xA0000000));
             case "frost" -> Ui.round(context, x, y, 17, 17, 3, f(0xD04A4C55));
             case "smoke" -> {
-                Ui.round(context, x, y, 17, 17, 4, f(Ui.alpha(0xFFFFFF, 0.1f)));
-                Ui.outline(context, x, y, 17, 17, 4, f(Ui.alpha(0xFFFFFF, 0.1f)));
+                Ui.round(context, x, y, 17, 17, 2, f(Ui.alpha(0xFFFFFF, 0.1f)));
+                Ui.outline(context, x, y, 17, 17, 2, f(Ui.alpha(0xFFFFFF, 0.1f)));
             }
-            case "outline" -> Ui.outline(context, x, y, 17, 17, 4, f(Ui.alpha(accent, 0.4f)));
+            case "outline" -> Ui.outline(context, x, y, 17, 17, 2, f(Ui.alpha(accent, 0.4f)));
             case "carbon" -> {
-                Ui.round(context, x, y, 17, 17, 4, f(0xFF0E0E12));
-                Ui.outline(context, x, y, 17, 17, 4, f(0x1FFFFFFF));
+                Ui.round(context, x, y, 17, 17, 2, f(0xFF0E0E12));
+                Ui.outline(context, x, y, 17, 17, 2, f(0x1FFFFFFF));
             }
             default -> {
-                Ui.round(context, x, y, 17, 17, 5, f(0x24FFFFFF));
-                Ui.outline(context, x, y, 17, 17, 5, f(0x1FFFFFFF));
+                Ui.round(context, x, y, 17, 17, 2, f(0x24FFFFFF));
+                Ui.outline(context, x, y, 17, 17, 2, f(0x1FFFFFFF));
             }
         }
     }

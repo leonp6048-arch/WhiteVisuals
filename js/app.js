@@ -420,6 +420,22 @@
     return `<canvas class="view fill" ${attrs} data-look="${s.slot}:${s.id}" role="img" aria-label="${itemTitle(s.id)}"></canvas>`;
   }
 
+  /* Suche im Shop: blendet Karten aus, deren Name nicht passt */
+  function searchCosmetics() {
+    const field = $('#cosSearch');
+    field.placeholder = t('cos.search');
+    field.setAttribute('aria-label', field.placeholder);
+    const query = field.value.trim().toLocaleLowerCase();
+    const cards = $$('#shopGrid [data-item-card]');
+    let count = 0;
+    for (const card of cards) {
+      card.hidden = !card.querySelector('h3').textContent.toLocaleLowerCase().includes(query);
+      if (!card.hidden) count++;
+    }
+    $('#cosCount').textContent = `${count} / ${cards.length}`;
+  }
+  $('#cosSearch').addEventListener('input', searchCosmetics);
+
   function buildShop() {
     $('#shopSub').textContent = t('shop.sub', { price: itemPrice() });
     $('#shopFilters').innerHTML = tabButtons('shopFilter', [['all', t('cat.all')], ...shopSlots.map((slot) => [slot, t(`slot.${slot}`)])]);
@@ -438,6 +454,7 @@
       canvas.look = { [slot]: id };
     });
     updateShop();
+    searchCosmetics();
   }
 
   function updateShop() {

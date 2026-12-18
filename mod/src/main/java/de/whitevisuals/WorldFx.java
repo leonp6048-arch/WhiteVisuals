@@ -481,6 +481,18 @@ final class WorldFx {
         LivingEntity extra = Visuals.extraTarget; // von einem Addon gesetzt: Zieleffekt auch ohne eigenen Schlag
         if (extra != null && extra.isAlive() && extra != client.player) target(extra, tickDelta, now);
         else if (!Visuals.extraTargetOnly && settings.enabled("targetfx") && target != null && target != client.player) target(target, tickDelta, now);
+        if (settings.enabled("wardenflash") && target instanceof net.minecraft.entity.mob.WardenEntity && target.hurtTime > 0) {
+            double progress = 1 - Math.clamp((target.hurtTime - tickDelta) / 10.0, 0.0, 1.0);
+            Vec3d origin = target.getLerpedPos(tickDelta);
+            Vec3d previous = null;
+            for (int i = 0; i <= 56; i++) {
+                double u = i / 56.0, a = u * Math.PI * 4 + progress * 5;
+                double r = target.getWidth() * (0.68 + progress * 0.72);
+                Vec3d at = origin.add(Math.cos(a) * r, target.getHeight() * u, Math.sin(a) * r);
+                if (previous != null) line(previous, at, 0.032, settings.color("wardenflash.color"), (float) (1 - progress));
+                previous = at;
+            }
+        }
         if (settings.enabled("jump")) jumpRings(now);
         if (!kills.isEmpty()) kills(now);
         if (!damages.isEmpty()) damages(now);
@@ -1214,6 +1226,21 @@ final class WorldFx {
                     if (glow && (now / 90 + i * 7) % 23 == 0) orb(centre.add(axis.multiply(0.25 * size)), 0.12 * size, 0xFFFFFF, 0.9f); // Funkeln
                 }
             }
+            case "eclipse", "starfall" -> {
+                boolean rain = settings.get("targetfx.mode").equals("starfall");
+                int pieces = Math.round(settings.number("targetfx.count")) * 2;
+                for (int i = 0; i < pieces; i++) {
+                    double phase = i * 2.399963 + time * (rain ? 0.35 : 1.65);
+                    double life = (i * 0.618034 + time * 0.72) % 1;
+                    double lift = rain ? height * (0.55 - life) : Math.sin(phase * 2) * height * 0.19;
+                    Vec3d axis = new Vec3d(Math.cos(phase), 0, Math.sin(phase));
+                    Vec3d at = chest.add(axis.multiply(radius * (1.2 + Stats.hitFade() * 0.35))).add(0, lift, 0);
+                    double scale = size * (rain ? Math.sin(Math.PI * life) : 0.8 + 0.2 * Math.cos(phase * 3));
+                    int tone = Ui.mix(color, second, (float) life);
+                    crystal(at, rain ? new Vec3d(0, 1, 0) : axis, 0.16 * scale, tone);
+                    if (settings.on("targetfx.glow")) orb(at, 0.36 * scale, tone, 0.22f);
+                }
+            }
             case "nova" -> nova(target, base, chest, height, radius, time, size, color, second, now);
             case "crystals" -> {
                 for (int i = 0; i < 8; i++) {
@@ -1267,9 +1294,10 @@ final class WorldFx {
                 for (int strand = 0; strand < 2; strand++) {
                     Vec3d previous = null;
                     for (int i = 0; i <= 60; i++) {
-                        double u = i / 60.0, a = u * Math.PI * 6 + time * 2.4 + strand * Math.PI;
-                        Vec3d point = base.add(Math.cos(a) * radius, u * height, Math.sin(a) * radius);
-                        if (previous != null) line(previous, point, 0.04, strand == 0 ? color : second, (float) (0.35 + 0.65 * Math.sin(Math.PI * u)));
+                        double u = i / 60.0, a = u * Math.PI * 4.5 + time * 2.4 + strand * Math.PI;
+                        double twistRadius = radius * (0.86 + 0.16 * Math.sin(u * Math.PI) + Stats.hitFade() * 0.28);
+                        Vec3d point = base.add(Math.cos(a) * twistRadius, u * height, Math.sin(a) * twistRadius);
+                        if (previous != null) line(previous, point, 0.022 * size, Ui.mix(color, second, (float) (strand == 0 ? u : 1 - u)), (float) (0.35 + 0.65 * Math.sin(Math.PI * u)));
                         previous = point;
                     }
                 }
@@ -2064,8 +2092,9 @@ final class WorldFx {
         for (Mote mote : motes) {
             double age = (now - mote.born) / 1000.0;
             float life = (float) ((now - mote.born) / (double) mote.life);
-            float fade = Math.min(1, Math.min(life * 5, (1 - life) * 3));
-            Vec3d p = mote.at.add(mote.drift.multiply(age)).add(Math.sin(age * 1.3 + mote.born % 97) * 0.15, 0, Math.cos(age * 1.1 + mote.born % 53) * 0.15);
+            float fade = Math.clamp(Math.min(life * 5, (1 - life) * 3), 0f, 1f);
+            fade = fade * fade * (3 - 2 * fade);
+            Vec3d p = mote.at.add(mote.drift.multiply(age)).add(Math.sin(age * 1.3 + mote.born % 97) * 0.18, 0.08 * Math.sin(age * 1.5 + mote.born % 31), Math.cos(age * 1.1 + mote.born % 53) * 0.18);
             Vec3d toward = p.subtract(eye);
             if (toward.lengthSquared() > moteRange * moteRange * 2.6 || outside(p.x, p.y, p.z, Math.max(0.6, mote.size * 3))) continue; // nicht sichtbar: nicht zeichnen
             // dicht vor der Kamera verzerrt die Perspektive einen Würfel zum riesigen Keil: dort weich ausblenden
@@ -3183,12 +3212,21 @@ final class WorldFx {
         for (int i = 0; i < count; i++) {
             // gleichmäßig auf der Kugel (Fibonacci), dann langsam um die Hochachse gedreht
             double y = 1 - 2 * (i + 0.5) / count, ring = Math.sqrt(1 - y * y), a = i * 2.39996 + time * 0.6 * spin;
+            if (style.equals("prismhelix")) {
+                y = 2 * ((i / (double) count + time * 0.16 * spin) % 1) - 1;
+                ring = 1;
+                a = y * 4.7 + (i % 2) * Math.PI + time * spin;
+            } else if (style.equals("corona")) {
+                a = i * Math.PI * 2 / count + time * spin;
+                y = Math.sin(a * 3 + time) * 0.23;
+                ring = 1;
+            }
             double far = radius * 1.45 * burst * (1 + 0.06 * Math.sin(time * 2 + i));
             Vec3d out = new Vec3d(Math.cos(a) * ring, y * Math.max(0.9, height * 0.55 / Math.max(0.3, radius)), Math.sin(a) * ring).normalize();
             Vec3d centre = chest.add(out.x * far, out.y * height * 0.6 * burst, out.z * far);
             double length = (0.16 + 0.07 * ((i * 0.618) % 1)) * size;
             int tone = Ui.mix(color, second, (float) ((i * 0.37) % 1) * 0.6f);
-            if (style.equals("shards")) {
+            if (style.equals("shards") || style.equals("prismhelix") || style.equals("corona")) {
                 crystal(centre, out, length * 1.3, tone);
                 if (glow) orb(centre, length * 2.4, tone, 0.16f);
                 continue;
@@ -5965,7 +6003,7 @@ final class WorldFx {
         double rate = settings.number("butterflies.spawnrate") / 100.0;
         if (!aura && now - butterflyScan > 250 / rate) {
             butterflyScan = now;
-            butterflyList.removeIf(b -> b.spot().squaredDistanceTo(feet.x, b.spot().y, feet.z) > (radius + 4.0) * (radius + 4.0));
+            butterflyList.removeIf(b -> b.spot().squaredDistanceTo(feet) > (radius + 4.0) * (radius + 4.0));
             // nach und nach auffüllen (je Suche höchstens 4), damit beim Laufen keine Welle auf einmal erscheint
             for (int tries = 0; tries < Math.max(1, Math.round(12 * rate)) && butterflyList.size() < wanted; tries++) {
                 int x = (int) Math.floor(feet.x) + random.nextInt(radius * 2 + 1) - radius, z = (int) Math.floor(feet.z) + random.nextInt(radius * 2 + 1) - radius;
@@ -6003,7 +6041,7 @@ final class WorldFx {
                 double an = t * speed * dir + i * Math.PI * 2 / count, r = ring * (0.8 + 0.35 * hash(i, 6)) * (1 + 0.1 * Math.sin(t * 1.3 + i));
                 double y = centre.y + 0.4 + 1.4 * hash(i, 7) + 0.25 * Math.sin(t * 1.7 + i * 2);
                 double yaw = an + dir * Math.PI / 2;
-                poses.add(new double[] {centre.x + Math.cos(an) * r, y, centre.z + Math.sin(an) * r, yaw, 0.15 + 0.75 * Math.abs(Math.sin(t * 14 + i)), 1, i * 7919});
+                poses.add(new double[] {centre.x + Math.cos(an) * r, y, centre.z + Math.sin(an) * r, yaw, 0.15 + 0.38 * (1 - Math.cos(t * (12 + hash(i, 3) * 3) + i)), 1, i * 7919});
             }
         } else for (Butterfly b : butterflyList) {
             if (b.spot().squaredDistanceTo(eye) > 56 * 56) continue;
@@ -6026,7 +6064,7 @@ final class WorldFx {
             Vec3d p = new Vec3d(pose[0], pose[1], pose[2]);
             Vec3d along = new Vec3d(Math.cos(yaw), 0, Math.sin(yaw)), side = new Vec3d(-Math.sin(yaw), 0, Math.cos(yaw));
             double w = 0.22 * size, h = 0.2 * size;
-            int tone = Ui.mix(color, 0xFFFFFF, (float) hash(i, 4) * 0.3f);
+            int tone = Ui.mix(color, settings.color("butterflies.color2"), (float) hash(i, 4));
             for (int s2 = -1; s2 <= 1; s2 += 2) {
                 Vec3d out = side.multiply(s2 * Math.cos(flap) * w).add(0, Math.sin(flap) * w, 0);
                 Vec3d front = p.add(along.multiply(h)), back = p.add(along.multiply(-h));
