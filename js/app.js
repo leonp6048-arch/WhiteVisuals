@@ -915,38 +915,85 @@
   // Service Worker (sw.js) fügt die Setup-Teile beim Herunterladen zusammen: der Download startet sofort
   if (STATIC && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
-  async function joinSetup() {
-    if (joining) return;
-    if (navigator.serviceWorker?.controller && STATIC[3]) {
-      location.assign(`download/AetherisClient-Setup.exe?src=${encodeURIComponent(DOWNLOAD_URL)}&n=${STATIC[0]}&size=${STATIC[3]}`);
-      setTimeout(() => openInfo(t('static.doneTitle'), `<p>${t('static.done')}</p><a class="btn btn-lg" href="${STATIC[2]}" download>${t('static.mod')}</a>`), 800);
+  /* Launcher je System (meta wv-files, gesetzt von launcher/tools/pages.js): Pfad|Teile|sha256|Größe */
+  const FILES = (document.querySelector('meta[name="wv-files"]')?.content || '').split(' ').filter(Boolean).map((entry) => {
+    const [src, parts, sha, size] = entry.split('|');
+    return { src, name: src.split('/').pop(), parts: Number(parts), sha, size: Number(size) };
+  });
+  const fileFor = (name) => FILES.find((file) => file.name === name);
+  const SETUP = { src: DOWNLOAD_URL, name: 'AetherisClient-Setup.exe', parts: Number(STATIC?.[0]), sha: STATIC?.[1], size: Number(STATIC?.[3]) };
+
+  function userOs() {
+    const p = `${navigator.userAgentData?.platform || ''} ${navigator.platform || ''} ${navigator.userAgent}`.toLowerCase();
+    if (/android|iphone|ipad/.test(p)) return 'windows';
+    return /mac/.test(p) ? 'mac' : /linux|x11|cros/.test(p) ? 'linux' : 'windows';
+  }
+
+  const SYSTEMS = [
+    { id: 'windows', ext: '.exe', files: [['AetherisClient-Setup.exe', 'dl.os.winFile']] },
+    { id: 'mac', ext: '.zip', files: [['AetherisClient-macOS-arm64.zip', 'dl.os.macArm'], ['AetherisClient-macOS-x64.zip', 'dl.os.macIntel']] },
+    { id: 'linux', ext: '.tar.gz', files: [['AetherisClient-Linux-x64.tar.gz', 'dl.os.linuxFile']] },
+  ];
+
+  /* Auswahl im Download-Fenster: dein System zuerst und hervorgehoben, je System Dateityp, Größe und Hinweis */
+  function osPicker() {
+    const mine = userOs();
+    const list = [...SYSTEMS].sort((a, b) => (b.id === mine) - (a.id === mine));
+    return `<p class="os-lead">${t('dl.os.lead')}</p><div class="os-pick">${list.map((sys, i) => `
+      <section class="os-card${sys.id === mine ? ' is-mine' : ''}" style="--i:${i}">
+        <div class="os-ext" aria-hidden="true"><span>${sys.ext}</span></div>
+        <div class="os-info">
+          <h3>${t(`dl.os.${sys.id}`)}${sys.id === mine ? `<span class="os-mine">${t('dl.os.mine')}</span>` : ''}</h3>
+          <p>${t(`dl.os.${sys.id}Text`)}</p>
+          <div class="os-files">${sys.files.map(([name, label]) => {
+            const file = fileFor(name);
+            if (!file) return `<span class="os-file is-off">${t(label)}</span>`;
+            return `<button type="button" class="os-file" data-action="getFile" data-id="${name}"><span>${t(label)}</span><small>${name.slice(name.indexOf('.'))} · ${t('dl.os.mb', { n: Math.round(file.size / 1048576) })}</small><i aria-hidden="true">↓</i></button>`;
+          }).join('')}</div>
+          ${sys.id === 'windows' ? '' : `<p class="os-note">${t(`dl.os.${sys.id}Note`)}</p>`}
+        </div>
+      </section>`).join('')}</div>`;
+  }
+
+  async function joinFile(file, button) {
+    if (joining || !file) return;
+    const done = () => openInfo(t('static.doneTitle'), `<p>${t(file.name.endsWith('.exe') ? 'static.done' : 'dl.os.done')}</p><a class="btn btn-lg" href="${STATIC[2]}" download>${t('static.mod')}</a>`);
+    if (!(file.parts > 0)) {
+      location.assign(file.src);
+      return;
+    }
+    if (navigator.serviceWorker?.controller && file.size) {
+      button?.classList.add('is-loading');
+      location.assign(`download/${file.name}?src=${encodeURIComponent(file.src)}&n=${file.parts}&size=${file.size}`);
+      setTimeout(done, 800);
       return;
     }
     joining = true;
+    button?.classList.add('is-loading');
     try {
       // ohne Service Worker: alle Teile gleichzeitig laden, dann zusammensetzen
-      const count = Number(STATIC[0]);
       let loaded = 0;
-      toast(t('static.loading', { n: 0, all: count }));
-      const parts = await Promise.all(Array.from({ length: count }, async (_, i) => {
-        const response = await fetch(`${DOWNLOAD_URL}.part${i + 1}`);
+      toast(t('static.loading', { n: 0, all: file.parts }));
+      const parts = await Promise.all(Array.from({ length: file.parts }, async (_, i) => {
+        const response = await fetch(`${file.src}.part${i + 1}`);
         if (!response.ok) throw new Error(String(response.status));
         const bytes = await response.arrayBuffer();
-        toast(t('static.loading', { n: ++loaded, all: count }));
+        toast(t('static.loading', { n: ++loaded, all: file.parts }));
         return bytes;
       }));
       const blob = new Blob(parts, { type: 'application/octet-stream' });
       const sum = [...new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()))].map((b) => b.toString(16).padStart(2, '0')).join('');
-      if (sum !== STATIC[1]) throw new Error('sha256');
+      if (sum !== file.sha) throw new Error('sha256');
       const anchor = document.createElement('a');
       anchor.href = URL.createObjectURL(blob);
-      anchor.download = 'AetherisClient-Setup.exe';
+      anchor.download = file.name;
       anchor.click();
       setTimeout(() => URL.revokeObjectURL(anchor.href), 60000);
-      openInfo(t('static.doneTitle'), `<p>${t('static.done')}</p><a class="btn btn-lg" href="${STATIC[2]}" download>${t('static.mod')}</a>`);
+      done();
     } catch (error) {
       toast(t('static.failed'));
     }
+    button?.classList.remove('is-loading');
     joining = false;
   }
 
@@ -1145,9 +1192,11 @@
         openInfo(t('dl.missingTitle'), `<p>${t('dl.missingText')}</p>${link('#konto', 'dl.back')}`);
         return;
       }
-      if (STATIC) joinSetup();
+      if (FILES.length) openInfo(t('dl.os.title'), osPicker()); // Windows, macOS, Linux zur Wahl
+      else if (STATIC) joinFile(SETUP);
       else location.assign(DOWNLOAD_URL);
     },
+    getFile(button) { joinFile(fileFor(button.dataset.id), button); },
     info(button) {
       const id = button.dataset.id;
       const extra = id === 'community' ? link('#cosmetics', 'menu.view3d') : '';

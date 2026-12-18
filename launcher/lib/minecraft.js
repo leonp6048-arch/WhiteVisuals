@@ -392,7 +392,7 @@ function findJava(gameDir, wanted = 21) {
       let entries;
       try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { continue; }
       if (entries.some((entry) => entry.isFile() && entry.name.toLowerCase() === exe.toLowerCase()) && fits(path.join(dir, exe))) return path.join(dir, exe);
-      if (depth < 5) for (const entry of entries) if (entry.isDirectory()) stack.push([path.join(dir, entry.name), depth + 1]);
+      if (depth < 8) for (const entry of entries) if (entry.isDirectory()) stack.push([path.join(dir, entry.name), depth + 1]);
     }
   }
   if (process.env.JAVA_HOME) {
@@ -429,14 +429,22 @@ async function downloadFile(url, target, info, get = fetchBytes) {
   return bytes;
 }
 
+/* Plattform-Name in Mojangs Java-Liste; null = gibt es dort nicht */
+function javaPlatform(platform = process.platform, arch = process.arch) {
+  if (platform === 'win32') return { x64: 'windows-x64', ia32: 'windows-x86', arm64: 'windows-arm64' }[arch] || null;
+  if (platform === 'darwin') return { x64: 'mac-os', arm64: 'mac-os-arm64' }[arch] || null;
+  if (platform === 'linux') return { x64: 'linux', ia32: 'linux-i386' }[arch] || null;
+  return null;
+}
+
 /* Java-Laufzeit von Mojang, wie sie der Minecraft Launcher holt: Dateiliste mit Prüfsummen, abgelegt unter <Spielordner>/runtime */
 const RUNTIMES = 'https://piston-meta.mojang.com/v1/products/java-runtime/2ec0cc96c44e5a76b9c8b7c39df7210883d12871/all.json';
 async function installJava(gameDir, version, reportProgress = () => {}, get = fetchBytes) {
   const { java, runtime } = VERSIONS[version];
   const known = findJava(gameDir, java);
   if (known) return known;
-  if (process.platform !== 'win32') throw failure('noJava');
-  const platform = { x64: 'windows-x64', ia32: 'windows-x86', arm64: 'windows-arm64' }[process.arch];
+  const platform = javaPlatform();
+  if (!platform) throw failure('noJava');
   let files;
   try {
     const entry = JSON.parse((await get(RUNTIMES)).toString('utf8'))[platform]?.[runtime]?.[0]?.manifest;
@@ -449,6 +457,17 @@ async function installJava(gameDir, version, reportProgress = () => {}, get = fe
   try {
     await parallel(files.filter(([, file]) => file.type === 'file' && file.downloads?.raw), 12,
       ([name, file]) => downloadFile(file.downloads.raw.url, childPath(root, name), file.downloads.raw, get), (ratio) => reportProgress(Math.round(ratio * 100)));
+    if (process.platform !== 'win32') { // macOS/Linux: Rechte und Verknüpfungen wie in Mojangs Liste (java, jre.bundle/…)
+      for (const [name, file] of files) if (file.type === 'file' && file.executable) fs.chmodSync(childPath(root, name), 0o755);
+      for (const [name, file] of files) {
+        if (file.type !== 'link' || !file.target) continue;
+        const at = childPath(root, name);
+        childPath(root, path.join(path.dirname(name), file.target)); // Ziel muss im Laufzeit-Ordner bleiben
+        fs.rmSync(at, { force: true });
+        fs.mkdirSync(path.dirname(at), { recursive: true });
+        fs.symlinkSync(file.target, at);
+      }
+    }
   } catch { throw failure('javaDownload'); }
   javaVersions.clear();
   const found = findJava(gameDir, java);
@@ -655,4 +674,4 @@ function findLauncher(env = process.env, exists = fs.existsSync, location = stor
   return broken ? { broken: true } : null;
 }
 
-module.exports = { VERSIONS, SCENES, versionList, liteVersion, prepareLite, installJava, BUNDLE, modVersion, saveBackend, MODRINTH, HMI, NEA, installShaders, installHmi, installNea, MOD_MC, FABRIC, instanceDir, bundleJars, installMod, installFabric, prepare, prepareOffline, buildOfflineLaunch, offlineUsername, offlineUuid, findJava, FOLDERS, defaultGameDir, listVersions, maxRam, cleanSettings, readSettings, writeJson, saveProfile, saveClientConfig, findLauncher };
+module.exports = { javaPlatform, VERSIONS, SCENES, versionList, liteVersion, prepareLite, installJava, BUNDLE, modVersion, saveBackend, MODRINTH, HMI, NEA, installShaders, installHmi, installNea, MOD_MC, FABRIC, instanceDir, bundleJars, installMod, installFabric, prepare, prepareOffline, buildOfflineLaunch, offlineUsername, offlineUuid, findJava, FOLDERS, defaultGameDir, listVersions, maxRam, cleanSettings, readSettings, writeJson, saveProfile, saveClientConfig, findLauncher };

@@ -5,13 +5,16 @@
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
 
-const SOURCE = /^releases\/v[\d.]+\/(?:AetherisClient|WhiteVisuals)-Setup\.exe$/;
+// Windows-Setup je Version, macOS/Linux im festen Ordner releases/launcher (launcher/tools/platforms.py)
+const FILE = /^(?:AetherisClient-Setup\.exe|AetherisClient-macOS-(?:arm64|x64)\.zip|AetherisClient-Linux-x64\.tar\.gz)$/;
+const SOURCE = /^releases\/(?:v[\d.]+\/(?:AetherisClient|WhiteVisuals)-Setup\.exe|launcher\/[^/]+)$/;
 
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
-  if (url.origin !== location.origin || !url.pathname.endsWith('/download/AetherisClient-Setup.exe')) return;
+  const name = url.pathname.split('/').pop();
+  if (url.origin !== location.origin || !url.pathname.includes('/download/') || !FILE.test(name)) return;
   const src = url.searchParams.get('src') || '', parts = Number(url.searchParams.get('n')), size = Number(url.searchParams.get('size'));
-  if (!SOURCE.test(src) || !(parts >= 1 && parts <= 16) || !(size > 0)) return; // nur die eigenen Setup-Teile
+  if (!SOURCE.test(src) || !FILE.test(src.split('/').pop()) || !(parts >= 1 && parts <= 16) || !(size > 0)) return; // nur die eigenen Teile
   const base = new URL(`../${src}`, url).href;
   let index = 0, reader = null;
   const body = new ReadableStream({
@@ -31,6 +34,6 @@ self.addEventListener('fetch', (event) => {
     cancel() { reader?.cancel(); },
   });
   event.respondWith(new Response(body, { headers: {
-    'Content-Type': 'application/octet-stream', 'Content-Length': String(size), 'Content-Disposition': 'attachment; filename="AetherisClient-Setup.exe"',
+    'Content-Type': 'application/octet-stream', 'Content-Length': String(size), 'Content-Disposition': `attachment; filename="${name}"`,
   } }));
 });

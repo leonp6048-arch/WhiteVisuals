@@ -26,7 +26,23 @@ for (const part of parts) {
   size += bytes.length;
 }
 
-const page = html.replace('<meta name="wv-api" content="">', `<meta name="wv-static" content="${parts.length} ${sum.digest('hex')} ${folder}/${mod} ${size}">`)
+// Launcher für macOS und Linux (launcher/tools/platforms.py --place): je Datei Teile, Prüfsumme, Größe
+const extra = 'releases/launcher';
+const others = (fs.existsSync(path.join(project, extra)) ? fs.readdirSync(path.join(project, extra)) : [])
+  .filter((f) => /\.part1$/.test(f)).map((f) => f.slice(0, -'.part1'.length)).sort().map((file) => {
+    const pieces = fs.readdirSync(path.join(project, extra)).filter((f) => f.startsWith(`${file}.part`));
+    const hash = crypto.createHash('sha256');
+    let bytes = 0;
+    for (let i = 1; i <= pieces.length; i++) {
+      const data = fs.readFileSync(path.join(project, extra, `${file}.part${i}`));
+      hash.update(data);
+      bytes += data.length;
+    }
+    return `${extra}/${file}|${pieces.length}|${hash.digest('hex')}|${bytes}`;
+  });
+const setupSum = sum.digest('hex');
+const filesMeta = [`${setup}|${parts.length}|${setupSum}|${size}`, ...others].join(' ');
+const page = html.replace('<meta name="wv-api" content="">', `<meta name="wv-static" content="${parts.length} ${setupSum} ${folder}/${mod} ${size}"><meta name="wv-files" content="${filesMeta}">`)
   .replace('data-action="register" data-i18n="hero.cta"', 'data-action="download" data-i18n="dl.button"');
 if (!page.includes('wv-static') || !page.includes('data-i18n="dl.button"')) throw new Error('index.html passt nicht mehr zu tools/pages.js');
 
@@ -34,7 +50,7 @@ if (!page.includes('wv-static') || !page.includes('data-i18n="dl.button"')) thro
 const index = path.join(os.tmpdir(), `nightclient-pages-${process.pid}`);
 const git = (args, input) => execFileSync('git', args, { cwd: project, input, encoding: 'utf8', env: { ...process.env, GIT_INDEX_FILE: index } }).trim();
 git(['read-tree', '--empty']);
-git(['add', '--', ...SITE, folder]); // nur die aktuelle Fassung
+git(['add', '--', ...SITE, folder, ...(others.length ? [extra] : [])]); // nur die aktuelle Fassung
 for (const [file, content] of [['index.html', page], ['.nojekyll', '']]) git(['update-index', '--add', '--cacheinfo', `100644,${git(['hash-object', '-w', '--stdin'], content)},${file}`]);
 const listed = git(['ls-files']).split('\n');
 const odd = listed.filter((f) => !/^(?:\.nojekyll|sw\.js|[a-z]+\.html|(?:assets|css|js|releases)\/)/.test(f) || /\.pem|\.env/.test(f));

@@ -92,7 +92,8 @@ async function checkUpdates() {
     const current = modNow()?.version ?? mc.modVersion(bundleNow());
     const fresh = await update.updateMod(manifest, cacheDir(), { current, minecraft: mc.MOD_MC });
     if (fresh) log('Mod-Update geladen:', fresh);
-    newLauncher = app.isPackaged || process.env.WV_UPDATE_TEST ? await update.updateLauncher(manifest, cacheDir(), VERSION) : null;
+    // Launcher-Update gibt es nur als Windows-Installer; macOS/Linux laden die neue Version von der Website
+    newLauncher = (app.isPackaged && process.platform === 'win32') || process.env.WV_UPDATE_TEST ? await update.updateLauncher(manifest, cacheDir(), VERSION) : null;
     updates = { state: newLauncher ? 'ready' : 'current', mod: modNow()?.version ?? null, launcher: newLauncher?.version ?? null };
   } catch (error) {
     log('Update-Prüfung:', error.code || '', error.message);
@@ -110,8 +111,8 @@ function snapshot() {
     settings,
     gameDirExists: fs.existsSync(settings.gameDir),
     maxRam: mc.maxRam(os.totalmem()),
-    // fehlt Java, lädt „Spielen“ es unter Windows selbst von Mojang
-    launcherFound: process.platform === 'win32' || Boolean(mc.findJava(settings.gameDir, mc.VERSIONS[settings.version].java)),
+    // fehlt Java, lädt „Spielen“ es selbst von Mojang (Windows, macOS, Linux)
+    launcherFound: Boolean(mc.javaPlatform()) || Boolean(mc.findJava(settings.gameDir, mc.VERSIONS[settings.version].java)),
     offlineUsername: mc.offlineUsername(settings.gameDir, settings.offlineUsername),
     versions: mc.versionList(),
     modReady: Boolean(mc.versionList().find((v) => v.id === settings.version)?.ready),
