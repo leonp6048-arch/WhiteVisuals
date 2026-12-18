@@ -70,15 +70,15 @@ module.exports = async function modrinth(root) {
     original.forEach((f, i) => Object.assign(mc.MODRINTH[i], f));
   }
 
-  // Hold My Items: nur mit „holdmyitems“ oder „realhands“ (die Mod zeichnet sonst immer Hände), sonst entfernt; Ladefehler verhindern das Spielen nicht
+  // Hold My Items: nur mit „holdmyitems“ (die Mod zeichnet sonst immer Hände; „realhands“ allein reicht nicht), sonst entfernt
   const hmi = path.join(root, 'hmi');
   fs.mkdirSync(path.join(hmi, 'mods'), { recursive: true });
   fs.writeFileSync(path.join(hmi, 'mods', 'HMI 5.0 (1.21.11).jar'), 'alt');
   fs.mkdirSync(path.join(hmi, 'whitevisuals'), { recursive: true });
-  fs.writeFileSync(path.join(hmi, 'whitevisuals', 'config.json'), JSON.stringify({ modules: [], anim2: true }));
+  fs.writeFileSync(path.join(hmi, 'whitevisuals', 'config.json'), JSON.stringify({ modules: ['realhands'], anim2: true }));
   assert.strictEqual(await mc.installHmi(hmi, async () => assert.fail('ohne Modul geladen')), false);
   assert.deepStrictEqual(fs.readdirSync(path.join(hmi, 'mods')), []);
-  fs.writeFileSync(path.join(hmi, 'whitevisuals', 'config.json'), JSON.stringify({ modules: ['realhands'], anim2: true }));
+  fs.writeFileSync(path.join(hmi, 'whitevisuals', 'config.json'), JSON.stringify({ modules: ['holdmyitems'], anim2: true }));
   assert.strictEqual(await mc.installHmi(hmi, async () => { throw new Error('offline'); }), false);
   const data = Buffer.alloc(mc.HMI.size, 'h'), saved = { ...mc.HMI };
   Object.assign(mc.HMI, { sha1: crypto.createHash('sha1').update(data).digest('hex'), sha512: crypto.createHash('sha512').update(data).digest('hex') });

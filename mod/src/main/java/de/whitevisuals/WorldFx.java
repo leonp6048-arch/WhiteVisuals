@@ -5958,7 +5958,6 @@ final class WorldFx {
             if (near < 1) continue;
             fade *= (float) Math.min(1, (near - 1) / 2.5); // ganz nah nicht vor der Kamera
             int tone = themed("cubefield", c.seed());
-            orb(p, c.size() * grow * 2.6, tone, 0.32f * fade); // weicher Schein: wirkt wie mattes Glas statt nur Kanten
             glassCube(p, c.size() * grow, age * c.spin() + c.seed(), c.tilt() + age * c.spin() * 0.4, tone, fade);
         }
     }

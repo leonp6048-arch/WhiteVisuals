@@ -19,13 +19,13 @@ final class HoldMyItems {
         return FabricLoader.getInstance().isModLoaded("holdmyitems");
     }
 
-    /** Hand-Animationen von Hold My Items gewünscht: eigenes Modul oder „Echte Hände“ (die nutzen die Mod, wenn sie da ist) */
+    /** Hand-Animationen von Hold My Items gewünscht (nur das eigene Modul; „Echte Hände“ sind eigene und schalten sofort) */
     static boolean active(Settings settings) {
         return installed() && wanted(settings);
     }
 
     static boolean wanted(Settings settings) {
-        return settings.enabled("holdmyitems") || settings.enabled("realhands");
+        return settings.enabled("holdmyitems");
     }
 
     /** Alle 20 Ticks: Paket an/aus wie das Modul, nie während eines Ladevorgangs */

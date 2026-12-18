@@ -261,8 +261,8 @@ async function installOptional(instance, modules, file, jars, get) {
   try { await fetchModrinth(instance, file, get); return true; } catch { return false; }
 }
 
-// Hold My Items zeichnet die Hände immer, solange die Datei geladen ist: nur mit „Hold My Items“ oder „Echte Hände“ laden
-const installHmi = (instance, get = fetchBytes) => installOptional(instance, ['holdmyitems', 'realhands'], HMI, HMI_JARS, get);
+// Hold My Items zeichnet die Hände immer, solange die Datei geladen ist: nur mit dem Modul „Hold My Items“ laden
+const installHmi = (instance, get = fetchBytes) => installOptional(instance, ['holdmyitems'], HMI, HMI_JARS, get);
 const installNea = (instance, get = fetchBytes) => installOptional(instance, ['nea'], NEA, NEA_JARS, get);
 
 /* Eine Zeile „key=value“ in iris.properties setzen, alle anderen Zeilen bleiben */
