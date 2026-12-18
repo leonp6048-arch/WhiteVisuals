@@ -894,7 +894,7 @@
   "whitevisuals.module.blockoutline": "Рамка блока",
   "whitevisuals.desc.blockoutline": "Тонкая цветная рамка вокруг блока в прицеле вместо чёрной; повторяет форму.",
   "whitevisuals.module.holdmyitems": "Hold My Items",
-  "whitevisuals.desc.holdmyitems": "Реалистичные анимации руки и предметов из мода Hold My Items (от sapling, отдельный, с Modrinth). Лаунчер всегда добавляет мод; этот модуль включает и выключает его сразу в игре. Через TLauncher: положи мод в папку mods сам.",
+  "whitevisuals.desc.holdmyitems": "Реалистичные анимации руки и предметов из мода Hold My Items (от sapling, отдельный, с Modrinth). Лаунчер добавляет его при следующем запуске, если включён этот модуль или «Настоящие руки», иначе удаляет. Через TLauncher: добавь или убери файл в mods сам.",
   "whitevisuals.option.breakstyle": "Ломание",
   "whitevisuals.option.placestyle": "Установка",
   "whitevisuals.choice.edges": "Рёбра",

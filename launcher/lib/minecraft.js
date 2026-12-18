@@ -252,18 +252,18 @@ function wantsModule(instance, module) {
   return config.modules?.includes(module) === true;
 }
 
-/* Fremde Mod passend zum Modul: an = genau diese Datei von Modrinth (alte Fassungen weg), aus = entfernt. Ohne Netz: ohne sie.
-   module === true: immer laden (Hold My Items schaltet die Mod im Spiel selbst an und aus, ohne Neustart) */
-async function installOptional(instance, module, file, jars, get) {
-  const wanted = module === true || wantsModule(instance, module);
+/* Fremde Mod passend zu Modulen: eines an = genau diese Datei von Modrinth (alte Fassungen weg), alle aus = entfernt. Ohne Netz: ohne sie */
+async function installOptional(instance, modules, file, jars, get) {
+  const wanted = modules.some((module) => wantsModule(instance, module));
   const mods = path.join(instance, 'mods');
   if (fs.existsSync(mods)) for (const name of fs.readdirSync(mods)) if (jars.test(name) && !(wanted && name === file.name)) fs.rmSync(path.join(mods, name));
   if (!wanted) return false;
   try { await fetchModrinth(instance, file, get); return true; } catch { return false; }
 }
 
-const installHmi = (instance, get = fetchBytes) => installOptional(instance, true, HMI, HMI_JARS, get);
-const installNea = (instance, get = fetchBytes) => installOptional(instance, 'nea', NEA, NEA_JARS, get);
+// Hold My Items zeichnet die Hände immer, solange die Datei geladen ist: nur mit „Hold My Items“ oder „Echte Hände“ laden
+const installHmi = (instance, get = fetchBytes) => installOptional(instance, ['holdmyitems', 'realhands'], HMI, HMI_JARS, get);
+const installNea = (instance, get = fetchBytes) => installOptional(instance, ['nea'], NEA, NEA_JARS, get);
 
 /* Eine Zeile „key=value“ in iris.properties setzen, alle anderen Zeilen bleiben */
 function setIris(config, key, value) {

@@ -894,7 +894,7 @@
   "whitevisuals.module.blockoutline": "Block outline",
   "whitevisuals.desc.blockoutline": "Fine coloured outline around the targeted block instead of the black one; follows its shape (stairs, slabs).",
   "whitevisuals.module.holdmyitems": "Hold My Items",
-  "whitevisuals.desc.holdmyitems": "Realistic hand and item animations from the mod Hold My Items (by sapling, standalone, from Modrinth). The launcher always adds the mod; this module turns it on and off in game right away. With TLauncher: put the mod into the mods folder yourself.",
+  "whitevisuals.desc.holdmyitems": "Realistic hand and item animations from the mod Hold My Items (by sapling, standalone, from Modrinth). The launcher adds it on the next start while this module or Real hands is on, otherwise removes it. With TLauncher: add or remove the file in mods yourself.",
   "whitevisuals.option.breakstyle": "Breaking",
   "whitevisuals.option.placestyle": "Placing",
   "whitevisuals.choice.edges": "Edges",

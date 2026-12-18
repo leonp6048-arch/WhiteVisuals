@@ -894,7 +894,7 @@
   "whitevisuals.module.blockoutline": "Block-Rahmen",
   "whitevisuals.desc.blockoutline": "Feiner farbiger Rahmen um den anvisierten Block statt des schwarzen; folgt der Form (Treppen, Stufen).",
   "whitevisuals.module.holdmyitems": "Hold My Items",
-  "whitevisuals.desc.holdmyitems": "Realistische Hand- und Gegenstands-Animationen der Mod Hold My Items (von sapling, eigenständig, von Modrinth). Der Launcher lädt die Mod immer dazu; dieses Modul schaltet sie im Spiel sofort an und aus. Über TLauncher: die Mod selbst in den Ordner mods legen.",
+  "whitevisuals.desc.holdmyitems": "Realistische Hand- und Gegenstands-Animationen der Mod Hold My Items (von sapling, eigenständig, von Modrinth). Der Launcher lädt sie beim nächsten Start, wenn dieses Modul oder Echte Hände an ist; sonst entfernt er sie. Über TLauncher: die Datei selbst in mods legen oder entfernen.",
   "whitevisuals.option.breakstyle": "Abbauen",
   "whitevisuals.option.placestyle": "Setzen",
   "whitevisuals.choice.edges": "Kanten",
