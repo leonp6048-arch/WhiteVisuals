@@ -844,10 +844,12 @@ public final class Hud {
                 inner.pushMatrix();
                 inner.scale(1 / SCALE, 1 / SCALE);
                 Ui.hudText(false);
+                previewWrap = true;
                 try {
                     float[] b = armor(context, client);
                     return b == null ? null : new float[] {b[0] / SCALE, b[1] / SCALE, b[2] / SCALE, b[3] / SCALE};
                 } finally {
+                    previewWrap = false;
                     Ui.hudText(true);
                     inner.popMatrix();
                 }
@@ -1815,6 +1817,11 @@ public final class Hud {
     private float[] armor(DrawContext context, MinecraftClient client) {
         int color = settings.color("armorhud.color");
         String layout = settings.get("armorhud.layout"), value = settings.get("armorhud.value");
+        if (settings.on("armorhud.armorsplit")) layout = switch (layout) { // Schalter „Geteilt“: jede Anordnung in ihrer geteilten Form
+            case "islandbar", "ahclean" -> "islandsplit";
+            case "row", "column" -> "split";
+            default -> layout;
+        };
         List<ItemStack> worn = new ArrayList<>(), tools = new ArrayList<>();
         for (EquipmentSlot slot : WORN) {
             ItemStack stack = client.player.getEquippedStack(slot);
@@ -1915,35 +1922,45 @@ public final class Hud {
             inner.add(13f + (label.isEmpty() ? 0 : Ui.boldWidth(label) + 2));
         }
         if (totems > 0) inner.add(13f + Ui.boldWidth("×" + totems) + 2);
-        int n = inner.size();
-        float gap = 8 + 9 * split, total = 10 - gap;
-        for (float w : inner) total += w + gap;
-        float x = Math.round(sw / 2f - total / 2), y = sh - 78;
+        int n = inner.size(), per = previewWrap ? 2 : Math.max(1, n); // Vorschau: in Reihen zu 2, damit es im schmalen Fenster groß bleibt
+        float gap = 8 + 9 * split;
         double t = System.currentTimeMillis() / 1000.0;
-        if (split < 0.98f) Ui.card(context, x, y, total, 17, 8.5f, color, 0.82f * (1 - split));
-        float cursor = x + 5;
-        for (int i = 0; i < n; i++) {
-            float w = inner.get(i);
-            float bob = split * (float) Math.sin(t * 2.2 + i * 0.9) * 1.2f; // geteilt: Pillen schweben versetzt
-            if (split > 0.02f) Ui.card(context, cursor - 5, y + bob, w + 10, 17, 8.5f, color, 0.82f * split);
-            else if (i > 0) Ui.round(context, cursor - 4.5f, y + 5, 0.6f, 7, 0, 0x2EFFFFFF);
-            if (i < worn.size()) {
-                ItemStack stack = worn.get(i);
-                itemAt(context, stack, cursor, y + 2.5f + bob, 0.75f);
-                String label = labels.get(i);
-                if (!label.isEmpty()) {
-                    float f = (stack.getMaxDamage() - stack.getDamage()) / (float) Math.max(1, stack.getMaxDamage());
-                    int c = 0xFF000000 | (f > 0.5f ? Ui.mix(0xFFD23F, 0x6AFF7A, (f - 0.5f) * 2) : Ui.mix(0xFF4D5E, 0xFFD23F, f * 2));
-                    Ui.bold(context, label, cursor + 14, y + 4.5f + bob, c);
+        float minX = Float.MAX_VALUE, maxX = -Float.MAX_VALUE, top = sh - 78 - (float) Math.ceil(n / (double) per - 1) * 24;
+        for (int from = 0, row = 0; from < n; from += per, row++) {
+            int to = Math.min(n, from + per);
+            float total = 10 - gap;
+            for (int i = from; i < to; i++) total += inner.get(i) + gap;
+            float x = Math.round(sw / 2f - total / 2), y = top + row * 24;
+            minX = Math.min(minX, x);
+            maxX = Math.max(maxX, x + total);
+            if (split < 0.98f) Ui.card(context, x, y, total, 17, 8.5f, color, 0.82f * (1 - split));
+            float cursor = x + 5;
+            for (int i = from; i < to; i++) {
+                float w = inner.get(i);
+                float bob = split * (float) Math.sin(t * 2.2 + i * 0.9) * 1.2f; // geteilt: Pillen schweben versetzt
+                if (split > 0.02f) Ui.card(context, cursor - 5, y + bob, w + 10, 17, 8.5f, color, 0.82f * split);
+                else if (i > from) Ui.round(context, cursor - 4.5f, y + 5, 0.6f, 7, 0, 0x2EFFFFFF);
+                if (i < worn.size()) {
+                    ItemStack stack = worn.get(i);
+                    itemAt(context, stack, cursor, y + 2.5f + bob, 0.75f);
+                    String label = labels.get(i);
+                    if (!label.isEmpty()) {
+                        float f = (stack.getMaxDamage() - stack.getDamage()) / (float) Math.max(1, stack.getMaxDamage());
+                        int c = 0xFF000000 | (f > 0.5f ? Ui.mix(0xFFD23F, 0x6AFF7A, (f - 0.5f) * 2) : Ui.mix(0xFF4D5E, 0xFFD23F, f * 2));
+                        Ui.bold(context, label, cursor + 14, y + 4.5f + bob, c);
+                    }
+                } else {
+                    itemAt(context, new ItemStack(net.minecraft.item.Items.TOTEM_OF_UNDYING), cursor, y + 2.5f + bob, 0.75f);
+                    Ui.bold(context, "×" + totems, cursor + 14, y + 4.5f + bob, 0xFFFFD23F);
                 }
-            } else {
-                itemAt(context, new ItemStack(net.minecraft.item.Items.TOTEM_OF_UNDYING), cursor, y + 2.5f + bob, 0.75f);
-                Ui.bold(context, "×" + totems, cursor + 14, y + 4.5f + bob, 0xFFFFD23F);
+                cursor += w + gap;
             }
-            cursor += w + gap;
         }
-        return new float[] {x, y - 2, total, 21};
+        return new float[] {minX, top - 2, maxX - minX, sh - 78 + 21 - top + 2};
     }
+
+    /** true nur während des Vorschaubilds in den Einstellungen: Armor-Island in Reihen statt einer langen Leiste */
+    private boolean previewWrap;
 
     private void totemCount(DrawContext context, int x, int y, int totems) {
         context.drawItem(new ItemStack(net.minecraft.item.Items.TOTEM_OF_UNDYING), x, y);

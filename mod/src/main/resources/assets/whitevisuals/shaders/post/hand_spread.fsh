@@ -23,12 +23,13 @@ void main() {
     float ring = width * 7.4 / 720.0; // Anteil der Bildhöhe
     ivec2 reach = ivec2(ceil(ring / aspect * 192.0), ceil(ring * 108.0)) + 1;
     ivec2 side = reach;
-    int below = reach.y;
+    int below = reach.y, above = reach.y;
     if (mode == 3 || mode == 7) { // Aura/Feuer tastet so hoch nach unten, wie die Flammen reichen (Pixel 6), seitlich Neigung, Biegung und Streuung
         float height = mode == 3 ? 0.12 + 0.5 * texelFetch(ParamsSampler, ivec2(6, 0), 0).r : (extra.b > 0.5 ? 0.3 : 0.22);
         float sideways = 0.24 * abs(extra.r - 0.5) * 2.0 + 0.1;
         side.x = max(side.x, int(ceil(sideways * 192.0)) + 1);
         below = max(below, int(ceil(height * 108.0)) + 1);
+        if (mode == 3 && texelFetch(ParamsSampler, ivec2(6, 0), 0).b > 0.5) above = below; // Clean-Schein: rundum statt nur nach oben
     }
 
     ivec2 cell = ivec2(gl_FragCoord.xy), last = ivec2(191, 107);
@@ -40,7 +41,7 @@ void main() {
             found.g = max(found.g, v);
         }
     } else {
-        for (int d = -below; d <= reach.y; d++) {
+        for (int d = -below; d <= above; d++) {
             vec2 v = texelFetch(InSampler, clamp(cell + ivec2(0, d), ivec2(0), last), 0).rg;
             if (abs(d) <= reach.y) found.r = max(found.r, v.r);
             found.g = max(found.g, v.g);

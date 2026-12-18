@@ -116,6 +116,24 @@ void main() {
         }
         if (mode == 7) color = base.rgb + tint * halo * glow * 0.12; // Rauch: der Gegenstand bleibt, wie er ist
         else color = mix(color, mix(tint, vec3(1.0), 0.55), edge);
+    } else if (mode == 3 && texelFetch(ParamsSampler, ivec2(6, 0), 0).b > 0.5) {
+        // Clean: ruhiger, weicher Lichtschein rund um Hand und Gegenstand, ohne Flammenzungen; Größe über Höhe und Größe
+        vec3 tune = texelFetch(ParamsSampler, ivec2(6, 0), 0).rgb;
+        float aspect = size.x / size.y;
+        float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+        float reach = (0.07 + 0.12 * tune.r) * clamp(width / 3.5, 0.5, 2.0);
+        float soft = 0.0, sum = 0.0;
+        for (int i = 0; i < 56; i++) {
+            float r = sqrt((float(i) + jit) / 56.0), a = float(i) * 2.3999632 + jit * 6.2831853, w = exp(-r * r * 1.2);
+            soft += hand(texCoord + vec2(cos(a) / aspect, sin(a)) * r * reach) * w;
+            sum += w;
+        }
+        float shine = pow(clamp(soft / sum * 3.4, 0.0, 1.0), 0.7) * (0.92 + 0.08 * sin(time * 1.8));
+        vec3 light = mix(first, second, smoothstep(0.2, 0.9, shine)); // außen die erste Farbe, innen die zweite
+        float dens = shine * (0.4 + 0.6 * glow);
+        if (inside > 0.5) dens *= 0.25; // der Gegenstand selbst bleibt zu sehen
+        color = mix(base.rgb, light, dens * 0.8) + light * dens * 0.35;
+        color = color / (1.0 + max(color - 1.0, 0.0));
     } else if (mode == 3) {
         // Feuer: aus dem Gegenstand schlagen Flammenzungen nach oben, innen fast weiß, außen in den Farben, oben spitz.
         // Pixel 5: Neigung (Bewegung und Kameradrehung), Pixel 6: Höhe, Tempo, Mitschwingen (HandShader)

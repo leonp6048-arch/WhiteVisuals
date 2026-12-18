@@ -3,7 +3,7 @@ plugins {
     id 'net.fabricmc.fabric-loom-remap' version '1.14-SNAPSHOT'
 }
 
-version = '0.7.8'
+version = '0.7.9'
 group = 'de.whitevisuals'
 base { archivesName = 'aetherisclient' } // Dateiname der Jar; Mod-ID und Paket bleiben whitevisuals
 

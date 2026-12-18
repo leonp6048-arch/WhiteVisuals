@@ -28,7 +28,7 @@ public final class Catalog {
     /** Gilt für alles, was keine eigene Farbe hat. */
     public static final Option ACCENT = color("design.accent", "#ffffff");
     /** ClickGUI-Thema: Akzent, Tönung und Deckkraft der Glasflächen, Modul-Icons */
-    public static final List<Option> THEME = List.of(choice("design.theme", "midnight", "midnight", "ocean", "sakura", "emerald", "sunset", "violet", "ruby", "mono", "thcoral", "thamber", "thlime", "thteal", "custom"),
+    public static final List<Option> THEME = List.of(choice("design.menulayout", "mlcolumns", "mlcolumns", "mlcards"), choice("design.theme", "midnight", "midnight", "ocean", "sakura", "emerald", "sunset", "violet", "ruby", "mono", "thcoral", "thamber", "thlime", "thteal", "custom"),
         toggle("design.glassmode", false), toggle("design.blur", true), slider("design.dim", 50, 0, 100), choice("design.hudstyle", "hudclean", "hudclean", "hudclassic"), slider("design.menusize", 100, 60, 160), slider("design.menufps", 0, 0, 240), ACCENT, color("design.glasscolor", "#000000"), slider("design.opacity", 92, 40, 100), toggle("design.stars", true), color("design.starcolor", "#ffffff"), toggle("design.glare", true));
     /** Namen der eingebauten Klänge, in Sounds.java erzeugt (vor dem static-Block, der sie braucht) */
     /** Zuerst die aufgenommenen Klänge aus dem Spiel (Sounds.RECORDED), dann die im Code erzeugten */
@@ -51,7 +51,7 @@ public final class Catalog {
         module("armorwarn", "hud", color("armorwarn.color", "#ffb020"), choice("armorwarn.value", "percent", "percent", "number"), slider("armorwarn.below", 20, 5, 50));
         // Namensschilder anderer Spieler: nur Werte, die der Client ohnehin kennt; sichtbar wie im Spiel (nie durch Wände)
         module("nametags", "hud", toggle("nametags.health", true), toggle("nametags.armor", true), toggle("nametags.ping", true), toggle("nametags.totem", true));
-        module("armorhud", "hud", color("armorhud.color", "accent"), choice("armorhud.layout", "row", "row", "column", "split", "islandbar", "islandsplit", "ahclean"), choice("armorhud.value", "percent", "none", "bar", "percent", "number"),
+        module("armorhud", "hud", color("armorhud.color", "accent"), choice("armorhud.layout", "row", "row", "column", "split", "islandbar", "islandsplit", "ahclean"), toggle("armorhud.armorsplit", false), choice("armorhud.value", "percent", "none", "bar", "percent", "number"),
             toggle("armorhud.held", true), toggle("armorhud.totems", true));
         // kleine Anzeigen: Ziel-Bogen und Plaketten für Tage, Sitzung und FPS
         module("widgets", "hud", color("widgets.color", "accent"), toggle("widgets.gauge", true), choice("widgets.source", "xp", "xp", "durability", "day", "blocks", "hits", "health"),
@@ -184,7 +184,7 @@ public final class Catalog {
             slider("playerglow.width", 8, 2, 20), slider("playerglow.softness", 60, 0, 100), slider("playerglow.brightness", 70, 10, 100));
         // Freunde (und Gruppe) leuchten, nur wenn sichtbar
         module("friendglow", "effects", color("friendglow.color", "#4dff88"), choice("friendglow.style", "shine", "outline", "shine", "breathe", "rainbow"), toggle("friendglow.group", true));
-        module("fireaura", "effects", choice("fireaura.style", "flames", "flames", "glow"), color("fireaura.color", "#b9c8ff"), color("fireaura.hit", "#ff3b50"), color("fireaura.color2", "#ffffff"), toggle("fireaura.hand", true),
+        module("fireaura", "effects", choice("fireaura.style", "flames", "flames", "glow", "faclean"), color("fireaura.color", "#b9c8ff"), color("fireaura.hit", "#ff3b50"), color("fireaura.color2", "#ffffff"), toggle("fireaura.hand", true),
             choice("fireaura.who", "target", "off", "target", "players"), slider("fireaura.size", 100, 50, 200), slider("fireaura.intensity", 80, 10, 100),
             slider("fireaura.height", 55, 0, 100), slider("fireaura.speed", 40, 0, 100), slider("fireaura.sway", 60, 0, 100));
         module("crystalaura", "effects", choice("crystalaura.style", "halo", "halo", "prism", "pulse"), color("crystalaura.color", "#c8a8ff"),
@@ -289,13 +289,13 @@ public final class Catalog {
         module("bright", "world", choice("bright.mode", "normal", "normal", "adaptive"), slider("bright.strength", 100, 10, 100));
         module("aspect", "world", choice("aspect.ratio", "r43", "r43", "r54", "r1610", "r11"));
         module("motionblur", "world", slider("motionblur.strength", 45, 10, 90));
-        module("rendertweaks", "world", toggle("rendertweaks.hurtcam", true), toggle("rendertweaks.fire", false), toggle("rendertweaks.pumpkin", true),
+        module("rendertweaks", "world", toggle("rendertweaks.hurtcam", true), toggle("rendertweaks.fire", false),
             toggle("rendertweaks.water", false),
             toggle("rendertweaks.explosions", true));
         module("weather", "world", choice("weather.mode", "clear", "server", "clear", "rain", "thunder", "snow", "blizzard"), slider("weather.intensity", 100, 10, 100),
             toggle("weather.custom", false), slider("weather.range", 24, 8, 64), slider("weather.fallspeed", 100, 30, 300), slider("weather.size", 100, 40, 300), slider("weather.windspeed", 30, 0, 300), slider("weather.winddir", 45, 0, 360), color("weather.raincolor", "#a8c4ff"), color("weather.snowcolor", "#ffffff"), toggle("weather.ground", true), slider("weather.groundtime", 500, 100, 3000), slider("weather.groundsize", 100, 40, 300), toggle("weather.lightning", false), slider("weather.lightningcount", 2, 1, 6), slider("weather.lightningspeed", 100, 20, 400), toggle("weather.thunder", true), slider("weather.thundervolume", 60, 0, 100), toggle("weather.clouds", false), slider("weather.cloudamount", 30, 5, 80), slider("weather.cloudspeed", 100, 0, 400), choice("weather.cloudquality", "medium", "low", "medium", "high"), toggle("weather.removeclouds", false));
         // Nur Bildschirm-Überlagerungen; Blindheit und Dunkelheit bleiben (das wäre ein Vorteil im Kampf)
-        module("nooverlay", "world", toggle("nooverlay.pumpkin", true), toggle("nooverlay.spyglass", true), toggle("nooverlay.portal", true),
+        module("nooverlay", "world", toggle("nooverlay.spyglass", true), toggle("nooverlay.portal", true),
             toggle("nooverlay.nausea", true), toggle("nooverlay.powdersnow", true),
             toggle("nooverlay.scoreboard", false), toggle("nooverlay.bossbar", false), toggle("nooverlay.breakparticles", false), toggle("nooverlay.rain", false), toggle("nooverlay.shadows", false), toggle("nooverlay.smoke", false), toggle("nooverlay.totem", false), toggle("nooverlay.vignette", false), toggle("nooverlay.holograms", false), toggle("nooverlay.waterfog", false), toggle("nooverlay.dynamicfov", false), toggle("nooverlay.titles", false),
             toggle("nooverlay.glowing", false), toggle("nooverlay.maps", false));
@@ -400,7 +400,6 @@ public final class Catalog {
             toggle("keysounds.allkeys", true), slider("keysounds.volume", 50, 0, 100), slider("keysounds.boost", 0, 0, 100));
         module("customsounds", "extra", sound("customsounds.critsound", "crack"), sound("customsounds.hitsound", "off"), sound("customsounds.clicksound", "glass"),
             slider("customsounds.volume", 70, 0, 100), slider("customsounds.pitch", 100, 50, 200));
-        module("autosprint", "extra");
         // Fast Swap: eine Taste je PvP-Gegenstand (Swaps.ITEMS), dazu „back“ = zuletzt gewähltes Fach
         module("fastswap", "extra", Stream.of("back", "sword", "axe", "mace", "spear", "trident", "pickaxe", "pearl", "gapple", "egapple", "chorus", "potion", "drink", "xpbottle", "windcharge", "bow", "crossbow", "snowball", "rod", "cobweb", "waterbucket", "lavabucket", "flint", "obsidian", "crystal", "anchor", "glowstone", "blocks", "firework", "totem", "shield")
             .map(item -> key("fastswap." + item, 0)).toArray(Option[]::new));

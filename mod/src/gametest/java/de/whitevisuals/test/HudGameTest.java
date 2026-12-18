@@ -1733,11 +1733,6 @@ public final class HudGameTest implements FabricClientGameTest {
         context.waitTicks(30);
         context.takeScreenshot("f-pet-spirit-bandana");
         context.runOnClient(client -> client.options.setPerspective(Perspective.FIRST_PERSON));
-        world.getServer().runCommand("item replace entity @a armor.head with minecraft:carved_pumpkin");
-        config("\"nooverlay\"", "");
-        context.waitTicks(25);
-        context.takeScreenshot("f-nooverlay-pumpkin");
-        world.getServer().runCommand("item replace entity @a armor.head with minecraft:air");
         world.getServer().runCommand("effect clear @a");
     }
 
@@ -2346,7 +2341,27 @@ public final class HudGameTest implements FabricClientGameTest {
                 context.takeScreenshot("v31-menu-" + (what.isEmpty() ? "main" : what));
                 context.runOnClient(client -> client.setScreen(null));
             }
-            if (Boolean.getBoolean("wv.v32")) return;
+            if (Boolean.getBoolean("wv.v32")) {
+                for (String category : new String[] {"all", "effects"}) {
+                    context.runOnClient(client -> {
+                        de.whitevisuals.Visuals.testApply(java.util.List.of("fireaura", "armorhud", "keystrokes"), java.util.Map.of("design.menulayout", "mlcards", "fireaura.style", "faclean"));
+                        de.whitevisuals.MenuScreen.testCards(category);
+                    });
+                    context.waitTicks(40);
+                    context.takeScreenshot("v32-cards-" + category);
+                    context.runOnClient(client -> client.setScreen(null));
+                }
+                context.waitTicks(20);
+                context.takeScreenshot("v32-fireaura-clean");
+                context.runOnClient(client -> de.whitevisuals.Visuals.testApply(java.util.List.of(), java.util.Map.of("design.menulayout", "mlcolumns")));
+                context.runOnClient(client -> de.whitevisuals.Visuals.testApply(java.util.List.of("armorhud"), java.util.Map.of("armorhud.layout", "islandbar", "armorhud.armorsplit", "on")));
+                context.waitTicks(40);
+                context.takeScreenshot("v32-armor-toggle-split");
+                context.runOnClient(client -> de.whitevisuals.MenuScreen.testShow("armorhud"));
+                context.waitTicks(30);
+                context.takeScreenshot("v32-menu-armorhud");
+                return;
+            }
             for (String layout : new String[] {"islandbar", "islandsplit"}) {
                 context.runOnClient(client -> de.whitevisuals.Visuals.testApply(java.util.List.of("armorhud"), java.util.Map.of("armorhud.layout", layout)));
                 context.waitTicks(30);

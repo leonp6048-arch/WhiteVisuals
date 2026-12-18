@@ -329,7 +329,8 @@ public final class MenuScreen extends Screen {
             if (presetsOpen || editing != null) detail(context, mouseX, mouseY, appear);
             else {
                 settings.preview = null;
-                board(context, mouseX, mouseY, appear);
+                if (cardLayout()) cardBoard(context, mouseX, mouseY, appear);
+                else board(context, mouseX, mouseY, appear);
                 renderPanel(context, mouseX, mouseY, delta);
             }
         } finally {
@@ -509,7 +510,7 @@ public final class MenuScreen extends Screen {
 
     /** Kleine Karte über dem Zahnrad: das Aussehen des Menüs selbst, jede Zeile ein Schalter */
     private void dockPanel(DrawContext context, float full, float bottom, float appear) {
-        String[][] rows = {{"design.blur", tr("whitevisuals.option.blur")}, {"menuwaves", moduleName("menuwaves")}, {"design.glassmode", tr("whitevisuals.option.glassmode")},
+        String[][] rows = {{"design.menulayout", tr("whitevisuals.option.menulayout") + ": " + tr("whitevisuals.choice.mlcards")}, {"design.blur", tr("whitevisuals.option.blur")}, {"menuwaves", moduleName("menuwaves")}, {"design.glassmode", tr("whitevisuals.option.glassmode")},
             {"design.stars", tr("whitevisuals.option.stars")}, {"design.glare", tr("whitevisuals.option.glare")}};
         float w = 128, h = rows.length * 16 + 43, x = full - w, y = bottom - h - 4;
         Ui.round(context, x, y, w, h, 10, Ui.alpha(0x0B0B0F, 0.99f * appear)); // liegt über den Spalten: kräftiger Grund
@@ -518,13 +519,14 @@ public final class MenuScreen extends Screen {
         float ry = y + 4;
         for (String[] row : rows) {
             String key = row[0];
-            boolean module = key.equals("menuwaves");
-            boolean on = module ? settings.chosen(key) : settings.on(key);
+            boolean module = key.equals("menuwaves"), layout = key.equals("design.menulayout");
+            boolean on = layout ? settings.get(key).equals("mlcards") : module ? settings.chosen(key) : settings.on(key);
             if (over(x + 3, ry, w - 6, 16)) Ui.round(context, x + 3, ry, w - 6, 16, 6, 0x14FFFFFF);
             Ui.text(context, Ui.fit(row[1], w - 36), x + 9, ry + 4, on ? WHITE : SOFT);
             toggle(context, x + w - 22, ry + 3.5f, on ? 1 : 0.35f, glide("dock:" + key, on));
             spot(x + 3, ry, w - 6, 16, false, (px, py, b) -> {
-                if (module) settings.toggle(key);
+                if (layout) settings.set(key, on ? "mlcolumns" : "mlcards"); // zweite Ansicht: Karten mit allen Einstellungen
+                else if (module) settings.toggle(key);
                 else settings.set(key, on ? "off" : "on");
                 Sounds.play(!on, volume());
             });
@@ -640,6 +642,7 @@ public final class MenuScreen extends Screen {
 
     /** Fenster in Menü-Einheiten: rechts über den Symbolen, so hoch wie die Spalten, höchstens 330 breit */
     private float[] panelRect() {
+        if (cardLayout()) return new float[] {CARD_SIDE + 6, CARD_TOP + 2, CARD_W - CARD_SIDE - 12, CARD_H - CARD_TOP - 8};
         return new float[] {(columns().size() * (COLUMN + GAP) - GAP - PANEL_W) / 2f, 16, PANEL_W, HEAD + LIST};
     }
 
@@ -964,9 +967,187 @@ public final class MenuScreen extends Screen {
         else if (!what.isEmpty()) menu.edit(Catalog.MODULES.get(what));
     }
 
+    /** Nur für Spieltests: Menü in der Karten-Ansicht mit gewählter Kategorie */
+    public static void testCards(String category) {
+        MenuScreen menu = new MenuScreen(Visuals.settings, null);
+        net.minecraft.client.MinecraftClient.getInstance().setScreen(menu);
+        menu.cardCategory = category;
+    }
+
     private void edit(Catalog.Module module) {
         back();
         editing = module;
+    }
+
+    /* ---------- Zweite Ansicht (Design → Menü-Aufbau „Karten“): links Kategorien, rechts Module als Karten mit allen Einstellungen ---------- */
+
+    private static final int CARD_W = 600, CARD_H = 320, CARD_SIDE = 104, CARD_TOP = 26;
+    private String cardCategory = "all";
+    private float cardScroll, cardGoal;
+    /** Höhe jeder Karte im vorigen Bild (die Spalten werden danach aufgefüllt) */
+    private final Map<String, Float> cardHeights = new HashMap<>();
+
+    private boolean cardLayout() {
+        return !embedded && settings.get("design.menulayout").equals("mlcards");
+    }
+
+    private void cardBoard(DrawContext context, int mouseX, int mouseY, float appear) {
+        place(CARD_W, CARD_H, appear, mouseX, mouseY);
+        cards(0, 0, CARD_W, CARD_H, 0, 1, 0, 0);
+        var m = context.getMatrices();
+        m.pushMatrix();
+        m.translate(originX, originY);
+        m.scale(scale, scale);
+        slab(context, 0, 0, CARD_W, CARD_H, appear);
+        context.fill(CARD_SIDE, 10, CARD_SIDE + 1, CARD_H - 10, FAINT);
+
+        // Seitenleiste: Name, Kategorien mit Zahl der eingeschalteten Module, darunter Configs, Design, HUD …
+        Ui.icon(context, Ui.Icon.STAR, 10, 10, 8, 0xFF000000 | accent());
+        Ui.bold(context, "Aetheris", 22, 10, WHITE);
+        sized(context, tr("whitevisuals.cards.categories"), 10, 33, 0.62f, 0x78FFFFFF);
+        float y = 39;
+        List<String> ids = new ArrayList<>(List.of("all"));
+        ids.addAll(columns());
+        for (String id : ids) {
+            List<Catalog.Module> modules = id.equals("all") ? new ArrayList<>(Catalog.MODULES.values()) : modulesOf(id);
+            long active = modules.stream().filter(mod -> settings.enabled(mod.id())).count();
+            boolean chosen = id.equals(cardCategory), hover = over(6, y, CARD_SIDE - 12, 15);
+            if (chosen || hover) Ui.round(context, 6, y, CARD_SIDE - 12, 15, 5, chosen ? 0x1CFFFFFF : 0x0EFFFFFF);
+            Ui.icon(context, id.equals("all") ? Ui.Icon.CUBE : columnIcon(id), 11, y + 4, 7, chosen ? WHITE : 0xB0FFFFFF);
+            String name = tr(id.equals("all") ? "whitevisuals.cards.all" : "whitevisuals.category." + id);
+            Ui.text(context, Ui.fit(name, CARD_SIDE - 50), 22, y + 4, chosen ? WHITE : SOFT);
+            if (active > 0) {
+                String count = String.valueOf(active);
+                float cw = Ui.width(count) * 0.62f + 7;
+                Ui.round(context, CARD_SIDE - 10 - cw, y + 3.5f, cw, 8, 4, chosen ? 0xFF000000 | accent() : 0x26FFFFFF);
+                sized(context, count, CARD_SIDE - 10 - cw + 3.5f, y + 7.5f, 0.62f, chosen && Ui.luminance(accent()) > 0.55f ? 0xFF000000 : WHITE);
+            }
+            spot(6, y, CARD_SIDE - 12, 15, false, (px, py, b) -> {
+                cardCategory = id;
+                cardGoal = cardScroll = 0;
+                Sounds.play(true, volume());
+            });
+            y += 16;
+        }
+        y += 6;
+        sized(context, tr("whitevisuals.cards.other"), 10, y + 3, 0.62f, 0x78FFFFFF);
+        y += 9;
+        for (RailItem item : railItems()) {
+            boolean open = item.id().equals(panelId) && panelScreen != null, hover = over(6, y, CARD_SIDE - 12, 15);
+            if (open || hover) Ui.round(context, 6, y, CARD_SIDE - 12, 15, 5, open ? 0x1CFFFFFF : 0x0EFFFFFF);
+            Ui.icon(context, item.icon(), 11, y + 4, 7, open ? WHITE : 0xB0FFFFFF);
+            Ui.text(context, Ui.fit(item.label(), CARD_SIDE - 30), 22, y + 4, open ? WHITE : SOFT);
+            spot(6, y, CARD_SIDE - 12, 15, false, (px, py, b) -> openPanel(item.id(), 24));
+            y += 16;
+        }
+
+        // Kopfzeile: Kategorie, Suche (tippen geht jederzeit), Hinweis
+        float left = CARD_SIDE + 10, right = CARD_W - 10;
+        String title = tr(cardCategory.equals("all") ? "whitevisuals.cards.all" : "whitevisuals.category." + cardCategory);
+        Ui.icon(context, cardCategory.equals("all") ? Ui.Icon.CUBE : columnIcon(cardCategory), left, 10, 8, WHITE);
+        Ui.bold(context, title, left + 12, 10, WHITE);
+        float sw = 120, sx = (left + right) / 2 - sw / 2 + 20;
+        Ui.round(context, sx, 6, sw, 15, 7.5f, 0x14FFFFFF);
+        Ui.icon(context, Ui.Icon.SEARCH, sx + 5, 10, 7, 0x90FFFFFF);
+        String typed = search.isEmpty() ? tr("whitevisuals.search") : search + (System.currentTimeMillis() / 500 % 2 == 0 ? "_" : "");
+        Ui.text(context, Ui.fit(typed, sw - 22), sx + 15, 10, search.isEmpty() ? 0x78FFFFFF : WHITE);
+        String hint = tr("whitevisuals.cards.hint");
+        sized(context, Ui.fit(hint, (right - sx - sw - 8) / 0.62f), right - Math.min(Ui.width(hint) * 0.62f, right - sx - sw - 8), 13.5f, 0.62f, 0x78FFFFFF);
+        context.fill((int) left, CARD_TOP - 2, (int) right, CARD_TOP - 1, FAINT);
+
+        // Inhalt: Karten in Spalten, jede neue Karte kommt in die gerade kürzeste Spalte
+        String needle = search.toLowerCase(Locale.ROOT);
+        List<Catalog.Module> shown = new ArrayList<>();
+        for (Catalog.Module module : cardCategory.equals("all") ? new ArrayList<>(Catalog.MODULES.values()) : modulesOf(cardCategory))
+            if (search.isEmpty() || moduleName(module.id()).toLowerCase(Locale.ROOT).contains(needle)) shown.add(module);
+        int columns = 2;
+        float gap = 6, colW = (right - left - gap * (columns - 1)) / columns;
+        paneTop = CARD_TOP + 2;
+        paneBottom = CARD_H - 8;
+        cardScroll += (cardGoal - cardScroll) * 0.35f;
+        scroll = cardScroll;
+        context.enableScissor(Math.round(left - 2), Math.round(paneTop), Math.round(right + 2), Math.round(paneBottom));
+        m.pushMatrix();
+        m.translate(0, -scroll);
+        pointerY += scroll;
+        inPane = true;
+        float[] bottoms = new float[columns];
+        java.util.Arrays.fill(bottoms, paneTop + 2);
+        float fade = Ui.fade;
+        try {
+            for (Catalog.Module module : shown) {
+                int c = 0;
+                for (int i = 1; i < columns; i++) if (bottoms[i] < bottoms[c] - 0.5f) c = i;
+                float x = left + c * (colW + gap), top = bottoms[c];
+                float h = cardHeights.getOrDefault(module.id(), 24f + module.options().size() * 22f);
+                if (top + h >= scroll + paneTop - 4 && top <= scroll + paneBottom + 4) h = moduleCard(context, module, x, top, colW, appear * fade);
+                bottoms[c] = top + h + gap;
+            }
+        } finally {
+            Ui.fade = fade;
+            editing = null;
+            inPane = false;
+            pointerY -= scroll;
+            m.popMatrix();
+            context.disableScissor();
+        }
+        float content = 0;
+        for (float b : bottoms) content = Math.max(content, b - paneTop);
+        float room = paneBottom - paneTop;
+        cardGoal = Math.max(0, Math.min(cardGoal, content - room));
+        if (content > room) {
+            float bar = Math.max(12, room * room / content), at = paneTop + (room - bar) * scroll / Math.max(1, content - room);
+            Ui.round(context, right + 4, at, 1.5f, bar, 0.75f, 0x40FFFFFF);
+        }
+        if (shown.isEmpty()) Ui.text(context, tr("whitevisuals.cards.none"), (left + right) / 2 - Ui.width(tr("whitevisuals.cards.none")) / 2f, paneTop + 30, SOFT);
+        m.popMatrix();
+    }
+
+    /** Eine Modul-Karte: Kopf mit Icon, Name, Taste, Schalter; darunter alle Einstellungen; aus = blasser. Liefert die Höhe. */
+    private float moduleCard(DrawContext context, Catalog.Module module, float x, float y, float w, float fade) {
+        String id = module.id();
+        boolean on = settings.chosen(id), locked = settings.blocked(id);
+        float progress = glide("card:" + id, on);
+        float h = cardHeights.getOrDefault(id, 24f);
+        Ui.fade = fade;
+        Ui.round(context, x, y, w, h, 7, Ui.alpha(0xFFFFFF, 0.035f + 0.03f * progress));
+        Ui.outline(context, x, y, w, h, 7, Ui.alpha(0xFFFFFF, 0.05f + 0.07f * progress));
+        boolean head = over(x, y, w, 20);
+        float tx = x + 7;
+        if (Ui.moduleIcon(context, id, x + 6, y + 6, 9, on ? WHITE : 0xB0FFFFFF)) tx += 13;
+        String name = moduleName(id);
+        Ui.bold(context, Ui.fit(name, w - (tx - x) - 62), tx, y + 6.5f, locked ? 0xFF6C6C76 : on ? WHITE : Ui.alpha(0xFFFFFF, head ? 0.95f : 0.75f));
+        // Taste zum Umschalten (wie im Video „None“): Klick wartet auf eine Taste
+        String keyId = id + ".key";
+        boolean hasKey = module.options().stream().anyMatch(o -> o.key().equals(keyId));
+        if (hasKey) {
+            int code = Math.round(settings.number(keyId));
+            String keyName = keyId.equals(binding) ? "..." : code == 0 ? tr("whitevisuals.key.none") : InputUtil.Type.KEYSYM.createFromCode(code).getLocalizedText().getString();
+            keyName = keyName.length() > 5 ? keyName.substring(0, 4) + "." : keyName;
+            float kw = Ui.width(keyName) * 0.62f + 8, kx = x + w - 25 - kw;
+            Ui.round(context, kx, y + 5.5f, kw, 9, 4.5f, keyId.equals(binding) ? 0xFF000000 | accent() : over(kx, y + 5.5f, kw, 9) ? 0x33FFFFFF : 0x16FFFFFF);
+            sized(context, keyName, kx + 4, y + 10, 0.62f, 0xD0FFFFFF);
+            spot(kx, y + 5.5f, kw, 9, false, (px, py, b) -> binding = keyId.equals(binding) ? null : keyId);
+        }
+        toggle(context, x + w - 20.5f, y + 5.5f, 1, progress);
+        spot(x, y, w, 20, false, (px, py, button) -> {
+            if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) edit(module); // Rechtsklick: großes Fenster mit Vorschau
+            else toggle(id);
+        });
+        float end = y + 20;
+        List<Catalog.Option> rest = module.options().stream().filter(o -> !o.key().equals(keyId)).toList();
+        if (!rest.isEmpty()) {
+            context.fill(Math.round(x + 7), Math.round(y + 19), Math.round(x + w - 7), Math.round(y + 19) + 1, 0x10FFFFFF);
+            Ui.fade = fade * (on ? 1 : 0.55f); // ausgeschaltete Module: Einstellungen gedämpft, aber bedienbar
+            editing = new Catalog.Module(id, module.category(), rest);
+            paneX = x + 3;
+            paneW = w - 6;
+            end = optionRows(context, y + 22);
+            editing = null;
+        }
+        float height = end - y + 3;
+        cardHeights.put(id, height);
+        return height;
     }
 
     /** Karte hinter einer Einstellung; heller, solange die Maus darüber ist */
@@ -977,6 +1158,13 @@ public final class MenuScreen extends Screen {
     private float options(DrawContext context) {
         float y = paneTop + 2;
         if (editing != DESIGN) y = about(context, y);
+        y = optionRows(context, y);
+        button(context, paneX, y + 2, paneW, tr("whitevisuals.reset"), () -> settings.reset(editing));
+        return y + 22;
+    }
+
+    /** Alle Einstellungen von editing untereinander ab y (Breite paneX … paneX + paneW); liefert das Ende */
+    private float optionRows(DrawContext context, float y) {
         List<Catalog.Option> all = editing.options();
         for (int i = 0; i < all.size(); i++) {
             Catalog.Option option = all.get(i);
@@ -1028,8 +1216,7 @@ public final class MenuScreen extends Screen {
                 case COLOR -> y = colorRow(context, option, label, y);
             }
         }
-        button(context, paneX, y + 2, paneW, tr("whitevisuals.reset"), () -> settings.reset(editing));
-        return y + 22;
+        return y;
     }
 
     private static String label(Catalog.Option option) {
@@ -1505,6 +1692,10 @@ public final class MenuScreen extends Screen {
             scrollGoal = Math.max(0, scrollGoal - (float) vertical * ROW * 2);
             return true;
         }
+        if (cardLayout()) {
+            cardGoal = Math.max(0, cardGoal - (float) vertical * ROW * 3);
+            return true;
+        }
         float x = (float) ((mouseX - originX) / scale), y = (float) ((mouseY - originY) / scale);
         for (Map.Entry<String, float[]> area : columnArea.entrySet()) {
             float[] r = area.getValue();
@@ -1562,6 +1753,7 @@ public final class MenuScreen extends Screen {
         if (key == GLFW.GLFW_KEY_BACKSPACE && !search.isEmpty()) {
             search = search.substring(0, search.length() - 1);
             columnScroll.clear();
+            cardGoal = 0;
             return true;
         }
         return super.keyPressed(input);
@@ -1585,6 +1777,7 @@ public final class MenuScreen extends Screen {
         if (editing != null || !input.isValidChar() || search.length() >= 18) return false;
         search += input.asString();
         columnScroll.clear();
+        cardGoal = 0;
         return true;
     }
 

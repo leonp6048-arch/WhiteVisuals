@@ -62,17 +62,6 @@ public final class WhiteVisualsClient implements ClientModInitializer {
             net.minecraft.text.Text.translatable("whitevisuals.guard.title"), net.minecraft.text.Text.translatable("whitevisuals.guard.locked", locked));
     }
 
-    /** Autosprint: beim Vorwärtslaufen sprinten, wie gedrückt gehaltene Sprinttaste; das Spiel beendet den Sprint selbst, wenn er nicht erlaubt ist */
-    private static void autoSprint(MinecraftClient client, Settings settings) {
-        var player = client.player;
-        if (!settings.enabled("autosprint") || player == null || client.currentScreen != null || player.isSprinting()) return;
-        boolean food = player.getHungerManager().getFoodLevel() > 6 || player.getAbilities().allowFlying;
-        if (client.options.forwardKey.isPressed() && !client.options.backKey.isPressed() && !player.isSneaking() && !player.isUsingItem() && food
-            && !player.horizontalCollision && !player.hasStatusEffect(net.minecraft.entity.effect.StatusEffects.BLINDNESS)) {
-            player.setSprinting(true);
-        }
-    }
-
     /** Todesbildschirm überspringen: sofort wiederbeleben (nicht im Hardcore-Modus, dort gibt es keine Wiederbelebung) */
     private static void autoRespawn(MinecraftClient client, Settings settings) {
         if (!settings.enabled("autorespawn") || !(client.currentScreen instanceof net.minecraft.client.gui.screen.DeathScreen) || client.player == null
@@ -281,7 +270,6 @@ public final class WhiteVisualsClient implements ClientModInitializer {
             Visuals.tickOutlines(client);
             ShaderClouds.tick(client);
             FreeLook.tick(client, settings);
-            autoSprint(client, settings);
             Swaps.tick(client, settings);
             autoRespawn(client, settings);
             discord.tick(client);

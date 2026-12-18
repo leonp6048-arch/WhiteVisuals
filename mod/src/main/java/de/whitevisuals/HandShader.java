@@ -65,7 +65,8 @@ final class HandShader {
             int first = Ui.mix(settings.color("fireaura.color"), settings.color("fireaura.hit"), Stats.hitFade());
             int setup = (3 << 16) | (PostShader.byteOf(0.12f) << 8) | PostShader.byteOf(settings.number("fireaura.intensity") / 100f);
             int width = PostShader.byteOf(settings.number("fireaura.size") / 100f * 0.35f);
-            int tune = (PostShader.byteOf(settings.number("fireaura.height") / 100f) << 16) | (PostShader.byteOf(settings.number("fireaura.speed") / 100f) << 8);
+            int tune = (PostShader.byteOf(settings.number("fireaura.height") / 100f) << 16) | (PostShader.byteOf(settings.number("fireaura.speed") / 100f) << 8)
+                | (settings.get("fireaura.style").equals("faclean") ? 255 : 0); // Clean: weicher Schein statt Flammen
             if (!flame.params(client, first, settings.color("fireaura.color2"), setup, time | width, depth, fireTilt | 255, tune)) fire = false;
         }
         if (outline && fire && both.run(client, pool)) return; // sonst (Kette fehlt oder abgeschaltet) beide einzeln

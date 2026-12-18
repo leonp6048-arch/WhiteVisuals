@@ -848,7 +848,7 @@ public final class Visuals {
             (PostShader.byteOf(settings.number("fireaura.size") / 200f) << 16) | (PostShader.byteOf(settings.number("fireaura.intensity") / 100f) << 8)
                 | PostShader.byteOf(fireHeight),
             PostShader.clock(),
-            (glow ? 0xFF0000 : 0) | (settings.get("fireaura.style").equals("glow") ? 0x00FF00 : 0),
+            (glow ? 0xFF0000 : 0) | (settings.get("fireaura.style").equals("flames") ? 0 : 0x00FF00),
             settings.color("fireaura.color2"));
     }
 
@@ -1170,11 +1170,7 @@ public final class Visuals {
         return on("rendertweaks") && settings.on("rendertweaks.fire");
     }
 
-    public static boolean noPumpkin() {
-        return on("rendertweaks") && settings.on("rendertweaks.pumpkin") || noOverlay("pumpkin");
-    }
-
-    /** No Overlay: einzelne Bildschirm-Überlagerungen (pumpkin, spyglass, portal, nausea, powdersnow) */
+    /** No Overlay: einzelne Bildschirm-Überlagerungen (spyglass, portal, nausea, powdersnow) */
     public static boolean noOverlay(String which) {
         return on("nooverlay") && settings.on("nooverlay." + which);
     }

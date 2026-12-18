@@ -27,7 +27,6 @@ abstract class InGameHudMixin {
 
     @Inject(method = "renderOverlay", at = @At("HEAD"), cancellable = true)
     private void whitevisuals$pumpkin(DrawContext context, Identifier texture, float opacity, CallbackInfo info) {
-        if (texture.getPath().contains("pumpkinblur") && Visuals.noPumpkin()) info.cancel();
         if (texture.getPath().contains("powder_snow") && Visuals.noOverlay("powdersnow")) info.cancel();
     }
 
