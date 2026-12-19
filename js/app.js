@@ -893,6 +893,14 @@
       return;
     }
     if (wasCabinet) { updateWardrobes(); showMenu(menuTab); }
+    // Cosmetics: eigene Seite statt eines Abschnitts der Startseite
+    const root = document.documentElement, cosPage = hash === 'cosmetics', wasCos = root.classList.contains('cos-page');
+    root.classList.toggle('cos-page', cosPage);
+    if (cosPage || wasCos) scrollTo({ top: 0, behavior: 'instant' });
+    if (cosPage) {
+      requestAnimationFrame(() => dispatchEvent(new Event('resize'))); // 3D-Figur war versteckt: Größe neu messen
+      return;
+    }
     if (match) {
       history.replaceState(null, '', '#start');
       if (!server && api.signedIn()) return; // Server wird noch gesucht, danach geht es weiter

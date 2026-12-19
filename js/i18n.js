@@ -16,6 +16,7 @@
     'nav.modules': ['Module', 'Modules', 'Модулі', 'Модули'],
     'nav.features': ['Funktionen', 'Features', 'Функції', 'Функции'],
     'nav.cosmetics': ['Cosmetics', 'Cosmetics', 'Косметика', 'Косметика'],
+    'cos.back': ['Zur Startseite', 'Back to home', 'На головну', 'На главную'],
     'nav.pricing': ['Tarife', 'Pricing', 'Тарифи', 'Тарифы'],
     'nav.docs': ['Dokumentation', 'Docs', 'Документація', 'Документация'],
     'nav.support': ['Support', 'Support', 'Підтримка', 'Поддержка'],

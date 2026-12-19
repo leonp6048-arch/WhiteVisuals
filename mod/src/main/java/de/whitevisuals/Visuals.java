@@ -992,6 +992,18 @@ public final class Visuals {
         return Math.min(1, (now - swapAt[i]) / length);
     }
 
+    /**
+     * Eigene Lage und Größe der Hände (Realistic Hands): seitlich, Höhe, Abstand, Neigung, Größe. side = 1 rechts, -1 links.
+     * Gilt für unsere Hand und für die Hände von Hold My Items.
+     */
+    public static void handPose(net.minecraft.client.util.math.MatrixStack matrices, float side) {
+        matrices.translate(side * value("realhands.x") / 400f, value("realhands.height") / 400f, value("realhands.z") / 400f);
+        float tilt = value("realhands.tilt");
+        if (tilt != 0) matrices.multiply(net.minecraft.util.math.RotationAxis.POSITIVE_Z.rotationDegrees(side * tilt));
+        float size = value("realhands.size") / 100f;
+        if (size != 1) matrices.scale(size, size, size);
+    }
+
     /** Haltung von Realistic Hands: natural, relaxed, close, wide, pro */
     public static String realHandsStyle() {
         return settings.get("realhands.style");

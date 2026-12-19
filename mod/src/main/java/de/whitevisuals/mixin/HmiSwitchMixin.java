@@ -28,6 +28,12 @@ abstract class HmiSwitchMixin {
     private void whitevisuals$hmi(HeldItemRenderer self, AbstractClientPlayerEntity player, float tickProgress, float pitch, Hand hand, float swing,
             ItemStack item, float equip, MatrixStack matrices, OrderedRenderCommandQueue queue, int light, Operation<Void> original) {
         if (de.whitevisuals.Visuals.hmiOff()) whitevisuals$vanilla(player, tickProgress, pitch, hand, swing, item, equip, matrices, queue, light);
-        else original.call(self, player, tickProgress, pitch, hand, swing, item, equip, matrices, queue, light);
+        else { // Hände von Hold My Items: eigene Lage und Größe aus Realistic Hands
+            matrices.push();
+            net.minecraft.util.Arm arm = hand == Hand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite();
+            de.whitevisuals.Visuals.handPose(matrices, arm == net.minecraft.util.Arm.RIGHT ? 1 : -1);
+            original.call(self, player, tickProgress, pitch, hand, swing, item, equip, matrices, queue, light);
+            matrices.pop();
+        }
     }
 }

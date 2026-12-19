@@ -1248,7 +1248,7 @@ html.x-ready .x-gui { animation: hero-rise 1.6s .85s var(--ease) both; }
   .x-stats div:nth-child(3) { border-left: 0; }
   .x-stats div:nth-child(n+3) { border-top: 1px solid var(--line); }
   /* Handy: ohne Modul-Menü und Cosmetics, die Seite bleibt kurz */
-  #funktionen, #cosmetics, .island-link[href="#funktionen"], a[href="#funktionen"], a[href="#cosmetics"] { display: none !important; }
+  #funktionen, .island-link[href="#funktionen"], a[href="#funktionen"] { display: none !important; }
 }
 
 /* ============ Bereiche als Reihe, Kacheln „Mehr als Optik“ mit nachgebauten Oberflächen ============ */
@@ -1286,7 +1286,7 @@ html.x-ready .x-gui { animation: hero-rise 1.6s .85s var(--ease) both; }
   .x-bento { grid-template-columns: 1fr; }
   .x-mock { min-height: 180px; padding: 16px; }
   .mk-pin { font-size: .74rem; }
-  .x-chips a[href="#funktionen"], .x-chips a[href="#cosmetics"] { display: none; }
+  .x-chips a[href="#funktionen"] { display: none; }
 }
 
 /* ============ Fond 2026-12-19: reines Schwarz wie ein Nachthimmel, Sterne über die ganze Seite sichtbar,
@@ -1317,3 +1317,17 @@ html.x-ready .x-gui { animation: hero-rise 1.6s .85s var(--ease) both; }
 [data-theme="light"] #cosmetics { background: #000; }
 [data-theme="light"] .x-marquee-in span { -webkit-text-stroke-color: rgba(0, 0, 0, .5); }
 [data-theme="light"] .x-marquee-in span:nth-child(3n) { color: #000; }
+
+/* Cosmetics als eigene Seite (#cosmetics): die Startseite bleibt kurz, die Garderobe hat den ganzen Platz */
+html:not(.cos-page) #cosmetics { display: none; }
+html.cos-page #home > :not(#cosmetics) { display: none; }
+html.cos-page #cosmetics { min-height: 100vh; padding-top: clamp(110px, 13vw, 160px); border-top: 0; }
+html.cos-page #cosmetics > .wrap > .section-head h2 { font-size: clamp(2.2rem, 5.6vw, 4rem); }
+.cos-back { display: inline-flex; align-items: center; gap: 8px; margin-bottom: clamp(24px, 4vw, 40px); padding: 9px 16px 9px 12px; border: 1px solid var(--line); border-radius: 99px;
+  color: var(--soft); font-size: .88rem; font-weight: 700; text-decoration: none; transition: border-color .2s, color .2s; }
+.cos-back:hover { border-color: var(--text); color: var(--text); }
+.cos-back svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+@media (min-width: 901px) {
+  /* lange Stil-Listen scrollen in ihrer Karte, die Figur bleibt daneben stehen */
+  html.cos-page .slots { max-height: calc(100vh - 130px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+}

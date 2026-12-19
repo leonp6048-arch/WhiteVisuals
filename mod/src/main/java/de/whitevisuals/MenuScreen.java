@@ -66,6 +66,10 @@ public final class MenuScreen extends Screen {
     private float paneX, paneW, paneTop, paneBottom;
     private final Map<String, Float> columnScroll = new HashMap<>();
     private final Map<String, float[]> columnArea = new HashMap<>();
+    /** Modul, dessen Einstellungen in seiner Spalte unter der Zeile aufgeklappt sind (Rechtsklick) */
+    private String expanded;
+    /** Aufgeklappte Einstellungen sind kleiner gezeichnet: Maßstab und Ursprung, Klickflächen werden umgerechnet */
+    private float zoom = 1, zoomX, zoomY;
 
     MenuScreen(Settings settings, Screen parent) {
         super(Text.literal("Aetheris Client"));
@@ -146,7 +150,8 @@ public final class MenuScreen extends Screen {
     }
 
     private boolean over(float x, float y, float w, float h) {
-        return pointerX >= x && pointerX < x + w && pointerY >= y && pointerY < y + h
+        float px = (pointerX - zoomX) / zoom, py = (pointerY - zoomY) / zoom;
+        return px >= x && px < x + w && py >= y && py < y + h
             && (!inPane || pointerY - scroll >= paneTop && pointerY - scroll < paneBottom);
     }
 
@@ -400,6 +405,7 @@ public final class MenuScreen extends Screen {
                 if (!search.isEmpty() && !name.toLowerCase(Locale.ROOT).contains(needle)) continue;
                 row(context, module, name, paneX, y);
                 y += ROW;
+                if (module.id().equals(expanded)) y = inline(context, module, y);
             }
             inPane = false;
             pointerY -= scroll;
@@ -933,12 +939,56 @@ public final class MenuScreen extends Screen {
         // rotes Schild nur, wenn der Server-Schutz das Modul hier gerade sperrt
         if (locked) Ui.icon(context, Ui.Icon.SHIELD, textX + Ui.width(label) * TEXT * squeeze + 3, mid - 3.5f, 7, 0xFFFF4D5E);
         spot(x, y, w, ROW, false, (px, py, button) -> {
-            if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && hasOptions) edit(module);
+            if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && hasOptions) expand(module);
             else toggle(module.id());
         });
         if (arrow) {
-            Ui.icon(context, Ui.Icon.CHEVRON, arrowX, mid - 2.75f, 5.5f, over(arrowX - 4, y, 16, ROW) ? WHITE : Ui.alpha(0xFFFFFF, hover ? 0.75f : 0.45f));
-            spot(arrowX - 4, y, 16, ROW, false, (px, py, button) -> edit(module));
+            boolean open = module.id().equals(expanded);
+            var m2 = context.getMatrices();
+            m2.pushMatrix();
+            m2.translate(arrowX + 2.75f, mid);
+            if (open) m2.rotate((float) Math.PI / 2); // aufgeklappt: Pfeil zeigt nach unten
+            Ui.icon(context, Ui.Icon.CHEVRON, -2.75f, -2.75f, 5.5f, open || over(arrowX - 4, y, 16, ROW) ? WHITE : Ui.alpha(0xFFFFFF, hover ? 0.75f : 0.45f));
+            m2.popMatrix();
+            spot(arrowX - 4, y, 16, ROW, false, (px, py, button) -> expand(module));
+        }
+    }
+
+    private void expand(Catalog.Module module) {
+        expanded = module.id().equals(expanded) ? null : module.id();
+        openColor = null;
+        Sounds.play(expanded != null, volume());
+    }
+
+    /** Einstellungen eines Moduls direkt unter seiner Zeile: kleiner gezeichnet, die übrigen Module rutschen nach unten. Liefert das Ende. */
+    private float inline(DrawContext context, Catalog.Module module, float y) {
+        float x0 = paneX, w0 = paneW, z = TEXT;
+        Catalog.Module keep = editing;
+        var m = context.getMatrices();
+        m.pushMatrix();
+        m.translate(x0, y);
+        m.scale(z, z);
+        zoom = z;
+        zoomX = x0;
+        zoomY = y;
+        paneX = 0;
+        paneW = w0 / z;
+        editing = module;
+        try {
+            float end = optionRows(context, 2);
+            // eigene Vorschau (Cosmetics, HUD, Inventar) nur auf Wunsch im großen Fenster
+            if (previewing()) {
+                button(context, 0, end, paneW, tr("whitevisuals.preview"), () -> edit(module));
+                end += 20;
+            }
+            return y + end * z + 3;
+        } finally {
+            editing = keep;
+            zoom = 1;
+            zoomX = zoomY = 0;
+            paneX = x0;
+            paneW = w0;
+            m.popMatrix();
         }
     }
 
@@ -965,6 +1015,13 @@ public final class MenuScreen extends Screen {
         client.setScreen(menu);
         if (what.equals("design") || what.equals("events")) menu.openPanel(what, 24);
         else if (!what.isEmpty()) menu.edit(Catalog.MODULES.get(what));
+    }
+
+    /** Nur für Spieltests: Spalten-Menü, Einstellungen eines Moduls unter seiner Zeile aufgeklappt */
+    public static void testExpand(String id) {
+        MenuScreen menu = new MenuScreen(Visuals.settings, null);
+        net.minecraft.client.MinecraftClient.getInstance().setScreen(menu);
+        menu.expanded = id;
     }
 
     /** Nur für Spieltests: Menü in der Karten-Ansicht mit gewählter Kategorie */
@@ -1680,6 +1737,15 @@ public final class MenuScreen extends Screen {
 
     /* Klickflächen im Scrollbereich zählen nur, soweit sie sichtbar sind; gespeichert in Fensterkoordinaten */
     private void spot(float x, float y, float width, float height, boolean draggable, Hit action) {
+        if (zoom != 1) { // aufgeklappte Einstellungen: Fläche ins Fenster umrechnen, Klicks zurück in ihre Koordinaten
+            float z = zoom, zx = zoomX, zy = zoomY, s = scroll;
+            Hit inner = action;
+            action = (px, py, b) -> inner.at((px - zx) / z, (py + s - zy) / z - s, b);
+            x = zx + x * z;
+            y = zy + y * z;
+            width *= z;
+            height *= z;
+        }
         if (inPane) {
             float top = Math.max(y - scroll, paneTop), bottom = Math.min(y - scroll + height, paneBottom);
             if (bottom <= top) return;

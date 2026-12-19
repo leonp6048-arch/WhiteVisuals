@@ -2105,6 +2105,7 @@ final class WorldFx {
             if (fade < 0.02f) continue;
             int tint = paint.mode() == 0 ? -1 : paint.of(color, tone(mote));
             if (mote.kind == 1) {
+                crisp = true; // Welt-Partikel: klare Kanten ohne weichen Hof, sonst wirken sie verwaschen
                 glassCube(p, mote.size, age * 0.4 + mote.born % 360, age * 0.27 + mote.born % 17, tint >= 0 ? tint : Ui.mix(color, color2, (float) Math.min(1, mote.size / 0.8)), fade);
             } else if (mote.kind == 2) { // Sternchen: vier lange Strahlen, vier kurze, Kern und Schein; funkelt
                 float twinkle = fade * (float) Math.pow(0.5 + 0.5 * Math.sin(age * 3.2 + mote.born % 31), 1.5);
@@ -2314,7 +2315,12 @@ final class WorldFx {
     }
 
     /** Durchscheinender Würfel: zarte Flächen, helle Kanten und ein weicher Schein */
+    /** Nächster Glaswürfel ohne Hof und ohne weichen Kantensaum (gilt für genau einen Aufruf) */
+    private boolean crisp;
+
     private void glassCube(Vec3d p, double size, double yaw, double tilt, int color, float fade) {
+        boolean sharp = crisp;
+        crisp = false;
         Vec3d[] c = new Vec3d[8];
         for (int i = 0; i < 8; i++) {
             Vec3d local = new Vec3d((i & 1) == 0 ? -size : size, (i & 2) == 0 ? -size : size, (i & 4) == 0 ? -size : size);
@@ -2325,8 +2331,10 @@ final class WorldFx {
         int light = Ui.mix(color, 0xFFFFFF, 0.7f), deep = Ui.mix(color, 0x0A1430, 0.35f);
         double width = Math.max(size < 0.12 ? 0.004 : 0.007, size * 0.04); // kleine Würfel: feinere Kanten, bleiben scharf
         boolean detail = size / distance > 6 * pixelSize; // nur ein paar Bildpunkte groß: Innenleben sieht niemand
-        orb(p, size * 3.4, color, 0.1f * fade); // weiter, leiser Hof und engerer Schein
-        orb(p, size * 2.1, color, 0.16f * fade);
+        if (!sharp) {
+            orb(p, size * 3.4, color, 0.1f * fade); // weiter, leiser Hof und engerer Schein
+            orb(p, size * 2.1, color, 0.16f * fade);
+        }
         boolean[] front = new boolean[8];
         float[] facing = new float[CUBE_FACES.length];
         Vec3d[] normal = new Vec3d[CUBE_FACES.length];
@@ -2355,8 +2363,8 @@ final class WorldFx {
         }
         // Kanten: weicher farbiger Saum, darin ein heller Kern
         for (int i = 0; i < 8; i++) for (int bit : CUBE_BITS) if ((i & bit) == 0 && front[i] && front[i | bit]) {
-            if (detail) line(c[i], c[i | bit], width * 4.5, color, 0.22f * fade);
-            line(c[i], c[i | bit], width, light, 0.95f * fade);
+            if (detail && !sharp) line(c[i], c[i | bit], width * 4.5, color, 0.22f * fade);
+            line(c[i], c[i | bit], sharp ? width * 1.3 : width, sharp ? Ui.mix(light, 0xFFFFFF, 0.3f) : light, sharp ? fade : 0.95f * fade);
         }
         if (!detail) return;
         // Glanzpunkt auf der höchsten vorderen Ecke, glimmt im Takt der Drehung auf

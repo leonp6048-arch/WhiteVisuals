@@ -43,6 +43,10 @@ public final class HudGameTest implements FabricClientGameTest {
             sceneShots(context);
             return;
         }
+        if (Boolean.getBoolean("wv.v35")) {
+            v35Shots(context);
+            return;
+        }
         if (Boolean.getBoolean("wv.v34")) {
             v34Shots(context);
             return;
@@ -2315,6 +2319,34 @@ public final class HudGameTest implements FabricClientGameTest {
     }
 
     /** 0.7.7: Menü, Einstellungen eines Moduls, Design-Fenster; Armor-HUD geteilt; Umriss um Mobs; Blockrahmen an Pflanzen */
+    private void v35Shots(ClientGameTestContext context) {
+        context.waitForScreen(TitleScreen.class);
+        context.getInput().resizeWindow(1280, 720);
+        context.waitTicks(10);
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            world.getClientWorld().waitForChunksRender();
+            for (String command : new String[] {"time set 18000", "gamerule advance_time false", "gamerule spawn_mobs false", "tp @a 0.5 -60 0.5 0 -10",
+                "item replace entity @a weapon.mainhand with netherite_sword"}) world.getServer().runCommand(command);
+            context.waitTicks(20);
+            // Menü: Rechtsklick klappt die Einstellungen unter dem Modul auf
+            context.runOnClient(client -> de.whitevisuals.MenuScreen.testExpand("worldparticles"));
+            context.waitTicks(20);
+            context.takeScreenshot("v35-menu-expanded");
+            context.runOnClient(client -> client.setScreen(null));
+            // Welt-Partikel: Würfel mit klaren Kanten
+            context.runOnClient(client -> de.whitevisuals.Visuals.testApply(java.util.List.of("worldparticles"), java.util.Map.of("worldparticles.style", "cubes", "worldparticles.amount", "400", "worldparticles.reach", "40")));
+            context.waitTicks(120);
+            context.takeScreenshot("v35-cubes");
+            // Hände (Hold My Items): Standard, dann größer, weiter außen und geneigt
+            context.runOnClient(client -> de.whitevisuals.Visuals.testApply(java.util.List.of("realhands"), java.util.Map.of()));
+            context.waitTicks(160);
+            context.takeScreenshot("v35-hands-default");
+            context.runOnClient(client -> de.whitevisuals.Visuals.testApply(java.util.List.of("realhands"), java.util.Map.of("realhands.size", "140", "realhands.x", "60", "realhands.z", "-40", "realhands.tilt", "15")));
+            context.waitTicks(10);
+            context.takeScreenshot("v35-hands-custom");
+        }
+    }
+
     private void v34Shots(ClientGameTestContext context) {
         context.waitForScreen(TitleScreen.class);
         context.getInput().resizeWindow(1280, 720);

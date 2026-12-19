@@ -238,7 +238,8 @@ abstract class HeldItemRendererMixin {
             case "pro" -> new float[] {0.13f, -0.09f, -0.03f, -6};     // flach wie bei PvP-Spielern
             default -> new float[] {0.15f, -0.07f, -0.02f, -4};       // natural
         };
-        matrices.translate(side * pose[0], pose[1] + Visuals.value("realhands.height") / 400f, pose[2]);
+        Visuals.handPose(matrices, side);
+        matrices.translate(side * pose[0], pose[1], pose[2]);
         matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * pose[3]));
         renderArmHoldingItem(matrices, queue, light, equip, swing, arm);
         matrices.pop();

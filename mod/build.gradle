@@ -165,6 +165,7 @@ tasks.register('prodClientGameTest', net.fabricmc.loom.task.prod.ClientProductio
     if (project.hasProperty('scenes')) jvmArgs.add('-Dwv.scenes=true') // Bilder für die Menü-Hintergründe
     if (project.hasProperty('v25')) jvmArgs.add('-Dwv.v25=true')
     if (project.hasProperty('v32')) jvmArgs.addAll(['-Dwv.v31=true', '-Dwv.v32=true']) // Live-Vorschau, eingebettete Fenster
+    if (project.hasProperty('v35')) jvmArgs.add('-Dwv.v35=true') // aufgeklappte Einstellungen, klare Würfel, Handgröße
     if (project.hasProperty('v34')) jvmArgs.add('-Dwv.v34=true') // Haltungen ausprobieren
     if (project.hasProperty('v33')) jvmArgs.add('-Dwv.v33=true') // Kill-Karten, Bogenring, Totems, Würfelhimmel, PvP-Hieb
     if (project.hasProperty('v31')) jvmArgs.add('-Dwv.v31=true') // Menü-Einstellungen, Armor-HUD, Mob-Umriss, Pflanzenrahmen
