@@ -62,6 +62,7 @@
   function showScene(scene) {
     if (scene === sceneShown) return;
     sceneShown = scene;
+    document.body.dataset.scene = scene; // „aurora“ zeigt die Wellen (launcher.css) statt eines Fotos
     const [front, back] = $('#sceneA').classList.contains('on') ? [$('#sceneA'), $('#sceneB')] : [$('#sceneB'), $('#sceneA')];
     const space = $('#space');
     space.classList.toggle('on', scene === 'saturn');

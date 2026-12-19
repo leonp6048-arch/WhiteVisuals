@@ -1,7 +1,7 @@
 /* Oberfläche des Launchers: Leiste links, Landschaft im Hintergrund, ruhiges Glas darüber. */
-@font-face { font-family: "Playfair Display"; font-style: italic; src: url("../../assets/fonts/playfair-italic-latin.woff2") format("woff2"); font-weight: 400 700; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC; }
-@font-face { font-family: "Playfair Display"; font-style: italic; src: url("../../assets/fonts/playfair-italic-latin-ext.woff2") format("woff2"); font-weight: 400 700; unicode-range: U+0100-024F; }
-@font-face { font-family: "Playfair Display"; font-style: italic; src: url("../../assets/fonts/playfair-italic-cyrillic.woff2") format("woff2"); font-weight: 400 700; unicode-range: U+0400-04FF, U+2116; }
+@font-face { font-family: "Cormorant"; font-style: italic; src: url("../../assets/fonts/cormorant-italic-latin.woff2") format("woff2"); font-weight: 300 600; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC; }
+@font-face { font-family: "Cormorant"; font-style: italic; src: url("../../assets/fonts/cormorant-italic-latin-ext.woff2") format("woff2"); font-weight: 300 600; unicode-range: U+0100-024F; }
+@font-face { font-family: "Cormorant"; font-style: italic; src: url("../../assets/fonts/cormorant-italic-cyrillic.woff2") format("woff2"); font-weight: 300 600; unicode-range: U+0400-04FF, U+2116; }
 @font-face { font-family: "Manrope"; src: url("../../assets/fonts/manrope-latin.woff2") format("woff2"); font-weight: 200 800; unicode-range: U+0000-024F, U+2000-22FF; }
 @font-face { font-family: "Manrope"; src: url("../../assets/fonts/manrope-cyrillic.woff2") format("woff2"); font-weight: 200 800; unicode-range: U+0400-04FF, U+2116; }
 
@@ -243,8 +243,10 @@ input:focus-visible, .btn:focus-visible { outline-color: var(--ice); }
 
 /* ============ Aurora (2026-12-19): Schwarz, Eisweiß und Nordlicht-Grün auf allen Seiten; der Vorhang bleibt grün, auch bei anderer Akzentfarbe ============ */
 /* Nordlicht-Wellen (../../js/aurora.js) hinter allen Seiten, Anmeldung und Start; die Startseite legt ihr Hintergrundbild darüber */
-.waves { position: fixed; z-index: 0; inset: -4% -4% auto; width: 108%; height: 78%; pointer-events: none; filter: blur(16px) saturate(1.15); mix-blend-mode: screen; }
-[data-theme="light"] .waves { mix-blend-mode: multiply; filter: blur(16px) brightness(.7); opacity: .4; }
+.waves { position: fixed; z-index: 0; inset: 0; width: 100%; height: 100%; pointer-events: none; filter: blur(1.2px) saturate(1.1); }
+[data-theme="light"] .waves { filter: invert(1) hue-rotate(180deg) brightness(.85); opacity: .5; }
+/* Hintergrund „Nordlicht“: kein Foto, sondern die Wellen selbst, wie im Aurora-Vorbild */
+body[data-scene="aurora"] .backdrop { opacity: 0; visibility: hidden; }
 .gate, .boot { background: transparent; }
 .gate::before, .boot::before { content: ""; position: absolute; inset: 0; z-index: -1; background: rgb(0 0 0 / .55); }
 .gate, .boot { isolation: isolate; }
@@ -252,6 +254,8 @@ input:focus-visible, .btn:focus-visible { outline-color: var(--ice); }
 .home h1 em, .eyebrow { color: var(--accent); }
 .home h1 em { text-shadow: 0 0 36px color-mix(in srgb, var(--accent) 40%, transparent); }
 
-/* Schrift wie im Aurora-Vorbild: Titel in Playfair Display Italic */
-:is(.home h1, .page-head h2, .gate-card h2, .boot-word) { font-family: "Playfair Display", Georgia, serif; font-style: italic; font-weight: 500; letter-spacing: -0.01em; }
-.home h1 { text-transform: uppercase; font-weight: 400; }
+/* Schrift wie im Aurora-Vorbild: Titel in Cormorant Italic */
+:is(.home h1, .page-head h2, .gate-card h2, .boot-word) { font-family: "Cormorant", Georgia, serif; font-style: italic; font-weight: 400; letter-spacing: 0; }
+.home h1 { text-transform: uppercase; font-weight: 300; font-size: clamp(52px, 7vw, 84px); }
+.page-head h2, .gate-card h2 { font-size: 40px; }
+.boot-word { font-size: 76px; font-weight: 300; }
