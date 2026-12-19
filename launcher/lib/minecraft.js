@@ -244,26 +244,16 @@ const NEA = { project: 'Not Enough Animations', version: 'UXdzulF8', dir: 'mods'
   sha512: '1b5cb3fc754d1cff087c1afd81664ec2f7a75169c550586108e82d6228cb12d52a1d443c118de56805805386e1e4a5ad967e30e66ade41336df84e2b572d1792' };
 const NEA_JARS = /^notenoughanimations-.*\.jar$/;
 
-function wantsModule(instance, module) {
-  let config;
-  try { config = JSON.parse(fs.readFileSync(path.join(instance, 'whitevisuals', 'config.json'), 'utf8')); } catch { return module === 'nea'; } // neu: NEA an
-  // NEA ist seit „anim2“ Standard: ältere Dateien ohne die Marke bekommen es wie die Mod einmal dazu
-  if (module === 'nea' && !config.anim2) return true;
-  return config.modules?.includes(module) === true;
-}
-
-/* Fremde Mod passend zu Modulen: eines an = genau diese Datei von Modrinth (alte Fassungen weg), alle aus = entfernt. Ohne Netz: ohne sie */
-async function installOptional(instance, modules, file, jars, get) {
-  const wanted = modules.some((module) => wantsModule(instance, module));
+/* Fremde Mod: genau diese Datei von Modrinth (alte Fassungen weg). Ohne Netz: ohne sie, gespielt wird trotzdem.
+   An und aus schaltet die Mod im Spiel sofort (HmiSwitchMixin, NeaSwitch); darum immer laden. */
+async function installOptional(instance, file, jars, get) {
   const mods = path.join(instance, 'mods');
-  if (fs.existsSync(mods)) for (const name of fs.readdirSync(mods)) if (jars.test(name) && !(wanted && name === file.name)) fs.rmSync(path.join(mods, name));
-  if (!wanted) return false;
+  if (fs.existsSync(mods)) for (const name of fs.readdirSync(mods)) if (jars.test(name) && name !== file.name) fs.rmSync(path.join(mods, name));
   try { await fetchModrinth(instance, file, get); return true; } catch { return false; }
 }
 
-// Hold My Items zeichnet die Hände immer, solange die Datei geladen ist: nur mit dem Modul „Hold My Items“ laden
-const installHmi = (instance, get = fetchBytes) => installOptional(instance, ['holdmyitems'], HMI, HMI_JARS, get);
-const installNea = (instance, get = fetchBytes) => installOptional(instance, ['nea'], NEA, NEA_JARS, get);
+const installHmi = (instance, get = fetchBytes) => installOptional(instance, HMI, HMI_JARS, get);
+const installNea = (instance, get = fetchBytes) => installOptional(instance, NEA, NEA_JARS, get);
 
 /* Eine Zeile „key=value“ in iris.properties setzen, alle anderen Zeilen bleiben */
 function setIris(config, key, value) {

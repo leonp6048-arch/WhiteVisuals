@@ -27,6 +27,14 @@ public final class SelfCheck {
         }
         assert Catalog.MODULES.keySet().containsAll(Settings.DEFAULTS);
 
+        // NEA im Spiel aus und wieder an: Schalter aus, „disable…“ an, danach genau die alten Werte
+        NeaSwitch.Probe probe = new NeaSwitch.Probe();
+        NeaSwitch.apply(probe, true);
+        NeaSwitch.apply(probe, true);
+        assert !probe.enableFoo && probe.disableBar && !probe.sheathSwords;
+        NeaSwitch.apply(probe, false);
+        assert probe.enableFoo && !probe.disableBar && probe.sheathSwords;
+
         // Server-Schutz
         for (String module : Safety.RISKS.keySet()) assert Catalog.MODULES.containsKey(module) : module;
         BuiltinConfigs.check();

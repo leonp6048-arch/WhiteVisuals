@@ -70,16 +70,13 @@ module.exports = async function modrinth(root) {
     original.forEach((f, i) => Object.assign(mc.MODRINTH[i], f));
   }
 
-  // Hold My Items: nur mit „holdmyitems“ (die Mod zeichnet sonst immer Hände; „realhands“ allein reicht nicht), sonst entfernt
+  // Hold My Items und Not Enough Animations: immer geladen (an/aus schaltet die Mod im Spiel), alte Fassungen weg;
+  // Ladefehler verhindern das Spielen nicht
   const hmi = path.join(root, 'hmi');
   fs.mkdirSync(path.join(hmi, 'mods'), { recursive: true });
   fs.writeFileSync(path.join(hmi, 'mods', 'HMI 5.0 (1.21.11).jar'), 'alt');
-  fs.mkdirSync(path.join(hmi, 'whitevisuals'), { recursive: true });
-  fs.writeFileSync(path.join(hmi, 'whitevisuals', 'config.json'), JSON.stringify({ modules: ['realhands'], anim2: true }));
-  assert.strictEqual(await mc.installHmi(hmi, async () => assert.fail('ohne Modul geladen')), false);
-  assert.deepStrictEqual(fs.readdirSync(path.join(hmi, 'mods')), []);
-  fs.writeFileSync(path.join(hmi, 'whitevisuals', 'config.json'), JSON.stringify({ modules: ['holdmyitems'], anim2: true }));
   assert.strictEqual(await mc.installHmi(hmi, async () => { throw new Error('offline'); }), false);
+  assert.deepStrictEqual(fs.readdirSync(path.join(hmi, 'mods')), [], 'alte Fassung entfernt, auch ohne Netz');
   const data = Buffer.alloc(mc.HMI.size, 'h'), saved = { ...mc.HMI };
   Object.assign(mc.HMI, { sha1: crypto.createHash('sha1').update(data).digest('hex'), sha512: crypto.createHash('sha512').update(data).digest('hex') });
   try {
@@ -88,15 +85,13 @@ module.exports = async function modrinth(root) {
   } finally {
     Object.assign(mc.HMI, saved);
   }
-  // Not Enough Animations: nach Modul (seit „anim2“ Standard an; ältere Dateien ohne Marke bekommen es), HMI bleibt unberührt
-  assert.strictEqual(await mc.installNea(hmi, async () => assert.fail('ohne Modul geladen')), false);
   fs.writeFileSync(path.join(hmi, 'mods', 'notenoughanimations-fabric-1.0-mc1.21.11.jar'), 'alt');
-  fs.writeFileSync(path.join(hmi, 'whitevisuals', 'config.json'), JSON.stringify({ modules: ['nea'] }));
   const neaData = Buffer.alloc(mc.NEA.size, 'n'), neaSaved = { ...mc.NEA };
   Object.assign(mc.NEA, { sha1: crypto.createHash('sha1').update(neaData).digest('hex'), sha512: crypto.createHash('sha512').update(neaData).digest('hex') });
   try {
     assert.strictEqual(await mc.installNea(hmi, async () => neaData), true);
     assert.ok(fs.readdirSync(path.join(hmi, 'mods')).includes(mc.NEA.name));
+    assert.ok(fs.readdirSync(path.join(hmi, 'mods')).includes(mc.HMI.name), 'HMI bleibt');
     assert.ok(!fs.readdirSync(path.join(hmi, 'mods')).includes('notenoughanimations-fabric-1.0-mc1.21.11.jar'), 'alte Fassung entfernt');
   } finally {
     Object.assign(mc.NEA, neaSaved);

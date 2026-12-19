@@ -3,7 +3,7 @@ plugins {
     id 'net.fabricmc.fabric-loom-remap' version '1.14-SNAPSHOT'
 }
 
-version = '0.8.4'
+version = '0.8.5'
 group = 'de.whitevisuals'
 base { archivesName = 'aetherisclient' } // Dateiname der Jar; Mod-ID und Paket bleiben whitevisuals
 
@@ -38,7 +38,7 @@ dependencies {
     include apiArtifact
     minecraft 'com.mojang:minecraft:1.21.11'
     mappings 'net.fabricmc:yarn:1.21.11+build.6:v2'
-    modImplementation 'net.fabricmc:fabric-loader:0.18.1'
+    modImplementation 'net.fabricmc:fabric-loader:0.20.1' // wie der Launcher (launcher/lib/fabric-1.21.11.json)
     include(modImplementation('io.github.llamalad7:mixinextras-fabric:0.5.4'))
     modImplementation apiArtifact
     bundled apiArtifact
@@ -135,6 +135,7 @@ tasks.register('prodClientGameTest', net.fabricmc.loom.task.prod.ClientProductio
     // Ohne Shader (ohne Sodium und Iris) testen:  gradle -PnoShaders prodClientGameTest
     mods.from(fileTree('../launcher/bundle/1.21.11'), configurations.productionTest, remapGametestJar)
     if (!project.hasProperty('noShaders')) mods.from(configurations.shaderMods)
+    if (project.hasProperty('extraMods')) mods.from(fileTree(project.property('extraMods'))) // fremde Mods mittesten (HMI, NEA)
     jvmArgs.add('-Dfabric.client.gametest')
     jvmArgs.add('-Dfabric.client.gametest.disableNetworkSynchronizer=true') // Totem-Pop im Test stört sonst den Gleichlauf
     // Kurzer Lauf nur mit Menü, Hand und Cosmetics:  gradle prodClientGameTest -Pquick

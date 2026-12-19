@@ -36,6 +36,7 @@
     "HandledScreenAccessor",
     "HandledScreenInvoker",
     "HeldItemRendererMixin",
+    "HmiSwitchMixin",
     "HitboxMixin",
     "ChunkBorderMixin",
     "LockSlotMixin",

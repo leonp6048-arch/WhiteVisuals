@@ -2330,6 +2330,12 @@ public final class HudGameTest implements FabricClientGameTest {
             for (String command : new String[] {"time set 6000", "gamerule advance_time false", "tp @a 0.5 -60 0.5 0 10",
                 "item replace entity @a weapon.mainhand with netherite_sword"}) world.getServer().runCommand(command);
             context.waitTicks(20);
+            // Echte Hände mit Hold My Items an, dann aus: ohne Neustart müssen die Hände weg sein; NEA an/aus ohne Fehler
+            for (String state : new String[] {"on", "off"}) {
+                context.runOnClient(client -> de.whitevisuals.Visuals.testApply(state.equals("on") ? java.util.List.of("realhands", "nea") : java.util.List.of(), java.util.Map.of()));
+                context.waitTicks(160); // HMI an/aus lädt die Ressourcen neu
+                context.takeScreenshot("v34-hands-" + state);
+            }
             float[][] poses = {{-15, 70, -23, 95, 10, 30, -100}, {-15, 70, -23, 95, 30, 0, -100}, {-15, 70, -23, 95, 0, -55, -100}, {-15, 70, -23, 95, -35, 0, -100}};
             for (int i = 0; i < poses.length; i++) {
                 float[] pose = poses[i];

@@ -240,8 +240,8 @@ handle('play', async () => {
       try { account.writeLinkCode(instance, (await api('POST', '/api/me/link-code')).code); } catch (error) { log('Verknüpfungscode:', error.code || ''); }
       progress(50);
       await mc.installShaders(instance, settings); // Sodium, Iris und Complementary von Modrinth (je nach Variante)
-      await mc.installHmi(instance); // Hold My Items nur mit eingeschaltetem Modul
-      await mc.installNea(instance); // Not Enough Animations ebenso
+      await mc.installHmi(instance); // Hold My Items und Not Enough Animations immer; an/aus schaltet die Mod im Spiel
+      await mc.installNea(instance);
     }
     progress(65);
     const launch = await mc.buildOfflineLaunch(settings.gameDir, instance, username, settings.ram,

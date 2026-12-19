@@ -997,6 +997,11 @@ public final class Visuals {
         return settings.get("realhands.style");
     }
 
+    /** Hold My Items geladen, aber nicht gewünscht: seine Hand-Darstellung wird übersprungen (HmiSwitchMixin) */
+    public static boolean hmiOff() {
+        return settings != null && HoldMyItems.installed() && !HoldMyItems.wanted(settings);
+    }
+
     public static boolean realHands() {
         // Mit Hold My Items bewegt die Mod Hand und Gegenstand; die eigene Hand-Logik hält sich dann heraus
         return on("realhands") && !HoldMyItems.active(settings);

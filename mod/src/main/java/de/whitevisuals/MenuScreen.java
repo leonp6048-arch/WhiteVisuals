@@ -1243,7 +1243,7 @@ public final class MenuScreen extends Screen {
         if (risk != null && blocked) warnings.addAll(wrap(tr("whitevisuals.guard.here") + " " + tr("whitevisuals.guard.reason." + risk.reason()), paneW - 34));
         if (Safety.NO_EFFECT_WITH_SHADERS.contains(editing.id()) && HandShader.irisPack()) warnings.addAll(wrap(tr("whitevisuals.guard.shaderpack"), paneW - 34));
         if (Safety.NOT_WITH_HMI.contains(editing.id())) warnings.addAll(wrap(tr(HoldMyItems.active(settings) ? "whitevisuals.guard.hmi" : "whitevisuals.guard.hmimaybe"), paneW - 34));
-        if (editing.id().equals("holdmyitems") && HoldMyItems.installed() != HoldMyItems.wanted(settings))
+        if ((editing.id().equals("holdmyitems") || editing.id().equals("nea")) && !installedFor(editing.id()))
             warnings.addAll(wrap(tr("whitevisuals.guard.hmirestart"), paneW - 34));
         if (Safety.LIMITED_WITH_SHADERS.contains(editing.id()) && HandShader.irisPack()) warnings.addAll(wrap(tr("whitevisuals.guard.shaderbright"), paneW - 34));
         float h = 8 + lines.size() * 10 + (warnings.isEmpty() ? 0 : 4 + warnings.size() * 10);
@@ -1693,10 +1693,15 @@ public final class MenuScreen extends Screen {
         return client == null ? 1 : client.options.getSoundVolume(SoundCategory.MASTER);
     }
 
+    /** Fremde Mod zum Modul geladen? Sonst lädt sie erst der Launcher beim nächsten Start */
+    private static boolean installedFor(String module) {
+        return net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded(module.equals("nea") ? "notenoughanimations" : "holdmyitems");
+    }
+
     void toggle(String module) {
         Sounds.play(settings.toggle(module), volume());
         // Hold My Items lässt sich im laufenden Spiel nicht entladen: Hände kommen/gehen erst beim nächsten Start über den Launcher
-        if (module.equals("holdmyitems") && HoldMyItems.installed() != HoldMyItems.wanted(settings)) notice(tr("whitevisuals.guard.hmirestart"));
+        if ((module.equals("holdmyitems") || module.equals("nea")) && settings.enabled(module) && !installedFor(module)) notice(tr("whitevisuals.guard.hmirestart"));
     }
 
     @Override
