@@ -1267,7 +1267,7 @@ html.x-ready .x-gui { animation: hero-rise 1.6s .85s var(--ease) both; }
 .mk-row b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mk-row em { font-style: normal; font-size: .74rem; color: var(--soft); }
 .mk-row em.mk-on { padding: 2px 9px; border-radius: 99px; background: #fff; color: #000; font-weight: 800; }
-.mk-dim { opacity: .55; }
+.mk-dim { opacity: .8; }
 .mk-sel { border-color: rgba(255, 255, 255, .5); background: rgba(255, 255, 255, .08); }
 .mk-btns { display: flex; gap: 8px; }
 .mk-btns span { flex: 1; padding: 8px; border: 1px solid var(--line); border-radius: 10px; font-size: .8rem; font-weight: 700; text-align: center; }
