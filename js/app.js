@@ -208,7 +208,7 @@
       setTimeout(() => { box.hidden = true; }, 900);
     };
     box.addEventListener('click', done, { once: true });
-    setTimeout(done, 2100);
+    setTimeout(done, 2900); // Wortmarke fertig geschrieben
   }
 
   /* ---------- Schnee im Hero: leise fallende Flocken, nur solange der Hero zu sehen ist ---------- */

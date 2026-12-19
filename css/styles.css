@@ -1,7 +1,7 @@
-/* Cormorant Italic (SIL Open Font License) für Titel, wie im Aurora-Vorbild */
-@font-face { font-family: "Cormorant"; font-style: italic; font-weight: 300 600; font-display: swap; src: url("../assets/fonts/cormorant-italic-cyrillic.woff2") format("woff2"); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
-@font-face { font-family: "Cormorant"; font-style: italic; font-weight: 300 600; font-display: swap; src: url("../assets/fonts/cormorant-italic-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
-@font-face { font-family: "Cormorant"; font-style: italic; font-weight: 300 600; font-display: swap; src: url("../assets/fonts/cormorant-italic-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+/* Playfair Display Italic (SIL Open Font License) für Titel, wie im Aurora-Vorbild */
+@font-face { font-family: "Playfair Display"; font-style: italic; font-weight: 400 700; font-display: swap; src: url("../assets/fonts/playfair-italic-cyrillic.woff2") format("woff2"); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "Playfair Display"; font-style: italic; font-weight: 400 700; font-display: swap; src: url("../assets/fonts/playfair-italic-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Playfair Display"; font-style: italic; font-weight: 400 700; font-display: swap; src: url("../assets/fonts/playfair-italic-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 /* Manrope (SIL Open Font License), lokal eingebunden, mit Kyrillisch für Ukrainisch und Russisch */
 @font-face { font-family: "Manrope"; font-weight: 200 800; font-display: swap; src: url("../assets/fonts/manrope-cyrillic-ext.woff2") format("woff2"); unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F; }
 @font-face { font-family: "Manrope"; font-weight: 200 800; font-display: swap; src: url("../assets/fonts/manrope-cyrillic.woff2") format("woff2"); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
@@ -1001,9 +1001,6 @@ h2 { font-size: clamp(1.7rem, 3.4vw, 2.6rem); font-weight: 700; letter-spacing: 
 /* Intro */
 .x-intro { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: #000; transition: opacity .8s var(--ease), visibility .8s; cursor: pointer; }
 .x-intro.gone { opacity: 0; visibility: hidden; }
-.x-intro svg { width: min(150px, 34vw); overflow: visible; }
-.x-intro path { fill: none; stroke: #fff; stroke-width: .5; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: x-draw 1.4s var(--ease) forwards, x-fill .6s 1.3s ease forwards; }
-.x-intro path + path { animation-delay: .35s, 1.4s; }
 @keyframes x-draw { to { stroke-dashoffset: 0; } }
 @keyframes x-fill { to { fill: rgba(255, 255, 255, .92); } }
 
@@ -1367,9 +1364,10 @@ html.cos-page #cosmetics > .wrap > .section-head h2 { font-size: clamp(2.2rem, 5
 ::selection { background: var(--aurora); color: #000; }
 :focus-visible { outline-color: var(--aurora); }
 /* Hintergrund wie im Aurora-Vorbild: Schwarz, darüber Nordlicht-Wellen aus feinen Fäden (js/aurora.js), fest hinter der ganzen Seite */
-.x-waves { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; filter: blur(1.2px) saturate(1.1); }
+.x-aur { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; filter: blur(.8px) saturate(1.1); }
+:is(.x-hero, .x-band, .x-sec, .x-final) { position: relative; isolation: isolate; }
 .x-sky, .x-hero::before { display: none; }
-[data-theme="light"] .x-waves { filter: invert(1) hue-rotate(180deg) brightness(.85); opacity: .5; }
+[data-theme="light"] .x-aur { filter: invert(1) hue-rotate(180deg) brightness(.85); opacity: .5; }
 .x-swap { color: var(--aurora); text-shadow: 0 0 42px var(--aurora-glow); }
 .btn-solid { background: var(--text); border-color: var(--text); }
 .btn-solid:hover { background: var(--aurora); border-color: var(--aurora); color: #000; box-shadow: 0 10px 40px -12px var(--aurora-glow); }
@@ -1380,13 +1378,13 @@ html.cos-page #cosmetics > .wrap > .section-head h2 { font-size: clamp(2.2rem, 5
 .gh-lit { color: var(--aurora); }
 .x-torch { background: radial-gradient(circle 420px at var(--mx, 50%) var(--my, 50%), rgb(77 255 181 / .07), rgb(232 244 251 / .025) 40%, transparent 70%); }
 
-/* Schrift wie im Aurora-Vorbild: Titel in Cormorant Italic, Hero in Versalien */
-.x-title { font-family: "Cormorant", Georgia, serif; font-style: italic; font-weight: 300; text-transform: uppercase; letter-spacing: -0.01em; font-size: clamp(2.5rem, 7.2vw, 7.6rem); line-height: .95; }
-:is(.x-head h2, .x-sec .section-head h2, html.cos-page #cosmetics > .wrap > .section-head h2) { font-family: "Cormorant", Georgia, serif; font-style: italic; font-weight: 400; letter-spacing: -0.01em; font-size: clamp(2.6rem, 5.6vw, 4.6rem); line-height: 1.02; }
-.island-link span { font-family: "Cormorant", Georgia, serif; font-style: italic; font-weight: 500; font-size: 1.08rem; }
+/* Schrift wie im Aurora-Vorbild: Titel in Playfair Display Italic, Hero in Versalien */
+.x-title { font-family: "Playfair Display", Georgia, serif; font-style: italic; font-weight: 400; text-transform: uppercase; letter-spacing: -0.02em; font-size: clamp(2.1rem, 6.2vw, 6.4rem); line-height: 1; }
+:is(.x-head h2, .x-sec .section-head h2, html.cos-page #cosmetics > .wrap > .section-head h2) { font-family: "Playfair Display", Georgia, serif; font-style: italic; font-weight: 500; letter-spacing: -0.02em; }
+.island-link span { font-family: "Playfair Display", Georgia, serif; font-style: italic; font-weight: 500; font-size: .98rem; }
 
 /* Nordlicht-Grün in jedem Abschnitt, nicht nur im Hero */
-.x-stats dd { color: var(--aurora); font-family: "Cormorant", Georgia, serif; font-style: italic; font-weight: 400; letter-spacing: 0; }
+.x-stats dd { color: var(--aurora); font-family: "Playfair Display", Georgia, serif; font-style: italic; font-weight: 400; letter-spacing: 0; }
 .x-marquee-in span { -webkit-text-stroke-color: rgb(232 244 251 / .45); }
 .x-marquee-in span:nth-child(3n) { color: var(--aurora); }
 .x-faq .accordion summary::before { color: var(--aurora); }
@@ -1398,3 +1396,18 @@ html.cos-page #cosmetics > .wrap > .section-head h2 { font-size: clamp(2.2rem, 5
 .price b { color: var(--aurora); }
 main a:not(.btn):hover { color: var(--aurora); }
 :root:not([data-theme="light"]) :is(.x-faq .accordion details, .x-ways a, .x-cell, .x-tile, .x-stats, .x-board, .panel, .plan) { background-color: rgb(0 0 0 / .55); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+
+/* Schreibschrift-Wortmarke (assets/wordmark-script.svg, mod/tools/wordmark_script.py): Stern blitzt auf, die Feder schreibt
+   die Schwünge, das Wort erscheint von links nach rechts */
+.x-intro svg { width: min(720px, 86vw); height: auto; overflow: visible; }
+.x-intro .wm-rays { stroke-dasharray: 1; stroke-dashoffset: 1; animation: wm-pen .9s .1s var(--ease) forwards; }
+.x-intro .wm-star { transform-box: fill-box; transform-origin: center; animation: wm-star .8s var(--ease) both; filter: drop-shadow(0 0 12px rgb(77 255 181 / .6)); }
+.x-intro .wm-pen { stroke-dasharray: 1; stroke-dashoffset: 1; animation: wm-pen 1.5s .35s cubic-bezier(.45, 0, .2, 1) forwards; }
+.x-intro mask + .wm-swash + mask .wm-pen { animation-delay: .9s; animation-duration: 1.2s; }
+.x-intro #wm-m2 .wm-pen { animation-delay: .25s; animation-duration: .6s; }
+.x-intro #wm-letters { clip-path: inset(-20% 100% -20% 0); animation: wm-write 1.4s .5s cubic-bezier(.45, 0, .2, 1) forwards; }
+@keyframes wm-pen { to { stroke-dashoffset: 0; } }
+@keyframes wm-star { from { opacity: 0; scale: .2; rotate: -90deg; } }
+@keyframes wm-write { to { clip-path: inset(-20% 0 -20% 0); } }
+/* in den Abschnitten nur oben hinter der Überschrift, nach unten weich auslaufend, damit Karten und Preise ruhig bleiben */
+.x-sec > .x-aur, .x-final > .x-aur { height: min(100%, 720px); -webkit-mask: linear-gradient(#000 55%, transparent); mask: linear-gradient(#000 55%, transparent); opacity: .85; }

@@ -1,7 +1,7 @@
 /* Oberfläche des Launchers: Leiste links, Landschaft im Hintergrund, ruhiges Glas darüber. */
-@font-face { font-family: "Cormorant"; font-style: italic; src: url("../../assets/fonts/cormorant-italic-latin.woff2") format("woff2"); font-weight: 300 600; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC; }
-@font-face { font-family: "Cormorant"; font-style: italic; src: url("../../assets/fonts/cormorant-italic-latin-ext.woff2") format("woff2"); font-weight: 300 600; unicode-range: U+0100-024F; }
-@font-face { font-family: "Cormorant"; font-style: italic; src: url("../../assets/fonts/cormorant-italic-cyrillic.woff2") format("woff2"); font-weight: 300 600; unicode-range: U+0400-04FF, U+2116; }
+@font-face { font-family: "Playfair Display"; font-style: italic; src: url("../../assets/fonts/playfair-italic-latin.woff2") format("woff2"); font-weight: 400 700; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC; }
+@font-face { font-family: "Playfair Display"; font-style: italic; src: url("../../assets/fonts/playfair-italic-latin-ext.woff2") format("woff2"); font-weight: 400 700; unicode-range: U+0100-024F; }
+@font-face { font-family: "Playfair Display"; font-style: italic; src: url("../../assets/fonts/playfair-italic-cyrillic.woff2") format("woff2"); font-weight: 400 700; unicode-range: U+0400-04FF, U+2116; }
 @font-face { font-family: "Manrope"; src: url("../../assets/fonts/manrope-latin.woff2") format("woff2"); font-weight: 200 800; unicode-range: U+0000-024F, U+2000-22FF; }
 @font-face { font-family: "Manrope"; src: url("../../assets/fonts/manrope-cyrillic.woff2") format("woff2"); font-weight: 200 800; unicode-range: U+0400-04FF, U+2116; }
 
@@ -248,14 +248,27 @@ input:focus-visible, .btn:focus-visible { outline-color: var(--ice); }
 /* Hintergrund „Nordlicht“: kein Foto, sondern die Wellen selbst, wie im Aurora-Vorbild */
 body[data-scene="aurora"] .backdrop { opacity: 0; visibility: hidden; }
 .gate, .boot { background: transparent; }
-.gate::before, .boot::before { content: ""; position: absolute; inset: 0; z-index: -1; background: rgb(0 0 0 / .55); }
+.gate::before, .boot::before { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(ellipse 70% 45% at 50% 100%, rgb(60 255 170 / .14), transparent 70%), #000; }
 .gate, .boot { isolation: isolate; }
 
 .home h1 em, .eyebrow { color: var(--accent); }
 .home h1 em { text-shadow: 0 0 36px color-mix(in srgb, var(--accent) 40%, transparent); }
 
-/* Schrift wie im Aurora-Vorbild: Titel in Cormorant Italic */
-:is(.home h1, .page-head h2, .gate-card h2, .boot-word) { font-family: "Cormorant", Georgia, serif; font-style: italic; font-weight: 400; letter-spacing: 0; }
-.home h1 { text-transform: uppercase; font-weight: 300; font-size: clamp(52px, 7vw, 84px); }
-.page-head h2, .gate-card h2 { font-size: 40px; }
-.boot-word { font-size: 76px; font-weight: 300; }
+/* Schrift wie im Aurora-Vorbild: Titel in Playfair Display Italic */
+:is(.home h1, .page-head h2, .gate-card h2, .boot-word) { font-family: "Playfair Display", Georgia, serif; font-style: italic; font-weight: 500; letter-spacing: -0.01em; }
+.home h1 { text-transform: uppercase; font-weight: 400; }
+
+/* Schreibschrift-Wortmarke (assets/wordmark-script.svg, mod/tools/wordmark_script.py): Stern blitzt auf, die Feder schreibt
+   die Schwünge, das Wort erscheint von links nach rechts */
+.boot-mark svg { width: min(620px, 70vw); height: auto; overflow: visible; }
+.boot-mark .wm-rays { stroke-dasharray: 1; stroke-dashoffset: 1; animation: wm-pen .9s .1s var(--ease) forwards; }
+.boot-mark .wm-star { transform-box: fill-box; transform-origin: center; animation: wm-star .8s var(--ease) both; filter: drop-shadow(0 0 12px rgb(77 255 181 / .6)); }
+.boot-mark .wm-pen { stroke-dasharray: 1; stroke-dashoffset: 1; animation: wm-pen 1.5s .35s cubic-bezier(.45, 0, .2, 1) forwards; }
+.boot-mark mask + .wm-swash + mask .wm-pen { animation-delay: .9s; animation-duration: 1.2s; }
+.boot-mark #wm-m2 .wm-pen { animation-delay: .25s; animation-duration: .6s; }
+.boot-mark #wm-letters { clip-path: inset(-20% 100% -20% 0); animation: wm-write 1.4s .5s cubic-bezier(.45, 0, .2, 1) forwards; }
+@keyframes wm-pen { to { stroke-dashoffset: 0; } }
+@keyframes wm-star { from { opacity: 0; scale: .2; rotate: -90deg; } }
+@keyframes wm-write { to { clip-path: inset(-20% 0 -20% 0); } }
+.boot-mark { color: #fff; filter: none; }
+.boot-sub { margin-top: -18px; }
