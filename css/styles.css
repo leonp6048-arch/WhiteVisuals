@@ -1420,3 +1420,9 @@ main a:not(.btn):hover { color: var(--aurora); }
 #funktionen .mods-bar .tabs button[aria-pressed="true"] { background: var(--aurora); border-color: var(--aurora); color: #00110a; }
 #funktionen .mods-search:focus-within { border-color: var(--aurora); }
 @media (prefers-reduced-motion: reduce) { #funktionen .mod:hover { translate: none; } }
+
+/* Schreibschrift-Logo: Buchstaben neben dem Stern in der Leiste, ganze Wortmarke im Fuß */
+.brand-name img { display: block; width: auto; height: 28px; }
+.brand-wm { display: block; width: auto; height: 96px; margin: -18px 0 -14px -12px; }
+[data-theme="light"] :is(.island .brand-name img, .footer .brand-wm) { filter: invert(1); }
+.am-brand img { display: block; width: auto; height: 52px; margin: -12px 0 -10px -10px; }

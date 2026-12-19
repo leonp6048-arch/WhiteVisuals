@@ -240,6 +240,7 @@ input:focus-visible, .btn:focus-visible { outline-color: var(--ice); }
 /* Marke im Launcher: SVG in der Akzentfarbe */
 .mark { display: block; width: 34px; height: 34px; color: var(--ice); }
 .gate-card .mark { width: 52px; height: 52px; }
+.gate-wm { display: block; width: 240px; height: auto; margin: 0 auto 6px; }
 
 /* ============ Aurora (2026-12-19): Schwarz, Eisweiß und Nordlicht-Grün auf allen Seiten; der Vorhang bleibt grün, auch bei anderer Akzentfarbe ============ */
 /* Nordlicht-Wellen (../../js/aurora.js) hinter allen Seiten, Anmeldung und Start; die Startseite legt ihr Hintergrundbild darüber */
@@ -272,3 +273,4 @@ body[data-scene="aurora"] .backdrop { opacity: 0; visibility: hidden; }
 @keyframes wm-write { to { clip-path: inset(-20% 0 -20% 0); } }
 .boot-mark { color: #fff; filter: none; }
 .boot-sub { margin-top: -18px; }
+.home h1 .h1-wm { display: inline-block; height: 1.1em; width: auto; vertical-align: -0.12em; }

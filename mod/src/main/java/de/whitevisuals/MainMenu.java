@@ -90,9 +90,7 @@ public final class MainMenu {
         int x = left(width), y = top(height);
         Matrix3x2fStack matrices = context.getMatrices();
         float head = arrive(0), name = arrive(1), under = arrive(2);
-        Ui.logo(context, x - (1 - head) * 12, y - 4, 16);
-        Ui.bold(context, "Aetheris", x + 21 - (1 - head) * 12, y + 0.5f, Ui.alpha(0xFFFFFF, head));
-        Ui.bold(context, "Client", x + 21 + Ui.boldWidth("Aetheris ") - (1 - head) * 12, y + 0.5f, Ui.alpha(accentLight(), head));
+        Ui.wordmark(context, x - 2 - (1 - head) * 12, y - 7, 21, Ui.alpha(0xFFFFFF, head));
         if (height >= 190) {
             matrices.pushMatrix();
             matrices.translate(x - (1 - name) * 14, y + 17);
@@ -303,10 +301,8 @@ public final class MainMenu {
         Matrix3x2fStack matrices = context.getMatrices();
         matrices.pushMatrix();
         matrices.translate(0, (1 - ease) * -6);
-        String brand = "Aetheris";
-        float bw = 16 + 4 + Ui.boldWidth(brand), bx = (width - bw) / 2f;
-        Ui.logo(context, bx, top - 2, 14);
-        Ui.bold(context, brand, bx + 20, top + 1, Ui.alpha(0xFFFFFF, ease));
+        float wh = 19;
+        Ui.wordmark(context, (width - wh * Ui.WORDMARK_ASPECT) / 2f, top - 4, wh, Ui.alpha(0xFFFFFF, ease));
         // Ort und Werte als Chips in einer Reihe
         java.util.List<Object[]> chips = new java.util.ArrayList<>();
         var server = client.getCurrentServerEntry();

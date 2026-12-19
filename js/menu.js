@@ -60,7 +60,7 @@
     const side = ['all', ...DATA.cats].map((c) => `<button type="button" data-cat="${c}" aria-pressed="${c === cat && !q}">${svg(CAT_ICON[c] ?? CAT_ICON.extra)}<span>${
       esc(c === 'all' ? t('am.all') : DATA.catNames[c][L])}</span>${count(c) ? `<em>${count(c)}</em>` : ''}</button>`).join('');
     root.innerHTML = `<div class="am-win">
-      <aside class="am-side"><p class="am-brand">${svg('M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6z')}Aetheris</p>
+      <aside class="am-side"><p class="am-brand"><img src="assets/wordmark-script.svg" alt="Aetheris" width="120" height="44"></p>
         <small>${esc(t('am.cats'))}</small><nav>${side}</nav>
         <small>${esc(t('am.other'))}</small><nav class="am-more"><span>${svg('M4 6h16M4 12h16M4 18h10')}Configs</span><span>${svg(CAT_ICON.cosmetics)}Design</span></nav>
       </aside>

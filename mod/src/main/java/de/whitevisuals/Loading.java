@@ -39,15 +39,8 @@ public final class Loading {
         Matrix3x2fStack matrices = context.getMatrices();
         matrices.pushMatrix();
         matrices.translate(0, (1 - ease) * 8);
-        String brand = "Aetheris";
-        float bw = 18 + 5 + Ui.boldWidth(brand) * 1.3f;
-        matrices.pushMatrix();
-        matrices.translate(cx - bw / 2, y);
-        Ui.logo(context, 0, -2, 16);
-        matrices.translate(23, 0);
-        matrices.scale(1.3f, 1.3f);
-        Ui.bold(context, brand, 0, 0, Ui.alpha(0xFFFFFF, ease));
-        matrices.popMatrix();
+        float wh = 28;
+        Ui.wordmark(context, cx - wh * Ui.WORDMARK_ASPECT / 2, y - 12, wh, Ui.alpha(0xFFFFFF, ease));
         // Status, bei Bedarf gekürzt
         while (Ui.width(text) > width - 40 && text.length() > 4) text = text.substring(0, text.length() - 2);
         Ui.text(context, text, cx - Ui.width(text) / 2f, y + 22, Ui.alpha(0xB8B8C2, ease));

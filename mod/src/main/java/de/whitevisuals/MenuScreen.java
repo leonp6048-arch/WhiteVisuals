@@ -1060,8 +1060,7 @@ public final class MenuScreen extends Screen {
         context.fill(CARD_SIDE, 10, CARD_SIDE + 1, CARD_H - 10, FAINT);
 
         // Seitenleiste: Name, Kategorien mit Zahl der eingeschalteten Module, darunter Configs, Design, HUD …
-        Ui.icon(context, Ui.Icon.STAR, 10, 10, 8, 0xFF000000 | accent());
-        Ui.bold(context, "Aetheris", 22, 10, WHITE);
+        Ui.wordmark(context, 6, 4, 16, WHITE);
         sized(context, tr("whitevisuals.cards.categories"), 10, 33, 0.62f, 0x78FFFFFF);
         float y = 39;
         List<String> ids = new ArrayList<>(List.of("all"));

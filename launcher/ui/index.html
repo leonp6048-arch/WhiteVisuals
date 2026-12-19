@@ -8,7 +8,7 @@
 </head>
 <body>
   <canvas class="waves" data-aurora aria-hidden="true"></canvas>
-  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="mark" viewBox="0 0 48 48"><path fill="currentColor" fill-rule="evenodd" d="M24 1L29.3 18.7L47 24L29.3 29.3L24 47L18.7 29.3L1 24L18.7 18.7ZM24 9L27.25 20.75L39 24L27.25 27.25L24 39L20.75 27.25L9 24L20.75 20.75ZM24 15.5L25.91 22.09L32.5 24L25.91 25.91L24 32.5L22.09 25.91L15.5 24L22.09 22.09Z"/></symbol></svg>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="mark" viewBox="0 0 48 48"><path fill="currentColor" d="M 24.00 1.00 C 24.93 16.54, 27.73 21.51, 39.54 24.00 C 27.73 26.49, 24.93 31.46, 24.00 47.00 C 23.07 31.46, 20.27 26.49, 8.46 24.00 C 20.27 21.51, 23.07 16.54, 24.00 1.00 Z"/></symbol></svg>
   <div class="boot" id="boot" aria-hidden="true"><div class="boot-mark"><!-- wordmark --><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 300" role="img" aria-label="Aetheris">
 <path class="wm-rays" d="M 120 40 L 120 240 M 36 140 L 204 140" pathLength="1" fill="none" stroke="#ffffff" stroke-width="0.6" opacity="0.55"/>
 <path class="wm-star" d="M 120 66 C 123 116, 132 132, 170 140 C 132 148, 123 164, 120 214 C 117 164, 108 148, 70 140 C 108 132, 117 116, 120 66 Z" fill="#ffffff"/>
@@ -52,7 +52,7 @@
       <div class="scenes" role="group" id="scenes" data-i18n-aria="l.background"></div>
       <div class="home-content">
         <p class="eyebrow" id="version"></p>
-        <h1>Aetheris<em> Client</em></h1>
+        <h1><img class="h1-wm" src="../../assets/wordmark-letters.svg" alt="Aetheris"><em> Client</em></h1>
         <p class="lead" data-i18n="l.tagline"></p>
       </div>
       <div class="launch-area">
@@ -106,7 +106,7 @@
 
   <div class="gate on-dark" id="gate" hidden>
     <form class="gate-card" id="loginForm" novalidate>
-      <svg class="mark" viewBox="0 0 48 48" width="52" height="52" aria-hidden="true"><use href="#mark"/></svg>
+      <img class="gate-wm" src="../../assets/wordmark-script.svg" alt="Aetheris" width="240" height="88">
       <h2 data-i18n="l.gate.title"></h2>
       <p class="hint" data-i18n="l.gate.text"></p>
       <label class="field"><span data-i18n="l.gate.login"></span><input name="login" autocomplete="username" required maxlength="120"></label>

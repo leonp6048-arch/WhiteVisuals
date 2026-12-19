@@ -99,7 +99,7 @@ public final class OfflineAccountsScreen extends Screen {
 
         positionAddControls(focusT);
         drawModeToggle(context, focusT);
-        Ui.bold(context, "Aetheris", 12, 16, 0xFF8FB4DC);
+        Ui.wordmark(context, 8, 10, 18, 0xFFFFFFFF);
         var today = java.time.LocalDateTime.now();
         var locale = java.util.Locale.forLanguageTag(client.getLanguageManager().getLanguage().replace('_', '-'));
         String time = today.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"));

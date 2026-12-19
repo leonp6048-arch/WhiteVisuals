@@ -364,6 +364,25 @@ final class Ui {
         matrices.popMatrix();
     }
 
+    /** Höhen der Schreibschrift-Wortmarke (textures/gui/splash/<px>.png, tools/splash.py) und ihr Seitenverhältnis */
+    private static final int[] WORDMARK_SIZES = {16, 20, 24, 28, 32, 36, 40, 48, 56, 64, 80, 96, 128};
+    static final float WORDMARK_ASPECT = 3.5899f;
+
+    /** Schreibschrift-Wortmarke „Aetheris“ ab x, y mit der Höhe height, in echter Bildschirmgröße (Textur ist weiß) */
+    static void wordmark(DrawContext context, float x, float y, float height, int argb) {
+        Matrix3x2fStack matrices = context.getMatrices();
+        float gui = gui();
+        int px = nearest(WORDMARK_SIZES, height * gui * matrices.m00()), pw = Math.round(px * WORDMARK_ASPECT);
+        int left = Math.round((matrices.m00() * (x + height * WORDMARK_ASPECT / 2) + matrices.m20()) * gui - pw / 2f);
+        int top = Math.round((matrices.m11() * (y + height / 2) + matrices.m21()) * gui - px / 2f);
+        matrices.pushMatrix();
+        matrices.identity();
+        matrices.scale(1 / gui, 1 / gui);
+        matrices.translate(left, top);
+        context.drawTexture(RenderPipelines.GUI_TEXTURED, id("textures/gui/splash/" + px + ".png"), 0, 0, 0, 0, pw, px, pw, px, faded(argb));
+        matrices.popMatrix();
+    }
+
     /** Größen der Modul-Icons (tools/icons.py) */
     private static final int[] STRIP_SIZES = {8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 44, 48};
     /** Reihenfolge der Modul-Icons: wie die Module in Catalog (tools/icons.py liest dieselbe Reihenfolge) */

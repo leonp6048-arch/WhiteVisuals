@@ -11,44 +11,30 @@ from PIL import Image, ImageDraw, ImageFilter
 ROOT = Path(__file__).resolve().parents[2]
 ASSETS = ROOT / "mod/src/main/resources/assets/whitevisuals"
 SIZES = [12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 36, 40, 44, 48, 56, 64, 72, 80, 96, 112, 128]  # dieselbe Liste steht in Ui.java
-ICE, WHITE = (155, 135, 210), (255, 255, 255)  # ICE heißt noch so, ist aber das matte Lila des Logos
+ICE, WHITE = (77, 255, 181), (255, 255, 255)  # ICE heißt noch so, ist aber das Aurora-Grün
 
 
-def curve(a, b, c, n=14):
-    return [tuple((1 - t) ** 2 * a[k] + 2 * t * (1 - t) * b[k] + t * t * c[k] for k in (0, 1)) for t in (i / n for i in range(n + 1))]
+import svgfill
 
-
-# Aetheris: ein vierzackiger Stern („Aether“ = Himmel), darin ein ausgesparter Stern und in dessen Mitte ein kleiner Stern. Punkte im 48er-Raster; dieselbe
-# Form steht als SVG-Symbol „mark“ in index.html und im Launcher (launcher/ui/index.html, Leiste und Startbild)
-def _star(cx, cy, outer, inner, points=4):
-    import math
-    return [(round(cx + (outer if i % 2 == 0 else inner) * math.cos(math.radians(-90 + i * 180 / points)), 2),
-             round(cy + (outer if i % 2 == 0 else inner) * math.sin(math.radians(-90 + i * 180 / points)), 2)) for i in range(2 * points)]
-
-
-SHAPE = _star(24, 24, 23, 7.5)
-HOLE = _star(24, 24, 15, 4.6)
-INNER = _star(24, 24, 8.5, 2.7)
+# Aetheris-Zeichen: der geschwungene vierzackige Stern aus der Schreibschrift-Wortmarke (assets/wordmark-script.svg).
+# Im 48er-Raster; dieselbe Form steht als SVG-Symbol „mark“ in index.html und im Launcher (launcher/ui/index.html)
+_, STAR = svgfill.wordmark_paths()
+_x0, _y0, _x1, _y1 = svgfill.bounds([STAR])
+CX, CY, K = (_x0 + _x1) / 2, (_y0 + _y1) / 2, 46 / (_y1 - _y0)  # 1 Einheit Rand oben und unten
 
 
 def mark(size, over=8):
     """Einfarbige Maske des ganzen Zeichens"""
-    n = size * over
-    k = n / 48
-    img = Image.new("L", (n, n), 0)
-    draw = ImageDraw.Draw(img)
-    draw.polygon([(x * k, y * k) for x, y in SHAPE], fill=255)
-    draw.polygon([(x * k, y * k) for x, y in HOLE], fill=0)
-    draw.polygon([(x * k, y * k) for x, y in INNER], fill=255)
-    return img.resize((size, size), Image.BOX)
+    half = 24 / K
+    return svgfill.fill([STAR], (CX - half, CY - half, CX + half, CY + half), size, size, over)
 
 
 def svg_d():
-    return "".join("M" + "L".join(f"{x:g} {y:g}" for x, y in shape) + "Z" for shape in (SHAPE, HOLE, INNER))
+    return re.sub(r"(-?\d*\.?\d+)[ ,]+(-?\d*\.?\d+)", lambda m: f"{(float(m.group(1)) - CX) * K + 24:.2f} {(float(m.group(2)) - CY) * K + 24:.2f}", STAR)
 
 
 def svg_paths():
-    return f'<path fill="currentColor" fill-rule="evenodd" d="{svg_d()}"/>'
+    return f'<path fill="currentColor" d="{svg_d()}"/>'
 
 
 def ramp(size, top, bottom):
@@ -57,7 +43,7 @@ def ramp(size, top, bottom):
     return column.resize((size, size))
 
 
-def coloured(size, rgb=ICE):
+def coloured(size, rgb=WHITE):
     """Einfarbig, ohne Verlauf"""
     img = Image.new("RGBA", (size, size), rgb + (0,))
     img.putalpha(mark(size))
@@ -65,11 +51,11 @@ def coloured(size, rgb=ICE):
 
 
 def tile(size):
-    """App-Icon: nachtblaue Kachel, unten der Lichtrand eines Planeten, darüber das Zeichen"""
+    """App-Icon: schwarze Kachel, unten ein Aurora-Lichtrand, darüber das Zeichen"""
     import numpy as np
     n = 1024
     y, x = np.mgrid[0:n, 0:n].astype(np.float64)
-    sky = np.array([19, 26, 47]) + (np.array([7, 9, 17]) - np.array([19, 26, 47])) * (y / n)[..., None]
+    sky = np.array([6, 10, 9]) + (np.array([0, 0, 0]) - np.array([6, 10, 9])) * (y / n)[..., None]
     # Planetenrand: großer Kreis unter der Kachel, d = Abstand zur Kante (innen negativ)
     d = np.hypot(x - 512, y - 1980) - 1130
     side = np.cos(np.clip((x - 512) / 560, -1, 1) * np.pi / 2) ** 1.6
@@ -89,7 +75,7 @@ def tile(size):
     shape = shape.resize((n, n), Image.LANCZOS)
     line = Image.new("L", (n, n), 0)  # haarfeiner heller Rand
     ImageDraw.Draw(line).rounded_rectangle([3, 3, n - 4, n - 4], radius=232, outline=255, width=5)
-    img.paste((150, 175, 230), (0, 0), line.point(lambda v: round(v * 0.22)))
+    img.paste((180, 255, 225), (0, 0), line.point(lambda v: round(v * 0.22)))
     img.putalpha(shape)
     return img.resize((size, size), Image.LANCZOS)
 
@@ -112,10 +98,10 @@ def main():
         big.alpha_composite(logo, (424, 424))
         big.save(ROOT / "launcher/build/logo-2048.png", optimize=True)
         coloured(184).save(ROOT / "launcher/ui/mark.png", optimize=True)
-        for page in ("index.html",):  # SVG-Symbol der Website
+        for page in ("index.html", "launcher/ui/index.html"):  # SVG-Symbol der Website und des Launchers
             path = ROOT / page
             html = path.read_text(encoding="utf-8")
-            html = re.sub(r'(<symbol id="mark" viewBox="0 0 48 48">)\s*.*?\s*(</symbol>)', lambda m: m.group(1) + "\n      " + svg_paths() + "\n    " + m.group(2), html, count=1, flags=re.S)
+            html = re.sub(r'(<symbol id="mark" viewBox="0 0 48 48">)\s*.*?\s*(</symbol>)', lambda m: m.group(1) + svg_paths() + m.group(2), html, count=1, flags=re.S)
             path.write_text(html, encoding="utf-8", newline="\n")
     print("ok", len(SIZES), "Logos")
 

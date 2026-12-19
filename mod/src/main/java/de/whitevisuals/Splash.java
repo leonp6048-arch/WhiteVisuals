@@ -19,7 +19,7 @@ import org.joml.Matrix3x2fStack;
 public final class Splash {
     public static final int BLACK = 0xFF050507;
     /** Dieselbe Liste steht in tools/splash.py */
-    private static final int[] HEIGHTS = {24, 32, 40, 48, 64, 80, 96, 128};
+    private static final int[] HEIGHTS = {16, 20, 24, 28, 32, 36, 40, 48, 56, 64, 80, 96, 128};
     /** Höhe → Breite der geladenen Wortmarke, 0 = fehlt */
     private static final Map<Integer, Integer> WIDTHS = new HashMap<>();
     /** Unterkante der Wortmarke in Pixeln, für die Leiste darunter */
@@ -32,7 +32,7 @@ public final class Splash {
         Stars.draw(context, alpha * 0.7f);
         var window = MinecraftClient.getInstance().getWindow();
         int fw = window.getFramebufferWidth(), fh = window.getFramebufferHeight();
-        size = Ui.nearest(HEIGHTS, Math.min(fh * 0.075f, fw * 0.6f / 5.1f)); // Breite ≈ 5,1 × Höhe
+        size = Ui.nearest(HEIGHTS, Math.min(fh * 0.11f, fw * 0.6f / Ui.WORDMARK_ASPECT)); // Schreibschrift-Wortmarke
         int width = load(size);
         if (width == 0) return;
         int left = (fw - width) / 2, top = Math.round(fh * 0.46f - size / 2f);
@@ -45,7 +45,7 @@ public final class Splash {
     public static void bar(DrawContext context, float progress, float alpha) {
         var window = MinecraftClient.getInstance().getWindow();
         int fw = window.getFramebufferWidth(), fh = window.getFramebufferHeight();
-        int length = Math.round(Math.min(fw * 0.26f, size * 5.1f)), thick = Math.max(2, Math.round((float) window.getScaleFactor()));
+        int length = Math.round(Math.min(fw * 0.26f, size * Ui.WORDMARK_ASPECT)), thick = Math.max(2, Math.round((float) window.getScaleFactor()));
         int left = (fw - length) / 2, top = (below < 0 ? Math.round(fh * 0.5f) : below) + Math.max(18, size);
         int a = Math.round(Math.max(0, Math.min(1, alpha)) * 255);
         pixels(context, () -> {

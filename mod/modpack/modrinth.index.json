@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
   "game": "minecraft",
-  "versionId": "0.9.1",
+  "versionId": "0.9.2",
   "name": "Aetheris Client",
   "summary": "Aetheris (Visual-Mod) mit Fabric API. Sodium, Iris und das Shaderpack Complementary Reimagined von Complementary Development (complementary.dev) sind eigenständige Projekte und werden direkt von Modrinth geladen. Modulmenü: rechte Umschalttaste, Shader-Einstellungen: O.",
   "files": [
