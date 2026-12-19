@@ -98,6 +98,9 @@ def main():
         big.alpha_composite(logo, (424, 424))
         big.save(ROOT / "launcher/build/logo-2048.png", optimize=True)
         coloured(184).save(ROOT / "launcher/ui/mark.png", optimize=True)
+        lite = ROOT / "lite/common/src/main/resources/assets/nightclient"  # Lite 1.16.5 und 26.3: Stern in der Leiste, Mod-Icon
+        coloured(64).save(lite / "textures/logo.png", optimize=True)
+        tile(128).save(lite / "icon.png", optimize=True)
         for page in ("index.html", "launcher/ui/index.html"):  # SVG-Symbol der Website und des Launchers
             path = ROOT / page
             html = path.read_text(encoding="utf-8")
