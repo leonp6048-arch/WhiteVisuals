@@ -1031,9 +1031,6 @@ html.x-ready .x-hero .row { animation: hero-rise 1.2s .7s var(--ease) both; }
 html.x-ready .x-gui { animation: hero-rise 1.6s .85s var(--ease) both; }
 .x-gui figcaption { margin-top: 18px; position: relative; color: var(--soft); }
 .x-float { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
-.x-w { position: absolute; opacity: .2; filter: blur(1.2px); animation: sys-drift 10s ease-in-out infinite alternate; }
-.x-w-0 { top: 120px; left: 4%; } .x-w-1 { top: 300px; left: 9%; animation-delay: -3s; } .x-w-2 { top: 140px; right: 6%; animation-delay: -5s; }
-.x-w-3 { top: 330px; right: 4%; animation-delay: -1.5s; } .x-w-4 { top: 470px; left: 3%; animation-delay: -6s; } .x-w-5 { top: 480px; right: 10%; animation-delay: -2s; }
 @keyframes sys-drift { from { transform: translateY(-8px); } to { transform: translateY(10px); } }
 @keyframes hero-rise { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
 
@@ -1096,7 +1093,6 @@ html.x-ready .x-gui { animation: hero-rise 1.6s .85s var(--ease) both; }
 .footer { border-top-color: var(--line); }
 .footer-legal { border-top-color: var(--line); }
 
-@media (max-width: 1240px) { .x-w { display: none; } }
 @media (max-width: 900px) {
   .x-board, .x-help, .x-faq { grid-template-columns: 1fr; }
   .x-dot { display: none; }
@@ -1331,3 +1327,22 @@ html.cos-page #cosmetics > .wrap > .section-head h2 { font-size: clamp(2.2rem, 5
   /* lange Stil-Listen scrollen in ihrer Karte, die Figur bleibt daneben stehen */
   html.cos-page .slots { max-height: calc(100vh - 130px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 }
+
+/* Hero: blasse Modul-Zeilen (ghost.js); unter der Maus leuchten sie auf wie unter einer Taschenlampe */
+.x-float { height: min(100%, 760px); }
+.gh { position: absolute; inset: 0; }
+.gh-g { position: absolute; display: grid; gap: 7px; min-width: 150px; font-size: .74rem; font-weight: 600; letter-spacing: .01em; color: #fff; }
+.gh-r { display: flex; align-items: center; justify-content: space-between; gap: 18px; white-space: nowrap; }
+.gh-r b { font-weight: 600; opacity: .7; font-variant-numeric: tabular-nums; }
+.gh-r i { width: 14px; height: 8px; border: 1px solid currentColor; border-radius: 99px; opacity: .6; }
+.gh-dim { opacity: .11; }
+.gh-lit { opacity: 0; transition: opacity .4s; -webkit-mask: radial-gradient(circle 210px at var(--mx, -999px) var(--my, -999px), #000 0, rgb(0 0 0 / .5) 45%, transparent 75%);
+  mask: radial-gradient(circle 210px at var(--mx, -999px) var(--my, -999px), #000 0, rgb(0 0 0 / .5) 45%, transparent 75%); }
+.x-hero:hover .gh-lit { opacity: .95; }
+@media (max-width: 1100px) { .x-float { display: none; } }
+/* Lichtfleck der Maus über der ganzen Seite, hinter dem Inhalt */
+.x-torch { position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0; transition: opacity .5s;
+  background: radial-gradient(circle 420px at var(--mx, 50%) var(--my, 50%), rgb(255 255 255 / .07), rgb(255 255 255 / .025) 40%, transparent 70%); }
+.x-torch.on { opacity: 1; }
+[data-theme="light"] .x-torch, [data-theme="light"] .x-float { display: none; }
+@media (hover: none) { .x-torch { display: none; } }

@@ -217,7 +217,9 @@
     const canvas = $('#snow');
     if (!canvas || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const ctx = canvas.getContext('2d'), flakes = [];
-    let w = 0, h = 0, visible = true, last = 0;
+    let w = 0, h = 0, visible = true, last = 0, mx = -1e4, my = -1e4;
+    // Sterne nahe der Maus leuchten auf (Taschenlampe, siehe ghost.js)
+    addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') { mx = e.clientX; my = e.clientY; } }, { passive: true });
     const size = () => {
       const r = devicePixelRatio || 1;
       w = canvas.clientWidth; h = canvas.clientHeight;
@@ -245,10 +247,11 @@
         f.y -= f.s * dt; // Sterne ziehen kaum merklich nach oben und funkeln
         if (f.y < 0) { f.y += 1; f.x = Math.random(); }
         const y = ((f.y * h - sy * 0.06 * f.z) % h + h) % h;
-        const a = (0.25 + f.r * 0.35) * (0.6 + 0.4 * Math.sin(time / 900 + f.d * 3));
+        const dx = f.x * w - mx, dy = y - my, lit = Math.max(0, 1 - (dx * dx + dy * dy) / 48400); // 220 px
+        const a = Math.min(1, (0.25 + f.r * 0.35) * (0.6 + 0.4 * Math.sin(time / 900 + f.d * 3)) + lit * 0.75);
         ctx.globalAlpha = a;
         ctx.beginPath();
-        ctx.arc(f.x * w, y, f.r, 0, Math.PI * 2);
+        ctx.arc(f.x * w, y, f.r * (1 + lit * 0.5), 0, Math.PI * 2);
         ctx.fill();
         if (f.r > 1.1) { // helle Sterne mit weichem Schein
           ctx.globalAlpha = a * 0.12;
@@ -1324,8 +1327,6 @@
   story();
   film();
   snow();
-  const float = $('#heroFloat');
-  if (float) float.innerHTML = ['watermark', 'keys', 'fps', 'targethud', 'fps', 'keys'].map((id, i) => `<div class="x-w x-w-${i}">${previews[id]()}</div>`).join('');
   const hud = $('#featHud');
   if (hud) hud.innerHTML = ['watermark', 'fps', 'keys', 'targethud'].map((id) => `<div class="x-hud-i">${previews[id]()}</div>`).join('');
   window.WVoxel.start();
