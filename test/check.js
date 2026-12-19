@@ -128,16 +128,20 @@ const css = read('css/styles.css');
 for (const [, file] of html.matchAll(/(?:src|href)="((?:js|css|assets)\/[^"?]+)(?:\?[^"]*)?"/g)) assert.ok(fs.existsSync(path.join(root, file)), `Datei fehlt: ${file}`);
 for (const [, file] of css.matchAll(/url\("\.\.\/([^"]+)"\)/g)) assert.ok(fs.existsSync(path.join(root, file)), `Datei fehlt: ${file}`);
 
-/* Seitenfarben: reines Schwarz und Weiß, Grau nur für Platzhalter. Farbe gibt es nur in Vorschauen und Shop. */
+/* Seitenfarben: Schwarz und Eisweiß, Akzent Nordlicht-Grün (--aurora, mit Kontrastprüfung), Grau nur für Platzhalter. Farbe gibt es nur in Vorschauen und Shop. */
 const tokens = (selector) => Object.fromEntries([...css.slice(css.indexOf(selector)).split('}')[0].matchAll(/--([\w-]+):\s*(#[0-9a-f]{6})/g)].map((m) => [m[1], m[2]]));
 const luminance = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
   .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
   .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
 const contrast = (a, b) => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
-for (const [selector, bg, text] of [[':root, .on-dark {', '#000000', '#ffffff'], ['[data-theme="light"] {', '#ffffff', '#000000']]) {
+for (const [selector, bg, text] of [[':root, .on-dark {', '#000000', '#e8f4fb'], ['[data-theme="light"] {', '#ffffff', '#000000']]) {
   const t = tokens(selector);
   assert.deepStrictEqual([t.bg, t.text], [bg, text]);
   assert.ok(contrast(t.dim, t.bg) >= 4.5, `${selector} Platzhalter-Kontrast`);
+}
+for (const [selector, bg] of [[':root, .on-dark { --aurora', '#000000'], ['[data-theme="light"] { --aurora', '#ffffff']]) {
+  const t = tokens(selector);
+  assert.ok(t.aurora && contrast(t.aurora, bg) >= 4.5, `${selector} Akzent-Kontrast`);
 }
 for (const [, hex] of (html + read('assets/logo.svg')).matchAll(/#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b(?=[;,\s")])/g)) {
   const parts = hex.length === 3 ? [...hex] : hex.match(/../g);

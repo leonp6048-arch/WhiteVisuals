@@ -7,7 +7,7 @@
 /* ============ Design-Tokens: Schwarz und Weiß. --dim nur für Platzhalter. ============ */
 :root, .on-dark {
   --bg: #000000;
-  --text: #ffffff;
+  --text: #e8f4fb;
   --dim: #8c8c8c;
   --mark-gap: var(--bg);
   color-scheme: dark;
@@ -1354,3 +1354,38 @@ html.cos-page #cosmetics > .wrap > .section-head h2 { font-size: clamp(2.2rem, 5
   .island-cab { margin-right: auto; }
 }
 @media (max-width: 359px) { .island .brand-name { display: none; } } /* sehr schmal: nur der Stern, sonst stößt der Name an die Schalter */
+
+/* ============ Aurora (2026-12-19): Schwarz, Eisweiß und ein Hauch Nordlicht-Grün als einziger Akzent ============ */
+:root, .on-dark { --aurora: #4dffb5; --aurora-2: #38e8dc; --aurora-glow: rgb(77 255 181 / .38); }
+[data-theme="light"] { --aurora: #00805a; --aurora-2: #00797a; --aurora-glow: rgb(0 128 90 / .22); }
+[data-theme="light"] :is(#start, #film, #more, #tarife, #support, #los, .x-band) { --aurora: #00805a; --aurora-2: #00797a; --aurora-glow: rgb(0 128 90 / .22); }
+:root:not([data-theme="light"]) body, .x-hero { color: var(--text); }
+::selection { background: var(--aurora); color: #000; }
+:focus-visible { outline-color: var(--aurora); }
+/* Nordlicht hinter dem Hero: drei weiche Bänder, die langsam wandern */
+.x-hero::before { content: ""; position: absolute; z-index: 0; left: -15%; right: -15%; top: -12%; height: 80%; pointer-events: none;
+  background: radial-gradient(ellipse 30% 34% at 26% 46%, rgb(77 255 181 / .55), transparent 70%),
+    radial-gradient(ellipse 26% 30% at 52% 36%, rgb(56 232 220 / .38), transparent 70%),
+    radial-gradient(ellipse 30% 26% at 76% 44%, rgb(120 255 190 / .34), transparent 70%),
+    radial-gradient(ellipse 60% 14% at 50% 64%, rgb(160 255 220 / .16), transparent 72%);
+  /* Vorhang: feine senkrechte Strahlen, unten weich auslaufend */
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 2px, rgb(0 0 0 / .62) 7px, #000 11px, rgb(0 0 0 / .8) 17px, #000 26px), linear-gradient(180deg, transparent, #000 25%, #000 55%, transparent);
+  -webkit-mask-composite: source-in; mask: repeating-linear-gradient(90deg, #000 0 2px, rgb(0 0 0 / .62) 7px, #000 11px, rgb(0 0 0 / .8) 17px, #000 26px) intersect, linear-gradient(180deg, transparent, #000 25%, #000 55%, transparent);
+  filter: blur(14px); mix-blend-mode: screen; opacity: .85; animation: aurora 22s ease-in-out infinite alternate; }
+.x-hero::after { content: ""; position: absolute; z-index: 0; left: -10%; right: -10%; top: 0; height: 75%; pointer-events: none;
+  background: radial-gradient(ellipse 50% 40% at 45% 45%, rgb(77 255 181 / .14), transparent 70%); filter: blur(60px); animation: aurora 30s -8s ease-in-out infinite alternate-reverse; }
+@keyframes aurora {
+  0% { transform: translate3d(-5%, 0, 0) skewX(-10deg) scaleY(1); }
+  50% { transform: translate3d(3%, 3%, 0) skewX(7deg) scaleY(1.18); }
+  100% { transform: translate3d(6%, -2%, 0) skewX(-4deg) scaleY(.92); } }
+[data-theme="light"] .x-hero::before, [data-theme="light"] .x-hero::after { display: block; opacity: .4; mix-blend-mode: multiply; }
+.x-swap { color: var(--aurora); text-shadow: 0 0 42px var(--aurora-glow); }
+.btn-solid { background: var(--text); border-color: var(--text); }
+.btn-solid:hover { background: var(--aurora); border-color: var(--aurora); color: #000; box-shadow: 0 10px 40px -12px var(--aurora-glow); }
+.x-cta { box-shadow: 0 12px 44px -14px var(--aurora-glow); }
+.x-sec::before, .x-sec::after { background: var(--aurora); box-shadow: 0 0 14px 3px var(--aurora-glow); }
+.island-link:hover, .island-btn:hover { border-color: var(--aurora); }
+.plan.active { box-shadow: inset 0 0 0 2px var(--aurora); }
+.gh-lit { color: var(--aurora); }
+.x-torch { background: radial-gradient(circle 420px at var(--mx, 50%) var(--my, 50%), rgb(77 255 181 / .07), rgb(232 244 251 / .025) 40%, transparent 70%); }
+@media (prefers-reduced-motion: reduce) { .x-hero::before, .x-hero::after { animation: none; } }

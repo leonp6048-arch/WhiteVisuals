@@ -241,7 +241,6 @@
       const dt = Math.min(0.05, (time - last) / 1000 || 0);
       last = time;
       ctx.clearRect(0, 0, w, h);
-      ctx.fillStyle = '#fff';
       const sy = scrollY;
       for (const f of flakes) {
         f.y -= f.s * dt; // Sterne ziehen kaum merklich nach oben und funkeln
@@ -249,6 +248,7 @@
         const y = ((f.y * h - sy * 0.06 * f.z) % h + h) % h;
         const dx = f.x * w - mx, dy = y - my, lit = Math.max(0, 1 - (dx * dx + dy * dy) / 48400); // 220 px
         const a = Math.min(1, (0.25 + f.r * 0.35) * (0.6 + 0.4 * Math.sin(time / 900 + f.d * 3)) + lit * 0.75);
+        ctx.fillStyle = lit > 0.2 ? '#8dffd0' : '#e8f4fb'; // Eisweiß, unter der Maus Nordlicht-Grün
         ctx.globalAlpha = a;
         ctx.beginPath();
         ctx.arc(f.x * w, y, f.r * (1 + lit * 0.5), 0, Math.PI * 2);
