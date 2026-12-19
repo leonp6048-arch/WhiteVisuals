@@ -514,12 +514,13 @@
   const wears = (value) => Boolean(value) && value !== 'none';
 
   /* Figur mit allem, was sie trägt; root bestimmt Standort und Drehung */
-  function figure(root, look, t, tint) {
+  function figure(root, look, t, tint, bare = false) {
     const walking = wears(look.trail);
     const pose = window.WModels.pose(look.emote, look.mood, t, walking);
     const body = chain(root, move(pose.x, pose.y, 0), rotY(pose.spin));
     const upper = chain(body, around(0, 12, 0, rotZ(pose.lean)));
-    const part = (m, parent, px, py, rotation) => { const matrix = chain(parent, around(px, py, 0, rotation)); draw(m, 'skin', matrix); return matrix; };
+    // bare: nur die Cosmetics an ihren Stellen, ohne Figur (Garderobe und Shop zeigen das Stück selbst)
+    const part = (m, parent, px, py, rotation) => { const matrix = chain(parent, around(px, py, 0, rotation)); if (!bare) draw(m, 'skin', matrix); return matrix; };
     const limb = ([rx, rz]) => chain(rotZ(rz), rotX(rx));
     const [hx, hy, hz] = pose.head;
     part(models.body, upper, 0, 18, IDENTITY);
@@ -590,8 +591,7 @@
     const target = head ? [0, 31, 0] : [0, 16, 0];
     camera([0, target[1] + distance * (head ? 0.2 : 0.16), distance], target, fov, aspect, undefined, 0.3);
     const root = rotY(angle);
-    if (canvas.look && !canvas.dataset.card) draw(models.podium, 'atlas', root); // Sockel nur in der Garderobe
-    figure(root, { ...look }, t, hexColor(canvas.dataset.tint ?? '#e0508f'));
+    figure(root, { ...look }, t, hexColor(canvas.dataset.tint ?? '#e0508f'), Boolean(canvas.look || canvas.dataset.card));
   }
 
   /* Ego-Ansicht: Arm mit extrudiertem Pixel-Schwert */

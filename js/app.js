@@ -411,10 +411,6 @@
       <div class="slots panel">
         ${Object.entries(COSMETICS).map(([slot, ids]) => `<fieldset><legend>${t(`slot.${slot}`)}</legend><div class="options">${
           ids.map((id) => `<button type="button" class="btn btn-sm" data-action="equip" data-slot="${slot}" data-id="${id}">${t(`item.${id}`)}</button>`).join('')}</div></fieldset>`).join('')}
-        <div class="skin-tools">
-          <div class="row"><label class="btn btn-sm file">${t('cos.skin')}<input type="file" accept="image/png" data-skin></label><button type="button" class="btn btn-sm" data-action="resetSkin">${t('cos.skinReset')}</button></div>
-          <p class="hint">${t('cos.skinHint')}</p>
-        </div>
         <p class="hint" data-lock></p>
         <div class="row" data-trial></div>
       </div>`;
@@ -443,22 +439,6 @@
     });
   }
 
-  /* Skin-Datei des Nutzers: nur PNG mit 64×64, bleibt im Browser */
-  async function loadSkin(input) {
-    const file = input.files[0];
-    input.value = '';
-    if (!file) return;
-    try {
-      if (file.type !== 'image/png' || file.size > 1e6) throw new Error('type');
-      const image = await createImageBitmap(file);
-      if (image.width !== 64 || image.height !== 64) throw new Error('size');
-      window.WVoxel.setSkin(image);
-      toast(t('cos.skinDone'));
-    } catch (e) {
-      toast(t('cos.skinError'));
-    }
-  }
-
   /* ---------- Cosmetics-Shop ---------- */
 
   let shopFilter = 'all';
@@ -478,12 +458,18 @@
     const query = field.value.trim().toLocaleLowerCase();
     const cards = $$('#shopGrid [data-item-card]');
     let count = 0;
+    // Erst 8 Stücke, der Rest mit „Alle zeigen“ (sonst ist der Shop auf dem Handy zigtausend Pixel lang); Suche zeigt alle Treffer
+    const limit = query || shopAll ? Infinity : 8;
     for (const card of cards) {
-      card.hidden = !card.querySelector('h3').textContent.toLocaleLowerCase().includes(query);
-      if (!card.hidden) count++;
+      const match = card.querySelector('h3').textContent.toLocaleLowerCase().includes(query);
+      card.hidden = !match || count >= limit;
+      if (match) count++;
     }
     $('#cosCount').textContent = `${count} / ${cards.length}`;
+    $('#shopMore').hidden = count <= limit;
+    $('#shopMore').textContent = t('shop.more', { n: count });
   }
+  let shopAll = false;
   $('#cosSearch').addEventListener('input', searchCosmetics);
 
   function buildShop() {
@@ -843,6 +829,7 @@
     buildShop();
     if ($('#showcase')) window.WShowcase.build();
     window.WModules?.build();
+    window.WMenu?.build();
     if ($('#factCosmetics')) $('#factCosmetics').textContent = SHOP.length;
     buildAccordion('docs', 'docs', 5);
     buildAccordion('faq', 'support', 4);
@@ -1084,7 +1071,6 @@
       refresh();
       toast(t('shop.done', { name: t(`item.${id}`) }));
     },
-    resetSkin() { window.WVoxel.setSkin(null); },
     menuTab(button) { showMenu(button.dataset.id); },
     details(button) { showPlan(button.dataset.id); },
     buy(button) { showPlan(button.dataset.id); choosePlan(button.dataset.id); },
@@ -1197,6 +1183,7 @@
       else location.assign(DOWNLOAD_URL);
     },
     getFile(button) { joinFile(fileFor(button.dataset.id), button); },
+    shopMore() { shopAll = true; searchCosmetics(); },
     info(button) {
       const id = button.dataset.id;
       const extra = id === 'community' ? link('#cosmetics', 'menu.view3d') : '';
@@ -1252,7 +1239,6 @@
     if (anchor && !e.defaultPrevented && anchor.getAttribute('href') === location.hash) { e.preventDefault(); route(); }
   });
 
-  document.addEventListener('change', (e) => { if (e.target.matches('[data-skin]')) loadSkin(e.target); });
 
   document.addEventListener('submit', (e) => {
     e.preventDefault();

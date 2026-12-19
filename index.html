@@ -11,7 +11,7 @@
   <meta name="description" content="Aetheris ist eine reine Visual-Mod für Minecraft (Fabric 1.21.11): Optik, HUD und Animationen. Keine Cheats.">
   <link rel="icon" href="assets/icon-64.png" type="image/png">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="css/styles.css?v=20261219">
+  <link rel="stylesheet" href="css/styles.css?v=20261220">
   <script>
     try { if (localStorage.getItem('wv-theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
   </script>
@@ -79,8 +79,8 @@
           <a class="btn btn-solid btn-lg x-cta" href="#film"><span data-i18n="x.explore">Aetheris entdecken</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg></a>
         </div>
       </div>
-      <figure class="wrap x-gui">
-        <img src="assets/shots/film-menu-960.jpg?v=4" srcset="assets/shots/film-menu-960.jpg?v=4 960w, assets/shots/film-menu.jpg?v=4 1920w" sizes="(min-width: 1200px) 1100px, 92vw" alt="" data-i18n-alt="film.menu.name" width="1920" height="1080" fetchpriority="high">
+      <figure class="wrap x-gui" id="funktionen">
+        <div class="am" data-amenu></div>
         <figcaption class="hero-w-meta" data-i18n="hero.w.meta"></figcaption>
       </figure>
     </section>
@@ -96,7 +96,7 @@
           <i class="x-dot" style="--x:0;--y:0" aria-hidden="true"></i><i class="x-dot" style="--x:1;--y:0" aria-hidden="true"></i>
           <i class="x-dot" style="--x:0;--y:1" aria-hidden="true"></i><i class="x-dot" style="--x:1;--y:1" aria-hidden="true"></i>
           <article class="x-cell">
-            <div class="x-view"><img src="assets/shots/film-menu-960.jpg?v=4" alt="" data-i18n-alt="film.menu.name" width="960" height="540" loading="lazy" decoding="async"></div>
+            <div class="x-view x-ui" data-amcard="killcards"></div>
             <p class="x-cap"><span>01</span><b data-i18n="x.f1">Menü im Spiel</b> <span data-i18n="x.f1t">Jedes Modul direkt im Spiel einstellen, ohne es zu verlassen.</span></p>
           </article>
           <article class="x-cell">
@@ -104,43 +104,15 @@
             <p class="x-cap"><span>02</span><b data-i18n="x.f2">HUD-Elemente</b> <span data-i18n="x.f2t">Ziel, Tasten, FPS, Tränke und mehr: frei verschiebbar und im eigenen Stil.</span></p>
           </article>
           <article class="x-cell">
-            <div class="x-view"><img src="assets/shots/film-inventory-960.jpg" alt="" data-i18n-alt="film.inventory.name" width="960" height="540" loading="lazy" decoding="async"></div>
+            <div class="x-view x-ui" data-amcard="invstyle"></div>
             <p class="x-cap"><span>03</span><b data-i18n="x.f3">Inventar und Oberfläche</b> <span data-i18n="x.f3t">Glas-Inventar, Effekt-Karten und eigene Ladebildschirme.</span></p>
           </article>
           <article class="x-cell">
-            <div class="x-view"><img src="assets/shots/film-cubes-960.jpg" alt="" data-i18n-alt="film.cubes.name" width="960" height="540" loading="lazy" decoding="async"></div>
+            <div class="x-view x-ui" data-amcard="cubefield"></div>
             <p class="x-cap"><span>04</span><b data-i18n="x.f4">Welt und Effekte</b> <span data-i18n="x.f4t">Partikel, Auren, Himmel und Trefferbilder, die das Spiel lebendig machen.</span></p>
           </article>
         </div>
       </div>
-    </section>
-
-    <!-- 3 Module: wie das Spielmenü, je Kategorie; Klick öffnet ein kleines Fenster -->
-    <section class="x-sec" id="funktionen" aria-labelledby="modsTitle">
-      <div class="wrap">
-        <header class="section-head">
-          <h2 id="modsTitle" data-i18n="fx.title" data-split>Alles für Optik, Übersicht und Komfort</h2>
-          <p data-i18n="mods.sub"></p>
-        </header>
-        <div class="mods-bar">
-          <div class="tabs" role="group" data-i18n-aria="fx.cats" id="modTabs"></div>
-          <label class="mods-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input type="search" id="modSearch" data-i18n-ph="mods.search" placeholder="Suchen"></label>
-        </div>
-        <ul class="mods" id="modList"></ul>
-      </div>
-      <dialog class="mod-win" id="modWin" aria-labelledby="modWinName">
-        <div class="mod-win-top">
-          <span class="mod-ico mod-ico-lg" id="modWinIco" aria-hidden="true"></span>
-          <div><p class="mod-win-cat" id="modWinCat"></p><h3 id="modWinName"></h3></div>
-          <button class="island-btn mod-win-x" type="button" data-close data-i18n-aria="close" aria-label="Schließen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-        </div>
-        <figure class="mod-win-view" id="modWinView"></figure>
-        <p id="modWinText"></p>
-        <div class="mod-win-foot">
-          <span id="modWinOpts"></span>
-          <label class="mod-win-switch"><input type="checkbox" id="modWinOn"><i aria-hidden="true"></i><span data-i18n="mods.inconfig"></span></label>
-        </div>
-      </dialog>
     </section>
 
     <!-- 4 Cosmetics -->
@@ -159,6 +131,7 @@
           <div class="tabs tabs-center" role="group" data-i18n-aria="shop.filter" id="shopFilters"></div>
           <div class="catalog-search"><input type="search" id="cosSearch" autocomplete="off" aria-label="Search cosmetics"><output id="cosCount" aria-live="polite"></output></div>
           <ul class="shop-grid" id="shopGrid"></ul>
+          <button type="button" class="btn shop-more" id="shopMore" data-action="shopMore" hidden></button>
           <p class="note" data-i18n="pricing.note">Demo-Website: Es ist keine Zahlung angebunden, es wird nichts abgebucht.</p>
         </div>
       </div>
@@ -333,19 +306,20 @@
   <div class="toast" id="toast" role="status" hidden></div>
   <noscript><p class="note wrap">JavaScript required / JavaScript wird benötigt.</p></noscript>
 
-  <script src="js/logic.js?v=20261219"></script>
-  <script src="js/modules-data.js?v=20261219"></script>
-  <script src="js/api.js?v=20261219"></script>
+  <script src="js/logic.js?v=20261220"></script>
+  <script src="js/modules-data.js?v=20261220"></script>
+  <script src="js/api.js?v=20261220"></script>
   <script src="js/i18n.js"></script>
-  <script src="js/saturn.js?v=20261219"></script>
-  <script src="js/cosmetics.js?v=20261219"></script>
-  <script src="js/models.js?v=20261219"></script>
-  <script src="js/rigs.js?v=20261219"></script>
-  <script src="js/voxel.js?v=20261219"></script>
-  <script src="js/scene.js?v=20261219"></script>
-  <script src="js/visuals.js?v=20261219"></script>
-  <script src="js/showcase.js?v=20261219"></script>
-  <script src="js/modules.js?v=20261219"></script>
-  <script src="js/app.js?v=20261219"></script>
+  <script src="js/saturn.js?v=20261220"></script>
+  <script src="js/cosmetics.js?v=20261220"></script>
+  <script src="js/models.js?v=20261220"></script>
+  <script src="js/rigs.js?v=20261220"></script>
+  <script src="js/voxel.js?v=20261220"></script>
+  <script src="js/scene.js?v=20261220"></script>
+  <script src="js/visuals.js?v=20261220"></script>
+  <script src="js/showcase.js?v=20261220"></script>
+  <script src="js/modules.js?v=20261220"></script>
+  <script src="js/menu.js?v=20261220"></script>
+  <script src="js/app.js?v=20261220"></script>
 </body>
 </html>

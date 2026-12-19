@@ -1,6 +1,7 @@
 """Modul-Daten und Icons für die Website, direkt aus dem Mod (Catalog.java, Sprachdateien, icons.py).
 
-Schreibt js/modules-data.js (Kategorien, Namen und Beschreibungen in vier Sprachen, Zahl der Einstellungen) und
+Schreibt js/modules-data.js (Kategorien, Namen und Beschreibungen in vier Sprachen, Einstellungen mit Vorgaben für das
+Menü auf der Website, ihre Beschriftungen) und
 assets/modules/icons.png (alle Modul-Icons weiß, 64 px, 16 je Reihe). Aufruf aus WhiteVisuals/: python mod/tools/webmodules.py
 """
 import importlib.util
@@ -20,11 +21,43 @@ lang = {code: json.loads((ROOT / f"mod/src/main/resources/assets/whitevisuals/la
         for code in ("de_de", "en_us", "uk_ua", "ru_ru")}
 LANGS = ("de_de", "en_us", "uk_ua", "ru_ru")
 
+# Einstellungen in Reihenfolge: t = Schalter, s = Regler, c = Auswahl, k = Farbe; Beschriftungen gemeinsam in labels
+OPTION = re.compile(r'toggle\("[\w]+\.(\w+)",\s*(true|false)\)|slider\("[\w]+\.(\w+)",\s*(-?[\d.]+),\s*(-?[\d.]+),\s*(-?[\d.]+)\)'
+                    r'|choice\("[\w]+\.(\w+)",\s*"(\w+)"((?:,\s*"\w+")*)\)|color\("[\w]+\.(\w+)",\s*"([#\w]+)"\)')
+labels = {"option": {}, "choice": {}}
+
+
+def label(kind, name):
+    if name not in labels[kind]:
+        labels[kind][name] = [lang[c].get(f"whitevisuals.{kind}.{name}", name) for c in LANGS]
+
+
+def opts(body):
+    out = []
+    for o in OPTION.finditer(body):
+        if o.group(1):
+            out.append(["t", o.group(1), o.group(2) == "true"])
+            label("option", o.group(1))
+        elif o.group(3):
+            out.append(["s", o.group(3), float(o.group(4)), float(o.group(5)), float(o.group(6))])
+            label("option", o.group(3))
+        elif o.group(7):
+            choices = re.findall(r'"(\w+)"', o.group(9))
+            out.append(["c", o.group(7), o.group(8), choices])
+            label("option", o.group(7))
+            for c in choices:
+                label("choice", c)
+        else:
+            out.append(["k", o.group(10), o.group(11)])
+            label("option", o.group(10))
+    return out
+
+
 modules = []
 for m in re.finditer(r'module\("(\w+)", "(\w+)"(.*?)\);\n', catalog, re.S):
     mid, cat, body = m.group(1), m.group(2), m.group(3)
     options = len(re.findall(r'\b(?:toggle|slider|choice|color|key|sound)\("', body)) + body.count("Stream.of(")
-    modules.append({"id": mid, "cat": cat, "options": options,
+    modules.append({"id": mid, "cat": cat, "options": options, "opts": opts(body),
                     "name": [lang[c].get(f"whitevisuals.module.{mid}", mid) for c in LANGS],
                     "desc": [lang[c].get(f"whitevisuals.desc.{mid}", "") for c in LANGS]})
 cats = ["hud", "effects", "world", "hand", "cosmetics", "extra"]
@@ -42,7 +75,7 @@ out.mkdir(parents=True, exist_ok=True)
 icons.white(sheet).save(out / "icons.png", optimize=True)
 for i, m in enumerate(modules):
     m["icon"] = i
-data = {"cats": cats, "catNames": catnames, "cols": COLS, "size": S, "rows": rows, "modules": modules}
+data = {"cats": cats, "catNames": catnames, "cols": COLS, "size": S, "rows": rows, "modules": modules, "labels": labels}
 (ROOT / "js/modules-data.js").write_text(
     "/* Aus dem Mod erzeugt (mod/tools/webmodules.py), nicht von Hand ändern */\nwindow.WV_MODULES = "
     + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n", encoding="utf-8")
