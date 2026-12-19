@@ -46,7 +46,9 @@ const others = (fs.existsSync(path.join(project, extra)) ? fs.readdirSync(path.j
   });
 const setupSum = sum.digest('hex');
 const filesMeta = [`${setup}|${parts.length}|${setupSum}|${size}`, ...others].join(' ');
-const page = html.replace('<meta name="wv-api" content="">', `<meta name="wv-static" content="${parts.length} ${setupSum} ${folder}/${mod} ${size}"><meta name="wv-files" content="${filesMeta}">`)
+// Konten, Shop und Freunde laufen über denselben Server wie Launcher und Mod (CORS_ORIGINS dort enthält die Pages-Adresse)
+const server = JSON.parse(fs.readFileSync(path.join(project, 'launcher', 'release.json'), 'utf8')).server || '';
+const page = html.replace('<meta name="wv-api" content="">', `<meta name="wv-api" content="${server}"><meta name="wv-static" content="${parts.length} ${setupSum} - ${size}"><meta name="wv-files" content="${filesMeta}">`)
   .replace('data-action="register" data-i18n="hero.cta"', 'data-action="download" data-i18n="dl.button"');
 if (!page.includes('wv-static') || !page.includes('data-i18n="dl.button"')) throw new Error('index.html passt nicht mehr zu tools/pages.js');
 
@@ -54,10 +56,11 @@ if (!page.includes('wv-static') || !page.includes('data-i18n="dl.button"')) thro
 const index = path.join(os.tmpdir(), `nightclient-pages-${process.pid}`);
 const git = (args, input) => execFileSync('git', args, { cwd: project, input, encoding: 'utf8', env: { ...process.env, GIT_INDEX_FILE: index } }).trim();
 git(['read-tree', '--empty']);
-git(['add', '--', ...SITE, folder, ...(others.length ? [extra] : [])]); // nur die aktuelle Fassung
+// nur die Setup-Teile der aktuellen Fassung: die Mod-Datei allein kommt nie auf die Website (Weitergabe ohne Launcher)
+git(['add', '--', ...SITE, ...parts.map((part) => `${folder}/${part}`), ...(others.length ? [extra] : [])]);
 for (const [file, content] of [['index.html', page], ['.nojekyll', '']]) git(['update-index', '--add', '--cacheinfo', `100644,${git(['hash-object', '-w', '--stdin'], content)},${file}`]);
 const listed = git(['ls-files']).split('\n');
-const odd = listed.filter((f) => !/^(?:\.nojekyll|sw\.js|[a-z]+\.html|(?:assets|css|js|releases)\/)/.test(f) || /\.pem|\.env/.test(f));
+const odd = listed.filter((f) => !/^(?:\.nojekyll|sw\.js|[a-z]+\.html|(?:assets|css|js|releases)\/)/.test(f) || /\.pem|\.env|\.jar$/.test(f));
 if (odd.length) throw new Error(`Gehört nicht auf die Website: ${odd.join(', ')}`);
 const commit = git(['-c', 'user.name=WhiteVisuals', '-c', 'user.email=release@whitevisuals.invalid', 'commit-tree', git(['write-tree']), '-m', `Website ${folder}`]);
 git(['update-ref', 'refs/heads/gh-pages', commit]);

@@ -22,6 +22,9 @@ services:
         generateValue: true
       # Beta: Tarife und Cosmetics kostenlos freischalten, es fließt kein Geld (hat Vorrang vor Stripe).
       # Für echten Verkauf später entfernen und die Stripe-Werte setzen.
+      # Website auf GitHub Pages spricht mit diesem Server (Konten wie in Launcher und Mod)
+      - key: CORS_ORIGINS
+        value: https://leonp6048-arch.github.io
       - key: PAYMENTS
         value: beta
       - key: STRIPE_SECRET_KEY

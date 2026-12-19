@@ -99,13 +99,14 @@ public final class MenuScreen extends Screen {
         settings.set("design.glasscolor", colors[1]);
     }
 
-    /** Fünf Spalten mit passenden Namen statt der sechs Kategorien (nur, wenn es die sechs gibt) */
+    /** Sechs Spalten mit passenden Namen statt der Kategorien (nur, wenn es die sechs gibt); Cosmetics haben eine eigene Spalte */
     private static final Map<String, List<String>> GROUPS = new java.util.LinkedHashMap<>();
     static {
         GROUPS.put("interface", List.of("hud"));
         GROUPS.put("effects", List.of("effects"));
         GROUPS.put("world", List.of("world"));
-        GROUPS.put("player", List.of("hand", "cosmetics"));
+        GROUPS.put("player", List.of("hand"));
+        GROUPS.put("cosmetics", List.of("cosmetics"));
         GROUPS.put("utility", List.of("extra"));
     }
 

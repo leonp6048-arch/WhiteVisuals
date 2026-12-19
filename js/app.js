@@ -695,7 +695,7 @@
   }
 
   function openAuth(mode, then = null) {
-    if (STATIC) return openInfo(t('static.title'), `<p>${t('static.text')}</p><div class="row"><button class="btn btn-solid btn-lg" type="button" data-action="download">${t('dl.button')}</button><a class="btn btn-lg" href="${STATIC[2]}" download>${t('static.mod')}</a></div>`);
+    if (STATIC && !server) return openInfo(t('static.title'), `<p>${t('static.text')}</p><div class="row"><button class="btn btn-solid btn-lg" type="button" data-action="download">${t('dl.button')}</button></div>`);
     closeDialogs();
     $('#authForm').reset();
     setAuthMode(mode);
@@ -970,7 +970,7 @@
 
   async function joinFile(file, button) {
     if (joining || !file) return;
-    const done = () => openInfo(t('static.doneTitle'), `<p>${t(file.name.endsWith('.exe') ? 'static.done' : 'dl.os.done')}</p><a class="btn btn-lg" href="${STATIC[2]}" download>${t('static.mod')}</a>`);
+    const done = () => openInfo(t('static.doneTitle'), `<p>${t(file.name.endsWith('.exe') ? 'static.done' : 'dl.os.done')}</p>`);
     if (!(file.parts > 0)) {
       location.assign(file.src);
       return;
@@ -1333,7 +1333,17 @@
 
   /* Server suchen; ohne Antwort bleibt alles wie in der Demo */
   const paid = new URLSearchParams(location.search).get('paid');
-  if (!STATIC) api.detect().then(async (health) => {
+  // auch auf GitHub Pages: dort steht der Server in wv-api, Konten sind dieselben wie in Launcher und Mod
+  // kostenloser Server schläft und braucht bis zu einer Minute: auf Pages ein paar Mal nachfragen
+  const findServer = async () => {
+    for (let i = 0; i < (STATIC ? 5 : 1); i++) {
+      const health = await api.detect();
+      if (health) return health;
+      await new Promise((done) => setTimeout(done, 12000));
+    }
+    return null;
+  };
+  findServer().then(async (health) => {
     if (!health) return;
     server = health;
     // Texte, die nur für die Demo im Browser stimmen, durch die Server-Fassung ersetzen
