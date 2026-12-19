@@ -118,8 +118,7 @@
       `<button type="button" class="btn btn-sm${owns(id) ? ' owned' : ''}" data-slot="${slot}" data-id="${id}" aria-pressed="${current[slot] === id}">${t(`item.${id}`)}${shopItem(id) ? `<small>${owns(id) ? t('l.owned') : money(50)}</small>` : ''}</button>`).join('')}</div></fieldset>`).join('');
   }
 
-  const ACCENTS = { ice: '#8fc4ff', peach: '#ffb48a', amber: '#ffc46b', ember: '#ff8a6b', sakura: '#ff9ccf', mint: '#7ee0b0', cyan: '#79dcff', violet: '#b49cff', mono: '#e6e8ee' };
-  const SCENE_ACCENT = { saturn: 'violet', spring: 'sakura', summer: 'amber', autumn: 'ember', winter: 'ice', aurora: 'cyan' };
+  const ACCENTS = { aurora: '#4dffb5', ice: '#8fc4ff', peach: '#ffb48a', amber: '#ffc46b', ember: '#ff8a6b', sakura: '#ff9ccf', mint: '#7ee0b0', cyan: '#79dcff', violet: '#b49cff', mono: '#e6e8ee' };
 
   function renderSettings() {
     const { settings, maxRam } = data;
@@ -175,7 +174,7 @@
     document.documentElement.dataset.theme = settings.theme;
     document.documentElement.dataset.style = settings.style;
     // Akzent: fest gewählt oder passend zum Hintergrund (Frühling warm, Winter eisblau …)
-    document.documentElement.style.setProperty('--accent', ACCENTS[settings.accent === 'auto' ? SCENE_ACCENT[settings.scene] || 'ice' : settings.accent]);
+    document.documentElement.style.setProperty('--accent', ACCENTS[settings.accent === 'auto' ? 'aurora' : settings.accent]);
     $$('[data-i18n]').forEach((el) => (el.textContent = t(el.dataset.i18n)));
     $$('[data-i18n-aria]').forEach((el) => el.setAttribute('aria-label', t(el.dataset.i18nAria)));
     // Neu zeichnen darf den Tastaturfokus nicht verlieren
