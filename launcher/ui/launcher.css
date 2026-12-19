@@ -1,4 +1,7 @@
 /* Oberfläche des Launchers: Leiste links, Landschaft im Hintergrund, ruhiges Glas darüber. */
+@font-face { font-family: "Playfair Display"; font-style: italic; src: url("../../assets/fonts/playfair-italic-latin.woff2") format("woff2"); font-weight: 400 700; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC; }
+@font-face { font-family: "Playfair Display"; font-style: italic; src: url("../../assets/fonts/playfair-italic-latin-ext.woff2") format("woff2"); font-weight: 400 700; unicode-range: U+0100-024F; }
+@font-face { font-family: "Playfair Display"; font-style: italic; src: url("../../assets/fonts/playfair-italic-cyrillic.woff2") format("woff2"); font-weight: 400 700; unicode-range: U+0400-04FF, U+2116; }
 @font-face { font-family: "Manrope"; src: url("../../assets/fonts/manrope-latin.woff2") format("woff2"); font-weight: 200 800; unicode-range: U+0000-024F, U+2000-22FF; }
 @font-face { font-family: "Manrope"; src: url("../../assets/fonts/manrope-cyrillic.woff2") format("woff2"); font-weight: 200 800; unicode-range: U+0400-04FF, U+2116; }
 
@@ -239,20 +242,16 @@ input:focus-visible, .btn:focus-visible { outline-color: var(--ice); }
 .gate-card .mark { width: 52px; height: 52px; }
 
 /* ============ Aurora (2026-12-19): Schwarz, Eisweiß und Nordlicht-Grün auf allen Seiten; der Vorhang bleibt grün, auch bei anderer Akzentfarbe ============ */
-/* Vorhang aus weichen Lichtbändern mit feinen senkrechten Strahlen; die Startseite hat davor ihr Hintergrundbild */
-body::before, .gate::before, .boot::before { content: ""; position: fixed; z-index: 0; left: -15%; right: -15%; top: -14%; height: 78%; pointer-events: none;
-  background: radial-gradient(ellipse 30% 34% at 26% 46%, rgb(77 255 181 / .5), transparent 70%),
-    radial-gradient(ellipse 26% 30% at 54% 36%, rgb(56 232 220 / .36), transparent 70%),
-    radial-gradient(ellipse 30% 26% at 78% 44%, rgb(120 255 190 / .3), transparent 70%),
-    radial-gradient(ellipse 60% 14% at 50% 64%, rgb(160 255 220 / .14), transparent 72%);
-  -webkit-mask: repeating-linear-gradient(90deg, #000 0 2px, rgb(0 0 0 / .62) 7px, #000 11px, rgb(0 0 0 / .8) 17px, #000 26px), linear-gradient(180deg, transparent, #000 25%, #000 55%, transparent);
-  -webkit-mask-composite: source-in; filter: blur(14px); opacity: .8; animation: aurora 22s ease-in-out infinite alternate; }
-.gate::before, .boot::before { position: absolute; z-index: -1; }
-.gate, .boot { isolation: isolate; overflow: hidden; }
-@keyframes aurora {
-  0% { transform: translate3d(-5%, 0, 0) skewX(-10deg) scaleY(1); }
-  50% { transform: translate3d(3%, 3%, 0) skewX(7deg) scaleY(1.18); }
-  100% { transform: translate3d(6%, -2%, 0) skewX(-4deg) scaleY(.92); } }
-[data-theme="light"] body::before { opacity: .35; }
+/* Nordlicht-Wellen (../../js/aurora.js) hinter allen Seiten, Anmeldung und Start; die Startseite legt ihr Hintergrundbild darüber */
+.waves { position: fixed; z-index: 0; inset: -4% -4% auto; width: 108%; height: 78%; pointer-events: none; filter: blur(16px) saturate(1.15); mix-blend-mode: screen; }
+[data-theme="light"] .waves { mix-blend-mode: multiply; filter: blur(16px) brightness(.7); opacity: .4; }
+.gate, .boot { background: transparent; }
+.gate::before, .boot::before { content: ""; position: absolute; inset: 0; z-index: -1; background: rgb(0 0 0 / .55); }
+.gate, .boot { isolation: isolate; }
+
 .home h1 em, .eyebrow { color: var(--accent); }
 .home h1 em { text-shadow: 0 0 36px color-mix(in srgb, var(--accent) 40%, transparent); }
+
+/* Schrift wie im Aurora-Vorbild: Titel in Playfair Display Italic */
+:is(.home h1, .page-head h2, .gate-card h2, .boot-word) { font-family: "Playfair Display", Georgia, serif; font-style: italic; font-weight: 500; letter-spacing: -0.01em; }
+.home h1 { text-transform: uppercase; font-weight: 400; }

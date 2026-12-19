@@ -6,12 +6,12 @@
   <meta name="theme-color" content="#000000">
   <!-- Adresse des Aetheris-Servers; leer = dieselbe Adresse wie diese Seite -->
   <meta name="wv-api" content="">
-  <meta name="wv-download" content="releases/v0.8.8/AetherisClient-Setup.exe">
+  <meta name="wv-download" content="releases/v0.8.9/AetherisClient-Setup.exe">
   <title>Aetheris Client – Fabric 1.21.11 Visual-Mod für Minecraft</title>
   <meta name="description" content="Aetheris ist eine reine Visual-Mod für Minecraft (Fabric 1.21.11): Optik, HUD und Animationen. Keine Cheats.">
   <link rel="icon" href="assets/icon-64.png" type="image/png">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="css/styles.css?v=20261231">
+  <link rel="stylesheet" href="css/styles.css?v=20261232">
   <script>
     try { if (localStorage.getItem('wv-theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
   </script>
@@ -73,6 +73,7 @@
   <main id="home">
     <!-- 1 Hero: großer Titel, der sich Buchstabe für Buchstabe aus der Unschärfe schärft und das letzte Stück wechselt -->
     <section class="x-hero on-dark" id="start" aria-labelledby="heroTitle">
+      <canvas class="x-waves" data-aurora aria-hidden="true"></canvas>
       <div class="x-float" id="heroFloat" aria-hidden="true"></div>
       <div class="wrap x-hero-copy">
         <h1 id="heroTitle" class="x-title"><span class="x-line" data-i18n="x.t1">Aetheris macht</span><span class="x-line x-swap" id="heroSwap" data-i18n="x.w1">Minecraft schöner.</span></h1>
@@ -379,21 +380,22 @@
   <div class="toast" id="toast" role="status" hidden></div>
   <noscript><p class="note wrap">JavaScript required / JavaScript wird benötigt.</p></noscript>
 
-  <script src="js/logic.js?v=20261231"></script>
-  <script src="js/modules-data.js?v=20261231"></script>
-  <script src="js/api.js?v=20261231"></script>
-  <script src="js/i18n.js?v=20261231"></script>
-  <script src="js/saturn.js?v=20261231"></script>
-  <script src="js/cosmetics.js?v=20261231"></script>
-  <script src="js/models.js?v=20261231"></script>
-  <script src="js/rigs.js?v=20261231"></script>
-  <script src="js/voxel.js?v=20261231"></script>
-  <script src="js/scene.js?v=20261231"></script>
-  <script src="js/visuals.js?v=20261231"></script>
-  <script src="js/showcase.js?v=20261231"></script>
-  <script src="js/modules.js?v=20261231"></script>
-  <script src="js/menu.js?v=20261231"></script>
-  <script src="js/ghost.js?v=20261231"></script>
-  <script src="js/app.js?v=20261231"></script>
+  <script src="js/logic.js?v=20261232"></script>
+  <script src="js/modules-data.js?v=20261232"></script>
+  <script src="js/api.js?v=20261232"></script>
+  <script src="js/i18n.js?v=20261232"></script>
+  <script src="js/saturn.js?v=20261232"></script>
+  <script src="js/cosmetics.js?v=20261232"></script>
+  <script src="js/models.js?v=20261232"></script>
+  <script src="js/rigs.js?v=20261232"></script>
+  <script src="js/voxel.js?v=20261232"></script>
+  <script src="js/scene.js?v=20261232"></script>
+  <script src="js/visuals.js?v=20261232"></script>
+  <script src="js/showcase.js?v=20261232"></script>
+  <script src="js/modules.js?v=20261232"></script>
+  <script src="js/menu.js?v=20261232"></script>
+  <script src="js/ghost.js?v=20261232"></script>
+  <script src="js/aurora.js?v=20261232"></script>
+  <script src="js/app.js?v=20261232"></script>
 </body>
 </html>
