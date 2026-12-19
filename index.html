@@ -11,7 +11,7 @@
   <meta name="description" content="Aetheris ist eine reine Visual-Mod für Minecraft (Fabric 1.21.11): Optik, HUD und Animationen. Keine Cheats.">
   <link rel="icon" href="assets/icon-64.png" type="image/png">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="css/styles.css?v=20261220">
+  <link rel="stylesheet" href="css/styles.css?v=20261222">
   <script>
     try { if (localStorage.getItem('wv-theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
   </script>
@@ -35,7 +35,7 @@
 
   <header class="island" id="island">
     <div class="island-bar">
-      <button class="btn btn-solid island-cab" type="button" data-action="account" id="accountBtn">
+      <button class="btn btn-solid island-cab" type="button" data-action="account" id="accountBtn" data-i18n-aria="nav.cabinet" aria-label="Kabinett">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.500 20c.800-4 3.800-6 7.500-6s6.700 2 7.500 6"/></svg>
         <span data-i18n="nav.cabinet">Kabinett</span>
       </button>
@@ -85,6 +85,26 @@
       </figure>
     </section>
 
+    <!-- Laufband mit Modulnamen und echte Zahlen (aus dem Mod und dem Shop), Schwarz-Weiß -->
+    <section class="x-band" aria-labelledby="bandTitle">
+      <div class="x-marquee" aria-hidden="true"><div class="x-marquee-in" id="bandNames"></div></div>
+      <div class="wrap">
+        <h2 class="x-band-title" id="bandTitle" data-i18n="band.title" data-split>Gebaut für Optik. Nicht für Vorteile.</h2>
+        <dl class="x-stats">
+          <div><dt data-i18n="band.mods">Module</dt><dd id="bandMods">–</dd></div>
+          <div><dt data-i18n="band.cos">Cosmetics</dt><dd id="bandCos">–</dd></div>
+          <div><dt data-i18n="band.langs">Sprachen</dt><dd>4</dd></div>
+          <div><dt data-i18n="band.versions">Minecraft-Versionen</dt><dd>3</dd></div>
+        </dl>
+        <nav class="x-chips" data-i18n-aria="chips.label" aria-label="Bereiche">
+          <a href="#film" data-i18n="chips.menu">Menü im Spiel</a><a href="#film" data-i18n="chips.hud">HUD</a>
+          <a href="#more" data-i18n="chips.guard">Server-Schutz</a><a href="#more" data-i18n="chips.configs">Configs</a>
+          <a href="#more" data-i18n="chips.waypoints">Wegpunkte</a><a href="#more" data-i18n="chips.friends">Freunde</a>
+          <a href="#tarife" data-i18n="chips.pricing">Preise</a>
+        </nav>
+      </div>
+    </section>
+
     <!-- 2 Möglichkeiten: Raster aus vier Feldern mit Leuchtpunkten an den Ecken -->
     <section class="x-sec" id="film" aria-labelledby="filmTitle">
       <div class="wrap">
@@ -110,6 +130,56 @@
           <article class="x-cell">
             <div class="x-view x-ui" data-amcard="cubefield"></div>
             <p class="x-cap"><span>04</span><b data-i18n="x.f4">Welt und Effekte</b> <span data-i18n="x.f4t">Partikel, Auren, Himmel und Trefferbilder, die das Spiel lebendig machen.</span></p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- Mehr als Optik: vier Kacheln mit Oberflächen aus dem Client, als HTML nachgebaut (keine Spielbilder) -->
+    <section class="x-sec" id="more" aria-labelledby="moreTitle">
+      <div class="wrap">
+        <header class="x-head">
+          <h2 id="moreTitle" data-i18n="more.title" data-split>Mehr als Optik</h2>
+          <p data-i18n="more.sub">Alles, was zum Client gehört, damit er sich auch im Alltag gut anfühlt.</p>
+        </header>
+        <div class="x-bento">
+          <article class="x-tile">
+            <div class="x-mock" aria-hidden="true">
+              <div class="mk-row"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/></svg><b>FunTime</b><em class="mk-on" data-i18n="more.guardon">geschützt</em></div>
+              <div class="mk-row"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/></svg><b>ReallyWorld</b><em class="mk-on" data-i18n="more.guardon">geschützt</em></div>
+              <div class="mk-row mk-dim"><svg viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></svg><b data-i18n="more.single">Einzelspieler</b><em data-i18n="more.guardfree">alles frei</em></div>
+            </div>
+            <h3 data-i18n="more.guard">Server-Schutz</h3>
+            <p data-i18n="more.guardt">Riskante Module schalten sich auf Servern mit strengen Regeln von selbst ab.</p>
+          </article>
+          <article class="x-tile">
+            <div class="x-mock" aria-hidden="true">
+              <div class="mk-row mk-sel"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><b>PvP Clean</b><em>●</em></div>
+              <div class="mk-row"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><b>Cinematic</b><em data-i18n="more.load">laden</em></div>
+              <div class="mk-row"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><b>FPS Boost</b><em data-i18n="more.load">laden</em></div>
+              <div class="mk-btns"><span data-i18n="more.import">Importieren</span><span data-i18n="more.export">Exportieren</span></div>
+            </div>
+            <h3 data-i18n="more.configs">Configs</h3>
+            <p data-i18n="more.configst">Fertige Vorlagen oder eigene Sets: speichern, wechseln, als Datei teilen.</p>
+          </article>
+          <article class="x-tile">
+            <div class="x-mock mk-world" aria-hidden="true">
+              <span class="mk-pin" style="--x:22%;--y:34%"><i></i>Base <small>124 m</small></span>
+              <span class="mk-pin" style="--x:58%;--y:58%"><i></i>Portal <small>38 m</small></span>
+              <span class="mk-pin mk-friend" style="--x:66%;--y:22%"><i></i>Spawn <small>410 m</small></span>
+            </div>
+            <h3 data-i18n="more.waypoints">Wegpunkte</h3>
+            <p data-i18n="more.waypointst">Mit der mittleren Maustaste setzen, mit Freunden teilen, Entfernung immer im Blick.</p>
+          </article>
+          <article class="x-tile">
+            <div class="x-mock" aria-hidden="true">
+              <div class="mk-row"><span class="mk-av">S</span><b>Steve</b><em class="mk-on" data-i18n="more.online">online</em></div>
+              <div class="mk-row"><span class="mk-av">A</span><b>Alex</b><em class="mk-on" data-i18n="more.online">online</em></div>
+              <div class="mk-row mk-dim"><span class="mk-av">N</span><b>Noor</b><em data-i18n="more.offline">offline</em></div>
+            </div>
+            <h3 data-i18n="more.friends">Freunde</h3>
+            <p data-i18n="more.friendst">Freundesliste im Spiel, ihre Cosmetics sehen und gemeinsame Wegpunkte.</p>
           </article>
         </div>
       </div>
@@ -306,20 +376,20 @@
   <div class="toast" id="toast" role="status" hidden></div>
   <noscript><p class="note wrap">JavaScript required / JavaScript wird benötigt.</p></noscript>
 
-  <script src="js/logic.js?v=20261220"></script>
-  <script src="js/modules-data.js?v=20261220"></script>
-  <script src="js/api.js?v=20261220"></script>
+  <script src="js/logic.js?v=20261222"></script>
+  <script src="js/modules-data.js?v=20261222"></script>
+  <script src="js/api.js?v=20261222"></script>
   <script src="js/i18n.js"></script>
-  <script src="js/saturn.js?v=20261220"></script>
-  <script src="js/cosmetics.js?v=20261220"></script>
-  <script src="js/models.js?v=20261220"></script>
-  <script src="js/rigs.js?v=20261220"></script>
-  <script src="js/voxel.js?v=20261220"></script>
-  <script src="js/scene.js?v=20261220"></script>
-  <script src="js/visuals.js?v=20261220"></script>
-  <script src="js/showcase.js?v=20261220"></script>
-  <script src="js/modules.js?v=20261220"></script>
-  <script src="js/menu.js?v=20261220"></script>
-  <script src="js/app.js?v=20261220"></script>
+  <script src="js/saturn.js?v=20261222"></script>
+  <script src="js/cosmetics.js?v=20261222"></script>
+  <script src="js/models.js?v=20261222"></script>
+  <script src="js/rigs.js?v=20261222"></script>
+  <script src="js/voxel.js?v=20261222"></script>
+  <script src="js/scene.js?v=20261222"></script>
+  <script src="js/visuals.js?v=20261222"></script>
+  <script src="js/showcase.js?v=20261222"></script>
+  <script src="js/modules.js?v=20261222"></script>
+  <script src="js/menu.js?v=20261222"></script>
+  <script src="js/app.js?v=20261222"></script>
 </body>
 </html>

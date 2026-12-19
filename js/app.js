@@ -831,6 +831,7 @@
     window.WModules?.build();
     window.WMenu?.build();
     if ($('#factCosmetics')) $('#factCosmetics').textContent = SHOP.length;
+    if ($('#bandCos')) $('#bandCos').textContent = FREE_SHOWN.length + SHOP.length;
     buildAccordion('docs', 'docs', 5);
     buildAccordion('faq', 'support', 4);
     if ($('#feelFaq')) buildAccordion('feelFaq', 'feel', 3);

@@ -119,8 +119,19 @@
     });
   }
 
+  /* Laufband: alle Modulnamen in der Sprache, zweimal hintereinander für eine nahtlose Schleife; Zahl der Module */
+  function band() {
+    const names = $('#bandNames');
+    if (names) {
+      const row = DATA.modules.map((m) => `<span>${esc(m.name[lang()])}</span>`).join('');
+      names.innerHTML = row + row;
+    }
+    if ($('#bandMods')) $('#bandMods').textContent = DATA.modules.length;
+  }
+
   /* Zeichnen (auch nach Sprachwechsel, app.js); Ereignisse nur beim ersten Mal anhängen */
   function build() {
+    band();
     document.querySelectorAll('[data-amenu]').forEach((root) => {
       render(root);
       if (!root.dataset.wired) { wire(root, false); root.dataset.wired = '1'; }
