@@ -921,7 +921,7 @@ html { scrollbar-color: #5a5a5a #000; }
 .mod-win-switch input { position: absolute; opacity: 0; }
 .mod-win-switch i { position: relative; width: 38px; height: 22px; border-radius: 99px; background: #1b222c; border: 1px solid rgb(255 255 255 / .16); }
 .mod-win-switch i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #6c7786; transition: translate .25s var(--ease); }
-.mod-win-switch input:checked + i { background: var(--ice, #fff); border-color: var(--ice, #fff); }
+.mod-win-switch input:checked + i { background: var(--aurora, #fff); border-color: var(--aurora, #fff); box-shadow: 0 0 12px var(--aurora-glow, transparent); }
 .mod-win-switch input:checked + i::after { translate: 16px 0; background: #000; }
 .mod-win-switch input:focus-visible + i { outline: 2px solid var(--ice, #fff); outline-offset: 3px; }
 
@@ -1411,3 +1411,12 @@ main a:not(.btn):hover { color: var(--aurora); }
 @keyframes wm-write { to { clip-path: inset(-20% 0 -20% 0); } }
 /* in den Abschnitten nur oben hinter der Überschrift, nach unten weich auslaufend, damit Karten und Preise ruhig bleiben */
 .x-sec > .x-aur, .x-final > .x-aur { height: min(100%, 720px); -webkit-mask: linear-gradient(#000 55%, transparent); mask: linear-gradient(#000 55%, transparent); opacity: .85; }
+
+/* Modul-Katalog: Glas-Karten, eingeschaltete Module und aktiver Bereich in Aurora */
+#funktionen .mod { background: rgb(0 0 0 / .5); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); transition: border-color .25s, background-color .25s, translate .25s var(--ease); }
+#funktionen .mod:hover { border-color: var(--aurora); background: rgb(0 0 0 / .7); translate: 0 -2px; }
+#funktionen .mod[data-on] .mod-ico { color: var(--aurora); }
+#funktionen .mod[data-on] .mod-switch { background: var(--aurora); border-color: var(--aurora); box-shadow: 0 0 12px var(--aurora-glow, transparent); }
+#funktionen .mods-bar .tabs button[aria-pressed="true"] { background: var(--aurora); border-color: var(--aurora); color: #00110a; }
+#funktionen .mods-search:focus-within { border-color: var(--aurora); }
+@media (prefers-reduced-motion: reduce) { #funktionen .mod:hover { translate: none; } }

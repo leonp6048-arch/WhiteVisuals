@@ -798,9 +798,25 @@ public final class Visuals {
                         fireHeight = Math.max(fireHeight, apparent(client, player));
                     }
                 }
-            } else if (settings.get("fireaura.who").equals("target") && target != null && target != client.player && !glowingFriends.contains(target.getId())) {
-                next.put(target.getId(), Ui.mix(base, hit, Stats.hitFade()) | 0x010000);
-                fireHeight = apparent(client, target);
+                fireShow = 1;
+            } else if (settings.get("fireaura.who").equals("target")) {
+                var shown = target != null && target != client.player && !glowingFriends.contains(target.getId()) ? target : null;
+                // weich ein- und ausblenden, beim Zielwechsel erst aus, dann ein
+                long now = System.currentTimeMillis();
+                float dt = fireShowAt == 0 ? 0 : Math.min(0.1f, (now - fireShowAt) / 1000f);
+                fireShowAt = now;
+                if (shown != null && shown != fireTarget && (fireTarget == null || fireFade < 0.05f || !fireTarget.isAlive())) {
+                    fireTarget = shown;
+                    fireFade = 0;
+                }
+                boolean wanted = shown != null && shown == fireTarget;
+                fireFade += ((wanted ? 1 : 0) - fireFade) * (1 - (float) Math.exp(-dt / (wanted ? 0.18f : 0.25f)));
+                if (fireTarget != null && (fireTarget.isRemoved() || !wanted && fireFade < 0.01f)) fireTarget = null;
+                fireShow = fireFade * fireFade * (3 - 2 * fireFade);
+                if (fireTarget != null) {
+                    next.put(fireTarget.getId(), Ui.mix(base, hit, fireTarget == target ? Stats.hitFade() : 0) | 0x010000);
+                    fireHeight = apparent(client, fireTarget);
+                }
             }
         }
         // Unsichtbare (Trank, Zuschauer) bekommen nie einen Umriss: sonst verriete er sie
@@ -810,6 +826,11 @@ public final class Visuals {
         });
         outlines = next;
     }
+
+    /** Feuer-Aura auf dem Ziel: weiches Ein- und Ausblenden (0..1), an den Shader als Deckkraft */
+    private static float fireShow = 1, fireFade;
+    private static long fireShowAt;
+    private static net.minecraft.entity.LivingEntity fireTarget;
 
     /** Höhe der größten brennenden Gestalt als Anteil der Bildhöhe: Flammen wachsen mit ihr, statt weit weg turmhoch aufzusteigen */
     private static float fireHeight;
@@ -872,7 +893,8 @@ public final class Visuals {
                 | PostShader.byteOf(fireHeight),
             PostShader.clock(),
             (glow ? 0xFF0000 : 0) | (settings.get("fireaura.style").equals("flames") ? 0 : 0x00FF00),
-            settings.color("fireaura.color2"));
+            settings.color("fireaura.color2"),
+            PostShader.byteOf(fireShow) << 16);
     }
 
     /** Nur die eigenen Effekte zeigen: Spiel-Partikel weglassen, die WhiteVisuals ersetzt */

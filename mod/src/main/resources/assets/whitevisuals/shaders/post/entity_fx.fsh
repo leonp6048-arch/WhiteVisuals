@@ -32,6 +32,7 @@ void main() {
     vec3 clock = texelFetch(ParamsSampler, ivec2(2, 0), 0).rgb;
     bool crisp = texelFetch(ParamsSampler, ivec2(3, 0), 0).r < 0.5;
     bool fireGlow = texelFetch(ParamsSampler, ivec2(3, 0), 0).g > 0.5; // Feuer-Aura als weicher Glüh-Schein statt Flammen
+    float fireShow = texelFetch(ParamsSampler, ivec2(5, 0), 0).r; // Feuer-Aura weich ein- und ausblenden
     vec3 core = texelFetch(ParamsSampler, ivec2(4, 0), 0).rgb; // Feuer-Aura: Farbe der Flammenkerne // Stil „Umriss“: harte, dünne Linie statt Leuchten
     float time = (clock.r * 255.0 * 256.0 + clock.g * 255.0) / 65535.0 * 60.0;
     vec2 size = vec2(textureSize(InSampler, 0));
@@ -55,8 +56,10 @@ void main() {
     float found = 99.0;
     vec2 foundAt = texCoord;
     vec3 color = here.rgb;
+    // weiche Stile: Ringabstand je Pixel leicht versetzt, sonst sieht man im Schein Stufen
+    float jitter = crisp && !fireGlow ? 0.0 : fract(sin(dot(texCoord * size, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
     for (int ring = 1; ring <= 8 && (inside > 0.5 || near.r > 0.5); ring++) {
-        float r = search * float(ring) / 8.0;
+        float r = search * max(0.25, float(ring) + jitter) / 8.0;
         for (int step = 0; step < 12; step++) {
             float a = 6.2831853 * (float(step) + 0.5 * float(ring)) / 12.0;
             vec4 s = texture(InSampler, texCoord + vec2(cos(a), sin(a)) * r * px);
@@ -74,12 +77,13 @@ void main() {
         float flicker = 0.75 + 0.25 * noise(texCoord * vec2(40.0, 18.0) + vec2(0.0, time * 2.5));
         if (inside > 0.5) {
             float rim = found < 90.0 ? exp(-found / (2.5 * scale)) : 0.0;
-            fragColor = vec4(mix(color, core, 0.4), clamp(0.18 + rim * 0.6, 0.0, 1.0) * (0.5 + fireSetup.g * 0.5));
+            fragColor = vec4(mix(color, core, 0.4), clamp(0.18 + rim * 0.6, 0.0, 1.0) * (0.5 + fireSetup.g * 0.5) * fireShow);
             return;
         }
         if (found < 90.0) {
             float k = found / glowWidth;
-            float alpha = exp(-k * 3.2) * flicker * (0.55 + fireSetup.g * 0.9);
+            // weicher Kern, läuft zum Rand ganz auf null aus (keine sichtbare Kante)
+            float alpha = exp(-k * 3.2) * (1.0 - smoothstep(0.55, 1.0, k)) * flicker * (0.55 + fireSetup.g * 0.9) * fireShow;
             fragColor = vec4(mix(core, color, smoothstep(0.0, 0.35, k)), clamp(alpha, 0.0, 1.0));
             return;
         }
@@ -120,7 +124,7 @@ void main() {
     float alpha = 0.0;
     vec3 outColor = color;
     if (isFire && flame > 0.0) {
-        alpha = clamp(flame * (0.5 + fireSetup.g * 1.1), 0.0, 0.92); // durchscheinend, nie wie eine feste Masse
+        alpha = clamp(flame * (0.5 + fireSetup.g * 1.1), 0.0, 0.92) * fireShow; // durchscheinend, nie wie eine feste Masse
         outColor = mix(color, core, clamp(flame * 1.2 - 0.4, 0.0, 1.0) * 0.7); // Kern in der zweiten Farbe
     } else if (found < 90.0 && crisp) {
         // Umriss: nur außen, volle Deckkraft bis zur Breite, ein Pixel weich auslaufend; kein Schein nach außen, keine Innenkante.
@@ -138,7 +142,7 @@ void main() {
             outColor = mix(color, vec3(1.0), 0.35);
         } else {
             float soft = 0.15 + glowSetup.g * 0.85;
-            float fall = exp(-found / (width * soft * 0.55 + 0.001));
+            float fall = exp(-found / (width * soft * 0.55 + 0.001)) * (1.0 - smoothstep(0.5, 1.0, found / width));
             alpha = max(edge * 0.95, min(1.0, fall * (0.45 + glowSetup.b * 1.1)));
             outColor = mix(color, vec3(1.0), edge * 0.45);
         }

@@ -479,8 +479,26 @@ final class WorldFx {
         }
         LivingEntity target = Stats.target();
         LivingEntity extra = Visuals.extraTarget; // von einem Addon gesetzt: Zieleffekt auch ohne eigenen Schlag
-        if (extra != null && extra.isAlive() && extra != client.player) target(extra, tickDelta, now);
-        else if (!Visuals.extraTargetOnly && settings.enabled("targetfx") && target != null && target != client.player) target(target, tickDelta, now);
+        LivingEntity shown = extra != null && extra.isAlive() && extra != client.player ? extra
+            : !Visuals.extraTargetOnly && settings.enabled("targetfx") && target != null && target != client.player ? target : null;
+        // weich ein- und ausblenden; beim Zielwechsel erst das alte ausblenden, dann das neue einblenden
+        float fadeDt = fxFadeAt == 0 ? 0 : Math.min(0.1f, (now - fxFadeAt) / 1000f);
+        fxFadeAt = now;
+        if (shown != null && shown != fxTarget && (fxTarget == null || fxFade < 0.05f || !fxTarget.isAlive())) {
+            fxTarget = shown;
+            fxFade = 0;
+        }
+        boolean wanted = shown != null && shown == fxTarget;
+        fxFade += ((wanted ? 1 : 0) - fxFade) * (1 - (float) Math.exp(-fadeDt / (wanted ? 0.16f : 0.22f)));
+        if (fxTarget != null && (fxTarget.isRemoved() || !wanted && fxFade < 0.01f)) fxTarget = null;
+        if (fxTarget != null) {
+            fxAlpha = fxFade * fxFade * (3 - 2 * fxFade);
+            try {
+                target(fxTarget, tickDelta, now);
+            } finally {
+                fxAlpha = 1;
+            }
+        }
         if (settings.enabled("wardenflash") && target != null && target != client.player && target.hurtTime > 0) { // jedes getroffene Wesen
             double progress = 1 - Math.clamp((target.hurtTime - tickDelta) / 10.0, 0.0, 1.0);
             Vec3d origin = target.getLerpedPos(tickDelta);
@@ -1131,13 +1149,16 @@ final class WorldFx {
 
     private double targetClock;
     private long targetClockAt;
+    private LivingEntity fxTarget;
+    private float fxFade;
+    private long fxFadeAt;
 
     private void target(LivingEntity target, float tickDelta, long now) {
-        boolean hit = Stats.recentlyHit();
-        int color = settings.color(hit ? "targetfx.hit" : "targetfx.color");
-        int second = hit ? Ui.mix(color, 0xFFFFFF, 0.45f) : settings.color("targetfx.color2");
-        double speed = settings.number("targetfx.speed") / 100.0 * (hit ? 2.6 : 1);
-        double size = settings.number("targetfx.size") / 100.0;
+        float heat = Stats.hitFade(); // Treffer-Farbe und Tempo klingen weich ab statt hart umzuschalten
+        int color = Ui.mix(settings.color("targetfx.color"), settings.color("targetfx.hit"), heat);
+        int second = Ui.mix(settings.color("targetfx.color2"), Ui.mix(color, 0xFFFFFF, 0.45f), heat);
+        double speed = settings.number("targetfx.speed") / 100.0 * (1 + 1.6 * heat);
+        double size = settings.number("targetfx.size") / 100.0 * (0.82 + 0.18 * fxAlpha); // wächst beim Einblenden
         Vec3d base = target.getLerpedPos(tickDelta);
         double height = target.getHeight(), radius = Math.max(0.45, target.getWidth() * 0.95) * size;
         // eigene Uhr, die mit dem Tempo weiterläuft: Regler und Treffer ändern nur die Geschwindigkeit, ohne Sprung
@@ -1252,7 +1273,7 @@ final class WorldFx {
             }
             case "marker" -> { // Eck-Klammern um den Körper, Spitzen zeigen zur Mitte, ziehen sich beim Treffer zusammen
                 Vec3d centre = chest.add(eye.subtract(chest).normalize().multiply(target.getWidth() * 0.6));
-                double pulse = 1 - 0.06 * Math.sin(time * 3) - (hit ? 0.12 : 0);
+                double pulse = 1 - 0.06 * Math.sin(time * 3) - 0.12 * heat;
                 double halfX = Math.max(0.6, target.getWidth() * 1.05) * size * pulse, halfY = Math.max(0.7, height * 0.62) * size * pulse;
                 double arm = Math.min(halfX, halfY) * 0.5;
                 for (int corner = 0; corner < 4; corner++) {
