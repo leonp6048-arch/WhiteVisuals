@@ -14,6 +14,8 @@
     'nav.home': ['Aetheris Startseite', 'Aetheris home', 'Головна Aetheris', 'Главная Aetheris'],
     'nav.cabinet': ['Kabinett', 'Dashboard', 'Кабінет', 'Кабинет'],
     'nav.modules': ['Module', 'Modules', 'Модулі', 'Модули'],
+    'nav.features': ['Funktionen', 'Features', 'Функції', 'Функции'],
+    'nav.cosmetics': ['Cosmetics', 'Cosmetics', 'Косметика', 'Косметика'],
     'nav.pricing': ['Tarife', 'Pricing', 'Тарифи', 'Тарифы'],
     'nav.docs': ['Dokumentation', 'Docs', 'Документація', 'Документация'],
     'nav.support': ['Support', 'Support', 'Підтримка', 'Поддержка'],

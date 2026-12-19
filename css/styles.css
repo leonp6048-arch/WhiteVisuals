@@ -106,7 +106,7 @@ main:focus { outline: none; }
 .island-btn:hover { border-color: var(--text); }
 .island-btn svg { width: 22px; height: 22px; }
 .menu-btn { display: none; }
-@media (min-width: 1121px) {
+@media (min-width: 701px) {
   /* Beim Scrollen zieht sich die Insel zusammen und öffnet sich bei Maus oder Fokus */
   .island.compact:not(:hover):not(:focus-within) :is(.brand-name, .island-link span) { max-width: 0; margin-left: 0; opacity: 0; }
 }
@@ -240,7 +240,7 @@ main:focus { outline: none; }
 .wardrobe { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 24px; }
 .viewer { position: relative; min-height: 560px; overflow: hidden; border: 1px solid var(--text); border-radius: var(--radius); background: radial-gradient(ellipse at 50% 40%, #262626, #000 68%); color: var(--text); cursor: grab; touch-action: pan-y; }
 .viewer:active { cursor: grabbing; }
-@media (min-width: 861px) {
+@media (min-width: 701px) {
   /* Die Figur bleibt sichtbar, während man durch die lange Auswahl scrollt */
   #home .viewer { position: sticky; top: 90px; align-self: start; height: min(680px, calc(100vh - 110px)); min-height: 460px; }
 }
@@ -473,7 +473,7 @@ input[aria-invalid="true"] { border-width: 3px; border-style: dashed; }
 .toast { position: fixed; z-index: 50; left: 50%; bottom: 24px; translate: -50% 0; width: max-content; max-width: calc(100% - 32px); padding: 14px 22px; border: 1px solid var(--bg); border-radius: 99px; background: var(--text); color: var(--bg); font-weight: 700; animation: reveal .4s var(--ease); }
 
 /* ============ Responsiv ============ */
-@media (max-width: 1120px) {
+@media (max-width: 700px) {
   /* Die Insel klappt nach unten auf */
   .island { width: min(520px, calc(100% - 20px)); }
   .island .brand { margin-right: auto; }
@@ -493,7 +493,7 @@ input[aria-invalid="true"] { border-width: 3px; border-style: dashed; }
   .detail-close { display: inline-flex; }
   #unpin { display: none !important; }
 }
-@media (max-width: 860px) {
+@media (max-width: 700px) {
   .slide, .wardrobe, .clientmenu, .cab-layout, .cards { grid-template-columns: 1fr; }
   .tabs-side { flex-direction: row; border-right: 0; border-bottom: 1px solid var(--text); padding: 0 0 20px; }
   .pricing { display: flex; flex-direction: column; }
@@ -1300,3 +1300,20 @@ html.x-ready .x-gui { animation: hero-rise 1.6s .85s var(--ease) both; }
     conic-gradient(from 180deg at 50% -8%, transparent 158deg, rgb(255 255 255 / .045) 168deg, transparent 176deg, transparent 184deg, rgb(255 255 255 / .045) 192deg, transparent 202deg);
   -webkit-mask: linear-gradient(#000 40%, transparent); mask: linear-gradient(#000 40%, transparent); }
 [data-theme="light"] .x-hero::before { display: none; }
+
+/* Insel: alle Abschnitte auch auf mittleren Bildschirmen, dort nur als Symbole (Text beim Hover) */
+@media (min-width: 701px) and (max-width: 1240px) {
+  .island:not(:hover):not(:focus-within) .island-link span { max-width: 0; margin-left: 0; opacity: 0; }
+  .island-link { padding: 0 12px; }
+}
+
+/* Heller Modus: weiße Seite und schwarzer Text; Spielansichten (Menü, HUD, Vorschau) bleiben dunkel wie Bildschirmfotos */
+[data-theme="light"] body { background: #fff; }
+[data-theme="light"] :is(#start, #film, #more, #tarife, #support, #los, .x-band) {
+  --bg: #fff; --text: #000; --dim: #666; --soft: rgba(0, 0, 0, .62); --line: rgba(0, 0, 0, .12); --ice: #000; --ice-soft: rgba(0, 0, 0, .1); --glass: #f4f4f4;
+  background-color: transparent; background-image: none; color: #000; }
+[data-theme="light"] :is(#funktionen, #cosmetics, .x-mock, .x-tile, .x-view) {
+  --bg: #000; --text: #fff; --dim: #8c8c8c; --soft: rgba(255, 255, 255, .62); --line: rgba(255, 255, 255, .1); color: #fff; }
+[data-theme="light"] #cosmetics { background: #000; }
+[data-theme="light"] .x-marquee-in span { -webkit-text-stroke-color: rgba(0, 0, 0, .5); }
+[data-theme="light"] .x-marquee-in span:nth-child(3n) { color: #000; }
