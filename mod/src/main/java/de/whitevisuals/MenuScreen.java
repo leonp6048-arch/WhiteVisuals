@@ -926,7 +926,7 @@ public final class MenuScreen extends Screen {
         Ui.round(context, x, y + 1, w, h, 4.5f, Ui.alpha(0xFFFFFF, 0.018f + 0.092f * progress + (hover ? 0.035f : 0)));
         float textX = x + 5, arrowX = x + w - 10.5f;
         int code = Math.round(settings.number(module.id() + ".key"));
-        if (code > 0) textX += keycap(context, textX, mid, InputUtil.Type.KEYSYM.createFromCode(code).getLocalizedText().getString()) + 4;
+        if (code > 0) textX += keycap(context, textX, mid, Keys.name(code)) + 4;
         float room = (arrow ? arrowX - 3 : x + w - 5) - textX - (locked ? 10 : 0), full = Ui.width(name) * TEXT;
         // zu breite Namen erst leicht schmaler setzen (bis 80 %), erst danach mit „…“ kürzen: so bleibt der volle Name lesbar
         float squeeze = full > room ? Math.max(0.8f, room / full) : 1;
@@ -1180,7 +1180,7 @@ public final class MenuScreen extends Screen {
         boolean hasKey = module.options().stream().anyMatch(o -> o.key().equals(keyId));
         if (hasKey) {
             int code = Math.round(settings.number(keyId));
-            String keyName = keyId.equals(binding) ? "..." : code == 0 ? tr("whitevisuals.key.none") : InputUtil.Type.KEYSYM.createFromCode(code).getLocalizedText().getString();
+            String keyName = keyId.equals(binding) ? "..." : code == 0 ? tr("whitevisuals.key.none") : Keys.name(code);
             keyName = keyName.length() > 5 ? keyName.substring(0, 4) + "." : keyName;
             float kw = Ui.width(keyName) * 0.62f + 8, kx = x + w - 25 - kw;
             Ui.round(context, kx, y + 5.5f, kw, 9, 4.5f, keyId.equals(binding) ? 0xFF000000 | accent() : over(kx, y + 5.5f, kw, 9) ? 0x33FFFFFF : 0x16FFFFFF);
@@ -1263,7 +1263,7 @@ public final class MenuScreen extends Screen {
                     Ui.text(context, label, paneX + 8, y + 5, 0xFFD6D6DC);
                     int code = Math.round(settings.number(option.key()));
                     String shown = option.key().equals(binding) ? tr("whitevisuals.key.press")
-                        : code == 0 ? tr("whitevisuals.key.none") : net.minecraft.client.util.InputUtil.Type.KEYSYM.createFromCode(code).getLocalizedText().getString();
+                        : code == 0 ? tr("whitevisuals.key.none") : Keys.name(code);
                     float w = Math.max(34, Ui.width(shown) + 14), kx = paneX + paneW - 4 - w;
                     boolean active = option.key().equals(binding);
                     Ui.round(context, kx, y + 2.5f, w, 13, 6.5f, active ? 0xFF000000 | accent() : over(kx, y + 2.5f, w, 13) ? 0x33FFFFFF : 0x1AFFFFFF);
@@ -1775,6 +1775,12 @@ public final class MenuScreen extends Screen {
     public boolean mouseClicked(Click click, boolean doubled) {
         if (closing) return true; // beim Ausblenden nichts mehr anklicken
         if (inPanel(click.x(), click.y())) return panelScreen.mouseClicked(shifted(click), doubled);
+        if (binding != null && click.button() != GLFW.GLFW_MOUSE_BUTTON_LEFT) { // Maustaste binden (rechts, Mitte, Seitentasten); links bleibt zum Klicken
+            settings.set(binding, String.valueOf(Keys.mouse(click.button())));
+            binding = null;
+            Sounds.play(true, volume());
+            return true;
+        }
         if (panelScreen != null) closePanel(); // Klick daneben schließt das Fenster (ein anderer Eintrag öffnet gleich sein eigenes)
         float x = (float) ((click.x() - originX) / scale), y = (float) ((click.y() - originY) / scale);
         // Zuletzt Gezeichnetes liegt oben

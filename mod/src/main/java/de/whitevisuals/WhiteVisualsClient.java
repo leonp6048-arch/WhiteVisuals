@@ -78,7 +78,7 @@ public final class WhiteVisualsClient implements ClientModInitializer {
             int code = Math.round(settings.number(key));
             // Umschalt, Strg, Alt und Super sind Spieltasten (Schleichen, Sprinten): nie als Modul-Schalter
             if (code >= GLFW.GLFW_KEY_LEFT_SHIFT && code <= GLFW.GLFW_KEY_RIGHT_SUPER) code = 0;
-            boolean down = code > 0 && client.currentScreen == null && InputUtil.isKeyPressed(client.getWindow(), code);
+            boolean down = client.currentScreen == null && Keys.down(code);
             if (down && held.add(module.id())) {
                 boolean now = settings.toggle(module.id());
                 Sounds.play(now, client.options.getSoundVolume(net.minecraft.sound.SoundCategory.MASTER));

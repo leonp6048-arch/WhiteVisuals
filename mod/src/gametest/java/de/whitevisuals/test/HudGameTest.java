@@ -2344,6 +2344,11 @@ public final class HudGameTest implements FabricClientGameTest {
             context.runOnClient(client -> de.whitevisuals.Visuals.testApply(java.util.List.of("realhands"), java.util.Map.of("realhands.size", "140", "realhands.x", "60", "realhands.z", "-40", "realhands.tilt", "15")));
             context.waitTicks(10);
             context.takeScreenshot("v35-hands-custom");
+            // Maustaste als Taste: Seitentaste 4 für Zoom, im Tasten-HUD mit Namen
+            context.runOnClient(client -> de.whitevisuals.Visuals.testApply(java.util.List.of("hotkeys", "zoom"), java.util.Map.of("zoom.key", String.valueOf(de.whitevisuals.Keys.mouse(3)))));
+            context.waitTicks(10);
+            context.runOnClient(client -> { if (de.whitevisuals.Keys.down(de.whitevisuals.Keys.mouse(3))) throw new AssertionError("Maustaste gilt als gedrückt"); });
+            context.takeScreenshot("v35-mousekey");
         }
     }
 

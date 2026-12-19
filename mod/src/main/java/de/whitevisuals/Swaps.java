@@ -125,7 +125,7 @@ public final class Swaps {
 
     private static boolean held(MinecraftClient client, Settings settings, String key) {
         int code = Math.round(settings.number(key));
-        return code > 0 && InputUtil.isKeyPressed(client.getWindow(), code);
+        return Keys.down(code);
     }
 
     /** Passenden Gegenstand in die Hand: aus der Schnellleiste wählen, sonst aus dem Inventar ins gewählte Fach (offhand: in die Zweithand) */

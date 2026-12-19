@@ -1370,7 +1370,7 @@ public final class Hud {
             if (module.options().stream().noneMatch(o -> o.key().equals(module.id() + ".key"))) continue; // ohne eigene Taste (z. B. Layout)
             int code = Math.round(settings.number(module.id() + ".key"));
             if (code <= 0) continue;
-            String key = net.minecraft.client.util.InputUtil.Type.KEYSYM.createFromCode(code).getLocalizedText().getString();
+            String key = Keys.name(code);
             rows.add(new String[] {Text.translatable("whitevisuals.module." + module.id()).getString(), key, settings.enabled(module.id()) ? "1" : "0"});
         }
         if (rows.isEmpty() && client.currentScreen instanceof HudEditorScreen) rows.add(new String[] {"Zoom", "C", "1"});

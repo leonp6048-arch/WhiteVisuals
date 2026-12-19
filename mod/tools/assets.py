@@ -696,7 +696,7 @@ T = {
     "whitevisuals.option.hurtcam": ["Kein Wackeln bei Schaden", "No hurt shake", "Без тряски від шкоди", "Без тряски от урона"],
     "whitevisuals.option.fire": ["Kein Feuer am Bildschirm", "No fire on screen", "Без вогню на екрані", "Без огня на экране"],
     "whitevisuals.key.none": ["Keine", "None", "Немає", "Нет"],
-    "whitevisuals.key.press": ["Taste drücken …", "Press a key …", "Натисни клавішу …", "Нажми клавишу …"],
+    "whitevisuals.key.press": ["Taste oder Maustaste …", "Key or mouse button …", "Клавіша або кнопка миші …", "Клавиша или кнопка мыши …"],
     "whitevisuals.editor.hint": ["Ziehen: verschieben · Mausrad: Größe · Rechtsklick: einstellen · Esc: fertig", "Drag: move · Scroll: size · Right-click: options · Esc: done", "Тягни: перемістити · Коліщатко: розмір · ПКМ: налаштувати · Esc: готово", "Тяни: переместить · Колёсико: размер · ПКМ: настроить · Esc: готово"],
     "whitevisuals.choice.polarwing": ["Polarlicht", "Polar Light", "Полярне сяйво", "Полярное сияние"],
     "whitevisuals.choice.emberwing": ["Glut", "Ember", "Жар", "Жар-птица"],

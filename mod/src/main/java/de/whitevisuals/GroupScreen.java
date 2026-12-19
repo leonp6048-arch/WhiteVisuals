@@ -131,7 +131,7 @@ public final class GroupScreen extends Screen {
             Sounds.play(false, volume());
         });
         String key = Visuals.settings.enabled("group") ? tr("whitevisuals.group.talkhint",
-            net.minecraft.client.util.InputUtil.Type.KEYSYM.createFromCode(Math.round(Visuals.settings.number("group.talk"))).getLocalizedText().getString())
+            Keys.name(Math.round(Visuals.settings.number("group.talk"))))
             : tr("whitevisuals.group.moduleoff");
         Ui.text(context, Voice.micFailed() ? tr("whitevisuals.group.nomic") : key, x + 12, y + h - 13, DIM);
     }

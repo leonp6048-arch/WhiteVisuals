@@ -107,6 +107,6 @@ final class SwapWheelScreen extends Screen {
     /** Hält der Spieler die Taste nicht mehr (z. B. losgelassen, bevor das Menü offen war): wählen und schließen */
     @Override
     public void tick() {
-        if (key > 0 && !InputUtil.isKeyPressed(MinecraftClient.getInstance().getWindow(), key)) choose();
+        if (key > 0 && !Keys.down(key)) choose();
     }
 }

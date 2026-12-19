@@ -20,7 +20,7 @@ public final class FreeLook {
     /** Pro Tick: Taste abfragen */
     static void tick(MinecraftClient client, Settings settings) {
         boolean held = settings.enabled("freelook") && client.player != null && client.currentScreen == null
-            && InputUtil.isKeyPressed(client.getWindow(), Math.max(1, Math.round(settings.number("freelook.hold"))));
+            && Keys.down(Math.max(1, Math.round(settings.number("freelook.hold"))));
         if (held && (!active || returning)) {
             if (!active) {
                 yaw = client.player.getYaw();

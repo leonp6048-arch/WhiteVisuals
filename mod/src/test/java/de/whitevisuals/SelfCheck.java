@@ -26,6 +26,8 @@ public final class SelfCheck {
             }
         }
         assert Catalog.MODULES.keySet().containsAll(Settings.DEFAULTS);
+        // Maustasten als Taste: eigener Bereich über den Tastatur-Codes, passt in die Grenze der Tasten-Optionen (512)
+        assert Keys.isMouse(Keys.mouse(3)) && !Keys.isMouse(348) && !Keys.isMouse(0) && Keys.mouse(7) <= 512;
 
         // NEA im Spiel aus und wieder an: Schalter aus, „disable…“ an, danach genau die alten Werte
         NeaSwitch.Probe probe = new NeaSwitch.Probe();

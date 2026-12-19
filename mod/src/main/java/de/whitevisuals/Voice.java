@@ -39,7 +39,7 @@ final class Voice {
         Online online = OnlineClient.online;
         boolean on = settings.enabled("group") && online != null && online.online() && online.group != null;
         int key = Math.round(settings.number("group.talk"));
-        talking = on && key > 0 && client.currentScreen == null && InputUtil.isKeyPressed(client.getWindow(), key);
+        talking = on && client.currentScreen == null && Keys.down(key);
         volume = settings.number("group.volume") / 100f;
         gain = settings.number("group.mic") / 100f;
         if (talking && capture == null) start();
