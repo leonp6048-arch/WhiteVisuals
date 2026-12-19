@@ -226,7 +226,12 @@
     };
     size();
     addEventListener('resize', size, { passive: true });
-    for (let i = 0; i < 170; i++) flakes.push({ x: Math.random(), y: Math.random(), r: 0.4 + Math.random() * 1.3, s: 0.01 + Math.random() * 0.03, d: Math.random() * 6 });
+    // viele feine Sterne, wenige helle; z = Tiefe für leichte Parallaxe beim Scrollen
+    const count = Math.min(420, Math.round(w * h / 3200));
+    for (let i = 0; i < count; i++) {
+      const big = Math.random() < 0.05;
+      flakes.push({ x: Math.random(), y: Math.random(), r: big ? 1.1 + Math.random() * 0.7 : 0.3 + Math.random() * 0.7, z: 0.15 + Math.random() * 0.85, s: 0.004 + Math.random() * 0.01, d: Math.random() * 6 });
+    }
     if ('IntersectionObserver' in window) new IntersectionObserver(([e]) => (visible = e.isIntersecting)).observe(canvas);
     const frame = (time) => {
       requestAnimationFrame(frame);
@@ -235,13 +240,22 @@
       last = time;
       ctx.clearRect(0, 0, w, h);
       ctx.fillStyle = '#fff';
+      const sy = scrollY;
       for (const f of flakes) {
         f.y -= f.s * dt; // Sterne ziehen kaum merklich nach oben und funkeln
-        if (f.y < -0.02) { f.y = 1.02; f.x = Math.random(); }
-        ctx.globalAlpha = (0.2 + f.r * 0.3) * (0.55 + 0.45 * Math.sin(time / 700 + f.d * 3));
+        if (f.y < 0) { f.y += 1; f.x = Math.random(); }
+        const y = ((f.y * h - sy * 0.06 * f.z) % h + h) % h;
+        const a = (0.25 + f.r * 0.35) * (0.6 + 0.4 * Math.sin(time / 900 + f.d * 3));
+        ctx.globalAlpha = a;
         ctx.beginPath();
-        ctx.arc(f.x * w, f.y * h, f.r, 0, Math.PI * 2);
+        ctx.arc(f.x * w, y, f.r, 0, Math.PI * 2);
         ctx.fill();
+        if (f.r > 1.1) { // helle Sterne mit weichem Schein
+          ctx.globalAlpha = a * 0.12;
+          ctx.beginPath();
+          ctx.arc(f.x * w, y, f.r * 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
     };
     requestAnimationFrame(frame);

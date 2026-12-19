@@ -1288,3 +1288,15 @@ html.x-ready .x-gui { animation: hero-rise 1.6s .85s var(--ease) both; }
   .mk-pin { font-size: .74rem; }
   .x-chips a[href="#funktionen"], .x-chips a[href="#cosmetics"] { display: none; }
 }
+
+/* ============ Fond 2026-12-19: reines Schwarz wie ein Nachthimmel, Sterne über die ganze Seite sichtbar,
+   weiches Licht von oben am Seitenanfang, keine grauen Flächen und keine Leuchtpunkte an den Abschnitten ============ */
+:root:not([data-theme="light"]) body { background: #000; }
+:root:not([data-theme="light"]) :is(#start, #film, #funktionen, #cosmetics, .x-band) { background-color: transparent; background-image: none; }
+.x-rails, .x-sec::before, .x-sec::after { display: none; }
+.x-sec { border-top-color: transparent; }
+.x-hero::before { content: ""; position: absolute; z-index: -1; inset: 0 -20% auto; height: min(1100px, 130vh); pointer-events: none;
+  background: radial-gradient(ellipse 46% 42% at 50% 0%, rgb(255 255 255 / .16), transparent 72%),
+    conic-gradient(from 180deg at 50% -8%, transparent 158deg, rgb(255 255 255 / .045) 168deg, transparent 176deg, transparent 184deg, rgb(255 255 255 / .045) 192deg, transparent 202deg);
+  -webkit-mask: linear-gradient(#000 40%, transparent); mask: linear-gradient(#000 40%, transparent); }
+[data-theme="light"] .x-hero::before { display: none; }
