@@ -106,7 +106,7 @@ main:focus { outline: none; }
 .island-btn:hover { border-color: var(--text); }
 .island-btn svg { width: 22px; height: 22px; }
 .menu-btn { display: none; }
-@media (min-width: 701px) {
+@media (min-width: 901px) {
   /* Beim Scrollen zieht sich die Insel zusammen und öffnet sich bei Maus oder Fokus */
   .island.compact:not(:hover):not(:focus-within) :is(.brand-name, .island-link span) { max-width: 0; margin-left: 0; opacity: 0; }
 }
@@ -473,7 +473,7 @@ input[aria-invalid="true"] { border-width: 3px; border-style: dashed; }
 .toast { position: fixed; z-index: 50; left: 50%; bottom: 24px; translate: -50% 0; width: max-content; max-width: calc(100% - 32px); padding: 14px 22px; border: 1px solid var(--bg); border-radius: 99px; background: var(--text); color: var(--bg); font-weight: 700; animation: reveal .4s var(--ease); }
 
 /* ============ Responsiv ============ */
-@media (max-width: 700px) {
+@media (max-width: 900px) {
   /* Die Insel klappt nach unten auf */
   .island { width: min(520px, calc(100% - 20px)); }
   .island .brand { margin-right: auto; }
@@ -1298,7 +1298,7 @@ html.x-ready .x-gui { animation: hero-rise 1.6s .85s var(--ease) both; }
 [data-theme="light"] .x-hero::before { display: none; }
 
 /* Insel: alle Abschnitte auch auf mittleren Bildschirmen, dort nur als Symbole (Text beim Hover) */
-@media (min-width: 701px) and (max-width: 1240px) {
+@media (min-width: 901px) and (max-width: 1240px) {
   .island:not(:hover):not(:focus-within) .island-link span { max-width: 0; margin-left: 0; opacity: 0; }
   .island-link { padding: 0 12px; }
 }
