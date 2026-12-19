@@ -2337,6 +2337,10 @@ public final class HudGameTest implements FabricClientGameTest {
             context.runOnClient(client -> de.whitevisuals.Visuals.testApply(java.util.List.of("worldparticles"), java.util.Map.of("worldparticles.style", "cubes", "worldparticles.amount", "400", "worldparticles.reach", "40")));
             context.waitTicks(120);
             context.takeScreenshot("v35-cubes");
+            world.getServer().runCommand("time set 6000");
+            context.waitTicks(20);
+            context.takeScreenshot("v35-cubes-day");
+            world.getServer().runCommand("time set 18000");
             // Hände (Hold My Items): Standard, dann größer, weiter außen und geneigt
             context.runOnClient(client -> de.whitevisuals.Visuals.testApply(java.util.List.of("realhands"), java.util.Map.of()));
             context.waitTicks(160);
