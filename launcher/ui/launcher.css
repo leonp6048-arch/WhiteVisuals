@@ -274,3 +274,74 @@ body[data-scene="aurora"] .backdrop { opacity: 0; visibility: hidden; }
 .boot-mark { color: #fff; filter: none; }
 .boot-sub { margin-top: -18px; }
 .home h1 .h1-wm { display: inline-block; height: 1.1em; width: auto; vertical-align: -0.12em; }
+
+/* ============ Website-Stil (1.0): Schwarz und Eisweiß tragen, Aurora nur als Akzent ============
+   Glas wie die Karten der Website (Schwarz 55 %, feine eisweiße Kante), Auswahl und „Spielen“ in Eisweiß mit schwarzer Schrift,
+   Aurora für Zustand und Hover. Überschreibt die grüne Tönung von 2026-12-19. */
+:root { --glass: rgb(0 0 0 / .55); --line: rgb(232 244 251 / .1); --line-strong: rgb(232 244 251 / .22); --lift: rgb(232 244 251 / .04); --lift-strong: rgb(232 244 251 / .09);
+  --aurora: var(--accent); --aurora-glow: color-mix(in srgb, var(--accent) 45%, transparent); --pill: 99px; }
+.on-dark, body[data-page="home"] .rail { --glass: rgb(0 0 0 / .55); --line: rgb(232 244 251 / .1); --line-strong: rgb(232 244 251 / .24); }
+[data-theme="light"] { --aurora: color-mix(in srgb, var(--accent) 55%, #00402c); --aurora-glow: transparent; }
+:is(.rail, .scenes, .versions button, .launch, .panel) { background: var(--glass); border-color: var(--line); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+
+/* Leiste: schwarzes Glas, Auswahl als eisweiße Pille wie „Dashboard“ auf der Website */
+.rail { border-right: 1px solid var(--line); }
+.rail .mark { color: var(--text); filter: drop-shadow(0 0 14px var(--aurora-glow)); }
+.indicator { background: var(--text); box-shadow: 0 0 0 1px var(--text), 0 6px 20px rgb(0 0 0 / .35); }
+.rail nav button, .rail nav button:hover:not([aria-selected="true"]) { background: none; }
+.rail nav button:hover:not([aria-selected="true"]) { color: var(--text); }
+.rail nav button[aria-selected="true"] { background: none; color: var(--bg); }
+.rail nav button[aria-selected="true"] svg { color: var(--bg); }
+.app-version { letter-spacing: .08em; }
+
+/* Knöpfe: Pillen wie auf der Website */
+.btn, .btn-sm, .segment, .segment button, .options button, .scenes, .scenes button { border-radius: var(--pill); }
+.btn:enabled:hover { border-color: var(--aurora); background: var(--lift); color: var(--text); }
+.btn-solid:not(.play) { background: var(--text); color: var(--bg); }
+.btn-solid:not(.play):enabled:hover { background: var(--aurora); color: var(--ink); box-shadow: 0 0 24px var(--aurora-glow); }
+.segment { background: rgb(0 0 0 / .35); }
+.segment button[aria-pressed="true"], .scenes button[aria-pressed="true"], .options button[aria-pressed="true"] { background: var(--text); color: var(--bg); }
+.scenes button:hover:not([aria-pressed="true"]) { background: var(--lift-strong); }
+.swatches button[aria-pressed="true"] { border-color: var(--text); box-shadow: 0 0 0 3px var(--bg), 0 0 14px var(--aurora-glow); }
+.range input, input[type="range"] { accent-color: var(--text); }
+
+/* Spielen: eisweiß, schwarze Schrift; beim Zeigen leuchtet es in Aurora auf */
+.btn.play, .btn.play:enabled:hover { background: var(--text); color: var(--bg); border-radius: var(--pill); box-shadow: 0 10px 30px rgb(0 0 0 / .4); }
+.btn.play { transition: background-color .3s, box-shadow .3s, translate .3s var(--ease); }
+.btn.play:enabled:hover { background: var(--aurora); color: var(--ink); filter: none; box-shadow: 0 0 0 1px var(--aurora), 0 0 36px var(--aurora-glow), 0 12px 30px rgb(0 0 0 / .4); }
+.progress span, .steps li.done::before { background: var(--aurora); box-shadow: 0 0 10px var(--aurora-glow); }
+
+/* Start: Versionen und Startleiste als Glas, die gewählte Version mit Aurora-Kante */
+.versions button { border-radius: 18px; }
+.versions button:hover { border-color: var(--line-strong); }
+.versions button[aria-pressed="true"] { border-color: var(--aurora); background: var(--glass); box-shadow: inset 0 0 0 1px var(--aurora), 0 0 28px -8px var(--aurora-glow); }
+.versions button[aria-pressed="true"] i { background: var(--aurora); color: var(--ink); }
+.versions i { border-radius: var(--pill); background: var(--lift-strong); color: var(--text); }
+.launch { border-radius: 24px; }
+.eyebrow { display: inline-flex; align-items: center; gap: 8px; color: var(--text); font-size: 11px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; }
+.eyebrow::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--aurora); box-shadow: 0 0 10px var(--aurora); }
+.lead { color: var(--text); opacity: .78; }
+
+/* Seiten: große Titel, ruhige Glas-Karten mit kleiner Überschrift wie die Labels der Website */
+.page-head { margin-bottom: 26px; }
+.page-head h2 { font-size: 44px; line-height: 1.05; }
+.page-head h2::after { content: ""; display: block; width: 44px; height: 2px; margin-top: 12px; border-radius: 2px; background: var(--aurora); box-shadow: 0 0 12px var(--aurora-glow); }
+.panel { border-radius: 20px; transition: border-color .25s; }
+.panel:hover { border-color: var(--line-strong); }
+.settings-grid { gap: 14px; }
+.settings-grid .panel h3, .account-grid .panel h3, .panel > h3 { color: var(--soft); font-size: 11px; font-weight: 750; letter-spacing: .16em; text-transform: uppercase; }
+.big { color: var(--text); }
+
+/* Cosmetics: Vorschau auf Schwarz mit Aurora-Schein am Boden, Liste als Glas */
+.wardrobe-page .viewer { border-color: var(--line); background: radial-gradient(ellipse 70% 40% at 50% 100%, var(--aurora-glow), transparent 70%), radial-gradient(ellipse at 50% 40%, rgb(232 244 251 / .06), #000 70%); }
+.wardrobe-page .slots { padding: 20px; border: 1px solid var(--line); background: var(--glass); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.slot-list legend { color: var(--soft); font-size: 11px; font-weight: 750; letter-spacing: .16em; text-transform: uppercase; }
+.options button { border-color: var(--line); background: rgb(0 0 0 / .35); }
+.options button small { color: var(--aurora); opacity: 1; }
+.options button[aria-pressed="true"] small { color: var(--bg); opacity: .7; }
+
+/* Anmeldung und Meldungen */
+.field input { border-radius: 14px; background: rgb(0 0 0 / .4); }
+.field input:focus { border-color: var(--aurora); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+.toast { border-radius: var(--pill); }
+.rail nav button { transition: color .2s .15s; }
