@@ -3,7 +3,7 @@ plugins {
     id 'net.fabricmc.fabric-loom-remap' version '1.14-SNAPSHOT'
 }
 
-version = '1.0.1'
+version = '1.0.3'
 group = 'de.whitevisuals'
 base { archivesName = 'aetherisclient' } // Dateiname der Jar; Mod-ID und Paket bleiben whitevisuals
 
@@ -108,8 +108,6 @@ tasks.register('modpack', Zip) {
     destinationDirectory = file('../dist')
 }
 
-// Optionales lokales Addon (eigene Datei, nicht im Repository)
-if (file('addon.gradle').exists()) apply from: 'addon.gradle'
 
 // Spieltest mit genau der Mod-Datei, die der Launcher installiert (ohne Entwicklungsnamen):
 //   gradle build prodClientGameTest

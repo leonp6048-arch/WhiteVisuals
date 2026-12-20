@@ -478,9 +478,7 @@ final class WorldFx {
             }
         }
         LivingEntity target = Stats.target();
-        LivingEntity extra = Visuals.extraTarget; // von einem Addon gesetzt: Zieleffekt auch ohne eigenen Schlag
-        LivingEntity shown = extra != null && extra.isAlive() && extra != client.player ? extra
-            : !Visuals.extraTargetOnly && settings.enabled("targetfx") && target != null && target != client.player ? target : null;
+        LivingEntity shown = settings.enabled("targetfx") && target != null && target != client.player ? target : null;
         // weich ein- und ausblenden; beim Zielwechsel erst das alte ausblenden, dann das neue einblenden
         float fadeDt = fxFadeAt == 0 ? 0 : Math.min(0.1f, (now - fxFadeAt) / 1000f);
         fxFadeAt = now;

@@ -14,14 +14,12 @@ public final class Catalog {
 
     public record Module(String id, String category, List<Option> options) {}
 
-    /** Die eigenen Kategorien; ein Addon (eigene Jar) kann weitere anhängen, siehe addon() */
+    /** Kategorien des Menüs */
     public static final List<String> CATEGORIES = new java.util.concurrent.CopyOnWriteArrayList<>(List.of("hud", "effects", "world", "hand", "cosmetics", "extra"));
-    /** Module aus einem Addon: haben kein eigenes Icon im Atlas und stehen nicht auf der Website */
-    /** Ursprüngliche Kategorie je Modul (bleibt, auch wenn ein Addon die Spalten neu ordnet) */
+    /** Ursprüngliche Kategorie je Modul */
     static final Map<String, String> HOME = new java.util.concurrent.ConcurrentHashMap<>();
-    static final java.util.Set<String> ADDON = java.util.concurrent.ConcurrentHashMap.newKeySet();
     public static final Map<String, Module> MODULES = new LinkedHashMap<>();
-    /** Reihenfolge der Anmeldung: danach liegen die Modul-Icons im Bild (MODULES darf ein Addon umordnen) */
+    /** Reihenfolge der Anmeldung: danach liegen die Modul-Icons im Bild */
     static final List<String> ORDER = new ArrayList<>();
     /** Elemente, die der HUD-Editor verschieben kann */
     public static final List<String> LAYOUT = List.of("island", "column", "coordspill", "speedpill", "potions", "keystrokes", "inventory", "targethud", "compass", "bossbar", "scoreboard", "paperdoll", "fthelper", "rwhelper", "enchants", "itemcounter", "debuginfo", "killcards", "hotkeys", "playtime", "arraylist", "gauge", "badges", "armorhud");
@@ -420,14 +418,6 @@ public final class Catalog {
             places.add(toggle("layout." + element + ".backdrop", true));
         }
         MODULES.put("layout", new Module("layout", "layout", List.copyOf(places)));
-    }
-
-    /** Modul aus einem Addon; muss vor dem Laden der Einstellungen kommen (WhiteVisualsClient lädt Addons zuerst) */
-    static void addon(String id, String category, Option... options) {
-        if (!CATEGORIES.contains(category)) CATEGORIES.add(category);
-        module(id, category, options);
-        ADDON.add(id);
-        index = null;
     }
 
     /** Jedes Modul bekommt zusätzlich eine frei wählbare Taste zum Ein- und Ausschalten */

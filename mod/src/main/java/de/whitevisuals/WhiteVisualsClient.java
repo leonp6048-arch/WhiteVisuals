@@ -94,14 +94,6 @@ public final class WhiteVisualsClient implements ClientModInitializer {
     public void onInitializeClient() {
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register(
             (handler, sender, client) -> ServerHistory.add(client.getCurrentServerEntry()));
-        // Optionales Addon (eigene Jar): meldet seine Module an, bevor die Einstellungen laden
-        try {
-            Class.forName("de.whitevisuals.Addon").getMethod("init").invoke(null);
-        } catch (ClassNotFoundException none) {
-            // normale Mod: kein Addon
-        } catch (ReflectiveOperationException e) {
-            System.err.println("[WhiteVisuals] Addon konnte nicht starten: " + e);
-        }
         Settings settings = new Settings(FabricLoader.getInstance().getGameDir().resolve("whitevisuals").resolve("config.json"));
         settings.reload();
         BuiltinConfigs.seed(FabricLoader.getInstance().getGameDir().resolve("whitevisuals").resolve("configs"));

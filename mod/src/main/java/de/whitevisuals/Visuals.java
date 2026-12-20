@@ -12,10 +12,6 @@ public final class Visuals {
 
     private Visuals() {}
 
-    /** Ziel, das ein Addon gerade bearbeitet; zeigt den Zieleffekt darauf (null = keins) */
-    public static volatile net.minecraft.entity.LivingEntity extraTarget;
-    /** Addon will den Zieleffekt nur auf seinem Ziel (nicht nach eigenen Schlägen) */
-    public static volatile boolean extraTargetOnly;
 
     public static boolean on(String module) {
         return settings != null && settings.enabled(module);
