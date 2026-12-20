@@ -130,6 +130,7 @@ public final class WhiteVisualsClient implements ClientModInitializer {
         WorldRenderEvents.AFTER_ENTITIES.register(context -> {
             // Ein Fehler in einem Effekt darf das Spiel nie beenden: melden und weiterspielen
             try {
+                Tags.collect();
                 effects.render(context);
             } catch (RuntimeException error) {
                 Visuals.error("effects", error);

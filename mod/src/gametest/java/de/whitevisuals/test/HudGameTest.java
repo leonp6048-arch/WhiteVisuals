@@ -111,6 +111,18 @@ public final class HudGameTest implements FabricClientGameTest {
             chunkShots(context);
             return;
         }
+        if (Boolean.getBoolean("wv.render0910")) {
+            render0910(context);
+            return;
+        }
+        if (Boolean.getBoolean("wv.render099")) {
+            render099(context);
+            return;
+        }
+        if (Boolean.getBoolean("wv.render097")) {
+            render097(context);
+            return;
+        }
         if (Boolean.getBoolean("wv.fx3")) {
             fx3Shots(context);
             return;
@@ -3209,6 +3221,111 @@ public final class HudGameTest implements FabricClientGameTest {
                 context.waitTicks(70);
                 context.takeScreenshot("chunks-" + style + "-end");
             }
+        }
+    }
+
+    private void render0910(ClientGameTestContext context) {
+        context.waitForScreen(TitleScreen.class);
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            world.getClientWorld().waitForChunksRender();
+            for (String command : java.util.List.of("gamerule spawn_mobs false", "time set 6000", "weather clear",
+                    "tp @a 0.5 -60 0.5 0 3", "fill -16 -62 -16 16 -61 16 smooth_stone",
+                    "fill 3 -60 13 9 -55 14 stone", "fill -10 -60 11 -4 -56 12 andesite",
+                    "item replace entity @a weapon.mainhand with minecraft:diamond_sword",
+                    "item replace entity @a weapon.offhand with minecraft:totem_of_undying")) world.getServer().runCommand(command);
+            context.waitTicks(16);
+            context.runOnClient(client -> de.whitevisuals.Visuals.testApply(java.util.List.of("realhands"), java.util.Map.of("realhands.motion", "handflow")));
+            context.waitTicks(8);
+            context.takeScreenshot("render0910-baseline");
+            context.runOnClient(client -> de.whitevisuals.Visuals.testApply(java.util.List.of("realhands", "fireaura"), java.util.Map.of(
+                    "realhands.motion", "handflow", "fireaura.style", "fireveil", "fireaura.color", "#70baff")));
+            context.waitTicks(15);
+            context.takeScreenshot("render0910-idle");
+            context.getInput().holdKey(options -> options.forwardKey);
+            context.getInput().holdKey(options -> options.rightKey);
+            context.waitTicks(10);
+            context.takeScreenshot("render0910-strafe");
+            for (int step = 0; step < 3; step++) {
+                context.runOnClient(client -> client.player.setYaw(client.player.getYaw() - 13));
+                context.waitTick();
+            }
+            context.takeScreenshot("render0910-turn");
+            context.getInput().releaseKey(options -> options.forwardKey);
+            context.getInput().releaseKey(options -> options.rightKey);
+            context.waitTicks(9);
+            context.takeScreenshot("render0910-recover");
+        }
+    }
+
+    private void render099(ClientGameTestContext context) {
+        context.waitForScreen(TitleScreen.class);
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            world.getClientWorld().waitForChunksRender();
+            for (String command : java.util.List.of("gamerule spawn_mobs false", "time set 14000",
+                    "weather clear", "tp @a 0.5 -60 0.5 0 -7", "fill -16 -62 -16 16 -61 16 deepslate_tiles",
+                    "item replace entity @a weapon.mainhand with minecraft:diamond_sword",
+                    "item replace entity @a weapon.offhand with minecraft:totem_of_undying")) world.getServer().runCommand(command);
+            context.waitTicks(16);
+            context.runOnClient(client -> de.whitevisuals.Visuals.testApply(java.util.List.of("sky","worldparticles","realhands","fireaura"), java.util.Map.of(
+                    "sky.preset", "magnetstorm", "sky.fade", "0", "worldparticles.style", "polardrift",
+                    "worldparticles.amount", "100", "worldparticles.size", "165",
+                    "realhands.motion", "handflow", "fireaura.style", "fireveil")));
+            context.waitTicks(65);
+            context.runOnClient(client -> {
+                if (!"fluidslash".equals(de.whitevisuals.Visuals.swingStyle())) throw new IllegalStateException("Flow did not select the fluid strike");
+            });
+            context.takeScreenshot("render099-idle");
+            context.getInput().holdKey(options -> options.forwardKey);
+            context.waitTicks(9);
+            context.takeScreenshot("render099-walk");
+            context.runOnClient(client -> client.player.setYaw(client.player.getYaw() - 24));
+            context.waitTicks(2);
+            context.takeScreenshot("render099-turn");
+            context.getInput().releaseKey(options -> options.forwardKey);
+            try {
+                for (float swing : new float[] {0.15f, 0.24f, 0.45f, 0.72f}) {
+                    context.runOnClient(client -> de.whitevisuals.Visuals.testSwing = swing);
+                    context.takeScreenshot("render099-swing-" + Math.round(swing * 100));
+                }
+            } finally {
+                context.runOnClient(client -> de.whitevisuals.Visuals.testSwing = -1);
+            }
+        }
+    }
+
+    private void render097(ClientGameTestContext context) {
+        context.waitForScreen(TitleScreen.class);
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            world.getClientWorld().waitForChunksRender();
+            for (String command : java.util.List.of("gamerule spawn_mobs false", "time set 12900",
+                    "weather clear", "tp @a 0.5 -60 0.5 0 0", "fill -16 -62 -16 16 -61 16 deepslate_tiles",
+                    "summon husk 0.5 -60 4 {NoAI:1b,PersistenceRequired:1b}")) world.getServer().runCommand(command);
+            context.waitTicks(16);
+            context.runOnClient(client -> {
+                de.whitevisuals.Visuals.testApply(java.util.List.of("targetfx"), java.util.Map.of("targetfx.mode", "crystalrelay"));
+                for (var entity : client.world.getEntities()) if (entity instanceof net.minecraft.entity.mob.HuskEntity) de.whitevisuals.Visuals.testTarget(entity);
+            });
+            context.waitTicks(6);
+            context.takeScreenshot("render097-crystalrelay");
+            context.runOnClient(client -> {
+                de.whitevisuals.Visuals.testApply(java.util.List.of("hiteffect"), java.util.Map.of("hiteffect.mode", "impactnova", "hiteffect.display", "650"));
+                for (var entity : client.world.getEntities()) if (entity instanceof net.minecraft.entity.mob.HuskEntity) de.whitevisuals.Visuals.testHit(entity);
+            });
+            context.waitTicks(4);
+            context.takeScreenshot("render097-impactnova");
+            context.runOnClient(client -> de.whitevisuals.Visuals.testApply(java.util.List.of("worldparticles"), java.util.Map.of(
+                    "worldparticles.style", "lineglyphs", "worldparticles.amount", "100", "worldparticles.size", "180")));
+            context.waitTicks(68);
+            context.takeScreenshot("render097-lineglyphs");
+            context.runOnClient(client -> de.whitevisuals.Visuals.testApply(java.util.List.of("butterflies"), java.util.Map.of(
+                    "butterflies.style", "bfprismatic", "butterflies.density", "52", "butterflies.size", "180")));
+            context.waitTicks(75);
+            context.takeScreenshot("render097-prismatic");
+            context.runOnClient(client -> de.whitevisuals.Visuals.testApply(java.util.List.of("weather"), java.util.Map.of(
+                    "weather.mode", "rain", "weather.custom", "on", "weather.rainlook", "raincomet")));
+            world.getServer().runCommand("weather rain");
+            context.waitTicks(50);
+            context.takeScreenshot("render097-cometrain");
         }
     }
 

@@ -3,7 +3,7 @@ plugins {
     id 'net.fabricmc.fabric-loom-remap' version '1.14-SNAPSHOT'
 }
 
-version = '0.9.3'
+version = '1.0.0'
 group = 'de.whitevisuals'
 base { archivesName = 'aetherisclient' } // Dateiname der Jar; Mod-ID und Paket bleiben whitevisuals
 
@@ -156,6 +156,9 @@ tasks.register('prodClientGameTest', net.fabricmc.loom.task.prod.ClientProductio
     if (project.hasProperty('shaderfx')) jvmArgs.add('-Dwv.shaderfx=true')
     if (project.hasProperty('fx2')) jvmArgs.add('-Dwv.fx2=true')
     if (project.hasProperty('fx3')) jvmArgs.add('-Dwv.fx3=true')
+    if (project.hasProperty('render097')) jvmArgs.add('-Dwv.render097=true')
+    if (project.hasProperty('render099')) jvmArgs.add('-Dwv.render099=true')
+    if (project.hasProperty('render0910')) jvmArgs.add('-Dwv.render0910=true')
     if (project.hasProperty('chunks')) jvmArgs.add('-Dwv.chunks=true')
     if (project.hasProperty('motion')) jvmArgs.add('-Dwv.motion=true')
     if (project.hasProperty('v21')) jvmArgs.add('-Dwv.v21=true')

@@ -14,4 +14,8 @@ public interface GameRendererAccessor {
     /** für den Saturn am Himmel: er wird ohne Weltnebel gezeichnet */
     @Accessor("fogRenderer")
     net.minecraft.client.render.fog.FogRenderer whitevisuals$fogRenderer();
+
+    /** Sichtfeld dieses Bilds (mit Sprint und Zoom), für die NameTags im HUD */
+    @org.spongepowered.asm.mixin.gen.Invoker("getFov")
+    float whitevisuals$fov(net.minecraft.client.render.Camera camera, float tickProgress, boolean changingFov);
 }

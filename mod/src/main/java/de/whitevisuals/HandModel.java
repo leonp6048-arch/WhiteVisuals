@@ -66,12 +66,14 @@ public final class HandModel {
             float[][] lengths = {{1.55f, 1.05f, 0.8f}, {1.7f, 1.15f, 0.85f}, {1.6f, 1.05f, 0.8f}, {1.25f, 0.85f, 0.65f}};
             float[] widths = {0.47f, 0.5f, 0.47f, 0.4f};
             float[] curlOpen = {0.2f, 0.25f, 0.2f}, curlGrip = {1.3f, 1.5f, 1.15f};
+            float gripStrength = grip ? Visuals.value("realhands.grip") / 100f : 0;
             for (int f = 0; f < 4; f++) {
                 float z = (-1.35f + f * 0.9f) * k;
                 Vector3f at = new Vector3f(0.3f, 10.55f - (f == 0 || f == 3 ? 0.2f : 0), z);
                 float angle = 0;
                 for (int j = 0; j < 3; j++) {
-                    angle += (grip ? curlGrip[j] : curlOpen[j] + f * 0.04f);
+                    float open = curlOpen[j] + f * 0.04f;
+                    angle += open + (curlGrip[j] - open) * gripStrength;
                     float len = lengths[f][j] * k;
                     // Beugung zur Handfläche (+x): Richtung (sin, cos) in der x-y-Ebene
                     Vector3f to = new Vector3f(at).add((float) Math.sin(angle) * len, (float) Math.cos(angle) * len, 0);
@@ -82,10 +84,10 @@ public final class HandModel {
             }
             // Daumen: setzt vorne an der Handfläche an, zeigt schräg nach vorn und legt sich beim Greifen um den Griff
             Vector3f base = new Vector3f(0.55f, 8.3f, -1.55f * k);
-            Vector3f dir = grip ? new Vector3f(0.75f, 0.45f, 0.5f) : new Vector3f(0.45f, 0.75f, -0.5f);
+            Vector3f dir = new Vector3f(0.45f, 0.75f, -0.5f).lerp(new Vector3f(0.75f, 0.45f, 0.5f), gripStrength);
             dir.normalize();
             Vector3f mid = new Vector3f(base).add(new Vector3f(dir).mul(1.45f * k));
-            Vector3f dir2 = grip ? new Vector3f(0.6f, 0.35f, 0.72f).normalize() : new Vector3f(0.35f, 0.85f, -0.35f).normalize();
+            Vector3f dir2 = new Vector3f(0.35f, 0.85f, -0.35f).lerp(new Vector3f(0.6f, 0.35f, 0.72f), gripStrength).normalize();
             Vector3f tip = new Vector3f(mid).add(new Vector3f(dir2).mul(1.15f * k));
             tube(base, mid, new float[] {0.62f * k, 0.52f * k}, new float[] {0.55f * k, 0.48f * k}, 30, 31, false, 0);
             tube(mid, tip, new float[] {0.52f * k, 0.44f * k}, new float[] {0.48f * k, 0.4f * k}, 31, 31.9f, true, 0);

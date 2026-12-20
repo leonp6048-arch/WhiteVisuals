@@ -25,8 +25,15 @@ void main() {
     ivec2 side = reach;
     int below = reach.y, above = reach.y;
     if (mode == 3 || mode == 7) { // Aura/Feuer tastet so hoch nach unten, wie die Flammen reichen (Pixel 6), seitlich Neigung, Biegung und Streuung
-        float height = mode == 3 ? 0.12 + 0.5 * texelFetch(ParamsSampler, ivec2(6, 0), 0).r : (extra.b > 0.5 ? 0.3 : 0.22);
+        vec3 tune = texelFetch(ParamsSampler, ivec2(6, 0), 0).rgb;
+        float height = mode == 3 ? 0.12 + 0.5 * tune.r : (extra.b > 0.5 ? 0.3 : 0.22);
         float sideways = 0.24 * abs(extra.r - 0.5) * 2.0 + 0.1;
+        if (mode == 3 && tune.b > 0.2 && tune.b < 0.5) {
+            vec3 wake = texelFetch(ParamsSampler, ivec2(7, 0), 0).rgb;
+            sideways = (0.25 * max(abs(extra.r * 2.0 - 1.0), abs(wake.r * 2.0 - 1.0)) + 0.09) / aspect;
+            height = max(height, (0.085 + 0.27 * tune.r) * 1.36 + 0.072);
+            above = max(above, 6);
+        }
         side.x = max(side.x, int(ceil(sideways * 192.0)) + 1);
         below = max(below, int(ceil(height * 108.0)) + 1);
         if (mode == 3 && texelFetch(ParamsSampler, ivec2(6, 0), 0).b > 0.5) above = below; // Clean-Schein: rundum statt nur nach oben

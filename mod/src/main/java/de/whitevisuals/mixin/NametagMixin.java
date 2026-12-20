@@ -11,13 +11,13 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Custom NameTags: Leben, Rüstung, Ping und Totem hinter dem Namen anderer Spieler; nur wenn das Spiel das Schild ohnehin zeigt */
+/** Custom NameTags an: das Namensschild des Spiels ausblenden, Tags zeichnet stattdessen die Leiste im HUD */
 @Mixin(PlayerEntityRenderer.class)
 abstract class NametagMixin {
     @Inject(method = "updateRenderState(Lnet/minecraft/entity/PlayerLikeEntity;Lnet/minecraft/client/render/entity/state/PlayerEntityRenderState;F)V", at = @At("TAIL"))
     private void whitevisuals$nametag(PlayerLikeEntity entity, PlayerEntityRenderState state, float tickProgress, CallbackInfo info) {
-        if (state.displayName != null && entity instanceof PlayerEntity player && player != MinecraftClient.getInstance().player) {
-            state.displayName = Visuals.nametag(player, state.displayName);
+        if (state.displayName != null && entity instanceof PlayerEntity player && player != MinecraftClient.getInstance().player && Visuals.on("nametags")) {
+            state.displayName = null; // Custom NameTags zeichnet das HUD (Tags)
         }
     }
 }

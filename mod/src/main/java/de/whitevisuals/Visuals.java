@@ -42,14 +42,18 @@ public final class Visuals {
 
     /** Die Glas-Aurora bringt ihren hellen Himmel mit; alle anderen liegen auf der gewählten Farbe */
     private static int skyColor() {
-        return settings.get("sky.preset").equals("skglass") ? settings.on("sky.custom") ? Ui.mix(settings.color("sky.primary"), 0xFFFFFF, 0.2f) : 0xA3B8FA : settings.color("sky.color");
+        return switch (settings.get("sky.preset")) {
+            case "skglass" -> settings.on("sky.custom") ? Ui.mix(settings.color("sky.primary"), 0xFFFFFF, 0.2f) : 0xA3B8FA;
+            case "frostdawn" -> settings.on("sky.custom") ? settings.color("sky.primary") : 0x8C9AE2; // Nebel wird daraus ein heller Lavendel-Dunst
+            default -> settings.color("sky.color");
+        };
     }
 
     /** Färbt den Nebel ein; Helligkeit folgt nicht mehr der Tageszeit, die Farbe ist genau die gewählte. */
     public static void fogColor(Vector4f color) {
         if (!on("fog") && !on("sky")) return;
         // Nur Himmel an: der Horizont nimmt die etwas hellere Himmelsfarbe, sonst steht ein dunkler Himmel über hellem Nebel (harte Kante)
-        int rgb = on("fog") ? settings.color("fog.fog") : Ui.mix(skyColor(), 0xFFFFFF, 0.14f);
+        int rgb = on("fog") ? settings.color("fog.fog") : Ui.mix(skyColor(), 0xFFFFFF, settings.get("sky.preset").equals("frostdawn") ? 0.42f : 0.14f);
         color.set(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, color.w);
     }
 
@@ -76,6 +80,7 @@ public final class Visuals {
     public static float fogDistance() {
         float distance = on("fog") ? Math.min(1f, settings.number("fog.fogdistance") / 100f) : 1f;
         if (on("seasons")) distance *= 1 - settings.number("seasons." + settings.get("seasons.season") + "fog") / 100f * 0.75f;
+        if (!on("fog") && on("sky") && settings.get("sky.preset").equals("frostdawn")) distance *= 0.6f; // dichter Dunst: Ferne löst sich im Himmel auf
         return distance;
     }
 
@@ -260,7 +265,8 @@ public final class Visuals {
 
     /** null = Schwung des Spiels */
     public static String swingStyle() {
-        if (!on("swing") || emptyHand()) return null;
+        if (emptyHand()) return null;
+        if (!on("swing")) return fluidHands() ? "fluidslash" : null;
         // „Nur bei Treffer“: eigener Schwung nur, wenn gerade ein Wesen getroffen wurde
         if (settings.on("swing.onlyhit") && testSwing < 0 && System.currentTimeMillis() - Stats.lastHitTime() > 400) return null;
         String style = settings.get("swing.style");
@@ -694,26 +700,37 @@ public final class Visuals {
 
     private static float swayYaw, swayPitch, swayLastYaw, swayLastPitch, swayKey = Float.NaN, swayMove, bobPhase;
     private static long swayFrame;
-    private static final float[] sway = new float[4];
+    private static net.minecraft.client.network.AbstractClientPlayerEntity swayPlayer;
+    private static final float[] sway = new float[6];
+
+    private static boolean fluidHands() {
+        return realHands() && settings.get("realhands.motion").equals("handflow");
+    }
 
     /**
      * Realistic Hands: die Hand folgt Kopfdrehungen mit leichter Trägheit (federt nach) und wippt beim Gehen weich.
-     * Ergebnis {seitlich, hoch (Blöcke), Rollen (Grad), Wippen hoch (Blöcke)}; null = Modul aus. Einmal je Bild gerechnet.
+     * Ergebnis {seitlich, hoch, Rollen, Wippen hoch, Nicken, Gieren}; null = Modul aus. Einmal je Bild gerechnet.
      */
     public static float[] handSway(net.minecraft.client.network.AbstractClientPlayerEntity player, float tick) {
         if (!realHands()) return null;
         float key = player.age + tick;
-        if (key == swayKey) return sway;
+        if (player == swayPlayer && key == swayKey) return sway;
+        boolean changedPlayer = player != swayPlayer;
+        swayPlayer = player;
         swayKey = key;
         long now = System.nanoTime();
         float dt = swayFrame == 0 ? 1 / 60f : Math.max(0.001f, Math.min(0.1f, (now - swayFrame) / 1e9f));
-        boolean first = swayFrame == 0 || now - swayFrame > 300_000_000L;
+        boolean first = changedPlayer || swayFrame == 0 || now - swayFrame > 300_000_000L;
         swayFrame = now;
+        if (first) {
+            swayYaw = swayPitch = swayMove = bobPhase = 0;
+        }
         float yaw = player.getYaw(tick), pitch = player.getPitch(tick);
         float dYaw = first ? 0 : net.minecraft.util.math.MathHelper.wrapDegrees(yaw - swayLastYaw), dPitch = first ? 0 : pitch - swayLastPitch;
         swayLastYaw = yaw;
         swayLastPitch = pitch;
-        float k = settings.number("realhands.sway") / 100f, decay = (float) Math.exp(-dt * 9);
+        boolean fluid = fluidHands();
+        float k = settings.number("realhands.sway") / 100f, decay = (float) Math.exp(-dt * (fluid ? 6.5 : 9));
         swayYaw = Math.max(-18, Math.min(18, (swayYaw + dYaw * 0.55f * k) * decay));
         swayPitch = Math.max(-14, Math.min(14, (swayPitch + dPitch * 0.45f * k) * decay));
         float moving = player.isOnGround() ? (float) Math.min(1, player.getVelocity().horizontalLength() * 6) : 0;
@@ -724,6 +741,16 @@ public final class Visuals {
         sway[1] = swayPitch * 0.003f;
         sway[2] = swayYaw * 0.35f;
         sway[3] = -Math.abs((float) Math.sin(bobPhase)) * 0.016f * bob;
+        sway[4] = sway[5] = 0;
+        if (fluid) {
+            float idle = (float) Math.sin(now * 1.8e-9) * (1 - swayMove) * settings.number("realhands.bob") / 100f;
+            sway[0] = sway[0] * 1.35f + (float) Math.sin(bobPhase) * 0.014f * bob;
+            sway[1] *= 1.2f;
+            sway[2] = sway[2] * 1.15f + (float) Math.cos(bobPhase) * 1.8f * bob;
+            sway[3] = sway[3] * 1.65f + 0.006f * idle;
+            sway[4] = -swayPitch * 0.38f + (float) Math.sin(bobPhase * 2) * 2.3f * bob + idle * 1.4f;
+            sway[5] = -swayYaw * 0.32f;
+        }
         return sway;
     }
 
@@ -1248,41 +1275,6 @@ public final class Visuals {
     }
 
     /* ---------- Namensschilder ---------- */
-
-    /** Zusätze hinter dem Namen anderer Spieler: Leben, Rüstung, Ping, Totem in der Hand */
-    public static net.minecraft.text.Text nametag(net.minecraft.entity.player.PlayerEntity player, net.minecraft.text.Text name) {
-        if (!on("nametags") || name == null) return name;
-        net.minecraft.text.MutableText out = net.minecraft.text.Text.empty().append(name);
-        if (settings.on("nametags.health")) {
-            float health = player.getHealth() + player.getAbsorptionAmount(), share = player.getHealth() / Math.max(1, player.getMaxHealth());
-            int color = share > 0.6f ? 0x4DFF88 : share > 0.3f ? 0xFFD23F : 0xFF4D5E;
-            out.append(net.minecraft.text.Text.literal("  ❤ " + String.format(java.util.Locale.ROOT, "%.1f", health)).withColor(color));
-        }
-        if (settings.on("nametags.armor")) {
-            int lowest = 101;
-            boolean enchanted = false;
-            for (net.minecraft.entity.EquipmentSlot slot : new net.minecraft.entity.EquipmentSlot[] {net.minecraft.entity.EquipmentSlot.HEAD,
-                    net.minecraft.entity.EquipmentSlot.CHEST, net.minecraft.entity.EquipmentSlot.LEGS, net.minecraft.entity.EquipmentSlot.FEET}) {
-                var stack = player.getEquippedStack(slot);
-                if (stack.isEmpty()) continue;
-                enchanted |= stack.hasGlint();
-                if (stack.isDamageable()) lowest = Math.min(lowest, Math.round(100f * (stack.getMaxDamage() - stack.getDamage()) / stack.getMaxDamage()));
-            }
-            if (lowest <= 100) {
-                int color = lowest > 50 ? 0xD6D6DC : lowest > 20 ? 0xFFB020 : 0xFF4D5E;
-                out.append(net.minecraft.text.Text.literal("  🛡 " + lowest + "%" + (enchanted ? " ✦" : "")).withColor(color));
-            }
-        }
-        if (settings.on("nametags.ping") && net.minecraft.client.MinecraftClient.getInstance().getNetworkHandler() != null) {
-            var entry = net.minecraft.client.MinecraftClient.getInstance().getNetworkHandler().getPlayerListEntry(player.getUuid());
-            if (entry != null) {
-                int ping = entry.getLatency();
-                out.append(net.minecraft.text.Text.literal("  " + ping + "ms").withColor(ping < 80 ? 0x4DFF88 : ping < 160 ? 0xFFD23F : 0xFF4D5E));
-            }
-        }
-        if (settings.on("nametags.totem") && holdsTotem(player)) out.append(net.minecraft.text.Text.literal("  ⛨").withColor(0xFFD23F));
-        return out;
-    }
 
     public static boolean holdsTotem(net.minecraft.entity.LivingEntity entity) {
         return entity.getMainHandStack().isOf(net.minecraft.item.Items.TOTEM_OF_UNDYING) || entity.getOffHandStack().isOf(net.minecraft.item.Items.TOTEM_OF_UNDYING);

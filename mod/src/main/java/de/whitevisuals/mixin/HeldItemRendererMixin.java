@@ -85,10 +85,12 @@ abstract class HeldItemRendererMixin {
         }
         // Realistic Hands: Trägheit beim Umsehen und weiches Wippen beim Gehen, um die Stelle der Hand
         float[] sway = Visuals.handSway(player, tickProgress);
-        if (sway != null) {
+        if (sway != null && !eating) {
             matrices.translate(sway[0], sway[1] + sway[3], 0); // beide Hände in dieselbe Richtung
             matrices.translate(px, py, pz);
             matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(sway[2]));
+            if (sway[4] != 0) matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(sway[4]));
+            if (sway[5] != 0) matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(sway[5]));
             matrices.translate(-px, -py, -pz);
         }
         // Item Swap: nach einem Wechsel kommt der neue Gegenstand von unten-außen, dreht sich ein und federt in seine Lage
@@ -142,6 +144,15 @@ abstract class HeldItemRendererMixin {
         float tilt = Visuals.swingTilt();
         if (tilt != 0) matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * tilt * (float) Math.sin(s * Math.PI)));
         switch (style) {
+            case "fluidslash" -> {
+                float strike = s < 0.24f ? s / 0.24f : (1 - s) / 0.76f;
+                strike = strike * strike * (3 - 2 * strike) * amount;
+                float recovery = s > 0.24f ? (float) Math.sin((s - 0.24f) / 0.76f * Math.PI) * amount : 0;
+                matrices.translate(side * (-0.10f * strike + 0.022f * recovery), 0.037f * strike - 0.024f * recovery, -0.082f * strike);
+                matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-18 * strike + 8 * recovery));
+                matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-side * 19 * strike));
+                matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * (32 * strike - 12 * recovery)));
+            }
             case "short" -> { // verkürzt: kleiner, schneller Hieb
                 matrices.translate(side * -0.05f * half, 0.02f * arc, -0.05f * half);
                 matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-20 * half));

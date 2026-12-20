@@ -134,6 +134,43 @@ void main() {
         if (inside > 0.5) dens *= 0.25; // der Gegenstand selbst bleibt zu sehen
         color = mix(base.rgb, light, dens * 0.8) + light * dens * 0.35;
         color = color / (1.0 + max(color - 1.0, 0.0));
+    } else if (mode == 3 && texelFetch(ParamsSampler, ivec2(6, 0), 0).b > 0.2) {
+        // Rauchschleier: dünne, verdrehte Rauchfäden steigen vom Gegenstand auf, durchscheinend; am Rand nur ein feiner Lichtsaum
+        vec2 rootWind = texelFetch(ParamsSampler, ivec2(5, 0), 0).rg * 2.0 - 1.0;
+        vec3 wake = texelFetch(ParamsSampler, ivec2(7, 0), 0).rgb;
+        vec2 tipWind = wake.rg * 2.0 - 1.0;
+        vec3 tune = texelFetch(ParamsSampler, ivec2(6, 0), 0).rgb;
+        float aspect = size.x / size.y;
+        float t = time * (0.35 + 1.4 * tune.g);
+        vec2 shape = vec2(1.0 / aspect, 1.0);
+        float height = (0.12 + 0.32 * tune.r) * (1.0 + 0.2 * wake.b);
+        // wie weit oberhalb liegt der Gegenstand (Wind und langsames Schwanken biegen die Säule)
+        float cover = 0.0;
+        for (int step = 0; step < 24; step++) {
+            float k = (float(step) + 0.5) / 24.0;
+            vec2 wind = mix(rootWind, tipWind, k);
+            float sway = (noise(vec2(k * 3.0 - t * 0.6, texCoord.x * aspect * 3.0)) - 0.5) * 0.07 * k;
+            vec2 offset = vec2(wind.x * 0.18 * k + sway, k * height + wind.y * 0.05 * k * k);
+            cover = max(cover, hand(texCoord - offset * shape) * pow(1.0 - k, 1.4));
+        }
+        // Fäden: Grate im Rauschen, nach oben getragen und verdreht
+        vec2 q = vec2(texCoord.x * aspect, texCoord.y);
+        float warp = noise(q * vec2(6.0, 3.0) - vec2(0.0, t * 0.8));
+        vec2 f = vec2(q.x * 26.0 + (warp - 0.5) * 7.0, q.y * 9.0 - t * 1.6);
+        float r1 = 1.0 - abs(noise(f) * 2.0 - 1.0), r2 = 1.0 - abs(noise(f * 1.9 + 3.1) * 2.0 - 1.0);
+        float wisps = pow(r1, 4.0) * 0.8 + pow(r2, 6.0) * 0.5 + 0.12;
+        float smoke = cover * wisps * (1.0 - inside);
+        float rim = 0.0;
+        for (int d = 0; d < 8; d++) {
+            float a = 6.2831853 * float(d) / 8.0;
+            rim = max(rim, hand(texCoord + vec2(cos(a), sin(a)) * shape * 0.0022));
+        }
+        rim *= 1.0 - inside;
+        vec3 tint = mix(first, second, clamp(smoke * 1.4, 0.0, 1.0));
+        float alpha = clamp(smoke * (0.55 + 0.6 * glow), 0.0, 0.75);
+        color = mix(base.rgb, tint, alpha) + tint * smoke * 0.25;
+        color = mix(color, mix(second, vec3(1.0), 0.5), rim * 0.35 * (0.4 + 0.6 * glow));
+        color = color / (1.0 + max(color - 1.0, 0.0));
     } else if (mode == 3) {
         // Feuer: aus dem Gegenstand schlagen Flammenzungen nach oben, innen fast weiß, außen in den Farben, oben spitz.
         // Pixel 5: Neigung (Bewegung und Kameradrehung), Pixel 6: Höhe, Tempo, Mitschwingen (HandShader)
@@ -194,7 +231,7 @@ void main() {
         // Farbe: Spitzen in der ersten Farbe, innen die zweite, direkt am Gegenstand ein Hauch Weiß
         vec3 light = mix(first, second, smoothstep(0.35, 0.85, heat));
         light = mix(light, vec3(1.0), smoothstep(0.85, 1.0, heat) * 0.45);
-        float halo = pow(rim, 1.3) * 0.38; // weicher Schein (Bloom) dicht am Gegenstand
+        float halo = pow(rim, 1.3) * 0.38;
         float dens = clamp(tongue * (0.55 + 0.35 * heat) + halo, 0.0, 0.9) * (0.3 + 0.7 * glow);
         if (inside > 0.5) dens = halo * 0.25 * (0.3 + 0.7 * glow); // der Gegenstand selbst bleibt zu sehen
         color = base.rgb + light * dens * 0.95; // additiv wie Licht

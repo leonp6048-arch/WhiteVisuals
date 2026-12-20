@@ -35,8 +35,11 @@ final class HandShader {
         if ((!outline && !fire) || client.player == null || !client.options.getPerspective().isFirstPerson() || client.options.hudHidden) return;
         // Zeit in 16 Bit (Schleife nach 60 s); im selben Pixel liegt die Randbreite
         int time = PostShader.clock();
+        String fireStyle = settings.get("fireaura.style");
+        boolean veil = fireStyle.equals("fireveil");
         lean(client, settings.number("fireaura.sway") / 100f);
-        int fireTilt = (PostShader.byteOf(0.5f + fireX * 0.5f) << 16) | (PostShader.byteOf(0.5f + fireY * 0.5f) << 8);
+        int fireTilt = packedWind(veil ? veilRootX : fireX, veil ? veilRootY : fireY);
+        int fireWake = packedWind(veilTipX, veilTipY) | PostShader.byteOf(veilPace);
         int depth = irisDepth ? 0xFF0000 : 0;
         int tilt = (PostShader.byteOf(0.5f + leanX * 0.5f) << 16) | (PostShader.byteOf(0.5f + leanY * 0.5f) << 8);
         // Erst der Hand-Shader, dann das Feuer darüber: beide zusammen (zwei Durchgänge über dieselbe Hand)
@@ -66,8 +69,8 @@ final class HandShader {
             int setup = (3 << 16) | (PostShader.byteOf(0.12f) << 8) | PostShader.byteOf(settings.number("fireaura.intensity") / 100f);
             int width = PostShader.byteOf(settings.number("fireaura.size") / 100f * 0.35f);
             int tune = (PostShader.byteOf(settings.number("fireaura.height") / 100f) << 16) | (PostShader.byteOf(settings.number("fireaura.speed") / 100f) << 8)
-                | (settings.get("fireaura.style").equals("faclean") ? 255 : 0); // Clean: weicher Schein statt Flammen
-            if (!flame.params(client, first, settings.color("fireaura.color2"), setup, time | width, depth, fireTilt | 255, tune)) fire = false;
+                | (fireStyle.equals("faclean") ? 255 : veil ? 96 : 0);
+            if (!flame.params(client, first, settings.color("fireaura.color2"), setup, time | width, depth, fireTilt | 255, tune, fireWake)) fire = false;
         }
         if (outline && fire && both.run(client, pool)) return; // sonst (Kette fehlt oder abgeschaltet) beide einzeln
         if (outline) shader.run(client, pool);
@@ -76,6 +79,12 @@ final class HandShader {
 
     private static float leanX, leanY, fireX, fireY, lastYaw = Float.NaN, lastPitch;
     private static long leanFrame;
+    private static net.minecraft.client.network.ClientPlayerEntity leanPlayer;
+    private static float veilRootX, veilRootY, veilTipX, veilTipY, veilPace;
+
+    private static int packedWind(float x, float y) {
+        return (PostShader.byteOf(0.5f + x * 0.5f) << 16) | (PostShader.byteOf(0.5f + y * 0.5f) << 8);
+    }
 
     /**
      * Flammen neigen sich gegen die Bewegung: seitlich nach rechts laufen = Flammen wehen nach links; vorwärts = flacher.
@@ -84,7 +93,13 @@ final class HandShader {
      */
     private static void lean(MinecraftClient client, float sway) {
         long now = System.nanoTime();
-        float seconds = leanFrame == 0 ? 0.016f : Math.clamp((now - leanFrame) / 1e9f, 0.001f, 0.1f);
+        boolean reset = client.player != leanPlayer || leanFrame == 0 || now - leanFrame > 350_000_000L;
+        float seconds = reset ? 0.016f : Math.clamp((now - leanFrame) / 1e9f, 0.001f, 0.1f);
+        if (reset) {
+            leanPlayer = client.player;
+            lastYaw = Float.NaN;
+            leanX = leanY = fireX = fireY = veilRootX = veilRootY = veilTipX = veilTipY = veilPace = 0;
+        }
         leanFrame = now;
         var velocity = client.player.getVelocity();
         double yaw = Math.toRadians(client.player.getYaw());
@@ -107,6 +122,17 @@ final class HandShader {
         fireGoalY = Math.clamp(fireGoalY - (float) velocity.y * 0.7f * sway, -1f, 1f);
         fireX += (fireGoalX - fireX) * quick;
         fireY += (fireGoalY - fireY) * quick;
+
+        // The contour follows this frame. The root and tip keep separate momentum in screen space.
+        float lateral = (float) Math.clamp(-sideways * 2.8 - turn / 220.0, -1.6, 1.6) * sway;
+        float vertical = (float) Math.clamp(-forward * 1.5 - velocity.y * 1.5 + nod / 280.0, -1, 1) * sway;
+        float root = 1 - (float) Math.exp(-seconds * 23);
+        float tip = 1 - (float) Math.exp(-seconds * 7);
+        veilRootX += (Math.clamp(lateral, -1, 1) - veilRootX) * root;
+        veilRootY += (vertical - veilRootY) * root;
+        veilTipX += (veilRootX - veilTipX) * tip;
+        veilTipY += (veilRootY - veilTipY) * tip;
+        veilPace += ((float) Math.min(1, velocity.horizontalLength() * 3.2) - veilPace) * tip;
     }
 
     private static Method instance, inUse;

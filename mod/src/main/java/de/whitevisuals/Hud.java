@@ -305,6 +305,7 @@ public final class Hud {
         if (settings.enabled("killcards")) element(context, "killcards", () -> deckStyle() ? killDeck(context, client) : killCards(context, client));
         if (settings.enabled("hotkeys")) element(context, "hotkeys", () -> hotkeys(context, client));
         if (settings.enabled("arraylist")) element(context, "arraylist", () -> arrayList(context));
+        Tags.draw(context);
         if (settings.enabled("notifications")) notifications(context);
         if (settings.enabled("playtime")) element(context, "playtime", () -> playtime(context, client));
         if (settings.enabled("widgets") && settings.on("widgets.gauge")) element(context, "gauge", () -> gauge(context, client));
@@ -1351,14 +1352,16 @@ public final class Hud {
             float age = (now - t.at()) / 1000f, in = Math.min(1, age / 0.22f), fade = Math.min(1, (2 - age) / 0.4f);
             String name = Text.translatable("whitevisuals.module." + t.module()).getString();
             String state = Text.translatable(t.on() ? "whitevisuals.notifications.on" : "whitevisuals.notifications.off").getString();
+            // ruhige dunkle Pille: Symbol in der Farbe, Name weiß, Zustand grau; nur ein feiner Zeitstrich unten
             float w = Ui.boldWidth(name) + Ui.width(state) + 34, x = width - w - 6 + (1 - in) * (1 - in) * (1 - in) * 50;
-            Ui.card(context, x, y, w, 20, 10, accent, 0.9f * fade);
-            int icon = Ui.alpha(t.on() ? Ui.mix(accent, 0xFFFFFF, 0.3f) : 0x8A8A94, fade);
+            Ui.round(context, x, y + 1, w, 20, 10, Ui.alpha(0x000000, 0.22f * fade));
+            Ui.round(context, x, y, w, 20, 10, Ui.alpha(0x0C0E12, 0.78f * fade));
+            Ui.outline(context, x, y, w, 20, 10, Ui.alpha(0xFFFFFF, 0.07f * fade));
+            int icon = Ui.alpha(t.on() ? accent : 0x8A8A94, fade);
             if (!Ui.moduleIcon(context, t.module(), x + 6, y + 5, 10, icon)) Ui.round(context, x + 8, y + 7, 6, 6, 3, icon);
-            Ui.bold(context, name, x + 21, y + 6, Ui.alpha(0xFFFFFF, fade));
-            Ui.text(context, state, x + 21 + Ui.boldWidth(name) + 5, y + 6, Ui.alpha(t.on() ? Ui.mix(accent, 0xFFFFFF, 0.4f) : 0x8A8A94, fade));
-            if (t.on()) Ui.outline(context, x, y, w, 20, 10, Ui.alpha(accent, 0.7f * fade)); // an: in der Farbe umrandet, wie im Menü
-            Ui.round(context, x + 10, y + 18.2f, (w - 20) * Math.max(0, 1 - age / 2), 0.8f, 0.4f, Ui.alpha(accent, 0.5f * fade));
+            Ui.bold(context, name, x + 21, y + 6, Ui.alpha(0xF2F4F8, fade));
+            Ui.text(context, state, x + 21 + Ui.boldWidth(name) + 5, y + 6, Ui.alpha(t.on() ? 0xB4BCC8 : 0x7C8492, fade));
+            Ui.round(context, x + 10, y + 18.6f, (w - 20) * Math.max(0, 1 - age / 2), 0.6f, 0.3f, Ui.alpha(accent, 0.45f * fade));
             y -= 24;
         }
     }
@@ -1856,7 +1859,7 @@ public final class Hud {
     }
 
     private static float partWidth(Part part) {
-        return part.text().isEmpty() ? 11 : 12 + Ui.width(part.text());
+        return part.text().isEmpty() ? 11 : cleanWidth(part) - 0.5f; // Wert fett, Einheit normal: wie im Clean-Stil gemessen
     }
 
     /** Island im Clean-Stil: Kopf vor dem Namen, kräftige Symbole, Einheiten grau, Punkte als Trenner */
@@ -1939,8 +1942,12 @@ public final class Hud {
             else {
                 // kleine Schleifen-Animation je Icon (tools/icons.py); der Text bleibt ruhig und voll lesbar
                 Ui.islandIcon(context, part.icon(), cursor - 0.5f, y + 3, 9, Ui.alpha(color, 0.75f));
-                if (part.icon() == Ui.Icon.FPS) rollingFps(context, part.text().replace(" fps", ""), " fps", cursor + 12, y + 3.5f, 0xE8E8EE, false);
-                else Ui.text(context, part.text(), cursor + 12, y + 3.5f, 0xFFE8E8EE);
+                // Wert fett und weiß, Einheit in der Leistenfarbe
+                int cut = part.icon() == Ui.Icon.PERSON || part.icon() == Ui.Icon.PIN ? -1 : part.text().lastIndexOf(' ');
+                String value = cut < 0 ? part.text() : part.text().substring(0, cut), unit = cut < 0 ? "" : part.text().substring(cut + 1);
+                if (part.icon() == Ui.Icon.FPS) rollingFps(context, value, "", cursor + 12, y + 3.5f, 0xF2F4F8, true);
+                else Ui.bold(context, value, cursor + 12, y + 3.5f, 0xFFF2F4F8);
+                if (!unit.isEmpty()) Ui.text(context, unit, cursor + 12 + Ui.boldWidth(value) + 2, y + 3.5f, Ui.alpha(Ui.mix(color, 0xFFFFFF, 0.25f), 0.9f));
             }
             cursor += partWidth(part) + 11;
         }
