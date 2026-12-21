@@ -1659,6 +1659,51 @@ public final class HudGameTest implements FabricClientGameTest {
                 }
                 return;
             }
+            if (Boolean.getBoolean("wv.ftShots")) {
+                de.whitevisuals.FtHelper.testServer = true;
+                config("\"fthelper\"","");
+                context.waitTicks(24);
+                context.runOnClient(c -> {
+                    var chat = c.inGameHud.getChatHud();
+                    for (String line : new String[]{"Вы подключились к анархии 201",
+                        "Анархия #201: Вулкан появился! 18 70 -90 До конца 05:12",
+                        "Анархия #1001: Скоро событие через 3 минуты",
+                        "Анархия #312: Мистический сундук через 1 минуту"})
+                        chat.addMessage(net.minecraft.text.Text.literal(line));
+                    if (!de.whitevisuals.FtHelper.testHas("Вулкан","201") || !de.whitevisuals.FtHelper.testHas("Скоро","1001"))
+                        throw new AssertionError("FT chat bridge");
+                });
+                context.waitTicks(10);
+                context.takeScreenshot("ft-hud");
+                var screen = context.computeOnClient(c -> new de.whitevisuals.EventsScreen(null));
+                context.runOnClient(c -> c.setScreen(screen));
+                context.waitTicks(12);
+                context.takeScreenshot("ft-list");
+                context.runOnClient(c -> screen.testFilters());
+                context.waitTicks(5);
+                context.takeScreenshot("ft-filters");
+                return;
+            }
+            if (Boolean.getBoolean("wv.tagShots")) {
+                config("\"nametags\",\"island\",\"hotkeys\"", "\"island.isname\":\"true\"");
+                world.getServer().runCommand("tp @a 0 -60 0 0 0");
+                context.waitTicks(10);
+                context.runOnClient(c -> {
+                    var p = new net.minecraft.client.network.OtherClientPlayerEntity(c.world,
+                            new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "Aetheris"));
+                    p.setId(1000001);
+                    p.refreshPositionAndAngles(0, -60, 5, 180, 0);
+                    c.world.addEntity(p);
+                });
+                context.waitTicks(22);
+                context.takeScreenshot("tag-center");
+                for (int yaw : new int[]{24, -24, 180}) {
+                    world.getServer().runCommand("tp @a 0 -60 0 " + yaw + " 0");
+                    context.waitTicks(10);
+                    context.takeScreenshot("tag-yaw-" + yaw);
+                }
+                return;
+            }
             if (Boolean.getBoolean("wv.seasonShots")) {
                 world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:netherite_sword");
                 world.getServer().runCommand("item replace entity @a weapon.offhand with minecraft:totem_of_undying");

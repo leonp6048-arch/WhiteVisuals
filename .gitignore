@@ -36,3 +36,5 @@ lite/**/.gradle/
 # Mac/Linux-Bau (tools/platforms.py)
 launcher/dist-linux/
 launcher/dist-extra/
+
+.wrangler/

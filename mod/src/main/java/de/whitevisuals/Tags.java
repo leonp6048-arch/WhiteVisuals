@@ -1,6 +1,7 @@
 package de.whitevisuals;
 
-import de.whitevisuals.mixin.GameRendererAccessor;
+import org.joml.Matrix4f;
+import org.joml.Vector4f;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.MinecraftClient;
@@ -16,7 +17,7 @@ import org.joml.Matrix3x2fStack;
  * Custom NameTags als flache Leiste im HUD statt Schrift in der Welt: dunkle Pille mit Kopf, Name, Leben und Ping,
  * darüber Rüstung und Gegenstände in der Hand. collect() rechnet beim Zeichnen der Welt die Bildschirmposition aus, draw() zeichnet im HUD.
  */
-final class Tags {
+public final class Tags {
     private Tags() {
     }
 
@@ -30,48 +31,51 @@ final class Tags {
         return Visuals.settings != null && Visuals.settings.enabled("nametags");
     }
 
-    /** Beim Zeichnen der Welt: Kopfpunkt jedes sichtbaren Spielers auf den Bildschirm (GUI-Einheiten) umrechnen */
-    static void collect() {
+    private static final Matrix4f VIEW_PROJECTION = new Matrix4f();
+    private static boolean ready;
+
+    // Copy the actual frame transform, including view bobbing, damage tilt and zoom.
+    public static void beginFrame(Matrix4f view, Matrix4f projection) {
         TAGS.clear();
+        ready = on();
+        if (ready) VIEW_PROJECTION.set(projection).mul(view);
+    }
+
+    static void collect() {
         MinecraftClient client = MinecraftClient.getInstance();
-        if (!on() || client.world == null || client.player == null) return;
-        var camera = client.gameRenderer.getCamera();
+        if (!ready || client.world == null || client.player == null) return;
+        ready = false;
+        Vec3d eye = client.gameRenderer.getCamera().getCameraPos();
         float tickDelta = client.getRenderTickCounter().getTickProgress(false);
-        Vec3d eye = camera.getCameraPos();
-        double yaw = Math.toRadians(camera.getYaw()), pitch = Math.toRadians(camera.getPitch());
-        Vec3d right = new Vec3d(-Math.cos(yaw), 0, -Math.sin(yaw));
-        Vec3d up = new Vec3d(-Math.sin(yaw) * Math.sin(pitch), Math.cos(pitch), Math.cos(yaw) * Math.sin(pitch));
-        Vec3d forward = new Vec3d(-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
-        // echtes Sichtfeld dieses Bilds (Sprint, Zoom), wie es die Welt verwendet
-        float fov = ((GameRendererAccessor) client.gameRenderer).whitevisuals$fov(camera, tickDelta, true);
-        double f = 1 / Math.tan(Math.toRadians(fov) / 2);
-        var window = client.getWindow();
-        double aspect = window.getFramebufferWidth() / Math.max(1.0, window.getFramebufferHeight());
-        int gw = window.getScaledWidth(), gh = window.getScaledHeight();
+        Vector4f clip = new Vector4f();
         for (PlayerEntity player : client.world.getPlayers()) {
-            if (player == client.player) continue;
-            if (player.isInvisibleTo(client.player) || player.isSneaking() || player.isSpectator()) continue;
-            Vec3d head = player.getLerpedPos(tickDelta).add(0, player.getHeight() + 0.42, 0);
-            Vec3d rel = head.subtract(eye);
-            double z = rel.dotProduct(forward), distance = rel.length();
-            if (z < 0.1 || distance > 64) continue;
-            double nx = rel.dotProduct(right) / z * f / aspect * Visuals.stretch(), ny = rel.dotProduct(up) / z * f;
-            if (Math.abs(nx) > 1.2 || Math.abs(ny) > 1.2) continue;
-            TAGS.add(new Tag(player, (float) ((nx + 1) / 2 * gw), (float) ((1 - ny) / 2 * gh), distance));
+            if (player == client.player || player.isRemoved() || player.isSneaking() || player.isSpectator()) continue;
+            Vec3d pos = player.getLerpedPos(tickDelta);
+            double x = pos.x - eye.x, y = pos.y + player.getHeight() + 0.24 - eye.y, z = pos.z - eye.z;
+            double distanceSq = x*x + y*y + z*z;
+            if (distanceSq > 64*64) continue;
+            VIEW_PROJECTION.transform(clip.set((float)x, (float)y, (float)z, 1));
+            if (!clip.isFinite() || clip.w <= 0.05f || Math.abs(clip.x) > clip.w || Math.abs(clip.y) > clip.w) continue;
+            if (player.isInvisibleTo(client.player)) continue;
+            TAGS.add(new Tag(player, (1 + clip.x / clip.w) * 0.5f, (1 - clip.y / clip.w) * 0.5f, Math.sqrt(distanceSq)));
         }
         TAGS.sort((a, b) -> Double.compare(b.distance(), a.distance())); // nahe zuletzt, also obenauf
     }
 
-    static void draw(DrawContext context) {
+    static void draw(DrawContext context, float hudScale) {
         if (!on() || TAGS.isEmpty()) return;
         var settings = Visuals.settings;
         boolean health = settings.on("nametags.health"), items = settings.on("nametags.armor"), ping = settings.on("nametags.ping"), totem = settings.on("nametags.totem");
         var handler = MinecraftClient.getInstance().getNetworkHandler();
         Matrix3x2fStack m = context.getMatrices();
+        float width = context.getScaledWindowWidth() / hudScale;
+        float height = context.getScaledWindowHeight() / hudScale;
+        List<ItemStack> equipment = items ? new ArrayList<>(6) : null;
         for (Tag tag : TAGS) {
             PlayerEntity player = tag.player();
             float s = (float) Math.max(0.6, Math.min(1.0, 1.25 - tag.distance() * 0.012));
-            String name = player.getDisplayName() == null ? player.getName().getString() : player.getDisplayName().getString();
+            var display = player.getDisplayName();
+            String name = (display == null ? player.getName() : display).getString();
             String life = null, lag = null;
             int lifeColor = 0, lagColor = 0;
             if (health) {
@@ -88,7 +92,7 @@ final class Tags {
             }
             float w = 4 + 9 + 4 + Ui.boldWidth(name) + (life == null ? 0 : 5 + Ui.boldWidth(life)) + (lag == null ? 0 : 5 + Ui.width(lag)) + 5, h = 15;
             m.pushMatrix();
-            m.translate(tag.x(), tag.y());
+            m.translate(tag.x() * width, tag.y() * height);
             m.scale(s, s);
             float x = -w / 2, y = -h;
             boolean pop = totem && Visuals.holdsTotem(player);
@@ -105,9 +109,10 @@ final class Tags {
                 cx += Ui.boldWidth(life) + 5;
             }
             if (lag != null) Ui.text(context, lag, cx, y + 3, 0xFF000000 | lagColor);
-            if (items) items(context, player, y - 2);
+            if (items) items(context, player, y - 2, equipment);
             m.popMatrix();
         }
+        TAGS.clear();
     }
 
     private static net.minecraft.entity.player.SkinTextures skin(PlayerEntity player) {
@@ -115,8 +120,8 @@ final class Tags {
     }
 
     /** Hand, Rüstung, Nebenhand in einer Reihe über der Pille, je 12 Einheiten */
-    private static void items(DrawContext context, PlayerEntity player, float bottom) {
-        List<ItemStack> stacks = new ArrayList<>();
+    private static void items(DrawContext context, PlayerEntity player, float bottom, List<ItemStack> stacks) {
+        stacks.clear();
         if (!player.getMainHandStack().isEmpty()) stacks.add(player.getMainHandStack());
         for (EquipmentSlot slot : ARMOR) if (!player.getEquippedStack(slot).isEmpty()) stacks.add(player.getEquippedStack(slot));
         if (!player.getOffHandStack().isEmpty()) stacks.add(player.getOffHandStack());

@@ -24,7 +24,11 @@ public final class EventsScreen extends Screen {
     private final Screen parent;
     private final Anim shown = new Anim(240, 0, true);
     private final Anim scroll = new Anim(160, 0, false);
-    private int tab;
+    private int tab = 1;
+    private boolean filters;
+    private int group;
+    private int page;
+    private boolean numbersFocused;
     /** 0 Suche, 1 Name, 2 Minuten; -1 nichts */
     private int focus = -1;
     private String search = "", name = "", minutes = "10";
@@ -33,6 +37,7 @@ public final class EventsScreen extends Screen {
     public EventsScreen(Screen parent) {
         super(Text.translatable("whitevisuals.events.title"));
         this.parent = parent;
+        FtFilters.load();
     }
 
     private static String tr(String key, Object... args) {
@@ -55,7 +60,7 @@ public final class EventsScreen extends Screen {
     private List<FtHelper.Entry> rows(long now) {
         String needle = search.toLowerCase(Locale.ROOT).trim();
         List<FtHelper.Entry> list = new ArrayList<>();
-        for (FtHelper.Entry e : FtHelper.all(true, now)) {
+        for (FtHelper.Entry e : FtFilters.rows(now)) {
             boolean inTab = switch (tab) {
                 case 0 -> !e.mine() && e.running(now);
                 case 1 -> !e.mine() && !e.running(now);
@@ -88,6 +93,7 @@ public final class EventsScreen extends Screen {
             Ui.card(context, x, y, W, h, 14, 0xFFFFFF, 0.95f);
         }
 
+        if (filters) { options(context,x,y,h,now); return; }
         // Reiter: Текущие / Предстоящие / Шахты
         float tx = x + 16;
         for (int i = 0; i < TABS.length; i++) {
@@ -112,13 +118,19 @@ public final class EventsScreen extends Screen {
 
         // Karten, scrollbar
         List<FtHelper.Entry> rows = rows(now);
-        float listTop = y + 40, listBottom = y + h - 32, view = listBottom - listTop;
+        String state = !Visuals.on("fthelper") ? "off" : FtFeed.live(now) ? "live" : "local";
+        Ui.text(context,FtFilters.label(state)+"   ·   "+rows.size(),x+16,y+39,SOFT);
+        chip(context,x+126,y+35,78,FtFilters.label("refresh"),false);
+        Ui.round(context,x+W-90,y+35,74,15,6,0x24FFFFFF);
+        Ui.icon(context,Ui.Icon.GEAR,x+W-84,y+38,9,WHITE);
+        Ui.bold(context,FtFilters.label("filters"),x+W-71,y+38,WHITE);
+        float listTop = y + 54, listBottom = y + h - 32, view = listBottom - listTop;
         float content = rows.size() * (ROW + GAP) - GAP;
         scrollGoal = Math.max(0, Math.min(scrollGoal, content - view));
         scroll.target(scrollGoal);
         float offset = scroll.value();
         context.enableScissor(Math.round(x + 10), Math.round(listTop), Math.round(x + W - 10), Math.round(listBottom));
-        if (rows.isEmpty()) Ui.text(context, tr("whitevisuals.ft.empty"), x + 16, listTop + 6, DIM);
+        if (rows.isEmpty()) Ui.text(context, FtFilters.label("emptylist"), x + 16, listTop + 6, DIM);
         float ry = listTop - offset;
         for (FtHelper.Entry e : rows) {
             if (ry + ROW >= listTop && ry <= listBottom) card(context, mouseX, mouseY, e, x + 16, ry, W - 32, now, accent, mouseY >= listTop && mouseY < listBottom);
@@ -151,20 +163,22 @@ public final class EventsScreen extends Screen {
         Ui.round(context, x, y, w, ROW, 8, over ? 0x14FFFFFF : 0x0AFFFFFF);
         Ui.outline(context, x, y, w, ROW, 8, over ? 0x33FFFFFF : 0x14FFFFFF);
         Ui.text(context, tr("whitevisuals.events.anarchy") + " / " + e.anarchy(), x + 12, y + 5, SOFT);
-        Ui.text(context, e.name(), x + 12, y + 17, e.own() ? SOFT : WHITE);
+        Ui.text(context, Ui.fit((e.unknown() ? FtFilters.label("soon") : e.name())+FtFilters.suffix(e), w-110), x + 12, y + 17, e.own() ? SOFT : WHITE);
         // Knopf: legt den Wechselbefehl in die Chatzeile
         float bx = x + w - 28, by = y + 6;
         boolean overButton = over && over(mx, my, bx, by, 20, 20);
         Ui.round(context, bx, by, 20, 20, 6, overButton ? 0x33FFFFFF : 0x0FFFFFFF);
         Ui.icon(context, Ui.Icon.PLAY, bx + 7, by + 6, 8, overButton ? WHITE : SOFT);
         String time = FtHelper.countdown(e, now);
-        String right = time == null ? tr("whitevisuals.ft.running") : time;
+        String right = e.timer(now);
         float tw = Ui.width(right);
         Ui.text(context, right, bx - 8 - tw, y + 12, time == null ? 0xFF4DFF88 : e.start() - now < 60_000 ? 0xFFFFC34D : SOFT);
         if (over) Ui.icon(context, Ui.Icon.CLOSE, bx - 22 - tw, y + 12, 7, over(mx, my, bx - 26 - tw, y + 6, 16, 20) ? WHITE : DIM);
-        if (e.at() != null && client.player != null) {
+        if (e.at() == null) {
+            Ui.text(context,FtFilters.label(e.phase(now)),x+93,y+5,SOFT);
+        } else if (client.player != null) {
             double dx = e.at()[0] - client.player.getX(), dz = e.at()[2] - client.player.getZ();
-            String where = e.at()[0] + " " + e.at()[1] + " " + e.at()[2] + " · " + Math.round(Math.sqrt(dx * dx + dz * dz)) + " m";
+            String where = e.at()[0] + " " + e.at()[1] + " " + e.at()[2] + (e.anarchy().equals(FtHelper.anarchy) && !e.anarchy().equals("?") ? " · " + Math.round(Math.sqrt(dx * dx + dz * dz)) + " m" : "");
             Ui.text(context, where, x + 12 + Ui.width(tr("whitevisuals.events.anarchy") + " / " + e.anarchy()) + 10, y + 5, DIM);
         }
     }
@@ -184,6 +198,9 @@ public final class EventsScreen extends Screen {
     public boolean mouseClicked(Click click, boolean doubled) {
         long now = System.currentTimeMillis();
         float x = left(), y = top(), h = height(), mx = (float) click.x(), my = (float) click.y();
+        if (filters) { optionClick(mx-x,my-y,h); return true; }
+        if (over(mx,my,x+126,y+35,78,16)) { FtFeed.refresh(client,now); return true; }
+        if (over(mx,my,x+W-90,y+35,74,15)) { filters = true; focus = -1; return true; }
         // Reiter
         float tx = x + 16;
         for (int i = 0; i < TABS.length; i++) {
@@ -209,16 +226,16 @@ public final class EventsScreen extends Screen {
             return true;
         }
         // Karten
-        float listTop = y + 40, listBottom = y + h - 32;
+        float listTop = y + 54, listBottom = y + h - 32;
         if (my >= listTop && my < listBottom) {
             float ry = listTop - scroll.value(), cardW = W - 32;
             for (FtHelper.Entry e : rows(now)) {
                 if (over(mx, my, x + 16, ry, cardW, ROW)) {
                     float bx = x + 16 + cardW - 28;
                     String time = FtHelper.countdown(e, now);
-                    float tw = Ui.width(time == null ? tr("whitevisuals.ft.running") : time);
+                    float tw = Ui.width(e.timer(now));
                     if (over(mx, my, bx, ry + 6, 20, 20)) {
-                        client.setScreen(new ChatScreen("/an" + e.anarchy(), false)); // nur vorbereiten, Enter drückst du
+                        if (!e.anarchy().equals("?")) client.setScreen(new ChatScreen("/an" + e.anarchy(), false)); // nur vorbereiten, Enter drückst du
                     } else if (over(mx, my, bx - 26 - tw, ry + 6, 16, 20)) {
                         FtHelper.remove(e);
                         Sounds.play(false, volume());
@@ -233,9 +250,61 @@ public final class EventsScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
+        if (filters) return true;
         scrollGoal = Math.max(0, scrollGoal - (float) vertical * (ROW + GAP));
         return true;
     }
+
+    private void leaveOptions() {
+        FtFilters.save();
+        filters = numbersFocused = false;
+        scrollGoal = 0;
+    }
+
+    private static void chip(DrawContext c, float x, float y, float w, String label, boolean on) {
+        Ui.round(c,x,y,w,16,5,on ? 0xFFE6EBFF : 0x21FFFFFF);
+        Ui.text(c,Ui.fit(label,w-9),x+5,y+4,on ? 0xFF141727 : WHITE);
+    }
+
+    private int perPage(float h) { return 3 * Math.max(1,(int)((h-133)/19)); }
+
+    private void options(DrawContext c,float x,float y,float h,long now) {
+        chip(c,x+12,y+9,82,"FT Events HUD",Visuals.settings.chosen("fthelper"));
+        chip(c,x+98,y+9,88,FtFilters.label("marks"),FtFilters.marks);
+        chip(c,x+190,y+9,98,FtFilters.label("sort")+" · "+(FtFilters.byNumber ? "#AN" : "00:00"),true);
+        for (int i=0;i<4;i++) chip(c,x+12+i*70,y+33,66,FtFilters.label(FtFilters.titles[i]),i==group);
+        var values = FtFilters.groups.get(group);
+        int per = perPage(h);
+        if (page*per >= values.size()) page=0;
+        for (int i=0; i<per && i+page*per<values.size(); i++) {
+            String v = values.get(i+page*per);
+            chip(c,x+12+i%3*93,y+55+i/3*19,89,FtFilters.label(v),FtFilters.selected(group,v));
+        }
+        Ui.text(c,FtFilters.label("exact"),x+12,y+h-69,SOFT);
+        String exact = FtFilters.exact;
+        while (Ui.width(exact)>254 && !exact.isEmpty()) exact=exact.substring(1);
+        field(c,x+12,y+h-55,276,exact,"101, 205, 1001",numbersFocused,now);
+        chip(c,x+12,y+h-28,88,FtFilters.label("back"),true);
+        chip(c,x+106,y+h-28,88,FtFilters.label("group"),FtFilters.groupSame);
+        if (values.size()>per) chip(c,x+200,y+h-28,88,(page+1)+" / "+((values.size()+per-1)/per)+"  >",false);
+    }
+
+    private void optionClick(float x,float y,float h) {
+        numbersFocused = over(x,y,12,h-55,276,16);
+        if (over(x,y,12,9,82,16)) { Visuals.settings.toggle("fthelper"); Visuals.settings.save(); }
+        if (over(x,y,98,9,88,16)) { FtFilters.marks = !FtFilters.marks; FtFilters.save(); }
+        if (over(x,y,190,9,98,16)) { FtFilters.byNumber = !FtFilters.byNumber; FtFilters.save(); }
+        for (int i=0;i<4;i++) if (over(x,y,12+i*70,33,66,16)) { group=i; page=0; }
+        var values = FtFilters.groups.get(group);
+        int per=perPage(h);
+        for (int i=0;i<per && i+page*per<values.size();i++)
+            if (over(x,y,12+i%3*93,55+i/3*19,89,16)) FtFilters.toggle(group,values.get(i+page*per));
+        if (over(x,y,12,h-28,88,16)) leaveOptions();
+        if (over(x,y,106,h-28,88,16)) { FtFilters.groupSame=!FtFilters.groupSame; FtFilters.save(); }
+        if (over(x,y,200,h-28,88,16)) page=(page+1)%((values.size()+per-1)/per);
+    }
+
+    public void testFilters() { filters = true; }
 
     private void add() {
         String clean = name.trim();
@@ -255,6 +324,12 @@ public final class EventsScreen extends Screen {
     @Override
     public boolean keyPressed(KeyInput input) {
         int key = input.key();
+        if (filters) {
+            if (key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_ENTER) leaveOptions();
+            else if (numbersFocused && key == GLFW.GLFW_KEY_BACKSPACE && !FtFilters.exact.isEmpty())
+                FtFilters.setNumbers(FtFilters.exact.substring(0,FtFilters.exact.length()-1));
+            return true;
+        }
         if (key == GLFW.GLFW_KEY_ESCAPE) {
             if (focus >= 0) focus = -1;
             else close();
@@ -273,6 +348,10 @@ public final class EventsScreen extends Screen {
     @Override
     public boolean charTyped(CharInput input) {
         String c = input.asString();
+        if (filters) {
+            if (numbersFocused && c.matches("[0-9, ]") && FtFilters.exact.length() < 48) FtFilters.setNumbers(FtFilters.exact+c);
+            return true;
+        }
         if (focus == 0 && search.length() < 16 && input.isValidChar()) {
             search += c;
             scrollGoal = 0;
@@ -289,6 +368,7 @@ public final class EventsScreen extends Screen {
 
     @Override
     public void close() {
+        if (filters) leaveOptions();
         client.setScreen(parent);
     }
 

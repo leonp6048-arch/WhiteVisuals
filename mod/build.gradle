@@ -3,7 +3,7 @@ plugins {
     id 'net.fabricmc.fabric-loom-remap' version '1.14-SNAPSHOT'
 }
 
-version = '1.0.6'
+version = '1.0.9'
 group = 'de.whitevisuals'
 base { archivesName = 'aetherisclient' } // Dateiname der Jar; Mod-ID und Paket bleiben whitevisuals
 
@@ -140,6 +140,8 @@ tasks.register('prodClientGameTest', net.fabricmc.loom.task.prod.ClientProductio
     if (project.hasProperty('cinema')) jvmArgs.addAll(['-Dwv.film=true', '-Dwv.cinema=true', '-Dwv.quick=true'])
     if (project.hasProperty('nocturne')) jvmArgs.add('-Dwv.nocturne=true')
     if (project.hasProperty('film')) jvmArgs.addAll(['-Dwv.film=true', '-Dwv.quick=true'])
+    if (project.hasProperty('ftShots')) jvmArgs.addAll(['-Dwv.ftShots=true', '-Dwv.quick=true'])
+    if (project.hasProperty('tagShots')) jvmArgs.addAll(['-Dwv.tagShots=true', '-Dwv.quick=true'])
     if (project.hasProperty('seasonShots')) jvmArgs.addAll(['-Dwv.seasonShots=true', '-Dwv.quick=true'])
     if (project.hasProperty('quick')) jvmArgs.add('-Dwv.quick=true')
     // Nur die neuen Funktionen (Partikel, Himmel, Vögel, Off-Hand, Pause-Menü, Auto-Respawn, Fullbright):  -Pfeatures

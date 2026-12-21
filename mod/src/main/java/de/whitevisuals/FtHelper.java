@@ -32,7 +32,10 @@ public final class FtHelper {
         event("Босс", "босс|boss");
         event("Адская резня", "адск\\S*\\s+резн");
         event("Проклятое кладбище", "проклят\\S*\\s+кладбищ");
-        event("Ивент", "ивент|event");
+        event("Санта", "санта");
+        event("Голосование", "голосовани");
+        event("Портал", "портал");
+        event("Скоро событие", "ивент|событи|event");
     }
     /** Stufe des Ereignisses (Wortanfang → Anzeige) */
     private static final Map<String, String> TIERS = new LinkedHashMap<>();
@@ -48,7 +51,7 @@ public final class FtHelper {
     }
     private static final Pattern IN = Pattern.compile("через\\s+(\\d+)\\s*(сек|с\\b|мин|м\\b|час|ч\\b)|in\\s+(\\d+)\\s*(sec|s\\b|min|m\\b|hour|h\\b)");
     private static final Pattern CLOCK = Pattern.compile("(?<![\\d:])(\\d{1,2}):(\\d{2})(?![\\d:])");
-    private static final Pattern STARTED = Pattern.compile("начал|появил|открыл|открыт|стартовал|запущен|приземлил|started|spawned|opened|landed");
+    private static final Pattern STARTED = Pattern.compile("начал|появил|открыл|открыт(?!и)|стартовал|запущен|приземлил|started|spawned|opened|landed");
     private static final Pattern COORDS = Pattern.compile("(-?\\d{1,7})[\\s,;]+(-?\\d{1,3})[\\s,;]+(-?\\d{1,7})|x\\W*(-?\\d+)\\D+?y\\W*(-?\\d+)\\D+?z\\W*(-?\\d+)");
     private static final Pattern ANARCHY = Pattern.compile("анархи[а-я]*[\\s#№:-]*(\\d{1,4})|anarchy[\\s#:-]*(\\d{1,4})|\\ban[-#]?(\\d{1,4})\\b");
     /** Beitritt zu einer Anarchie (die eigene wechselt hier, per /an oder aus der Seitenleiste) */
@@ -60,7 +63,31 @@ public final class FtHelper {
     private static final long SHOWN_RUNNING = 10 * 60_000L;
 
     /** Ein Ereignis auf einer Anarchie: Start (ms, 0 = läuft, Zeit unbekannt), Koordinaten oder null, eigener Timer */
-    record Entry(String anarchy, String name, long start, long seen, int[] at, boolean own) {
+    record Entry(String anarchy, String name, long start, long seen, int[] at, boolean own, long end, boolean ready) {
+        Entry(String anarchy, String name, long start, long seen, int[] at, boolean own) {
+            this(anarchy,name,start,seen,at,own,0,false);
+        }
+
+        String kind() {
+            int split = name.indexOf(" • ");
+            return split < 0 ? name : name.substring(0,split);
+        }
+
+        boolean unknown() { return kind().equals("Скоро событие"); }
+        boolean expired(long now) {
+            if (end > 0) return now >= end;
+            if (start == Long.MAX_VALUE) return now - seen > SHOWN_RUNNING;
+            if (unknown()) return start <= now;
+            return now - Math.max(start,seen) > SHOWN_RUNNING;
+        }
+        String phase(long now) { return running(now) ? ready ? "ready" : "active" : unknown() ? "soon" : "prep"; }
+        String timer(long now) {
+            if (start == Long.MAX_VALUE) return "–";
+            if (!running(now)) return countdown(this,now);
+            if (end > 0) return duration((end - now + 999)/1000);
+            return "+" + duration(Math.max(0,now - (start > 0 ? start : seen))/1000);
+        }
+
         boolean mine() {
             return name.startsWith("Шахта");
         }
@@ -80,6 +107,7 @@ public final class FtHelper {
     private static Object world;
     /** Per /an<Nummer> angefragte Anarchie: gilt nach dem Weltwechsel, auch wenn die Seitenleiste keine Nummer zeigt */
     private static String requested;
+    private static long requestedAt;
     /** Seitenleiste oder TAB-Liste nennen FunTime (auch bei einer IP-Adresse statt des Namens) */
     private static volatile boolean hinted;
     /** Zuletzt gelesener Text je Quelle (Bossleiste, Actionbar, TAB-Zeile) */
@@ -116,12 +144,28 @@ public final class FtHelper {
      * und überschreiben nicht die Einträge der vorigen.
      */
     static void tick(MinecraftClient client) {
-        if (client.world == null || !Visuals.on("fthelper")) return;
+        if (client.world == null || !Visuals.on("fthelper")) {
+            if (world != null) {
+                world = null;
+                hinted = false;
+                lastTexts.clear();
+                anarchy = "?";
+                context = requested = null;
+                entries.values().removeIf(e -> !e.own());
+                FtFeed.reset();
+                version++;
+            }
+            return;
+        }
         boolean switched = client.world != world;
         world = client.world;
         if (switched) {
             // Meldungen bis zur nächsten Nummer landen unter „?“ und ziehen dann um, statt die alte Anarchie zu überschreiben
-            if (active()) anarchy = requested != null ? requested : "?";
+            anarchy = requested != null && System.currentTimeMillis() - requestedAt < 15000 ? requested : "?";
+            context = null;
+            lastTexts.clear();
+            entries.values().removeIf(e -> !e.own() && e.anarchy().equals("?"));
+            version++;
             requested = null;
         } else if (client.world.getTime() % 20 != 0) return;
         var hud = client.inGameHud;
@@ -130,7 +174,8 @@ public final class FtHelper {
         String board = sidebar(client) + header + '\n' + footer;
         hinted = board.toLowerCase(Locale.ROOT).contains("funtime");
         if (!active()) return;
-        fromBoard(board); // Seitenleiste zuerst, sonst die TAB-Liste
+        fromBoard(board);
+        FtFeed.tick(client,System.currentTimeMillis()); // Seitenleiste zuerst, sonst die TAB-Liste
         // Countdowns in Bossleisten, der Zeile über der Hotbar und der TAB-Liste: nur geänderte Texte auswerten,
         // sonst würde ein gleichbleibendes „через 5 минут“ den Start jede Sekunde nach hinten schieben
         long now = System.currentTimeMillis();
@@ -196,10 +241,11 @@ public final class FtHelper {
             synchronized (entries) {
                 List<Entry> moved = new ArrayList<>();
                 entries.values().removeIf(e -> e.anarchy().equals("?") && moved.add(e));
-                for (Entry e : moved) entries.put(key(e.own(), found, e.name()), new Entry(found, e.name(), e.start(), e.seen(), e.at(), e.own()));
+                for (Entry e : moved) entries.put(key(e.own(), found, e.name()), new Entry(found, e.name(), e.start(), e.seen(), e.at(), e.own(), e.end(), e.ready()));
                 if (!moved.isEmpty()) version++;
             }
         }
+        if (!found.equals(anarchy)) version++;
         anarchy = found;
     }
 
@@ -230,7 +276,7 @@ public final class FtHelper {
         for (String raw : lower.split("\\R|\\s\\|\\s")) {
             String part = raw.replaceAll("[║╔╗╚╝╠╣═╦╩|\\[\\]]", " ").strip();
             if (part.isEmpty()) continue;
-            if (named(part)) {
+            if (named(part) && !(pending != null && part.startsWith("портал активируется"))) {
                 pending = part;
                 parse(part, now);
             } else if (pending != null) {
@@ -252,7 +298,7 @@ public final class FtHelper {
         if (!active()) return false;
         String lower = command.toLowerCase(Locale.ROOT).trim();
         Matcher go = SWITCH.matcher(lower);
-        if (go.find()) here(requested = go.group(1)); // Wechsel auf eine Anarchie: der Befehl geht normal an den Server
+        if (go.find()) { requested = go.group(1); requestedAt = System.currentTimeMillis(); } // Wechsel auf eine Anarchie: der Befehl geht normal an den Server
         if (!lower.startsWith("fth")) return false;
         String[] parts = command.trim().split("\\s+", 4);
         if (parts.length >= 2 && parts[1].equalsIgnoreCase("clear")) clearOwn();
@@ -292,10 +338,11 @@ public final class FtHelper {
         synchronized (entries) {
             if (now - pruned > 1000) {
                 pruned = now;
-                if (entries.values().removeIf(e -> now - Math.max(e.start(), e.seen()) > SHOWN_RUNNING)) version++;
+                if (entries.values().removeIf(e -> e.expired(now))) version++;
             }
             List<Entry> list = new ArrayList<>();
-            for (Entry e : entries.values()) if (every || e.anarchy().equals(anarchy)) list.add(e);
+            for (Entry e : entries.values()) if (!e.expired(now) && (every || e.anarchy().equals(anarchy))) list.add(e);
+            FtFeed.merge(list,now,every);
             list.sort((a, b) -> Long.compare(a.start(), b.start()));
             return list;
         }
@@ -338,17 +385,27 @@ public final class FtHelper {
         }
         // Anarchie der Meldung; ohne Angabe die eigene. Die eigene ändert sich dadurch nicht.
         String place = named ? number(where) : context != null && now - contextAt < 3000 ? context : anarchy;
+        if (line.matches(".*(завершился|окончено|закончился|завершено|ended|finished).*")) {
+            String base = name.split(" • ")[0];
+            if (entries.values().removeIf(e -> !e.own() && e.anarchy().equals(place) && e.kind().equals(base))) version++;
+            return;
+        }
         long start = -1;
         Matcher in = IN.matcher(line);
         Matcher clock = CLOCK.matcher(line);
+        boolean ready = line.contains("лут готов") || line.contains("сундук открыт");
+        boolean started = STARTED.matcher(line).find() || ready || line.contains("активирован");
+        boolean remaining = line.matches(".*(до конца|до завершения|исчезнет|продлится|закончится|до исчезновения|осталось до конца).*");
         if (in.find()) {
-            int amount = Integer.parseInt(in.group(1) != null ? in.group(1) : in.group(3));
+            String digits = in.group(1) != null ? in.group(1) : in.group(3);
+            if (digits.length() > 5) return;
+            int amount = Integer.parseInt(digits);
             String unit = in.group(2) != null ? in.group(2) : in.group(4);
             long ms = unit.startsWith("с") || unit.startsWith("s") ? 1000L : unit.startsWith("ч") || unit.startsWith("h") ? 3_600_000L : 60_000L;
             start = now + amount * ms;
         } else if (clock.find()) {
             start = now + (Integer.parseInt(clock.group(1)) * 60L + Integer.parseInt(clock.group(2))) * 1000L;
-        } else if (STARTED.matcher(line).find()) {
+        } else if (started) {
             start = 0;
         }
         int[] at = null;
@@ -357,20 +414,38 @@ public final class FtHelper {
             int g = c.group(1) != null ? 1 : 4;
             at = new int[] {Integer.parseInt(c.group(g)), Integer.parseInt(c.group(g + 1)), Integer.parseInt(c.group(g + 2))};
         }
+        if (start < 0 && at == null && name.equals("Скоро событие") && line.contains("скоро")) start = Long.MAX_VALUE;
         if (start < 0 && at == null) return; // nur ein Wort, keine Zeit und kein Ort
-        Entry old;
-        synchronized (entries) {
-            old = entries.get(key(false, place, name));
+        String base = name.split(" • ")[0];
+        Entry old = null;
+        for (Entry e : entries.values()) {
+            if (e.own() || !e.anarchy().equals(place) || e.expired(now)) continue;
+            if (e.kind().equals(base)) old = e;
         }
-        // Koordinaten kommen oft in einer eigenen Zeile nach der Ankündigung: Zeit bzw. Ort vom alten Eintrag behalten
+        if (!base.equals("Скоро событие") && !base.equals("Шахта")) {
+            Entry pending = entries.get(key(false,place,"Скоро событие"));
+            if (pending != null && (start <= 0 || pending.start() == Long.MAX_VALUE || Math.abs(pending.start()-start) <= 60000)) remove(pending);
+        }
+        if (old != null && start > now && !remaining && old.running(now)) old = null;
+        if (old != null && name.equals(base)) name = old.name();
+        if (old != null && !name.equals(old.name())) remove(old);
+        long end = remaining && start > now ? start : old == null ? 0 : old.end();
+        if (remaining || started) start = 0;
         long keepStart = start >= 0 ? start : old != null ? old.start() : 0;
-        put(new Entry(place, name, keepStart, now, at != null ? at : old != null ? old.at() : null, false));
+        if (keepStart == 0 && old != null && old.running(now)) keepStart = old.start();
+        put(new Entry(place, name, keepStart, keepStart == 0 && old != null && old.running(now) ? old.seen() : now,
+            at != null ? at : old != null ? old.at() : null, false,end,ready || old != null && old.ready()));
     }
 
     /** „04:31“ bis zum Start, sonst null (läuft) */
     static String countdown(Entry e, long now) {
-        long left = (e.start() - now) / 1000;
+        if (e.start() == Long.MAX_VALUE) return "–";
+        long left = (e.start() - now + 999) / 1000;
         if (e.start() == 0 || left <= 0) return null;
+        return duration(left);
+    }
+
+    private static String duration(long left) {
         return left >= 3600 ? String.format("%d:%02d:%02d", left / 3600, left / 60 % 60, left % 60) : String.format("%02d:%02d", left / 60, left % 60);
     }
 
@@ -379,6 +454,29 @@ public final class FtHelper {
         entries.clear();
         anarchy = "?";
         long now = 1_000_000;
+        block("Анархия #1001: Скоро событие через 2 минуты",now);
+        block("Анархия #1001: Вулкан через 1 минуту",now+60000);
+        if (all(true,now+60000).size()!=1 || !FtFilters.seriesOf("1001").equals("10xx"))
+            throw new IllegalStateException("FT phase merge");
+        block("Анархия #1001: Вулкан появился! 15 70 -900 До конца 02:00",now+120000);
+        var activeEvent = find(all(true,now+120000),"Вулкан","1001");
+        if (!activeEvent.running(now+120000) || !activeEvent.timer(now+120000).equals("02:00")
+            || activeEvent.at()[2] != -900 || !activeEvent.expired(now+240000))
+            throw new IllegalStateException("FT active phase "+activeEvent);
+        var feed = FtFeed.decode(com.google.gson.JsonParser.parseString("""
+            [{"server":"201","name":"","type":"VOLCANO","phase":"ACTIVE","loot":"RICH","seconds":32,"xyz":[1,70,-34]},
+             {"server":"305","name":"","type":"UNKNOWN","phase":"SOON","loot":"","seconds":300,"xyz":null},
+             {"server":"101","name":"Алтарь нежити","type":"ALTAR_UNDEAD","phase":"LOOTING","loot":"ELITE","seconds":510,"xyz":[-360,72,519]},
+             {"server":"101","name":"Загадочный маяк","type":"MYSTIC_BEACON","phase":"CLOSED","loot":"","seconds":0,"xyz":[2301,121,568]},
+             {"server":"320","name":"Алтарь нежити","type":"ALTAR_UNDEAD","phase":"WAITING","loot":"ELITE","seconds":18,"xyz":[1039,64,-2404]}]
+            """).getAsJsonArray(),now);
+        if (!feed.get(0).timer(now).equals("00:32") || !feed.get(1).unknown() || !feed.get(1).timer(now).equals("05:00")
+            || !feed.get(2).ready() || !feed.get(2).running(now) || !feed.get(2).timer(now).equals("08:30")
+            || !feed.get(2).name().equals("Алтарь нежити • Элитный") || feed.get(2).at()[0] != -360
+            || feed.size() != 4 || feed.get(3).running(now) || !feed.get(3).timer(now).equals("00:18"))
+            throw new IllegalStateException("FT snapshot");
+        entries.clear();
+        pruned = 0;
         parse("вы подключились к анархии 212", now);
         parse("[анархия-212] мистический сундук появится через 5 минут", now);
         parse("вулкан начнётся через 2:30 на координатах 120 64 -340", now);

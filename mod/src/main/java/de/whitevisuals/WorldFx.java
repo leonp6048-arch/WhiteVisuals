@@ -514,6 +514,11 @@ final class WorldFx {
         if (!damages.isEmpty()) damages(now);
         if (settings.enabled("tnttimer")) tnt(client, tickDelta);
         if (settings.enabled("waypoints")) beacons(client, now);
+        if (FtHelper.active()) {
+            var events = new java.util.ArrayList<Waypoints.Point>();
+            FtFilters.points(client,events);
+            for (var point : events) beacon(point.pos(),point.color(),"FT Event",now,1);
+        }
         if (!motes.isEmpty()) clear(() -> {
             // Farbe: Leuchtschicht wie alle Effekte, weicher Schein bleibt voll erhalten; dabei die kräftigen Teile merken
             boolean depth = true; // auch mit Shaderpack: sonst malen dessen Wolken (später gezeichnet) über die Partikel

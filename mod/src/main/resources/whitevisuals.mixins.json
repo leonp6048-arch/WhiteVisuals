@@ -82,6 +82,7 @@
     "NamedStateMixin",
     "NamedStateUpdateMixin",
     "NametagMixin",
+    "TagProjectionMixin",
     "OutlineLoadMixin",
     "OutlineMixin",
     "OverlayMixin",

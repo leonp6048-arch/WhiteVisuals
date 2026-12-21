@@ -1,0 +1,3 @@
+# Adresse des Event-Feeds (Cloudflare Worker), getrennt vom übrigen Backend in backend.txt
+# Pro Spielordner überschreibbar: whitevisuals/events.txt
+https://aetheris-events.leonp6048.workers.dev

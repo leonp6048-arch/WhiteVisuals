@@ -140,10 +140,15 @@ final class Online {
 
     /** Adresse: whitevisuals/backend.txt im Spielordner, sonst die in die Mod-Datei gebaute */
     static String address() {
+        return address("backend.txt");
+    }
+
+    /** Wie address(), aber aus einer anderen Datei, z. B. events.txt für den Event-Feed */
+    static String address(String file) {
         try {
-            Path own = FabricLoader.getInstance().getGameDir().resolve("whitevisuals").resolve("backend.txt");
+            Path own = FabricLoader.getInstance().getGameDir().resolve("whitevisuals").resolve(file);
             if (Files.isRegularFile(own)) return firstLine(Files.readString(own, StandardCharsets.UTF_8));
-            try (InputStream built = Online.class.getResourceAsStream("/assets/whitevisuals/backend.txt")) {
+            try (InputStream built = Online.class.getResourceAsStream("/assets/whitevisuals/" + file)) {
                 return built == null ? "" : firstLine(new String(built.readAllBytes(), StandardCharsets.UTF_8));
             }
         } catch (IOException error) {

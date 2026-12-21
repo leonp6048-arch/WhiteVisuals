@@ -110,6 +110,46 @@ final class Ui {
         write(context, value, x, y, argb, true);
     }
 
+    private static final Identifier SCRIPT_SMALL = id("textures/gui/pinyon16.png");
+    private static final Identifier SCRIPT_LARGE = id("textures/gui/pinyon32.png");
+
+    // Preserve the label slot and use Inter for unsupported scripts.
+    static void signature(DrawContext context, String value, float x, float y, int argb) {
+        int tint = faded(argb);
+        if ((tint >>> 24) < 4 || value.isEmpty()) return;
+        int advance = 0;
+        for (int i = 0; i < value.length(); i++) {
+            int glyph = value.charAt(i) - 32;
+            if (glyph < 0 || glyph >= ScriptMetrics.ADVANCE.length) {
+                bold(context, value, x, y, argb);
+                return;
+            }
+            advance += ScriptMetrics.ADVANCE[glyph];
+        }
+        float slot = boldWidth(value);
+        float size = Math.min(11.5f, slot * 256 / Math.max(advance, 1));
+        if (size < 7.5f) {
+            bold(context, value, x, y, argb);
+            return;
+        }
+        var m = context.getMatrices();
+        int emPixels = size * gui() * m.m11() <= 22 ? 16 : 32;
+        Identifier atlas = emPixels == 16 ? SCRIPT_SMALL : SCRIPT_LARGE;
+        int tile = emPixels * 2;
+        m.pushMatrix();
+        m.translate(x + (slot - advance * size / 256) / 2, y + 7);
+        m.scale(size / emPixels, size / emPixels);
+        int pen = 0;
+        for (int i = 0; i < value.length(); i++) {
+            int glyph = value.charAt(i) - 32;
+            if (glyph != 0) context.drawTexture(RenderPipelines.GUI_TEXTURED, atlas,
+                    Math.round(pen * emPixels / 256f) - 3 * emPixels / 8, -5 * emPixels / 4,
+                    glyph % 16 * 64, glyph / 16 * 64, tile, tile, 1024, 512, tint);
+            pen += ScriptMetrics.ADVANCE[glyph];
+        }
+        m.popMatrix();
+    }
+
     /* y ist die Oberkante einer 9 Einheiten hohen Zeile, die Grundlinie liegt 7 darunter. */
     private static void write(DrawContext context, String value, float x, float y, int argb, boolean bold) {
         if ((faded(argb) >>> 24) < 4) return; // fast unsichtbar: das Spiel würde so blassen Text sonst deckend zeichnen
