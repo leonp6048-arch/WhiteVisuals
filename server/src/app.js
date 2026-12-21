@@ -69,6 +69,7 @@ async function createApp(config, { injectedDb, heartbeat } = {}) {
 
   app.use('/api', express.json({ limit: '64kb' }), S.rateLimit(600, 60e3));
 
+  app.get('/api/funtime/events', S.rateLimit(30, 60e3), require('./funtime').eventFeed(process.env.FUNTIME_TOKEN));
   app.get('/api/health', async (req, res) => {
     await db.query('SELECT 1 AS ok');
     res.json({ ok: true, name: 'whitevisuals', version, db: db.kind, payments: payments.mode(config) });
