@@ -1223,6 +1223,26 @@ public final class MenuScreen extends Screen {
     /** Alle Einstellungen von editing untereinander ab y (Breite paneX … paneX + paneW); liefert das Ende */
     private float optionRows(DrawContext context, float y) {
         List<Catalog.Option> all = editing.options();
+        boolean atmosphere = editing.id().equals("atmosphere");
+        if (atmosphere || editing.id().equals("seasons")) {
+            String season = settings.get(editing.id() + ".season");
+            var rows = new java.util.ArrayList<Catalog.Option>();
+            rows.add(Catalog.option(editing.id() + ".season"));
+            if (!season.equals("off")) {
+                for (var option : Catalog.MODULES.get("seasons").options()) {
+                    if (option.key().startsWith("seasons." + season) || option.key().equals("seasons.quality")) rows.add(option);
+                }
+            }
+            for (var option : all) {
+                if (option.key().endsWith(".season")) continue;
+                if (atmosphere && !season.equals("off") && switch (option.key()) {
+                    case "atmosphere.palette", "atmosphere.hazecolor", "atmosphere.raycolor", "atmosphere.density" -> true;
+                    default -> false;
+                }) continue;
+                if (atmosphere || option.kind() == Catalog.Kind.KEY) rows.add(option);
+            }
+            all = rows;
+        }
         for (int i = 0; i < all.size(); i++) {
             Catalog.Option option = all.get(i);
             String label = label(option);

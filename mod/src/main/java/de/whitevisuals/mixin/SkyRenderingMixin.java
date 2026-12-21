@@ -17,6 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class SkyRenderingMixin {
     @Inject(method = "updateRenderState", at = @At("TAIL"))
     private void whitevisuals$sky(ClientWorld world, float tickProgress, Camera camera, SkyRenderState state, CallbackInfo info) {
+        Visuals.updateSun(state.sunAngle);
         state.skyColor = Visuals.sky(state.skyColor);
         if (Visuals.noSky("sunset")) state.sunriseAndSunsetColor = 0;
     }

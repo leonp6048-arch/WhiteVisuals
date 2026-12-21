@@ -23,6 +23,7 @@ public final class HudGameTest implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext context) {
+        if (Boolean.getBoolean("wv.nocturne")) { nocturne(context); return; }
         if (Boolean.getBoolean("wv.compat")) {
             compat(context);
             return;
@@ -1502,6 +1503,78 @@ public final class HudGameTest implements FabricClientGameTest {
         }
     }
 
+    private void nocturne(ClientGameTestContext context) {
+        configRoot = "\"hands2\":true,\"anim2\":true,\"plus\":true,\"guard\":true,\"fog2\":true,\"sounds2\":true,";
+        context.waitForScreen(TitleScreen.class);
+        context.getInput().resizeWindow(1280,720);
+        context.runOnClient(c -> {
+            c.options.getViewDistance().setValue(11);
+            c.options.getSimulationDistance().setValue(5);
+            c.options.getFov().setValue(63);
+            c.options.getEnableVsync().setValue(false);
+        });
+        try (TestSingleplayerContext world = context.worldBuilder().setUseConsistentSettings(false)
+                .adjustSettings(creator -> creator.setSeed("nightclient")).create()) {
+            context.waitTicks(90);
+            for(String cmd:new String[]{"gamerule send_command_feedback false","gamerule advance_time false","gamerule advance_weather false","gamerule spawn_mobs false","difficulty peaceful","weather clear","gamemode spectator @a"})
+                world.getServer().runCommand(cmd);
+            int k=0;
+            for (var key : java.util.List.of(net.minecraft.world.biome.BiomeKeys.JAGGED_PEAKS,
+                    net.minecraft.world.biome.BiomeKeys.CHERRY_GROVE, net.minecraft.world.biome.BiomeKeys.WARM_OCEAN)) {
+                int[] spot = new int[2];
+                world.getServer().runOnServer(server -> {
+                    var found = server.getOverworld().locateBiome(b -> b.matchesKey(key), server.getOverworld().getSpawnPoint().getPos(), 9600,32,64);
+                    if (found != null) { spot[0]=found.getFirst().getX();spot[1]=found.getFirst().getZ(); }
+                });
+                k++;
+                world.getServer().runCommand("tp @a "+spot[0]+" 220 "+spot[1]);
+                context.waitTicks(85);
+                int[] height = new int[1];
+                world.getServer().runOnServer(server -> height[0]=server.getOverworld().getTopY(net.minecraft.world.Heightmap.Type.MOTION_BLOCKING,spot[0],spot[1]));
+                int y=Math.max(63,height[0])+(k==1?12:5);
+                String at = spot[0]+" "+y+" "+spot[1];
+                world.getServer().runCommand("tp @a "+at);
+                context.waitTicks(95);
+                for(String scene: (k==1?new String[]{"ice","polar","phoenix","eclipse"}:k==2?new String[]{"bloom","dusk","wings","petals"}:new String[]{"reef","sunset","galaxy","storm"})) {
+                    boolean avatar=scene.equals("phoenix") || scene.equals("wings");
+                    String sky=switch(scene){case "polar","phoenix"->"aurora"; case "eclipse"->"eclipse";case "galaxy"->"galaxy";case "storm"->"magnetstorm";case "wings"->"nebula";default->"none";};
+                    String season=switch(scene){case "ice"->"winter";case "petals","bloom"->"spring";case "dusk"->"autumn";default->"summer";};
+                    String fx=switch(scene){case "polar","ice"->"snow";case "phoenix","eclipse"->"embers";case "bloom","petals"->"petals";case "galaxy","storm"->"minicubes";default->"fireflies";};
+                    boolean day=sky.equals("none");
+                    int clock=scene.equals("sunset") || scene.equals("dusk") ? 11900 : day?1700:17500;
+                    int dir=switch(scene){case "polar","phoenix"->165;case "eclipse","sunset","dusk"->51;case "galaxy"->-20;case "ice","petals"->-92;default->-7;};
+                    int pitch=switch(scene){case "polar","eclipse","galaxy","storm"->-25;case "phoenix","wings"->-12;case "reef"->26;case "petals"->-12;case "bloom"->17;default->4;};
+                    int span=avatar?30:scene.equals("reef")?72:46;
+                    world.getServer().runCommand("time set "+clock);
+                    world.getServer().runCommand("tp @a "+at+" "+(dir-span/2)+" "+pitch);
+                    if(avatar){
+                        world.getServer().runCommand("setblock "+spot[0]+" "+(y-1)+" "+spot[1]+" minecraft:obsidian");
+                        world.getServer().runCommand("gamemode creative @a");
+                    }
+                    context.runOnClient(c->c.options.setPerspective(avatar ? Perspective.THIRD_PERSON_BACK:Perspective.FIRST_PERSON));
+                    String modules="\"worldparticles\",\"colorgrade\","+(day?"\"atmosphere\"":"\"sky\",\"bright\",\"fog\"")+(avatar?",\"wings\",\"aura\"":"")+(scene.equals("petals")?",\"butterflies\"":"");
+                    String settings="\"sky.preset\":\""+sky+"\",\"sky.time\":\"night\",\"sky.size\":\"135\",\"sky.color\":\"#100f29\",\"sky.stars\":\"135\",\"bright.strength\":\"57\",\"fog.fog\":\"#383361\",\"atmosphere.season\":\""+season+"\",\"atmosphere.lensflare\":\"38\",\"atmosphere.bokeh\":\"28\",\"atmosphere.sunglow\":\"24\",\"atmosphere.horizon\":\"15\",\"atmosphere.rays\":\"28\",\"seasons."+season+"fog\":\"14\",\"seasons."+season+"particles\":\"23\",\"worldparticles.style\":\""+fx+"\",\"worldparticles.amount\":\"175\",\"worldparticles.size\":\"72\",\"worldparticles.color\":\""+(fx.equals("embers")?"#ff9761":k==2?"#ffd1f2":"#b3edff")+"\",\"colorgrade.contrast\":\"105\",\"wings.design\":\""+(k==1?"wing_phoenix":"wing_butterfly")+"\",\"aura.style\":\""+(k==1?"embers":"constellation")+"\",\"butterflies.density\":\"42\"";
+                    config(modules,settings);
+                    context.waitTicks(40);
+                    if(!avatar)context.getInput().holdKey(o->o.forwardKey);
+                    for(int i=0;i<76;i++){
+                        double f=i/75.0;
+                        float az=(float)(dir+span*(f-.5));
+                        float el=(float)(pitch+ (avatar?3:8)*Math.cos(Math.PI*f));
+                        context.runOnClient(c->{c.player.setYaw(az);c.player.setPitch(el);});
+                        context.waitTicks(1);
+                        context.takeScreenshot("cut-"+scene+"-"+i);
+                        if(i==32&&!avatar)context.getInput().releaseKey(o->o.forwardKey);
+                    }
+                    if(avatar){
+                        world.getServer().runCommand("gamemode spectator @a");
+                        world.getServer().runCommand("setblock "+spot[0]+" "+(y-1)+" "+spot[1]+" air");
+                    }
+                }
+            }
+        }
+    }
+
     private void quick(ClientGameTestContext context) {
         context.waitTicks(20);
         context.takeScreenshot("q-title");
@@ -1516,6 +1589,93 @@ public final class HudGameTest implements FabricClientGameTest {
                 "execute at @p run fill ~-8 ~-1 ~-8 ~8 ~-1 ~8 minecraft:smooth_stone", "execute at @p run fill ~-8 ~ ~-8 ~8 ~6 ~8 minecraft:air",
                 "effect give @a minecraft:resistance 900 4 true", "tp @a ~ ~ ~ 0 20", "item replace entity @a weapon.mainhand with minecraft:air"}) {
                 world.getServer().runCommand(command);
+            }
+            if (Boolean.getBoolean("wv.film")) {
+                context.getInput().resizeWindow(1280,720);
+                for (String command : new String[]{"difficulty peaceful", "gamerule advance_time false",
+                        "fill -10 -61 -8 42 -61 8 minecraft:grass_block",
+                        "fill -10 -61 -2 42 -61 2 minecraft:spruce_planks",
+                        "fill -10 -61 -3 42 -61 -3 minecraft:polished_andesite",
+                        "fill -10 -61 3 42 -61 3 minecraft:polished_andesite"}) world.getServer().runCommand(command);
+                for (int x=-6;x<=40;x+=5) for (int sign : new int[]{-1,1}) {
+                    int z = sign * 3;
+                    world.getServer().runCommand("setblock "+x+" -60 "+z+" spruce_fence");
+                    world.getServer().runCommand("setblock "+x+" -59 "+z+" lantern");
+                    for(int i=0;i<3;i++) {
+                        int offset = sign * (6 + i*5 + Math.floorMod(x,3));
+                        String tree = i==0 && sign==1 ? "cherry" : "spruce";
+                        world.getServer().runCommand("place feature minecraft:"+tree+" "+(x+i*2)+" -60 "+offset);
+                    }
+                }
+                world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:netherite_sword");
+                world.getServer().runCommand("item replace entity @a weapon.offhand with minecraft:totem_of_undying");
+                if (Boolean.getBoolean("wv.cinema")) {
+                    world.getServer().runCommand("gamemode creative @a");
+                    world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:air");
+                    world.getServer().runCommand("item replace entity @a weapon.offhand with minecraft:air");
+                    for(String scene : new String[]{"seraph","phoenix","cosmos","dawn","petals"}) {
+                        boolean wings = scene.equals("seraph") || scene.equals("phoenix");
+                        boolean cosmos = scene.equals("cosmos");
+                        context.runOnClient(client -> {
+                            client.options.hudHidden = false;
+                            client.options.setPerspective(wings ? Perspective.THIRD_PERSON_BACK : Perspective.FIRST_PERSON);
+                        });
+                        world.getServer().runCommand("time set "+(wings || cosmos ? 16000 : 1000));
+                        world.getServer().runCommand(wings || cosmos ? "tp @a 67.5 -60 0.5 26 -20" : "tp @a 0.5 -60 0.5 -90 -10");
+                        if (wings) config("\"bright\",\"wings\",\"aura\",\"worldparticles\",\"sky\"",
+                            "\"wings.design\":\""+(scene.equals("seraph") ? "seraph" : "wing_phoenix")+"\",\"aura.style\":\"galaxy\",\"worldparticles.style\":\"fireflies\",\"sky.preset\":\"saturn\",\"sky.time\":\"night\",\"sky.custom\":\"on\",\"sky.primary\":\"#8fc4ff\"");
+                        else if (cosmos) config("\"bright\",\"sky\",\"worldparticles\"", "\"sky.preset\":\"saturn\",\"sky.time\":\"night\",\"sky.custom\":\"on\",\"sky.primary\":\"#8fc4ff\",\"worldparticles.style\":\"cubes\",\"worldparticles.amount\":\"170\"");
+                        else config("\"atmosphere\",\"butterflies\"", "\"atmosphere.season\":\""+(scene.equals("petals") ? "spring" : "summer")+"\",\"butterflies.density\":\"64\",\"butterflies.size\":\"145\"");
+                        context.waitTicks(45);
+                        for (int i=0;i<84;i++) {
+                            double f=i/83.0;
+                            float yaw = (float)(wings ? 16+28*f : cosmos ? 0+55*f : scene.equals("petals") ? -79+39*f : -106+28*f);
+                            float pitch = (float)(wings ? -10-11*f : cosmos ? -40+18*f : scene.equals("petals") ? -5-36*f : -24+24*f);
+                            context.runOnClient(client -> { client.player.setYaw(yaw);client.player.setPitch(pitch); });
+                            context.waitTicks(1);
+                            context.takeScreenshot("film-"+scene+"-"+i);
+                        }
+                    }
+                    return;
+                }
+                for(String scene : new String[]{"summer","spring","autumn","winter","halloween","saturn","aurora"}) {
+                    boolean space = scene.equals("saturn") || scene.equals("aurora");
+                    boolean dark = space || scene.equals("winter");
+                    world.getServer().runCommand("time set "+(dark ? 13800 : 1000));
+                    world.getServer().runCommand("tp @a 0.5 -60 0.5 -90 -10");
+                    if(space) config("\"sky\",\"fireaura\"", "\"sky.preset\":\""+scene+"\",\"sky.time\":\"night\",\"sky.custom\":\"on\",\"sky.primary\":\"#8fc4ff\",\"fireaura.style\":\"opalflow\"");
+                    else config("\"atmosphere\",\"fireaura\"", "\"atmosphere.season\":\""+scene+"\",\"fireaura.style\":\"opalflow\",\"fireaura.sway\":\"90\"");
+                    context.waitTicks(34);
+                    if(!space) context.getInput().holdKey(options -> options.forwardKey);
+                    for(int i=0;i<88;i++){
+                        double f=i/87.0;
+                        float yaw=(float)(space ? 3+54*f : -90+(scene.equals("autumn")?32:17)*Math.sin(f*6.28));
+                        float pitch=(float)(space ? -11-25*Math.sin(f*2.7) : -22+28*Math.sin(f*3.14));
+                        context.runOnClient(client -> {client.player.setYaw(yaw);client.player.setPitch(pitch);});
+                        context.waitTicks(1);
+                        context.takeScreenshot("film-"+scene+"-"+i);
+                    }
+                    if(!space) context.getInput().releaseKey(options -> options.forwardKey);
+                }
+                return;
+            }
+            if (Boolean.getBoolean("wv.seasonShots")) {
+                world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:netherite_sword");
+                world.getServer().runCommand("item replace entity @a weapon.offhand with minecraft:totem_of_undying");
+                world.getServer().runCommand("execute at @p run tp @p ~ ~ ~ -90 5");
+                for (String preset : new String[]{"winter", "spring", "summer", "autumn", "halloween"}) {
+                    config("\"atmosphere\",\"fireaura\"", "\"atmosphere.season\":\"" + preset + "\",\"fireaura.style\":\"opalflow\"");
+                    context.waitTicks(45);
+                    context.takeScreenshot("season-" + preset);
+                }
+                world.getServer().runCommand("time set 14000");
+                config("\"atmosphere\",\"fireaura\"", "\"atmosphere.season\":\"winter\",\"fireaura.style\":\"opalflow\"");
+                context.waitTicks(45);
+                context.takeScreenshot("season-night");
+                world.getServer().runCommand("execute at @p run fill ~4 ~-1 ~-6 ~4 ~9 ~6 minecraft:stone");
+                context.waitTicks(22);
+                context.takeScreenshot("season-occluded");
+                return;
             }
             ghostsAndGlass(context, world);
             rigShots(context, world);

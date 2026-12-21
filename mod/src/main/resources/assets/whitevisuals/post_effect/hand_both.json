@@ -228,7 +228,8 @@
                 },
                 {
                     "sampler_name": "Near",
-                    "target": "fire_near"
+                    "target": "fire_near",
+                    "bilinear": true
                 },
                 {
                     "sampler_name": "Params",

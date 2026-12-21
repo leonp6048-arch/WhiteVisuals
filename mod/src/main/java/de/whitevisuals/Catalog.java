@@ -180,7 +180,7 @@ public final class Catalog {
             slider("playerglow.width", 8, 2, 20), slider("playerglow.softness", 60, 0, 100), slider("playerglow.brightness", 70, 10, 100));
         // Freunde (und Gruppe) leuchten, nur wenn sichtbar
         module("friendglow", "effects", color("friendglow.color", "#4dff88"), choice("friendglow.style", "shine", "outline", "shine", "breathe", "rainbow"), toggle("friendglow.group", true));
-        module("fireaura", "effects", choice("fireaura.style", "flames", "flames", "glow", "faclean", "fireveil"), color("fireaura.color", "#b9c8ff"), color("fireaura.hit", "#ff3b50"), color("fireaura.color2", "#ffffff"), toggle("fireaura.hand", true),
+        module("fireaura", "effects", choice("fireaura.style", "opalflow", "opalflow", "flames", "glow", "faclean", "fireveil"), color("fireaura.color", "#b9c8ff"), color("fireaura.hit", "#ff3b50"), color("fireaura.color2", "#ffffff"), toggle("fireaura.hand", true),
             choice("fireaura.who", "target", "off", "target", "players"), slider("fireaura.size", 100, 50, 200), slider("fireaura.intensity", 80, 10, 100),
             slider("fireaura.height", 55, 0, 100), slider("fireaura.speed", 40, 0, 100), slider("fireaura.sway", 60, 0, 100));
         module("crystalaura", "effects", choice("crystalaura.style", "halo", "halo", "prism", "pulse"), color("crystalaura.color", "#c8a8ff"),
@@ -263,10 +263,11 @@ public final class Catalog {
             slider("colorgrade.temperature", 100, 0, 200), slider("colorgrade.tint", 100, 0, 200), slider("colorgrade.sharpness", 0, 0, 100), slider("colorgrade.vignette", 0, 0, 100));
         module("fogglow", "world", color("fogglow.color", "#b8c8e0"), slider("fogglow.start", 40, 0, 95), slider("fogglow.distance", 50, 5, 100),
             slider("fogglow.glow", 50, 0, 100), slider("fogglow.softness", 50, 0, 100));
-        module("atmosphere", "world", choice("atmosphere.mode", "full", "full", "fog", "rays"), choice("atmosphere.palette", "dawn", "dawn", "twilight", "accent", "custom"),
+        module("atmosphere", "world", choice("atmosphere.season", "off", "off", "winter", "spring", "summer", "autumn", "halloween"),
+            choice("atmosphere.mode", "full", "full", "fog", "rays"), choice("atmosphere.palette", "dawn", "dawn", "twilight", "accent", "custom"),
             color("atmosphere.hazecolor", "#f3c9a0"), color("atmosphere.raycolor", "#ffd9a0"), slider("atmosphere.density", 50, 0, 100), slider("atmosphere.height", 40, 0, 100),
             slider("atmosphere.rays", 60, 0, 100), slider("atmosphere.saturation", 100, 0, 200), slider("atmosphere.softness", 40, 0, 100),
-            toggle("atmosphere.nighthaze", true), toggle("atmosphere.moonhaze", true), slider("atmosphere.sunglow", 40, 0, 100), slider("atmosphere.horizon", 30, 0, 100), slider("atmosphere.warm", 0, 0, 100), slider("atmosphere.cool", 0, 0, 100));
+            toggle("atmosphere.nighthaze", true), toggle("atmosphere.moonhaze", true), slider("atmosphere.bokeh", 70, 0, 100), slider("atmosphere.lensflare", 65, 0, 100), slider("atmosphere.sunglow", 40, 0, 100), slider("atmosphere.horizon", 30, 0, 100), slider("atmosphere.warm", 0, 0, 100), slider("atmosphere.cool", 0, 0, 100));
         module("wetworld", "world", slider("wetworld.reflection", 60, 0, 100), slider("wetworld.wetness", 40, 0, 100), slider("wetworld.softness", 30, 0, 100),
             slider("wetworld.activity", 50, 0, 100), slider("wetworld.distortion", 40, 0, 100), toggle("wetworld.splashes", true), toggle("wetworld.rainonly", false),
             choice("wetworld.quality", "medium", "low", "medium", "high"), toggle("wetworld.rainsounds", false), slider("wetworld.rainvolume", 50, 0, 100), slider("wetworld.splashstrength", 100, 30, 300), slider("wetworld.wavelife", 1, 1, 5));
@@ -293,11 +294,18 @@ public final class Catalog {
             toggle("nooverlay.glowing", false), toggle("nooverlay.maps", false));
         module("timechanger", "world", choice("timechanger.time", "day", "sunrise", "day", "noon", "sunset", "night", "midnight"));
         module("fogdistance", "world", slider("fogdistance.start", 70, 0, 100), slider("fogdistance.end", 100, 10, 100));
-        module("seasons", "world", choice("seasons.season", "winter", "winter", "spring", "summer", "autumn"),
+        module("seasons", "world", choice("seasons.season", "winter", "winter", "spring", "summer", "autumn", "halloween"),
             color("seasons.wintertint", "#bcd8ff"), slider("seasons.winterfog", 35, 0, 100), slider("seasons.winterparticles", 60, 0, 100), slider("seasons.wintercontrast", 50, 0, 100),
             color("seasons.springtint", "#ffe4f0"), slider("seasons.springfog", 25, 0, 100), slider("seasons.springparticles", 45, 0, 100), slider("seasons.springcontrast", 45, 0, 100),
             color("seasons.summertint", "#ffe0a8"), slider("seasons.summerfog", 5, 0, 100), slider("seasons.summerparticles", 30, 0, 100), slider("seasons.summercontrast", 60, 0, 100),
             color("seasons.autumntint", "#ffb870"), slider("seasons.autumnfog", 40, 0, 100), slider("seasons.autumnparticles", 50, 0, 100), slider("seasons.autumncontrast", 55, 0, 100),
+            color("seasons.halloweentint", "#dfb4ff"), slider("seasons.halloweenfog", 55, 0, 100),
+            slider("seasons.halloweenparticles", 50, 0, 100), slider("seasons.halloweencontrast", 68, 0, 100),
+            slider("seasons.winterground", 90, 0, 100), slider("seasons.winterwind", 55, 0, 160),
+            slider("seasons.springground", 55, 0, 100), slider("seasons.springwind", 40, 0, 160),
+            slider("seasons.summerground", 45, 0, 100), slider("seasons.summerwind", 25, 0, 160),
+            slider("seasons.autumnground", 75, 0, 100), slider("seasons.autumnwind", 70, 0, 160),
+            slider("seasons.halloweenground", 60, 0, 100), slider("seasons.halloweenwind", 48, 0, 160),
             choice("seasons.quality", "medium", "low", "medium", "high"));
         module("heathaze", "world", slider("heathaze.strength", 60, 10, 100), slider("heathaze.range", 6, 3, 12),
             toggle("heathaze.lava", true), toggle("heathaze.fire", true), toggle("heathaze.magma", true), slider("heathaze.height", 100, 20, 100), slider("heathaze.speed", 100, 20, 300),

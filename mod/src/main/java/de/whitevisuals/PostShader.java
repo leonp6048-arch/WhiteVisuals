@@ -9,7 +9,7 @@ import net.minecraft.client.util.memory.ObjectAllocator;
 import net.minecraft.util.Identifier;
 
 /**
- * Ein Bildschirm-Shader aus post_effect/&lt;name&gt;.json. Werte gehen als 8×1-Textur an den Shader,
+ * Ein Bildschirm-Shader aus post_effect/&lt;name&gt;.json. Werte gehen als Parametertextur an den Shader,
  * weil Post-Effekte zur Laufzeit keine veränderbaren Uniforms haben.
  */
 final class PostShader {
@@ -24,7 +24,7 @@ final class PostShader {
         this.id = Identifier.of("whitevisuals", name);
     }
 
-    /** values: bis zu acht Werte als 0xRRGGBB */
+    /** values: Werte als 0xRRGGBB */
     void render(MinecraftClient client, ObjectAllocator pool, int... values) {
         if (params(client, values)) run(client, pool);
     }
@@ -34,7 +34,7 @@ final class PostShader {
         if (broken) return false;
         try {
             if (params == null) {
-                params = new NativeImageBackedTexture("whitevisuals " + name, 8, 1, true);
+                params = new NativeImageBackedTexture("whitevisuals " + name, Math.max(8, values.length), 1, true);
                 client.getTextureManager().registerTexture(Identifier.of("whitevisuals", "textures/effect/" + name + "_params.png"), params);
             }
             NativeImage image = params.getImage();

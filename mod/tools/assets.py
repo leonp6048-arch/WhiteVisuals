@@ -21,7 +21,7 @@ for folder in ["textures/font", "textures/gui/icons", "font"]:
 # Dieselbe Liste steht in Ui.java
 SIZES = list(range(6, 29)) + [30, 32, 34, 36, 38, 40]
 TITLE_SIZES = SIZES + [44, 48, 52, 56, 60]  # nur fett, für große Überschriften
-WEIGHTS = {"m": 600, "b": 780}
+WEIGHTS = {"m": 500, "b": 650}  # Inter: Text Medium, Werte und Titel SemiBold
 latin = [chr(c) for c in range(33, 127)] + list("ÄÖÜäöüß·–—…’„“”°×∞€→←")
 cyrillic = [chr(c) for c in range(0x410, 0x450)] + list("ЁёЄєІіЇїҐґ")
 
@@ -72,8 +72,8 @@ for key, weight in WEIGHTS.items():
     for size in (TITLE_SIZES if key == "b" else SIZES):
         providers = [
             {"type": "space", "advances": {" ": max(2, round(size * 0.3))}},
-            atlas(f"{key}{size}_l", "manrope-latin.woff2", weight, size, latin),
-            atlas(f"{key}{size}_c", "manrope-cyrillic.woff2", weight, size, cyrillic),
+            atlas(f"{key}{size}_l", "inter-latin.woff2", weight, size, latin),
+            atlas(f"{key}{size}_c", "inter-cyrillic.woff2", weight, size, cyrillic),
             {"type": "reference", "id": "minecraft:default"},
         ]
         (assets / f"font/{key}{size}.json").write_text(json.dumps({"providers": providers}, ensure_ascii=False), encoding="utf-8")
@@ -1629,6 +1629,24 @@ T.update({
     "whitevisuals.choice.toxic": ["Giftig", "Toxic", "Токсичне", "Токсичное"],
     "whitevisuals.choice.ember": ["Glut", "Ember", "Жар", "Жар"],
     "whitevisuals.choice.polar": ["Polar", "Polar", "Полярне", "Полярное"],
+    "whitevisuals.choice.halloween": ["Halloween", "Halloween", "Гелловін", "Хэллоуин"],
+    "whitevisuals.choice.opalflow": ["Opalglut", "Opal glow", "Опалове сяйво", "Опаловое пламя"],
+    "whitevisuals.option.autumnground": ["Herbstlaub", "Amber foliage", "Золоте листя", "Золотая листва"],
+    "whitevisuals.option.autumnwind": ["Wind", "Wind", "Вітер", "Ветер"],
+    "whitevisuals.option.bokeh": ["Lichtpunkte (Bokeh)", "Bokeh particles", "Світлові частинки", "Световые частицы"],
+    "whitevisuals.option.halloweencontrast": ["Kontrast", "Contrast", "Контраст", "Контраст"],
+    "whitevisuals.option.halloweenfog": ["Nebel", "Fog", "Туман", "Туман"],
+    "whitevisuals.option.halloweenground": ["Violetter Boden", "Violet ground", "Лілова земля", "Лиловая земля"],
+    "whitevisuals.option.halloweenparticles": ["Glut und Fledermäuse", "Embers and bats", "Іскри та кажани", "Искры и летучие мыши"],
+    "whitevisuals.option.halloweentint": ["Lichtfarbe", "Light colour", "Колір світла", "Цвет света"],
+    "whitevisuals.option.halloweenwind": ["Wind", "Wind", "Вітер", "Ветер"],
+    "whitevisuals.option.lensflare": ["Sonnenblende", "Lens flare", "Відблиски об’єктива", "Блики объектива"],
+    "whitevisuals.option.springground": ["Blüten am Boden", "Petal carpet", "Пелюстки на землі", "Лепестки на земле"],
+    "whitevisuals.option.springwind": ["Wind", "Wind", "Вітер", "Ветер"],
+    "whitevisuals.option.summerground": ["Grasgrün", "Grass colour", "Зелень трави", "Зелень травы"],
+    "whitevisuals.option.summerwind": ["Wind", "Wind", "Вітер", "Ветер"],
+    "whitevisuals.option.winterground": ["Schneedecke", "Snow cover", "Сніговий покрив", "Снежный покров"],
+    "whitevisuals.option.winterwind": ["Wind", "Wind", "Вітер", "Ветер"],
     "whitevisuals.choice.bfprismatic": ["Prismenfalter", "Prismatic butterflies", "Призматичні метелики", "Призматические бабочки"],
     "whitevisuals.choice.crystalrelay": ["Kristall-Doppelorbit", "Twin crystal orbit", "Подвійна орбіта кристалів", "Двойная орбита кристаллов"],
     "whitevisuals.choice.fireveil": ["Flammenschleier", "Flame veil", "Вогняна завіса", "Огненная завеса"],

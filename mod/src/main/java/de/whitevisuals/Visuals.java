@@ -31,6 +31,20 @@ public final class Visuals {
         return view.translate(0, down ? lift : -lift, 0);
     }
 
+    static String season() {
+        if (on("atmosphere")) {
+            String preset = settings.get("atmosphere.season");
+            if (!preset.equals("off")) return preset;
+        }
+        return on("seasons") ? settings.get("seasons.season") : "off";
+    }
+
+    private static float sunAngle;
+
+    public static void updateSun(float angle) {
+        sunAngle = angle;
+    }
+
     /** Himmelsfarbe als ARGB */
     public static int sky(int original) {
         return on("sky") ? 0xFF000000 | skyColor() : original;
@@ -75,7 +89,7 @@ public final class Visuals {
     /** Anteil der normalen Sichtweite, höchstens 1 – der Nebel wird nur dichter, nie dünner. */
     public static float fogDistance() {
         float distance = on("fog") ? Math.min(1f, settings.number("fog.fogdistance") / 100f) : 1f;
-        if (on("seasons")) distance *= 1 - settings.number("seasons." + settings.get("seasons.season") + "fog") / 100f * 0.75f;
+        if (!season().equals("off")) distance *= 1 - settings.number("seasons." + season() + "fog") / 100f * 0.75f;
         if (!on("fog") && on("sky") && settings.get("sky.preset").equals("frostdawn")) distance *= 0.6f; // dichter Dunst: Ferne löst sich im Himmel auf
         return distance;
     }
@@ -346,7 +360,8 @@ public final class Visuals {
 
     /** Modul „nosky“: dieser Teil des Himmels (clouds, sun, moon, stars, sunset) wird nicht gezeichnet */
     public static boolean noSky(String part) {
-        return on("nosky") && settings.on("nosky.no" + part);
+        return on("nosky") && settings.on("nosky.no" + part)
+                || (part.equals("sun") || part.equals("moon")) && (on("atmosphere") || !season().equals("off"));
     }
 
     /** Stärke des eigenen Wetters 0..1 (Dichte des Niederschlags) */
@@ -1463,7 +1478,7 @@ public final class Visuals {
                 LOWTINT.render(client, pool, Ui.mix(0xFFFFFF, settings.color("lowhp.color"), 0.25f + 0.6f * danger), PostShader.byteOf(0.45f) << 16);
             }
         }
-        boolean seasons = on("seasons"), summer = seasons && settings.get("seasons.season").equals("summer");
+        boolean seasons = !season().equals("off"), summer = season().equals("summer");
         boolean haze = on("heathaze") && heat > 0.01f, motion = on("motionblur");
         int grade = gradeSetup();
         // Jahreszeit direkt vor dem Bildlook: beide in einer Kette (ein Rückkopieren ins Bild weniger), Ergebnis gleich
@@ -1624,15 +1639,18 @@ public final class Visuals {
     /** Sonne aus der Tageszeit (geht im Osten auf, mittags oben), auf den Bildschirm gerechnet; Dunst und Strahlen */
     private static void atmosphere(net.minecraft.client.MinecraftClient client, net.minecraft.client.util.memory.ObjectAllocator pool) {
         var camera = client.gameRenderer.getCamera();
-        double angle = (client.world.getTimeOfDay() % 24000L) / 24000.0 * Math.PI * 2;
+        String season = season();
+        double angle = sunAngle + Math.PI / 2;
         boolean night = Math.sin(angle) < -0.05;
         // Mond-Dunst: nachts kommen die Strahlen vom Mond (gegenüber der Sonne)
-        if (night && settings.on("atmosphere.moonhaze")) angle += Math.PI;
+        if (night) angle += Math.PI;
         org.joml.Vector3f sun = new org.joml.Vector3f((float) Math.cos(angle), (float) Math.sin(angle), 0);
         new org.joml.Quaternionf(camera.getRotation()).conjugate().transform(sun);
         float tan = tanHalfFov(client), aspect = (float) client.getWindow().getFramebufferWidth() / Math.max(1, client.getWindow().getFramebufferHeight());
-        boolean visible = sun.z < -0.05f && Math.sin(angle) > -0.05;
+        boolean visible = sun.z < -0.05f && Math.sin(angle) > -0.05
+                && !(on("nosky") && settings.on(night ? "nosky.nomoon" : "nosky.nosun"));
         float sx = visible ? sun.x / (-sun.z * tan * aspect) : 0, sy = visible ? sun.y / (-sun.z * tan) : 0;
+        visible &= Math.abs(sx) < 1.4 && Math.abs(sy) < 1.4;
         float daylight = (float) Math.max(0.2, Math.min(1, Math.sin(angle) * 2 + 0.4));
         int haze, rays;
         switch (settings.get("atmosphere.palette")) {
@@ -1641,6 +1659,23 @@ public final class Visuals {
             case "custom" -> { haze = settings.color("atmosphere.hazecolor"); rays = settings.color("atmosphere.raycolor"); }
             default -> { haze = 0xF3C9A0; rays = 0xFFD9A0; } // Morgenrot
         }
+        int climate = switch (season) {
+            case "winter" -> 1;
+            case "spring" -> 2;
+            case "summer" -> 3;
+            case "autumn" -> 4;
+            case "halloween" -> 5;
+            default -> 0;
+        };
+        if (climate != 0) {
+            haze = settings.color("seasons." + season + "tint");
+            rays = switch (season) {
+                case "winter" -> 0x9CCFFF;
+                case "spring" -> 0xFFE1EF;
+                case "halloween" -> 0xFF8844;
+                default -> 0xFFE4A9;
+            };
+        }
         // warme oder kühle Tönung, nachts auf Wunsch bläulicher Nacht-Dunst statt nur dunkler
         haze = Ui.mix(haze, 0xFFB070, settings.number("atmosphere.warm") / 100f * 0.6f);
         haze = Ui.mix(haze, 0x8AB0FF, settings.number("atmosphere.cool") / 100f * 0.6f);
@@ -1648,13 +1683,22 @@ public final class Visuals {
         if (night && settings.on("atmosphere.moonhaze")) rays = Ui.mix(rays, 0xB8C8FF, 0.7f);
         String mode = settings.get("atmosphere.mode");
         float density = mode.equals("rays") ? 0 : settings.number("atmosphere.density") / 100f;
-        float strength = mode.equals("fog") ? 0 : settings.number("atmosphere.rays") / 100f * (night && settings.on("atmosphere.moonhaze") ? 0.5f : daylight);
+        float strength = mode.equals("fog") || (night && !settings.on("atmosphere.moonhaze")) ? 0 : settings.number("atmosphere.rays") / 100f * (night && settings.on("atmosphere.moonhaze") ? 0.5f : daylight);
+        if (climate != 0 && !mode.equals("rays")) density = settings.number("seasons." + season + "fog") / 100f;
         float pitch = (float) Math.toRadians(camera.getPitch());
-        ATMOSPHERE.render(client, pool, haze, rays, PostShader.share((Math.max(-1, Math.min(2, sx)) + 1) / 3), PostShader.share((Math.max(-1, Math.min(2, sy)) + 1) / 3),
+        // The blue channels are unused by the two 16-bit screen coordinates.
+        int ground = climate == 0 ? 0 : PostShader.byteOf(settings.number("seasons." + season + "ground") / 100f);
+        float motes = settings.number("atmosphere.bokeh") / 100f;
+        if (climate != 0) motes *= Math.min(1.4f, settings.number("seasons." + season + "particles") / 40f);
+        double yaw = camera.getYaw() / 360.0;
+        ATMOSPHERE.render(client, pool, haze, rays, PostShader.share((Math.max(-1, Math.min(2, sx)) + 1) / 3) | climate | (night ? 8 : 0),
+            PostShader.share((Math.max(-1, Math.min(2, sy)) + 1) / 3) | ground,
             rgb(density, settings.number("atmosphere.height") / 100f, strength),
             rgb((float) (Math.sin(-pitch) * 0.5 + 0.5), tan / 2, visible ? 1 : 0),
             rgb(far(client), settings.number("atmosphere.saturation") / 200f, settings.number("atmosphere.softness") / 100f),
-            rgb(viewDistance(client), settings.number("atmosphere.sunglow") / 100f, settings.number("atmosphere.horizon") / 100f));
+            rgb(viewDistance(client), settings.number("atmosphere.sunglow") / 100f, settings.number("atmosphere.horizon") / 100f),
+            PostShader.clock() | PostShader.byteOf(motes),
+            PostShader.share(yaw - Math.floor(yaw)) | PostShader.byteOf(settings.number("atmosphere.lensflare") / 100f));
     }
 
     /** Nasse Welt: Blickrichtung „oben“, Projektion und Uhr für die Spiegelung */
@@ -1680,7 +1724,7 @@ public final class Visuals {
     private static final PostShader SEASON_GRADE = new PostShader("season_grade");
 
     private static boolean seasonParams(net.minecraft.client.MinecraftClient client) {
-        String season = settings.get("seasons.season");
+        String season = season();
         return SEASON.params(client, settings.color("seasons." + season + "tint"),
             PostShader.byteOf(settings.number("seasons." + season + "contrast") / 100f) << 16);
     }
@@ -1713,7 +1757,7 @@ public final class Visuals {
         if (client.world != null) {
             if (on("wetworld") && (!settings.on("wetworld.rainonly") || client.world.getRainGradient(1) > 0.2f)) wetWorld(client, pool);
             if (on("fogglow")) fogGlow(client, pool);
-            if (on("atmosphere")) atmosphere(client, pool);
+            if (on("atmosphere") || !season().equals("off")) atmosphere(client, pool);
         }
         if (handShader != null && HandShader.irisPack()) handShader.render(client, pool, true);
     }

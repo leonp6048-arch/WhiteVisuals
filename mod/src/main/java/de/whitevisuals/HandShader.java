@@ -36,7 +36,8 @@ final class HandShader {
         // Zeit in 16 Bit (Schleife nach 60 s); im selben Pixel liegt die Randbreite
         int time = PostShader.clock();
         String fireStyle = settings.get("fireaura.style");
-        boolean veil = fireStyle.equals("fireveil");
+        boolean opal = fireStyle.equals("opalflow");
+        boolean veil = opal || fireStyle.equals("fireveil");
         lean(client, settings.number("fireaura.sway") / 100f);
         int fireTilt = packedWind(veil ? veilRootX : fireX, veil ? veilRootY : fireY);
         int fireWake = packedWind(veilTipX, veilTipY) | PostShader.byteOf(veilPace);
@@ -69,7 +70,7 @@ final class HandShader {
             int setup = (3 << 16) | (PostShader.byteOf(0.12f) << 8) | PostShader.byteOf(settings.number("fireaura.intensity") / 100f);
             int width = PostShader.byteOf(settings.number("fireaura.size") / 100f * 0.35f);
             int tune = (PostShader.byteOf(settings.number("fireaura.height") / 100f) << 16) | (PostShader.byteOf(settings.number("fireaura.speed") / 100f) << 8)
-                | (fireStyle.equals("faclean") ? 255 : veil ? 96 : 0);
+                | (fireStyle.equals("faclean") ? 255 : opal ? 64 : veil ? 96 : 0);
             if (!flame.params(client, first, settings.color("fireaura.color2"), setup, time | width, depth, fireTilt | 255, tune, fireWake)) fire = false;
         }
         if (outline && fire && both.run(client, pool)) return; // sonst (Kette fehlt oder abgeschaltet) beide einzeln
@@ -126,8 +127,8 @@ final class HandShader {
         // The contour follows this frame. The root and tip keep separate momentum in screen space.
         float lateral = (float) Math.clamp(-sideways * 2.8 - turn / 220.0, -1.6, 1.6) * sway;
         float vertical = (float) Math.clamp(-forward * 1.5 - velocity.y * 1.5 + nod / 280.0, -1, 1) * sway;
-        float root = 1 - (float) Math.exp(-seconds * 23);
-        float tip = 1 - (float) Math.exp(-seconds * 7);
+        float root = 1 - (float) Math.exp(-seconds * 16);
+        float tip = 1 - (float) Math.exp(-seconds * 4.8);
         veilRootX += (Math.clamp(lateral, -1, 1) - veilRootX) * root;
         veilRootY += (vertical - veilRootY) * root;
         veilTipX += (veilRootX - veilTipX) * tip;

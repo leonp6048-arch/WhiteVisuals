@@ -117,7 +117,8 @@
                 },
                 {
                     "sampler_name": "Near",
-                    "target": "near"
+                    "target": "near",
+                    "bilinear": true
                 },
                 {
                     "sampler_name": "Params",

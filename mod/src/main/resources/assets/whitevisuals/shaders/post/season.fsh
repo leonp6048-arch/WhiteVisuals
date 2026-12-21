@@ -15,7 +15,7 @@ void main() {
 
     float light = dot(base.rgb, vec3(0.299, 0.587, 0.114));
     // Tönung wirkt vor allem in hellen Bereichen, Schatten bleiben neutral
-    vec3 tinted = mix(base.rgb, base.rgb * tint / max(0.35, dot(tint, vec3(0.299, 0.587, 0.114))), 0.6 * smoothstep(0.05, 0.8, light));
+    vec3 tinted = mix(base.rgb, base.rgb * tint / max(0.35, dot(tint, vec3(0.299, 0.587, 0.114))), 0.35 * smoothstep(0.05, 0.8, light));
     float k = 0.75 + contrast * 0.6; // 50 % = 1.05
     vec3 color = (tinted - 0.5) * k + 0.5;
     fragColor = vec4(clamp(color, 0.0, 1.0), base.a);

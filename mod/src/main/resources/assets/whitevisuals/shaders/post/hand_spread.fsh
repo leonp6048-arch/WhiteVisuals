@@ -33,6 +33,12 @@ void main() {
             sideways = (0.25 * max(abs(extra.r * 2.0 - 1.0), abs(wake.r * 2.0 - 1.0)) + 0.09) / aspect;
             height = max(height, (0.085 + 0.27 * tune.r) * 1.36 + 0.072);
             above = max(above, 6);
+            if (tune.b < 0.3) {
+                sideways += 0.23 / aspect;
+                height = max(height, 0.45 + 0.25*tune.r);
+                above = max(above, int(ceil((0.45 + 0.25 * tune.r) * 108.0)) + 2);
+                below = max(below, 12);
+            }
         }
         side.x = max(side.x, int(ceil(sideways * 192.0)) + 1);
         below = max(below, int(ceil(height * 108.0)) + 1);
@@ -54,5 +60,14 @@ void main() {
             found.g = max(found.g, v.g);
         }
     }
-    fragColor = vec4(found, 0.0, 1.0);
+    // Separable binomial blur in the spare blue channel. Keep hard coverage for culling.
+    float soft = 0.0;
+    if (mode == 3 && texelFetch(ParamsSampler, ivec2(6, 0), 0).b > 0.2) {
+        const float weights[4] = float[4](20.0, 15.0, 6.0, 1.0);
+        for (int d = -3; d <= 3; d++) {
+            vec3 sampleValue = texelFetch(InSampler, clamp(cell + ivec2(Axis) * d, ivec2(0), last), 0).rgb;
+            soft += (Axis.x > 0.5 ? sampleValue.r : sampleValue.b) * weights[abs(d)] / 64.0;
+        }
+    }
+    fragColor = vec4(found, soft, 1.0);
 }

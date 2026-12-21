@@ -536,7 +536,15 @@ final class WorldFx {
                 buffer = consumers.getBuffer(RenderLayers.eyes(GLOW));
             }
         });
-        if (!flakes.isEmpty()) flakes(now);
+        if (!Visuals.season().equals("off")) {
+            seasonalGround(client);
+            // Sort translucent flakes together with the seasonal ground to avoid depth holes.
+            if (!flakes.isEmpty()) {
+                buffer = consumers.getBuffer(RenderLayers.entityTranslucent(GLOW));
+                try { flakes(client, now); }
+                finally { buffer = consumers.getBuffer(RenderLayers.eyes(GLOW)); }
+            }
+        }
         if (!placed.isEmpty()) placedBlocks(now);
         if (!pops.isEmpty()) totemPops(now);
         if (!crits.isEmpty()) crits(now, tickDelta);
@@ -3090,17 +3098,24 @@ final class WorldFx {
 
     /* ---------- Jahreszeiten ---------- */
 
+    private static final int[] FALL_COLORS = {0xFF8A2A, 0xD9481C, 0xFFB23F, 0xBE6327};
+    private String lastSeason = "off";
+    private java.lang.ref.WeakReference<net.minecraft.client.world.ClientWorld> seasonWorld = new java.lang.ref.WeakReference<>(null);
+
     private void seasonTick(MinecraftClient client, long now) {
-        flakes.removeIf(flake -> now - flake.born > flake.life || flake.at.squaredDistanceTo(client.player.getEntityPos()) > 50 * 50);
-        if (!settings.enabled("seasons")) {
+        String season = Visuals.season();
+        if (seasonWorld.get() != client.world || !season.equals(lastSeason)) {
             flakes.clear();
-            return;
+            seasonWorld = new java.lang.ref.WeakReference<>(client.world);
+            lastSeason = season;
         }
-        String season = settings.get("seasons.season");
+        flakes.removeIf(flake -> now - flake.born > flake.life || flake.at.squaredDistanceTo(client.player.getEntityPos()) > 50 * 50);
+        if (season.equals("off")) return;
         int kind = switch (season) {
             case "spring" -> 1;
             case "summer" -> 2;
             case "autumn" -> 3;
+            case "halloween" -> 4;
             default -> 0;
         };
         float quality = switch (settings.get("seasons.quality")) {
@@ -3108,33 +3123,60 @@ final class WorldFx {
             case "high" -> 1.5f;
             default -> 1f;
         };
-        int wanted = Math.round(settings.number("seasons." + season + "particles") * 6.5f * quality); // weites Feld (64 Blöcke), gleiche Dichte nah
-        for (int i = 0; i < 14 && flakes.size() < wanted; i++) {
+        int wanted = Math.round(settings.number("seasons." + season + "particles") * 8.5f * quality); // weites Feld (64 Blöcke), gleiche Dichte nah
+        if (flakes.size() > wanted) flakes.subList(wanted, flakes.size()).clear();
+        for (int i = 0; i < 30 && flakes.size() < wanted; i++) {
             Vec3d base = client.player.getEntityPos();
-            if (kind == 2) { // Pollen schweben langsam nach oben
+            if (kind == 2 || kind == 4) { // Pollen schweben langsam nach oben
                 Vec3d at = base.add((random.nextDouble() - 0.5) * 60, random.nextDouble() * 8 - 1, (random.nextDouble() - 0.5) * 60);
-                flakes.add(new Flake(at, new Vec3d(random.nextGaussian() * 0.05, 0.08 + random.nextDouble() * 0.08, random.nextGaussian() * 0.05), now, 7000 + random.nextInt(5000), 2, random.nextDouble() * 6));
+                flakes.add(new Flake(at, new Vec3d(random.nextGaussian() * 0.05, 0.08 + random.nextDouble() * 0.08, random.nextGaussian() * 0.05), now, 7000 + random.nextInt(5000), kind, random.nextDouble() * 6));
             } else {
                 double fall = kind == 0 ? 0.9 : kind == 1 ? 0.55 : 0.75;
-                Vec3d at = base.add((random.nextDouble() - 0.5) * 64, 6 + random.nextDouble() * 14, (random.nextDouble() - 0.5) * 64);
+                double span = random.nextBoolean() ? 22 : 64;
+                Vec3d at = base.add((random.nextDouble() - 0.5) * span, random.nextDouble() * (span == 24 ? 10 : 16) - 2, (random.nextDouble() - 0.5) * span);
                 flakes.add(new Flake(at, new Vec3d(0.25 + random.nextGaussian() * 0.12, -fall * (0.8 + random.nextDouble() * 0.4), random.nextGaussian() * 0.12), now, 14000, kind, random.nextDouble() * 6));
             }
         }
     }
 
-    private void flakes(long now) {
-        String season = settings.get("seasons.season");
+    private void flakes(MinecraftClient client, long now) {
+        String season = Visuals.season();
+        double wind = settings.number("seasons." + season + "wind") / 100.0;
         int tint = settings.color("seasons." + season + "tint");
         for (Flake flake : flakes) {
             double age = (now - flake.born) / 1000.0;
             float fade = (float) Math.min(1, Math.min(age * 1.5, (flake.life / 1000.0 - age) * 0.8));
-            Vec3d p = flake.at.add(flake.velocity.multiply(age)).add(Math.sin(age * 1.4 + flake.spin) * 0.35, 0, Math.cos(age * 1.1 + flake.spin) * 0.35);
+            double wave = Math.sin(age * 1.4 + flake.spin);
+            Vec3d p = flake.at.add(flake.velocity.multiply(age).multiply(wind * 2, 1, wind * 2))
+                    .add(wave * wind, 0.12 * wave, Math.cos(age * 1.1 + flake.spin) * wind);
+            if (outside(p.x, p.y, p.z, 0.5)) continue;
+            int surface = client.world.getTopY(net.minecraft.world.Heightmap.Type.MOTION_BLOCKING,
+                    (int) Math.floor(p.x), (int) Math.floor(p.z));
+            if (p.y <= surface) continue;
+            fade *= (float) Math.min(1, (p.y - surface) * 3);
             Vec3d toward = p.subtract(eye);
             if (toward.dotProduct(forward) < -1 || toward.lengthSquared() > 52 * 52) continue;
+            double range = toward.length();
+            if (range < 0.9) continue;
+            fade *= (float) Math.min(1.0, (range - 0.9) / 1.8);
             switch (flake.kind) {
                 case 0 -> { // Schnee: weiche Flocke mit hellem Kern
                     orb(p, 0.11, 0xFFFFFF, 0.55f * fade);
-                    star(p, 0.035, 0xFFFFFF, 0.95f * fade);
+                    if (flake.spin < 2 || toward.lengthSquared() > 350) star(p, 0.035, 0xFFFFFF, 0.95f * fade);
+                    else snowCrystal(p, age * 0.55 + flake.spin, flake.spin > 4, fade);
+                }
+                case 4 -> {
+                    if (flake.spin < 5.3) {
+                        orb(p, 0.17, 0xFF530B, 0.45f * fade);
+                        star(p, 0.038, 0xFFB557, fade);
+                    } else {
+                        Vec3d flap = up.multiply(0.13 * Math.sin(age * 11 + flake.spin));
+                        for (int side = -1; side <= 1; side += 2) {
+                            Vec3d span = right.multiply(side * 0.31);
+                            quad(p, p.add(span.multiply(0.4)).add(up.multiply(0.09)), p.add(span).add(flap),
+                                    p.add(span.multiply(0.43)).subtract(up.multiply(0.05)), 0x4C275F, fade, fade);
+                        }
+                    }
                 }
                 case 2 -> { // Pollen / Sonnenstaub
                     orb(p, 0.09, Ui.mix(tint, 0xFFFFFF, 0.3f), 0.35f * fade);
@@ -3144,10 +3186,80 @@ final class WorldFx {
                     double turn = age * (flake.kind == 3 ? 2.2 : 3.0) + flake.spin;
                     Vec3d x = new Vec3d(Math.cos(turn), Math.sin(turn * 0.7) * 0.6, Math.sin(turn)).normalize().multiply(flake.kind == 3 ? 0.22 : 0.14);
                     Vec3d z = new Vec3d(-Math.sin(turn), Math.cos(turn * 0.5) * 0.5, Math.cos(turn)).normalize().multiply(flake.kind == 3 ? 0.12 : 0.1);
-                    int color = flake.kind == 1 ? Ui.mix(0xFFB8D8, 0xFFFFFF, (float) ((flake.spin % 1))) : new int[] {0xFF8A2A, 0xD9481C, 0xFFB23F, 0x9A5A1E}[(int) (flake.spin * 10) % 4];
-                    quad(p.add(x), p.add(z), p.subtract(x), p.subtract(z), color, 0.75f * fade, 0.75f * fade);
+                    int color = flake.kind == 1 ? Ui.mix(0xFFB8D8, 0xFFFFFF, (float) ((flake.spin % 1))) : FALL_COLORS[(int) (flake.spin * 10) % 4];
+                    Vec3d ridge = p.add(0, 0.025, 0);
+                    for (int side = -1; side <= 1; side += 2) {
+                        Vec3d wing = z.multiply(side);
+                        int facet = side > 0 ? color : Ui.mix(color, 0xFFFFFF, 0.32f);
+                        quad(p.subtract(x), p.add(wing), p.add(x), ridge, facet, 0.8f * fade, fade);
+                    }
+                    if (flake.kind == 3) line(p.subtract(x.multiply(1.3)), ridge, 0.009, 0xFFCE78, fade);
                 }
             }
+        }
+    }
+
+    private void snowCrystal(Vec3d centre, double spin, boolean branched, float alpha) {
+        double radius = branched ? 0.097 : 0.062;
+        for (int arm = 0; arm < 6; arm++) {
+            double angle = spin + arm * Math.PI / 3;
+            Vec3d axis = right.multiply(Math.cos(angle)).add(up.multiply(Math.sin(angle))).multiply(radius);
+            line(centre, centre.add(axis), 0.009, 0xF5FCFF, alpha);
+            if (branched) {
+                Vec3d side = up.multiply(Math.cos(angle)).subtract(right.multiply(Math.sin(angle))).multiply(radius * 0.2);
+                Vec3d knot = centre.add(axis.multiply(0.5)), tip = centre.add(axis.multiply(0.72));
+                line(knot, tip.add(side), 0.006, 0xD4EEFF, alpha);
+                line(knot, tip.subtract(side), 0.006, 0xD4EEFF, alpha);
+            }
+        }
+    }
+
+    private void seasonalGround(MinecraftClient client) {
+        String season = Visuals.season();
+        boolean snow = season.equals("winter");
+        float light = (float) Math.clamp(0.5 + Math.sin((client.world.getTimeOfDay() % 24000L) * Math.PI / 12000.0) * 2, 0, 1);
+        if (!snow && !season.equals("spring") && !season.equals("autumn")) return;
+        float density = settings.number("seasons." + season + "ground") / 100f;
+        if (density <= 0) return;
+        int radius = switch (settings.get("seasons.quality")) {
+            case "low" -> 12;
+            case "high" -> 30;
+            default -> 21;
+        };
+        var world = client.world;
+        var pos = new net.minecraft.util.math.BlockPos.Mutable();
+        buffer = consumers.getBuffer(RenderLayers.entityTranslucent(GLOW));
+        try {
+            int cx = (int) Math.floor(eye.x), cz = (int) Math.floor(eye.z);
+            for (int x = cx - radius; x <= cx + radius; x++) {
+                for (int z = cz - radius; z <= cz + radius; z++) {
+                    double distance = Math.hypot(x + 0.5 - eye.x, z + 0.5 - eye.z);
+                    if (distance >= radius) continue;
+                    double seed = hash(x, z);
+                    if (!snow && seed > density * 0.53) continue;
+                    int y = world.getTopY(net.minecraft.world.Heightmap.Type.MOTION_BLOCKING, x, z);
+                    if (outside(x + 0.5, y, z + 0.5, 0.8)) continue;
+                    pos.set(x, y - 1, z);
+                    var state = world.getBlockState(pos);
+                    if (!state.getFluidState().isEmpty() || !state.isSideSolidFullSquare(world, pos, net.minecraft.util.math.Direction.UP)) continue;
+                    float fade = (float) Math.min(1, (radius - distance) / 5);
+                    double top = y + 0.006;
+                    if (snow) {
+                        float opacity = density * fade;
+                        int color = Ui.mix(0x536A9E, Ui.mix(0xB6CEED, 0xF5FAFF, (float) (0.55 + seed * 0.3)), light);
+                        quad(new Vec3d(x, top, z), new Vec3d(x + 1, top, z), new Vec3d(x + 1, top, z + 1),
+                                new Vec3d(x, top, z + 1), color, opacity, opacity);
+                    } else {
+                        Vec3d centre = new Vec3d(x + 0.2 + hash(x, z + 7) * 0.6, top, z + 0.2 + hash(z, x + 3) * 0.6);
+                        Vec3d axis = new Vec3d(Math.cos(seed * 20), 0, Math.sin(seed * 20)).multiply(0.14);
+                        Vec3d side = new Vec3d(-axis.z, 0, axis.x).multiply(0.6);
+                        int color = season.equals("spring") ? 0xFFBDD9 : FALL_COLORS[(int) (seed * 23) % 4];
+                        quad(centre.add(axis), centre.add(side), centre.subtract(axis), centre.subtract(side), color, fade, fade * 0.72f);
+                    }
+                }
+            }
+        } finally {
+            buffer = consumers.getBuffer(RenderLayers.eyes(GLOW));
         }
     }
 
