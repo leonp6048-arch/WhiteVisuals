@@ -12,7 +12,6 @@ import net.minecraft.client.render.entity.equipment.EquipmentModel;
 import net.minecraft.client.render.entity.equipment.EquipmentRenderer;
 import net.minecraft.client.texture.Sprite;
 import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.item.ItemStack;
 import net.minecraft.util.Identifier;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -39,9 +38,9 @@ abstract class ArmorFxMixin {
         target = "Lnet/minecraft/client/render/command/RenderCommandQueue;submitModel(Lnet/minecraft/client/model/Model;Ljava/lang/Object;Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/RenderLayer;IIILnet/minecraft/client/texture/Sprite;ILnet/minecraft/client/render/command/ModelCommandRenderer$CrumblingOverlayCommand;)V"))
     private void whitevisuals$armor(RenderCommandQueue queue, Model<Object> model, Object state, MatrixStack matrices, RenderLayer layer, int light, int overlay,
                                     int color, Sprite sprite, int outline, ModelCommandRenderer.CrumblingOverlayCommand crumbling, Operation<Void> original,
-                                    @Local(argsOnly = true) EquipmentModel.LayerType type, @Local(argsOnly = true) ItemStack stack) {
+                                    @Local(argsOnly = true) EquipmentModel.LayerType type) {
         boolean fx = ArmorFx.applies(type, state);
         original.call(queue, model, state, matrices, layer, light, overlay, fx ? ArmorFx.tint(color) : color, sprite, outline, crumbling);
-        if (fx) ArmorFx.overlay(queue, model, state, matrices, whitevisuals$texture, stack);
+        if (fx) ArmorFx.overlay(queue, model, state, matrices, whitevisuals$texture);
     }
 }

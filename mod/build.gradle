@@ -3,7 +3,7 @@ plugins {
     id 'net.fabricmc.fabric-loom-remap' version '1.14-SNAPSHOT'
 }
 
-version = '1.0.10'
+version = '1.1.0'
 group = 'de.whitevisuals'
 base { archivesName = 'aetherisclient' } // Dateiname der Jar; Mod-ID und Paket bleiben whitevisuals
 
@@ -138,6 +138,7 @@ tasks.register('prodClientGameTest', net.fabricmc.loom.task.prod.ClientProductio
     jvmArgs.add('-Dfabric.client.gametest.disableNetworkSynchronizer=true') // Totem-Pop im Test stört sonst den Gleichlauf
     // Kurzer Lauf nur mit Menü, Hand und Cosmetics:  gradle prodClientGameTest -Pquick
     if (project.hasProperty('cinema')) jvmArgs.addAll(['-Dwv.film=true', '-Dwv.cinema=true', '-Dwv.quick=true'])
+    if (project.hasProperty('list')) jvmArgs.addAll(['-Dwv.list=' + file(project.property('list')).absolutePath, '-Dwv.quick=true'])
     if (project.hasProperty('nocturne')) jvmArgs.add('-Dwv.nocturne=true')
     if (project.hasProperty('film')) jvmArgs.addAll(['-Dwv.film=true', '-Dwv.quick=true'])
     if (project.hasProperty('ftShots')) jvmArgs.addAll(['-Dwv.ftShots=true', '-Dwv.quick=true'])

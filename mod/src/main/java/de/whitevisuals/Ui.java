@@ -316,11 +316,19 @@ final class Ui {
     /** HUD-Stil „Clean“: an, solange das HUD gezeichnet wird; card und black werden zu ruhigem Schieferglas ohne Rand und Glanz */
     static boolean clean;
 
-    private static void cleanCard(DrawContext context, float x, float y, float width, float height, float radius, int tint, float opacity) {
-        float r = Math.min(radius, Math.min(height, width) * 0.36f);
-        round(context, x - 0.5f, y + 0.3f, width + 1, height + 0.9f, r + 0.5f, alpha(0x000000, 0.14f * opacity));
-        round(context, x, y, width, height, r, alpha(0x0A0B0D, Math.min(1, 0.86f * opacity)));
-        outline(context, x, y, width, height, r, alpha(0xFFFFFF, 0.055f * Math.min(1, opacity)));
+    /** Dasselbe matte Glas wie die Spalten des Modulmenüs: Farbe und Deckkraft aus dem Design-Menü, kein Rand, nur weicher Schatten */
+    static void glass(DrawContext context, float x, float y, float width, float height, float radius, float opacity) {
+        int tone = Visuals.settings == null ? 0 : Visuals.settings.color("design.glasscolor");
+        float strength = Visuals.settings == null ? 1 : Visuals.settings.number("design.opacity") / 92f, r = Math.min(radius, Math.min(height, width) / 2);
+        round(context, x - 0.5f, y + 0.4f, width + 1, height + 0.8f, r + 0.5f, alpha(0x000000, 0.16f * opacity));
+        round(context, x, y, width, height, r, alpha(mix(0x0E0F12, tone, tone == 0 ? 0 : 0.35f), Math.min(1, 0.76f * strength * opacity)));
+    }
+
+    /** Inventar-Stile zeichnen ihre eigenen Flächen, auch wenn sonst alles das Glas des Menüs nutzt */
+    static boolean ownStyle;
+
+    private static boolean menuGlass() {
+        return clean || !ownStyle && Visuals.settings != null && Visuals.settings.get("design.hudstyle").equals("hudclean");
     }
 
     /** HUD-Element ohne Hintergrund (HUD-Editor): card und black zeichnen dann nichts */
@@ -328,8 +336,8 @@ final class Ui {
 
     static void card(DrawContext context, float x, float y, float width, float height, float radius, int accent, float opacity) {
         if (bare) return;
-        if (clean) {
-            cleanCard(context, x, y, width, height, radius, accent, opacity);
+        if (menuGlass()) {
+            glass(context, x, y, width, height, radius, opacity);
             return;
         }
         round(context, x - 0.5f, y + 1, width + 1, height + 0.5f, radius, alpha(0x000000, 0.22f * opacity));        // Schatten
@@ -353,8 +361,8 @@ final class Ui {
     /** Schwarzes Glas fürs Modulmenü: fast deckend schwarz, haarfeiner Rand, leise Lichtkante; tint färbt nur den Rand */
     static void black(DrawContext context, float x, float y, float width, float height, float radius, int tint, float opacity) {
         if (bare) return;
-        if (clean) {
-            cleanCard(context, x, y, width, height, radius, tint, opacity);
+        if (menuGlass()) {
+            glass(context, x, y, width, height, radius, opacity);
             return;
         }
         if (Visuals.settings != null && Visuals.settings.on("design.glassmode")) { // Milchglas: hell getönt, durchscheinend, deutlicher Lichtrand

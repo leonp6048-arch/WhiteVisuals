@@ -25,7 +25,7 @@ import java.util.stream.Stream;
  */
 public final class Settings {
     /** Gilt, solange noch nichts gespeichert wurde. */
-    static final Set<String> DEFAULTS = Set.of("nea", "realhands", "island", "targethud", "targetfx", "outline", "mainmenu", "miniitems", "lowfire", "menuwaves", "customsounds", "shulker", "freelook", "totempop", "serverguard", "vanillaplus");
+    static final Set<String> DEFAULTS = Set.of("nea", "holdmyitems", "island", "targethud", "targetfx", "outline", "mainmenu", "miniitems", "lowfire", "menuwaves", "customsounds", "shulker", "freelook", "totempop", "vanillaplus");
     static final int MAX_PRESETS = 12;
     private static final Pattern PRESET = Pattern.compile("[\\p{L}\\p{N}_-]([\\p{L}\\p{N} _-]{0,22}[\\p{L}\\p{N}_-])?");
     private static final long MAX_BYTES = 256 * 1024;
@@ -46,12 +46,11 @@ public final class Settings {
         this.file = file;
     }
 
-    /** Wirksam an: gewählt und nicht gerade vom Server-Schutz gesperrt */
     /** Im Menü gerade bearbeitetes Cosmetic: gilt für die Vorschau als an */
     volatile String preview;
 
     boolean enabled(String module) {
-        return (modules.contains(module) || module.equals(preview)) && !blocked.contains(module);
+        return modules.contains(module) || module.equals(preview);
     }
 
     /** Für den Spieltest: Zustand im Speicher ersetzen, ohne Datei */
@@ -62,20 +61,9 @@ public final class Settings {
         dirty = true;
     }
 
-    /** Vom Spieler eingeschaltet (auch wenn der Server-Schutz es gerade sperrt) */
+    /** Vom Spieler eingeschaltet (ohne die Vorschau im Menü) */
     boolean chosen(String module) {
         return modules.contains(module);
-    }
-
-    private volatile Set<String> blocked = Set.of();
-
-    /** Server-Schutz: diese Module wirken nicht, die Auswahl bleibt gespeichert */
-    void block(Set<String> next) {
-        blocked = Set.copyOf(next);
-    }
-
-    boolean blocked(String module) {
-        return blocked.contains(module);
     }
 
     boolean toggle(String module) {
@@ -177,18 +165,26 @@ public final class Settings {
             } else {
                 nextModules.addAll(DEFAULTS);
             }
-            // Ältere Dateien kennen den Server-Schutz noch nicht: einschalten (ausschalten bleibt danach gespeichert)
-            if (!root.has("guard")) nextModules.add("serverguard");
             // Ältere Dateien kennen Vanilla Plus noch nicht: einmal einschalten
             if (!root.has("plus")) nextModules.add("vanillaplus");
             // Einmalig: Not Enough Animations an (die Mod lädt der Launcher dazu; Hold My Items schaltet das Modul im Spiel)
             if (!root.has("anim2")) nextModules.add("nea");
-            if (!root.has("hands2")) nextModules.add("realhands"); // echte Hände (Hold My Items) gleich nach dem Download an
+            if (!root.has("hands2") || nextModules.remove("realhands")) nextModules.add("holdmyitems"); // „Echte Hände“ ging in Hold My Items auf
             Map<String, String> nextValues = new TreeMap<>();
             if (root.has("settings")) {
                 for (Map.Entry<String, JsonElement> entry : root.getAsJsonObject("settings").entrySet()) {
                     nextValues.put(entry.getKey(), entry.getValue().getAsString());
                 }
+            }
+            for (String part : new String[] {"size", "x", "height", "z", "tilt"}) {
+                String old = nextValues.remove("realhands." + part);
+                if (old != null) nextValues.putIfAbsent("holdmyitems." + part, old);
+            }
+            // „Leuchten“ war ein Bildlook und ist jetzt das Modul Bloom
+            if (nextModules.contains("shader") && nextValues.getOrDefault("shader.mode", "bloom").equals("bloom")) {
+                nextModules.remove("shader");
+                nextModules.add("bloom");
+                nextValues.remove("shader.mode");
             }
             // Einmalig: Nebel war Teil von Himmel und ist jetzt ein eigenes Modul; alte Werte mitnehmen
             if (!root.has("fog2") && nextModules.contains("sky")) {
@@ -238,7 +234,6 @@ public final class Settings {
             JsonObject stored = new JsonObject();
             values.forEach(stored::addProperty);
             root.addProperty("client", "WhiteVisuals");
-            root.addProperty("guard", true);
             root.addProperty("plus", true);
             root.addProperty("sounds2", true);
             root.addProperty("anim2", true);

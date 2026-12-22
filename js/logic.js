@@ -20,7 +20,7 @@
     ['jump', 'fx', ['animation']], ['hat', 'fx', ['cosmetic']], ['trails', 'fx', ['cosmetic', 'light']],
     ['viewmodel', 'fx', ['display', 'firstPerson']], ['aspect', 'fx', ['camera']], ['sky', 'fx', ['atmosphere', 'shader']],
     ['bright', 'fx', ['light']], ['norender', 'fx', ['comfort', 'clarity']],
-    ['island', 'hud', ['hud', 'info']], ['targethud', 'hud', ['hud']], ['watermark', 'hud', ['hud', 'branding']], ['fps', 'hud', ['hud', 'info']], ['keys', 'hud', ['hud']],
+    ['island', 'hud', ['hud', 'info']], ['targethud', 'hud', ['hud']], ['watermark', 'hud', ['hud', 'branding']], ['keys', 'hud', ['hud']],
     ['potions', 'hud', ['hud']], ['menus', 'hud', ['interface', 'profiles']],
     ['boost', 'perf', ['performance']], ['limit', 'perf', ['performance']], ['updates', 'perf', ['comfort']],
     ['targetfx', 'fx', ['effect', 'animation']], ['killfx', 'fx', ['effect', 'light']], ['ambient', 'fx', ['particles', 'atmosphere']],
@@ -28,7 +28,7 @@
     ['blockoverlay', 'fx', ['optics']], ['motionblur', 'fx', ['camera', 'animation']], ['crosshair', 'fx', ['display']],
     ['draghud', 'hud', ['hud', 'interface']], ['totem', 'hud', ['hud', 'info']], ['tnt', 'hud', ['display']], ['saturation', 'hud', ['hud', 'info']],
     ['armorwarn', 'hud', ['hud', 'clarity']], ['shulker', 'hud', ['interface', 'clarity']], ['keystrokes', 'hud', ['hud']],
-    ['coords', 'hud', ['hud', 'info']], ['deathpoint', 'hud', ['info', 'comfort']],
+    ['deathpoint', 'hud', ['info', 'comfort']],
     ['cooldowns', 'util', ['display', 'info']], ['minezone', 'util', ['display']], ['regions', 'util', ['display', 'clarity']],
     ['mace', 'util', ['display']], ['cmdguard', 'util', ['comfort']], ['streamer', 'util', ['comfort', 'interface']],
     ['hitsound', 'util', ['effect', 'comfort']], ['dummy', 'util', ['animation']], ['waypoints', 'util', ['info', 'interface']],
@@ -40,10 +40,10 @@
     item: 'tidebreaker:57d6bd',
     cape: 'cape_blade:3fe0d8 cape_night:f2ead8 cape_silver:aebde0',
     hat: 'pumpkinwitch:ff9a1f voidcap:9a4dff limeslime:2ee6a6 springfruit:6fd13a halo:ffd21f stoneguard:e58aa6 desertmask:35d9d0 deepsea:6a5cd0 bearcap:b07d5a rustplate:c9977f capybara:d9a94f chicken:ff5a40 frogking:58b534 sheep:d9c3a8 crown:ffd21f wizard:7a5cff mushroom:ff4a3d headphones:ff3b6b cowboy:b07440 astronaut:9fc4ff',
-    back: 'pack_silver:c9ced8 pack_moon:8f96ff pack_bolt:ffd23f pack_signal:ff5560 pack_flame:ff7a1f pack_jungle:6fb53c pack_zigzag:e8e8e8 pack_star:ffd23f pack_saturn:f2f2f2 pack_heart:ff3b6b',
+    back: 'pack_silver:c9ced8 pack_moon:8f96ff pack_bolt:ffd23f pack_signal:ff5560 pack_flame:ff7a1f pack_jungle:6fb53c pack_zigzag:e8e8e8 pack_star:ffd23f pack_heart:ff3b6b',
     mood: 'mood_happy:ffd23f mood_angry:ff3b30 mood_sad:4db8ff mood_love:ff3b6b mood_wow:ffe14d mood_cool:4dd2ff',
   };
-  const NEW_ITEMS = ['polarwing', 'emberwing', 'lilacwing', 'tidewing', 'crown', 'wizard', 'astronaut', 'pack_saturn', 'pack_star'];
+  const NEW_ITEMS = ['polarwing', 'emberwing', 'lilacwing', 'tidewing', 'crown', 'wizard', 'astronaut', 'pack_star'];
   const SHOP = Object.entries(STOCK).flatMap(([slot, entries]) => entries.split(' ').map((entry) => {
     const [id, hex] = entry.split(':');
     return { id, slot, color: `#${hex}`, isNew: NEW_ITEMS.includes(id) };
@@ -53,7 +53,10 @@
   const FREE_SHOWN = ['angelwing', 'aetherwing', 'aurorawing', 'voidwing', 'sakurawing', 'stormwing', 'goldwing', 'bloodwing', 'frostwing', 'nebulawing']
     .map((id) => ({ id, slot: 'wings', color: '#ffffff', free: true }))
     .concat(['pack_aetheris', 'pack_galaxy', 'pack_crystal', 'pack_ember', 'pack_neon', 'pack_sakura', 'pack_crown', 'pack_snow', 'pack_wave', 'pack_comet']
-      .map((id) => ({ id, slot: 'back', color: '#ffffff', free: true })));
+      .map((id) => ({ id, slot: 'back', color: '#ffffff', free: true })))
+    .concat(['wing_aetheris', 'wing_noir', 'wing_glass'].map((id) => ({ id, slot: 'wings', color: '#7df5d0', free: true })))
+    .concat(['hat_aetheris', 'hat_aurorahalo', 'hat_beanie', 'hat_visor', 'hat_frostcrown', 'hat_horns', 'hat_antlers', 'hat_samurai', 'hat_tophat', 'hat_flowers', 'hat_wolf', 'hat_planet'].map((id) => ({ id, slot: 'hat', color: '#9fe6f5', free: true })))
+    .concat(['item_aetherblade', 'item_auroratwin', 'item_iceaxe', 'item_moonstaff', 'item_book', 'item_fan', 'item_umbrella', 'item_feather', 'item_hammer', 'item_dagger', 'item_crossbolt', 'item_snowglobe'].map((id) => ({ id, slot: 'item', color: '#9fe6f5', free: true })));
   const ITEM_PRICE = { cents: 39, rub: 39 };
 
   /* Alle Auswahlmöglichkeiten je Slot: kostenlose Basis plus Shop-Stücke */

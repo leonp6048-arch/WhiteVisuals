@@ -1041,7 +1041,7 @@
           ? `<ul class="list">${p.friends.map((f) => `<li><span>${esc(f.name)}</span><b>${status(f)}</b></li>`).join('')}</ul>` : `<p>${t('friends.none')}</p>`}`).join(''));
       });
     },
-    exportData() { remote(() => api.exportData(), (data) => download('whitevisuals-daten.json', JSON.stringify(data, null, 2))); },
+    exportData() { remote(() => api.exportData(), (data) => download('aetherisclient-daten.json', JSON.stringify(data, null, 2))); },
     logout() {
       trial = {};
       if (server) {

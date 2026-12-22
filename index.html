@@ -6,12 +6,12 @@
   <meta name="theme-color" content="#000000">
   <!-- Adresse des Aetheris-Servers; leer = dieselbe Adresse wie diese Seite -->
   <meta name="wv-api" content="">
-  <meta name="wv-download" content="releases/v1.0.10/AetherisClient-Setup.exe">
+  <meta name="wv-download" content="releases/v1.1.0/AetherisClient-Setup.exe">
   <title>Aetheris Client – Fabric 1.21.11 Visual-Mod für Minecraft</title>
-  <meta name="description" content="Aetheris ist eine reine Visual-Mod für Minecraft (Fabric 1.21.11): Optik, HUD und Animationen. Keine Cheats.">
+  <meta name="description" content="Aetheris Client ist eine reine Visual-Mod für Minecraft (Fabric 1.21.11): Optik, HUD und Animationen. Keine Cheats.">
   <link rel="icon" href="assets/icon-64.png" type="image/png">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="css/styles.css?v=20261243">
+  <link rel="stylesheet" href="css/styles.css?v=20261244">
   <script>
     try { if (localStorage.getItem('wv-theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
   </script>
@@ -44,9 +44,9 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.500 20c.800-4 3.800-6 7.500-6s6.700 2 7.500 6"/></svg>
         <span data-i18n="nav.cabinet">Kabinett</span>
       </button>
-      <a class="brand" href="#start" data-i18n-aria="nav.home" aria-label="Aetheris Startseite">
+      <a class="brand" href="#start" data-i18n-aria="nav.home" aria-label="Aetheris Client Startseite">
         <svg viewBox="0 0 48 48" aria-hidden="true"><use href="#mark"/></svg>
-        <span class="brand-name"><img src="assets/wordmark-letters.svg" alt="" width="104" height="28"></span>
+        <span class="brand-name"><img src="assets/wordmark-letters.svg" alt="" width="104" height="28"><b>Client</b></span>
       </a>
       <div class="island-panel" id="nav">
         <div class="island-panel-in">
@@ -171,12 +171,12 @@
         <div class="x-bento">
           <article class="x-tile">
             <div class="x-mock" aria-hidden="true">
-              <div class="mk-row"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/></svg><b>FunTime</b><em class="mk-on" data-i18n="more.guardon">geschützt</em></div>
-              <div class="mk-row"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/></svg><b>ReallyWorld</b><em class="mk-on" data-i18n="more.guardon">geschützt</em></div>
-              <div class="mk-row mk-dim"><svg viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></svg><b data-i18n="more.single">Einzelspieler</b><em data-i18n="more.guardfree">alles frei</em></div>
+              <div class="mk-row"><svg viewBox="0 0 24 24"><path d="M11 5v14l-6-1-3-7 4-5zM13 5v14l6-1 3-7-4-5z"/></svg><b>Aetheris</b><em class="mk-on" data-i18n="more.elytraon">gewählt</em></div>
+              <div class="mk-row"><svg viewBox="0 0 24 24"><path d="M11 5v14l-6-1-3-7 4-5zM13 5v14l6-1 3-7-4-5z"/></svg><b>Phoenix</b></div>
+              <div class="mk-row mk-dim"><svg viewBox="0 0 24 24"><path d="M11 5v14l-6-1-3-7 4-5zM13 5v14l6-1 3-7-4-5z"/></svg><b>Galaxy</b></div>
             </div>
-            <h3 data-i18n="more.guard">Server-Schutz</h3>
-            <p data-i18n="more.guardt">Riskante Module schalten sich auf Servern mit strengen Regeln von selbst ab.</p>
+            <h3 data-i18n="more.elytra">Elytra-Designs</h3>
+            <p data-i18n="more.elytrat">14 eigene Designs mit fliegender Vorschau direkt im Menü.</p>
           </article>
           <article class="x-tile">
             <div class="x-mock" aria-hidden="true">
@@ -317,7 +317,7 @@
     <div class="wrap footer-grid">
       <div>
         <a class="brand" href="#start">
-          <img class="brand-wm" src="assets/wordmark-script.svg" alt="Aetheris" width="164" height="60">
+          <img class="brand-wm" src="assets/wordmark-script.svg" alt="Aetheris Client" width="164" height="60">
         </a>
         <p data-i18n="foot.tag">Fabric 1.21.11 Visual-Mod für Minecraft. Keine Cheats.</p>
       </div>
@@ -348,7 +348,7 @@
       </nav>
     </div>
     <div class="wrap footer-legal">
-      <span>© <span id="year"></span> Aetheris</span>
+      <span>© <span id="year"></span> Aetheris Client</span>
       <span>Shader: <a href="https://www.complementary.dev" rel="noopener">Complementary Reimagined</a> · Complementary Development</span>
       <span data-i18n="foot.disclaimer">Kein offizielles Minecraft-Produkt. Nicht von Mojang oder Microsoft genehmigt oder mit ihnen verbunden.</span>
     </div>
@@ -405,22 +405,22 @@
   <div class="toast" id="toast" role="status" hidden></div>
   <noscript><p class="note wrap">JavaScript required / JavaScript wird benötigt.</p></noscript>
 
-  <script src="js/logic.js?v=20261243"></script>
-  <script src="js/modules-data.js?v=20261243"></script>
-  <script src="js/api.js?v=20261243"></script>
-  <script src="js/i18n.js?v=20261243"></script>
-  <script src="js/saturn.js?v=20261243"></script>
-  <script src="js/cosmetics.js?v=20261243"></script>
-  <script src="js/models.js?v=20261243"></script>
-  <script src="js/rigs.js?v=20261243"></script>
-  <script src="js/voxel.js?v=20261243"></script>
-  <script src="js/scene.js?v=20261243"></script>
-  <script src="js/visuals.js?v=20261243"></script>
-  <script src="js/showcase.js?v=20261243"></script>
-  <script src="js/modules.js?v=20261243"></script>
-  <script src="js/menu.js?v=20261243"></script>
-  <script src="js/aurora.js?v=20261243"></script>
-  <script src="js/footer-scene.js?v=20261243"></script>
-  <script src="js/app.js?v=20261243"></script>
+  <script src="js/logic.js?v=20261244"></script>
+  <script src="js/modules-data.js?v=20261244"></script>
+  <script src="js/api.js?v=20261244"></script>
+  <script src="js/i18n.js?v=20261244"></script>
+  <script src="js/saturn.js?v=20261244"></script>
+  <script src="js/cosmetics.js?v=20261244"></script>
+  <script src="js/models.js?v=20261244"></script>
+  <script src="js/rigs.js?v=20261244"></script>
+  <script src="js/voxel.js?v=20261244"></script>
+  <script src="js/scene.js?v=20261244"></script>
+  <script src="js/visuals.js?v=20261244"></script>
+  <script src="js/showcase.js?v=20261244"></script>
+  <script src="js/modules.js?v=20261244"></script>
+  <script src="js/menu.js?v=20261244"></script>
+  <script src="js/aurora.js?v=20261244"></script>
+  <script src="js/footer-scene.js?v=20261244"></script>
+  <script src="js/app.js?v=20261244"></script>
 </body>
 </html>

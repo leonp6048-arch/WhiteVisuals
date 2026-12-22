@@ -80,7 +80,7 @@ final class Sounds {
 
     /* ---------- Treffer-Klänge mit Rauschen und Filtern (für Krits) ---------- */
 
-    static final java.util.Set<String> SYNTH = java.util.Set.of("strike", "slash", "shimmer", "thud", "clicky", "tactile", "linear", "thock", "mouse", "phonk", "tick", "tick_off");
+    static final java.util.Set<String> SYNTH = java.util.Set.of("strike", "slash", "shimmer", "thud", "clicky", "tactile", "linear", "thock", "mouse", "tick", "tick_off", "ui_select", "ui_step", "ui_open", "ui_close");
 
     /** Zustandsvariablen-Filter (Chamberlin): Tief-, Band- und Hochpass in einem */
     private static final class Filter {
@@ -109,10 +109,11 @@ final class Sounds {
             case "slash" -> 0.45;
             case "clicky", "tactile", "linear", "thock", "mouse" -> 0.14; // Tasten: kurz
             case "tick", "tick_off" -> 0.16;
-            case "phonk" -> 4 * Visuals.EDIT_BEAT / 1000.0; // vier Schläge für den Kill-Edit
+            case "ui_select", "ui_step" -> 0.09;
+            case "ui_open", "ui_close" -> 0.24;
             default -> 0.6;
         } / pitch;
-        if (!name.equals("phonk")) seconds = Math.min(0.95, seconds); // tiefe Tonhöhe: nie länger als eine Sekunde
+        seconds = Math.min(0.95, seconds); // tiefe Tonhöhe: nie länger als eine Sekunde
         int length = (int) (RATE * seconds);
         double[] out = new double[length];
         java.util.Random noise = new java.util.Random(name.hashCode());
@@ -146,13 +147,29 @@ final class Sounds {
                     v += env(t - 0.045, 0.002, 6.5) * (0.36 * Math.sin(phase3) + 0.12 * Math.sin(phase4) * Math.exp(-t * 6));
                     v += 0.12 * env(t, 0.004, 22) * a.step(n, 7000 * pitch, 0.7)[2];
                 }
-                case "tick", "tick_off" -> { // Menü-Schalter: trockener Tipp, dann ein leiser Ton; an steigt, aus fällt
+                case "tick", "tick_off" -> { // Menü-Schalter: weicher Holz-Tipp, gleich darauf ein warmer Ton; an steigt eine Quinte, aus fällt sie
                     boolean on = name.equals("tick");
-                    v += 0.5 * env(t, 0.0004, 340) * a.step(n, 2900 * pitch, 2.2)[1];
-                    phase1 += 2 * Math.PI * (on ? 660 : 830) * pitch / RATE;
-                    v += 0.5 * env(t, 0.0012, 75) * Math.sin(phase1);
-                    phase2 += 2 * Math.PI * (on ? 990 : 620) * pitch / RATE;
-                    v += 0.42 * env(t - 0.032, 0.002, 48) * Math.sin(phase2);
+                    v += 0.22 * env(t, 0.0008, 300) * a.step(n, 1500 * pitch, 1.4)[1];
+                    phase1 += 2 * Math.PI * (on ? 392 : 587.3) * pitch / RATE;
+                    phase2 += 2 * Math.PI * (on ? 587.3 : 392) * pitch / RATE;
+                    v += 0.55 * env(t, 0.0025, 62) * (Math.sin(phase1) + 0.12 * Math.sin(2 * phase1));
+                    v += 0.5 * env(t - 0.038, 0.003, 44) * (Math.sin(phase2) + 0.1 * Math.sin(2 * phase2));
+                }
+                case "ui_select" -> { // Auswahl: ein einzelner runder Tipp
+                    v += 0.2 * env(t, 0.0007, 340) * a.step(n, 1800 * pitch, 1.3)[1];
+                    phase1 += 2 * Math.PI * (523.3 + 90 * Math.exp(-t * 160)) * pitch / RATE;
+                    v += 0.6 * env(t, 0.002, 78) * Math.sin(phase1);
+                }
+                case "ui_step" -> { // Raste eines Reglers: sehr kurz und leise
+                    phase1 += 2 * Math.PI * 880 * pitch / RATE;
+                    v += 0.6 * env(t, 0.0012, 190) * Math.sin(phase1);
+                    v += 0.14 * env(t, 0.0005, 420) * a.step(n, 2400 * pitch, 1.2)[1];
+                }
+                case "ui_open", "ui_close" -> { // Fenster und Abschnitte: Luft und ein gleitender tiefer Ton
+                    double way = Math.min(1, t / 0.13), glide = name.equals("ui_open") ? way : 1 - way;
+                    phase1 += 2 * Math.PI * (262 + 130 * glide) * pitch / RATE;
+                    v += 0.5 * env(t, 0.014, 26) * Math.sin(phase1);
+                    v += 0.16 * env(t, 0.03, 30) * a.step(n, (900 + 1700 * glide) * pitch, 1.6)[1];
                 }
                 case "clicky" -> { // klickender Schalter: heller Klick, dann das Aufsetzen der Taste
                     v += 0.9 * env(t, 0.0003, 260) * a.step(n, 5200 * pitch, 1.2)[2];
@@ -176,20 +193,6 @@ final class Sounds {
                     v += 1.0 * env(t, 0.001, 45) * Math.sin(phase1);
                     v += 0.3 * env(t, 0.0004, 200) * a.step(n, 1800 * pitch, 0.9)[0];
                 }
-                case "phonk" -> { // langsamer, düsterer Phonk: 808-Bass mit Gleiten, Cowbell-Melodie, Hi-Hat; Echo danach
-                    double beat = Visuals.EDIT_BEAT / 1000.0, half = beat / 2;
-                    double bassAt = t % (beat * 2); // Bass auf Schlag 1 und 3
-                    phase1 += 2 * Math.PI * (44 + 30 * Math.exp(-bassAt * 9)) * pitch / RATE;
-                    v += 1.3 * Math.tanh(3 * env(bassAt, 0.004, 1.6) * Math.sin(phase1)) * 0.7;
-                    double[] notes = {587.3, 523.3, 466.2, 523.3, 587.3, 698.5, 587.3, 466.2}; // Cowbell-Melodie in Achteln
-                    int step = (int) (t / half) % notes.length;
-                    double noteAt = t % half, f = notes[step] * pitch;
-                    phase2 += 2 * Math.PI * f / RATE;
-                    phase3 += 2 * Math.PI * f * 1.48 / RATE;
-                    double bell = Math.signum(Math.sin(phase2)) * 0.5 + Math.signum(Math.sin(phase3)) * 0.35; // metallischer Cowbell-Klang
-                    v += 0.32 * env(noteAt, 0.002, 11) * b.step(bell, 2600 * pitch, 0.9)[0];
-                    v += 0.1 * env(t % (half / 2), 0.0005, 90) * a.step(n, 9000 * pitch, 0.7)[2]; // Hi-Hat in Sechzehnteln
-                }
                 case "mouse" -> { // Maustaste: kurzer, trockener Klick
                     v += 0.8 * env(t, 0.0002, 380) * a.step(n, 4200 * pitch, 1.5)[2];
                     phase1 += 2 * Math.PI * 2200 * pitch / RATE;
@@ -204,13 +207,9 @@ final class Sounds {
             }
             out[i] = v;
         }
-        if (name.equals("phonk")) { // Echo eine Achtel später, leiser (wirkt wie Hall im Edit)
-            int delay = (int) (RATE * Visuals.EDIT_BEAT / 2000.0 / pitch);
-            for (int i = delay; i < length; i++) out[i] += out[i - delay] * 0.32;
-        }
         // Tasten trocken, Schläge mit etwas Raum; Spitze auf 0.9, sanft gesättigt, Ende ausgeblendet
-        boolean key = name.startsWith("tick") || name.equals("clicky") || name.equals("tactile") || name.equals("linear") || name.equals("thock") || name.equals("mouse");
-        return master(out, name.equals("phonk") || key ? 0 : 0.12);
+        boolean key = name.startsWith("tick") || name.startsWith("ui_") || name.equals("clicky") || name.equals("tactile") || name.equals("linear") || name.equals("thock") || name.equals("mouse");
+        return master(out, key ? 0 : 0.12);
     }
 
     private static byte[] bytes(double[] signal, float volume) {
@@ -335,6 +334,17 @@ final class Sounds {
         start(null, on ? "tick" : "tick_off", volume * 0.6f, 1);
     }
 
+    /** Leiser Bedienklang des Menüs: select, step, open, close; stumm, wenn der Klick-Klang aus ist */
+    static void ui(String kind, float volume) {
+        Settings settings = Visuals.settings;
+        float own = 0.6f;
+        if (settings != null && settings.enabled("customsounds")) {
+            if (settings.get("customsounds.clicksound").equals("off")) return;
+            own = settings.number("customsounds.volume") / 100f * 0.85f;
+        }
+        start(null, "ui_" + kind, volume * own * (kind.equals("step") ? 0.3f : kind.equals("select") ? 0.75f : 0.6f), 1);
+    }
+
     /** Klang für ein Ereignis (crit, hit) aus den Einstellungen */
     static void event(String event, float volume) {
         Settings settings = Visuals.settings;
@@ -342,11 +352,6 @@ final class Sounds {
         String name = settings.get("customsounds." + event + "sound");
         if (name.equals("off")) return;
         start(event, name, volume * settings.number("customsounds.volume") / 100f, settings.number("customsounds.pitch") / 100f);
-    }
-
-    /** Musik des Kill-Edits (selbst erzeugt), leicht verlangsamt wie ein „slowed“-Edit */
-    static void phonk(float volume) {
-        start(null, "phonk", volume, 1f); // Tonhöhe 1: Takt bleibt genau auf den Blitzen des Edits
     }
 
     private static final java.util.Random KEY_VARY = new java.util.Random();

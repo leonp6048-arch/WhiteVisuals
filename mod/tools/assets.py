@@ -81,6 +81,47 @@ for key, weight in WEIGHTS.items():
         (assets / f"font/{key}{size}.json").write_text(json.dumps({"providers": providers}, ensure_ascii=False), encoding="utf-8")
 
 
+# --- Schrift des Spiels (Modul customfont): Zeile 9, Oberlänge 7 wie im Original, für jede GUI-Größe in deren Auflösung gerastert ---
+def game_atlas(name, woff, weight, scale, chars):
+    path, size = str(root / "assets/fonts" / woff), 8.6
+    font = ImageFont.truetype(path, round(size * scale))
+    font.set_variation_by_axes([weight])
+    box = bytes(font.getmask("\uffff"))
+    chars = [c for c in chars if font.getmask(c).getbbox() is not None and bytes(font.getmask(c)) != box]
+    top, height = 9, 12  # GUI-Einheiten: Platz für Punkte und Akzente über der Oberlänge, darunter Unterlängen
+    glyphs = {}
+    for char in chars:
+        glyph = Image.new("L", (size.__ceil__() * 3 * scale, height * scale), 0)
+        ImageDraw.Draw(glyph).text((scale, top * scale), char, font=font, fill=255, anchor="ls")
+        left, _, right, _ = glyph.getbbox()
+        # Vorschub in ganzen GUI-Einheiten (so rechnet das Spiel), das Zeichen sitzt mittig darin
+        units = max(2, round(font.getlength(char) / scale + 0.25), -(-(right - left) // scale) + (1 if right - left > scale else 0))
+        pad = max(0, ((units * scale - (right - left)) // 2))
+        out = Image.new("L", (units * scale, height * scale), 0)
+        out.paste(glyph.crop((left, 0, right, height * scale)), (pad, 0))
+        last = max(0, (units - 1) * scale - 1)
+        if out.getpixel((last, 0)) == 0:
+            out.putpixel((last, 0), 1)
+        glyphs[char] = out
+    cell = max(-(-g.width // scale) for g in glyphs.values()) * scale
+    rows = [chars[i:i + 16] for i in range(0, len(chars), 16)]
+    alpha = Image.new("L", (cell * 16, height * scale * len(rows)), 0)
+    for y, row in enumerate(rows):
+        for x, char in enumerate(row):
+            alpha.paste(glyphs[char], (x * cell, y * height * scale))
+    image = Image.new("RGBA", alpha.size, (255, 255, 255, 0))
+    image.putalpha(alpha)
+    image.save(assets / f"textures/font/{name}.png", optimize=True)
+    return {"type": "bitmap", "file": f"whitevisuals:font/{name}.png", "height": height, "ascent": top, "chars": ["".join(row).ljust(16, "\u0000") for row in rows]}
+
+
+for key, weight in (("gm", 640), ("gb", 800)):
+    for scale in range(1, 7):
+        providers = [{"type": "space", "advances": {" ": 3}}, game_atlas(f"{key}{scale}_l", "manrope-latin.woff2", weight, scale, latin),
+                     game_atlas(f"{key}{scale}_c", "manrope-cyrillic.woff2", weight, scale, cyrillic), {"type": "reference", "id": "minecraft:default"}]
+        (assets / f"font/{key}{scale}.json").write_text(json.dumps({"providers": providers}, ensure_ascii=False), encoding="utf-8")
+
+
 # --- Formen: Kreise und Ringe für jeden Pixelradius, mit exakt berechneter Kantenglättung ---
 def disc(radius):
     big = Image.new("L", (radius * 16, radius * 16), 0)
@@ -2548,6 +2589,9 @@ T.update({
     "whitevisuals.module.fog": ["Nebel", "Fog", "Туман", "Туман"],
     "whitevisuals.desc.fog": ["Nebelfarbe und Sichtweite im Nebel.", "Fog colour and how far you see in fog.", "Колір туману й видимість у ньому.", "Цвет тумана и видимость в нём."],
 })
+
+from texts import apply as _apply
+_apply(T)
 
 # Jeder ausgeschriebene Schlüssel im Code braucht einen Text, sonst steht im Spiel der Schlüssel selbst
 import re as _re

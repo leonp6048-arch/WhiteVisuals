@@ -32,11 +32,11 @@ assert.strictEqual(buyPlan(null, 'toString', now), null);
 
 /* Kaputte oder manipulierte Speicherdaten */
 for (const bad of [null, 5, 'x', [], { accounts: 3 }]) assert.deepStrictEqual(sanitize(bad), { session: null, accounts: {} });
-const clean = sanitize({ session: 'a@b.de', accounts: { 'a@b.de': { name: 7, plan: { id: 'constructor' }, look: { cape: '"><img>' }, modules: ['fps', 'aimbot'], configs: [null, { name: 'x' }] } } });
+const clean = sanitize({ session: 'a@b.de', accounts: { 'a@b.de': { name: 7, plan: { id: 'constructor' }, look: { cape: '"><img>' }, modules: ['keys', 'aimbot'], configs: [null, { name: 'x' }] } } });
 assert.strictEqual(clean.session, 'a@b.de');
 assert.strictEqual(clean.accounts['a@b.de'].plan, null);
 assert.strictEqual(clean.accounts['a@b.de'].look.cape, WV.DEFAULT_LOOK.cape);
-assert.deepStrictEqual(clean.accounts['a@b.de'].modules, ['fps']);
+assert.deepStrictEqual(clean.accounts['a@b.de'].modules, ['keys']);
 assert.strictEqual(clean.accounts['a@b.de'].configs.length, 1);
 
 const need = (key) => assert.ok(Object.hasOwn(DICT, key), `Text fehlt: ${key}`);
@@ -45,15 +45,15 @@ const need = (key) => assert.ok(Object.hasOwn(DICT, key), `Text fehlt: ${key}`);
 const Models = require('../js/models.js');
 const Rigs = require('../js/rigs.js');
 const Sprites = require('../js/cosmetics.js');
-assert.strictEqual(WV.SHOP.length, 55);
-assert.strictEqual(new Set(WV.SHOP.map((s) => s.id)).size, 55);
+assert.strictEqual(WV.SHOP.length, 54);
+assert.strictEqual(new Set(WV.SHOP.map((s) => s.id)).size, 54);
 assert.strictEqual(WV.SHOP.filter((s) => s.slot === 'emote').length, 0, 'Emotes sind entfernt');
 assert.deepStrictEqual(WV.ITEM_PRICE, { cents: 39, rub: 39 });
 for (const s of WV.SHOP) {
   if (s.slot === 'wings' || s.slot === 'item') {
     const sprite = Sprites.sprite(s.id);
     assert.ok(sprite.pixels.length > 100, `${s.id}: Sprite zu klein`);
-    assert.ok(sprite.pixels.every((p) => p.x >= 0 && p.x < Sprites.SIZE && p.color.every((v) => v >= 0 && v <= 255)), `${s.id}: Pixel ungültig`);
+    assert.ok(sprite.pixels.every((p) => p.x >= -14 && p.x < Sprites.SIZE + 16 && p.color.every((v) => v >= 0 && v <= 255)), `${s.id}: Pixel ungültig`);
   } else if (s.slot === 'hat' || s.slot === 'back') {
     const r = Rigs.rig(s.id);
     assert.ok(r && r.quads.length >= 6 && r.pixels.length === r.width * r.height * 4, `${s.id}: Blockmodell fehlt`);

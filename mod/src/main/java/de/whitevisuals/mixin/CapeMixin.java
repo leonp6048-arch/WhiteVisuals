@@ -24,11 +24,12 @@ abstract class CapeMixin {
         }
         AssetInfo.TextureAsset body = de.whitevisuals.Skins.asset();
         boolean cape = Visuals.cape();
-        if (body == null && !cape) return;
+        String wings = Visuals.elytraSkin();
+        if (body == null && !cape && wings == null) return;
         SkinTextures skin = info.getReturnValue();
         info.setReturnValue(new SkinTextures(body != null ? body : skin.body(),
             cape ? CAPES.computeIfAbsent(Visuals.capeDesign(), d -> new AssetInfo.TextureAssetInfo(Identifier.of("whitevisuals", "cape/" + d))) : skin.cape(),
-            skin.elytra(), body != null ? de.whitevisuals.Skins.model() : skin.model(), skin.secure()));
+            wings != null ? CAPES.computeIfAbsent(wings, d -> new AssetInfo.TextureAssetInfo(Identifier.of("whitevisuals", "elytra/" + d))) : skin.elytra(), body != null ? de.whitevisuals.Skins.model() : skin.model(), skin.secure()));
     }
 
     /** Andere WhiteVisuals-Spieler: ihr Umhang; Freunde zusätzlich mit ihrem hochgeladenen Skin */

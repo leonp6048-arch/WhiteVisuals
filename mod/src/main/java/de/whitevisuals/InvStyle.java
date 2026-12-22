@@ -101,6 +101,7 @@ public final class InvStyle {
 
     /** Fläche hinter dem Inventar je Stil */
     private static void back(DrawContext context, String style, int accent, int x, int y, int w, int h) {
+        Ui.ownStyle = style.equals("carbon");
         switch (style) {
             case "dark" -> Ui.round(context, x, y, w, h, 8, f(0xF5121520));
             case "light" -> {
@@ -128,6 +129,7 @@ public final class InvStyle {
             }
             default -> Ui.card(context, x, y, w, h, 10, accent, 0.92f * fade); // glass
         }
+        Ui.ownStyle = false;
     }
 
     /** Kreativ: Suchfeld, Fenster der Figur (Inventar-Reiter) und Schiene des Scrollbalkens */
@@ -167,15 +169,6 @@ public final class InvStyle {
             Ui.round(context, tx, ty, tw, th, 6, light ? 0xE6DDDDE3 : 0xC0101014);
             Ui.outline(context, tx, ty, tw, th, 6, light ? 0xFFC6C6CE : 0x22FFFFFF);
         }
-        return true;
-    }
-
-    /** Eat Helper: weicher Schein in Fachform (für das eigene Inventar-Design) */
-    public static boolean eatHint(DrawContext context, int x, int y, int color) {
-        if (!on()) return false;
-        float pulse = 0.55f + 0.25f * (float) Math.sin(System.currentTimeMillis() / 220.0);
-        Ui.round(context, x - 0.5f, y - 0.5f, 17, 17, 2, Ui.alpha(color, pulse * 0.6f));
-        Ui.outline(context, x - 0.5f, y - 0.5f, 17, 17, 2, Ui.alpha(color, 0.95f));
         return true;
     }
 

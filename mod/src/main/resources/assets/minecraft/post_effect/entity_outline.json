@@ -12,6 +12,30 @@
         "near": {
             "width": 192,
             "height": 108
+        },
+        "fire": {
+            "width": 640,
+            "height": 360
+        },
+        "fire_half": {
+            "width": 640,
+            "height": 360
+        },
+        "fire_soft": {
+            "width": 640,
+            "height": 360
+        },
+        "glow": {
+            "width": 640,
+            "height": 360
+        },
+        "glow_half": {
+            "width": 640,
+            "height": 360
+        },
+        "glow_soft": {
+            "width": 640,
+            "height": 360
         }
     },
     "passes": [
@@ -96,6 +120,246 @@
         },
         {
             "vertex_shader": "minecraft:core/screenquad",
+            "fragment_shader": "whitevisuals:post/entity_soft",
+            "inputs": [
+                {
+                    "sampler_name": "In",
+                    "target": "minecraft:entity_outline"
+                },
+                {
+                    "sampler_name": "Depth",
+                    "target": "minecraft:main",
+                    "use_depth_buffer": true
+                },
+                {
+                    "sampler_name": "Params",
+                    "location": "whitevisuals:entityfx_params",
+                    "width": 8,
+                    "height": 1,
+                    "bilinear": false
+                }
+            ],
+            "output": "fire",
+            "uniforms": {
+                "SoftConfig": [
+                    {
+                        "name": "Axis",
+                        "type": "vec2",
+                        "value": [
+                            1.0,
+                            0.0
+                        ]
+                    },
+                    {
+                        "name": "Kind",
+                        "type": "float",
+                        "value": 1.0
+                    }
+                ]
+            }
+        },
+        {
+            "vertex_shader": "minecraft:core/screenquad",
+            "fragment_shader": "whitevisuals:post/soft_blur",
+            "inputs": [
+                {
+                    "sampler_name": "In",
+                    "target": "fire",
+                    "bilinear": true
+                },
+                {
+                    "sampler_name": "Screen",
+                    "target": "minecraft:entity_outline"
+                },
+                {
+                    "sampler_name": "Params",
+                    "location": "whitevisuals:entityfx_params",
+                    "width": 8,
+                    "height": 1,
+                    "bilinear": false
+                }
+            ],
+            "output": "fire_half",
+            "uniforms": {
+                "SoftConfig": [
+                    {
+                        "name": "Axis",
+                        "type": "vec2",
+                        "value": [
+                            1.0,
+                            0.0
+                        ]
+                    },
+                    {
+                        "name": "Kind",
+                        "type": "float",
+                        "value": 1.0
+                    }
+                ]
+            }
+        },
+        {
+            "vertex_shader": "minecraft:core/screenquad",
+            "fragment_shader": "whitevisuals:post/soft_blur",
+            "inputs": [
+                {
+                    "sampler_name": "In",
+                    "target": "fire_half",
+                    "bilinear": true
+                },
+                {
+                    "sampler_name": "Screen",
+                    "target": "minecraft:entity_outline"
+                },
+                {
+                    "sampler_name": "Params",
+                    "location": "whitevisuals:entityfx_params",
+                    "width": 8,
+                    "height": 1,
+                    "bilinear": false
+                }
+            ],
+            "output": "fire_soft",
+            "uniforms": {
+                "SoftConfig": [
+                    {
+                        "name": "Axis",
+                        "type": "vec2",
+                        "value": [
+                            0.0,
+                            1.0
+                        ]
+                    },
+                    {
+                        "name": "Kind",
+                        "type": "float",
+                        "value": 1.0
+                    }
+                ]
+            }
+        },
+        {
+            "vertex_shader": "minecraft:core/screenquad",
+            "fragment_shader": "whitevisuals:post/entity_soft",
+            "inputs": [
+                {
+                    "sampler_name": "In",
+                    "target": "minecraft:entity_outline"
+                },
+                {
+                    "sampler_name": "Depth",
+                    "target": "minecraft:main",
+                    "use_depth_buffer": true
+                },
+                {
+                    "sampler_name": "Params",
+                    "location": "whitevisuals:entityfx_params",
+                    "width": 8,
+                    "height": 1,
+                    "bilinear": false
+                }
+            ],
+            "output": "glow",
+            "uniforms": {
+                "SoftConfig": [
+                    {
+                        "name": "Axis",
+                        "type": "vec2",
+                        "value": [
+                            1.0,
+                            0.0
+                        ]
+                    },
+                    {
+                        "name": "Kind",
+                        "type": "float",
+                        "value": 2.0
+                    }
+                ]
+            }
+        },
+        {
+            "vertex_shader": "minecraft:core/screenquad",
+            "fragment_shader": "whitevisuals:post/soft_blur",
+            "inputs": [
+                {
+                    "sampler_name": "In",
+                    "target": "glow",
+                    "bilinear": true
+                },
+                {
+                    "sampler_name": "Screen",
+                    "target": "minecraft:entity_outline"
+                },
+                {
+                    "sampler_name": "Params",
+                    "location": "whitevisuals:entityfx_params",
+                    "width": 8,
+                    "height": 1,
+                    "bilinear": false
+                }
+            ],
+            "output": "glow_half",
+            "uniforms": {
+                "SoftConfig": [
+                    {
+                        "name": "Axis",
+                        "type": "vec2",
+                        "value": [
+                            1.0,
+                            0.0
+                        ]
+                    },
+                    {
+                        "name": "Kind",
+                        "type": "float",
+                        "value": 2.0
+                    }
+                ]
+            }
+        },
+        {
+            "vertex_shader": "minecraft:core/screenquad",
+            "fragment_shader": "whitevisuals:post/soft_blur",
+            "inputs": [
+                {
+                    "sampler_name": "In",
+                    "target": "glow_half",
+                    "bilinear": true
+                },
+                {
+                    "sampler_name": "Screen",
+                    "target": "minecraft:entity_outline"
+                },
+                {
+                    "sampler_name": "Params",
+                    "location": "whitevisuals:entityfx_params",
+                    "width": 8,
+                    "height": 1,
+                    "bilinear": false
+                }
+            ],
+            "output": "glow_soft",
+            "uniforms": {
+                "SoftConfig": [
+                    {
+                        "name": "Axis",
+                        "type": "vec2",
+                        "value": [
+                            0.0,
+                            1.0
+                        ]
+                    },
+                    {
+                        "name": "Kind",
+                        "type": "float",
+                        "value": 2.0
+                    }
+                ]
+            }
+        },
+        {
+            "vertex_shader": "minecraft:core/screenquad",
             "fragment_shader": "whitevisuals:post/entity_fx",
             "inputs": [
                 {
@@ -104,12 +368,23 @@
                 },
                 {
                     "sampler_name": "Near",
-                    "target": "near"
+                    "target": "near",
+                    "bilinear": true
                 },
                 {
                     "sampler_name": "Depth",
                     "target": "minecraft:main",
                     "use_depth_buffer": true
+                },
+                {
+                    "sampler_name": "Soft",
+                    "target": "fire_soft",
+                    "bilinear": true
+                },
+                {
+                    "sampler_name": "Glow",
+                    "target": "glow_soft",
+                    "bilinear": true
                 },
                 {
                     "sampler_name": "Params",
@@ -130,6 +405,7 @@
                     "target": "swap"
                 }
             ],
+            "output": "minecraft:entity_outline",
             "uniforms": {
                 "BlitConfig": [
                     {
@@ -143,8 +419,7 @@
                         ]
                     }
                 ]
-            },
-            "output": "minecraft:entity_outline"
+            }
         }
     ]
 }

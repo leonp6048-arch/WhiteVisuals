@@ -26,7 +26,7 @@ final class Owned {
         "tidebreaker", "cape_blade", "cape_night", "cape_silver",
         "pumpkinwitch", "voidcap", "limeslime", "springfruit", "halo", "stoneguard", "desertmask", "deepsea", "bearcap", "rustplate",
         "capybara", "chicken", "frogking", "sheep", "crown", "wizard", "mushroom", "headphones", "cowboy", "astronaut",
-        "pack_silver", "pack_moon", "pack_bolt", "pack_signal", "pack_flame", "pack_jungle", "pack_zigzag", "pack_star", "pack_saturn", "pack_heart",
+        "pack_silver", "pack_moon", "pack_bolt", "pack_signal", "pack_flame", "pack_jungle", "pack_zigzag", "pack_star", "pack_heart",
         "mood_happy", "mood_angry", "mood_sad", "mood_love", "mood_wow", "mood_cool");
 
     /** Einstellungen, deren Auswahl Shop-Stücke enthält */
@@ -34,10 +34,12 @@ final class Owned {
         "backpack.design", "mood.design");
 
     private static volatile Set<String> owned = Set.of();
+    /** Dauerhaft auf diesem Rechner freigeschaltet (unlocked.json); Launcher und Server überschreiben das nicht */
+    private static volatile Set<String> unlocked = Set.of();
     private static Path file;
 
     static boolean has(String id) {
-        return !SHOP.contains(id) || owned.contains(id);
+        return !SHOP.contains(id) || owned.contains(id) || unlocked.contains(id);
     }
 
     /** Für die Auswahl im Menü: nur Freies und Gekauftes */
@@ -49,18 +51,23 @@ final class Owned {
     static void init(Path folder) {
         file = folder.resolve("account.json");
         read(file);
+        unlocked = list(folder.resolve("unlocked.json"));
     }
 
     static void read(Path source) {
+        owned = list(source);
+    }
+
+    private static Set<String> list(Path source) {
         try {
             JsonObject root = JsonParser.parseString(Files.readString(source, StandardCharsets.UTF_8)).getAsJsonObject();
             Set<String> next = new HashSet<>();
             if (root.has("owned") && root.get("owned").isJsonArray()) {
                 for (JsonElement e : root.getAsJsonArray("owned")) if (e.isJsonPrimitive() && SHOP.contains(e.getAsString())) next.add(e.getAsString());
             }
-            owned = Set.copyOf(next);
+            return Set.copyOf(next);
         } catch (Exception missing) {
-            // noch keine Datei: nur kostenlose Stücke
+            return Set.of(); // noch keine Datei: nur kostenlose Stücke
         }
     }
 

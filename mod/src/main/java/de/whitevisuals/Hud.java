@@ -172,30 +172,12 @@ public final class Hud {
                 Ui.outline(context, sx, y + 1, 20, 20, 7, Ui.alpha(color, 0.9f));
             }
         }
-        float pulse = 0.55f + 0.25f * (float) Math.sin(System.currentTimeMillis() / 220.0);
         for (int slot = 0; slot < 9; slot++) {
             ItemStack stack = client.player.getInventory().getStack(slot);
             if (stack.isEmpty()) continue;
             // Eat Helper: passendes Essen leuchtet, in der Form des gewählten Stils
             int eat = Visuals.eatHint(stack);
-            if (eat != 0) {
-                float ex = x + 2 + slot * 20, ey = y + 2;
-                switch (style) {
-                    case "minimal" -> {
-                        Ui.round(context, ex + 1, ey, 18, 18, 6, Ui.alpha(eat, pulse * 0.35f));
-                        Ui.round(context, ex + 4, ey + 17.5f, 12, 2, 1, 0xFF000000 | eat);
-                    }
-                    case "pill" -> {
-                        Ui.round(context, ex - 1, ey - 2, 20, 22, 10, Ui.alpha(eat, pulse * 0.5f));
-                        Ui.outline(context, ex - 1, ey - 2, 20, 22, 10, Ui.alpha(eat, 0.95f));
-                    }
-                    default -> {
-                        float r = style.equals("solid") ? 5 : 6;
-                        Ui.round(context, ex, ey, 18, 18, r, Ui.alpha(eat, pulse * 0.5f));
-                        Ui.outline(context, ex, ey, 18, 18, r, Ui.alpha(eat, 0.95f));
-                    }
-                }
-            }
+            if (eat != 0) Visuals.eatMark(context, x + 2 + slot * 20, y + 2, 18, eat);
             context.drawItem(stack, x + 3 + slot * 20, y + 3);
             context.drawStackOverlay(client.textRenderer, stack, x + 3 + slot * 20, y + 3);
         }
@@ -279,6 +261,8 @@ public final class Hud {
         trajectoryInfo(context);
         if (settings.enabled("crosshair") && client.options.getPerspective().isFirstPerson()) crosshair(context);
         if (client.options.getPerspective().isFirstPerson() && (FtHelper.active() || settings.enabled("waypoints") && settings.on("waypoints.arrows"))) waypointArrows(context, client);
+        WaypointMarks.draw(context, settings.get("waypoints.style"));
+        WaypointMarks.drawTnt(context);
         if (settings.enabled("group")) speakers(context, client);
 
         boxes.clear();
@@ -291,8 +275,6 @@ public final class Hud {
         if (settings.enabled("island")) element(context, "island", () -> island(context, client));
         else Music.want(false);
         element(context, "column", () -> column(context, client));
-        if (pillShown("coords", "island.iscoords")) element(context, "coordspill", () -> pill(context, Ui.Icon.PIN, 5, 5, settings.color("coords.color"),
-            "XYZ: " + client.player.getBlockX() + ", " + client.player.getBlockY() + ", " + client.player.getBlockZ(), ""));
         if (pillShown("speed", "island.isbps")) element(context, "speedpill", () -> pill(context, Ui.Icon.WING, width * 0.148f, height * 0.49f, settings.color("speed.color"),
             String.format(Locale.ROOT, "%.2f", Stats.bps()), "BPS"));
         if (settings.enabled("potions")) element(context, "potions", () -> potions(context, client));
@@ -301,12 +283,10 @@ public final class Hud {
         if (settings.enabled("itemcounter")) element(context, "itemcounter", () -> itemCounter(context, client));
         if (settings.enabled("debuginfo")) element(context, "debuginfo", () -> debugInfo(context, client));
         if (settings.enabled("deathcam") && settings.on("deathcam.banner") && Visuals.deathSeconds() >= 0) deathBanner(context, client);
-        if (Visuals.killEditTime() >= 0 && !settings.get("killedit.text").equals("none")) killEditText(context);
-        if (settings.enabled("killcards")) element(context, "killcards", () -> deckStyle() ? killDeck(context, client) : killCards(context, client));
         if (settings.enabled("hotkeys")) element(context, "hotkeys", () -> hotkeys(context, client));
-        if (settings.enabled("arraylist")) element(context, "arraylist", () -> arrayList(context));
         Tags.draw(context, SCALE);
         if (settings.enabled("notifications")) notifications(context);
+        if (settings.enabled("usetracker")) element(context, "usetracker", () -> UseTracker.draw(context, client, width, height));
         if (settings.enabled("playtime")) element(context, "playtime", () -> playtime(context, client));
         if (settings.enabled("widgets") && settings.on("widgets.gauge")) element(context, "gauge", () -> gauge(context, client));
         if (settings.enabled("widgets")) element(context, "badges", () -> badges(context, client));
@@ -336,7 +316,6 @@ public final class Hud {
         if (settings.enabled("paperdoll") && !client.player.isInvisible()) paperdoll(context, client);
         if (settings.enabled("hitmarker")) hitmarker(context);
         if (settings.enabled("bowcharge") && settings.on("bowcharge.firstperson") && client.options.getPerspective().isFirstPerson()) bowRing(context, client);
-        if (settings.enabled("killcards") && deckStyle()) killMoment(context);
         PotionGlitter.hand(context, client);
     }
 
@@ -468,6 +447,51 @@ public final class Hud {
      * Bogen spannen (Ich-Sicht): ein feiner Ring genau um das Fadenkreuz füllt sich im Uhrzeigersinn mit der Spannung,
      * voll gespannt rastet er ein (Aufleuchten, ruhiges Pulsieren). Beim Loslassen läuft ein Lichtring nach außen.
      */
+    private void bowLook(DrawContext context, String look, float cx, float cy, float size, int color, float pull, float a, long now) {
+        float ease = 1 - (1 - pull) * (1 - pull), snap = pull >= 1 ? Math.max(0, 1 - (now - bowFull) / 240f) : 0;
+        int tone = Ui.alpha(Ui.mix(Ui.mix(0xFFFFFF, color, 0.25f + 0.75f * pull), 0xFFFFFF, snap * 0.6f), a), track = Ui.alpha(0xFFFFFF, 0.16f * a);
+        switch (look) {
+            case "bcfocus" -> { // Sucher: vier Winkel ziehen sich um das Fadenkreuz zusammen
+                float d = (17 - 9 * ease + 2 * snap) * size, leg = 4.5f * size, w = 1.1f;
+                for (int sx = -1; sx <= 1; sx += 2) for (int sy = -1; sy <= 1; sy += 2) {
+                    float x = cx + sx * d, y = cy + sy * d;
+                    Ui.round(context, Math.min(x, x - sx * leg), y - w / 2, leg, w, w / 2, tone);
+                    Ui.round(context, x - w / 2, Math.min(y, y - sy * leg), w, leg, w / 2, tone);
+                }
+            }
+            case "bcbar" -> { // schmaler Balken unter dem Fadenkreuz, füllt sich von der Mitte nach außen
+                float w = 34 * size, h = 2.4f, y = cy + 13 * size;
+                Ui.round(context, cx - w / 2, y, w, h, h / 2, Ui.alpha(0x0B0C10, 0.55f * a));
+                Ui.round(context, cx - w / 2 * pull, y, w * pull, h, h / 2, tone);
+                if (snap > 0) Ui.outline(context, cx - w / 2 - 2 * snap, y - 2 * snap, w + 4 * snap, h + 4 * snap, 3, Ui.alpha(color, snap * a));
+            }
+            case "bcwings" -> { // zwei Bögen links und rechts wachsen von unten nach oben
+                float r = 13 * size;
+                int steps = Math.round(30 * size) + 10;
+                for (int side = -1; side <= 1; side += 2) for (int i = 0; i <= steps; i++) {
+                    double ang = Math.toRadians(52 - 104.0 * i / steps);
+                    float x = cx + side * (float) Math.cos(ang) * r, y = cy + (float) Math.sin(ang) * r;
+                    Ui.round(context, x - 0.7f, y - 0.7f, 1.4f, 1.4f, 0.7f, i <= steps * pull ? tone : track);
+                }
+            }
+            case "bcdots" -> { // zwölf Punkte zünden nacheinander
+                float r = (12 + 1.5f * snap) * size;
+                for (int i = 0; i < 12; i++) {
+                    double ang = -Math.PI / 2 + Math.PI * 2 * i / 12;
+                    float lit = Math.max(0, Math.min(1, pull * 12 - i)), d = (1.5f + 1.1f * lit) * (float) Math.sqrt(size);
+                    Ui.round(context, cx + (float) Math.cos(ang) * r - d / 2, cy + (float) Math.sin(ang) * r - d / 2, d, d, d / 2, lit > 0 ? Ui.alpha(Ui.mix(0xFFFFFF, color, lit), (0.3f + 0.7f * lit) * a) : track);
+                }
+            }
+            default -> { // bcarrow: drei Winkel unter dem Fadenkreuz leuchten auf und rücken nach oben
+                for (int i = 0; i < 3; i++) {
+                    float lit = Math.max(0, Math.min(1, pull * 3 - i)), y = cy + (20 - i * 5 - 2.5f * ease) * size, half = (6.5f - i) * size;
+                    int c = lit > 0 ? Ui.alpha(Ui.mix(0xFFFFFF, color, lit), (0.25f + 0.75f * lit) * a) : track;
+                    for (float d = 0; d <= half; d += 0.6f) for (int side = -1; side <= 1; side += 2) Ui.round(context, cx + side * d - 0.6f, y + d * 0.55f - 0.6f, 1.2f, 1.2f, 0.6f, c);
+                }
+            }
+        }
+    }
+
     private void bowRing(DrawContext context, MinecraftClient client) {
         long now = System.currentTimeMillis();
         float pull = WorldFx.pull(client.player);
@@ -479,7 +503,10 @@ public final class Hud {
         float size = settings.number("bowcharge.size") / 100f, bright = Math.min(1, settings.number("bowcharge.brightness") / 100f);
         int color = settings.color("bowcharge.color");
         float r = 10 * size;
-        if (bowShown > 0.01f) {
+        String look = settings.get("bowcharge.style");
+        if (!look.equals("bcring")) {
+            if (bowShown > 0.01f) bowLook(context, look, cx, cy, size, color, Math.min(1, pull), bowShown * bright, now);
+        } else if (bowShown > 0.01f) {
             float a = bowShown * bright;
             Ui.circle(context, cx - r, cy - r, 2 * r, 1, Ui.alpha(0xFFFFFF, 0.16f * a)); // Spur
             int steps = 96, filled = Math.round(steps * Math.min(1, pull));
@@ -607,19 +634,17 @@ public final class Hud {
             all.putAll(Visuals.friends.all());
         }
         int accent = settings.color("friends.color");
-        int w = 152, h = 20;
-        int shown = 0;
+        int w = 160, h = all.isEmpty() ? 38 : 19, shown = 0;
         for (String name : all.keySet()) {
             if (shown++ == 4) break;
-            h += friendHeight(client, name);
+            h += friendHeight(client, name) + 4;
         }
-        if (all.isEmpty()) h += 14;
         context.createNewRootLayer();
         // rechts neben den Knöpfen des Spiels (204 breit, mittig): so verkleinert, dass nichts überlappt
-        float room = (context.getScaledWindowWidth() - 214) / 2f - 8, fit = Math.min(1, Math.min(room / w, (context.getScaledWindowHeight() - 16f) / h));
+        float room = (context.getScaledWindowWidth() - 214) / 2f - 8, fit = Math.min(1, Math.min(room / w, (context.getScaledWindowHeight() - 40f) / h));
         var matrices = context.getMatrices();
         matrices.pushMatrix();
-        matrices.translate(context.getScaledWindowWidth() - 8 - w * fit, 8);
+        matrices.translate(context.getScaledWindowWidth() - 8 - w * fit, 32); // unter dem Knopf „Deine Konten“
         matrices.scale(fit, fit);
         try {
             drawFriends(context, client, all, accent, w, h);
@@ -640,32 +665,28 @@ public final class Hud {
         return remote == null ? null : OnlineClient.online.inventories.get(remote.uuid());
     }
 
-    /** Geteiltes Inventar: Kopf, Rüstung, drei Inventar-Reihen, Schnellleiste; nur in der Nähe: Kopf und Rüstung; sonst nur die Kopfzeile */
+    /** Kopfzeile, dazu Rüstung und Hände (in der Nähe oder geteilt) und das ganze Inventar (nur geteilt) */
     private static int friendHeight(MinecraftClient client, String name) {
-        return sharedInventory(name) != null ? 104 + (friendLook(name).isEmpty() ? 0 : 12) : nearby(client, name) != null ? 40 : 22;
+        return sharedInventory(name) != null ? 116 : nearby(client, name) != null ? 45 : 22;
     }
 
-    /** Getragene Cosmetics eines Freundes (Name je Platz), leer wenn unbekannt */
-    private static List<String> friendLook(String name) {
-        Online.Friend remote = OnlineClient.online == null ? null : OnlineClient.online.friend(name);
-        java.util.Map<String, String> look = remote == null ? null : OnlineClient.online.looks.get(remote.uuid());
-        List<String> worn = new ArrayList<>();
-        if (look != null) for (String id : look.values()) if (id != null && !id.isEmpty() && !id.equals("none")) worn.add(Text.translatable("whitevisuals.choice." + id).getString());
-        return worn;
-    }
-
-    private static final float PITCH = 15.5f;
+    private static final float PITCH = 16.5f;
     private static final net.minecraft.util.Identifier FIN = net.minecraft.util.Identifier.of("whitevisuals", "textures/gui/fin.png");
 
     private static void drawFriends(DrawContext context, MinecraftClient client, java.util.Map<String, String> all, int accent, int w, int h) {
-        Ui.black(context, 0, 0, w, h, 10, accent, 0.95f);
-        Ui.icon(context, Ui.Icon.PERSON, 8, 6, 8, WHITE);
-        Ui.signature(context, Text.translatable("whitevisuals.module.friends").getString(), 20, 6.5f, WHITE);
+        // Überschrift und je Freund eine eigene Glasfläche, wie die Spalten im Modulmenü
+        Ui.glass(context, 0, 0, w, 15, 7.5f, 1);
+        Ui.icon(context, Ui.Icon.PERSON, 7, 4, 7, WHITE);
+        Ui.bold(context, Text.translatable("whitevisuals.module.friends").getString(), 18, 3.8f, WHITE);
+        String count = String.valueOf(all.size());
+        Ui.text(context, count, w - 8 - Ui.width(count), 3.8f, SOFT);
         if (all.isEmpty()) {
-            Ui.text(context, Text.translatable("whitevisuals.friends.empty").getString(), 8, 24, SOFT);
+            Ui.glass(context, 0, 19, w, 19, 8, 1);
+            Ui.text(context, Ui.fit(Text.translatable("whitevisuals.friends.empty").getString(), w - 16), 8, 24.5f, SOFT);
             return;
         }
-        int fy = 18, shown = 0;
+        float fy = 19;
+        int shown = 0;
         for (var entry : all.entrySet()) {
             if (shown++ == 4) break;
             String name = entry.getKey(), nick = entry.getValue().isEmpty() ? name : entry.getValue();
@@ -673,56 +694,58 @@ public final class Hud {
             Online.Friend remote = OnlineClient.online == null ? null : OnlineClient.online.friend(name);
             List<Online.Item> shared = sharedInventory(name);
             int rowH = friendHeight(client, name);
-            Ui.round(context, 5, fy, w - 10, rowH - 4, 7, 0x0DFFFFFF);
-            Ui.outline(context, 5, fy, w - 10, rowH - 4, 7, 0x12FFFFFF);
-            // Kopfzeile: Gesicht, Punkt für online, Name, Ort bzw. Zustand
+            Ui.glass(context, 0, fy, w, rowH, 9, 1);
             boolean online = friend != null || remote != null && remote.online();
-            if (friend != null) PlayerSkinDrawer.draw(context, friend.getSkin(), 9, fy + 4, 10);
-            else Ui.round(context, 9, fy + 4, 10, 10, 3, 0xFF2A2A30);
-            Ui.round(context, 17, fy + 12, 3, 3, 1.5f, online ? 0xFF4DFF88 : 0xFF55555E);
-            String shownName = Ui.fit(nick, 62);
-            Ui.signature(context, shownName, 24, fy + 5, 0xFF000000 | accent);
+            if (friend != null) PlayerSkinDrawer.draw(context, friend.getSkin(), 7, Math.round(fy) + 5, 12);
+            else Ui.icon(context, Ui.Icon.PERSON, 8, fy + 6, 10, online ? WHITE : 0xFF6C6C76);
+            String shownName = Ui.fit(friend != null && entry.getValue().isEmpty() ? friend.getName().getString() : nick, 74);
+            Ui.bold(context, shownName, 24, fy + 7, 0xFF000000 | accent);
             String where = friend != null ? String.format(Locale.ROOT, "%.0f m", client.player.distanceTo(friend))
                 : remote == null ? Text.translatable("whitevisuals.friends.local").getString()
                 : !remote.online() ? Text.translatable("whitevisuals.friends.offline").getString()
-                : shared == null ? Text.translatable("whitevisuals.friends.noshare").getString() : remote.server().isEmpty() ? "Online" : remote.server();
-            Ui.text(context, Ui.fit(where, w - 34 - Ui.boldWidth(shownName)), 28 + Ui.boldWidth(shownName), fy + 5, SOFT);
+                : remote.server().isEmpty() ? "Online" : remote.server();
+            where = Ui.fit(where, w - 44 - Ui.boldWidth(shownName));
+            Ui.text(context, where, w - 15 - Ui.width(where), fy + 7, SOFT);
+            Ui.round(context, w - 11, fy + 9, 4, 4, 2, online ? 0xFF4DFF88 : 0xFF55555E);
             if (rowH > 22) {
                 // Rüstung, Haupt- und Zweithand: in der Nähe aus der Welt, sonst aus der Übertragung; Inventar 9–35, Schnellleiste 0–8
                 ItemStack[] gear = new ItemStack[6], items = new ItemStack[36];
                 java.util.Arrays.fill(items, ItemStack.EMPTY);
                 EquipmentSlot[] slots = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND};
                 for (int i = 0; i < 6; i++) gear[i] = friend != null ? friend.getEquippedStack(slots[i]) : ItemStack.EMPTY;
+                int selected = shared == null || remote == null ? -1 : Math.max(0, Math.min(8, OnlineClient.online.selectedSlots.getOrDefault(remote.uuid(), 0)));
                 if (shared != null) {
                     for (Online.Item item : shared) {
                         ItemStack stack = OnlineClient.stack(item);
                         if (item.slot() < 36) items[item.slot()] = stack;
                         else if (friend == null && item.slot() <= 40) gear[item.slot() == 40 ? 5 : 39 - item.slot()] = stack;
                     }
-                    // Haupthand: der gewählte Platz der Schnellleiste (in der Nähe kommt sie aus der Welt)
-                    if (friend == null && remote != null) gear[4] = items[Math.max(0, Math.min(8, OnlineClient.online.selectedSlots.getOrDefault(remote.uuid(), 0)))];
+                    if (friend == null && selected >= 0) gear[4] = items[selected];
                 }
-                float gy = fy + 17;
-                for (int i = 0; i < 6; i++) slot(context, 9 + i * PITCH, gy, gear[i], i >= 4 ? Ui.alpha(accent, 0.16f) : 0x14FFFFFF);
-                if (shared != null) for (int row = 0; row < 3; row++) {
-                    for (int col = 0; col < 9; col++) slot(context, 9 + col * PITCH, gy + 18 + row * PITCH, items[9 + row * 9 + col], 0x0AFFFFFF);
-                }
-                if (shared != null) for (int col = 0; col < 9; col++) slot(context, 9 + col * PITCH, gy + 18 + 3 * PITCH + 3, items[col], 0x14FFFFFF); // Schnellleiste, leicht abgesetzt
-                List<String> worn = shared != null ? friendLook(name) : List.of();
-                if (!worn.isEmpty()) { // getragene Cosmetics als eine Zeile unter der Schnellleiste
-                    Ui.icon(context, Ui.Icon.SPARK, 9, gy + 18 + 4 * PITCH + 6, 7, Ui.alpha(accent, 0.9f));
-                    Ui.text(context, Ui.fit(String.join(" · ", worn), w - 32), 19, gy + 18 + 4 * PITCH + 6, SOFT);
+                float left = (w - 8 * PITCH - 15) / 2f, gy = fy + 24;
+                for (int i = 0; i < 4; i++) slot(context, left + i * PITCH, gy, gear[i], 0x12FFFFFF);
+                slot(context, left + 7 * PITCH, gy, gear[4], Ui.alpha(accent, 0.2f)); // Hände rechts, wie man sie hält
+                slot(context, left + 8 * PITCH, gy, gear[5], 0x12FFFFFF);
+                if (shared != null) {
+                    for (int row = 0; row < 3; row++) for (int col = 0; col < 9; col++) slot(context, left + col * PITCH, gy + 20 + row * PITCH, items[9 + row * 9 + col], 0x0AFFFFFF);
+                    for (int col = 0; col < 9; col++) {
+                        slot(context, left + col * PITCH, gy + 23 + 3 * PITCH, items[col], col == selected ? Ui.alpha(accent, 0.2f) : 0x12FFFFFF);
+                    }
                 }
             }
-            fy += rowH;
+            fy += rowH + 4;
         }
     }
 
     /** Ein Fach der Freundes-Karte: Glasfeld, Gegenstand verkleinert, Anzahl ab 2 */
     private static void slot(DrawContext context, float x, float y, ItemStack stack, int fill) {
-        Ui.round(context, x, y, 14, 14, 3, fill);
+        Ui.round(context, x, y, 15, 15, 4, fill);
         if (stack.isEmpty()) return;
-        itemAt(context, stack, x + 1, y + 1, 0.75f);
+        itemAt(context, stack, x + 1.1f, y + 1.1f, 0.8f);
+        if (stack.isDamaged()) {
+            Ui.round(context, x + 2.5f, y + 13, 10, 1, 0.5f, 0x80000000);
+            Ui.round(context, x + 2.5f, y + 13, Math.max(1, 10f * (stack.getMaxDamage() - stack.getDamage()) / stack.getMaxDamage()), 1, 0.5f, 0xFF000000 | stack.getItemBarColor());
+        }
         if (stack.getCount() > 1) {
             String count = String.valueOf(stack.getCount());
             Ui.text(context, count, x + 14.5f - Ui.width(count), y + 7.5f, WHITE);
@@ -882,17 +905,14 @@ public final class Hud {
     private Element previewElement(DrawContext context, MinecraftClient client, String module) {
         return switch (module) {
             case "island" -> () -> island(context, client);
-            case "coords" -> () -> pill(context, Ui.Icon.PIN, 5, 5, settings.color("coords.color"),
-                "XYZ: " + client.player.getBlockX() + ", " + client.player.getBlockY() + ", " + client.player.getBlockZ(), "");
+            case "usetracker" -> () -> UseTracker.draw(context, client, width, height);
             case "speed" -> () -> pill(context, Ui.Icon.WING, 5, 5, settings.color("speed.color"), String.format(Locale.ROOT, "%.2f", Stats.bps()), "BPS");
             case "potions" -> () -> potions(context, client);
             case "inventory" -> () -> inventory(context, client);
             case "enchants" -> () -> enchants(context, client);
             case "itemcounter" -> () -> itemCounter(context, client);
             case "debuginfo" -> () -> debugInfo(context, client);
-            case "killcards" -> () -> deckStyle() ? killDeck(context, client) : killCards(context, client);
             case "hotkeys" -> () -> hotkeys(context, client);
-            case "arraylist" -> () -> arrayList(context);
             case "playtime" -> () -> playtime(context, client);
             case "widgets" -> () -> settings.on("widgets.gauge") ? gauge(context, client) : badges(context, client);
             case "keystrokes" -> () -> keystrokes(context, client);
@@ -1017,10 +1037,8 @@ public final class Hud {
     /** Linke Spalte: Wasserzeichen, FPS, Koordinaten, Sättigung, Treffer, Wegpunkte, Abklingzeiten */
     private float[] column(DrawContext context, MinecraftClient client) {
         columnWidth = 0;
-        int y = pillShown("coords", "island.iscoords") && settings.number("layout.coordspill.x") < 0 ? 26 : 5; // Platz für die Koordinaten-Pille
+        int y = 5;
         if (settings.enabled("watermark")) y = chip(context, 5, y, Ui.Icon.LOGO, "Aetheris", settings.color("watermark.color"));
-        if (settings.enabled("fps")) y = fps(context, client, y);
-        if (settings.enabled("coords") && !Ui.clean) y = chip(context, 5, y, Ui.Icon.PIN, position(client), settings.color("coords.color"));
         if (settings.enabled("saturation")) {
             var hunger = client.player.getHungerManager();
             y = chip(context, 5, y, Ui.Icon.HEART, String.format(Locale.ROOT, "%s %.1f  ·  %d / 20",
@@ -1401,48 +1419,6 @@ public final class Hud {
         return new float[] {x, y, w, h};
     }
 
-    /** Einblenden je Modul (0..1), damit neu eingeschaltete Einträge hereingleiten und ausgeschaltete hinausgleiten */
-    private final java.util.Map<String, Float> listShown = new java.util.HashMap<>();
-    /** Module, die immer laufen oder nur Menüs betreffen: nicht in der Liste */
-    private static final java.util.Set<String> LIST_HIDDEN = java.util.Set.of("island", "mainmenu", "menuwaves", "arraylist", "serverguard", "online", "discord", "customsounds", "vanillaplus");
-
-    /** Modulliste: alle eingeschalteten Module rechts oben, nach Breite sortiert, gleiten herein und hinaus */
-    private float[] arrayList(DrawContext context) {
-        boolean left = settings.get("arraylist.side").equals("left"), rainbow = settings.on("arraylist.rainbow"), background = settings.on("arraylist.background");
-        boolean byName = settings.get("arraylist.sort").equals("name");
-        int color = settings.color("arraylist.color");
-        java.util.List<String> names = new java.util.ArrayList<>();
-        for (String id : Catalog.MODULES.keySet()) {
-            if (LIST_HIDDEN.contains(id)) continue;
-            float shown = listShown.getOrDefault(id, 0f);
-            shown += ((settings.enabled(id) ? 1 : 0) - shown) * 0.2f;
-            if (shown < 0.01f) {
-                listShown.remove(id);
-                continue;
-            }
-            listShown.put(id, shown);
-            names.add(id);
-        }
-        if (names.isEmpty()) return null;
-        java.util.Map<String, String> label = new java.util.HashMap<>();
-        for (String id : names) label.put(id, Text.translatable("whitevisuals.module." + id).getString());
-        names.sort(byName ? java.util.Comparator.comparing(label::get) : java.util.Comparator.comparing((String id) -> -Ui.width(label.get(id))));
-        float y = 4, widest = 0, top = y;
-        for (String id : names) widest = Math.max(widest, Ui.width(label.get(id)) + 10);
-        long now = System.currentTimeMillis();
-        for (int i = 0; i < names.size(); i++) {
-            String id = names.get(i), text = label.get(id);
-            float shown = listShown.get(id), w = Ui.width(text) + 10, h = 11 * shown;
-            float x = left ? 4 - (1 - shown) * w : width - 4 - w + (1 - shown) * w;
-            int tone = rainbow ? java.awt.Color.HSBtoRGB(((now / 4000f) + i * 0.06f) % 1f, 0.55f, 1f) & 0xFFFFFF : color;
-            if (background) Ui.round(context, x, y, w, h, 0, Ui.alpha(0x050507, 0.55f * shown));
-            Ui.round(context, left ? x : x + w - 1.5f, y, 1.5f, h, 0, Ui.alpha(tone, shown));
-            if (shown > 0.4f) Ui.text(context, text, x + 5, y + (h - 9) / 2 + 0.5f, Ui.alpha(Ui.mix(0xFFFFFF, tone, 0.35f), shown));
-            y += h;
-        }
-        return new float[] {left ? 4 : width - 4 - widest, top, widest, y - top};
-    }
-
     private static final long SESSION_START = System.currentTimeMillis();
 
     /** Spielzeit: seit dem Start des Spiels und Uhrzeit */
@@ -1458,312 +1434,6 @@ public final class Hud {
         Ui.icon(context, Ui.Icon.CLOCK, x + 6, y + (h - 9) / 2, 9, 0xFF000000 | color);
         Ui.text(context, text, x + 19, y + (h - 8) / 2, WHITE);
         return new float[] {x, y, w, h};
-    }
-
-    /**
-     * Text des Kill-Edits: Zeile tippt sich Buchstabe für Buchstabe ein, ruckt auf jeden Schlag kurz größer, mit Balken oben und
-     * unten wie im Kino; am Ende blendet alles aus.
-     */
-    private void killEditText(DrawContext context) {
-        float t = Visuals.killEditTime(), k = Visuals.killEditStrength(), flash = Visuals.killEditFlash();
-        String mode = settings.get("killedit.text");
-        String name = Visuals.killEditName().toUpperCase(Locale.ROOT);
-        String line = mode.equals("name") ? name : mode.equals("eliminated") ? Text.translatable("whitevisuals.killedit.eliminated").getString().toUpperCase(Locale.ROOT)
-            : Text.translatable("whitevisuals.killedit.eliminated").getString().toUpperCase(Locale.ROOT) + "  ·  " + name;
-        int shown = Math.min(line.length(), (int) (t * 28)); // tippt sich ein
-        String part = line.substring(0, shown);
-        int color = settings.color("killedit.color");
-        float bars = 26 * k; // Kino-Balken
-        Ui.round(context, 0, 0, width, bars, 0, Ui.alpha(0x000000, 0.92f * k));
-        Ui.round(context, 0, height - bars, width, bars, 0, Ui.alpha(0x000000, 0.92f * k));
-        float scale = 2.4f * (1 + flash * 0.12f);
-        Matrix3x2fStack matrices = context.getMatrices();
-        matrices.pushMatrix();
-        matrices.translate(width / 2f, height / 2f - 20);
-        matrices.scale(scale, scale);
-        float w = Ui.boldWidth(line);
-        Ui.bold(context, part, -w / 2 + 0.6f, 0.6f, Ui.alpha(color, 0.8f * k)); // farbiger Versatz dahinter
-        Ui.bold(context, part, -w / 2, 0, Ui.alpha(0xFFFFFF, k));
-        matrices.popMatrix();
-        Ui.round(context, width / 2f - w * scale / 2, height / 2f - 20 + 12 * scale, w * scale * Math.min(1, t * 1.5f), 1.5f, 0, Ui.alpha(color, k));
-    }
-
-    /** Letzte Kills für die Kill-Karten: Name, Waffe, Zeitpunkt */
-    private record KillCard(String name, ItemStack weapon, long at, boolean player) {}
-    private static final java.util.Deque<KillCard> KILL_CARDS = new java.util.ArrayDeque<>();
-
-    /** Aus WorldFx: das zuletzt getroffene Ziel ist gestorben */
-    static void killed(net.minecraft.entity.LivingEntity victim, ItemStack weapon) {
-        KILL_CARDS.addFirst(new KillCard(victim.getName().getString(), weapon.copy(), System.currentTimeMillis(), victim instanceof net.minecraft.entity.player.PlayerEntity));
-        while (KILL_CARDS.size() > 5) KILL_CARDS.removeLast();
-        Settings s = Visuals.settings;
-        if (s == null || !(victim instanceof net.minecraft.entity.player.PlayerEntity) && !s.on("killcards.mobs")) return;
-        long now = System.currentTimeMillis();
-        if (now - deckLast > s.number("killcards.reset") * 1000) deckCount = 0; // neue Runde
-        deckCount++;
-        deckLast = now;
-        deckBorn = now;
-        momentAt = s.on("killcards.effect") ? now : 0;
-    }
-
-    /* ---------- Kill-Karten wie in CS2: je Kill eine Karte mit Muster und Nummer, gestapelt wie ein Blatt Karten ---------- */
-
-    private static int deckCount;
-    private static long deckLast, deckBorn, momentAt;
-    /** Mitte der vordersten Karte auf dem Bildschirm und ihr Maßstab (vom letzten Bild), Ziel des Flugs */
-    private static float deckX = -1, deckY, deckScale = 1;
-    private static final float CARD_W = 22, CARD_H = 31, MOMENT = 1150;
-
-    private boolean deckStyle() {
-        return !settings.get("killcards.style").equals("feed");
-    }
-
-    /** Stärke des Zeitlupen-Moments 0…1 (für den Shader killslow) */
-    static float killSlow() {
-        if (momentAt == 0 || Visuals.settings == null || !Visuals.settings.enabled("killcards")) return 0;
-        float t = (System.currentTimeMillis() - momentAt) / MOMENT;
-        if (t >= 1) return 0;
-        return Math.min(1, Math.min(t / 0.07f, (1 - t) / 0.35f));
-    }
-
-    static int killSlowTint() {
-        return Visuals.settings.color("killcards.edge");
-    }
-
-    /** Leiste mit dem Stapel: links neben der Schnellleiste, die neueste Karte vorn; ältere ragen gefächert dahinter hervor */
-    private float[] killDeck(DrawContext context, MinecraftClient client) {
-        long now = System.currentTimeMillis();
-        boolean editor = client.currentScreen instanceof HudEditorScreen || client.currentScreen instanceof MenuScreen; // Vorschau: Beispiel-Stapel
-        if (client.player != null && client.player.isDead()) deckCount = 0;
-        if (deckCount > 0 && now - deckLast > settings.number("killcards.reset") * 1000) deckCount = 0;
-        int count = editor && deckCount == 0 ? 3 : deckCount;
-        float idle = (now - deckLast) / 1000f, hide = editor ? 1 : Math.max(0, Math.min(1, (settings.number("killcards.reset") - idle) / 0.8f));
-        if (count == 0 || hide <= 0) {
-            deckX = -1;
-            return null;
-        }
-        int color = settings.color("killcards.color");
-        float s = 1 / SCALE, cw = CARD_W * s, ch = CARD_H * s;
-        float right = width / 2f - 128 * s, bottom = height - 5 * s, frontX = right - cw / 2, frontY = bottom - ch / 2;
-        // Leiste: schmales Glas unter dem Stapel, Zähler rechts
-        int shown = Math.min(5, count);
-        float trayW = cw + (shown - 1) * 8 * s + 34 * s, trayX = right - trayW + 30 * s;
-        Ui.card(context, trayX - 4 * s, bottom - 12 * s, trayW + 4 * s, 13 * s, 6.5f * s, color, 0.8f * hide);
-        Ui.round(context, trayX, bottom - 7 * s, trayW - 8 * s, 1.2f * s, 0.6f * s, Ui.alpha(color, 0.5f * hide));
-        String label = "×" + count;
-        Ui.bold(context, label, right + 4 * s, bottom - 10 * s, Ui.alpha(0xFFFFFF, hide));
-        // Karte, die gerade noch fliegt, erscheint erst nach der Landung im Stapel
-        float flight = momentAt == 0 ? 1 : (now - momentAt) / MOMENT;
-        boolean landing = !editor && flight < 1 && momentAt == deckBorn;
-        var m = context.getMatrices();
-        for (int i = shown - 1; i >= 0; i--) {
-            int number = count - i;
-            if (i == 0 && landing) continue;
-            float bump = i == 0 ? bump(now - deckBorn - (momentAt == deckBorn ? (long) (MOMENT * 0.86f) : 0)) : 0;
-            m.pushMatrix();
-            m.translate(frontX - i * 8 * s, frontY - i * 2.2f * s - bump * 3 * s);
-            m.rotate((float) Math.toRadians(-7 * i + bump * 4));
-            m.scale(s * (1 + bump * 0.12f), s * (1 + bump * 0.12f));
-            drawCard(context, number, color, hide * (i == 0 ? 1 : 0.92f - i * 0.08f), i == 0);
-            m.popMatrix();
-        }
-        // Ziel des Flugs: Mitte der vordersten Karte in Bildschirm-Koordinaten
-        org.joml.Vector2f at = m.transformPosition(frontX, frontY, new org.joml.Vector2f());
-        deckX = at.x;
-        deckY = at.y;
-        deckScale = m.m00() * s;
-        // Landung ohne Zeitlupe: kleiner Lichtstoß an der vordersten Karte
-        long sinceBorn = now - deckBorn - (momentAt == deckBorn ? (long) (MOMENT * 0.86f) : 0);
-        if (sinceBorn >= 0 && sinceBorn < 450 && !landing) burst(context, frontX, frontY, ch * 0.9f, sinceBorn / 450f, color);
-        return new float[] {trayX - 4 * s - (shown - 1) * 2 * s, frontY - ch / 2 - (shown - 1) * 2.2f * s - 3 * s, trayW + 4 * s + 30 * s, ch + (shown - 1) * 2.2f * s + 6 * s};
-    }
-
-    /** Kleiner Hüpfer nach dem Erscheinen: 0 → 1 → 0 in 0,35 s */
-    private static float bump(long ms) {
-        if (ms < 0 || ms > 350) return 0;
-        float t = ms / 350f;
-        return (float) Math.sin(t * Math.PI) * (1 - t);
-    }
-
-    /**
-     * Eine Karte um (0, 0), Größe CARD_W × CARD_H: dunkler Grund mit diagonalem Muster in der Farbe, Neonkante,
-     * große Nummer in der Mitte, kleine Nummern in den Ecken wie bei Spielkarten.
-     */
-    private void drawCard(DrawContext context, int number, int color, float alpha, boolean front) {
-        float w = CARD_W, h = CARD_H, x = -w / 2, y = -h / 2, r = 3.2f;
-        Ui.round(context, x + 1.2f, y + 1.8f, w, h, r, Ui.alpha(0x000000, 0.45f * alpha)); // Schatten
-        if (settings.on("killcards.glow") && front) glow(context, x, y, w, h, r, color, 0.55f * alpha);
-        Ui.round(context, x, y, w, h, r, Ui.alpha(Ui.mix(0x0C0C12, color, 0.14f), 0.97f * alpha));
-        // Muster: nur innerhalb des Rahmens (ohne Schere, damit gedrehte Karten sauber bleiben)
-        int pattern = Ui.alpha(color, 0.22f * alpha);
-        float ix = x + 2.5f, iy = y + 2.5f, iw = w - 5, ih = h - 5;
-        switch (settings.get("killcards.pattern")) {
-            case "pdots" -> {
-                for (float py = iy + 1.5f; py < iy + ih - 0.5f; py += 3) for (float px = ix + ((py - iy) % 6 < 3 ? 1.5f : 3f); px < ix + iw - 0.5f; px += 3)
-                    Ui.round(context, px - 0.5f, py - 0.5f, 1, 1, 0.5f, pattern);
-            }
-            case "pgrid" -> {
-                for (float px = ix + 3; px < ix + iw; px += 3.5f) Ui.round(context, px, iy, 0.5f, ih, 0, pattern);
-                for (float py = iy + 3; py < iy + ih; py += 3.5f) Ui.round(context, ix, py, iw, 0.5f, 0, pattern);
-            }
-            case "pchevron" -> {
-                for (float py = iy - 2; py < iy + ih; py += 4) for (float px = ix; px < ix + iw; px += 0.8f) {
-                    float yy = py + Math.abs(px - (ix + iw / 2)) * 0.6f;
-                    if (yy > iy && yy < iy + ih - 0.6f) Ui.round(context, px, yy, 0.8f, 0.8f, 0, pattern);
-                }
-            }
-            default -> { // Streifen diagonal
-                for (float k = -ih; k < iw; k += 3.2f) for (float t = 0; t < ih; t += 0.8f) {
-                    float px = ix + k + t * 0.75f, py = iy + t;
-                    if (px > ix && px < ix + iw - 0.6f) Ui.round(context, px, py, 0.8f, 0.8f, 0, pattern);
-                }
-            }
-        }
-        Ui.outline(context, x + 1.5f, y + 1.5f, w - 3, h - 3, r - 1, Ui.alpha(color, 0.35f * alpha));
-        Ui.outline(context, x, y, w, h, r, Ui.alpha(Ui.mix(color, 0xFFFFFF, front ? 0.35f : 0.1f), 0.95f * alpha));
-        String n = String.valueOf(number);
-        var m = context.getMatrices();
-        float big = n.length() > 1 ? 1.35f : 1.75f;
-        m.pushMatrix();
-        m.translate(-Ui.boldWidth(n) * big / 2, -4.6f * big);
-        m.scale(big, big);
-        Ui.bold(context, n, 0.6f, 0.6f, Ui.alpha(color, 0.8f * alpha));
-        Ui.bold(context, n, 0, 0, Ui.alpha(0xFFFFFF, alpha));
-        m.popMatrix();
-        m.pushMatrix();
-        m.translate(x + 2.3f, y + 2.1f);
-        m.scale(0.45f, 0.45f);
-        Ui.bold(context, n, 0, 0, Ui.alpha(0xFFFFFF, 0.85f * alpha));
-        m.popMatrix();
-        m.pushMatrix();
-        m.translate(x + w - 2.3f, y + h - 2.1f);
-        m.rotate((float) Math.PI);
-        m.scale(0.45f, 0.45f);
-        Ui.bold(context, n, 0, 0, Ui.alpha(0xFFFFFF, 0.85f * alpha));
-        m.popMatrix();
-    }
-
-    /** Kleine weiße Neon-Explosion um (cx, cy): Ring läuft aus, kurze Strahlen, Funken; t 0…1 */
-    private static void burst(DrawContext context, float cx, float cy, float size, float t, int color) {
-        float ease = 1 - (1 - t) * (1 - t) * (1 - t), fade = 1 - t;
-        float out = size * (0.35f + 0.9f * ease);
-        Ui.circle(context, cx - out, cy - out, 2 * out, 1.2f + 1.4f * fade, Ui.alpha(Ui.mix(0xFFFFFF, color, 0.25f), 0.9f * fade));
-        Ui.round(context, cx - size * 0.3f * fade, cy - size * 0.3f * fade, size * 0.6f * fade, size * 0.6f * fade, size * 0.3f * fade, Ui.alpha(0xFFFFFF, 0.5f * fade));
-        for (int i = 0; i < 12; i++) {
-            double a = Math.PI * 2 * i / 12 + (i % 2) * 0.12;
-            float from = size * (0.25f + 0.8f * ease), len = size * (i % 2 == 0 ? 0.45f : 0.25f) * fade;
-            for (float d = 0; d < len; d += 0.9f) {
-                float px = cx + (float) Math.cos(a) * (from + d), py = cy + (float) Math.sin(a) * (from + d);
-                Ui.round(context, px - 0.6f, py - 0.6f, 1.2f, 1.2f, 0.6f, Ui.alpha(i % 3 == 0 ? color : 0xFFFFFF, fade * (1 - d / Math.max(1, len))));
-            }
-        }
-    }
-
-    /** Kill-Moment in Bildschirm-Koordinaten: große Karte in der Mitte mit Explosion, dann Flug hinunter in den Stapel */
-    private void killMoment(DrawContext context) {
-        if (momentAt == 0) return;
-        float t = (System.currentTimeMillis() - momentAt) / MOMENT;
-        if (t >= 1) return;
-        int color = settings.color("killcards.color");
-        float cx = context.getScaledWindowWidth() / 2f, cy = context.getScaledWindowHeight() * 0.42f, big = 2.6f;
-        float x = cx, y = cy, scale, turn;
-        if (t < 0.3f) { // Erscheinen mit Überschwinger und leichter Drehung
-            float k = t / 0.3f;
-            scale = big * Visuals.easeOutBack(k);
-            turn = (1 - k) * -14;
-        } else if (t < 0.62f) { // kurz stehen, leise schweben
-            scale = big;
-            turn = (float) Math.sin((t - 0.3f) * 12) * 1.5f;
-            y -= (t - 0.3f) * 10;
-        } else { // Flug in den Stapel: erst leicht hoch, dann im Bogen hinunter
-            float k = (t - 0.62f) / 0.38f, e = k < 0.5f ? 4 * k * k * k : 1 - (float) Math.pow(-2 * k + 2, 3) / 2;
-            float tx = deckX < 0 ? cx - 150 : deckX, ty = deckX < 0 ? context.getScaledWindowHeight() - 30 : deckY;
-            float sy = cy - 3.2f;
-            x = cx + (tx - cx) * e;
-            y = sy + (ty - sy) * e - (float) Math.sin(k * Math.PI) * 30;
-            scale = big + (deckScale - big) * e;
-            turn = 1.5f - 10 * (float) Math.sin(k * Math.PI);
-        }
-        if (t < 0.45f) burst(context, cx, cy, 42, t / 0.45f, color);
-        var m = context.getMatrices();
-        m.pushMatrix();
-        m.translate(x, y);
-        m.rotate((float) Math.toRadians(turn));
-        m.scale(scale, scale);
-        drawCard(context, Math.max(1, deckCount), color, Math.min(1, t / 0.05f), true);
-        m.popMatrix();
-    }
-
-    /** Kill-Karten oben rechts im Stil eines Killfeeds: Waffe, Totenkopf-Strich, Name; gleiten ein und verblassen nach 6 s */
-    private float[] killCards(DrawContext context, MinecraftClient client) {
-        long now = System.currentTimeMillis();
-        KILL_CARDS.removeIf(card -> now - card.at() > 6000);
-        boolean mobs = settings.on("killcards.mobs"), glow = settings.on("killcards.glow");
-        java.util.List<KillCard> shown = new java.util.ArrayList<>();
-        for (KillCard card : KILL_CARDS) if (card.player() || mobs) shown.add(card);
-        if (shown.isEmpty() && client.currentScreen instanceof HudEditorScreen) shown.add(new KillCard("Steve", new ItemStack(net.minecraft.item.Items.NETHERITE_SWORD), now - 1000, true));
-        if (shown.isEmpty()) return null;
-        int color = settings.color("killcards.color");
-        float w = 0;
-        for (KillCard card : shown) w = Math.max(w, Ui.boldWidth(card.name()) + 44);
-        float x = width - w - 5, y = 40 / SCALE, top = y;
-        for (KillCard card : shown) {
-            float age = (now - card.at()) / 1000f;
-            float in = Math.min(1, age / 0.25f), fade = Math.min(1, (6 - age) / 0.8f), slide = (1 - in) * (1 - in) * 30;
-            if (glow) Ui.outline(context, x + slide - 1, y - 1, w + 2, 20, 9, Ui.alpha(color, 0.35f * fade));
-            Ui.card(context, x + slide, y, w, 18, 8, color, 0.9f * fade);
-            Ui.round(context, x + slide + 2, y + 4, 2, 10, 1, Ui.alpha(color, fade)); // Farbstrich links
-            itemAt(context, card.weapon(), x + slide + 6, y + 2, 0.8f);
-            Ui.icon(context, Ui.Icon.TARGET, x + slide + 21, y + 5, 8, Ui.alpha(0xFF4D5E, fade));
-            Ui.signature(context, card.name(), x + slide + 33, y + 5, Ui.alpha(0xFFFFFF, fade));
-            y += 21;
-        }
-        return new float[] {x, top, w, y - top - 3};
-    }
-
-    /** FPS-Verlauf der letzten 15 Sekunden (vier Werte je Sekunde) */
-    private final float[] fpsHistory = new float[60];
-    private int fpsHead;
-    private long fpsSampled;
-
-    /**
-     * FPS-Anzeige nach Wunsch: Beschriftung (fps, FPS, nur Zahl), Ping an/aus, Farbe nach Ziel-FPS (grün, gelb, rot) und ein
-     * kleiner Verlauf der letzten 15 Sekunden in der Pille
-     */
-    private int fps(DrawContext context, MinecraftClient client, int y) {
-        int fps = client.getCurrentFps();
-        long now = System.currentTimeMillis();
-        if (now - fpsSampled >= 250) {
-            fpsSampled = now;
-            fpsHistory[fpsHead = (fpsHead + 1) % fpsHistory.length] = fps;
-        }
-        String label = switch (settings.get("fps.label")) {
-            case "upper" -> fps + " FPS";
-            case "number" -> String.valueOf(fps);
-            default -> fps + " fps";
-        };
-        String text = label + (settings.on("fps.ping") ? "  ·  " + ping(client) + " ms" : "");
-        int color = settings.color("fps.color"), target = Math.round(settings.number("fps.target"));
-        int value = !settings.on("fps.colorcode") ? WHITE : fps >= target ? 0xFF4DFF88 : fps >= target / 2 ? 0xFFFFD23F : 0xFFFF4D5E;
-        boolean graph = settings.on("fps.graph");
-        int w = chipWidth(text) + (graph ? 36 : 0);
-        columnWidth = Math.max(columnWidth, w);
-        float left = Ui.clean ? 24 : 25, line = y + (Ui.clean ? 4.5f : 4);
-        Ui.card(context, 5, y, w, Ui.clean ? 17 : 16, Ui.clean ? 6 : 8, color, Ui.clean ? 0.86f : 0.85f);
-        Ui.icon(context, Ui.Icon.FPS, Ui.clean ? 11 : 12, y + (Ui.clean ? 4 : 3.5f), 9, 0xFF000000 | color);
-        Ui.text(context, label, left, line, value);
-        if (settings.on("fps.ping")) Ui.text(context, text.substring(label.length()), left + Ui.width(label), line, WHITE);
-        if (graph) { // Verlauf: senkrechte Striche, Höhe im Verhältnis zum größten Wert
-            float max = 1;
-            for (float v : fpsHistory) max = Math.max(max, v);
-            float gx = 5 + w - 40;
-            for (int i = 0; i < 30; i++) {
-                float v = fpsHistory[Math.floorMod(fpsHead - 29 + i, fpsHistory.length)];
-                float h = Math.max(1, v / max * 9);
-                Ui.round(context, gx + i, y + 12.5f - h, 0.8f, h, 0, Ui.alpha(color, 0.35f + 0.65f * i / 29f));
-            }
-        }
-        return y + (Ui.clean ? 20 : 19);
     }
 
     private int chipWidth(String text) {
@@ -2368,17 +2038,38 @@ public final class Hud {
         return effect.getEffectType().value().getCategory() == net.minecraft.entity.effect.StatusEffectCategory.HARMFUL;
     }
 
+    private final java.util.Map<EquipmentSlot, Float> armorAlert = new java.util.EnumMap<>(EquipmentSlot.class);
+
+    /** Schwache Rüstungsteile nebeneinander in einem Glas: Gegenstand, Wert und feiner Balken; unter 8 % atmet das Zeichen */
     private void armorWarning(DrawContext context, MinecraftClient client) {
         int color = settings.color("armorwarn.color");
+        boolean number = settings.get("armorwarn.value").equals("number");
+        List<Object[]> low = new ArrayList<>();
+        float w = 5;
         for (EquipmentSlot slot : WORN) {
             ItemStack stack = client.player.getEquippedStack(slot);
-            if (stack.isEmpty() || !stack.isDamageable()) continue;
-            int left = stack.getMaxDamage() - stack.getDamage();
-            if (left * 100 > stack.getMaxDamage() * settings.number("armorwarn.below")) continue;
-            String value = settings.get("armorwarn.value").equals("number") ? left + " / " + stack.getMaxDamage() : Math.round(100f * left / stack.getMaxDamage()) + " %";
-            String text = Text.translatable("whitevisuals.armor_low", stack.getName()).getString() + "  ·  " + value;
-            chip(context, (width - chipWidth(text)) / 2, height - 92, Ui.Icon.SHIELD, text, color);
-            return;
+            float share = stack.isEmpty() || !stack.isDamageable() ? 1 : (float) (stack.getMaxDamage() - stack.getDamage()) / stack.getMaxDamage();
+            float seen = armorAlert.merge(slot, share * 100 <= settings.number("armorwarn.below") ? 0.12f : -0.12f, (old, step) -> Math.max(0, Math.min(1, old + step)));
+            if (seen <= 0 || share >= 1) continue;
+            String value = number ? String.valueOf(stack.getMaxDamage() - stack.getDamage()) : Math.round(share * 100) + "%";
+            float cell = (24 + Ui.boldWidth(value)) * seen;
+            low.add(new Object[] {stack, share, seen, value, cell});
+            w += cell;
+        }
+        if (low.isEmpty()) return;
+        float x = (width - w) / 2f, y = height - 96, cx = x + 5;
+        Ui.card(context, x, y, w, 21, 8, color, 0.9f);
+        for (Object[] part : low) {
+            float share = (float) part[1], seen = (float) part[2], cell = (float) part[4];
+            int tone = Ui.mix(0xFF4B4B, color, Math.min(1, share * 100 / Math.max(1f, settings.number("armorwarn.below"))));
+            float breathe = share < 0.08f ? 0.7f + 0.3f * (float) Math.sin(System.currentTimeMillis() / 160.0) : 1;
+            if (seen > 0.6f) {
+                itemAt(context, (ItemStack) part[0], cx, y + 2.5f, 0.8f);
+                Ui.bold(context, (String) part[3], cx + 15.5f, y + 5, Ui.alpha(Ui.mix(tone, 0xFFFFFF, 0.25f), breathe));
+            }
+            Ui.round(context, cx + 1, y + 17, cell - 7, 1.4f, 0.7f, 0x24FFFFFF);
+            Ui.round(context, cx + 1, y + 17, Math.max(1.4f, (cell - 7) * share), 1.4f, 0.7f, Ui.alpha(tone, breathe));
+            cx += cell;
         }
     }
 

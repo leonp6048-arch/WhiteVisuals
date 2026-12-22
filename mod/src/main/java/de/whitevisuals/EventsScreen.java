@@ -18,7 +18,7 @@ import org.lwjgl.glfw.GLFW;
  * Der Pfeil rechts legt „/an&lt;Nummer&gt;“ in die Chatzeile; abschicken musst du selbst. Nichts geht von allein an den Server.
  */
 public final class EventsScreen extends Screen {
-    private static final int ROW = 18, HEAD = 18, PAD = 8, WHITE = 0xFFF2F6FA, SOFT = 0xFF9C9CA6, DIM = 0xFF6C6C76;
+    private static final int ROW = 18, HEAD = 18, PAD = 8, WHITE = 0xFFF2F6FA, SOFT = 0xFF9C9CA6, DIM = 0xFFA2A2AE;
     private static final String[] TABS = {"whitevisuals.events.tab.current", "whitevisuals.events.tab.upcoming", "whitevisuals.events.tab.mines"};
 
     /** Klickfläche des letzten Bildes: gezeichnet und getroffen wird immer dieselbe Stelle */

@@ -17,7 +17,7 @@ import org.lwjgl.glfw.GLFW;
  * Gruppen-Chat, eigene Position an alle, verlassen. Glaskarte wie das Freunde-Menü.
  */
 public final class GroupScreen extends Screen {
-    private static final int W = 280, ROW = 18, WHITE = 0xFFFFFFFF, SOFT = 0xFF9C9CA6, DIM = 0xFF6C6C76;
+    private static final int W = 280, ROW = 18, WHITE = 0xFFFFFFFF, SOFT = 0xFF9C9CA6, DIM = 0xFFA2A2AE;
     private static final String[] COLORS = {"#4dff88", "#4fe3ff", "#8f7bff", "#ff74d4", "#ff4d5e", "#ffd23f", "#ffffff"};
     private final Screen parent;
     private String name = "", message = "", color = COLORS[0];
@@ -60,7 +60,6 @@ public final class GroupScreen extends Screen {
         if (online != null && group != null) for (Online.Friend f : online.friends) if (f.state().equals("accepted") && !group.has(f.uuid())) invitable.add(f);
         int rows = group == null ? Math.max(1, online == null ? 1 : online.invites.size()) : group.members().size() + Math.min(4, invitable.size()) + 6;
         float h = 70 + rows * ROW, x = (width - W) / 2f, y = Math.max(8, (height - h) / 2) + (1 - appear) * 8;
-        Hud.glow(context, x, y, W, h, 12, accent, 0.35f * appear);
         Ui.card(context, x, y, W, h, 12, 0xFFFFFF, 0.95f * appear);
         Ui.icon(context, Ui.Icon.PERSON, x + 12, y + 11, 9, 0xFF000000 | accent);
         Ui.bold(context, group != null ? group.name() : tr("whitevisuals.group.title"), x + 25, y + 12, WHITE);

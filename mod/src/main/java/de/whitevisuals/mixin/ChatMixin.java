@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
-/** Chat: Uhrzeit (Chat Helper), gleiche Zeilen stapeln [x3], längerer Verlauf, Name Protect, Auto-GG */
+/** Chat: Uhrzeit (Chat Helper), gleiche Zeilen stapeln [x3], längerer Verlauf, Name Protect */
 @Mixin(ChatHud.class)
 abstract class ChatMixin {
     @Shadow @Final private List<ChatHudLine> messages;
@@ -26,7 +26,6 @@ abstract class ChatMixin {
     @ModifyVariable(method = "addMessage(Lnet/minecraft/text/Text;Lnet/minecraft/network/message/MessageSignatureData;Lnet/minecraft/client/gui/hud/MessageIndicator;)V",
         at = @At("HEAD"), argsOnly = true)
     private Text whitevisuals$line(Text message) {
-        Visuals.autoGg(message);
         String raw = message.getString();
         de.whitevisuals.FtHelper.chat(raw);
         de.whitevisuals.RwHelper.chat(raw);
@@ -39,7 +38,21 @@ abstract class ChatMixin {
             whitevisuals$last = raw;
             whitevisuals$count = 1;
         }
-        return Visuals.chatLine(Visuals.protect(message));
+        return Visuals.chatLine(Visuals.protect(message), raw);
+    }
+
+    /** Werbung ausblenden */
+    @org.spongepowered.asm.mixin.injection.Inject(method = "addMessage(Lnet/minecraft/text/Text;Lnet/minecraft/network/message/MessageSignatureData;Lnet/minecraft/client/gui/hud/MessageIndicator;)V",
+        at = @At("HEAD"), cancellable = true)
+    private void whitevisuals$ads(Text message, net.minecraft.network.message.MessageSignatureData signature, net.minecraft.client.gui.hud.MessageIndicator indicator,
+            org.spongepowered.asm.mixin.injection.callback.CallbackInfo info) {
+        if (Visuals.chatAd(message.getString())) info.cancel();
+    }
+
+    /** Verlauf bleibt beim Serverwechsel stehen (F3 + D leert ihn weiterhin) */
+    @org.spongepowered.asm.mixin.injection.Inject(method = "clear", at = @At("HEAD"), cancellable = true)
+    private void whitevisuals$keep(boolean history, org.spongepowered.asm.mixin.injection.callback.CallbackInfo info) {
+        if (history && Visuals.chatOption("keep")) info.cancel();
     }
 
     @ModifyConstant(method = {"addMessage(Lnet/minecraft/client/gui/hud/ChatHudLine;)V", "addVisibleMessage"}, constant = @Constant(intValue = 100), require = 0)

@@ -4,10 +4,10 @@ const { PLANS, SHOP, shopItem, ITEM_PRICE, COSMETICS, planStatus, buyPlan } = re
 
 /* Kostenlose Stücke je Slot (Website-Grundauswahl plus die eingebauten Stücke der Mod) */
 const FREE = {
-  wings: ['wing_dragon', 'wing_phoenix', 'wing_butterfly', 'wing_mecha', 'angelwing', 'aetherwing', 'aurorawing', 'voidwing', 'sakurawing', 'stormwing', 'goldwing', 'bloodwing', 'frostwing', 'nebulawing'], back: ['pack_aetheris', 'pack_galaxy', 'pack_crystal', 'pack_ember', 'pack_neon', 'pack_sakura', 'pack_crown', 'pack_snow', 'pack_wave', 'pack_comet'], mood: [],
-  item: ['item_lantern', 'item_staff', 'item_katana', 'item_torch', 'item_rose', 'item_wand', 'item_scythe', 'item_spear', 'item_orb', 'item_blossom'],
+  wings: ['wing_dragon', 'wing_phoenix', 'wing_butterfly', 'wing_mecha', 'wing_aetheris', 'wing_noir', 'wing_glass', 'angelwing', 'aetherwing', 'aurorawing', 'voidwing', 'sakurawing', 'stormwing', 'goldwing', 'bloodwing', 'frostwing', 'nebulawing'], back: ['pack_aetheris', 'pack_galaxy', 'pack_crystal', 'pack_ember', 'pack_neon', 'pack_sakura', 'pack_crown', 'pack_snow', 'pack_wave', 'pack_comet'], mood: [],
+  item: ['item_lantern', 'item_staff', 'item_katana', 'item_torch', 'item_rose', 'item_wand', 'item_scythe', 'item_spear', 'item_orb', 'item_blossom', 'item_aetherblade', 'item_auroratwin', 'item_iceaxe', 'item_moonstaff', 'item_book', 'item_fan', 'item_umbrella', 'item_feather', 'item_hammer', 'item_dagger', 'item_crossbolt', 'item_snowglobe'],
   cape: ['whitevisuals', 'orbit', 'raster', 'mono', 'cape_eclipse', 'cape_wave', 'cape_grid', 'cape_constellation', 'cape_split', 'cape_aurora', 'cape_sunset', 'cape_circuit'],
-  hat: ['cone', 'catears', 'foxears', 'bandana', 'headset_studio', 'headset_neon', 'headset_gamer', 'headset_aurora', 'headset_mono'],
+  hat: ['cone', 'catears', 'foxears', 'bandana', 'hat_aetheris', 'hat_aurorahalo', 'hat_beanie', 'hat_visor', 'hat_frostcrown', 'hat_horns', 'hat_antlers', 'hat_samurai', 'hat_tophat', 'hat_flowers', 'hat_wolf', 'hat_planet'],
   pet: ['fox', 'cat', 'slime', 'spirit', 'bee', 'phantom', 'owl', 'bat', 'dragon', 'penguin', 'axolotl', 'frog'],
   petspot: ['shoulder', 'float'],
   trail: ['line', 'cubes'], particles: ['snow', 'stars'], frame: ['fine', 'corner', 'double'],

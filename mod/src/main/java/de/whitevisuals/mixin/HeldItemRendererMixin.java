@@ -83,16 +83,6 @@ abstract class HeldItemRendererMixin {
             matrices.scale(grow, grow, grow);
             matrices.translate(-px, -py, -pz);
         }
-        // Realistic Hands: Trägheit beim Umsehen und weiches Wippen beim Gehen, um die Stelle der Hand
-        float[] sway = Visuals.handSway(player, tickProgress);
-        if (sway != null && !eating) {
-            matrices.translate(sway[0], sway[1] + sway[3], 0); // beide Hände in dieselbe Richtung
-            matrices.translate(px, py, pz);
-            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(sway[2]));
-            if (sway[4] != 0) matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(sway[4]));
-            if (sway[5] != 0) matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(sway[5]));
-            matrices.translate(-px, -py, -pz);
-        }
         // Item Swap: nach einem Wechsel kommt der neue Gegenstand von unten-außen, dreht sich ein und federt in seine Lage
         float swap = Visuals.swapProgress(hand == Hand.MAIN_HAND, item);
         if (swap < 1) {
@@ -101,26 +91,6 @@ abstract class HeldItemRendererMixin {
             matrices.translate(side * 0.18f * ease, -0.35f * ease, 0.05f * ease);
             matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * 35 * ease));
             matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-25 * ease));
-            matrices.translate(-px, -py, -pz);
-        }
-        // Realistic Hands: Ansehen (Taste, Standard Y), beim Sprinten tiefer, ab und zu ein kleines Drehen im Stand
-        if (Visuals.realHands() && !item.isEmpty() && !eating) {
-            float look = hand == Hand.MAIN_HAND ? Visuals.inspectProgress() : 1;
-            float run = Visuals.sprintBlend(player);
-            double t = System.currentTimeMillis() / 1000.0;
-            double fidget = (t + (off ? 4.5 : 0)) % 11.0; // alle 11 s, die Off-Hand versetzt
-            float idle = fidget < 1.4 && player.getVelocity().horizontalLengthSquared() < 0.001 ? (float) Math.sin(fidget / 1.4 * Math.PI) : 0;
-            matrices.translate(px, py, pz);
-            matrices.translate(0, -0.06f * run, 0.03f * run);
-            matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-8 * run));
-            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * 9 * idle));
-            if (look < 1) {
-                float lift = (float) Math.sin(look * Math.PI), turn = look * look * (3 - 2 * look);
-                lift = lift * lift * (3 - 2 * lift);
-                matrices.translate(side * -0.16f * lift, 0.1f * lift, 0.04f * lift); // zur Mitte und hoch
-                matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-22 * lift));
-                matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * (-40 * lift + 360 * turn))); // einmal ganz herum
-            }
             matrices.translate(-px, -py, -pz);
         }
         // Eigener Schwung: der Originalwert, den das Spiel gleich auf 0 bekommt (siehe whitevisuals$noSwing)
@@ -217,6 +187,43 @@ abstract class HeldItemRendererMixin {
                 matrices.translate(side * -0.25f * half, -0.08f * half, -0.12f * half);
                 matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * -35 * half));
             }
+            // Weiche Stile: sin² beginnt und endet ohne Ruck, der Weg ist klein und bleibt am Rand des Bildes
+            case "swsilk" -> { // seidig: ein Zug nach innen, der sanft nachschwingt
+                float in = whitevisuals$soft(s, 0.62f) * amount, after = whitevisuals$soft(Math.max(0, s * 1.6f - 0.6f), 1) * amount;
+                matrices.translate(side * -0.09f * in, 0.03f * in - 0.015f * after, -0.09f * in);
+                matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * (-20 * in + 5 * after)));
+                matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-30 * in + 6 * after));
+                matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * (-9 * in + 4 * after)));
+            }
+            case "swglide" -> { // gleitet flach vor dem Körper vorbei
+                float in = whitevisuals$soft(s, 0.7f) * amount;
+                matrices.translate(side * -0.17f * in, -0.03f * in, -0.06f * in);
+                matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * -32 * in));
+                matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-10 * in));
+            }
+            case "swfeather" -> { // federleicht: fast nur ein Atmen der Hand
+                float in = whitevisuals$soft(s, 0.75f) * amount;
+                matrices.translate(side * -0.03f * in, 0.02f * in, -0.05f * in);
+                matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-14 * in));
+            }
+            case "swdrift" -> { // Klinge legt sich zuerst zur Seite, dann folgt die Hand
+                float lean = whitevisuals$soft(s, 0.5f) * amount, follow = whitevisuals$soft(s, 0.95f) * amount;
+                matrices.translate(side * -0.08f * follow, 0.04f * lean - 0.03f * follow, -0.07f * follow);
+                matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * 28 * lean));
+                matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-26 * follow));
+            }
+            case "swarc" -> { // großer, ruhiger Bogen von oben
+                float in = whitevisuals$soft(s, 0.6f) * amount;
+                matrices.translate(side * -0.12f * in, 0.09f * whitevisuals$soft(s, 0.45f) * amount - 0.08f * in, -0.1f * in);
+                matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * 18 * in));
+                matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-52 * in));
+            }
+            case "swtap" -> { // kurzes Antippen, die zweite Hälfte steht schon wieder still
+                float in = whitevisuals$soft(Math.min(1, s * 1.7f), 0.7f) * amount;
+                matrices.translate(0, 0.01f * in, -0.09f * in);
+                matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-22 * in));
+                matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * -8 * in));
+            }
             default -> { // smooth: runder Bogen ohne Ruck am Ende
                 matrices.translate(side * -0.1f * half, 0.05f * arc, -0.1f * half);
                 matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * -22 * arc));
@@ -227,33 +234,11 @@ abstract class HeldItemRendererMixin {
         matrices.translate(-px, -py, -pz);
     }
 
-    @org.spongepowered.asm.mixin.Shadow
-    private void renderArmHoldingItem(MatrixStack matrices, OrderedRenderCommandQueue queue, int light, float equip, float swing, Arm arm) {}
-
-    /** Realistic Hands: der Arm bleibt sichtbar, auch wenn die Hand etwas hält (nach whitevisuals$move, also mit Ansicht und Schwung) */
-    @Inject(method = "renderFirstPersonItem", at = @At("HEAD"))
-    private void whitevisuals$arm(AbstractClientPlayerEntity player, float tickProgress, float pitch, Hand hand, float swing,
-            ItemStack item, float equip, MatrixStack matrices, OrderedRenderCommandQueue queue, int light, CallbackInfo info) {
-        if (!Visuals.realHands() || item.isEmpty() || player.isInvisible() || item.isOf(net.minecraft.item.Items.FILLED_MAP)) return;
-        // Bogen spannen, Armbrust laden, Schild heben, Dreizack werfen, essen: das Spiel hält den Gegenstand selbst anders,
-        // ein zusätzlicher Arm stünde dann quer durchs Bild
-        if (player.isUsingItem() && player.getActiveHand() == hand) return;
-        Arm arm = hand == Hand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite();
-        matrices.push();
-        // Arm wie bei leerer Hand, leicht nach innen gedreht, damit die Hand den Griff umfasst; Lage je Stil
-        float side = arm == Arm.RIGHT ? 1 : -1;
-        float[] pose = switch (Visuals.realHandsStyle()) {
-            case "relaxed" -> new float[] {0.17f, -0.11f, 0.0f, -8};   // tiefer und lockerer
-            case "close" -> new float[] {0.12f, -0.05f, -0.05f, -2};    // dicht am Griff
-            case "wide" -> new float[] {0.21f, -0.08f, 0.02f, -12};    // weiter außen, stärker angewinkelt
-            case "pro" -> new float[] {0.13f, -0.09f, -0.03f, -6};     // flach wie bei PvP-Spielern
-            default -> new float[] {0.15f, -0.07f, -0.02f, -4};       // natural
-        };
-        Visuals.handPose(matrices, side);
-        matrices.translate(side * pose[0], pose[1], pose[2]);
-        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * pose[3]));
-        renderArmHoldingItem(matrices, queue, light, equip, swing, arm);
-        matrices.pop();
+    /** 0 → 1 → 0 mit ruhigem Anfang und Ende; peak unter 1 zieht den Höhepunkt nach vorn */
+    @org.spongepowered.asm.mixin.Unique
+    private static float whitevisuals$soft(float s, float peak) {
+        double wave = Math.sin(Math.PI * Math.pow(s, peak));
+        return (float) (wave * wave);
     }
 
     /** Eigene Schwung-Stile ersetzen den des Spiels ganz */

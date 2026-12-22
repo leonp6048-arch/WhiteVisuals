@@ -339,6 +339,97 @@
         ...mirrorX(box([10, 3, 1], [14.5, 5, 4], mat('#c8a68a'))),
       ];
     },
+    /* Kostenlose Hüte der Mod; die ersten in den Farben von Aetheris: Eisweiß, Schwarz, Polarlicht */
+    hat_aetheris: () => { // schwebende Krone aus Eiszacken über einem schwarzen Reif
+      const ice = (seed) => mat('#dff3fb', { grain: 5, edge: 1.15, top: 1.2, seed, over: (f, x, y, w, h) => (f !== 'up' && f !== 'down' && y > h * 0.6 ? mix(rgb('#4be0b0'), rgb('#dff3fb'), (h - y) / (h * 0.45)) : null) });
+      const parts = [...ring(9, 11, 8.6, 1.3, mat('#14181f', { grain: 5, over: (f, x, y) => (f !== 'up' && f !== 'down' && y === 0 ? '#6dffd0' : null) }))];
+      for (let i = 0; i < 12; i++) {
+        const tall = i % 3 === 0 ? 8 : i % 3 === 1 ? 4.5 : 5.5;
+        parts.push(box([-1.3, 12, 8.6], [1.3, 12 + tall, 10], ice(i), { rot: [['x', 8, [0, 12, 9]], ['y', i * 30, [0, 0, 0]]] }));
+        parts.push(box([-0.6, 12 + tall, 8.9], [0.6, 14 + tall, 9.8], ice(i + 20), { rot: [['x', 8, [0, 12, 9]], ['y', i * 30, [0, 0, 0]]] }));
+      }
+      parts.push(box([-1.6, 8.2, 9.8], [1.6, 11.6, 11], gem('#6dffd0'), { rot: [['z', 45, [0, 10, 0]]] }));
+      return parts;
+    },
+    hat_aurorahalo: () => Array.from({ length: 16 }, (_, i) => {
+      const t = i / 16, tone = t < 0.5 ? mix(rgb('#4be0b0'), rgb('#5fb8ff'), t * 2) : mix(rgb('#5fb8ff'), rgb('#4be0b0'), t * 2 - 1);
+      return box([-2.2, 14.5, 9.6], [2.2, 15.7, 11], mat(tone, { grain: 3, edge: 1.2, top: 1.25 }), { rot: [['y', i * 22.5, [0, 0, 0]], ['x', -14, [0, 15, 0]]] });
+    }),
+    hat_beanie: () => {
+      const knit = (seed) => mat('#1c2128', { grain: 8, seed, over: (f, x, y) => (f !== 'up' && x % 3 === 0 ? '#12161b' : null) });
+      return [
+        box([-9, 5, -9], [9, 9, 9], mat('#e8f4fb', { grain: 6, over: (f, x) => (f !== 'up' && f !== 'down' && x % 2 === 0 ? '#c4d8e4' : null) })),
+        box([-8.7, 9, -8.7], [8.7, 13, 8.7], knit(1)), box([-7, 13, -7], [7, 15, 7], knit(2)), box([-4.5, 15, -4.5], [4.5, 16, 4.5], knit(3)),
+        box([-2.5, 16, -2.5], [2.5, 20.5, 2.5], mat('#6dffd0', { grain: 26 })), box([-1.8, 17, -3], [1.8, 19.5, 3], mat('#8fffdd', { grain: 26 })), box([-3, 17, -1.8], [3, 19.5, 1.8], mat('#8fffdd', { grain: 26 })),
+      ];
+    },
+    hat_visor: () => [ // Datenbrille: gewölbtes Glas mit Lichtlinie
+      ...ring(0.5, 4.5, 8.6, 0.9, mat('#14181f', { grain: 5 })),
+      box([-8.6, -0.5, 9.4], [8.6, 5.5, 11], mat('#0e1a22', { grain: 3, over: (f, x, y, w, h) => (f !== 'front' ? '#1c2630' : y === 0 || y === h - 1 ? '#dff3fb' : y === 2 ? mix(rgb('#6dffd0'), rgb('#5fb8ff'), x / w) : (x + y * 2) % 9 === 0 ? '#2b5a66' : null) })),
+      ...mirrorX(box([9.4, -1, -3], [11.2, 5, 4], mat('#e8f4fb', { grain: 4, over: (f, x, y, w, h) => (f === 'east' && y === Math.floor(h / 2) ? '#6dffd0' : null) }))),
+    ],
+    hat_frostcrown: () => {
+      const ice = (seed) => mat('#a9dcf5', { grain: 10, edge: 1.2, top: 1.2, seed, over: (f, x, y) => (noise(x, y, seed) > 0.85 ? '#ffffff' : null) });
+      const parts = [...ring(8, 10.5, 8.6, 1.6, ice(1))];
+      for (let i = 0; i < 8; i++) {
+        const tall = i % 2 ? 5 : 9, turnY = ['y', i * 45, [0, 0, 0]], lean = ['x', -10, [0, 10, 9]];
+        parts.push(box([-1.8, 10.5, 8.4], [1.8, 10.5 + tall * 0.6, 10.4], ice(i + 2), { rot: [lean, turnY] }), box([-1, 10.5 + tall * 0.6, 8.8], [1, 10.5 + tall, 10], ice(i + 12), { rot: [lean, turnY] }));
+      }
+      return parts;
+    },
+    hat_horns: () => {
+      const horn = (seed) => mat('#2a2228', { grain: 14, seed, over: (f, x, y) => (f !== 'up' && y % 2 === 0 ? '#3e323a' : null) });
+      const side = (s) => [[7, 4.4, 3.6, 0], [9.6, 3.6, 3.4, 22], [11.6, 2.8, 3.2, 46], [12.4, 2, 3, 74]].map(([x, w, h, a], i) => {
+        const y = [8, 10.6, 13.4, 16.2][i];
+        return box([s * x - w / 2, y, -w / 2 + 1], [s * x + w / 2, y + h, w / 2 + 1], i === 3 ? mat('#c8bcae', { grain: 10 }) : horn(i + 1), { rot: [['z', s * (14 - a * 0.45), [s * x, y, 0]]] });
+      });
+      return [...side(-1), ...side(1)];
+    },
+    hat_antlers: () => {
+      const bone = (seed) => mat('#8a6a4a', { grain: 14, seed });
+      return [-1, 1].flatMap((s) => [
+        box([s * 5 - 1, 8, -1], [s * 5 + 1, 14, 1], bone(1), { rot: [['z', -s * 22, [s * 5, 8, 0]]] }),
+        box([s * 8 - 0.9, 13, -0.9], [s * 8 + 0.9, 21, 0.9], bone(2), { rot: [['z', -s * 12, [s * 8, 13, 0]]] }),
+        box([s * 8 - 0.7, 15, 0], [s * 8 + 0.7, 16.4, 5.5], bone(3), { rot: [['x', -28, [0, 15, 0]]] }),
+        box([s * 9 - 0.7, 17, -0.7], [s * 9 + 0.7, 22, 0.7], bone(4), { rot: [['z', -s * 58, [s * 9, 17, 0]]] }),
+        box([s * 7 - 0.7, 12.5, -0.7], [s * 7 + 0.7, 17, 0.7], bone(5), { rot: [['z', s * 34, [s * 7, 12.5, 0]]] }),
+      ]);
+    },
+    hat_samurai: () => {
+      const lacquer = (seed) => mat('#1a1c22', { grain: 6, seed, over: (f, x, y) => (f !== 'up' && y % 3 === 2 ? '#a02a2a' : null) });
+      return [
+        box([-9, 7, -9], [9, 13, 9], lacquer(1)), box([-7, 13, -7], [7, 15.5, 7], lacquer(2)), box([-1.5, 15.5, -1.5], [1.5, 17, 1.5], mat('#c9d3dc')),
+        ...mirrorX(box([9, -1, -9], [11, 8, 5], lacquer(3), { rot: [['z', 14, [9, 8, 0]]] })), box([-9, -2, -11], [9, 8, -9], lacquer(4), { rot: [['x', 14, [0, 8, -9]]] }),
+        box([-10, 7, 8.5], [10, 8.6, 12], mat('#262a32', { grain: 6 })),
+        ...mirrorX(box([1.5, 10, 9.2], [4, 17, 10.2], mat('#dfe8ee', { grain: 5, edge: 1.1 }), { rot: [['z', -30, [1.5, 10, 0]]] })),
+        ...mirrorX(box([5, 15, 9.2], [6.6, 21, 10.2], mat('#ffffff', { grain: 4, edge: 1.1 }), { rot: [['z', -14, [5, 15, 0]]] })),
+        box([-1.8, 9, 9.2], [1.8, 12.6, 10.8], gem('#c43a3a')),
+      ];
+    },
+    hat_tophat: () => {
+      const felt = (seed) => mat('#15171c', { grain: 6, seed });
+      return [box([-12, 8, -12], [12, 9.3, 12], felt(1)), box([-8, 9.3, -8], [8, 22, 8], felt(2)), box([-8.3, 9.3, -8.3], [8.3, 12.3, 8.3], mat('#e8f4fb', { grain: 5 })),
+        box([-8.3, 21.4, -8.3], [8.3, 22.4, 8.3], felt(3)), box([2.5, 9.6, 8.3], [5.5, 13.4, 9.3], gem('#4be0b0'))];
+    },
+    hat_flowers: () => {
+      const parts = [...ring(8, 9.6, 8.8, 1.2, mat('#2f7a5c', { grain: 22 }))];
+      for (let i = 0; i < 10; i++) {
+        const petal = mat(i % 2 ? '#ffffff' : '#cfeefa', { grain: 6, edge: 0.94 }), r = [['y', i * 36, [0, 0, 0]]];
+        parts.push(box([-2.6, 8.4, 9.6], [2.6, 10.2, 11], petal, { rot: r }), box([-0.9, 6.7, 9.6], [0.9, 11.9, 11], petal, { rot: r }), box([-0.8, 8.5, 11], [0.8, 10.1, 11.6], mat('#4be0b0', { edge: 1 }), { rot: r }));
+      }
+      return parts;
+    },
+    hat_wolf: () => {
+      const fur = (seed) => mat('#8f98a4', { grain: 20, seed, over: (f, x, y) => (noise(x, y, seed) > 0.85 ? '#b4bdc8' : null) }), light = mat('#e6ebf0', { grain: 12 });
+      return [box([-9, 6, -9], [9, 12, 9], fur(1)), ...mirrorX(box([3.5, 12, -1], [8, 15.5, 1.5], fur(2))), ...mirrorX(box([4.5, 15.5, -0.8], [7, 18, 1.2], fur(3))), ...mirrorX(box([4.7, 12.3, 1.5], [6.9, 15.4, 1.9], mat('#3a4048'))),
+        box([-3, 6, 9], [3, 9.4, 14], light), box([-1.3, 8.4, 14], [1.3, 9.8, 14.8], mat('#14181f', { edge: 1 })), ...mirrorX(box([3, 9.6, 9], [5.4, 10.8, 9.4], mat('#6dffd0', { edge: 1 }))),
+        ...mirrorX(box([8, -4, -7], [10, 6, 5], fur(5))), box([-9, -5, -10.5], [9, 6, -8.8], fur(6))];
+    },
+    hat_planet: () => { // kleine Monde kreisen um einen schmalen Lichtring
+      const parts = Array.from({ length: 16 }, (_, i) => box([-2.4, 13, 11.4], [2.4, 13.6, 12.2], mat('#dff3fb', { grain: 3, edge: 1.1 }), { rot: [['y', i * 22.5, [0, 0, 0]], ['z', 16, [0, 13, 0]]] }));
+      for (const [a, s, c] of [[20, 2.4, '#5fb8ff'], [140, 1.8, '#4be0b0'], [250, 3, '#20262e']]) parts.push(box([-s, 13.3 - s, 11.8 - s], [s, 13.3 + s, 11.8 + s], mat(c, { grain: 16, top: 1.25 }), { rot: [['y', a, [0, 0, 0]], ['z', 16, [0, 13, 0]]] }));
+      return parts;
+    },
   };
 
   /* ---------- Rucksäcke ---------- */
@@ -375,7 +466,6 @@
     pack_jungle: () => pack('#3d6a2c', '#1f3a18', (x, y) => (y > -1 && y < 8 && Math.abs(x) < (8 - y) * 0.85 ? (y > 4 ? '#ffffff' : '#c9b27a') : (Math.sin(x * 0.9) + Math.cos(y * 1.1 + x * 0.4)) > 1.1 ? '#2a4d1f' : (Math.sin(x * 0.5 + 2) + Math.cos(y * 0.7)) > 1.2 ? '#8aa04a' : null), { pocket: '#2a4d1f' }),
     pack_zigzag: () => pack('#f0f0f0', '#bfc3cc', (x, y) => ((((Math.floor(y) + Math.abs(((Math.floor(x) % 8) + 8) % 8 - 4)) % 6) + 6) % 6 < 3 ? '#121212' : null)),
     pack_star: () => pack('#101a3a', '#ffd23f', (x, y) => { const a = Math.atan2(y - 1, x), r = Math.hypot(x, y - 1); return r < 2.4 + 3 * Math.pow(Math.abs(Math.cos(a * 2.5)), 6) ? '#ffd23f' : noise(Math.round(x * 3), Math.round(y * 3), 9) > 0.97 ? '#ffffff' : null; }),
-    pack_saturn: () => pack('#0b0b0f', '#e8e8e8', (x, y) => { const p = Math.hypot(x, y - 2); const ring = Math.abs((x * x) / 49 + ((y - 2) * 2.6) ** 2 / 49 - 1) < 0.22; return p < 3.3 ? (x - y > 0 ? '#d6d6d6' : '#f6f6f6') : ring ? '#f2f2f2' : null; }),
     pack_heart: () => pack('#f2f2f2', '#ff3b6b', (x, y) => { const u = x / 5.5, v = (y - 1) / 5.5; return u * u + (v - Math.sqrt(Math.abs(u)) * 0.8) ** 2 < 1 ? (u < -0.2 && v > 0.3 ? '#ff7a99' : '#ff3b6b') : null; }),
     // Stern im Stern (Aetheris-Logo) in mattem Lila
     pack_aetheris: () => pack('#1a1430', '#a58de0', (x, y) => {
@@ -392,7 +482,7 @@
     pack_sakura: () => pack('#fff1f6', '#ff8fbe', (x, y) => {
       for (const [cx, cy, s] of [[-3, -2, 1], [3, 4, 0.8]]) {
         const a = Math.atan2(y - cy, x - cx), r = Math.hypot(x - cx, y - cy) / s;
-        if (r < 0.9) return '#ffd23f';
+        if (r < 0.9) return '#ffffff';
         if (r < 1.8 + 1.6 * Math.abs(Math.cos(a * 2.5))) return '#ff8fbe';
       }
       return null;
@@ -400,7 +490,7 @@
     pack_crown: () => pack('#2a1d3f', '#ffd23f', (x, y) => {
       if (y > 1 && y < 5 && Math.abs(x) < 5) return y === 4 || y === 3.5 ? '#c99a1a' : '#ffd23f';
       if (y <= 1 && y > -4 && Math.abs(x) < 5) { const peak = [-4, 0, 4].some((c) => Math.abs(x - c) < 1.6 - (1 - y) * 0.3); return peak ? '#ffd23f' : null; }
-      return Math.hypot(x, y + 5) < 0.9 ? '#ff3b6b' : null;
+      return Math.hypot(x, y + 5) < 0.9 ? '#7fd8ff' : null;
     }),
     pack_snow: () => pack('#173a5e', '#cfeaff', (x, y) => {
       const a = Math.atan2(y - 1, x), r = Math.hypot(x, y - 1), arm = Math.abs(Math.sin(a * 3));

@@ -35,12 +35,8 @@ final class HandShader {
         if ((!outline && !fire) || client.player == null || !client.options.getPerspective().isFirstPerson() || client.options.hudHidden) return;
         // Zeit in 16 Bit (Schleife nach 60 s); im selben Pixel liegt die Randbreite
         int time = PostShader.clock();
-        String fireStyle = settings.get("fireaura.style");
-        boolean opal = fireStyle.equals("opalflow");
-        boolean veil = opal || fireStyle.equals("fireveil");
         lean(client, settings.number("fireaura.sway") / 100f);
-        int fireTilt = packedWind(veil ? veilRootX : fireX, veil ? veilRootY : fireY);
-        int fireWake = packedWind(veilTipX, veilTipY) | PostShader.byteOf(veilPace);
+        int fireTilt = packedWind(fireX, fireY);
         int depth = irisDepth ? 0xFF0000 : 0;
         int tilt = (PostShader.byteOf(0.5f + leanX * 0.5f) << 16) | (PostShader.byteOf(0.5f + leanY * 0.5f) << 8);
         // Erst der Hand-Shader, dann das Feuer darüber: beide zusammen (zwei Durchgänge über dieselbe Hand)
@@ -53,6 +49,12 @@ final class HandShader {
                 case "nebula" -> 5;
                 case "gradient" -> 6;
                 case "hasmoke" -> 7;
+                case "hahologram" -> 8;
+                case "haaurora" -> 9;
+                case "hacrystal" -> 10;
+                case "hachrome" -> 11;
+                case "haember" -> 12;
+                case "haprism" -> 13;
                 default -> 0;
             };
             int setup = (mode << 16) | (PostShader.byteOf(settings.number("outline.fill") / 100f) << 8) | PostShader.byteOf(settings.number("outline.glow") / 100f);
@@ -63,15 +65,15 @@ final class HandShader {
                 first = java.awt.Color.HSBtoRGB(hue % 1f, 0.65f, 1f) & 0xFFFFFF;
                 second = java.awt.Color.HSBtoRGB((hue + 0.33f) % 1f, 0.65f, 1f) & 0xFFFFFF;
             }
-            if (!shader.params(client, first, second, setup, time | width, depth, tilt)) outline = false;
+            if (!shader.params(client, first, second, setup, time | width, depth, tilt, (PostShader.byteOf(0.5f) << 16) | (PostShader.byteOf(0.4f) << 8) | 1)) outline = false;
         }
         if (fire) { // Feuer-Aura: nach einem Treffer weich in die Trefferfarbe und zurück
             int first = Ui.mix(settings.color("fireaura.color"), settings.color("fireaura.hit"), Stats.hitFade());
             int setup = (3 << 16) | (PostShader.byteOf(0.12f) << 8) | PostShader.byteOf(settings.number("fireaura.intensity") / 100f);
             int width = PostShader.byteOf(settings.number("fireaura.size") / 100f * 0.35f);
             int tune = (PostShader.byteOf(settings.number("fireaura.height") / 100f) << 16) | (PostShader.byteOf(settings.number("fireaura.speed") / 100f) << 8)
-                | (fireStyle.equals("faclean") ? 255 : opal ? 64 : veil ? 96 : 0);
-            if (!flame.params(client, first, settings.color("fireaura.color2"), setup, time | width, depth, fireTilt | 255, tune, fireWake)) fire = false;
+                | fireStyle(settings);
+            if (!flame.params(client, first, settings.color("fireaura.color2"), setup, time | width, depth, fireTilt, tune)) fire = false;
         }
         if (outline && fire && both.run(client, pool)) return; // sonst (Kette fehlt oder abgeschaltet) beide einzeln
         if (outline) shader.run(client, pool);
@@ -81,7 +83,17 @@ final class HandShader {
     private static float leanX, leanY, fireX, fireY, lastYaw = Float.NaN, lastPitch;
     private static long leanFrame;
     private static net.minecraft.client.network.ClientPlayerEntity leanPlayer;
-    private static float veilRootX, veilRootY, veilTipX, veilTipY, veilPace;
+
+    /** Nummer des Stils in aura.glsl */
+    static int fireStyle(Settings settings) {
+        return switch (settings.get("fireaura.style")) {
+            case "flames" -> 1;
+            case "faclean" -> 2;
+            case "opalflow" -> 3;
+            case "fireveil" -> 4;
+            default -> 0; // Lichter
+        };
+    }
 
     private static int packedWind(float x, float y) {
         return (PostShader.byteOf(0.5f + x * 0.5f) << 16) | (PostShader.byteOf(0.5f + y * 0.5f) << 8);
@@ -99,7 +111,7 @@ final class HandShader {
         if (reset) {
             leanPlayer = client.player;
             lastYaw = Float.NaN;
-            leanX = leanY = fireX = fireY = veilRootX = veilRootY = veilTipX = veilTipY = veilPace = 0;
+            leanX = leanY = fireX = fireY = 0;
         }
         leanFrame = now;
         var velocity = client.player.getVelocity();
@@ -123,17 +135,6 @@ final class HandShader {
         fireGoalY = Math.clamp(fireGoalY - (float) velocity.y * 0.7f * sway, -1f, 1f);
         fireX += (fireGoalX - fireX) * quick;
         fireY += (fireGoalY - fireY) * quick;
-
-        // The contour follows this frame. The root and tip keep separate momentum in screen space.
-        float lateral = (float) Math.clamp(-sideways * 2.8 - turn / 220.0, -1.6, 1.6) * sway;
-        float vertical = (float) Math.clamp(-forward * 1.5 - velocity.y * 1.5 + nod / 280.0, -1, 1) * sway;
-        float root = 1 - (float) Math.exp(-seconds * 16);
-        float tip = 1 - (float) Math.exp(-seconds * 4.8);
-        veilRootX += (Math.clamp(lateral, -1, 1) - veilRootX) * root;
-        veilRootY += (vertical - veilRootY) * root;
-        veilTipX += (veilRootX - veilTipX) * tip;
-        veilTipY += (veilRootY - veilTipY) * tip;
-        veilPace += ((float) Math.min(1, velocity.horizontalLength() * 3.2) - veilPace) * tip;
     }
 
     private static Method instance, inUse;

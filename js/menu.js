@@ -13,8 +13,8 @@
   const word = (kind, name) => DATA.labels?.[kind]?.[name]?.[lang()] ?? name;
   const byId = new Map(DATA.modules.map((m) => [m.id, m]));
   // Eingeschaltet wie in einer typischen Config, damit das Menü nicht leer wirkt
-  const on = new Set(['island', 'targethud', 'armorhud', 'keystrokes', 'killcards', 'hitmarker', 'fireaura', 'sky', 'particles', 'trails', 'wings',
-    'swing', 'zoom', 'freelook', 'waypoints', 'blockoverlay', 'cubefield', 'bowcharge', 'totemskin', 'realhands', 'motionblur', 'invstyle']);
+  const on = new Set(['island', 'targethud', 'armorhud', 'keystrokes', 'hitmarker', 'fireaura', 'sky', 'particles', 'trails', 'wings',
+    'swing', 'zoom', 'freelook', 'waypoints', 'blockoverlay', 'cubefield', 'bowcharge', 'totemskin', 'motionblur', 'invstyle']);
   const state = new Map(); // "modul.option" → Wert
   const SWATCHES = ['#ffffff', '#ff4d5e', '#ff9a3d', '#ffd23f', '#4dff88', '#4fe3ff', '#8f7bff', '#ff74d4'];
   let cat = 'all', query = '';

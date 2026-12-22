@@ -13,6 +13,7 @@ abstract class TeamColorMixin {
     @Inject(method = "getTeamColorValue", at = @At("RETURN"), cancellable = true)
     private void whitevisuals$color(CallbackInfoReturnable<Integer> info) {
         int color = Visuals.outlineColor((Entity) (Object) this);
-        if (color != 0) info.setReturnValue(color & 0xFFFFFF);
+        // Leuchten des Spiels: die beiden Merkbits des Shaders freihalten
+        info.setReturnValue(color != 0 ? color & 0xFFFFFF : info.getReturnValue() & 0xFCFFFF);
     }
 }

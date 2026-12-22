@@ -159,7 +159,7 @@ public final class OnlineClient {
             for (Online.Waypoint point : online.waypoints) if (point.quick() && clock - point.at() > Waypoints.QUICK_MS) online.dismiss(point);
             // Inventar nur senden, wenn eingeschaltet, ein Freund zuschaut und sich etwas geändert hat
             // auf gesperrten (strengen) Servern wird auch das Inventar nicht geteilt
-            if (online.inventoryWanted > 0 && settings.on("online.inventory") && client.player != null && !settings.blocked("hitboxes")) {
+            if (online.inventoryWanted > 0 && settings.on("online.inventory") && client.player != null) {
                 List<Online.Item> items = inventory(client);
                 int selected = client.player.getInventory().getSelectedSlot();
                 String now = items.toString() + selected;

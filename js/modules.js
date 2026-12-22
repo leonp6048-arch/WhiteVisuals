@@ -12,22 +12,22 @@
   // Module, die in der Beispiel-Config (Screenshots der Seite) an sind: Schalter zeigen genau diesen Stand
   const ON = new Set(['targethud', 'lowfire', 'sky', 'damagenumbers', 'armorhud', 'inventory', 'hotbar', 'selfnametag', 'killfx', 'worldparticles',
     'particles', 'hat', 'jump', 'trails', 'blockoverlay', 'tnttimer', 'hitcolor', 'targetfx', 'zoom', 'freelook', 'waypoints', 'chathelper',
-    'commandsafe', 'lootbox', 'seasons', 'rendertweaks', 'playerglow', 'potions', 'menuwaves', 'lowhp', 'effectnotify', 'miniitems', 'crosshair',
+    'rendertweaks', 'playerglow', 'potions', 'menuwaves', 'lowhp', 'effectnotify', 'miniitems', 'crosshair',
     'cooldowns', 'crystalaura', 'heathaze', 'customsounds', 'island', 'trajectories', 'discord', 'blockanim', 'hitmarker', 'itemphysics', 'hitboxes',
-    'weather', 'chattweaks', 'nameprotect', 'autogg', 'eathelper', 'optimizations', 'shader', 'swing', 'viewmodel', 'friends', 'itemswap', 'outline',
-    'fireaura', 'mainmenu', 'keystrokes', 'bossbar', 'armorwarn', 'serverguard', 'vanillaplus', 'birds', 'wetworld', 'nametags', 'enchants', 'debuginfo',
-    'killcards', 'notifications', 'kithelper', 'paperdoll', 'fthelper', 'healthbar', 'playerstyle', 'fogdistance', 'blockoutline', 'blockfx',
-    'timechanger', 'colorgrade', 'flighttrails', 'fireflies', 'bowcharge', 'hitwave', 'tntwave', 'breadcrumbs', 'deathmark', 'killspray', 'friendglow',
-    'critfx', 'animations', 'camera', 'handtrail', 'potionfx', 'itemscroller', 'shulker', 'online', 'group', 'autorespawn', 'swapwheel', 'elytraswap',
-    'fastxp', 'fastswap', 'usetracker', 'nbttooltips', 'lockslot', 'scoreboardhp', 'armorfx', 'wings', 'backpack', 'mobcosmetics', 'helditem', 'skin',
-    'aura', 'emotes', 'butterflies', 'atmosphere', 'fogglow', 'nosky', 'invstyle', 'chestview', 'nohurtcam', 'equipsmooth', 'nea',
+    'weather', 'chattweaks', 'nameprotect', 'eathelper', 'optimizations', 'shader', 'swing', 'viewmodel', 'friends', 'itemswap', 'outline',
+    'fireaura', 'mainmenu', 'keystrokes', 'bossbar', 'armorwarn', 'vanillaplus', 'birds', 'wetworld', 'nametags', 'enchants', 'debuginfo',
+    'notifications', 'paperdoll', 'fthelper', 'healthbar', 'playerstyle', 'fogdistance', 'blockoutline', 'blockfx',
+    'timechanger', 'colorgrade', 'flighttrails', 'fireflies', 'bowcharge', 'hitwave', 'tntwave', 'breadcrumbs', 'deathmark', 'friendglow',
+    'critfx', 'animations', 'camera', 'potionfx', 'itemscroller', 'shulker', 'online', 'group', 'autorespawn', 'swapwheel', 'elytraswap',
+    'fastxp', 'fastswap', 'usetracker', 'lockslot', 'scoreboardhp', 'armorfx', 'wings', 'backpack', 'mobcosmetics', 'helditem', 'skin',
+    'aura', 'butterflies', 'atmosphere', 'fogglow', 'nosky', 'invstyle', 'chestview', 'nohurtcam', 'equipsmooth', 'nea',
     'bright', 'scoreboard', 'totempop']);
   // Echte Spielbilder, auf denen das Modul zu sehen ist
   const SHOT = {
     hitboxes: 'story-1-aim', targetfx: 'story-1-aim', playerglow: 'story-1-aim', targethud: 'story-1-aim', fireaura: 'story-1-aim',
     particles: 'story-2-hit', critfx: 'story-2-hit', damagenumbers: 'story-2-hit', hitmarker: 'story-2-hit',
     killfx: 'story-3-kill', hitwave: 'story-3-kill', wings: 'story-4-after', aura: 'story-4-after', hat: 'story-4-after', backpack: 'story-4-after',
-    invstyle: 'film-inventory', blockoutline: 'film-outline', worldparticles: 'film-cubes', sky: 'hero', seasons: 'hero', nosky: 'hero',
+    invstyle: 'film-inventory', blockoutline: 'film-outline', worldparticles: 'film-cubes', sky: 'hero', nosky: 'hero',
     hotbar: 'compare-wv', statusbars: 'compare-wv', armorhud: 'compare-wv', keystrokes: 'compare-wv', island: 'compare-wv', debuginfo: 'compare-wv',
     scoreboard: 'compare-wv', potions: 'compare-wv', paperdoll: 'compare-wv', swords: 'compare-wv', outline: 'compare-wv', viewmodel: 'compare-wv',
   };

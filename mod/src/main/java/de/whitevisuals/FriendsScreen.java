@@ -20,7 +20,7 @@ import org.lwjgl.glfw.GLFW;
  * Konto verknüpfen. Glaskarte wie das Wegpunkt-Menü; Mausrad blättert.
  */
 public final class FriendsScreen extends Screen {
-    private static final int W = 260, ROW = 18, ROWS = 6, WHITE = 0xFFFFFFFF, SOFT = 0xFF9C9CA6, DIM = 0xFF6C6C76;
+    private static final int W = 260, ROW = 18, ROWS = 6, WHITE = 0xFFFFFFFF, SOFT = 0xFF9C9CA6, DIM = 0xFFA2A2AE;
     private final Screen parent;
     private final String[] fields = {"", "", ""}; // Name, Spitzname, Verknüpfungscode
     private int focus = 0, scroll = 0;
@@ -91,7 +91,6 @@ public final class FriendsScreen extends Screen {
         float h = 96 + visible * ROW + (linking ? 24 : 0);
         int accent = Visuals.settings.color("friends.color");
         if (!MenuScreen.embeddedNow(this)) { // im Menü liegt schon dessen Glas darunter: keine zweite Karte
-            Hud.glow(context, x, y, W, h, 12, accent, 0.35f * appear);
             Ui.card(context, x, y, W, h, 12, 0xFFFFFF, 0.95f * appear);
         }
         Ui.icon(context, Ui.Icon.PERSON, x + 12, y + 11, 9, WHITE);

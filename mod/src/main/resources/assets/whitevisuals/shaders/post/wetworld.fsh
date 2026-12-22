@@ -11,10 +11,11 @@ in vec2 texCoord;
 out vec4 fragColor;
 
 float far, near = 0.05, tanY, aspect;
+bool pack; // Shaderpack: die Hand steckt schon in Bild und Tiefe (0,5…0,6)
 
 float linearAt(vec2 uv) {
     float d = texture(InDepthSampler, uv).r;
-    if (d >= 1.0) return far;
+    if (d >= 1.0 || (pack && d < 0.62)) return far; // Hand und Gegenstand sind weder Boden noch Spiegelbild
     float z = d * 2.0 - 1.0;
     return (2.0 * near * far) / (far + near - z * (far - near));
 }
@@ -40,6 +41,7 @@ void main() {
     tanY = proj.g * 2.0;
     aspect = proj.b * 4.0;
 
+    pack = texelFetch(ParamsSampler, ivec2(5, 0), 0).g > 0.5;
     float l = linearAt(texCoord);
     if (l >= far * 0.98 || l > 96.0) {
         fragColor = base;
@@ -92,12 +94,13 @@ void main() {
         vec2 uv = vec2(march.x / (-march.z * tanY * aspect), march.y / (-march.z * tanY)) * 0.5 + 0.5;
         if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) { // aus dem Bild: oben ist meist Himmel
             vec2 edgeUv = clamp(uv, vec2(0.002), vec2(0.998));
-            if (dir.y > 0.0 && linearAt(edgeUv) >= far * 0.98) {
+            if (!(pack && texture(InDepthSampler, edgeUv).r < 0.62) && dir.y > 0.0 && linearAt(edgeUv) >= far * 0.98) {
                 hit = texture(InSampler, edgeUv).rgb;
                 found = 0.6;
             }
             break;
         }
+        if (pack && texture(InDepthSampler, uv).r < 0.62) break; // hinter der Hand ist nichts bekannt: lieber keine Spiegelung
         float scene = linearAt(uv);
         if (scene >= far * 0.98 && i > 2) { // Strahl trifft den Himmel: der spiegelt sich
             hit = texture(InSampler, uv).rgb;

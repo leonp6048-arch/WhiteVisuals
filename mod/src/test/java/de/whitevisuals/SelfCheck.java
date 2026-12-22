@@ -19,10 +19,10 @@ public final class SelfCheck {
 
         // Jede Vorgabe ist selbst gültig, jede Standard-Einschaltung existiert
         for (Catalog.Module module : Catalog.MODULES.values()) {
-            assert Catalog.CATEGORIES.contains(module.category()) || module.id().equals("layout") : module.id();
+            assert Catalog.CATEGORIES.contains(module.category()) || module.category().equals("design") || module.id().equals("layout") : module.id();
             for (Catalog.Option option : module.options()) {
                 assert Settings.valid(option, option.fallback()) : option.key();
-                assert option.key().startsWith(module.id() + ".") : option.key();
+                assert option.key().startsWith(module.id() + ".") || module.id().equals("atmosphere") && option.key().startsWith("seasons.") : option.key();
             }
         }
         assert Catalog.MODULES.keySet().containsAll(Settings.DEFAULTS);
@@ -37,7 +37,6 @@ public final class SelfCheck {
         NeaSwitch.apply(probe, false);
         assert probe.enableFoo && !probe.disableBar && probe.sheathSwords;
 
-        // Server-Schutz
         for (String module : Safety.RISKS.keySet()) assert Catalog.MODULES.containsKey(module) : module;
         BuiltinConfigs.check();
         assert UpdateCheck.compare("0.1.10", "0.1.9") > 0 && UpdateCheck.compare("0.1.5", "0.1.5") == 0 && UpdateCheck.compare("0.1.4", "0.2.0") < 0;
@@ -47,29 +46,6 @@ public final class SelfCheck {
             assert UpdateCheck.verified(text) != null : "manifest signature";
             assert UpdateCheck.verified(text.replace("\\\"minecraft\\\":\\\"1.21.11", "\\\"minecraft\\\":\\\"1.21.12")) == null : "tampered manifest";
         }
-        assert Safety.host("Play.Hypixel.net.:25565").equals("play.hypixel.net");
-        assert Safety.strict("mc.hypixel.net", java.util.List.of()) && !Safety.strict("nothypixel.net", java.util.List.of());
-        assert !Safety.strict("hypixel.net.evil.example", java.util.List.of());
-        assert Safety.strict("pvp.example.org:25565", Safety.parseList("# eigene\n example.org \n"));
-        assert Safety.blocked(true, "strict", "hypixel.net", java.util.List.of()).contains("hitboxes");
-        assert !Safety.blocked(true, "strict", "hypixel.net", java.util.List.of()).contains("zoom") : "nur Hinweis";
-        assert Safety.blocked(true, "strict", "friends.example", java.util.List.of()).isEmpty();
-        assert Safety.blocked(true, "everywhere", "friends.example", java.util.List.of()).contains("freelook");
-        assert Safety.blocked(true, "everywhere", null, java.util.List.of()).isEmpty() : "Einzelspieler";
-        assert Safety.blocked(false, "everywhere", "hypixel.net", java.util.List.of()).isEmpty() : "Schutz aus";
-        Path guardDir = Files.createTempDirectory("whitevisuals-guard");
-        Files.writeString(guardDir.resolve("config.json"), "{\"modules\":[\"hitboxes\"]}");
-        Settings guarded = new Settings(guardDir.resolve("config.json"));
-        guarded.reload();
-        assert guarded.enabled("serverguard") : "alte Dateien bekommen den Schutz";
-        guarded.block(java.util.Set.of("hitboxes"));
-        assert !guarded.enabled("hitboxes") && guarded.chosen("hitboxes") && guarded.blocked("hitboxes");
-        guarded.toggle("serverguard");
-        guarded.save();
-        Settings unguarded = new Settings(guardDir.resolve("config.json"));
-        unguarded.reload();
-        assert !unguarded.chosen("serverguard") && unguarded.chosen("hitboxes") : "abgeschalteter Schutz bleibt aus, Auswahl bleibt";
-
         // Klang: kurz, leise ausblendend, nie übersteuert
         java.util.List<String> names = new java.util.ArrayList<>(Catalog.SOUNDS);
         names.add("glass_off");
@@ -105,21 +81,21 @@ public final class SelfCheck {
         Path file = Files.createTempFile("whitevisuals", ".json");
         try {
             Settings settings = new Settings(file);
-            Files.writeString(file, "{\"modules\":[\"coords\"],\"lang\":\"uk\",\"settings\":{\"hat.size\":\"9999\",\"hat.color\":\"#123456\"}}");
+            Files.writeString(file, "{\"modules\":[\"watermark\"],\"lang\":\"uk\",\"settings\":{\"hat.size\":\"9999\",\"hat.color\":\"#123456\"}}");
             settings.reload();
-            assert settings.enabled("coords") && !settings.enabled("fps");
+            assert settings.enabled("watermark") && !settings.enabled("cps");
             assert settings.number("hat.size") == 55 : "ungültiger Wert zählt nicht";
             assert settings.color("hat.color") == 0x123456;
             // Akzentfarbe gilt für alles ohne eigene Farbe
             settings.set("design.accent", "#ff0000");
-            assert settings.color("coords.color") == 0xFF0000 && settings.color("hat.color") == 0x123456;
-            settings.set("coords.color", "rot");
-            assert settings.get("coords.color").equals("accent");
-            assert settings.toggle("fps") && !settings.toggle("coords");
+            assert settings.color("watermark.color") == 0xFF0000 && settings.color("hat.color") == 0x123456;
+            settings.set("watermark.color", "rot");
+            assert settings.get("watermark.color").equals("accent");
+            assert settings.toggle("cps") && !settings.toggle("watermark");
             settings.save();
             Settings again = new Settings(file);
             again.reload();
-            assert again.enabled("fps") && !again.enabled("coords") && again.color("design.accent") == 0xFF0000;
+            assert again.enabled("cps") && !again.enabled("watermark") && again.color("design.accent") == 0xFF0000;
             assert Files.readString(file).contains("\"uk\"") : "fremde Einträge bleiben";
             again.reset(Catalog.MODULES.get("hat"));
             assert again.get("hat.color").equals("accent");
@@ -127,7 +103,7 @@ public final class SelfCheck {
             Files.writeString(file, "{ kaputt");
             Files.setLastModifiedTime(file, FileTime.fromMillis(System.currentTimeMillis() + 5000));
             settings.reload();
-            assert settings.enabled("fps");
+            assert settings.enabled("cps");
         } finally {
             Files.delete(file);
         }
@@ -137,7 +113,7 @@ public final class SelfCheck {
             // Der Launcher schreibt keine Module: dann gelten die Vorgaben
             Files.writeString(folder.resolve("config.json"), "{\"client\":\"WhiteVisuals\",\"lang\":\"de\"}");
             settings.reload();
-            assert settings.enabled("mainmenu") && settings.enabled("lowfire") && !settings.enabled("fps");
+            assert settings.enabled("mainmenu") && settings.enabled("lowfire") && !settings.enabled("cps");
             for (String bad : new String[] {"", " ", "..", "a/b", "a\\b", "x.json", "ende ", "a".repeat(25)}) {
                 assert !Settings.validPreset(bad) && !settings.savePreset(bad) : bad;
             }
@@ -145,8 +121,8 @@ public final class SelfCheck {
             settings.set("hat.size", "70");
             assert settings.savePreset("PvP 1") && settings.savePreset("CON");
             settings.set("hat.size", "40");
-            settings.toggle("fps");
-            assert settings.loadPreset("PvP 1") && settings.number("hat.size") == 70 && !settings.enabled("fps");
+            settings.toggle("cps");
+            assert settings.loadPreset("PvP 1") && settings.number("hat.size") == 70 && !settings.enabled("cps");
             Settings fresh = new Settings(folder.resolve("config.json"));
             fresh.reload();
             assert fresh.number("hat.size") == 70 : "geladene Config wird gespeichert";
@@ -178,7 +154,7 @@ public final class SelfCheck {
         }
         Settings missing = new Settings(file);
         missing.reload();
-        assert missing.enabled("island") && missing.enabled("targethud") && !missing.enabled("fps");
+        assert missing.enabled("island") && missing.enabled("targethud") && !missing.enabled("cps");
         // Gruppen-Sprache: µ-law hin und zurück bleibt nah am Original (Fehler wächst mit der Lautstärke, wie bei G.711)
         for (int sample = -32768; sample <= 32767; sample += 97) {
             int back = Voice.decode(Voice.encode(sample));

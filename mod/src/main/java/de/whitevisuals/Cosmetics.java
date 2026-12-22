@@ -222,62 +222,15 @@ public final class Cosmetics {
         }
     }
 
-    /** Farben eines Headsets: Bügel, Muscheln, Polster, Leuchtakzent; Mikrofon ja/nein */
-    private record Headset(int band, int cup, int cushion, int accent, boolean mic) {}
+    /** Kopfbedeckungen mit eigener Leuchtfarbe (für die Partikel) */
+    private static final Map<String, Integer> HAT_LIGHT = Map.of("headphones", 0xFF3B6B, "halo", 0xFFE066, "hat_aetheris", 0x6DFFD0, "hat_aurorahalo", 0x4BE0B0, "hat_visor", 0x5FB8FF, "hat_frostcrown", 0xA9DCF5, "hat_planet", 0xDFF3FB);
 
-    private static final Map<String, Headset> HEADSETS = Map.of(
-        "headset_studio", new Headset(0x1C1C22, 0x2A2A32, 0x111114, 0xC8CCD8, false),
-        "headset_neon", new Headset(0x15151C, 0x1E1E28, 0x0E0E14, 0x4FE3FF, false),
-        "headset_gamer", new Headset(0x121214, 0x1A1A1E, 0x0C0C0E, 0xFF3B50, true),
-        "headset_aurora", new Headset(0xEDEDF2, 0xDCDCE6, 0xB8B8C8, 0x8F7BFF, false),
-        "headset_mono", new Headset(0xF4F4F4, 0x0E0E10, 0x1C1C20, 0xFFFFFF, true));
-
-    /** Leuchtfarbe eines Headsets (für die Partikel), 0 = kein Headset */
-    static int headsetAccent(String id) {
-        Headset kind = id == null ? null : HEADSETS.get(id);
-        return kind == null ? 0 : kind.accent();
-    }
-
-    /**
-     * Headset (Einheit halbe Skin-Pixel, Kopf −8…8): Bügel über dem Helm (außerhalb ±10), Muscheln an den Ohren,
-     * Polster zum Kopf hin, Mikrofonarm am linken Ohr. Leuchtringe als eigenes Modell „…_glow“ (volle Helligkeit).
-     */
-    private static void headset(Headset kind, boolean glow, Map<Long, Integer> cells) {
-        if (glow) {
-            for (int side = -1; side <= 1; side += 2) {
-                int x = side < 0 ? -16 : 15;
-                for (int y = -6; y <= 1; y++) for (int z = -4; z <= 3; z++) {
-                    boolean ring = y == -6 || y == 1 || z == -4 || z == 3;
-                    if (ring) cells.put(pack(x, y, z), kind.accent());
-                }
-            }
-            if (kind.mic()) box(cells, -11, -7, 10, -8, -5, 12, kind.accent()); // Mikrofon-Spitze
-            return;
-        }
-        box(cells, -9, 11, -2, 9, 12, 2, kind.band());              // Bügel oben
-        box(cells, -11, 9, -2, -9, 11, 2, kind.band());             // Ecken
-        box(cells, 9, 9, -2, 11, 11, 2, kind.band());
-        box(cells, -12, 3, -1, -10, 9, 1, kind.band());             // Seiten nach unten
-        box(cells, 10, 3, -1, 12, 9, 1, kind.band());
-        box(cells, -15, -6, -4, -12, 2, 4, kind.cup());             // Muscheln
-        box(cells, 12, -6, -4, 15, 2, 4, kind.cup());
-        box(cells, -12, -5, -3, -10, 1, 3, kind.cushion());         // Polster
-        box(cells, 10, -5, -3, 12, 1, 3, kind.cushion());
-        box(cells, -16, -5, -3, -15, 1, 3, Ui.mix(kind.cup(), 0, 0.3f)); // Deckel außen (Ring leuchtet darum)
-        box(cells, 15, -5, -3, 16, 1, 3, Ui.mix(kind.cup(), 0, 0.3f));
-        if (kind.mic()) {
-            box(cells, -13, -5, 4, -12, -4, 9, kind.band());        // Arm nach vorn
-            box(cells, -12, -6, 8, -11, -5, 11, kind.band());
-        }
+    static int hatLight(String id) {
+        return id == null ? 0 : HAT_LIGHT.getOrDefault(id, 0);
     }
 
     /** Eingebaute Modelle; false = unbekannt */
     private static boolean builtin(String id, Map<Long, Integer> cells) {
-        Headset headset = HEADSETS.get(id.endsWith("_glow") ? id.substring(0, id.length() - 5) : id);
-        if (headset != null) {
-            headset(headset, id.endsWith("_glow"), cells);
-            return true;
-        }
         switch (id) {
             case "catears" -> ears(cells, 5, 0x34343A, 0xFF9FB5, 0);
             case "foxears" -> ears(cells, 7, 0xE0782A, 0xF3E3D0, 0x2B1A10);
@@ -582,7 +535,7 @@ public final class Cosmetics {
         /** Geglättete Öffnung der Flügel je Spieler (Wechsel der Haltung ohne Sprung) */
         private static final Map<Integer, Float> WING_POSE = new java.util.concurrent.ConcurrentHashMap<>();
         /** Flügel aus Licht: voll hell, auch nachts */
-        private static final java.util.Set<String> GLOW_WINGS = java.util.Set.of("angelwing", "aetherwing", "aurorawing", "stormwing", "sakurawing", "goldwing", "frostwing", "nebulawing", "polarwing", "tidewing");
+        private static final java.util.Set<String> GLOW_WINGS = java.util.Set.of("wing_aetheris", "wing_glass", "angelwing", "aetherwing", "aurorawing", "stormwing", "sakurawing", "goldwing", "frostwing", "nebulawing", "polarwing", "tidewing");
 
         private void draw(Worn worn, net.minecraft.entity.player.PlayerEntity player, MatrixStack matrices, OrderedRenderCommandQueue queue, int light, PlayerEntityRenderState state, boolean own) {
             PlayerEntityModel model = getContextModel();
@@ -602,9 +555,9 @@ public final class Cosmetics {
                 Matrix4f onHead = figure(0, 0).translate(0, 28, 0).scale(0.5f);
                 if (mood != null) Cosmetics.draw(matrices, queue, voxels(mood), onHead, light);
                 // Heiligenschein schwebt und dreht sich langsam; alle anderen sitzen fest auf dem Kopf
-                Matrix4f hatAt = "halo".equals(hat) ? new Matrix4f(onHead).translate(0, 1.5f + (float) Math.sin(t * 2) * 0.8f, 0).rotateY(t * 0.9f) : onHead;
-                if (hat != null) Cosmetics.draw(matrices, queue, voxels(hat), hatAt, light, hatTint);
-                if (hat != null && HEADSETS.containsKey(hat)) Cosmetics.draw(matrices, queue, voxels(hat + "_glow"), onHead, 0xF000F0); // Leuchtringe
+                boolean floats = hat != null && (hat.equals("halo") || hat.equals("hat_aurorahalo") || hat.equals("hat_planet"));
+                Matrix4f hatAt = floats ? new Matrix4f(onHead).translate(0, 1.5f + (float) Math.sin(t * 2) * 0.8f, 0).rotateY(t * 0.9f) : onHead;
+                if (hat != null) Cosmetics.draw(matrices, queue, voxels(hat), hatAt, floats || "hat_aetheris".equals(hat) || "hat_visor".equals(hat) ? 0xF000F0 : light, hatTint);
                 matrices.pop();
             }
             // Symbol der Stimmung schwebt neben dem Kopf

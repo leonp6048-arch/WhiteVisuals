@@ -58,7 +58,6 @@
     armorwarn: () => `<div class="hud pv-warn"><b>⚠</b> ${t('sh.lowArmor')}<div class="bar"><i style="width:9%"></i></div></div>`,
     shulker: () => `<div class="hud pv-grid">${dots(27, 'slot')}</div>`,
     keystrokes: () => '<div class="pv-keys"><kbd style="grid-area:w">W</kbd><kbd style="grid-area:a">A</kbd><kbd style="grid-area:s">S</kbd><kbd style="grid-area:d">D</kbd><kbd style="grid-area:l">LMB</kbd><kbd style="grid-area:r">RMB</kbd></div>',
-    coords: () => rows([['X', '13'], ['Y', '86'], ['Z', '50']]),
     deathpoint: () => `${world(5, 0.3)}<div class="pv-pin"><i></i><span>${t('sh.deathpoint')} · 142 m</span></div>`,
     cooldowns: () => `<div class="pv-cool">${dots(3, 'cd')}</div>`,
     minezone: () => `${world(2, 0.1)}<div class="pv-zone">${dots(9, 'cell')}</div>`,

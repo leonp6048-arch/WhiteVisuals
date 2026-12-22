@@ -13,6 +13,11 @@ public final class Visuals {
     private Visuals() {}
 
 
+    /** Eigenes Elytra-Aussehen oder null */
+    public static String elytraSkin() {
+        return on("elytraskin") ? settings.get("elytraskin.design") : null;
+    }
+
     public static boolean on(String module) {
         return settings != null && settings.enabled(module);
     }
@@ -36,7 +41,7 @@ public final class Visuals {
             String preset = settings.get("atmosphere.season");
             if (!preset.equals("off")) return preset;
         }
-        return on("seasons") ? settings.get("seasons.season") : "off";
+        return "off";
     }
 
     private static float sunAngle;
@@ -193,11 +198,6 @@ public final class Visuals {
         return OnlineClient.online == null ? "-" : OnlineClient.online.state().name();
     }
 
-    /** Für den Spieltest: Kill-Karte (Stapel und Kill-Moment) wie nach einem echten Kill */
-    public static void testKillCard(net.minecraft.entity.LivingEntity victim) {
-        Hud.killed(victim, net.minecraft.client.MinecraftClient.getInstance().player.getMainHandStack());
-    }
-
     /** Für den Spieltest: Todes-Effekt, Sprungkreis und Ziel setzen */
     public static void testKill(net.minecraft.entity.LivingEntity entity) {
         if (effects != null) effects.testKill(entity);
@@ -215,19 +215,6 @@ public final class Visuals {
     /** Für den Spieltest: Benachrichtigung wie nach einem Tastendruck, Auswahlrad öffnen */
     public static void testToggle(String module, boolean on) {
         Hud.toggled(module, on);
-    }
-
-    /** Für den Spieltest: Kill-Edit starten und seine Musik als WAV ablegen */
-    public static void testKillEdit(net.minecraft.entity.LivingEntity victim) {
-        killEdit(victim);
-        try {
-            byte[] data = Sounds.samples("phonk", 1, 1);
-            var format = new javax.sound.sampled.AudioFormat(44100, 16, 1, true, false);
-            javax.sound.sampled.AudioSystem.write(new javax.sound.sampled.AudioInputStream(new java.io.ByteArrayInputStream(data), format, data.length / 2),
-                javax.sound.sampled.AudioFileFormat.Type.WAVE, net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("phonk.wav").toFile());
-        } catch (java.io.IOException error) {
-            throw new java.io.UncheckedIOException(error);
-        }
     }
 
     public static void testWheel() {
@@ -276,7 +263,7 @@ public final class Visuals {
     /** null = Schwung des Spiels */
     public static String swingStyle() {
         if (emptyHand()) return null;
-        if (!on("swing")) return fluidHands() ? "fluidslash" : null;
+        if (!on("swing")) return null;
         // „Nur bei Treffer“: eigener Schwung nur, wenn gerade ein Wesen getroffen wurde
         if (settings.on("swing.onlyhit") && testSwing < 0 && System.currentTimeMillis() - Stats.lastHitTime() > 400) return null;
         String style = settings.get("swing.style");
@@ -499,13 +486,15 @@ public final class Visuals {
         return deathSince == 0 ? -1 : (System.currentTimeMillis() - deathSince) / 1000f;
     }
 
-    private static final net.minecraft.text.StyleSpriteSource.Font FONT_MEDIUM = new net.minecraft.text.StyleSpriteSource.Font(net.minecraft.util.Identifier.of("whitevisuals", "m7")),
-        FONT_BOLD = new net.minecraft.text.StyleSpriteSource.Font(net.minecraft.util.Identifier.of("whitevisuals", "b7"));
+    private static final java.util.Map<String, net.minecraft.text.StyleSpriteSource.Font> GAME_FONTS = new java.util.HashMap<>();
 
-    /** Eigene Schrift statt der Spielschrift (Höhe 9, Oberlänge 7 wie im Spiel) */
+    /** Eigene Schrift statt der Spielschrift (Höhe 9, Oberlänge 7 wie im Spiel), je GUI-Größe eigens gerastert: ein Bildpunkt der Schrift ist ein Bildpunkt auf dem Schirm */
     public static net.minecraft.text.StyleSpriteSource customFont(net.minecraft.text.StyleSpriteSource original) {
         if (!on("customfont")) return original;
-        return settings.get("customfont.weight").equals("bold") ? FONT_BOLD : FONT_MEDIUM;
+        var client = net.minecraft.client.MinecraftClient.getInstance();
+        int scale = client.getWindow() == null ? 2 : Math.max(1, Math.min(6, client.getWindow().getScaleFactor()));
+        return GAME_FONTS.computeIfAbsent((settings.get("customfont.weight").equals("bold") ? "gb" : "gm") + scale,
+            name -> new net.minecraft.text.StyleSpriteSource.Font(net.minecraft.util.Identifier.of("whitevisuals", name)));
     }
 
     /** Tastenklänge: „Alle Tasten“ aus = nur Buchstaben, Zahlen und Leertaste */
@@ -610,37 +599,9 @@ public final class Visuals {
         return java.util.regex.Pattern.compile("(?<![A-Za-z0-9_])" + java.util.regex.Pattern.quote(name) + "(?![A-Za-z0-9_])");
     }
 
-    private static long ggAt;
-    private static final java.util.List<String> GAME_OVER = java.util.List.of("winner", "you won", "won the game", "game over", "victory",
-        "победил", "победа", "игра окончена", "gewonnen", "sieger");
 
     public static long scrollerDelay() {
         return Math.round(settings.number("itemscroller.delay"));
-    }
-
-    /** Auto-GG nach einem eigenen Kill (autogg.onkill) oder einem Totem-Pop des Gegners (autogg.ontotem), höchstens alle 15 s */
-    public static void autoGgFight(boolean kill) {
-        var client = net.minecraft.client.MinecraftClient.getInstance();
-        if (!on("autogg") || client.player == null || client.isInSingleplayer() || System.currentTimeMillis() - ggAt < 15_000) return;
-        if (!settings.on(kill ? "autogg.onkill" : "autogg.ontotem")) return;
-        ggAt = System.currentTimeMillis();
-        client.player.networkHandler.sendChatMessage(switch (settings.get("autogg.message")) {
-            case "ggwp" -> "gg wp";
-            case "wp" -> "wp";
-            default -> "gg";
-        });
-    }
-
-    /** Auto-GG: nach Spielende auf Servern einmal „gg“, höchstens alle 15 s */
-    public static void autoGg(net.minecraft.text.Text message) {
-        var client = net.minecraft.client.MinecraftClient.getInstance();
-        if (!on("autogg") || client.player == null || client.isInSingleplayer() || System.currentTimeMillis() - ggAt < 15_000) return;
-        String text = message.getString().toLowerCase(java.util.Locale.ROOT);
-        if (text.contains(client.getSession().getUsername().toLowerCase(java.util.Locale.ROOT) + ":")) return; // eigene Nachricht
-        if (GAME_OVER.stream().anyMatch(text::contains)) {
-            ggAt = System.currentTimeMillis();
-            client.player.networkHandler.sendChatMessage(settings.get("autogg.message").equals("ggwp") ? "gg wp" : settings.get("autogg.message").equals("wp") ? "wp" : "gg");
-        }
     }
 
     /**
@@ -651,10 +612,47 @@ public final class Visuals {
         var player = net.minecraft.client.MinecraftClient.getInstance().player;
         if (!on("eathelper") || player == null || stack.isEmpty()) return 0;
         float health = player.getHealth() + player.getAbsorptionAmount();
-        if (stack.isOf(net.minecraft.item.Items.ENCHANTED_GOLDEN_APPLE) && health <= 6) return 0xFF4DD2;
-        if (stack.isOf(net.minecraft.item.Items.GOLDEN_APPLE) && health <= 12) return 0xFFC83D;
-        if (player.getHungerManager().getFoodLevel() < 20 && stack.contains(net.minecraft.component.DataComponentTypes.FOOD)) return 0xFF3B50;
-        return 0;
+        if (stack.isOf(net.minecraft.item.Items.ENCHANTED_GOLDEN_APPLE)) return health <= settings.number("eathelper.egapplehp") ? settings.color("eathelper.egapple") : 0;
+        if (stack.isOf(net.minecraft.item.Items.GOLDEN_APPLE)) return health <= settings.number("eathelper.gapplehp") ? settings.color("eathelper.gapple") : 0;
+        if (player.getHungerManager().getFoodLevel() > settings.number("eathelper.hunger")) return 0;
+        float value = foodValue(stack);
+        if (value <= 0) return 0;
+        if (settings.on("eathelper.best")) {
+            // bestes Essen einmal je Tick bestimmen, nicht für jedes Fach neu
+            if (bestFoodTick != player.age) {
+                bestFoodTick = player.age;
+                bestFood = 0;
+                for (int slot = 0; slot < 41; slot++) bestFood = Math.max(bestFood, foodValue(player.getInventory().getStack(slot)));
+            }
+            if (value < bestFood) return 0;
+        }
+        return settings.color("eathelper.color");
+    }
+
+    private static int bestFoodTick = -1;
+    private static float bestFood;
+
+    /** Hunger plus Sättigung; 0 = kein Essen oder eines, das schadet */
+    private static float foodValue(net.minecraft.item.ItemStack stack) {
+        var food = stack.get(net.minecraft.component.DataComponentTypes.FOOD);
+        if (food == null || stack.isOf(net.minecraft.item.Items.GOLDEN_APPLE) || stack.isOf(net.minecraft.item.Items.ENCHANTED_GOLDEN_APPLE)
+            || stack.isOf(net.minecraft.item.Items.ROTTEN_FLESH) || stack.isOf(net.minecraft.item.Items.POISONOUS_POTATO)
+            || stack.isOf(net.minecraft.item.Items.SPIDER_EYE) || stack.isOf(net.minecraft.item.Items.PUFFERFISH) || stack.isOf(net.minecraft.item.Items.CHICKEN)) return 0;
+        return food.nutrition() + food.saturation();
+    }
+
+    /** Eat Helper hinter einem Fach zeichnen: Füllung, Rahmen, Schein oder Ecken, auf Wunsch pulsierend */
+    public static void eatMark(net.minecraft.client.gui.DrawContext context, float x, float y, float size, int color) {
+        float pulse = settings.on("eathelper.pulse") ? 0.7f + 0.3f * (float) Math.sin(System.currentTimeMillis() / 260.0) : 1;
+        switch (settings.get("eathelper.style")) {
+            case "ehframe" -> Ui.outline(context, x, y, size, size, 3, Ui.alpha(color, 0.95f * pulse));
+            case "ehglow" -> Hud.glow(context, x + 1, y + 1, size - 2, size - 2, 3, color, 0.75f * pulse);
+            case "ehdot" -> Ui.round(context, x + size - 5, y + 1, 4, 4, 2, Ui.alpha(color, pulse));
+            default -> {
+                Ui.round(context, x, y, size, size, 3, Ui.alpha(color, 0.38f * pulse));
+                Ui.outline(context, x, y, size, size, 3, Ui.alpha(color, 0.9f * pulse));
+            }
+        }
     }
 
     private static long motionFrame;
@@ -709,62 +707,6 @@ public final class Visuals {
         return PostShader.share(Math.max(-1, Math.min(1, radians / 0.25f)) * 0.5 + 0.5);
     }
 
-    private static float swayYaw, swayPitch, swayLastYaw, swayLastPitch, swayKey = Float.NaN, swayMove, bobPhase;
-    private static long swayFrame;
-    private static net.minecraft.client.network.AbstractClientPlayerEntity swayPlayer;
-    private static final float[] sway = new float[6];
-
-    private static boolean fluidHands() {
-        return realHands() && settings.get("realhands.motion").equals("handflow");
-    }
-
-    /**
-     * Realistic Hands: die Hand folgt Kopfdrehungen mit leichter Trägheit (federt nach) und wippt beim Gehen weich.
-     * Ergebnis {seitlich, hoch, Rollen, Wippen hoch, Nicken, Gieren}; null = Modul aus. Einmal je Bild gerechnet.
-     */
-    public static float[] handSway(net.minecraft.client.network.AbstractClientPlayerEntity player, float tick) {
-        if (!realHands()) return null;
-        float key = player.age + tick;
-        if (player == swayPlayer && key == swayKey) return sway;
-        boolean changedPlayer = player != swayPlayer;
-        swayPlayer = player;
-        swayKey = key;
-        long now = System.nanoTime();
-        float dt = swayFrame == 0 ? 1 / 60f : Math.max(0.001f, Math.min(0.1f, (now - swayFrame) / 1e9f));
-        boolean first = changedPlayer || swayFrame == 0 || now - swayFrame > 300_000_000L;
-        swayFrame = now;
-        if (first) {
-            swayYaw = swayPitch = swayMove = bobPhase = 0;
-        }
-        float yaw = player.getYaw(tick), pitch = player.getPitch(tick);
-        float dYaw = first ? 0 : net.minecraft.util.math.MathHelper.wrapDegrees(yaw - swayLastYaw), dPitch = first ? 0 : pitch - swayLastPitch;
-        swayLastYaw = yaw;
-        swayLastPitch = pitch;
-        boolean fluid = fluidHands();
-        float k = settings.number("realhands.sway") / 100f, decay = (float) Math.exp(-dt * (fluid ? 6.5 : 9));
-        swayYaw = Math.max(-18, Math.min(18, (swayYaw + dYaw * 0.55f * k) * decay));
-        swayPitch = Math.max(-14, Math.min(14, (swayPitch + dPitch * 0.45f * k) * decay));
-        float moving = player.isOnGround() ? (float) Math.min(1, player.getVelocity().horizontalLength() * 6) : 0;
-        swayMove += (moving - swayMove) * (1 - (float) Math.exp(-dt * 6));
-        bobPhase = (bobPhase + dt * 8.5f * swayMove) % (float) (Math.PI * 4);
-        float bob = settings.number("realhands.bob") / 100f * swayMove;
-        sway[0] = -swayYaw * 0.0035f + (float) Math.cos(bobPhase) * 0.012f * bob;
-        sway[1] = swayPitch * 0.003f;
-        sway[2] = swayYaw * 0.35f;
-        sway[3] = -Math.abs((float) Math.sin(bobPhase)) * 0.016f * bob;
-        sway[4] = sway[5] = 0;
-        if (fluid) {
-            float idle = (float) Math.sin(now * 1.8e-9) * (1 - swayMove) * settings.number("realhands.bob") / 100f;
-            sway[0] = sway[0] * 1.35f + (float) Math.sin(bobPhase) * 0.014f * bob;
-            sway[1] *= 1.2f;
-            sway[2] = sway[2] * 1.15f + (float) Math.cos(bobPhase) * 1.8f * bob;
-            sway[3] = sway[3] * 1.65f + 0.006f * idle;
-            sway[4] = -swayPitch * 0.38f + (float) Math.sin(bobPhase * 2) * 2.3f * bob + idle * 1.4f;
-            sway[5] = -swayYaw * 0.32f;
-        }
-        return sway;
-    }
-
     static WorldFx effects;
     static Friends friends;
     /** Wesen-ID → Umriss-Farbe dieses Ticks (ungerades Rot = Feuer) */
@@ -776,7 +718,7 @@ public final class Visuals {
     private static int sightTick;
 
     /** canSee ist ein Strahl durch die Welt: je Wesen nur jeden 2. Tick neu prüfen, versetzt nach ID (viele Spieler = weniger Last) */
-    private static boolean visible(net.minecraft.client.MinecraftClient client, net.minecraft.entity.Entity entity) {
+    static boolean visible(net.minecraft.client.MinecraftClient client, net.minecraft.entity.Entity entity) {
         Long last = sight.get(entity.getId());
         if (last == null || sightTick - (last >> 1) >= 2) {
             last = ((long) sightTick << 1) | (client.player.canSee(entity) ? 1 : 0);
@@ -910,7 +852,13 @@ public final class Visuals {
     /** 0 = kein eigener Umriss */
     public static int outlineColor(net.minecraft.entity.Entity entity) {
         Integer color = outlines.get(entity.getId());
-        return color == null ? 0 : 0xFF000000 | color;
+        if (color == null) return 0;
+        // Entfernung in die untersten Bits (siehe body.glsl): der Shader blendet damit alles aus, was hinter einer Wand liegt
+        var camera = net.minecraft.client.MinecraftClient.getInstance().gameRenderer.getCamera();
+        var look = net.minecraft.util.math.Vec3d.fromPolar(camera.getPitch(), camera.getYaw());
+        double ahead = Math.max(0.5, entity.getBoundingBox().getCenter().subtract(camera.getCameraPos()).dotProduct(look));
+        int steps = (int) Math.max(0, Math.min(63, Math.round(Math.log(ahead / 0.5) / Math.log(2) / 7 * 63)));
+        return 0xFF000000 | color & 0xFDF8F8 | 0x020000 | (steps >> 3) << 8 | steps & 7;
     }
 
     /** Die Werte-Textur muss existieren, bevor das Spiel den Umriss-Shader lädt (sonst Absturz beim Laden) */
@@ -930,9 +878,9 @@ public final class Visuals {
             (PostShader.byteOf(settings.number("fireaura.size") / 200f) << 16) | (PostShader.byteOf(settings.number("fireaura.intensity") / 100f) << 8)
                 | PostShader.byteOf(fireHeight),
             PostShader.clock(),
-            (glow ? 0xFF0000 : 0) | (settings.get("fireaura.style").equals("flames") ? 0 : 0x00FF00),
+            (glow ? 0xFF0000 : 0) | HandShader.fireStyle(settings) << 8 | PostShader.byteOf(far(client)),
             settings.color("fireaura.color2"),
-            PostShader.byteOf(fireShow) << 16);
+            rgb(fireShow, settings.number("fireaura.height") / 100f, settings.number("fireaura.speed") / 100f));
     }
 
     /** Nur die eigenen Effekte zeigen: Spiel-Partikel weglassen, die WhiteVisuals ersetzt */
@@ -1008,10 +956,9 @@ public final class Visuals {
     public static void totemPop(net.minecraft.entity.Entity entity) {
         popCounts.merge(entity.getUuid(), 1, Integer::sum);
         if (on("usetracker") && settings.on("usetracker.totems") && entity != net.minecraft.client.MinecraftClient.getInstance().player
-            && entity instanceof net.minecraft.entity.player.PlayerEntity) {
-            UseTracker.say("whitevisuals.usetracker.totem", entity.getName().getString(), popCounts.get(entity.getUuid()));
+            && entity instanceof net.minecraft.entity.player.PlayerEntity player) {
+            UseTracker.say("totem", player, popCounts.get(entity.getUuid()));
         }
-        if (entity == Stats.target() && entity instanceof net.minecraft.entity.player.PlayerEntity) autoGgFight(false);
         if (effects != null && on("totempop") && settings.on("totempop.burst")) effects.totem(entity);
         if (effects != null && entity != net.minecraft.client.MinecraftClient.getInstance().player && entity instanceof net.minecraft.entity.LivingEntity living) effects.killTotem(living);
         if (effects != null) effects.particleTotem(entity);
@@ -1053,49 +1000,21 @@ public final class Visuals {
     }
 
     /**
-     * Eigene Lage und Größe der Hände (Realistic Hands): seitlich, Höhe, Abstand, Neigung, Größe. side = 1 rechts, -1 links.
-     * Gilt für unsere Hand und für die Hände von Hold My Items.
+     * Eigene Lage und Größe der Hände (Hold My Items): seitlich, Höhe, Abstand, Neigung, Größe. side = 1 rechts, -1 links.
      */
     public static void handPose(net.minecraft.client.util.math.MatrixStack matrices, float side) {
-        matrices.translate(side * value("realhands.x") / 400f, value("realhands.height") / 400f, value("realhands.z") / 400f);
-        float tilt = value("realhands.tilt");
-        if (tilt != 0) matrices.multiply(net.minecraft.util.math.RotationAxis.POSITIVE_Z.rotationDegrees(side * tilt));
-        float size = value("realhands.size") / 100f;
-        if (size != 1) matrices.scale(size, size, size);
-    }
-
-    /** Haltung von Realistic Hands: natural, relaxed, close, wide, pro */
-    public static String realHandsStyle() {
-        return settings.get("realhands.style");
+        matrices.translate(side * value("holdmyitems.x") / 400f, value("holdmyitems.height") / 400f, value("holdmyitems.z") / 400f);
+        // um die Hand drehen und vergrößern: um das Auge gestreckt sähe alles gleich groß aus
+        float px = side * 0.56f, py = -0.52f, pz = -0.72f, size = value("holdmyitems.size") / 100f;
+        matrices.translate(px, py, pz);
+        matrices.multiply(net.minecraft.util.math.RotationAxis.POSITIVE_Z.rotationDegrees(side * value("holdmyitems.tilt")));
+        matrices.scale(size, size, size);
+        matrices.translate(-px, -py, -pz);
     }
 
     /** Hold My Items geladen, aber nicht gewünscht: seine Hand-Darstellung wird übersprungen (HmiSwitchMixin) */
     public static boolean hmiOff() {
         return settings != null && HoldMyItems.installed() && !HoldMyItems.wanted(settings);
-    }
-
-    public static boolean realHands() {
-        // Mit Hold My Items bewegt die Mod Hand und Gegenstand; die eigene Hand-Logik hält sich dann heraus
-        return on("realhands") && !HoldMyItems.active(settings);
-    }
-
-    private static long inspectAt = -10_000;
-    private static float sprint;
-
-    /** Taste „Ansehen“: startet die Dreh-Animation des Gegenstands, wenn keine läuft */
-    public static void inspect() {
-        if (inspectProgress() >= 1) inspectAt = System.currentTimeMillis();
-    }
-
-    /** 0 … 1 während des Ansehens (2,4 s), sonst 1 */
-    public static float inspectProgress() {
-        return Math.min(1, (System.currentTimeMillis() - inspectAt) / 2400f);
-    }
-
-    /** weich 0 … 1, solange der Spieler sprintet (für die tiefere Haltung der Hände) */
-    public static float sprintBlend(net.minecraft.entity.player.PlayerEntity player) {
-        sprint += ((player.isSprinting() ? 1 : 0) - sprint) * 0.08f;
-        return sprint;
     }
 
     /** Shulker-Vorschau: mit Shift über einer Box im Inventar; true = gezeichnet, normaler Tooltip entfällt */
@@ -1104,10 +1023,7 @@ public final class Visuals {
         var container = stack.get(net.minecraft.component.DataComponentTypes.CONTAINER);
         if (container == null) return false;
         var client = net.minecraft.client.MinecraftClient.getInstance();
-        var window = client.getWindow();
-        boolean shift = net.minecraft.client.util.InputUtil.isKeyPressed(window, org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_SHIFT)
-            || net.minecraft.client.util.InputUtil.isKeyPressed(window, org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_SHIFT);
-        if (!shift && settings.on("shulker.needshift")) return false;
+        if (settings.on("shulker.needshift") && !Keys.down(Math.round(settings.number("shulker.hold")))) return false;
         java.util.List<net.minecraft.item.ItemStack> items = new java.util.ArrayList<>();
         container.stream().forEach(items::add);
         int columns = 9, rows = Math.max(3, (items.size() + 8) / 9), cell = 18, pad = 7, head = 14;
@@ -1183,61 +1099,7 @@ public final class Visuals {
         zoomFrame = now;
         zoom += (zoomGoal - zoom) * (1 - (float) Math.exp(-seconds * 14)); // gleich weich bei 30 und 300 FPS
         if (Math.abs(zoomGoal - zoom) < 0.002f) zoom = zoomGoal;
-        return fov / zoom * (1 - killEditZoom());
-    }
-
-    /* ---------- Kill-Edit: kurzer Moment wie in einem Anime-Edit nach einem Kill ---------- */
-
-    private static long editStart;
-    private static String editName = "";
-    /** Abstand der Schläge in der Musik (Sounds „phonk“): langsamer Phonk, etwa 84 Schläge je Minute */
-    static final long EDIT_BEAT = 714;
-
-    /** Ziel ist gestorben: Edit starten (nur Spieler, wenn so eingestellt) */
-    static void killEdit(net.minecraft.entity.LivingEntity victim) {
-        if (!on("killedit") || settings.on("killedit.playersonly") && !(victim instanceof net.minecraft.entity.player.PlayerEntity)) return;
-        editStart = System.currentTimeMillis();
-        editName = victim.getName().getString();
-        if (settings.on("killedit.sound")) Sounds.phonk(settings.number("killedit.volume") / 100f);
-    }
-
-    /** Sekunden seit Beginn, -1 = kein Edit */
-    static float killEditTime() {
-        if (editStart == 0 || !on("killedit")) return -1;
-        float t = (System.currentTimeMillis() - editStart) / 1000f;
-        if (t > settings.number("killedit.duration") / 1000f) {
-            editStart = 0;
-            return -1;
-        }
-        return t;
-    }
-
-    static String killEditName() {
-        return editName;
-    }
-
-    /** Stärke 0..1: schnell rein, halten, am Ende weich raus */
-    static float killEditStrength() {
-        float t = killEditTime();
-        if (t < 0) return 0;
-        float d = settings.number("killedit.duration") / 1000f;
-        return Math.min(1, Math.min(t / 0.12f, (d - t) / 0.5f));
-    }
-
-    /** Blitz 0..1 kurz nach jedem Schlag der Musik */
-    static float killEditFlash() {
-        float t = killEditTime();
-        if (t < 0) return 0;
-        float beat = (t * 1000 % EDIT_BEAT) / 1000f;
-        return (float) Math.exp(-beat * 18) * killEditStrength();
-    }
-
-    /** Zoom-Stoß: beim Kill und auf jeden zweiten Schlag kurz hinein, dann weich zurück */
-    private static float killEditZoom() {
-        float t = killEditTime();
-        if (t < 0) return 0;
-        float bar = (t * 1000 % (EDIT_BEAT * 2)) / 1000f;
-        return settings.number("killedit.zoom") / 100f * 0.3f * (float) Math.exp(-bar * 5) * killEditStrength();
+        return fov / zoom;
     }
 
     /** Mausempfindlichkeit beim Zoomen: je näher, desto ruhiger */
@@ -1350,12 +1212,37 @@ public final class Visuals {
         return 1;
     }
 
-    private static final java.time.format.DateTimeFormatter CHAT_TIME = java.time.format.DateTimeFormatter.ofPattern("HH:mm");
+    private static final java.time.format.DateTimeFormatter CHAT_TIME = java.time.format.DateTimeFormatter.ofPattern("HH:mm"),
+        CHAT_SECONDS = java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss");
+    /** Werbung: Einladungen und fremde Server-Adressen */
+    private static final java.util.regex.Pattern AD = java.util.regex.Pattern.compile("(?i)(discord\\.gg/|t\\.me/|\\b(?:play|mc)\\.[a-z0-9-]+\\.[a-z]{2,}\\b)");
 
-    public static net.minecraft.text.Text chatLine(net.minecraft.text.Text message) {
+    /** Chat Helper: diese Zeile ist Werbung eines Spielers und bleibt weg (Systemzeilen ohne Namen davor bleiben) */
+    public static boolean chatAd(String raw) {
+        return on("chathelper") && settings.on("chathelper.noads") && AD.matcher(raw).find() && raw.matches("(?s)\\s*(<[^>]+>|[^:»›>]{1,60}[:»›>]).*");
+    }
+
+    /** Steht der Name als ganzes Wort in der Nachricht (nicht als ihr Absender)? */
+    static boolean mentions(String raw, String name) {
+        int at = Math.max(raw.indexOf('>'), Math.max(raw.indexOf(": "), Math.max(raw.indexOf('»'), raw.indexOf('›'))));
+        return java.util.regex.Pattern.compile("(?i)(?<![\\p{L}\\p{N}_])" + java.util.regex.Pattern.quote(name) + "(?![\\p{L}\\p{N}_])").matcher(raw.substring(at + 1)).find() && at >= 0;
+    }
+
+    public static boolean chatOption(String option) {
+        return on("chathelper") && settings.on("chathelper." + option);
+    }
+
+    public static net.minecraft.text.Text chatLine(net.minecraft.text.Text message, String raw) {
         if (!on("chathelper")) return message;
-        // Eigene Teile, damit die Farbe der Uhrzeit nicht auf die Nachricht übergeht
-        return net.minecraft.text.Text.empty().append(net.minecraft.text.Text.literal(java.time.LocalTime.now().format(CHAT_TIME) + "  ").withColor(0x6C6C76)).append(message);
+        var line = net.minecraft.text.Text.empty(); // eigene Teile, damit die Farbe der Uhrzeit nicht auf die Nachricht übergeht
+        if (settings.on("chathelper.stamp"))
+            line.append(net.minecraft.text.Text.literal(java.time.LocalTime.now().format(settings.on("chathelper.seconds") ? CHAT_SECONDS : CHAT_TIME) + "  ").withColor(settings.color("chathelper.stampcolor")));
+        var client = net.minecraft.client.MinecraftClient.getInstance();
+        if (settings.on("chathelper.mention") && client.player != null && mentions(raw, client.player.getGameProfile().name())) {
+            line.append(net.minecraft.text.Text.literal("▌ ").withColor(settings.color("chathelper.mentioncolor")));
+            if (settings.on("chathelper.ping")) Sounds.play(true, client.options.getSoundVolume(net.minecraft.sound.SoundCategory.MASTER));
+        }
+        return line.append(message);
     }
 
     private static int hitColor = 0xFF0000;
@@ -1500,16 +1387,13 @@ public final class Visuals {
                 rgb(half("tint"), extra("sharpness"), extra("vignette")),
                 rgb(on("colorgrade") ? settings.number("colorgrade.strength") / 100f : 1, 0, 0));
         }
+        if (on("bloom")) BLOOM.render(client, pool, rgb(settings.number("bloom.strength") / 100f, settings.number("bloom.bloomfrom") / 100f, settings.number("bloom.radius") / 100f));
         if (grade >= 0) GRADE.render(client, pool, grade, PostShader.clock());
         if (on("hiteffect") && lensAt != null) hitLens(client, pool);
         if (heatAt != null && System.currentTimeMillis() - heatSeen < 150 && heatStrength > 0.01f) targetHeat(client, pool);
-        float slow = Hud.killSlow(); // Kill-Karten: kurzer Zeitlupen-Moment mit Farbe von den Seiten
-        if (slow > 0.001f) KILLSLOW.render(client, pool, rgb(slow, 1, 0), Hud.killSlowTint());
-        float edit = killEditStrength();
-        if (edit > 0.001f) KILLEDIT.render(client, pool, rgb(edit, killEditFlash(), (System.currentTimeMillis() % 1000) / 1000f), settings.color("killedit.color"));
     }
 
-    private static final PostShader HITLENS = new PostShader("hitlens"), KILLEDIT = new PostShader("killedit"), KILLSLOW = new PostShader("killslow");
+    private static final PostShader HITLENS = new PostShader("hitlens");
     private static net.minecraft.util.math.Vec3d lensAt;
     private static long lensBorn;
     private static int lensColor;
@@ -1574,8 +1458,8 @@ public final class Visuals {
     }
 
     private static final PostShader WORLDTINT = new PostShader("worldtint"), LOWTINT = new PostShader("lowtint");
-    private static final PostShader COLORGRADE = new PostShader("colorgrade"), FOGGLOW = new PostShader("fogglow"),
-        ATMOSPHERE = new PostShader("atmosphere"), WETWORLD = new PostShader("wetworld");
+    private static final PostShader COLORGRADE = new PostShader("colorgrade"), BLOOM = new PostShader("bloom"), FOGGLOW = new PostShader("fogglow"),
+        ATMOSPHERE = new PostShader("atmosphere"), FOG = new PostShader("fog"), WETWORLD = new PostShader("wetworld");
 
     /** Regler 0..200 (100 = unverändert) als Anteil 0..1 */
     /** 0,5 = neutral; Farbkorrektur und Better Minecraft teilen sich einen Durchgang, ihre Änderungen zählen zusammen */
@@ -1628,6 +1512,18 @@ public final class Visuals {
     /** Halbes senkrechtes Sichtfeld als Tangens */
     private static float tanHalfFov(net.minecraft.client.MinecraftClient client) {
         return (float) Math.tan(Math.toRadians(client.options.getFov().getValue()) / 2);
+    }
+
+    /** Nebel mit Shaderpack: dort wirkt FogRendererMixin nicht, also als eigener Durchgang nach Tiefe */
+    private static void packFog(net.minecraft.client.MinecraftClient client, net.minecraft.client.util.memory.ObjectAllocator pool) {
+        if (client.gameRenderer.getCamera().getSubmersionType() != net.minecraft.block.enums.CameraSubmersionType.NONE) return;
+        boolean own = on("fogdistance");
+        float end = fogDistance() * (own ? Math.min(1, fogEnd()) : 1), start = own ? end * fogStart() : end * 0.25f;
+        // Horizont im Bild aus der Neigung der Kamera
+        double pitch = Math.toRadians(client.gameRenderer.getCamera().getPitch());
+        float horizon = (float) (0.5 + 0.5 * Math.tan(Math.max(-1.4, Math.min(1.4, pitch))) / tanHalfFov(client));
+        FOG.render(client, pool, on("fog") ? settings.color("fog.fog") : 0xAEBBD0, rgb(start, end, on("fog") ? 1 : 0),
+            rgb(far(client), viewDistance(client), (Math.max(-1, Math.min(2, horizon)) + 1) / 3));
     }
 
     private static void fogGlow(net.minecraft.client.MinecraftClient client, net.minecraft.client.util.memory.ObjectAllocator pool) {
@@ -1717,7 +1613,7 @@ public final class Visuals {
                 case "low" -> 14;
                 case "high" -> 48;
                 default -> 28;
-            }) << 16);
+            }) << 16 | (HandShader.irisPack() ? 0xFF00 : 0));
     }
 
     /** Kette aus Jahreszeit und Bildlook; liest die Werte von SEASON und GRADE */
@@ -1742,7 +1638,7 @@ public final class Visuals {
             case "mono" -> 2;
             case "vivid" -> 3;
             case "glass" -> 4;
-            default -> 0;
+            default -> 1;
         };
         return (mode << 16) | (PostShader.byteOf(settings.number("shader.strength") / 100f) << 8) | (settings.on("shader.smooth") ? 255 : 0);
     }
@@ -1756,6 +1652,7 @@ public final class Visuals {
         // Ohne Shaderpack kommt die Hand erst danach; mit Iris liegen sie auf dem fertigen Bild des Packs, die Glas-Hand danach obendrauf.
         if (client.world != null) {
             if (on("wetworld") && (!settings.on("wetworld.rainonly") || client.world.getRainGradient(1) > 0.2f)) wetWorld(client, pool);
+            if ((on("fog") || on("fogdistance")) && HandShader.irisPack()) packFog(client, pool);
             if (on("fogglow")) fogGlow(client, pool);
             if (on("atmosphere") || !season().equals("off")) atmosphere(client, pool);
         }
