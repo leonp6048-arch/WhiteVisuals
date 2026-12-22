@@ -16,7 +16,7 @@ out vec4 fragColor;
 void main() {
     vec2 screen = vec2(textureSize(ScreenSampler, 0));
     float aspect = screen.x / screen.y;
-    float wide = max(softRadius(1), softRadius(2)); // Anteil der Bildhöhe
+    float wide = max(max(softRadius(1), softRadius(2)), classicGlow()); // Anteil der Bildhöhe
     ivec2 reach = ivec2(ceil(wide / aspect * 192.0), ceil(wide * 108.0)) + 1;
     int side = reach.x + int(ceil(0.06 / aspect * 192.0)); // Flammen biegen sich zur Seite
     int below = reach.y + int(ceil(bodyRise() * 1.35 * 108.0)) + 1;

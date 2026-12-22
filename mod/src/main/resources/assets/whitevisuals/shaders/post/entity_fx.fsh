@@ -16,6 +16,33 @@ out vec4 fragColor;
 #moj_import <whitevisuals:reach.glsl>
 #moj_import <whitevisuals:aura.glsl>
 
+/** Lichter, Klar und Opal an Gestalten in der ursprünglichen Form: weicher, flackernder Schein, Kern in der zweiten Farbe */
+vec4 classicBody(vec4 here, vec2 size, float time, vec3 core, float power) {
+    bool inside = here.a > 0.5;
+    float scale = size.y / 720.0, reach = classicGlow() * size.y, found = 99.0 * scale;
+    vec3 color = here.rgb;
+    // Ringabstand je Pixel leicht versetzt, sonst sieht man im Schein Stufen
+    float jitter = fract(sin(dot(texCoord * size, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+    bool hit = false;
+    for (int ring = 1; ring <= 8 && !hit; ring++) {
+        float r = reach * max(0.25, float(ring) + jitter) / 8.0;
+        for (int step = 0; step < 12 && !hit; step++) {
+            float a = 6.2831853 * (float(step) + 0.5 * float(ring)) / 12.0;
+            vec4 s = body(texCoord + vec2(cos(a), sin(a)) * r / size);
+            if ((s.a > 0.5) != inside) {
+                hit = true;
+                found = r;
+                if (!inside) color = s.rgb;
+            }
+        }
+    }
+    if (inside) return vec4(mix(color, core, 0.4), clamp(0.18 + (hit ? exp(-found / (2.5 * scale)) * 0.6 : 0.0), 0.0, 1.0) * (0.5 + power * 0.5));
+    if (!hit || !isFire(color)) return vec4(0.0);
+    float k = found / reach, flicker = 0.75 + 0.25 * auraNoise(texCoord * vec2(40.0, 18.0) + vec2(0.0, time * 2.5));
+    float alpha = exp(-k * 3.2) * (1.0 - smoothstep(0.55, 1.0, k)) * flicker * (0.55 + power * 0.9);
+    return vec4(mix(core, color, smoothstep(0.0, 0.35, k)), clamp(alpha, 0.0, 1.0));
+}
+
 void main() {
     if (texture(NearSampler, texCoord).g < 0.01) {
         fragColor = vec4(0.0);
@@ -58,6 +85,15 @@ void main() {
 
     // Feuer-Aura: dieselben Stile wie an der Hand
     int style = int(styles.g * 255.0 + 0.5);
+    if (classicStyle(style)) {
+        if (tune.r > 0.0 && (here.a < 0.5 || isFire(here.rgb))) {
+            vec4 look = classicBody(here, size, time, core, fireSetup.g);
+            float alpha = look.a * tune.r;
+            result = vec4(look.rgb * alpha, alpha) + result * (1.0 - alpha);
+        }
+        fragColor = vec4(result.rgb / max(result.a, 0.001), clamp(result.a, 0.0, 1.0));
+        return;
+    }
     float speed = 0.4 + tune.b * 1.6;
     vec4 fire = texture(SoftSampler, texCoord);
     vec3 outer = core;

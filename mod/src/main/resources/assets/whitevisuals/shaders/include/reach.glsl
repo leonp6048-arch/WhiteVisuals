@@ -1,4 +1,13 @@
 // Reichweiten in Anteilen der Bildhöhe, gemeinsam für Weichzeichner, Suchmaske und Shader (braucht ParamsSampler)
+bool classicStyle(int style) { // Lichter, Klar, Opal: alte Form (classic.glsl)
+    return style == 0 || style == 2 || style == 3;
+}
+
+/** Lichtschein der alten Form um Gestalten */
+float classicGlow() {
+    return (8.0 + texelFetch(ParamsSampler, ivec2(1, 0), 0).r * 60.0) / 720.0;
+}
+
 float softRadius(int kind) {
     if (kind == 1) { // Feuer: wächst mit der Gestalt im Bild (Blau = ihre Höhe), sonst verschmilzt sie weit weg zu einem Fleck
         vec3 fire = texelFetch(ParamsSampler, ivec2(1, 0), 0).rgb;
