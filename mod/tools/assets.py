@@ -21,8 +21,8 @@ for folder in ["textures/font", "textures/gui/icons", "font"]:
 # Dieselbe Liste steht in Ui.java
 SIZES = list(range(6, 29)) + [30, 32, 34, 36, 38, 40]
 TITLE_SIZES = SIZES + [44, 48, 52, 56, 60]  # nur fett, für große Überschriften
-WEIGHTS = {"m": 500, "b": 650}  # Inter: Text Medium, Werte und Titel SemiBold
-latin = [chr(c) for c in range(33, 127)] + list("ÄÖÜäöüß·–—…’„“”°×∞€→←")
+WEIGHTS = {"m": 600, "b": 780}
+latin = [chr(c) for c in range(33, 127)] + list("ÄÖÜäöüß·–—…’„“”°×∞€→←‹›")
 cyrillic = [chr(c) for c in range(0x410, 0x450)] + list("ЁёЄєІіЇїҐґ")
 
 
@@ -34,7 +34,9 @@ def atlas(name, woff, weight, size, chars):
     font, big = ImageFont.truetype(path, size), ImageFont.truetype(path, 1000)
     for f in (font, big):
         f.set_variation_by_axes([weight])
-    chars = [c for c in chars if font.getmask(c).getbbox() is not None]
+    # Zeichen, die der Schrift fehlen, zeichnet sie als Kästchen: weglassen, dann nimmt das Spiel seine eigene Schrift
+    box = bytes(font.getmask("\uffff"))
+    chars = [c for c in chars if font.getmask(c).getbbox() is not None and bytes(font.getmask(c)) != box]
     boxes = {c: font.getbbox(c, anchor="ls") for c in chars}
     ascent = max(-b[1] for b in boxes.values())
     height = ascent + max(1, max(b[3] for b in boxes.values()))
@@ -72,8 +74,8 @@ for key, weight in WEIGHTS.items():
     for size in (TITLE_SIZES if key == "b" else SIZES):
         providers = [
             {"type": "space", "advances": {" ": max(2, round(size * 0.3))}},
-            atlas(f"{key}{size}_l", "inter-latin.woff2", weight, size, latin),
-            atlas(f"{key}{size}_c", "inter-cyrillic.woff2", weight, size, cyrillic),
+            atlas(f"{key}{size}_l", "manrope-latin.woff2", weight, size, latin),
+            atlas(f"{key}{size}_c", "manrope-cyrillic.woff2", weight, size, cyrillic),
             {"type": "reference", "id": "minecraft:default"},
         ]
         (assets / f"font/{key}{size}.json").write_text(json.dumps({"providers": providers}, ensure_ascii=False), encoding="utf-8")
@@ -1102,6 +1104,7 @@ T.update({
     "whitevisuals.choice.claws": ["Kratzer", "Claws", "Подряпини", "Царапины"],
     "whitevisuals.choice.slash": ["Schnitt", "Slash", "Розріз", "Разрез"],
     "whitevisuals.choice.strike": ["Treffer", "Strike", "Удар", "Удар"],
+    "whitevisuals.choice.tick": ["Tick (Menü)", "Tick (menu)", "Тік (меню)", "Тик (меню)"],
     "whitevisuals.choice.shimmer": ["Glanz", "Shimmer", "Мерехтіння", "Мерцание"],
     "whitevisuals.choice.thud": ["Wumms", "Thud", "Гуркіт", "Глухой удар"],
     "whitevisuals.module.wings": ["Flügel", "Wings", "Крила", "Крылья"],
@@ -2580,6 +2583,13 @@ print("ok", len(T), "Texte,", len(needed), "geprüft")
 import runpy
 runpy.run_path(str(Path(__file__).resolve().parent / "logo.py"), run_name="__main__")
 
-# Modul-Icons, Island-Icons und Startbildschirm-Wortmarke liegen ebenfalls unter textures/gui (oben geleert): neu erzeugen
-for _tool in ("icons.py", "splash.py"):
+# Modul-Icons, Island-Icons, Startbildschirm-Wortmarke und Schreibschrift fürs HUD liegen ebenfalls unter textures/gui (oben geleert): neu erzeugen
+for _tool in ("icons.py", "splash.py", "hud_script.py"):
     runpy.run_path(str(Path(__file__).resolve().parent / _tool), run_name="__main__")
+
+# Jedes fest genannte Bild im Code muss es geben: dieses Skript leert textures/gui, fremde Dateien darin gingen in 1.0.9 verloren
+_art = set()
+for _java in (assets.parents[2] / "java").rglob("*.java"):
+    _art |= set(_re.findall(r'"(textures/gui/[\w/.-]+\.png)"', _java.read_text(encoding="utf-8")))
+_gone = sorted(p for p in _art if not (assets / p).exists())
+assert not _gone, f"Ohne Bild: {_gone}"

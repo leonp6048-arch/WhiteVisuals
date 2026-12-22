@@ -30,7 +30,7 @@ public final class Catalog {
         toggle("design.glassmode", false), toggle("design.blur", true), slider("design.dim", 50, 0, 100), choice("design.hudstyle", "hudclean", "hudclean", "hudclassic"), slider("design.menusize", 100, 60, 160), slider("design.menufps", 0, 0, 240), ACCENT, color("design.glasscolor", "#000000"), slider("design.opacity", 92, 40, 100), toggle("design.stars", true), color("design.starcolor", "#ffffff"), toggle("design.glare", true));
     /** Namen der eingebauten Klänge, in Sounds.java erzeugt (vor dem static-Block, der sie braucht) */
     /** Zuerst die aufgenommenen Klänge aus dem Spiel (Sounds.RECORDED), dann die im Code erzeugten */
-    public static final List<String> SOUNDS = List.of("punch", "smack", "slice", "ding", "xp", "crystal", "crack", "heavy", "metal", "glass", "bubble", "pop", "chime", "kalimba", "marimba", "coin", "boop", "sparkle", "drop", "duck", "strike", "slash", "shimmer", "thud");
+    public static final List<String> SOUNDS = List.of("tick", "punch", "smack", "slice", "ding", "xp", "crystal", "crack", "heavy", "metal", "glass", "bubble", "pop", "chime", "kalimba", "marimba", "coin", "boop", "sparkle", "drop", "duck", "strike", "slash", "shimmer", "thud");
 
     static {
         module("island", "hud", color("island.color", "accent"), slider("island.opacity", 82, 20, 100), toggle("island.music", false),
@@ -397,7 +397,7 @@ public final class Catalog {
         module("cursor", "extra", choice("cursor.style", "arrow", "arrow", "dot", "ring", "cross"), color("cursor.color", "accent"), slider("cursor.size", 14, 8, 32));
         module("keysounds", "extra", choice("keysounds.switch", "blue", "blue", "blue2", "black", "blackpbt", "brown", "brownpbt", "red", "thock"), toggle("keysounds.keyboard", true), toggle("keysounds.mouse", true),
             toggle("keysounds.allkeys", true), slider("keysounds.volume", 50, 0, 100), slider("keysounds.boost", 0, 0, 100));
-        module("customsounds", "extra", sound("customsounds.critsound", "crack"), sound("customsounds.hitsound", "off"), sound("customsounds.clicksound", "glass"),
+        module("customsounds", "extra", sound("customsounds.critsound", "crack"), sound("customsounds.hitsound", "off"), sound("customsounds.clicksound", "tick"),
             slider("customsounds.volume", 70, 0, 100), slider("customsounds.pitch", 100, 50, 200));
         // Fast Swap: eine Taste je PvP-Gegenstand (Swaps.ITEMS), dazu „back“ = zuletzt gewähltes Fach
         module("fastswap", "extra", Stream.of("back", "sword", "axe", "mace", "spear", "trident", "pickaxe", "pearl", "gapple", "egapple", "chorus", "potion", "drink", "xpbottle", "windcharge", "bow", "crossbow", "snowball", "rod", "cobweb", "waterbucket", "lavabucket", "flint", "obsidian", "crystal", "anchor", "glowstone", "blocks", "firework", "totem", "shield")

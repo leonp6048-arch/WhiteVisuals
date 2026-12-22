@@ -1682,6 +1682,34 @@ public final class HudGameTest implements FabricClientGameTest {
                 context.runOnClient(c -> screen.testFilters());
                 context.waitTicks(5);
                 context.takeScreenshot("ft-filters");
+                context.getInput().resizeWindow(1920, 1080);
+                config("\"fthelper\",\"island\",\"hotkeys\",\"keystrokes\",\"coordspill\"", "\"island.isname\":\"true\"");
+                context.runOnClient(c -> {
+                    for (String line : new String[]{"Анархия #201: Маяк-убийца появился! 340 71 120 До конца 01:45",
+                        "Анархия #101: Мистический сундук через 40 секунд", "Анархия #305: Аирдроп через 7 минут"})
+                        c.inGameHud.getChatHud().addMessage(net.minecraft.text.Text.literal(line));
+                    c.setScreen(null);
+                });
+                context.waitTicks(25);
+                context.takeScreenshot("ft-hd-hud");
+                for (String cards : new String[]{"mlcolumns", "mlcards"}) {
+                    config("\"fthelper\",\"island\"", "\"design.menulayout\":\"" + cards + "\"");
+                    context.runOnClient(c -> MenuScreen.testShow(""));
+                    context.waitTicks(15);
+                    context.takeScreenshot("ft-hd-menu-" + cards);
+                    context.runOnClient(c -> MenuScreen.testShow("events"));
+                    context.waitTicks(15);
+                    context.takeScreenshot("ft-hd-events-" + cards);
+                    if (cards.equals("mlcards")) continue;
+                    int step = 0;
+                    for (int[] at : new int[][]{{625, 285}, {1314, 285}, {700, 540}, {600, 236}, {900, 333}}) { // Reiter „läuft“, Filter, einen Wert, zurück, Zeile
+                        context.getInput().setCursorPos(at[0], at[1]);
+                        context.waitTicks(3);
+                        context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+                        context.waitTicks(6);
+                        context.takeScreenshot("ft-click-" + step++);
+                    }
+                }
                 return;
             }
             if (Boolean.getBoolean("wv.tagShots")) {

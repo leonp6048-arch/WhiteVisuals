@@ -56,7 +56,7 @@ public final class Menu {
         for (int c = 0; c < 3; c++) {
             float x = left(d) + c * (COLUMN + GAP);
             d.round(x - 1, top, COLUMN + 2, height + 2, 9, 0x2E000000);
-            d.round(x, top, COLUMN, height, 8, 0xD816171F);
+            d.round(x, top, COLUMN, height, 8, 0xD80E0F12);
             String title = TITLES[c][lang];
             d.text(title, x + (COLUMN - d.width(title, 1.05f, true)) / 2, top + 13, 0xF2F2F6, 1.05f, true);
             float y = top + HEAD;
@@ -80,7 +80,7 @@ public final class Menu {
         // Leiste: Suche links, Farben rechts
         float x = left(d), w = 3 * COLUMN + 2 * GAP, y = top + height + 9;
         d.round(x - 1, y, w + 2, 22, 9, 0x2E000000);
-        d.round(x, y, w, 20, 8, 0xD816171F);
+        d.round(x, y, w, 20, 8, 0xD80E0F12);
         d.text(search.isEmpty() ? SEARCH[lang] : search + (System.currentTimeMillis() / 500 % 2 == 0 ? "_" : ""), x + 12, y + 10, 0xFFFFFF, search.isEmpty() ? 0.5f : 1, 1, false);
         for (int i = 0; i < Lite.ACCENTS.length; i++) {
             float cx = x + w - 12 - (Lite.ACCENTS.length - i) * 13;

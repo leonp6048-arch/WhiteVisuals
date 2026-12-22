@@ -4,7 +4,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 root = Path(__file__).resolve().parents[1] / "src/main"
 assets = root / "resources/assets/whitevisuals"
-font = ImageFont.truetype(str(assets / "font/pinyon.ttf"), 128)
+font = ImageFont.truetype(str(Path(__file__).resolve().parent / "pinyon.ttf"), 128)
 advances = []
 for size, stroke in [(16, 3), (32, 2)]:
     atlas = Image.new("RGBA", (1024, 512), (255, 255, 255, 0))

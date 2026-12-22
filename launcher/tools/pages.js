@@ -49,7 +49,7 @@ const filesMeta = [`${setup}|${parts.length}|${setupSum}|${size}`, ...others].jo
 // Konten, Shop und Freunde laufen über denselben Server wie Launcher und Mod (CORS_ORIGINS dort enthält die Pages-Adresse)
 const server = JSON.parse(fs.readFileSync(path.join(project, 'launcher', 'release.json'), 'utf8')).server || '';
 const page = html.replace('<meta name="wv-api" content="">', `<meta name="wv-api" content="${server}"><meta name="wv-static" content="${parts.length} ${setupSum} - ${size}"><meta name="wv-files" content="${filesMeta}">`)
-  .replace('data-action="register" data-i18n="hero.cta"', 'data-action="download" data-i18n="dl.button"');
+  .replaceAll('data-action="register" data-i18n="hero.cta"', 'data-action="download" data-i18n="dl.button"');
 if (!page.includes('wv-static') || !page.includes('data-i18n="dl.button"')) throw new Error('index.html passt nicht mehr zu tools/pages.js');
 
 // Eigener Index: der Arbeitsordner und sein Index bleiben unberührt

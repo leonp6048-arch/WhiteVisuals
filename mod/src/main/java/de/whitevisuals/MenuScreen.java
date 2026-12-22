@@ -357,6 +357,7 @@ public final class MenuScreen extends Screen {
         originY = (height - h * scale) / 2;
         pointerX = (mouseX - originX) / scale;
         pointerY = (mouseY - originY) / scale;
+        if (inPanel(mouseX, mouseY)) pointerX = pointerY = -9999; // offenes Fenster: Zeilen darunter reagieren nicht
     }
 
     /** Spalten: je Kategorie eine dunkle Glaskarte, Beschreibung darüber, Suche darunter */
@@ -431,7 +432,7 @@ public final class MenuScreen extends Screen {
     private String about;
 
     /** Text in anderer Größe, y ist die Mitte der Zeile */
-    private static void sized(DrawContext context, String text, float x, float y, float size, int argb) {
+    static void sized(DrawContext context, String text, float x, float y, float size, int argb) {
         context.getMatrices().pushMatrix();
         context.getMatrices().translate(x, y - 4.3f * size);
         context.getMatrices().scale(size, size);
@@ -450,7 +451,7 @@ public final class MenuScreen extends Screen {
     /** Mattes Glas: die Milchigkeit und das feine Korn kommen aus dem Shader (panelglass), hier nur die Tönung; kein Rand, die Karte hebt sich durch ihren Schatten ab */
     private void slab(DrawContext context, float x, float y, float w, float h, float appear) {
         boolean frosted = settings.on("design.blur") && client.world != null;
-        Ui.round(context, x, y, w, h, Math.min(CORNER, h / 2), Ui.alpha(Ui.mix(0x121117, panel(), panel() == 0 ? 0 : 0.35f), Math.min(1, (frosted ? 0.58f : 0.82f) * glass()) * appear));
+        Ui.round(context, x, y, w, h, Math.min(CORNER, h / 2), Ui.alpha(Ui.mix(0x0E0F12, panel(), panel() == 0 ? 0 : 0.35f), Math.min(1, (frosted ? 0.58f : 0.82f) * glass()) * appear));
     }
 
     /** Configs, Design, HUD-Editor usw. als Symbole links in der Leiste */
@@ -685,10 +686,10 @@ public final class MenuScreen extends Screen {
         float fade = Ui.fade;
         Ui.fade = fade * t;
         try {
-            // dasselbe Glas wie die Einstellungen eines Moduls, nur fast deckend, damit die Spalten nicht durchscheinen
+            // dasselbe Glas wie die Einstellungen eines Moduls, nur deckend, damit die Spalten nicht durchscheinen
             float corner = Math.min(CORNER, r[3] / 2);
             Hud.glow(context, 0, 0, r[2], r[3], corner, accent(), 0.12f * t);
-            Ui.round(context, 0, 0, r[2], r[3], corner, Ui.alpha(Ui.mix(0x121117, panel(), panel() == 0 ? 0 : 0.35f), 0.96f * t));
+            Ui.round(context, 0, 0, r[2], r[3], corner, Ui.alpha(Ui.mix(0x0E0F12, panel(), panel() == 0 ? 0 : 0.35f), t));
             Ui.outline(context, 0, 0, r[2], r[3], corner, 0x14FFFFFF);
             double[] at = toPanel(mouseX, mouseY);
             panelScreen.render(context, (int) Math.round(at[0]), (int) Math.round(at[1]), delta);

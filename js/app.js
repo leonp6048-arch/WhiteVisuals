@@ -160,110 +160,6 @@
     fill();
   }
 
-  /* ---------- Intro und Titel: das Zeichen wird gezeichnet, danach schärft sich der Titel Buchstabe für Buchstabe;
-     das letzte Stück wechselt alle paar Sekunden (raus in Unschärfe, rein aus Unschärfe) ---------- */
-
-  const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function letters(el, text, delay = 0) {
-    el.replaceChildren(...[...text].map((ch, i) => {
-      const span = document.createElement('span');
-      span.className = ch === ' ' ? 'x-sp' : 'x-ch';
-      span.textContent = ch === ' ' ? '\u00a0' : ch;
-      span.style.setProperty('--i', delay + i);
-      return span;
-    }));
-  }
-  let swapIndex = 0, swapTimer = 0;
-  function heroTitle() {
-    const title = $('#heroTitle'), first = $('#heroTitle .x-line'), swap = $('#heroSwap');
-    if (!first || !swap) return;
-    const start = t('x.t1');
-    letters(first, start);
-    letters(swap, t(`x.w${swapIndex + 1}`), start.length);
-    title.setAttribute('aria-label', `${start} ${t(`x.w${swapIndex + 1}`)}`);
-    clearInterval(swapTimer);
-    if (calm()) return;
-    swapTimer = setInterval(() => {
-      swap.classList.add('out');
-      setTimeout(() => {
-        swapIndex = (swapIndex + 1) % 3;
-        swap.classList.remove('out');
-        letters(swap, t(`x.w${swapIndex + 1}`));
-      }, 650);
-    }, 4200);
-  }
-  function intro() {
-    const box = $('#intro');
-    let seen = false;
-    try { seen = sessionStorage.getItem('aetheris-intro') === '1'; sessionStorage.setItem('aetheris-intro', '1'); } catch (e) { /* ohne Speicher: Intro zeigen */ }
-    const ready = () => document.documentElement.classList.add('x-ready');
-    if (!box || seen || calm() || location.hash) {
-      if (box) box.hidden = true;
-      ready();
-      return;
-    }
-    const done = () => {
-      box.classList.add('gone');
-      ready();
-      setTimeout(() => { box.hidden = true; }, 900);
-    };
-    box.addEventListener('click', done, { once: true });
-    setTimeout(done, 2900); // Wortmarke fertig geschrieben
-  }
-
-  /* ---------- Schnee im Hero: leise fallende Flocken, nur solange der Hero zu sehen ist ---------- */
-
-  function snow() {
-    const canvas = $('#snow');
-    if (!canvas || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const ctx = canvas.getContext('2d'), flakes = [];
-    let w = 0, h = 0, visible = true, last = 0, mx = -1e4, my = -1e4;
-    // Sterne nahe der Maus leuchten auf (Taschenlampe, siehe ghost.js)
-    addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') { mx = e.clientX; my = e.clientY; } }, { passive: true });
-    const size = () => {
-      const r = devicePixelRatio || 1;
-      w = canvas.clientWidth; h = canvas.clientHeight;
-      canvas.width = w * r; canvas.height = h * r;
-      ctx.setTransform(r, 0, 0, r, 0, 0);
-    };
-    size();
-    addEventListener('resize', size, { passive: true });
-    // viele feine Sterne, wenige helle; z = Tiefe für leichte Parallaxe beim Scrollen
-    const count = Math.min(420, Math.round(w * h / 3200));
-    for (let i = 0; i < count; i++) {
-      const big = Math.random() < 0.05;
-      flakes.push({ x: Math.random(), y: Math.random(), r: big ? 1.1 + Math.random() * 0.7 : 0.3 + Math.random() * 0.7, z: 0.15 + Math.random() * 0.85, s: 0.004 + Math.random() * 0.01, d: Math.random() * 6 });
-    }
-    if ('IntersectionObserver' in window) new IntersectionObserver(([e]) => (visible = e.isIntersecting)).observe(canvas);
-    const frame = (time) => {
-      requestAnimationFrame(frame);
-      if (!visible || document.hidden) return;
-      const dt = Math.min(0.05, (time - last) / 1000 || 0);
-      last = time;
-      ctx.clearRect(0, 0, w, h);
-      const sy = scrollY;
-      for (const f of flakes) {
-        f.y -= f.s * dt; // Sterne ziehen kaum merklich nach oben und funkeln
-        if (f.y < 0) { f.y += 1; f.x = Math.random(); }
-        const y = ((f.y * h - sy * 0.06 * f.z) % h + h) % h;
-        const dx = f.x * w - mx, dy = y - my, lit = Math.max(0, 1 - (dx * dx + dy * dy) / 48400); // 220 px
-        const a = Math.min(1, (0.25 + f.r * 0.35) * (0.6 + 0.4 * Math.sin(time / 900 + f.d * 3)) + lit * 0.75);
-        ctx.fillStyle = lit > 0.2 ? '#8dffd0' : '#e8f4fb'; // Eisweiß, unter der Maus Nordlicht-Grün
-        ctx.globalAlpha = a;
-        ctx.beginPath();
-        ctx.arc(f.x * w, y, f.r * (1 + lit * 0.5), 0, Math.PI * 2);
-        ctx.fill();
-        if (f.r > 1.1) { // helle Sterne mit weichem Schein
-          ctx.globalAlpha = a * 0.12;
-          ctx.beginPath();
-          ctx.arc(f.x * w, y, f.r * 4, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-    };
-    requestAnimationFrame(frame);
-  }
-
   /* ---------- Filmstreifen: Knöpfe und Pfeiltasten springen ein Bild weiter, Zähler folgt dem Scrollen ---------- */
 
   const filmFrames = () => $$('#filmTrack .film-frame');
@@ -835,7 +731,6 @@
       if (el.hasAttribute('data-split')) splitWords(el, t(el.dataset.i18n));
       else el.textContent = t(el.dataset.i18n);
     });
-    heroTitle();
     $$('[data-i18n-aria]').forEach((el) => el.setAttribute('aria-label', t(el.dataset.i18nAria)));
     $$('[data-i18n-ph]').forEach((el) => (el.placeholder = t(el.dataset.i18nPh)));
     $$('[data-i18n-alt]').forEach((el) => (el.alt = `${t('shot')}: ${t(el.dataset.i18nAlt)}`));
@@ -1311,7 +1206,6 @@
   addEventListener('storage', (e) => { if (e.key === STORE && !server) { state = load(); refresh(); route(); } });
   setInterval(() => { if (!$('#cabinet').hidden && account()) renderStatus(); }, 60e3);
 
-  intro(); // zuerst: ein Fehler weiter unten darf das Intro nie stehen lassen
   const startHash = location.hash; // vor dem ersten route(): das ersetzt #konto, solange niemand angemeldet ist
   $('#year').textContent = new Date().getFullYear();
   if ($('#scCosmetics')) $('#scCosmetics').textContent = SHOP.length;
@@ -1326,7 +1220,6 @@
   if ($('#space')) window.WSaturn.start($('#space'));
   story();
   film();
-  snow();
   const hud = $('#featHud');
   if (hud) hud.innerHTML = ['watermark', 'fps', 'keys', 'targethud'].map((id) => `<div class="x-hud-i">${previews[id]()}</div>`).join('');
   window.WVoxel.start();

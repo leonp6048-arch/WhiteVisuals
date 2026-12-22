@@ -90,8 +90,6 @@
     'story.after.mod': ["Flügel Rabe · Aura Schnee · Hut · Rucksack", "Raven wings · Snow aura · Hat · Backpack", "Крила «ворон» · Аура «сніг» · Капелюх · Рюкзак", "Крылья «ворон» · Аура «снег» · Шляпа · Рюкзак"],
     'x.t1': ["Aetheris macht", "Aetheris makes", "Aetheris робить", "Aetheris делает"],
     'x.w1': ["Minecraft schöner.", "Minecraft beautiful.", "Minecraft красивішим.", "Minecraft красивее."],
-    'x.w2': ["jeden Treffer sichtbar.", "every hit visible.", "кожен удар помітним.", "каждый удар заметным."],
-    'x.w3': ["dein Spiel zu deinem.", "your game your own.", "гру твоєю.", "игру твоей."],
     'x.explore': ["Aetheris entdecken", "Explore Aetheris", "Відкрити Aetheris", "Открыть Aetheris"],
     'am.all': ["Alle", "All", "Усі", "Все"],
     'am.cats': ["Kategorien", "Categories", "Категорії", "Категории"],

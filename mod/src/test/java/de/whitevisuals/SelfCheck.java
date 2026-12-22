@@ -73,6 +73,7 @@ public final class SelfCheck {
         // Klang: kurz, leise ausblendend, nie übersteuert
         java.util.List<String> names = new java.util.ArrayList<>(Catalog.SOUNDS);
         names.add("glass_off");
+        names.add("tick_off");
         for (String name : names) for (float pitch : new float[] {0.5f, 1f, 2f}) {
             byte[] sound = Sounds.samples(name, 1, pitch);
             assert sound.length > 2000 && sound.length % 2 == 0 && sound.length < 44100 * 2 : name + " " + sound.length;

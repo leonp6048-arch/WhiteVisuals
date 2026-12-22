@@ -80,7 +80,7 @@ final class Sounds {
 
     /* ---------- Treffer-Klänge mit Rauschen und Filtern (für Krits) ---------- */
 
-    static final java.util.Set<String> SYNTH = java.util.Set.of("strike", "slash", "shimmer", "thud", "clicky", "tactile", "linear", "thock", "mouse", "phonk");
+    static final java.util.Set<String> SYNTH = java.util.Set.of("strike", "slash", "shimmer", "thud", "clicky", "tactile", "linear", "thock", "mouse", "phonk", "tick", "tick_off");
 
     /** Zustandsvariablen-Filter (Chamberlin): Tief-, Band- und Hochpass in einem */
     private static final class Filter {
@@ -108,6 +108,7 @@ final class Sounds {
             case "shimmer" -> 0.9;
             case "slash" -> 0.45;
             case "clicky", "tactile", "linear", "thock", "mouse" -> 0.14; // Tasten: kurz
+            case "tick", "tick_off" -> 0.16;
             case "phonk" -> 4 * Visuals.EDIT_BEAT / 1000.0; // vier Schläge für den Kill-Edit
             default -> 0.6;
         } / pitch;
@@ -144,6 +145,14 @@ final class Sounds {
                     v += env(t, 0.002, 6) * (0.42 * Math.sin(phase1) + 0.14 * Math.sin(phase2) * Math.exp(-t * 6));
                     v += env(t - 0.045, 0.002, 6.5) * (0.36 * Math.sin(phase3) + 0.12 * Math.sin(phase4) * Math.exp(-t * 6));
                     v += 0.12 * env(t, 0.004, 22) * a.step(n, 7000 * pitch, 0.7)[2];
+                }
+                case "tick", "tick_off" -> { // Menü-Schalter: trockener Tipp, dann ein leiser Ton; an steigt, aus fällt
+                    boolean on = name.equals("tick");
+                    v += 0.5 * env(t, 0.0004, 340) * a.step(n, 2900 * pitch, 2.2)[1];
+                    phase1 += 2 * Math.PI * (on ? 660 : 830) * pitch / RATE;
+                    v += 0.5 * env(t, 0.0012, 75) * Math.sin(phase1);
+                    phase2 += 2 * Math.PI * (on ? 990 : 620) * pitch / RATE;
+                    v += 0.42 * env(t - 0.032, 0.002, 48) * Math.sin(phase2);
                 }
                 case "clicky" -> { // klickender Schalter: heller Klick, dann das Aufsetzen der Taste
                     v += 0.9 * env(t, 0.0003, 260) * a.step(n, 5200 * pitch, 1.2)[2];
@@ -200,7 +209,7 @@ final class Sounds {
             for (int i = delay; i < length; i++) out[i] += out[i - delay] * 0.32;
         }
         // Tasten trocken, Schläge mit etwas Raum; Spitze auf 0.9, sanft gesättigt, Ende ausgeblendet
-        boolean key = name.equals("clicky") || name.equals("tactile") || name.equals("linear") || name.equals("thock") || name.equals("mouse");
+        boolean key = name.startsWith("tick") || name.equals("clicky") || name.equals("tactile") || name.equals("linear") || name.equals("thock") || name.equals("mouse");
         return master(out, name.equals("phonk") || key ? 0 : 0.12);
     }
 
@@ -317,11 +326,13 @@ final class Sounds {
         if (settings != null && settings.enabled("customsounds")) {
             String name = settings.get("customsounds.clicksound");
             if (name.equals("off")) return;
-            float pitch = settings.number("customsounds.pitch") / 100f * (on ? 1f : 0.84f);
+            boolean pair = name.equals("tick"); // hat einen eigenen Klang für „aus“
+            float pitch = settings.number("customsounds.pitch") / 100f * (on || pair ? 1f : 0.84f);
+            if (pair && !on) name = "tick_off";
             start("click", name, volume * settings.number("customsounds.volume") / 100f, pitch);
             return;
         }
-        start(null, on ? "glass" : "glass_off", volume, 1);
+        start(null, on ? "tick" : "tick_off", volume * 0.6f, 1);
     }
 
     /** Klang für ein Ereignis (crit, hit) aus den Einstellungen */

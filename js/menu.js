@@ -14,7 +14,7 @@
   const byId = new Map(DATA.modules.map((m) => [m.id, m]));
   // Eingeschaltet wie in einer typischen Config, damit das Menü nicht leer wirkt
   const on = new Set(['island', 'targethud', 'armorhud', 'keystrokes', 'killcards', 'hitmarker', 'fireaura', 'sky', 'particles', 'trails', 'wings',
-    'swing', 'zoom', 'freelook', 'waypoints', 'blockoverlay', 'cubefield', 'bowcharge', 'totemskin', 'realhands', 'motionblur']);
+    'swing', 'zoom', 'freelook', 'waypoints', 'blockoverlay', 'cubefield', 'bowcharge', 'totemskin', 'realhands', 'motionblur', 'invstyle']);
   const state = new Map(); // "modul.option" → Wert
   const SWATCHES = ['#ffffff', '#ff4d5e', '#ff9a3d', '#ffd23f', '#4dff88', '#4fe3ff', '#8f7bff', '#ff74d4'];
   let cat = 'all', query = '';
@@ -119,19 +119,9 @@
     });
   }
 
-  /* Laufband: alle Modulnamen in der Sprache, zweimal hintereinander für eine nahtlose Schleife; Zahl der Module */
-  function band() {
-    const names = $('#bandNames');
-    if (names) {
-      const row = DATA.modules.map((m) => `<span>${esc(m.name[lang()])}</span>`).join('');
-      names.innerHTML = row + row;
-    }
-    if ($('#bandMods')) $('#bandMods').textContent = DATA.modules.length;
-  }
-
   /* Zeichnen (auch nach Sprachwechsel, app.js); Ereignisse nur beim ersten Mal anhängen */
   function build() {
-    band();
+    if ($('#bandMods')) $('#bandMods').textContent = DATA.modules.length;
     document.querySelectorAll('[data-amenu]').forEach((root) => {
       render(root);
       if (!root.dataset.wired) { wire(root, false); root.dataset.wired = '1'; }

@@ -2813,11 +2813,13 @@ public final class Hud {
         Ui.bold(context,"FT Events   #" + FtHelper.anarchy,x+20,y+5,WHITE);
         String source = FtFilters.label(FtFeed.live(now) ? "live" : "local");
         Ui.text(context,source,x+w-8-Ui.width(source),y+5,SOFT);
+        context.fill(Math.round(x+8),Math.round(y+16),Math.round(x+w-8),Math.round(y+17),0x14FFFFFF);
         float row = y+20;
         for (int group = 0; group < 2; group++) {
-            int tint = group == 0 ? 0xFF64E9B2 : 0xFFFFCE86;
+            int tint = group == 0 ? 0xFF000000 | Ui.AURORA : WHITE;
             String title = Text.translatable("whitevisuals.events.tab." + (group == 0 ? "current" : "upcoming")).getString();
-            Ui.bold(context,title + "  " + counts[group],x+8,row,tint);
+            Ui.text(context,title,x+8,row,SOFT);
+            Ui.text(context,String.valueOf(counts[group]),x+w-8-Ui.width(String.valueOf(counts[group])),row,SOFT);
             row += 14;
             if (counts[group] == 0) {
                 Ui.text(context,FtFilters.label("emptylist"),x+8,row,SOFT);

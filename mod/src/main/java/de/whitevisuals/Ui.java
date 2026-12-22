@@ -39,6 +39,9 @@ final class Ui {
     private static final Identifier[] RINGS = {id("textures/gui/ring1.png"), id("textures/gui/ring2.png"), id("textures/gui/ring3.png")};
     private static final Map<Integer, Style> FONTS = new HashMap<>();
 
+    /** Farben der Marke, gleich wie auf der Website: Eisweiß und Nordlicht */
+    static final int ICE = 0xE8F4FB, AURORA = 0x4DFFB5;
+
     private Ui() {}
 
     private static Identifier id(String path) {
@@ -68,7 +71,7 @@ final class Ui {
 
     static float measure(String value, boolean bold) {
         int size = nearest(bold ? BOLD_SIZES : SIZES, em * gui());
-        String key = (bold ? -size : size) + (em == EM ? "|" : "h") + value;
+        String key = (bold ? -size : size) + "|" + em + "|" + value;
         Float known = WIDTHS.get(key);
         if (known != null) return known;
         if (WIDTHS.size() > 2048) WIDTHS.clear(); // wechselnde Zahlen: Speicher klein halten
@@ -113,7 +116,7 @@ final class Ui {
     private static final Identifier SCRIPT_SMALL = id("textures/gui/pinyon16.png");
     private static final Identifier SCRIPT_LARGE = id("textures/gui/pinyon32.png");
 
-    // Preserve the label slot and use Inter for unsupported scripts.
+    // Preserve the label slot and use Manrope for unsupported scripts.
     static void signature(DrawContext context, String value, float x, float y, int argb) {
         int tint = faded(argb);
         if ((tint >>> 24) < 4 || value.isEmpty()) return;
@@ -315,9 +318,8 @@ final class Ui {
 
     private static void cleanCard(DrawContext context, float x, float y, float width, float height, float radius, int tint, float opacity) {
         float r = Math.min(radius, Math.min(height, width) * 0.36f);
-        round(context, x - 1.2f, y - 0.2f, width + 2.4f, height + 2.2f, r + 1.2f, alpha(0x000000, 0.1f * opacity));
         round(context, x - 0.5f, y + 0.3f, width + 1, height + 0.9f, r + 0.5f, alpha(0x000000, 0.14f * opacity));
-        round(context, x, y, width, height, r, alpha(mix(0x171A23, tint, 0.03f), Math.min(1, 0.84f * opacity)));
+        round(context, x, y, width, height, r, alpha(0x0A0B0D, Math.min(1, 0.86f * opacity)));
         outline(context, x, y, width, height, r, alpha(0xFFFFFF, 0.055f * Math.min(1, opacity)));
     }
 

@@ -62,7 +62,7 @@ final class Draw {
     /** Dunkles Glas mit weichem Schatten: Fläche aller HUD-Anzeigen */
     void card(float x, float y, float w, float h, float radius) {
         round(x - 1, y, w + 2, h + 1.6f, radius + 1, 0x22000000);
-        round(x, y, w, h, radius, 0xDC1B2029);
+        round(x, y, w, h, radius, 0xDC0A0B0D);
     }
 
     private int size(float scale) {
