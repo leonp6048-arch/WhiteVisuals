@@ -4,11 +4,11 @@
          in release-keys/ (nie hochladen, sicher aufbewahren: ohne ihn keine Updates mehr).
      node tools/release.js publish
          legt Setup und Mod unter releases/v<Version>/ ab (Setup in Teilen zu 45 MB, wegen der GitHub-Grenze von 100 MB;
-         der Server liefert sie als eine Datei aus), schreibt das unterschriebene Verzeichnis releases/manifest.json
+         der Launcher setzt sie zusammen), schreibt das unterschriebene Verzeichnis releases/manifest.json
          und setzt den Download-Knopf der Website (index.html, wv-download) auf die neue Fassung.
-         Adressen: server aus release.json + /releases/v<Version>/…
+         Adressen: Ordner von updateUrl aus release.json (GitHub, Zweig main) + /v<Version>/…
          Vorher: Versionen erhöht (mod/build.gradle, launcher/package.json), „npm run bundle“ und „npm run dist“.
-         Danach committen und pushen; Render liefert es aus. */
+         Danach committen und main pushen: ab dann finden Launcher und Mod die neue Fassung. */
 'use strict';
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -34,8 +34,9 @@ function keygen(keyDir = path.join(root, 'release-keys'), releaseFile = path.joi
 
 function entry(file, base) {
   const data = fs.readFileSync(file);
-  const name = path.basename(file);
-  return { file: name, url: `${base}/${encodeURIComponent(name)}`, sha256: crypto.createHash('sha256').update(data).digest('hex'), size: data.length };
+  const name = path.basename(file), url = `${base}/${encodeURIComponent(name)}`;
+  const parts = data.length > PART ? { parts: Array.from({ length: Math.ceil(data.length / PART) }, (_, i) => `${url}.part${i + 1}`) } : {};
+  return { file: name, url, ...parts, sha256: crypto.createHash('sha256').update(data).digest('hex'), size: data.length };
 }
 
 function sign(payload, privateKey) {
@@ -57,17 +58,18 @@ function place(file, dir) {
 
 function publish(releaseFile = path.join(root, 'release.json')) {
   const release = update.readRelease(releaseFile);
-  if (!release.server) throw new Error('In release.json fehlt "server" (https://…onrender.com oder eigene Domain)');
+  if (!release.server || !release.updateUrl.endsWith('/manifest.json')) throw new Error('In release.json fehlt "server" oder "updateUrl" (…/releases/manifest.json)');
   const privateKey = fs.readFileSync(path.join(root, 'release-keys', 'update.private.pem'), 'utf8');
   const { MOD_MC } = require('../lib/minecraft.js');
   const modVersion = /^version = '([\d.]+)'/m.exec(fs.readFileSync(path.join(project, 'mod', 'build.gradle'), 'utf8'))[1];
   const launcherVersion = require('../package.json').version;
   const folder = `v${launcherVersion}`;
-  const base = `${release.server}/releases/${folder}`;
+  const base = `${release.updateUrl.slice(0, -'/manifest.json'.length)}/${folder}`;
   const files = { setup: path.join(root, 'dist', 'AetherisClient-Setup.exe'), jar: path.join(root, 'bundle', MOD_MC, `aetherisclient-${modVersion}.jar`) };
   const payload = {
     created: new Date().toISOString(),
-    launcher: { version: launcherVersion, ...entry(files.setup, base) },
+    // url: ganze Datei über den Server, für Launcher bis 1.1.0, die keine Teile kennen
+    launcher: { version: launcherVersion, ...entry(files.setup, base), url: `${release.server}/releases/${folder}/${path.basename(files.setup)}` },
     mod: { version: modVersion, minecraft: MOD_MC, jar: entry(files.jar, base) },
   };
   const manifest = sign(payload, privateKey);

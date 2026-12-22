@@ -22,7 +22,8 @@ import net.fabricmc.loader.api.FabricLoader;
 final class UpdateCheck {
     /** Öffentlicher Schlüssel aus launcher/release.json (SPKI, Base64) */
     private static final String KEY = "MCowBQYDK2VwAyEAyyk7PJwoUQ7VfZqVfE1qvrwLz9miU96aSHXX5Vy9W78=";
-    private static final String DEFAULT_SERVER = "https://whitevisuals.onrender.com";
+    /** Dieselbe Adresse wie updateUrl in launcher/release.json */
+    private static final String MANIFEST = "https://raw.githubusercontent.com/leonp6048-arch/WhiteVisuals/main/releases/manifest.json";
 
     /** Neuere Version (ohne „v“) oder null */
     static volatile String newer;
@@ -40,12 +41,9 @@ final class UpdateCheck {
     }
 
     private static void run() {
-        String server = Online.normalize(Online.address());
-        if (server == null || server.isEmpty()) server = DEFAULT_SERVER;
         HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(20)).followRedirects(HttpClient.Redirect.NORMAL).build();
-        HttpRequest request = HttpRequest.newBuilder(URI.create(server + "/releases/manifest.json")).timeout(Duration.ofSeconds(70))
+        HttpRequest request = HttpRequest.newBuilder(URI.create(MANIFEST)).timeout(Duration.ofSeconds(20))
             .header("User-Agent", "whitevisuals-mod").GET().build();
-        // Kostenloser Server schläft nach Pausen: erster Abruf kann eine Minute dauern, darum ein zweiter Versuch
         for (int attempt = 0; attempt < 2; attempt++) {
             try {
                 HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));

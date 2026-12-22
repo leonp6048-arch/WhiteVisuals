@@ -47,6 +47,7 @@ function compare(a, b) {
 }
 
 const validEntry = (e, kind) => Boolean(e) && FILE.test(e.file) && e.file.endsWith(kind) && secureUrl(e.url)
+  && (e.parts === undefined || Array.isArray(e.parts) && e.parts.length > 0 && e.parts.length <= 20 && e.parts.every(secureUrl))
   && /^[0-9a-f]{64}$/.test(e.sha256) && Number.isInteger(e.size) && e.size > 0 && e.size <= MAX_SIZE;
 
 /* Unterschrift prüfen, dann den Inhalt */
@@ -102,13 +103,16 @@ async function download(entry, dir, fetchImpl = fetch) {
   let size = 0;
   const out = fs.openSync(temp, 'w');
   try {
-    const response = await fetchImpl(entry.url, { signal: AbortSignal.timeout(10 * 60000), headers: { 'User-Agent': 'whitevisuals-launcher' } });
-    if (!response.ok) throw failure('offline', `HTTP ${response.status}`);
-    for await (const chunk of response.body) {
-      size += chunk.length;
-      if (size > entry.size) throw failure('checksum');
-      hash.update(chunk);
-      fs.writeSync(out, chunk);
+    // GitHub nimmt keine Dateien über 100 MB: große liegen dort in Teilen und werden hier zusammengesetzt
+    for (const url of entry.parts || [entry.url]) {
+      const response = await fetchImpl(url, { signal: AbortSignal.timeout(10 * 60000), headers: { 'User-Agent': 'whitevisuals-launcher' } });
+      if (!response.ok) throw failure('offline', `HTTP ${response.status}`);
+      for await (const chunk of response.body) {
+        size += chunk.length;
+        if (size > entry.size) throw failure('checksum');
+        hash.update(chunk);
+        fs.writeSync(out, chunk);
+      }
     }
   } catch (error) {
     fs.closeSync(out);

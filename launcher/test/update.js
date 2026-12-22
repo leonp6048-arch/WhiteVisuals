@@ -76,6 +76,17 @@ module.exports = async function updateChecks(dir) {
     for (const bad of ['http://example.org', 'file:///c:/x', 'quatsch']) assert.strictEqual(update.secureUrl(bad), false, bad);
     assert.ok(update.compare('0.10.0', '0.9.9') > 0 && update.compare('1.0', '1.0.0') === 0);
 
+    /* Große Datei in Teilen: zusammengesetzt und geprüft; fehlender oder falscher Teil lässt nichts liegen */
+    make('gross.exe.part1', 'instal');
+    make('gross.exe.part2', 'ler');
+    const split = { ...setup, file: 'gross.exe', url: `${base}/fehlt.exe`, parts: [1, 2].map((i) => `${base}/gross.exe.part${i}`) };
+    const box = path.join(root, 'teile');
+    assert.strictEqual(fs.readFileSync(await update.download(split, box), 'utf8'), 'installer');
+    await assert.rejects(update.download({ ...split, file: 'a.exe', parts: [split.parts[0], `${base}/weg`] }, box), { code: 'offline' });
+    await assert.rejects(update.download({ ...split, file: 'b.exe', parts: [split.parts[0], split.parts[0]] }, box), { code: 'checksum' });
+    assert.deepStrictEqual(fs.readdirSync(box), ['gross.exe']);
+    assert.ok(!update.openManifest(release.sign({ launcher: { version: '0.2.0', ...split, parts: ['http://example.org/x'] } }, privateKey), config.publicKey).launcher);
+
     const manifest = await update.fetchManifest(config);
     assert.strictEqual(manifest.mod.version, '0.2.0');
     await assert.rejects(update.fetchManifest({ ...config, publicKey: '' }), { code: 'disabled' });
