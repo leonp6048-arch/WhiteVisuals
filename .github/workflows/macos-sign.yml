@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   sign:
-    runs-on: macos-latest
+    runs-on: macos-15-intel  # arm64-Läufer waren am 2026-12-22 ausgelastet; codesign signiert hier beide Architekturen
     steps:
       - name: Nur die macOS-Teile holen
         uses: actions/checkout@v4
