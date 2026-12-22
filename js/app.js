@@ -1144,7 +1144,7 @@
 
   // Tipp neben das mobile Modulfenster schließt nur das Fenster und löst darunter nichts aus.
   document.addEventListener('click', (e) => {
-    if (!isNarrow() || !$('#detail').classList.contains('open') || $('#detail').contains(e.target)) return;
+    if (!isNarrow() || !$('#detail')?.classList.contains('open') || $('#detail').contains(e.target)) return;
     e.preventDefault();
     e.stopPropagation();
     actions.closeDetail();
@@ -1206,6 +1206,23 @@
   addEventListener('storage', (e) => { if (e.key === STORE && !server) { state = load(); refresh(); route(); } });
   setInterval(() => { if (!$('#cabinet').hidden && account()) renderStatus(); }, 60e3);
 
+  const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function intro() {
+    const box = $('#intro');
+    let seen = false;
+    try { seen = sessionStorage.getItem('aetheris-intro') === '1'; sessionStorage.setItem('aetheris-intro', '1'); } catch (e) { /* ohne Speicher: Intro zeigen */ }
+    if (!box || seen || calm() || location.hash) {
+      if (box) box.hidden = true;
+      return;
+    }
+    const done = () => {
+      box.classList.add('gone');
+      setTimeout(() => { box.hidden = true; }, 900);
+    };
+    box.addEventListener('click', done, { once: true });
+    setTimeout(done, 2900); // Wortmarke fertig geschrieben
+  }
+  intro(); // zuerst: ein Fehler weiter unten darf das Intro nie stehen lassen
   const startHash = location.hash; // vor dem ersten route(): das ersetzt #konto, solange niemand angemeldet ist
   $('#year').textContent = new Date().getFullYear();
   if ($('#scCosmetics')) $('#scCosmetics').textContent = SHOP.length;
