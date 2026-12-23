@@ -21,7 +21,19 @@ import org.joml.Matrix3x2fStack;
 public final class MainMenu {
     private static final long STARTED = System.currentTimeMillis();
     private static final PostShader SKY = new PostShader("saturn");
-    private static final int BUTTON = 152;
+    private static final int BUTTON_WIDTH = 174;
+
+    private static int buttonWidth(int width) {
+        return Math.min(BUTTON_WIDTH, Math.max(48, width - left(width) - 12));
+    }
+
+    private static int rowHeight(int screenHeight) {
+        return screenHeight < 195 ? 14 : screenHeight < 240 ? 17 : 20;
+    }
+
+    private static int rowStep(int screenHeight) {
+        return rowHeight(screenHeight) + 4;
+    }
     /** Name der Ausgabe, steht neben der Versionsnummer */
     static final String EDITION = "Nova";
 
@@ -65,9 +77,8 @@ public final class MainMenu {
     }
 
     private static int buttonTop(int height) {
-        int step = height < 240 ? 16 : 20;
-        int stackHeight = step * 5 + 16;
-        return Math.max(8, Math.min(top(height) + 84, height - 8 - stackHeight));
+        int stackHeight = 5 * rowStep(height) + rowHeight(height);
+        return Math.max(28, Math.min(top(height) + 78, height - 8 - stackHeight));
     }
 
     private static long entered;
@@ -89,8 +100,11 @@ public final class MainMenu {
         int x = left(width), y = top(height);
         Matrix3x2fStack matrices = context.getMatrices();
         float head = arrive(0), name = arrive(1), under = arrive(2);
-        Ui.wordmark(context, x - 2 - (1 - head) * 12, y - 7, 21, Ui.alpha(0xFFFFFF, head));
-        if (height >= 195) {
+        int available = buttonTop(height) - y;
+        if (available >= 18) {
+            Ui.wordmark(context, x - 2 - (1 - head) * 12, y - 7, 21, Ui.alpha(0xFFFFFF, head));
+        }
+        if (available >= 51) {
             matrices.pushMatrix();
             matrices.translate(x - (1 - name) * 14, y + 17);
             float heading = Math.min(1.75f, (width - x - 18f) / Math.max(1, Ui.boldWidth(MinecraftClient.getInstance().getSession().getUsername())));
@@ -98,7 +112,7 @@ public final class MainMenu {
             Ui.bold(context, Text.translatable("whitevisuals.menu.welcome").getString(), 0, 0, Ui.alpha(0xFFFFFF, name));
             Ui.bold(context, MinecraftClient.getInstance().getSession().getUsername(), 0, 10, Ui.alpha(0xFFFFFF, name));
             matrices.popMatrix();
-            if (height >= 210) Ui.text(context, Text.translatable("whitevisuals.menu.tagline").getString(), x - (1 - under) * 14, y + 58, Ui.alpha(0xC4CBDA, 0.85f * under));
+            if (available >= 72) Ui.text(context, Text.translatable("whitevisuals.menu.tagline").getString(), x - (1 - under) * 14, y + 58, Ui.alpha(0xC4CBDA, 0.85f * under));
         }
         version(context, width, height);
     }
@@ -108,6 +122,7 @@ public final class MainMenu {
         float in = arrive(7);
         String own = UpdateCheck.current(), game = "Minecraft 1.21.11";
         float w = 36 + Ui.boldWidth(own) + Ui.width(EDITION) + Ui.width(game) + 14, h = 18, x = width - 10 - w, y = height - 10 - h + (1 - in) * 6;
+        if (x < left(width) + buttonWidth(width) + 8) return;
         glass(context, x, y, w, h, 7, 0, in);
         Ui.logo(context, x + 6, y + 3, 12);
         float cx = x + 23;
@@ -119,7 +134,7 @@ public final class MainMenu {
         Ui.text(context, game, cx + 7, y + 4.8f, Ui.alpha(0xFFFFFF, 0.6f * in));
         String hint = Text.translatable("whitevisuals.menu.hint").getString();
         float hw = Ui.width(hint) + 18;
-        if (x - 6 - hw > left(width) + BUTTON + 6) { // sonst läge der Hinweis auf „Spiel beenden“
+        if (x - 6 - hw > left(width) + buttonWidth(width) + 6) { // sonst läge der Hinweis auf „Spiel beenden“
             glass(context, x - 6 - hw, y, hw, h, 7, 0, in);
             Ui.text(context, hint, x + 3 - hw, y + 4.8f, Ui.alpha(0xFFFFFF, 0.7f * in));
         }
@@ -144,22 +159,24 @@ public final class MainMenu {
         MinecraftClient client = MinecraftClient.getInstance();
         int x = left(parent.width), y = buttonTop(parent.height);
         entered();
-        int step = parent.height < 240 ? 16 : 20;
-        Button multiplayer = new Button(x, y + step, BUTTON, Ui.Icon.GLOBE, Text.translatable("menu.multiplayer"), false, () -> client.setScreen(
+        int step = rowStep(parent.height);
+        int height = rowHeight(parent.height);
+        int buttonWidth = buttonWidth(parent.width);
+        Button multiplayer = new Button(x, y + step, buttonWidth, height, Ui.Icon.GLOBE, Text.translatable("menu.multiplayer"), false, () -> client.setScreen(
             client.options.skipMultiplayerWarning ? new MultiplayerScreen(parent) : new MultiplayerWarningScreen(parent)));
         // Gesperrter Mehrspielermodus (Konto oder Jugendschutz) bleibt gesperrt
         multiplayer.active = client.isMultiplayerEnabled();
-        int half = (BUTTON - 4) / 2;
+        int half = (buttonWidth - 4) / 2;
         List<PressableWidget> all = new java.util.ArrayList<>(List.of(
-            new Button(x, y, BUTTON, Ui.Icon.PERSON, Text.translatable("menu.singleplayer"), true, () -> client.setScreen(new SelectWorldScreen(parent))),
+            new Button(x, y, buttonWidth, height, Ui.Icon.PERSON, Text.translatable("menu.singleplayer"), true, () -> client.setScreen(new SelectWorldScreen(parent))),
             multiplayer,
-            new Button(x, y + 2 * step, BUTTON, Ui.Icon.SLIDERS, Text.translatable("whitevisuals.menu.modules"), false,
+            new Button(x, y + 2 * step, buttonWidth, height, Ui.Icon.SLIDERS, Text.translatable("whitevisuals.menu.modules"), false,
                 () -> client.setScreen(new MenuScreen(Visuals.settings, parent))),
-            new Button(x, y + 3 * step, BUTTON, Ui.Icon.KEY, Text.translatable("whitevisuals.accounts.title"), false,
+            new Button(x, y + 3 * step, buttonWidth, height, Ui.Icon.KEY, Text.translatable("whitevisuals.accounts.title"), false,
                 () -> client.setScreen(new OfflineAccountsScreen(parent))),
-            new Button(x, y + 4 * step, BUTTON, Ui.Icon.PENCIL, Text.translatable("whitevisuals.skin.title"), false, () -> client.setScreen(new SkinScreen(parent))),
-            new Button(x, y + 5 * step, half, Ui.Icon.GEAR, Text.translatable("menu.options"), false, () -> client.setScreen(new OptionsScreen(parent, client.options))),
-            new Button(x + half + 4, y + 5 * step, BUTTON - half - 4, Ui.Icon.POWER, Text.translatable("menu.quit"), false, client::scheduleStop)));
+            new Button(x, y + 4 * step, buttonWidth, height, Ui.Icon.PENCIL, Text.translatable("whitevisuals.skin.title"), false, () -> client.setScreen(new SkinScreen(parent))),
+            new Button(x, y + 5 * step, half, height, Ui.Icon.GEAR, Text.translatable("menu.options"), false, () -> client.setScreen(new OptionsScreen(parent, client.options))),
+            new Button(x + half + 4, y + 5 * step, buttonWidth - half - 4, height, Ui.Icon.POWER, Text.translatable("menu.quit"), false, client::scheduleStop)));
         for (int i = 0; i < all.size(); i++) ((Button) all.get(i)).order = 3 + Math.min(i, 5);
         // Oben rechts: Hintergrund, oben links: Sprache
         int count = Scenery.NAMES.size();
@@ -343,7 +360,7 @@ public final class MainMenu {
         context.fillGradient(0, 0, width, height, 0x66070B1A, 0x9907101E);
     }
 
-    /** Schmaler Knopf: Icon und Text links, beim Überfahren rückt beides vor und rechts erscheint ein Pfeil; der erste ist weiß hinterlegt */
+    /** Menüknopf mit fester Textposition und separater Markierung für Tastaturfokus. */
     private static final class Button extends PressableWidget {
         private final java.util.function.Consumer<AbstractInput> action;
         private final Ui.Icon icon;
@@ -352,8 +369,8 @@ public final class MainMenu {
         /** Reihenfolge beim Einlaufen im Hauptmenü, -1 = ohne (Pause-Menü) */
         private int order = -1;
 
-        Button(int x, int y, int width, Ui.Icon icon, Text label, boolean primary, Runnable action) {
-            this(x, y, width, 16, icon, label, primary, input -> action.run());
+        Button(int x, int y, int width, int height, Ui.Icon icon, Text label, boolean primary, Runnable action) {
+            this(x, y, width, height, icon, label, primary, input -> action.run());
         }
 
         Button(int x, int y, int width, int height, Ui.Icon icon, Text label, boolean primary, java.util.function.Consumer<AbstractInput> action) {
@@ -375,36 +392,42 @@ public final class MainMenu {
 
         @Override
         protected void drawIcon(DrawContext context, int mouseX, int mouseY, float delta) {
-            glow += ((active && isSelected() ? 1 : 0) - glow) * 0.2f;
-            float in = order < 0 ? 1 : arrive(order), x = getX() - (1 - in) * 16, y = getY(), w = getWidth(), h = getHeight();
-            int text;
-            if (primary) {
-                Ui.round(context, x - 0.5f, y + 1, w + 1, h + 0.5f, 6, Ui.alpha(0x000000, 0.2f * in));
-                Ui.round(context, x, y, w, h, 6, Ui.alpha(Ui.mix(Ui.mix(0xFFFFFF, accent(), 0.22f), Ui.mix(0xFFFFFF, accent(), 0.08f), glow), 0.95f * in));
-                text = Ui.alpha(0x0B0E16, in);
-            } else {
-                glass(context, x, y, w, h, 6, active ? glow : 0, in);
-                text = Ui.alpha(0xFFFFFF, (active ? 0.88f + 0.12f * glow : 0.35f) * in);
+            float target = active && isSelected() ? 1 : 0;
+            glow += (target - glow) * Math.min(1, Math.max(0, delta) * 0.42f);
+            float alpha = order < 0 ? 1 : arrive(order);
+            float x = getX(), y = getY(), w = getWidth(), h = getHeight();
+            float radius = Math.min(6, h / 3);
+            int fill = primary && active
+                ? Ui.mix(Ui.mix(0xFFFFFF, accent(), 0.22f), 0xFFFFFF, glow * 0.72f)
+                : Ui.mix(0x101521, Ui.mix(0x202B40, accent(), 0.25f), glow);
+            int labelColor = primary && active ? 0x121927 : active ? 0xF5F7FF : 0xBCC6DA;
+            int edge = primary && active ? 0xFFFFFF : Ui.mix(0xA6B6D1, accentLight(), glow);
+
+            Ui.round(context, x, y + 1, w, h, radius, Ui.alpha(0x000000, 0.28f * alpha));
+            Ui.round(context, x, y, w, h, radius, Ui.alpha(fill, (active ? 0.97f : 0.72f) * alpha));
+            Ui.outline(context, x, y, w, h, radius,
+                Ui.alpha(edge, (active ? 0.22f + 0.4f * glow : 0.13f) * alpha));
+            if (isFocused() && active) {
+                Ui.outline(context, x - 1, y - 1, w + 2, h + 2, radius + 1, Ui.alpha(accentLight(), alpha));
             }
-            // Icon immer; lange Texte („Выйти из игры“ im halben Knopf) werden schmaler gesetzt
-            String label = getMessage().getString();
-            float middle = y + (h - 9) / 2f + 0.4f, shift = 2 * glow, tx = x + 20 + shift, textWidth = Ui.width(label), room = w - 24 - (w > 100 ? 8 : 0);
-            Ui.icon(context, icon, x + 7 + shift, y + (h - 8) / 2f, 8, primary ? text : Ui.alpha(Ui.mix(0xFFFFFF, accentLight(), 0.75f), (active ? 0.75f + 0.25f * glow : 0.3f) * in));
+
+            boolean chevron = w >= 115 && active;
+            float iconSize = h >= 18 ? 9 : 8;
+            float textX = x + 23;
+            float textY = y + (h - 9) / 2f + 0.4f;
+            int iconColor = primary || !active ? labelColor : accentLight();
+            Ui.icon(context, icon, x + 8, y + (h - iconSize) / 2, iconSize, Ui.alpha(iconColor, alpha));
+            float room = Math.max(1, w - 30 - (chevron ? 12 : 0));
+            String label = Ui.fit(getMessage().getString(), room / 0.88f);
             var matrices = context.getMatrices();
             matrices.pushMatrix();
-            matrices.translate(tx, middle);
-            matrices.scale(Math.min(1, room / Math.max(1, textWidth)), 1);
-            Ui.text(context, label, 0, 0, text);
+            matrices.translate(textX, textY);
+            matrices.scale(Math.min(1, room / Math.max(1, Ui.width(label))), 1);
+            Ui.text(context, label, 0, 0, Ui.alpha(labelColor, alpha));
             matrices.popMatrix();
-            if (w > 100 && glow > 0.03f) { // Pfeil nach rechts: gekipptes Winkel-Zeichen
-                matrices.pushMatrix();
-                float ax = x + w - 11 + shift, ay = y + h / 2f;
-                int tone = Ui.alpha(primary ? 0x0B0E16 : 0xFFFFFF, 0.8f * glow * in);
-                for (int k = 0; k < 4; k++) {
-                    Ui.round(context, ax - 1.6f + k * 0.8f, ay - 2.8f + k * 0.8f, 1, 1, 0.5f, tone);
-                    Ui.round(context, ax - 1.6f + k * 0.8f, ay + 1.8f - k * 0.8f, 1, 1, 0.5f, tone);
-                }
-                matrices.popMatrix();
+            if (chevron) {
+                Ui.icon(context, Ui.Icon.PLAY, x + w - 14 + glow * 2, y + (h - 7) / 2, 7,
+                    Ui.alpha(labelColor, (0.34f + 0.66f * glow) * alpha));
             }
         }
 
