@@ -11,6 +11,12 @@ choice.hhcompact|Herz mit Zahl|Heart and number|Серце й число|Сер�
 option.hurtonly|Nur Verletzte|Only when hurt|Лише поранені|Только раненые
 option.sight|Reichweite|Range|Дальність|Дальность
 module.elytraskin|Elytra-Designs|Elytra skins|Скіни елітр|Скины элитр
+config.count|%s Module|%s modules|Модулів: %s|Модулей: %s
+config.rename|Umbenennen|Rename|Перейменувати|Переименовать
+config.copy|Kopieren|Copy|Копіювати|Копировать
+config.export|Als Datei|Save as file|У файл|В файл
+config.delete|Löschen|Delete|Видалити|Удалить
+config.sure|Wirklich?|Really?|Точно?|Точно?
 desc.elytraskin|Eigenes Aussehen für deine Elytra, nur bei dir. Die Vorschau fliegt mit deinen Flugspuren.|Your own look for your elytra, only for you. The preview flies with your flight trails.|Власний вигляд елітр, лише для тебе. Перегляд летить з твоїми слідами.|Свой вид элитр, только для тебя. Превью летит с твоими следами полёта.
 choice.ely_aetheris|Aetheris|Aetheris|Aetheris|Aetheris
 choice.ely_noir|Noir|Noir|Нуар|Нуар

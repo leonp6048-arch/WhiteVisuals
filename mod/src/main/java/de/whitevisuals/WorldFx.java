@@ -628,6 +628,10 @@ final class WorldFx {
     }
 
     private void rune(Vec3d at, double height, int rgb, float alpha, int letter, float roll) {
+        if (recording != null) { // Vorschau: die Spielschrift lässt sich nicht als Viereck aufnehmen, ein gezeichnetes Zeichen steht dafür
+            if (alpha >= 0.03f) symbol(false, Math.floorMod(letter, 26), at, height * 0.5, roll, rgb, Math.min(1, alpha));
+            return;
+        }
         if (alpha < 0.03f || runes.size() >= 400 || outside(at.x, at.y, at.z, height)) return;
         runes.add(new Rune(at, height, rgb, Math.min(1, alpha), Math.floorMod(letter, 26), roll));
     }
@@ -892,7 +896,7 @@ final class WorldFx {
             }
         } finally {
             // neu holen statt merken: Schichtwechsel (und die Geisterfigur) schließen den alten Puffer ab
-            buffer = consumers.getBuffer(RenderLayers.eyes(GLOW));
+            if (recording == null) buffer = consumers.getBuffer(RenderLayers.eyes(GLOW));
         }
     }
 
@@ -1653,9 +1657,9 @@ final class WorldFx {
         // Der Körper liegt vor dem Stein und sinkt zwischen 25 % und 75 % der Zeit ein
         double sink = smooth(Math.max(0, Math.min(1, (phase - 0.22) / 0.5)));
         float bodyAlpha = (float) (0.75 * Math.min(1, phase / 0.1) * (1 - out));
-        Ghost.draw(context, kill.entity, kill.base.add(forwardDir.multiply(0.35 * scale)).add(0, -sink * (kill.width + 0.25), 0), kill.yaw,
+        if (recording == null) Ghost.draw(context, kill.entity, kill.base.add(forwardDir.multiply(0.35 * scale)).add(0, -sink * (kill.width + 0.25), 0), kill.yaw,
             Ui.mix(0xD8D8DE, color, 0.2f), bodyAlpha, true);
-        buffer = consumers.getBuffer(RenderLayers.entityTranslucent(GLOW));
+        if (recording == null) buffer = consumers.getBuffer(RenderLayers.entityTranslucent(GLOW));
         try {
             // Erdhügel (flach, etwas breiter als der Körper)
             double mound = Math.min(1, phase / 0.12) * (1 - out);
@@ -1848,7 +1852,7 @@ final class WorldFx {
         Vec3d base = kill.base.add(0, rise, 0).add(side.multiply(sway));
         int tone = Ui.mix(color, color2, (float) phase);
         // Echte Gestalt des Wesens (jedes Mob mit eigenem Modell); nur ohne Modell die Blöcke unten
-        if (Ghost.draw(context, kill.entity, base, kill.yaw, Ui.mix(tone, 0xFFFFFF, 0.35f), 0.55f * fade)) {
+        if (recording == null && Ghost.draw(context, kill.entity, base, kill.yaw, Ui.mix(tone, 0xFFFFFF, 0.35f), 0.55f * fade)) {
             // Leuchtender Kern hinter der Figur, damit sie wie ein Geist strahlt
             orb(base.add(0, kill.height * 0.55, 0), Math.max(kill.height, kill.width) * 0.8, tone, 0.18f * fade);
         } else if (kill.humanoid) {
@@ -4182,10 +4186,10 @@ final class WorldFx {
         int fill = settings.color("hitboxes.fillcolor");
         float fillAlpha = settings.on("hitboxes.fill") ? settings.number("hitboxes.fillopacity") / 100f : 0;
         for (Entity entity : near) {
-            if (entity.isRemoved() || entity == client.player && client.options.getPerspective().isFirstPerson() || entity.squaredDistanceTo(client.player) > 48 * 48) continue;
+            if (entity.isRemoved() || recording == null && entity == client.player && client.options.getPerspective().isFirstPerson() || entity.squaredDistanceTo(client.player) > 48 * 48) continue;
             if (!debug && entity.isInvisibleTo(client.player)) continue;
             boolean isTarget = entity == aimed;
-            boolean wanted = switch (targets) {
+            boolean wanted = recording != null || switch (targets) {
                 case "players" -> entity instanceof net.minecraft.entity.player.PlayerEntity;
                 case "mobs" -> entity instanceof LivingEntity && !(entity instanceof net.minecraft.entity.player.PlayerEntity);
                 case "target" -> isTarget;
@@ -5034,54 +5038,196 @@ final class WorldFx {
 
     /**
      * Welt-Cosmetics des eigenen Spielers (Aura, Hut, Kopfhörer-Funken) für die Vorschau, die sonst nur in der Welt erscheinen:
-     * einmal je Bild als Vierecke aufnehmen, gesehen aus Blickrichtung yaw (Grad, wie die Kamera). Je Ecke 7 Werte: x nach rechts,
+     * einmal je Bild als Vierecke aufnehmen (previewQuads), gesehen aus der Blickrichtung der Vorschau. Je Ecke 7 Werte: x nach rechts,
      * y nach oben (Blöcke ab den Füßen), Tiefe (positiv = hinter dem Spieler), rgb, alpha, u, v. Nichts wird in die Welt gezeichnet.
      */
-    /** Flugvorschau: die Figur fliegt auf der Stelle, die Spuren der Flügelspitzen ziehen an ihr vorbei */
-    private void previewFlight(MinecraftClient client, Vec3d feet, double travelled) {
+    /** Flugvorschau: Dauer einer Runde und Zündung der Rakete (Sekunden) */
+    static final double FLIGHT = 7.6, LAUNCH = 0.8;
+
+    /** Stand des Vorschau-Flugs relativ zur Kamera, die weich folgt: voraus und hoch (Blöcke), Steigwinkel, Tempo; dazu der Weg der Mitte */
+    record Flight(double ahead, double up, double lift, double speed, double camAhead, double camUp, List<double[]> path) {}
+
+    /** Rakete zünden, steil steigen, dann in den Geradeausflug kippen; aus der Zeit allein berechnet, darum immer derselbe Weg */
+    static Flight flightAt(double t) {
+        double ahead = 0, up = 0, camAhead = 0, camUp = 0, lift = Math.PI / 2, speed = 0, next = 0, way = 0, dt = 1 / 120.0;
+        List<double[]> path = new ArrayList<>();
+        for (int i = 0; i * dt <= t; i++) {
+            double s = i * dt - LAUNCH;
+            lift = Math.PI / 2 - Math.toRadians(8) * smooth(Math.min(1, Math.max(0, s / 0.4))) - Math.toRadians(82) * smooth(Math.min(1, Math.max(0, (s - 1.3) / 1.3)));
+            speed = 11 * smooth(Math.min(1, Math.max(0, s / 0.35))) - 3 * smooth(Math.min(1, Math.max(0, (s - 1.6) / 1.2)));
+            ahead += Math.cos(lift) * speed * dt;
+            up += Math.sin(lift) * speed * dt;
+            way += speed * dt;
+            if (speed > 0 && way >= next) {
+                path.add(new double[] {ahead, up});
+                next += 0.2;
+            }
+            camAhead += (ahead - camAhead) * (1 - Math.exp(-dt / 0.09));
+            camUp += (up - camUp) * (1 - Math.exp(-dt / 0.09));
+        }
+        return new Flight(ahead, up, lift, speed, camAhead, camUp, path);
+    }
+
+    /** Spuren der Flügelspitzen, Raketenfeuer und vorbeiziehende Lichtstriche; feet = Ursprung des Wegs, kein Boden */
+    private void previewFlight(MinecraftClient client, Vec3d feet, double t) {
         double yaw = Math.toRadians(client.player.getYaw());
-        Vec3d ahead = new Vec3d(-Math.sin(yaw), 0, Math.cos(yaw)), side = new Vec3d(Math.cos(yaw), 0, Math.sin(yaw)).multiply(0.95);
-        String wings = settings.get("flighttrails.elytrastyle"), style = wings.equals("fxsame") ? settings.get("flighttrails.style") : wings;
-        int count = Math.min(16, Math.round(settings.number("flighttrails.length")));
-        for (int s = -1; s <= 1; s += 2) {
-            java.util.ArrayDeque<Vec3d> points = new java.util.ArrayDeque<>();
-            Vec3d start = feet.add(0, client.player.getHeight() / 2, 0).add(side.multiply(s));
-            for (int i = count; i >= 0; i--) points.addLast(start.add(ahead.multiply(-0.2 - i * 0.2 - travelled % 0.2)));
-            points.addLast(start.add(ahead.multiply(-0.1)));
-            flight(style, points, settings.color("flighttrails.color"), settings.color("flighttrails.color2"), s);
+        Vec3d ahead = new Vec3d(-Math.sin(yaw), 0, Math.cos(yaw)), side = new Vec3d(Math.cos(yaw), 0, Math.sin(yaw)), top = new Vec3d(0, 1, 0);
+        Flight f = flightAt(t);
+        Vec3d body = feet.add(ahead.multiply(f.ahead())).add(0, f.up(), 0), camera = feet.add(ahead.multiply(f.camAhead())).add(0, f.camUp(), 0);
+        Vec3d axis = ahead.multiply(Math.cos(f.lift())).add(top.multiply(Math.sin(f.lift())));
+        double time = System.currentTimeMillis() % 1_000_000L / 1000.0;
+        // Striche in einem mitlaufenden Kasten: ohne Boden zeigen nur sie das Tempo
+        Random seed = new Random(11);
+        double box = 9;
+        for (int i = 0; i < 46; i++) {
+            double x = Math.floorMod(Math.round((seed.nextDouble() * box - f.camAhead()) * 1000), Math.round(box * 1000)) / 1000.0 - box / 2;
+            double y = Math.floorMod(Math.round((seed.nextDouble() * box - f.camUp()) * 1000), Math.round(box * 1000)) / 1000.0 - box / 2;
+            double z = (seed.nextDouble() - 0.5) * 6;
+            float edge = (float) Math.min(1, (box / 2 - Math.max(Math.abs(x), Math.abs(y))) / 1.2) * (0.12f + 0.3f * seed.nextFloat());
+            Vec3d p = camera.add(ahead.multiply(x)).add(0, y, 0).add(side.multiply(z));
+            line(p, p.subtract(axis.multiply(0.03 + f.speed() * 0.05)), 0.014, 0xFFFFFF, edge);
+        }
+        if (settings.on("flighttrails.elytra") && f.path().size() > 1) {
+            String wings = settings.get("flighttrails.elytrastyle"), style = wings.equals("fxsame") ? settings.get("flighttrails.style") : wings;
+            int from = Math.max(0, f.path().size() - Math.round(settings.number("flighttrails.length")));
+            double span = 0.45 + 0.5 * wingSpread(f.lift());
+            for (int s = -1; s <= 1; s += 2) {
+                Vec3d tip = side.multiply(s * span).subtract(axis.multiply(0.15));
+                java.util.ArrayDeque<Vec3d> points = new java.util.ArrayDeque<>();
+                for (int i = from; i < f.path().size(); i++) points.addLast(feet.add(ahead.multiply(f.path().get(i)[0])).add(0, f.path().get(i)[1], 0).add(tip));
+                points.addLast(body.add(tip));
+                flight(style, points, settings.color("flighttrails.color"), settings.color("flighttrails.color2"), s);
+            }
+        }
+        double burn = t - LAUNCH;
+        if (burn < 0 || burn > 1.7) return;
+        float power = (float) Math.min(1, (1.7 - burn) / 0.4);
+        Vec3d tail = body.subtract(axis.multiply(0.95));
+        for (int i = 0; i < 22; i++) { // Funken der Rakete: nach hinten, kühlen von Weiß nach Orange ab
+            double age = (time * 3.2 + i / 22.0) % 1, wide = 0.1 + age * 0.35, a = i * 2.4;
+            Vec3d p = tail.subtract(axis.multiply(age * 1.5)).add(side.multiply(Math.cos(a) * wide)).add(ahead.crossProduct(side).multiply(Math.sin(a) * wide));
+            orb(p, 0.13 * (1 - age * 0.6), Ui.mix(0xFFF6E0, 0xFF9A3D, (float) age), power * (float) (1 - age) * 0.9f);
+        }
+        orb(tail, 0.45, 0xFFD9A0, 0.5f * power);
+    }
+
+    /** Flügel: beim Steigen angelegt (0), im Geradeausflug ganz offen (1) */
+    static double wingSpread(double lift) {
+        return smooth(Math.min(1, Math.max(0, 1 - lift / (Math.PI / 2 * 0.85))));
+    }
+
+    /** Effekte, die in der Vorschau in einer Schleife an der Figur ablaufen, mit der Länge einer Runde (ms); 0 = Dauer-Effekt, -1 = keine Vorschau */
+    long stageLoop(String id) {
+        return switch (id) {
+            case "hiteffect" -> settings.get("hiteffect.mode").equals("shader") ? -1 : 1700;
+            case "critfx" -> 1300;
+            case "killfx" -> 1200 + Math.round((settings.get("killfx.style").equals("grave") ? 3600 : settings.get("killfx.style").equals("ghost") ? 2600 : settings.get("killfx.style").equals("confetti") ? 2000 : 1400) * settings.number("killfx.duration") / 100.0);
+            case "jump" -> 500 + Math.max(700, Math.round(settings.number("jump.duration")));
+            case "particles" -> 500 + Math.round(settings.number("particles.life"));
+            case "totempop" -> 2700;
+            case "targetfx", "trails", "hitboxes", "healthbar" -> 0;
+            default -> -1;
+        };
+    }
+
+    private final List<Spark> stageSparks = new ArrayList<>();
+    private long stageBorn;
+
+    /** Echte Ereignisse kurz beiseitelegen, das der Vorschau zeichnen, danach zurücklegen */
+    private static <T> void staged(java.util.Collection<T> live, java.util.Collection<T> stage, Runnable draw) {
+        List<T> keep = new ArrayList<>(live);
+        live.clear();
+        live.addAll(stage);
+        try {
+            draw.run();
+        } finally {
+            live.clear();
+            live.addAll(keep);
         }
     }
 
-    float[] previewQuads(MinecraftClient client, float yaw, boolean flying) {
+    private void stage(MinecraftClient client, String id, Vec3d feet, float tickDelta, long now, long born) {
+        var player = client.player;
+        double height = player.getHeight();
+        switch (id) {
+            case "hiteffect" -> staged(hitFx, List.of(new HitFx(player, feet.add(0, height * 0.55, 0), born, false,
+                settings.color(settings.get("hiteffect.colormode").equals("accent") ? Catalog.ACCENT.key() : "hiteffect.color"))), () -> hitEffects(now));
+            case "critfx" -> staged(crits, List.of(new Crit(player, feet.add(0, height / 2, 0), born, 0.2)), () -> crits(now, tickDelta));
+            case "killfx" -> staged(kills, List.of(new Kill(feet, height, player.getWidth(), player.getYaw(), true, born, player)), () -> kills(now));
+            case "jump" -> staged(rings, List.of(new Ring(feet, born)), () -> jumpRings(now));
+            case "totempop" -> staged(pops, List.of(new Pop(feet, height, born, born, false)), () -> totemPops(now));
+            case "particles" -> {
+                if (born != stageBorn) staged(sparks, List.of(), () -> {
+                    burst(feet.add(0, height * 0.62, 0), Math.round(settings.number("particles.amount") * 1.4f), 1);
+                    stageSparks.clear();
+                    for (Spark s : sparks) stageSparks.add(new Spark(s.start, s.velocity, born, s.kind, s.size, s.spin, s.tone));
+                });
+                stageBorn = born;
+                staged(sparks, stageSparks, () -> particles(now));
+            }
+            case "targetfx" -> target(player, tickDelta, now);
+            case "healthbar" -> healthBar(player, tickDelta, settings.color("healthbar.color"));
+            case "hitboxes" -> {
+                List<Entity> keep = near;
+                near = List.of(player);
+                try {
+                    hitboxes(client, tickDelta, now);
+                } finally {
+                    near = keep;
+                }
+            }
+            case "trails" -> { // gerader Weg hinter der Figur, der im Lauftempo wegzieht
+                double yaw = Math.toRadians(player.getYaw()), odometer = trailOdometer;
+                Vec3d behind = new Vec3d(Math.sin(yaw), 0, -Math.cos(yaw));
+                List<Vec3d> way = new ArrayList<>();
+                for (int i = 0; i < settings.number("trails.length"); i++) way.add(feet.add(behind.multiply(0.216 * i)));
+                trailOdometer = now % 1_000_000L / 1000.0 * 4.3;
+                try {
+                    staged(trail, way, () -> trails(client, tickDelta));
+                } finally {
+                    trailOdometer = odometer;
+                }
+            }
+            default -> { }
+        }
+    }
+
+    /** yaw und tilt = Blickrichtung (Grad); flight = Sekunden im Vorschau-Flug oder -1; stage = Effekt, der an der Figur läuft, seit born */
+    float[] previewQuads(MinecraftClient client, float yaw, float tilt, double flight, String stage, long born) {
         if (client.player == null) return new float[0];
         float tickDelta = client.getRenderTickCounter().getTickProgress(false);
-        double travelled = flying ? System.currentTimeMillis() % 1_000_000L / 1000.0 * 3 : 0; // Blöcke seit dem Start
-        double heading = Math.toRadians(client.player.getYaw());
-        Vec3d feet = client.player.getLerpedPos(tickDelta).add(new Vec3d(-Math.sin(heading), 0, Math.cos(heading)).multiply(travelled)), savedEye = eye, savedRight = right, savedUp = up, savedForward = forward;
+        Vec3d feet = client.player.getLerpedPos(tickDelta), savedEye = eye, savedRight = right, savedUp = up, savedForward = forward;
         boolean savedGraded = skyGraded;
-        double a = Math.toRadians(yaw);
-        forward = new Vec3d(-Math.sin(a), 0, Math.cos(a));
+        double a = Math.toRadians(yaw), p = Math.toRadians(tilt), heading = Math.toRadians(client.player.getYaw());
+        forward = new Vec3d(-Math.sin(a) * Math.cos(p), -Math.sin(p), Math.cos(a) * Math.cos(p));
         right = new Vec3d(-Math.cos(a), 0, -Math.sin(a));
-        up = new Vec3d(0, 1, 0);
-        eye = feet.subtract(forward.multiply(30)); // Kamera weit vor der Figur: Linien und Punkte drehen sich zu ihr
+        up = new Vec3d(-Math.sin(a) * Math.sin(p), Math.cos(p), Math.cos(a) * Math.sin(p));
+        boolean flying = flight >= 0;
+        Vec3d centre = feet;
+        if (flying) {
+            Flight f = flightAt(flight);
+            centre = feet.add(-Math.sin(heading) * f.camAhead(), f.camUp(), Math.cos(heading) * f.camAhead());
+        }
+        eye = centre.subtract(forward.multiply(30)); // Kamera weit vor der Figur: Linien und Punkte drehen sich zu ihr
         recording = new float[1 << 12];
         recorded = 0;
         skyGraded = false;
         try {
             long now = System.currentTimeMillis();
-            if (flying) {
-                if (settings.enabled("flighttrails") && settings.on("flighttrails.elytra")) previewFlight(client, feet, travelled);
-            } else {
+            if (flying) previewFlight(client, feet, flight);
+            else if (stage != null) stage(client, stage, feet, tickDelta, now, born);
+            else {
                 if (settings.enabled("aura")) aura(client, tickDelta, now);
                 if (settings.enabled("hat")) hat(client.player, tickDelta, false);
                 if (settings.enabled("headwear") && settings.on("headwear.particles")) headset(client, tickDelta, now);
             }
             float[] out = java.util.Arrays.copyOf(recording, recorded);
             for (int i = 0; i < recorded; i += 7) {
-                double x = recording[i] + eye.x - feet.x, z = recording[i + 2] + eye.z - feet.z;
+                double x = recording[i] + eye.x - centre.x, y = recording[i + 1] + eye.y - centre.y, z = recording[i + 2] + eye.z - centre.z;
                 out[i] = (float) (x * right.x + z * right.z);
-                out[i + 1] = (float) (recording[i + 1] + eye.y - feet.y);
-                out[i + 2] = (float) (x * forward.x + z * forward.z);
+                out[i + 1] = (float) (x * up.x + y * up.y + z * up.z);
+                // stehend zählt nur der waagrechte Abstand: sonst läge am Kopf alles vor und am Boden alles hinter der Figur
+                out[i + 2] = (float) (x * forward.x + z * forward.z + (flying ? y * forward.y : 0));
             }
             return out;
         } finally {
@@ -5846,12 +5992,12 @@ final class WorldFx {
      */
     private void trails(MinecraftClient client, float tickDelta) {
         if (trail.size() < 2) return;
-        if (client.options.getPerspective().isFirstPerson() && !settings.on("trails.firstperson")) return;
+        boolean firstPerson = recording == null && client.options.getPerspective().isFirstPerson();
+        if (firstPerson && !settings.on("trails.firstperson")) return;
         long now = System.currentTimeMillis();
         Paint paint = paint("trails", now);
         int first = settings.color("trails.color"), second = settings.color("trails.color2");
         String style = settings.get("trails.style");
-        boolean firstPerson = client.options.getPerspective().isFirstPerson();
         double time = (now % 1_000_000L) / 1000.0, width = settings.number("trails.width") / 100.0;
         String position = settings.get("trails.position");
         boolean hands = position.equals("hands"), feet = position.equals("feet");

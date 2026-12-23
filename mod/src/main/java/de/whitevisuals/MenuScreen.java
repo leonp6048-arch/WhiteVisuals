@@ -710,20 +710,39 @@ public final class MenuScreen extends Screen {
     }
 
     /** Breite der Vorschau rechts neben den Einstellungen eines Cosmetics */
-    private static final int PREVIEW = 112;
+    private static final int PREVIEW = 112, STAGE = 176;
     private float previewYaw = 200, dragAnchor;
     private long lastDrag, lastFrame, changedAt;
     private String lastLook = "";
 
     private boolean previewing() {
         return !presetsOpen && editing != null && editing != DESIGN && client.player != null
-            && ("cosmetics".equals(Catalog.HOME.get(editing.id())) || bars() || flat() || flies());
+            && ("cosmetics".equals(Catalog.HOME.get(editing.id())) || bars() || flat() || flies() || stage() != null);
     }
 
     /** Vorschau im Flug: Elytra-Designs und Flugspuren an der fliegenden Figur */
     private boolean flies() {
         return editing.id().equals("elytraskin") || editing.id().equals("flighttrails");
     }
+
+    /** Effekt, der in der Vorschau an der Figur in einer Schleife abläuft; null = keiner */
+    private String stage() {
+        return editing != null && Visuals.effects != null && Visuals.effects.stageLoop(editing.id()) >= 0 ? editing.id() : null;
+    }
+
+    /** Flug und Effekte brauchen mehr Platz als eine stehende Figur */
+    private int previewWidth() {
+        return flies() || stage() != null ? STAGE : PREVIEW;
+    }
+
+    /** Beginn der laufenden Vorschau: Öffnen des Moduls oder letzte Änderung einer Einstellung */
+    private long stageStart() {
+        return Math.max(editedAt, changedAt);
+    }
+
+    private long editedAt;
+    /** Skin der Figur im Vorschau-Flug (vom Nutzer gewählt) */
+    private static final net.minecraft.util.AssetInfo.TextureAsset FLYER = new net.minecraft.util.AssetInfo.TextureAssetInfo(net.minecraft.util.Identifier.of("whitevisuals", "preview/flyer"));
 
     /** Vorschau ohne Figur: ein HUD-Element oder das Inventar im gewählten Stil */
     private boolean flat() {
@@ -747,7 +766,8 @@ public final class MenuScreen extends Screen {
      */
     private void preview(DrawContext context, float appear) {
         float x = W + 6;
-        Ui.black(context, x, 0, PREVIEW, H, 14, panel(), 0.95f * glass() * appear);
+        int wide = previewWidth();
+        Ui.black(context, x, 0, wide, H, 14, panel(), 0.95f * glass() * appear);
         Ui.bold(context, tr("whitevisuals.preview"), x + 12, 11, WHITE);
         if (flat()) { // HUD-Element oder Inventar im gewählten Stil, mittig
             if (editing.id().equals("invstyle")) {
@@ -769,9 +789,9 @@ public final class MenuScreen extends Screen {
             return;
         }
         String hint = tr("whitevisuals.preview.hint");
-        Ui.text(context, hint, x + PREVIEW / 2f - Ui.width(hint) / 2f, H - 16, SOFT);
-        Ui.round(context, x + PREVIEW * 0.2f, H - 30, PREVIEW * 0.6f, 3, 1.5f, 0x1AFFFFFF); // Boden
-        spot(x, 27, PREVIEW, H - 27, true, (px, py, button) -> {
+        Ui.text(context, hint, x + wide / 2f - Ui.width(hint) / 2f, H - 16, SOFT);
+        if (wide == PREVIEW) Ui.round(context, x + wide * 0.2f, H - 30, wide * 0.6f, 3, 1.5f, 0x1AFFFFFF); // Boden
+        spot(x, 27, wide, H - 27, true, (px, py, button) -> {
             long now = System.currentTimeMillis();
             if (now - lastDrag > 120) dragAnchor = px;
             previewYaw += (px - dragAnchor) * 2.4f;
@@ -781,13 +801,14 @@ public final class MenuScreen extends Screen {
         long now = System.currentTimeMillis();
         float dt = lastFrame == 0 ? 0 : Math.min(0.1f, (now - lastFrame) / 1000f);
         lastFrame = now;
-        if (now - lastDrag > 1800) previewYaw += dt * 24; // nach dem Loslassen dreht er sich weiter
+        if (now - lastDrag > 1800 && wide == PREVIEW) previewYaw += dt * 24; // nach dem Loslassen dreht er sich weiter
     }
 
     /** Spieler in die Vorschau (Bildschirm-Koordinaten, nach dem Zurücksetzen der Matrix) */
     private void previewFigure(DrawContext context) {
         var player = client.player;
-        int x1 = Math.round(originX + (W + 10) * scale), x2 = Math.round(originX + (W + 2 + PREVIEW) * scale);
+        int wide = previewWidth();
+        int x1 = Math.round(originX + (W + 10) * scale), x2 = Math.round(originX + (W + 2 + wide) * scale);
         int y1 = Math.round(originY + 30 * scale), y2 = Math.round(originY + (H - 26) * scale);
         // Design gewechselt: weiche Drehung und kurzes Einfedern statt hartem Umspringen
         StringBuilder look = new StringBuilder(editing.id());
@@ -798,33 +819,33 @@ public final class MenuScreen extends Screen {
         }
         float t = changedAt == 0 ? 1 : Math.min(1, (System.currentTimeMillis() - changedAt) / 480f);
         float ease = t < 0.5f ? 4 * t * t * t : 1 - (float) Math.pow(-2 * t + 2, 3) / 2, pop = 1 - 0.07f * (float) Math.sin(Math.PI * t);
+        boolean flying = flies();
+        String stage = flying ? null : stage();
+        double seconds = (System.currentTimeMillis() - stageStart()) / 1000.0, flight = seconds % WorldFx.FLIGHT;
+        long loop = stage == null ? 0 : Visuals.effects.stageLoop(stage), age = loop > 0 ? (System.currentTimeMillis() - stageStart()) % loop : 0;
+        // Flug und Effekte: die Kamera pendelt leicht, statt dass sich die Figur im Kreis dreht
+        float view = previewYaw + (flying || stage != null ? 12 * (float) Math.sin(seconds / 2.4) : 360 * ease), tilt = flying ? -28 : stage != null ? -16 : -8;
+        WorldFx.Flight path = flying ? WorldFx.flightAt(flight) : null;
+        float hop = stage != null && stage.equals("jump") ? (float) Math.max(0, 1.2 * (1 - Math.pow(age / 280.0 - 1, 2))) : 0;
         var state = client.getEntityRenderDispatcher().getAndUpdateRenderState(player, 1f);
         if (state instanceof net.minecraft.client.render.entity.state.LivingEntityRenderState living) {
-            living.bodyYaw = previewYaw + 360 * ease;
+            living.bodyYaw = view;
             living.relativeHeadYaw = 0;
             living.pitch = 0;
             living.displayName = null;
             living.invisible = false;
+            if (stage != null && stage.equals("trails")) { // läuft auf der Stelle, die Spur zieht nach hinten weg
+                living.limbSwingAnimationProgress = (float) (seconds * 13);
+                living.limbSwingAmplitude = 0.9f;
+            }
         }
-        boolean flying = flies();
-        if (flying && state instanceof net.minecraft.client.render.entity.state.PlayerEntityRenderState glider) {
-            float wave = (float) Math.sin(System.currentTimeMillis() / 700.0) * 0.05f; // Flügel atmen leicht im Wind
-            glider.isGliding = true;
-            glider.isInSneakingPose = glider.isSwimming = false;
-            glider.glidingTicks = 40;
-            glider.applyFlyingRotation = false;
-            glider.limbSwingAmplitude = 0;
-            glider.pose = net.minecraft.entity.EntityPose.GLIDING;
-            glider.equippedChestStack = new net.minecraft.item.ItemStack(net.minecraft.item.Items.ELYTRA);
-            glider.leftWingPitch = 0.35f + wave;
-            glider.leftWingRoll = -1.45f - wave;
-            glider.leftWingYaw = 0;
-        }
+        if (flying && state instanceof net.minecraft.client.render.entity.state.PlayerEntityRenderState glider) fly(glider, player, flight, path);
         // Figur so klein, dass Hut, Flügel, Haustier, Aura und Gegenstand ganz ins Fenster passen (vorher füllte sie es und wurde abgeschnitten)
-        float size = (flying ? (x2 - x1) / 2.7f : Math.min((y2 - y1) / 3.4f, (x2 - x1) / (settings.enabled("wings") ? 2.9f : 1.9f))) * pop;
-        // Welt-Cosmetics (Aura, Hut, Kopfhörer-Funken) flach dazu: Hinteres vor der Figur zeichnen, Vorderes danach darüber
-        float[] quads = Visuals.effects == null ? new float[0] : Visuals.effects.previewQuads(client, player.getYaw() - previewYaw, flying);
-        float cx = (x1 + x2) / 2f, cy = (y1 + y2) / 2f, middle = player.getHeight() / 2 + 0.0625f;
+        float size = (flying ? (x2 - x1) / 4.6f : stage != null ? (x2 - x1) / 3.9f : Math.min((y2 - y1) / 3.4f, (x2 - x1) / (settings.enabled("wings") ? 2.9f : 1.9f))) * pop;
+        // Welt-Cosmetics und Effekte flach dazu: Hinteres vor der Figur zeichnen, Vorderes danach darüber
+        float[] quads = Visuals.effects == null ? new float[0]
+            : Visuals.effects.previewQuads(client, player.getYaw() - view, tilt, flying ? flight : -1, stage, System.currentTimeMillis() - age);
+        float cx = (x1 + x2) / 2f, cy = (y1 + y2) / 2f, middle = flying ? 0 : (player.getHeight() / 2 + 0.0625f) * (float) Math.cos(Math.toRadians(tilt));
         float[] back = new float[quads.length], front = new float[quads.length];
         int backEnd = 0, frontEnd = 0;
         for (int q = 0; q + 28 <= quads.length; q += 28) {
@@ -840,16 +861,18 @@ public final class MenuScreen extends Screen {
         }
         // nur im Vorschaufenster, nie über dessen Rand
         var clip = new net.minecraft.client.gui.ScreenRect(Math.round(originX + (W + 7) * scale), Math.round(originY + 28 * scale),
-            Math.round((PREVIEW - 2) * scale), Math.round((H - 32) * scale));
+            Math.round((wide - 2) * scale), Math.round((H - 32) * scale));
         FlatQuads.add(context, back, 0, backEnd, Ui.fade, clip);
-        org.joml.Quaternionf turn = new org.joml.Quaternionf().rotateZ((float) Math.PI).rotateX((float) Math.toRadians(flying ? -24 : -8));
-        // Mitte der Figur in die Mitte des Fensters: stehend auf halber Höhe, im Flug liegt der Körper waagrecht vor den Füßen
-        double heading = Math.toRadians(previewYaw + 360 * ease);
-        org.joml.Vector3f middlePoint = flying ? new org.joml.Vector3f((float) -Math.sin(heading) * 0.9f, 0.25f, (float) Math.cos(heading) * 0.9f)
-            : new org.joml.Vector3f(0, player.getHeight() / 2 + 0.0625f, 0);
-        org.joml.Vector3f shift = flying ? turn.transform(middlePoint).negate() : middlePoint;
-        context.addEntity(state, size / player.getScale(), shift, turn,
-            new org.joml.Quaternionf().rotateX((float) Math.toRadians(flying ? 24 : 8)), x1, y1, x2, y2);
+        org.joml.Quaternionf turn = new org.joml.Quaternionf().rotateZ((float) Math.PI).rotateX((float) Math.toRadians(tilt));
+        org.joml.Vector3f origin; // Füße der Figur, von der Bildmitte aus gesehen
+        if (flying) {
+            double heading = Math.toRadians(view), along = path.ahead() - path.camAhead() - 0.95 * Math.cos(path.lift());
+            origin = new org.joml.Vector3f((float) (-Math.sin(heading) * along), (float) (path.up() - path.camUp() - 0.95 * Math.sin(path.lift())), (float) (Math.cos(heading) * along));
+        } else origin = new org.joml.Vector3f(0, hop - player.getHeight() / 2 - 0.0625f, 0);
+        // Todes-Effekt: die Figur ist weg, solange er läuft, und kommt danach wieder
+        boolean gone = stage != null && stage.equals("killfx") && age < loop - 1000;
+        if (!gone) context.addEntity(state, size / player.getScale(), turn.transform(origin), turn,
+            new org.joml.Quaternionf().rotateX((float) Math.toRadians(-tilt)), x1, y1, x2, y2);
         if (frontEnd > 0) {
             context.createNewRootLayer();
             FlatQuads.add(context, front, 0, frontEnd, Ui.fade, clip);
@@ -869,10 +892,41 @@ public final class MenuScreen extends Screen {
         }
     }
 
+    /** Figur im Vorschau-Flug: steht mit der Rakete in der Hand, zündet sie und fliegt; Körper und Flügel folgen dem Steigwinkel */
+    private void fly(net.minecraft.client.render.entity.state.PlayerEntityRenderState glider, net.minecraft.client.network.ClientPlayerEntity player, double time, WorldFx.Flight path) {
+        var skin = glider.skinTextures;
+        glider.skinTextures = net.minecraft.entity.player.SkinTextures.create(FLYER, skin.cape(), skin.elytra(), net.minecraft.entity.player.PlayerSkinType.WIDE);
+        glider.capeVisible = false;
+        glider.id = -1; // eigene Flügel, Rucksack und Hut blieben sonst vor der Elytra
+        glider.shadowPieces.clear(); // kein Boden, also auch kein Schatten darauf
+        glider.isInSneakingPose = glider.isSwimming = false;
+        glider.applyFlyingRotation = false;
+        glider.limbSwingAmplitude = 0;
+        glider.equippedHeadStack = glider.equippedLegsStack = glider.equippedFeetStack = net.minecraft.item.ItemStack.EMPTY;
+        glider.equippedChestStack = new net.minecraft.item.ItemStack(net.minecraft.item.Items.ELYTRA);
+        var rocket = new net.minecraft.item.ItemStack(net.minecraft.item.Items.FIREWORK_ROCKET);
+        glider.mainArm = net.minecraft.util.Arm.RIGHT;
+        glider.rightHandItem = rocket;
+        glider.rightArmPose = net.minecraft.client.render.entity.model.BipedEntityModel.ArmPose.ITEM;
+        client.getItemModelManager().updateForLivingEntity(glider.rightHandItemState, rocket, net.minecraft.item.ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, player);
+        glider.leftHandItem = net.minecraft.item.ItemStack.EMPTY;
+        glider.leftArmPose = net.minecraft.client.render.entity.model.BipedEntityModel.ArmPose.EMPTY;
+        glider.leftHandItemState.clear();
+        glider.handSwingProgress = (float) Math.max(0, Math.min(1, (time - WorldFx.LAUNCH + 0.3) / 0.4)) % 1;
+        glider.isGliding = time >= WorldFx.LAUNCH;
+        glider.pose = glider.isGliding ? net.minecraft.entity.EntityPose.GLIDING : net.minecraft.entity.EntityPose.STANDING;
+        glider.glidingTicks = 40;
+        glider.pitch = glider.isGliding ? (float) -Math.toDegrees(path.lift()) : 0; // −90 = aufrecht, 0 = liegt flach in der Luft
+        float open = (float) WorldFx.wingSpread(path.lift()), wave = (float) Math.sin(System.currentTimeMillis() / 420.0) * 0.04f;
+        glider.leftWingPitch = 0.26f + 0.09f * open + wave;
+        glider.leftWingRoll = -0.3f - 1.15f * open - wave;
+        glider.leftWingYaw = 0;
+    }
+
     /** Fenster für Einstellungen eines Moduls und für Configs */
     private void detail(DrawContext context, int mouseX, int mouseY, float appear) {
         boolean preview = previewing();
-        place(preview ? W + 6 + PREVIEW : W, H, appear, mouseX, mouseY);
+        place(preview ? W + 6 + previewWidth() : W, H, appear, mouseX, mouseY);
         if (live()) { // Fenster an den linken Rand: Mitte, Fadenkreuz und Hand bleiben frei und zeigen die Änderung sofort
             originX = Math.max(8, width * 0.025f);
             pointerX = (mouseX - originX) / scale;
@@ -1055,6 +1109,9 @@ public final class MenuScreen extends Screen {
     private void edit(Catalog.Module module) {
         back();
         editing = module;
+        editedAt = System.currentTimeMillis();
+        // Startansicht: Flug schräg von hinten (Flügel und Spur sichtbar), Laufspur von der Seite, sonst von vorn
+        previewYaw = flies() ? 42 : module.id().equals("trails") ? 118 : 200;
     }
 
     /* ---------- Zweite Ansicht (Design → Menü-Aufbau „Karten“): links Kategorien, rechts Module als Karten mit allen Einstellungen ---------- */
@@ -1109,7 +1166,7 @@ public final class MenuScreen extends Screen {
             spot(6, y, CARD_SIDE - 12, 15, false, (px, py, b) -> {
                 cardCategory = id;
                 cardGoal = cardScroll = 0;
-                Sounds.play(true, volume());
+                Sounds.ui("select", volume());
             });
             y += 16;
         }
@@ -1685,116 +1742,185 @@ public final class MenuScreen extends Screen {
         return y + 18;
     }
 
-    private float configs(DrawContext context) {
-        float y = paneTop + 2;
-        // Namensfeld: einfach tippen, Eingabetaste speichert
-        Ui.round(context, paneX, y, paneW - 62, 16, 8, 0x14FFFFFF);
-        Ui.outline(context, paneX, y, paneW - 62, 16, 8, 0x40FFFFFF);
-        String cursor = System.currentTimeMillis() / 500 % 2 == 0 ? "_" : "";
-        Ui.text(context, presetName.isEmpty() ? tr("whitevisuals.config.name") : presetName + cursor, paneX + 8, y + 4, presetName.isEmpty() ? 0xFFA2A2AE : WHITE);
-        button(context, paneX + paneW - 58, y, 58, tr("whitevisuals.config.save"), this::savePreset);
-        y += 20;
-        float half = (paneW - 4) / 2;
-        button(context, paneX, y, half, tr("whitevisuals.config.import"), () -> imported(client.keyboard.getClipboard()));
-        button(context, paneX + half + 4, y, half, tr("whitevisuals.config.importfile"), this::importFile);
-        y += 22;
-        if (presets.isEmpty()) {
-            Ui.text(context, tr("whitevisuals.config.empty"), paneX + 2, y + 4, SOFT);
-            y += 14;
-        }
-        for (String name : presets) {
-            boolean edit = name.equals(renaming);
-            Ui.round(context, paneX, y, paneW, 17, 6, edit ? 0x22FFFFFF : over(paneX, y, paneW, 17) ? 0x1AFFFFFF : 0x0DFFFFFF);
-            if (edit) {
-                Ui.outline(context, paneX, y, paneW - 154, 17, 6, 0xB3FFFFFF);
-                Ui.text(context, renameText + cursor, paneX + 8, y + 4.5f, WHITE);
-            } else {
-                Ui.text(context, Ui.fit(name, paneW - 164), paneX + 8, y + 4.5f, WHITE);
-                spot(paneX, y, paneW - 156, 17, false, (px, py, b) -> startRename(name)); // Klick auf den Namen: umbenennen
+    /** Gewählte Config der Liste: Name einer lokalen oder „cloud:“ und die Kennung einer Cloud-Config */
+    private String picked;
+    /** Module je Config, erst beim Anschauen gelesen; leer nach jeder Änderung der Liste */
+    private final Map<String, List<String>> contents = new HashMap<>();
+    private static final int LIST_W = 104;
+
+    private List<String> contentsOf(String key, java.util.function.Supplier<String> json) {
+        return contents.computeIfAbsent(key, k -> {
+            List<String> names = new ArrayList<>();
+            try {
+                for (var id : com.google.gson.JsonParser.parseString(json.get()).getAsJsonObject().getAsJsonArray("modules"))
+                    if (Catalog.HOME.containsKey(id.getAsString())) names.add(moduleName(id.getAsString()));
+            } catch (RuntimeException broken) {
+                return List.of(); // unlesbare Datei: Zeile bleibt, Laden meldet den Fehler
             }
-            button(context, paneX + paneW - 152, y + 0.5f, 44, tr("whitevisuals.config.load"), () -> Sounds.play(settings.loadPreset(name), volume()));
-            button(context, paneX + paneW - 106, y + 0.5f, 30, tr("whitevisuals.config.file"), () -> exportFile(name));
-            // Stift: direkt in der Zeile umbenennen; im Umbenennen bestätigt er
-            iconButton(context, paneX + paneW - 72, y + 0.5f, Ui.Icon.PENCIL, () -> {
-                if (edit) finishRename();
-                else startRename(name);
-            });
-            iconButton(context, paneX + paneW - 48, y + 0.5f, Ui.Icon.EXPORT, () -> {
-                String json = settings.exportPreset(name);
-                if (json != null) client.keyboard.setClipboard(json);
-                notice(tr("whitevisuals.config.copied"));
-            });
-            // Löschen braucht einen zweiten Klick
-            boolean sure = name.equals(deleting);
-            iconButton(context, paneX + paneW - 24, y + 0.5f, sure ? Ui.Icon.QUESTION : Ui.Icon.CLOSE, () -> {
-                if (!sure) {
-                    deleting = name;
-                    return;
-                }
-                settings.deletePreset(name);
-                presets = settings.presets();
-                deleting = null;
-                Sounds.play(false, volume());
-            });
-            y += 20;
-        }
-        boolean fresh = notice != null && System.currentTimeMillis() - noticeAt < 3000;
-        Ui.text(context, fresh ? notice : tr("whitevisuals.config.hint"), paneX + 2, y + 6, fresh ? WHITE : 0xFFA2A2AE);
-        return cloud(context, y + 22);
+            names.sort(String.CASE_INSENSITIVE_ORDER);
+            return names;
+        });
     }
 
-    /* Cloud: Configs des verknüpften Website-Kontos speichern, laden, per Code teilen und einlösen */
-    private float cloud(DrawContext context, float y) {
-        Ui.text(context, "Cloud", paneX + 2, y + 2, WHITE);
-        y += 14;
+    /** Links die Liste, rechts die gewählte Config mit ihren Modulen und allem, was man mit ihr tun kann */
+    private float configs(DrawContext context) {
         Online online = OnlineClient.online;
-        if (online == null || !online.online() || !online.linked()) {
-            String why = online == null || !online.configured() ? "whitevisuals.cloud.unavailable" : !online.online() ? "whitevisuals.cloud.offline" : "whitevisuals.cloud.link";
-            Ui.text(context, tr(why), paneX + 2, y + 2, 0xFFA2A2AE);
-            return y + 16;
-        }
-        float half = (paneW - 4) / 2;
-        // Hochladen: angeklickte (oder eingetippte) lokale Config; Einlösen: Code im Namensfeld
-        button(context, paneX, y, half, tr("whitevisuals.cloud.upload"), () -> {
-            String name = presetName.trim();
-            String json = presets.contains(name) ? settings.exportPreset(name) : null;
-            if (json == null) notice(tr("whitevisuals.cloud.pick"));
-            else online.uploadConfig(name, json);
-        });
-        button(context, paneX + half + 4, y, half, tr("whitevisuals.cloud.redeem"), () -> {
-            String code = presetName.trim();
-            if (code.length() < 6) {
-                notice(tr("whitevisuals.cloud.code"));
-                return;
-            }
-            online.fetchShared(code, (name, json) -> imported(json, name));
-        });
-        y += 22;
-        if (online.cloud.isEmpty()) {
-            Ui.text(context, tr("whitevisuals.cloud.empty"), paneX + 2, y + 4, SOFT);
+        boolean linked = online != null && online.online() && online.linked();
+        List<Online.CloudConfig> clouds = linked ? online.cloud : List.of();
+        if (picked == null || !presets.contains(picked) && clouds.stream().noneMatch(c -> picked.equals("cloud:" + c.id()))) picked = presets.isEmpty() ? null : presets.get(0);
+        String cursor = System.currentTimeMillis() / 500 % 2 == 0 ? "_" : "";
+
+        float y = paneTop + 4;
+        for (String name : presets) y = configRow(context, name, name, y);
+        if (presets.isEmpty()) {
+            sized(context, tr("whitevisuals.config.empty"), paneX, y + 6, 0.8f, SOFT);
             y += 14;
         }
-        for (Online.CloudConfig config : online.cloud) {
-            Ui.round(context, paneX, y, paneW, 17, 6, 0x0DFFFFFF);
-            Ui.text(context, config.name(), paneX + 8, y + 4.5f, WHITE);
-            button(context, paneX + paneW - 124, y + 0.5f, 44, tr("whitevisuals.config.load"), () -> imported(config.json(), config.name()));
-            button(context, paneX + paneW - 76, y + 0.5f, 48, tr("whitevisuals.cloud.share"), () -> online.shareCloud(config.id(), code -> {
+        y += 5;
+        y = link(context, paneX, y, "+ " + tr("whitevisuals.config.import"), () -> imported(client.keyboard.getClipboard()));
+        y = link(context, paneX, y, "+ " + tr("whitevisuals.config.importfile"), this::importFile) + 6;
+        Ui.text(context, "Cloud", paneX, y, 0x80FFFFFF);
+        y += 13;
+        if (linked) {
+            for (Online.CloudConfig config : clouds) y = configRow(context, "cloud:" + config.id(), config.name(), y);
+            if (clouds.isEmpty()) y = lines(context, tr("whitevisuals.cloud.empty"), paneX, y, LIST_W, 3);
+            y = link(context, paneX, y + 3, "+ " + tr("whitevisuals.cloud.redeem"), () -> {
+                String code = presetName.trim();
+                if (code.length() < 6) notice(tr("whitevisuals.cloud.code"));
+                else online.fetchShared(code, (name, json) -> imported(json, name));
+            });
+        } else {
+            String why = online == null || !online.configured() ? "whitevisuals.cloud.unavailable" : !online.online() ? "whitevisuals.cloud.offline" : "whitevisuals.cloud.link";
+            String text = tr(why).replaceFirst("^[^:]*: ", "");
+            y = lines(context, text.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + text.substring(1), paneX, y, LIST_W, 4);
+        }
+
+        // Rechte Seite bleibt beim Scrollen der Liste stehen
+        float x = paneX + LIST_W + 14, w = paneW - LIST_W - 14, top = paneTop + scroll, bottom = paneBottom + scroll;
+        context.fill(Math.round(x - 8), Math.round(top + 4), Math.round(x - 8) + 1, Math.round(bottom - 2), FAINT);
+        // Unten: aktuelle Einstellungen unter einem Namen sichern (einfach tippen, Eingabetaste speichert)
+        float save = Ui.width(tr("whitevisuals.config.save")) + 16, field = bottom - 20;
+        Ui.text(context, presetName.isEmpty() && renaming == null ? tr("whitevisuals.config.name") : Ui.fit(presetName, w - save - 14) + (renaming == null ? cursor : ""), x, field + 4, presetName.isEmpty() ? 0x80FFFFFF : WHITE);
+        Ui.round(context, x, field + 15, w - save - 6, 0.7f, 0, presetName.isEmpty() ? 0x40FFFFFF : 0xE0FFFFFF);
+        solid(context, x + w - save, field, save, tr("whitevisuals.config.save"), false, this::savePreset);
+        boolean fresh = notice != null && System.currentTimeMillis() - noticeAt < 3000;
+        if (fresh) sized(context, Ui.fit(notice, w / 0.85f), x, field - 8, 0.85f, WHITE);
+        if (picked == null) return y;
+
+        String key = picked;
+        Online.CloudConfig cloud = clouds.stream().filter(c -> key.equals("cloud:" + c.id())).findFirst().orElse(null);
+        boolean edit = key.equals(renaming), sure = key.equals(deleting);
+        String title = edit ? renameText + cursor : cloud != null ? cloud.name() : key;
+        var matrices = context.getMatrices();
+        matrices.pushMatrix();
+        matrices.translate(x, top + 5);
+        matrices.scale(1.5f, 1.5f);
+        Ui.bold(context, Ui.fit(title, w / 1.5f), 0, 0, WHITE);
+        matrices.popMatrix();
+        if (edit) Ui.round(context, x, top + 20, w, 0.7f, 0, 0xE0FFFFFF);
+        List<String> modules = contentsOf(key, () -> cloud != null ? cloud.json() : settings.exportPreset(key));
+        Ui.text(context, Text.translatable("whitevisuals.config.count", modules.size()).getString(), x, top + 24, 0x9AFFFFFF);
+        lines(context, String.join(", ", modules), x, top + 39, w, 7);
+
+        float ay = top + 118;
+        solid(context, x, ay, w, tr("whitevisuals.config.load"), true, () -> {
+            if (cloud != null) imported(cloud.json(), cloud.name());
+            else Sounds.play(settings.loadPreset(key), volume());
+        });
+        float left = x, right = x + w / 2, ly = ay + 22;
+        if (cloud != null) {
+            link(context, left, ly, tr("whitevisuals.cloud.share"), () -> online.shareCloud(cloud.id(), code -> {
                 client.keyboard.setClipboard(code);
                 notice(Text.translatable("whitevisuals.cloud.shared", code).getString());
             }));
-            String key = "cloud:" + config.id();
-            boolean sure = key.equals(deleting);
-            iconButton(context, paneX + paneW - 24, y + 0.5f, sure ? Ui.Icon.QUESTION : Ui.Icon.CLOSE, () -> {
-                if (!sure) {
-                    deleting = key;
-                    return;
-                }
-                online.deleteCloud(config.id());
-                deleting = null;
+        } else {
+            link(context, left, ly, tr("whitevisuals.config.rename"), () -> {
+                if (edit) finishRename();
+                else startRename(key);
             });
-            y += 20;
+            link(context, right, ly, tr("whitevisuals.config.copy"), () -> {
+                String json = settings.exportPreset(key);
+                if (json != null) client.keyboard.setClipboard(json);
+                notice(tr("whitevisuals.config.copied"));
+            });
+            link(context, left, ly + 13, tr("whitevisuals.config.export"), () -> exportFile(key));
+            if (linked) link(context, left, ly + 26, tr("whitevisuals.cloud.upload"), () -> online.uploadConfig(key, settings.exportPreset(key)));
         }
-        return y + 4;
+        // Löschen braucht einen zweiten Klick
+        link(context, right, cloud != null ? ly : ly + 13, tr(sure ? "whitevisuals.config.sure" : "whitevisuals.config.delete"), () -> {
+            if (!sure) {
+                deleting = key;
+                return;
+            }
+            if (cloud != null) online.deleteCloud(cloud.id());
+            else {
+                settings.deletePreset(key);
+                listed();
+            }
+            deleting = null;
+            Sounds.play(false, volume());
+        });
+        return y;
+    }
+
+    /** Liste neu lesen und gemerkte Inhalte vergessen */
+    private void listed() {
+        presets = settings.presets();
+        contents.clear();
+    }
+
+    /** Eine Zeile der Liste: nur der Name; die gewählte ist hell und hat links einen Strich */
+    private float configRow(DrawContext context, String key, String name, float y) {
+        boolean on = key.equals(picked), hover = over(paneX, y, LIST_W, 15);
+        float in = glide("config:" + key, on);
+        if (in > 0.02f) Ui.round(context, paneX, y + 7.5f - 5 * in, 1.5f, 10 * in, 0, Ui.alpha(0xFFFFFF, in));
+        Ui.text(context, Ui.fit(name, LIST_W - 10), paneX + 7 * in, y + 3.5f, on || hover ? WHITE : 0x9AFFFFFF);
+        spot(paneX, y, LIST_W, 15, false, (px, py, b) -> {
+            picked = key;
+            deleting = renaming = null;
+            Sounds.ui("select", volume());
+        });
+        return y + 15;
+    }
+
+    /** Handlung als Wort: beim Überfahren hell und unterstrichen. Liefert die nächste Zeile. */
+    private float link(DrawContext context, float x, float y, String label, Runnable action) {
+        float w = Ui.width(label);
+        boolean hover = over(x, y, w, 12);
+        Ui.text(context, label, x, y + 2, hover ? WHITE : 0xB4FFFFFF);
+        if (hover) Ui.round(context, x, y + 11.5f, w, 0.7f, 0, 0xE0FFFFFF);
+        spot(x, y, w, 12, false, (px, py, b) -> action.run());
+        return y + 13;
+    }
+
+    /** Fester Knopf ohne Rahmen: weiß für die wichtigste Handlung, sonst nur angedeutet */
+    private void solid(DrawContext context, float x, float y, float width, String label, boolean strong, Runnable action) {
+        boolean hover = over(x, y, width, 16);
+        Ui.round(context, x, y, width, 16, 3, strong ? hover ? 0xFFFFFFFF : 0xE6FFFFFF : hover ? 0xFFFFFFFF : 0x1FFFFFFF);
+        Ui.text(context, label, x + (width - Ui.width(label)) / 2f, y + 4, strong || hover ? 0xFF0B0B10 : WHITE);
+        spot(x, y, width, 16, false, (px, py, b) -> action.run());
+    }
+
+    /** Kleiner grauer Fließtext, umgebrochen, höchstens max Zeilen; liefert das Ende */
+    private static float lines(DrawContext context, String text, float x, float y, float width, int max) {
+        float size = 0.8f, room = width / size * 0.92f; // kleine Schrift läuft etwas breiter als die skalierte große
+        String line = "";
+        int row = 0;
+        for (String word : text.split(" ")) {
+            String next = line.isEmpty() ? word : line + " " + word;
+            if (Ui.width(next) <= room) {
+                line = next;
+                continue;
+            }
+            if (row == max - 1) {
+                sized(context, Ui.fit(next + " ……", room), x, y + row * 10 + 4, size, 0x80FFFFFF);
+                return y + max * 10 + 2;
+            }
+            sized(context, Ui.fit(line, room), x, y + row++ * 10 + 4, size, 0x80FFFFFF);
+            line = word;
+        }
+        sized(context, Ui.fit(line, room), x, y + row * 10 + 4, size, 0x80FFFFFF);
+        return y + (row + 1) * 10 + 2;
     }
 
     private void startRename(String name) {
@@ -1807,8 +1933,9 @@ public final class MenuScreen extends Screen {
         String to = renameText.trim();
         boolean done = renaming != null && (to.equals(renaming) || settings.renamePreset(renaming, to));
         if (done) {
+            picked = to;
             renaming = null;
-            presets = settings.presets();
+            listed();
         }
         Sounds.play(done, volume());
     }
@@ -1821,7 +1948,8 @@ public final class MenuScreen extends Screen {
     private void imported(String json, String base) {
         String name = json == null ? null : settings.importPreset(json, base);
         notice(name == null ? tr("whitevisuals.config.failed") : Text.translatable("whitevisuals.config.imported", name).getString());
-        presets = settings.presets();
+        listed();
+        if (name != null) picked = name;
         Sounds.play(name != null, volume());
         if (name != null) startRename(name); // gleich einen eigenen Namen geben statt „Import 2“
     }
@@ -1889,7 +2017,7 @@ public final class MenuScreen extends Screen {
     public void showConfigs() {
         back();
         presetsOpen = true;
-        presets = settings.presets();
+        listed();
         deleting = null;
         Online online = OnlineClient.online;
         if (online != null && online.online() && online.linked()) online.refreshCloud();
@@ -1899,7 +2027,8 @@ public final class MenuScreen extends Screen {
         String name = presetName.trim();
         if (!settings.savePreset(name)) return;
         presetName = "";
-        presets = settings.presets();
+        picked = name;
+        listed();
         Sounds.play(true, volume());
     }
 

@@ -2639,6 +2639,8 @@ public final class HudGameTest implements FabricClientGameTest {
     private void listShots(ClientGameTestContext context, Path steps) {
         context.waitForScreen(TitleScreen.class);
         context.getInput().resizeWindow(1280, 720);
+        context.waitTicks(40);
+        context.takeScreenshot("list-title");
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             world.getClientWorld().waitForChunksRender();
             for (String line : Files.readAllLines(steps)) {

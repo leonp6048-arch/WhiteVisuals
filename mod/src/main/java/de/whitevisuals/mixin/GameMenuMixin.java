@@ -97,7 +97,7 @@ abstract class GameMenuMixin extends Screen {
     private void whitevisuals$header(DrawContext context, int mouseX, int mouseY, float delta, CallbackInfo info) {
         if (!showMenu || !Visuals.mainMenu()) return;
         int top = height;
-        for (Element child : children()) if (child instanceof ClickableWidget widget && widget.visible) top = Math.min(top, widget.getY());
+        for (Element child : children()) if (child instanceof ClickableWidget widget && widget.visible && widget.getY() > 30) top = Math.min(top, widget.getY());
         MainMenu.pauseHeader(context, width, top - 8);
     }
 }

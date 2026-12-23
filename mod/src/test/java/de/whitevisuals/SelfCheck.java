@@ -50,6 +50,12 @@ public final class SelfCheck {
         java.util.List<String> names = new java.util.ArrayList<>(Catalog.SOUNDS);
         names.add("glass_off");
         names.add("tick_off");
+        names.addAll(java.util.List.of("ui_select", "ui_step", "ui_open", "ui_close"));
+        for (double t = 0; t < WorldFx.FLIGHT; t += 0.05) { // Vorschau-Flug: die Figur bleibt im Bild, erst hoch, dann nach vorn
+            WorldFx.Flight f = WorldFx.flightAt(t);
+            assert Math.hypot(f.ahead() - f.camAhead(), f.up() - f.camUp()) < 1.5 : "Flug " + t;
+            assert t > WorldFx.LAUNCH + 1 || f.ahead() < f.up() + 0.01 : "Start " + t;
+        }
         for (String name : names) for (float pitch : new float[] {0.5f, 1f, 2f}) {
             byte[] sound = Sounds.samples(name, 1, pitch);
             assert sound.length > 2000 && sound.length % 2 == 0 && sound.length < 44100 * 2 : name + " " + sound.length;

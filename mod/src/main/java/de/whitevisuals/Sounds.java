@@ -108,7 +108,7 @@ final class Sounds {
             case "shimmer" -> 0.9;
             case "slash" -> 0.45;
             case "clicky", "tactile", "linear", "thock", "mouse" -> 0.14; // Tasten: kurz
-            case "tick", "tick_off" -> 0.16;
+            case "tick", "tick_off" -> 0.09;
             case "ui_select", "ui_step" -> 0.09;
             case "ui_open", "ui_close" -> 0.24;
             default -> 0.6;
@@ -147,29 +147,34 @@ final class Sounds {
                     v += env(t - 0.045, 0.002, 6.5) * (0.36 * Math.sin(phase3) + 0.12 * Math.sin(phase4) * Math.exp(-t * 6));
                     v += 0.12 * env(t, 0.004, 22) * a.step(n, 7000 * pitch, 0.7)[2];
                 }
-                case "tick", "tick_off" -> { // Menü-Schalter: weicher Holz-Tipp, gleich darauf ein warmer Ton; an steigt eine Quinte, aus fällt sie
+                case "tick", "tick_off" -> { // Schalter: trockener Druckpunkt, gleich danach das Einrasten; an rastet heller ein, aus tiefer
                     boolean on = name.equals("tick");
-                    v += 0.22 * env(t, 0.0008, 300) * a.step(n, 1500 * pitch, 1.4)[1];
-                    phase1 += 2 * Math.PI * (on ? 392 : 587.3) * pitch / RATE;
-                    phase2 += 2 * Math.PI * (on ? 587.3 : 392) * pitch / RATE;
-                    v += 0.55 * env(t, 0.0025, 62) * (Math.sin(phase1) + 0.12 * Math.sin(2 * phase1));
-                    v += 0.5 * env(t - 0.038, 0.003, 44) * (Math.sin(phase2) + 0.1 * Math.sin(2 * phase2));
+                    v += 0.5 * env(t, 0.0004, 420) * a.step(n, (on ? 3300 : 4300) * pitch, 1.6)[1];
+                    double latch = t - 0.021;
+                    v += 1.0 * env(latch, 0.0004, on ? 330 : 300) * b.step(n, (on ? 5200 : 3300) * pitch, 2.4)[1];
+                    phase1 += 2 * Math.PI * (on ? 1560 : 940) * pitch / RATE;
+                    phase2 += 2 * Math.PI * (on ? 312 : 205) * pitch / RATE;
+                    v += 0.34 * env(latch, 0.0006, 190) * Math.sin(phase1) + 0.3 * env(latch, 0.001, 130) * Math.sin(phase2);
                 }
-                case "ui_select" -> { // Auswahl: ein einzelner runder Tipp
-                    v += 0.2 * env(t, 0.0007, 340) * a.step(n, 1800 * pitch, 1.3)[1];
-                    phase1 += 2 * Math.PI * (523.3 + 90 * Math.exp(-t * 160)) * pitch / RATE;
-                    v += 0.6 * env(t, 0.002, 78) * Math.sin(phase1);
+                case "ui_select" -> { // Auswahl: satter Tipp, unten ein kurzer Bauch, oben feine Luft
+                    phase1 += 2 * Math.PI * (92 + 150 * Math.exp(-t * 260)) * pitch / RATE;
+                    v += 0.62 * env(t, 0.0012, 125) * Math.sin(phase1);
+                    v += 0.95 * env(t, 0.0004, 330) * a.step(n, 2640 * pitch, 2.2)[1];
+                    v += 0.2 * env(t, 0.0003, 520) * b.step(n, 7000 * pitch, 0.8)[2];
                 }
-                case "ui_step" -> { // Raste eines Reglers: sehr kurz und leise
-                    phase1 += 2 * Math.PI * 880 * pitch / RATE;
-                    v += 0.6 * env(t, 0.0012, 190) * Math.sin(phase1);
-                    v += 0.14 * env(t, 0.0005, 420) * a.step(n, 2400 * pitch, 1.2)[1];
+                case "ui_step" -> { // Raste eines Reglers: winziges, helles Zahnrad
+                    v += 1.0 * env(t, 0.0003, 520) * a.step(n, 5200 * pitch, 5)[1];
+                    phase1 += 2 * Math.PI * 2580 * pitch / RATE;
+                    v += 0.22 * env(t, 0.0004, 480) * Math.sin(phase1);
                 }
-                case "ui_open", "ui_close" -> { // Fenster und Abschnitte: Luft und ein gleitender tiefer Ton
-                    double way = Math.min(1, t / 0.13), glide = name.equals("ui_open") ? way : 1 - way;
-                    phase1 += 2 * Math.PI * (262 + 130 * glide) * pitch / RATE;
-                    v += 0.5 * env(t, 0.014, 26) * Math.sin(phase1);
-                    v += 0.16 * env(t, 0.03, 30) * a.step(n, (900 + 1700 * glide) * pitch, 1.6)[1];
+                case "ui_open", "ui_close" -> { // Fenster und Abschnitte: zwei kurze gedämpfte Töne, auf steigt, zu fällt; obenauf ein Hauch
+                    boolean open = name.equals("ui_open");
+                    phase1 += 2 * Math.PI * (open ? 494 : 659.3) * pitch / RATE;
+                    phase2 += 2 * Math.PI * (open ? 740 : 440) * pitch / RATE;
+                    v += 0.55 * env(t, 0.002, 58) * (Math.sin(phase1) + 0.16 * Math.sin(2.76 * phase1) * Math.exp(-t * 60));
+                    v += 0.6 * env(t - 0.042, 0.002, 46) * (Math.sin(phase2) + 0.16 * Math.sin(2.76 * phase2) * Math.exp(-t * 60));
+                    v += 0.3 * env(t, 0.0005, 300) * a.step(n, 4200 * pitch, 1.4)[1];
+                    v += 0.07 * env(t - 0.02, 0.012, 60) * b.step(n, 6500 * pitch, 0.8)[2];
                 }
                 case "clicky" -> { // klickender Schalter: heller Klick, dann das Aufsetzen der Taste
                     v += 0.9 * env(t, 0.0003, 260) * a.step(n, 5200 * pitch, 1.2)[2];
@@ -342,7 +347,7 @@ final class Sounds {
             if (settings.get("customsounds.clicksound").equals("off")) return;
             own = settings.number("customsounds.volume") / 100f * 0.85f;
         }
-        start(null, "ui_" + kind, volume * own * (kind.equals("step") ? 0.3f : kind.equals("select") ? 0.75f : 0.6f), 1);
+        start(null, "ui_" + kind, volume * own * (kind.equals("step") ? 0.4f : kind.equals("select") ? 0.75f : 0.6f), 1);
     }
 
     /** Klang für ein Ereignis (crit, hit) aus den Einstellungen */
