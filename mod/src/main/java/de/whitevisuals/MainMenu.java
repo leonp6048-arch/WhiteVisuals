@@ -209,7 +209,7 @@ public final class MainMenu {
 
         @Override
         public void playDownSound(SoundManager sounds) {
-            Sounds.play(true, MinecraftClient.getInstance().options.getSoundVolume(SoundCategory.MASTER));
+            Sounds.menuButton(MinecraftClient.getInstance().options.getSoundVolume(SoundCategory.MASTER));
         }
 
         @Override
@@ -262,7 +262,7 @@ public final class MainMenu {
 
         @Override
         public void playDownSound(SoundManager sounds) {
-            Sounds.play(true, MinecraftClient.getInstance().options.getSoundVolume(SoundCategory.MASTER));
+            Sounds.menuButton(MinecraftClient.getInstance().options.getSoundVolume(SoundCategory.MASTER));
         }
 
         @Override
@@ -387,7 +387,7 @@ public final class MainMenu {
 
         @Override
         public void playDownSound(SoundManager sounds) {
-            Sounds.play(true, MinecraftClient.getInstance().options.getSoundVolume(SoundCategory.MASTER));
+            Sounds.menuButton(MinecraftClient.getInstance().options.getSoundVolume(SoundCategory.MASTER));
         }
 
         @Override
