@@ -17,7 +17,7 @@ import org.joml.Matrix3x2fStack;
  */
 final class Ui {
     /** Reihenfolge wie in assets.py */
-    enum Icon { LOGO, PERSON, FPS, CLOUD, CLOCK, PIN, SIGNAL, GAUGE, GLOBE, SLIDERS, GEAR, POWER, SEARCH, DOTS, HEART, LAYOUT, SPARK, SUN, HAND, SHIELD, PENCIL, EXPORT, CLOSE, QUESTION, EYE, STAR, CUBE, WING, CROWN, SWORD, DROP, WAVE, BOLT, TARGET, CHEST, MIC, CHAT, PAW, PALETTE, STEPS, FIRE, NOTE, CAMERA, KEY, PLAY, CHEVRON, KEYBOARD, SATURN, BLOSSOM, LEAF, SNOW, AURORA }
+    enum Icon { LOGO, PERSON, FPS, CLOUD, CLOCK, PIN, SIGNAL, GAUGE, GLOBE, SLIDERS, GEAR, POWER, SEARCH, DOTS, HEART, LAYOUT, SPARK, SUN, HAND, SHIELD, PENCIL, EXPORT, CLOSE, QUESTION, EYE, STAR, CUBE, WING, CROWN, SWORD, DROP, WAVE, BOLT, TARGET, CHEST, MIC, CHAT, PAW, PALETTE, STEPS, FIRE, NOTE, CAMERA, KEY, PLAY, CHEVRON, KEYBOARD, SATURN, BLOSSOM, LEAF, SNOW, AURORA, LOCK }
 
     // Schriftgrößen in Pixeln, Listen wie in assets.py
     private static final int[] SIZES = {6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 30, 32, 34, 36, 38, 40};
@@ -28,6 +28,8 @@ final class Ui {
     /** Das HUD schreibt etwas größer (Hud.render stellt um und danach zurück), damit kleine Schrift nicht gedrungen wirkt */
     static final float HUD_EM = 8.2f;
     static float em = EM;
+    /** Maßstab, unter dem gerade gezeichnet wird: gemessen wird die Schriftgröße, die dann wirklich dasteht (Hud setzt ihn, sonst 1) */
+    static float unit = 1;
 
     static void hudText(boolean on) {
         em = on ? HUD_EM : EM;
@@ -60,22 +62,69 @@ final class Ui {
 
     /* ---------- Schrift ---------- */
 
+    /** Fertig gesetzte Texte je Größe; dieselben Wörter stehen Bild für Bild da */
+    private static final Map<String, Text> TEXTS = new HashMap<>();
+    private static final int[] SIDES = new int[0x500];
+
+    static {
+        for (int i = 0; i < GlyphSides.CHARS.length(); i++) if (GlyphSides.CHARS.charAt(i) < SIDES.length) SIDES[GlyphSides.CHARS.charAt(i)] = i + 1;
+    }
+
     static Text styled(String value, boolean bold, int size) {
+        String key = (bold ? -size : size) + "|" + value;
+        Text known = TEXTS.get(key);
+        if (known != null) return known;
+        if (TEXTS.size() > 2048) TEXTS.clear();
         Style style = FONTS.computeIfAbsent(bold ? -size : size,
-            key -> Style.EMPTY.withFont(new StyleSpriteSource.Font(id((bold ? "b" : "m") + size))));
-        return Text.literal(value).setStyle(style);
+            sign -> Style.EMPTY.withFont(new StyleSpriteSource.Font(id((bold ? "b" : "m") + size))));
+        Text text = Text.literal(spaced(value, bold ? 1 : 0, size)).setStyle(style);
+        TEXTS.put(key, text);
+        return text;
+    }
+
+    /**
+     * Setzt die Lücke zwischen je zwei Zeichen auf ganze Pixel, gemessen von Tinte zu Tinte: dasselbe Paar steht überall gleich weit
+     * auseinander. Rücken übernehmen unsichtbare Zeichen (SHIFT in assets.py); nach jedem Zeichen rückt das Spiel selbst schon um 1.
+     */
+    static String spaced(String value, int weight, int size) {
+        StringBuilder out = new StringBuilder(value.length() * 2);
+        float gap = 0; // Tausendstel Geviert seit der letzten Tinte
+        boolean first = true, blank = false;
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c == ' ') {
+                gap += 300;
+                blank = true;
+                continue;
+            }
+            int side = c < SIDES.length ? SIDES[c] - 1 : GlyphSides.CHARS.indexOf(c);
+            int pixels = Math.round((gap + (side < 0 ? 0 : GlyphSides.LEFT[weight][side])) * size / 1000);
+            if (!first && !blank) pixels = Math.max(1, pixels); // Buchstaben dürfen nicht zusammenkleben
+            shift(out, first ? pixels : pixels - 1);
+            out.append(c);
+            gap = side < 0 ? 1000f / size : GlyphSides.RIGHT[weight][side]; // fremdes Zeichen: bringt seinen Abstand mit
+            first = blank = false;
+        }
+        if (blank) shift(out, Math.round(gap * size / 1000) - (first ? 0 : 1));
+        return out.toString();
+    }
+
+    private static void shift(StringBuilder out, int pixels) {
+        for (; pixels > 119; pixels -= 119) out.append((char) (0xE108 + 119));
+        if (pixels != 0) out.append((char) (0xE108 + Math.max(-8, pixels)));
     }
 
     /** Gemessene Breiten je Größe und Text; Text wie „111 fps“ wechselt selten, Messen kostet je Zeichen */
     private static final Map<String, Float> WIDTHS = new HashMap<>();
 
     static float measure(String value, boolean bold) {
-        int size = nearest(bold ? BOLD_SIZES : SIZES, em * gui());
-        String key = (bold ? -size : size) + "|" + em + "|" + value;
+        float perUnit = gui() * unit, wanted = em * perUnit;
+        int size = nearest(bold ? BOLD_SIZES : SIZES, wanted);
+        String key = (bold ? -size : size) + "|" + wanted + "|" + perUnit + "|" + value;
         Float known = WIDTHS.get(key);
         if (known != null) return known;
         if (WIDTHS.size() > 2048) WIDTHS.clear(); // wechselnde Zahlen: Speicher klein halten
-        float width = MinecraftClient.getInstance().textRenderer.getWidth(styled(value, bold, size)) * em / size;
+        float width = MinecraftClient.getInstance().textRenderer.getWidth(styled(value, bold, size)) * (unit == 1 || Math.abs(wanted / size - 1) > 0.12f ? wanted / size : 1) / perUnit;
         WIDTHS.put(key, width);
         return width;
     }
@@ -94,7 +143,7 @@ final class Ui {
         int size = nearest(BOLD_SIZES, wanted);
         float rest = wanted / size;
         return MinecraftClient.getInstance().textRenderer.getWidth(styled(value, true, size))
-            * (Math.abs(rest - 1) > 0.075f ? rest : 1) / (gui() * scale);
+            * (Math.abs(rest - 1) > 0.12f ? rest : 1) / (gui() * scale);
     }
 
     /** Kürzt value mit „…“, bis er in max passt (statt ihn zu stauchen) */
@@ -157,9 +206,9 @@ final class Ui {
     private static void write(DrawContext context, String value, float x, float y, int argb, boolean bold) {
         if ((faded(argb) >>> 24) < 4) return; // fast unsichtbar: das Spiel würde so blassen Text sonst deckend zeichnen
         Matrix3x2fStack matrices = context.getMatrices();
-        // Schriftgröße aus der Höhe; nur waagrecht gestauchter Text (lange Namen) bleibt gleich hoch und wird schmaler
-        float gui = gui(), wanted = em * gui * matrices.m11(), condense = matrices.m00() / matrices.m11();
-        if (!Float.isFinite(condense) || wanted < 1) return;
+        // Waagrecht gestauchter Text (lange Namen) bekommt die nächstkleinere Schrift: gestauchte Bilder wären unscharf
+        float gui = gui(), wanted = em * gui * Math.min(matrices.m00(), matrices.m11());
+        if (!(wanted >= 1)) return;
         int size = nearest(bold ? BOLD_SIZES : SIZES, wanted);
         float rest = wanted / size;
         int px = Math.round((matrices.m00() * x + matrices.m20()) * gui);
@@ -168,7 +217,6 @@ final class Ui {
         matrices.identity();
         matrices.scale(1 / gui, 1 / gui);
         matrices.translate(px, baseline);
-        if (Math.abs(condense - 1) > 0.01f) matrices.scale(condense, 1);
         // Nur außerhalb der vorhandenen Größen wird nachskaliert
         if (Math.abs(rest - 1) > 0.12f) matrices.scale(rest, rest);
         context.drawText(MinecraftClient.getInstance().textRenderer, styled(value, bold, size), 0, -7, faded(argb), false);

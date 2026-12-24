@@ -49,26 +49,34 @@
     return { id, slot, color: `#${hex}`, isNew: NEW_ITEMS.includes(id) };
   }));
   const shopItem = (id) => SHOP.find((s) => s.id === id);
-  /* Neue kostenlose Stücke (in der Mod für alle frei): im Shop zum Anprobieren, ohne Kauf */
-  const FREE_SHOWN = ['angelwing', 'aetherwing', 'aurorawing', 'voidwing', 'sakurawing', 'stormwing', 'goldwing', 'bloodwing', 'frostwing', 'nebulawing']
-    .map((id) => ({ id, slot: 'wings', color: '#ffffff', free: true }))
-    .concat(['pack_aetheris', 'pack_galaxy', 'pack_crystal', 'pack_ember', 'pack_neon', 'pack_sakura', 'pack_crown', 'pack_snow', 'pack_wave', 'pack_comet']
-      .map((id) => ({ id, slot: 'back', color: '#ffffff', free: true })))
-    .concat(['wing_aetheris', 'wing_noir', 'wing_glass'].map((id) => ({ id, slot: 'wings', color: '#7df5d0', free: true })))
-    .concat(['hat_aetheris', 'hat_aurorahalo', 'hat_beanie', 'hat_visor', 'hat_frostcrown', 'hat_horns', 'hat_antlers', 'hat_samurai', 'hat_tophat', 'hat_flowers', 'hat_wolf', 'hat_planet'].map((id) => ({ id, slot: 'hat', color: '#9fe6f5', free: true })))
-    .concat(['item_aetherblade', 'item_auroratwin', 'item_iceaxe', 'item_moonstaff', 'item_book', 'item_fan', 'item_umbrella', 'item_feather', 'item_hammer', 'item_dagger', 'item_crossbolt', 'item_snowglobe'].map((id) => ({ id, slot: 'item', color: '#9fe6f5', free: true })));
   const ITEM_PRICE = { cents: 39, rub: 39 };
 
-  /* Alle Auswahlmöglichkeiten je Slot: kostenlose Basis plus Shop-Stücke */
+  /* Alle Auswahlmöglichkeiten je Slot: kostenlose Stücke (in der Mod für alle frei) plus Shop-Stücke */
   const FREE = {
-    wings: ['angelwing', 'aetherwing', 'aurorawing', 'voidwing', 'sakurawing', 'stormwing', 'goldwing', 'bloodwing', 'frostwing', 'nebulawing'], item: [], cape: ['orbit', 'raster', 'mono'], hat: ['cone'],
-    back: ['pack_aetheris', 'pack_galaxy', 'pack_crystal', 'pack_ember', 'pack_neon', 'pack_sakura', 'pack_crown', 'pack_snow', 'pack_wave', 'pack_comet'], mood: [],
-    trail: ['line', 'cubes'], particles: ['snow', 'stars'], frame: [],
+    wings: 'wing_dragon wing_phoenix wing_butterfly wing_mecha wing_aetheris wing_noir wing_glass angelwing aetherwing aurorawing voidwing sakurawing stormwing goldwing bloodwing frostwing nebulawing'.split(' '),
+    item: 'item_lantern item_staff item_katana item_torch item_rose item_wand item_scythe item_spear item_orb item_blossom item_aetherblade item_auroratwin item_iceaxe item_moonstaff item_book item_fan item_umbrella item_feather item_hammer item_dagger item_crossbolt item_snowglobe'.split(' '),
+    cape: 'whitevisuals orbit raster mono cape_eclipse cape_wave cape_grid cape_constellation cape_split cape_aurora cape_sunset cape_circuit'.split(' '),
+    elytra: 'ely_aetheris ely_noir ely_angel ely_phoenix ely_sakura ely_raven ely_dragon ely_void ely_frost ely_emerald ely_aurora ely_galaxy ely_mecha ely_butterfly'.split(' '),
+    hat: 'cone catears foxears bandana hat_aetheris hat_aurorahalo hat_beanie hat_visor hat_frostcrown hat_horns hat_antlers hat_samurai hat_tophat hat_flowers hat_wolf hat_planet'.split(' '),
+    back: 'pack_aetheris pack_galaxy pack_crystal pack_ember pack_neon pack_sakura pack_crown pack_snow pack_wave pack_comet'.split(' '),
+    mood: [], trail: ['line', 'cubes'], particles: ['snow', 'stars'], frame: [],
   };
   const COSMETICS = Object.fromEntries(Object.entries(FREE).map(([slot, free]) => [slot,
     slot === 'frame' ? ['fine', 'corner', 'double'] : ['none', ...free, ...SHOP.filter((s) => s.slot === slot).map((s) => s.id)]]));
 
-  const DEFAULT_LOOK = { wings: 'none', item: 'none', back: 'none', mood: 'none', cape: 'orbit', hat: 'none', trail: 'none', particles: 'stars', frame: 'fine' };
+  /* Effekte der Mod, im Shop als Bilder aus dem Spiel (assets/cosmetics/fx) */
+  const EFFECTS = {
+    trails: 'trail_ribbon trail_line trail_comet trail_wave trail_double trail_dots trail_stars trail_circles trail_cubes trail_sparkle trail_notes trail_hanzi trail_helix trail_flame trail_rainbow trail_hoops trail_dash trail_ghosts trail_aether'.split(' '),
+    auras: 'aura_stars aura_snow aura_orbit aura_embers aura_runes aura_hearts aura_galaxy aura_bubbles aura_petals aura_lightning aura_rings aura_aetheris aura_starcrown aura_comets aura_constellation aura_halolight aura_vortex aura_wisps aura_feathers aura_pulse'.split(' '),
+    armorfx: 'fx_glow fx_heartbeat fx_energy fx_glint fx_shimmer fx_wave fx_rainbow fx_frost fx_ember fx_duo'.split(' '),
+  };
+  /* Kostenlose Stücke im Shop: zum Anprobieren oder als Bild, ohne Kauf */
+  const FREE_SHOWN = [
+    ...['wings', 'elytra', 'cape', 'hat', 'back', 'item'].flatMap((slot) => FREE[slot].map((id) => ({ id, slot, color: '#9fe6f5', free: true }))),
+    ...Object.entries(EFFECTS).flatMap(([slot, ids]) => ids.map((id) => ({ id, slot, color: '#9fe6f5', free: true, picture: true }))),
+  ];
+
+  const DEFAULT_LOOK = { wings: 'none', item: 'none', back: 'none', mood: 'none', cape: 'orbit', elytra: 'none', hat: 'none', trail: 'none', particles: 'stars', frame: 'fine' };
   const DEFAULT_MODULES = ['island', 'targethud', 'targetfx', 'outline']; // wie mod/…/Settings.java
 
   /* ---------- Tarif-Logik ---------- */

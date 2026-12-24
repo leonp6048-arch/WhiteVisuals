@@ -147,6 +147,37 @@ public final class SelfCheck {
             assert settings.importPreset("{ kaputt") == null && settings.importPreset("{\"settings\":{}}") == null;
             String imported = settings.exportPreset("Import 3");
             assert imported.contains("hat") && !imported.contains("aimbot") && !imported.contains("9999") : imported;
+            assert settings.exportPreset("Import").contains("anim2") : "Merker bleiben beim Import";
+            // Schloss: Inhalt nur mit Schlüssel lesbar, auch nach Export, Import und Umbenennen
+            for (String gone : new String[] {"n4", "n5", "n6"}) assert settings.deletePreset(gone);
+            settings.set("hat.size", "77");
+            assert settings.savePreset("Geheim");
+            String key = settings.lockPreset("Geheim"), shut = settings.exportPreset("Geheim");
+            assert key != null && Settings.validPreset(key) && settings.lockPreset("Geheim") == null;
+            assert settings.lockedPreset("Geheim") && !shut.contains("modules") && !shut.contains("hat") && !shut.contains(key) : shut;
+            settings.set("hat.size", "40");
+            assert settings.loadPreset("Geheim") && settings.number("hat.size") == 77 : "eigener Schlüssel ist gemerkt";
+            assert settings.renamePreset("Geheim", "Tresor") && key.equals(settings.keyOf("Tresor"));
+            settings.set("hat.size", "55");
+            assert settings.savePreset("Tresor") && settings.lockedPreset("Tresor") && key.equals(settings.keyOf("Tresor")) : "bleibt verschlossen";
+            Path other = Files.createDirectory(folder.resolve("other"));
+            Settings friend = new Settings(other.resolve("config.json"));
+            String copy = friend.importPreset(settings.exportPreset("Tresor"));
+            assert "Import".equals(copy) && friend.keyOf(copy) == null && friend.openPreset(copy) == null && !friend.loadPreset(copy);
+            assert !friend.savePreset(copy) && !friend.removeLock(copy) : "ohne Schlüssel nicht überschreibbar";
+            assert !friend.unlockPreset(copy, ConfigLock.newKey()) && !friend.unlockPreset(copy, "abc") && !friend.unlockPreset(copy, null);
+            assert friend.unlockPreset(copy, " " + key.toLowerCase(java.util.Locale.ROOT).replace("-", "") + "\n") && friend.loadPreset(copy) && friend.number("hat.size") == 55;
+            assert friend.removeLock(copy) && !friend.lockedPreset(copy) && friend.exportPreset(copy).contains("hat.size");
+            // Veränderte Datei: öffnet nicht mehr
+            String shutNow = settings.exportPreset("Tresor");
+            int at = shutNow.indexOf("\"data\":\"") + 12;
+            String broken = shutNow.substring(0, at) + (shutNow.charAt(at) == 'A' ? 'B' : 'A') + shutNow.substring(at + 1);
+            assert ConfigLock.open(shutNow, key) != null && ConfigLock.open(broken, key) == null;
+            // Fremder Inhalt im Schloss wird genauso gesäubert wie eine offene Config
+            String evil = ConfigLock.lock("{\"modules\":[\"hat\",\"unbekannt\"],\"settings\":{\"hat.size\":\"9999\"}}", key);
+            String in = friend.importPreset(evil);
+            assert friend.unlockPreset(in, key) && !friend.openPreset(in).contains("unbekannt") && !friend.openPreset(in).contains("9999");
+            assert Settings.locked("{\"lock\":1,\"salt\":\"x\"}") == false && friend.importPreset("{\"lock\":1}") == null;
             // Tasten und Schalter
             settings.set("zoom.key", "67");
             assert settings.number("zoom.key") == 67;

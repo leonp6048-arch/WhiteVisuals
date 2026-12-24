@@ -156,46 +156,16 @@
     });
   }
 
-  /* Capes in vierfacher Auflösung (256×128), damit Embleme scharf bleiben */
-  const CAPES = ['orbit', 'raster', 'mono', 'cape_blade', 'cape_night', 'cape_silver'];
-  function paintCape(design) {
-    return paint(256, 128, (px, ctx) => {
-      const rect = (x, y, w, h, color) => { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); };
-      const gradient = (top, bottom) => { const g = ctx.createLinearGradient(0, 0, 0, 64); g.addColorStop(0, top); g.addColorStop(1, bottom); return g; };
-      rect(0, 0, 256, 128, { orbit: '#101a4a', raster: '#2a0f66', cape_night: '#cfc9bd' }[design] ?? '#101012');
-      ctx.translate(4, 4); // Außenseite: 40×64 Pixel
-      const frame = (color, inset = 2) => { ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.strokeRect(inset, inset, 40 - inset * 2, 64 - inset * 2); };
-      if (design === 'orbit') {
-        rect(0, 0, 40, 64, gradient('#14246b', '#3b1660'));
-        frame('#ffffff');
-        const arc = (rx, ry, from, to, width, color) => { ctx.lineWidth = width; ctx.strokeStyle = color; ctx.beginPath(); ctx.ellipse(20, 28, rx, ry, -0.35, from, to); ctx.stroke(); };
-        arc(17, 6, Math.PI, Math.PI * 2, 1.8, '#4dd8ff');
-        ctx.fillStyle = gradient('#ffd45a', '#e2452c'); ctx.beginPath(); ctx.arc(20, 27, 9, 0, 7); ctx.fill();
-        arc(17, 6, 0, Math.PI, 2.2, '#4dd8ff');
-        arc(13.5, 4.2, 0, Math.PI, 1, '#ffffff');
-        for (const [x, y] of [[8, 10], [31, 14], [12, 48], [28, 53], [20, 57]]) rect(x, y, 1.5, 1.5, '#ffffff');
-      } else if (design === 'raster') {
-        for (let y = 0; y < 16; y++) for (let x = 0; x < 10; x++) rect(x * 4, y * 4, 4, 4, (x + y) % 2 ? `hsl(${185 + y * 8} 95% 60%)` : '#2a0f66');
-      } else if (design === 'mono') {
-        rect(15, 0, 10, 64, '#ff2f45'); rect(9, 0, 2, 64, '#ffffff'); rect(29, 0, 2, 64, '#ffffff');
-      } else if (design === 'cape_blade') {
-        const rnd = random(61);
-        for (let y = 0; y < 64; y += 8) for (let x = 0; x < 40; x += 8) rect(x, y, 8, 8, ['#17171a', '#222226', '#303036', '#1c1c20'][Math.floor(rnd() * 4)]);
-        SWORD.forEach((row, y) => [...row].forEach((c, x) => { if (c !== '.') rect(4 + x * 2, 16 + y * 2, 2, 2, SWORD_TONE[c]); }));
-      } else if (design === 'cape_night') {
-        rect(2, 2, 36, 60, '#fbf8f1');
-        ctx.fillStyle = '#23232e';
-        ctx.font = 'bold 21px "Yu Gothic", "MS Gothic", serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('白', 20, 26); ctx.fillText('夜', 20, 49);
-        rect(27, 52, 7, 7, '#d92c3a');
-      } else {
-        frame('#e9edf6', 1.5);
-        const star = (x, y, r, color) => { ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(x, y - r); for (const [cx, cy, tx, ty] of [[0, 0, r, 0], [0, 0, 0, r], [0, 0, -r, 0], [0, 0, 0, -r]]) ctx.quadraticCurveTo(x + cx, y + cy, x + tx, y + ty); ctx.fill(); };
-        for (const y of [16, 33, 50]) { star(20, y, 9, '#e9edf6'); star(20, y, 3.5, '#8fb8ff'); }
-        for (const [x, y] of [[7, 8], [33, 8], [7, 56], [33, 56], [9, 25], [31, 42]]) star(x, y, 3.5, '#cdd5e6');
-      }
-    });
+  /* Capes und Elytren: die Texturen der Mod (assets/cosmetics, kopiert von mod/tools/webmodules.py), erst geladen, wenn man sie sieht */
+  function cloth(kind, id) {
+    const key = `${kind}:${id}`;
+    if (!textures[key]) {
+      textures[key] = upload(paint(1, 1, () => {}));
+      const image = new Image();
+      image.onload = () => { textures[key] = upload(image); };
+      image.src = `assets/cosmetics/${kind}/${id === 'mono' ? 'cape_mono' : id}.png`;
+    }
+    return key;
   }
 
   const SWORD = [
@@ -299,7 +269,6 @@
     for (const name of ['p', 'n', 'uv', 'ao']) { loc[name] = gl.getAttribLocation(program, name); gl.enableVertexAttribArray(loc[name]); }
     for (const name of ['vp', 'model', 'eye', 'alpha', 'rim', 'fogStart', 'fogDensity', 'fogColor', 'tint', 'solid']) loc[name] = gl.getUniformLocation(program, name);
     Object.assign(textures, { atlas: upload(paintAtlas()), skin: upload(skin), sword: upload(swordTexture()) });
-    for (const design of CAPES) textures[design] = upload(paintCape(design));
     gl.enable(gl.DEPTH_TEST);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -332,6 +301,7 @@
   /* ---------- Shop-Cosmetics ---------- */
 
   const items = new Map();
+  const held = (id) => id === 'tidebreaker' || id.startsWith('item_');
   /* Pixel-Sprite zu einem Relief aus Würfeln aufziehen */
   function item(id) {
     if (items.has(id)) return items.get(id);
@@ -340,7 +310,7 @@
     const { SIZE } = window.WSprites;
     const [ox, oy] = sprite.origin;
     const at = new Map(sprite.pixels.map((p) => [`${p.x},${p.y}`, p]));
-    const bend = (x) => (id === 'tidebreaker' ? 0 : -(((x - ox) / SIZE) ** 2) * 4); // leichte Wölbung nach hinten
+    const bend = (x) => (held(id) ? 0 : -(((x - ox) / SIZE) ** 2) * 4); // leichte Wölbung nach hinten
     const data = [];
     const texture = paint(64, 64, (px, ctx) => {
       for (const p of sprite.pixels) {
@@ -367,6 +337,12 @@
     for (const side of [1, -1]) draw(model.mesh, model.key, chain(root, move(side * x, y, z), scale(side * size, size, size), rotY(flap)));
   }
 
+  /* Zwei gespiegelte Elytra-Flügel, leicht geöffnet */
+  function drawElytra(id, root, t, fast) {
+    const open = 0.62 + Math.sin(t * (fast ? 4 : 1.6)) * 0.07;
+    for (const side of [1, -1]) draw(models.elytra, cloth('elytra', id), chain(root, scale(side, 1, 1), move(5, 0, 0), rotZ(open), rotX(0.26)));
+  }
+
   /* Einzelnes Stück im Shop, passend zur Kartengröße */
   function drawItem(canvas, t, aspect) {
     const id = canvas.dataset.item;
@@ -377,13 +353,16 @@
       const [x, y, z] = model.bounds.map(([a, b]) => (a + b) / 2);
       view(16 / half / Math.min(1, aspect));
       draw(model.mesh, model.key, chain(rotY(Math.PI + Math.sin(t * 0.7) * 0.8), move(-x, -y, -z)));
-    } else if (CAPES.includes(id)) {
+    } else if (canvas.dataset.look?.startsWith('elytra')) {
+      view(15 / half / Math.min(1, aspect));
+      drawElytra(id, chain(rotY(Math.PI + Math.sin(t * 0.7) * 0.6), move(0, 10, 0)), t, false);
+    } else if (canvas.dataset.look?.startsWith('cape')) {
       view(11.5 / half / Math.min(1, aspect));
-      draw(models.cape, id, chain(rotY(Math.sin(t * 0.9) * 0.75), rotX(Math.sin(t * 1.7) * 0.07), move(0, 8, 0.5)));
+      draw(models.cape, cloth('cape', id), chain(rotY(Math.sin(t * 0.9) * 0.75), rotX(Math.sin(t * 1.7) * 0.07), move(0, 8, 0.5)));
     } else {
       const model = item(id);
       if (!model) return;
-      const wings = id !== 'tidebreaker';
+      const wings = !held(id);
       const width = wings ? model.maxX * 0.96 + 3 : 15;
       const height = (model.maxY - model.minY) / 2 + 3;
       const middle = (model.maxY + model.minY) / 2;
@@ -483,6 +462,9 @@
     const cape = [];
     box(cape, [0, -8, -0.5], [10, 16, 1], boxUV(0, 0, 10, 16, 1), [64, 32]);
 
+    const elytra = [];
+    box(elytra, [-5, -10, -1], [10, 20, 2], boxUV(22, 0, 10, 20, 2), [64, 32]);
+
     const cone = [], rim = [];
     const N = 48, R = 8.6, apex = [0, 37.2, 0], base = 32.6, w = [8 / 64, 56 / 64]; // Mitte der weißen Kachel
     for (let i = 0; i < N; i++) {
@@ -506,7 +488,7 @@
       legR: limb([-2, 6, 0], [4, 12, 4], [0, 16]),
       legL: limb([2, 6, 0], [4, 12, 4], [16, 48]),
       handArm: limb([0, 0, 0], [4, 12, 4], [40, 16]),
-      sword: mesh(sword), cape: mesh(cape), cone: mesh(cone), rim: mesh(rim),
+      sword: mesh(sword), cape: mesh(cape), elytra: mesh(elytra), cone: mesh(cone), rim: mesh(rim),
       cube: mesh(cube), glow: mesh(glowCube), podium: mesh(podium),
     };
   }
@@ -532,9 +514,10 @@
 
     const packed = wears(look.back);
     const onHead = chain(head, move(0, 28, 0), scale(0.5));
-    if (wears(look.cape)) {
+    if (wears(look.elytra)) drawElytra(look.elytra, chain(upper, move(0, 23.8, packed ? -8.4 : -2.35)), t, walking);
+    else if (wears(look.cape)) { // Elytra verdeckt das Cape, wie im Spiel
       const swing = 0.16 + (walking ? 0.38 : 0) + Math.sin(t * (walking ? 6 : 1.8)) * 0.05;
-      draw(models.cape, look.cape, chain(upper, move(0, 23.8, packed ? -8.4 : -2.35), rotX(swing), rotY(Math.PI), move(0, 0, -1)));
+      draw(models.cape, cloth('cape', look.cape), chain(upper, move(0, 23.8, packed ? -8.4 : -2.35), rotX(swing), rotY(Math.PI), move(0, 0, -1)));
     }
     if (packed) { const m = worn(look.back); draw(m.mesh, m.key, chain(upper, move(0, 17.5, -2.1), scale(0.5))); }
     if (wears(look.wings)) drawWings(item(look.wings), upper, t, walking, [1.4, 20.5, packed ? -8 : -3.6], 0.66);

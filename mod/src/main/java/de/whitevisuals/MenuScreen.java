@@ -23,10 +23,10 @@ import org.lwjgl.glfw.GLFW;
 public final class MenuScreen extends Screen {
     private static final int ROW = 18, COLUMN = 106, GAP = 9, HEAD = 18, LIST = 13 * ROW + 5, CORNER = 8; // LIST: die 14. Zeile ist angeschnitten, so sieht man, dass es weitergeht
     /** Schriftgröße der Zeilen und der Überschriften */
-    private static final float TEXT = 0.72f, TITLE = 0.8f;
+    private static final float TEXT = 0.8f, TITLE = 0.88f;
     /** Fenster für Einstellungen und Configs */
     private static final int W = 300, H = 250;
-    private static final int WHITE = 0xFFFFFFFF, SOFT = 0xFFB8BDCE, FAINT = 0x14FFFFFF;
+    private static final int WHITE = 0xFFFFFFFF, SOFT = 0xFFCBD0DE, FAINT = 0x14FFFFFF;
     private static final String[] SWATCHES = {"accent", "#ffffff", "#ff4d5e", "#ff9a3d", "#ffd23f", "#4dff88", "#4fe3ff", "#8fc4ff", "#8f7bff", "#ff74d4"};
     private static final Catalog.Module DESIGN = new Catalog.Module("design", "design", Catalog.THEME);
     /** Icon je Modul; sonst das der Kategorie */
@@ -496,7 +496,7 @@ public final class MenuScreen extends Screen {
         float sx = (full - SEARCH_W) / 2, colors = right - SIDE_W + 4;
         slab(context, sx, y, SEARCH_W, BAR_H, appear);
         String typed = search.isEmpty() ? tr("whitevisuals.search") : search + (System.currentTimeMillis() / 500 % 2 == 0 ? "_" : "");
-        sized(context, Ui.fit(typed, (SEARCH_W - 10) / TEXT), sx + 5, y + BAR_H / 2f, TEXT, search.isEmpty() ? 0x78FFFFFF : WHITE);
+        sized(context, Ui.fit(typed, (SEARCH_W - 10) / TEXT), sx + 5, y + BAR_H / 2f, TEXT, search.isEmpty() ? 0xA8FFFFFF : WHITE);
         // Farben: ein Klick stellt Akzent und Glas um
         for (int i = 0; i < QUICK.size(); i++) {
             String id = QUICK.get(i);
@@ -1004,14 +1004,14 @@ public final class MenuScreen extends Screen {
         int code = Math.round(settings.number(module.id() + ".key"));
         if (code > 0) textX += keycap(context, textX, mid, Keys.name(code)) + 4;
         float room = (arrow ? arrowX - 3 : x + w - 5) - textX, full = Ui.width(name) * TEXT;
-        // zu breite Namen erst leicht schmaler setzen (bis 80 %), erst danach mit „…“ kürzen: so bleibt der volle Name lesbar
+        // zu breite Namen erst leicht kleiner setzen (bis 80 %), erst danach mit „…“ kürzen: so bleibt der volle Name lesbar
         float squeeze = full > room ? Math.max(0.8f, room / full) : 1;
         String label = Ui.fit(name, room / squeeze / TEXT);
         var m = context.getMatrices();
         m.pushMatrix();
         m.translate(textX, mid - 4.3f * TEXT);
         m.scale(squeeze * TEXT, TEXT);
-        Ui.text(context, label, 0, 0, Ui.alpha(0xFFFFFF, hover ? 1 : 0.72f + 0.16f * progress));
+        Ui.text(context, label, 0, 0, Ui.alpha(0xFFFFFF, hover ? 1 : 0.84f + 0.16f * progress));
         m.popMatrix();
         spot(x, y, w, ROW, false, (px, py, button) -> {
             if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && hasOptions) expand(module);
@@ -1145,7 +1145,7 @@ public final class MenuScreen extends Screen {
 
         // Seitenleiste: Name, Kategorien mit Zahl der eingeschalteten Module, darunter Configs, Design, HUD …
         Ui.wordmark(context, 6, 4, 16, WHITE);
-        sized(context, tr("whitevisuals.cards.categories"), 10, 33, 0.62f, 0x78FFFFFF);
+        sized(context, tr("whitevisuals.cards.categories"), 10, 33, 0.62f, 0xA8FFFFFF);
         float y = 39;
         List<String> ids = new ArrayList<>(List.of("all"));
         ids.addAll(columns());
@@ -1171,7 +1171,7 @@ public final class MenuScreen extends Screen {
             y += 16;
         }
         y += 6;
-        sized(context, tr("whitevisuals.cards.other"), 10, y + 3, 0.62f, 0x78FFFFFF);
+        sized(context, tr("whitevisuals.cards.other"), 10, y + 3, 0.62f, 0xA8FFFFFF);
         y += 9;
         for (RailItem item : railItems()) {
             boolean open = item.id().equals(panelId) && panelScreen != null, hover = over(6, y, CARD_SIDE - 12, 15);
@@ -1191,9 +1191,9 @@ public final class MenuScreen extends Screen {
         Ui.round(context, sx, 6, sw, 15, 7.5f, 0x14FFFFFF);
         Ui.icon(context, Ui.Icon.SEARCH, sx + 5, 10, 7, 0x90FFFFFF);
         String typed = search.isEmpty() ? tr("whitevisuals.search") : search + (System.currentTimeMillis() / 500 % 2 == 0 ? "_" : "");
-        Ui.text(context, Ui.fit(typed, sw - 22), sx + 15, 10, search.isEmpty() ? 0x78FFFFFF : WHITE);
+        Ui.text(context, Ui.fit(typed, sw - 22), sx + 15, 10, search.isEmpty() ? 0xA8FFFFFF : WHITE);
         String hint = tr("whitevisuals.cards.hint");
-        sized(context, Ui.fit(hint, (right - sx - sw - 8) / 0.62f), right - Math.min(Ui.width(hint) * 0.62f, right - sx - sw - 8), 13.5f, 0.62f, 0x78FFFFFF);
+        sized(context, Ui.fit(hint, (right - sx - sw - 8) / 0.62f), right - Math.min(Ui.width(hint) * 0.62f, right - sx - sw - 8), 13.5f, 0.62f, 0xA8FFFFFF);
         context.fill((int) left, CARD_TOP - 2, (int) right, CARD_TOP - 1, FAINT);
 
         // Inhalt: Karten in Spalten, jede neue Karte kommt in die gerade kürzeste Spalte
@@ -1748,6 +1748,24 @@ public final class MenuScreen extends Screen {
     /** Module je Config, erst beim Anschauen gelesen; leer nach jeder Änderung der Liste */
     private final Map<String, List<String>> contents = new HashMap<>();
     private static final int LIST_W = 104;
+    /** Schloss je Config, gemerkt bis zur nächsten Änderung der Liste: offen, Schlüssel bekannt, Schlüssel fehlt */
+    private enum Lock { NONE, KNOWN, SHUT }
+    private final Map<String, Lock> locks = new HashMap<>();
+
+    private Lock lockOf(String name) {
+        return locks.computeIfAbsent(name, n -> !settings.lockedPreset(n) ? Lock.NONE : settings.openPreset(n) == null ? Lock.SHUT : Lock.KNOWN);
+    }
+
+    /** Schlüssel aus dem Namensfeld, sonst aus der Zwischenablage */
+    private void unlock(String name) {
+        boolean fits = settings.unlockPreset(name, ConfigLock.normal(presetName) != null ? presetName : client.keyboard.getClipboard());
+        if (fits) {
+            presetName = "";
+            listed();
+        }
+        notice(tr(fits ? "whitevisuals.config.opened" : "whitevisuals.config.wrongkey"));
+        Sounds.play(fits, volume());
+    }
 
     private List<String> contentsOf(String key, java.util.function.Supplier<String> json) {
         return contents.computeIfAbsent(key, k -> {
@@ -1780,7 +1798,7 @@ public final class MenuScreen extends Screen {
         y += 5;
         y = link(context, paneX, y, "+ " + tr("whitevisuals.config.import"), () -> imported(client.keyboard.getClipboard()));
         y = link(context, paneX, y, "+ " + tr("whitevisuals.config.importfile"), this::importFile) + 6;
-        Ui.text(context, "Cloud", paneX, y, 0x80FFFFFF);
+        Ui.text(context, "Cloud", paneX, y, 0xB0FFFFFF);
         y += 13;
         if (linked) {
             for (Online.CloudConfig config : clouds) y = configRow(context, "cloud:" + config.id(), config.name(), y);
@@ -1801,7 +1819,8 @@ public final class MenuScreen extends Screen {
         context.fill(Math.round(x - 8), Math.round(top + 4), Math.round(x - 8) + 1, Math.round(bottom - 2), FAINT);
         // Unten: aktuelle Einstellungen unter einem Namen sichern (einfach tippen, Eingabetaste speichert)
         float save = Ui.width(tr("whitevisuals.config.save")) + 16, field = bottom - 20;
-        Ui.text(context, presetName.isEmpty() && renaming == null ? tr("whitevisuals.config.name") : Ui.fit(presetName, w - save - 14) + (renaming == null ? cursor : ""), x, field + 4, presetName.isEmpty() ? 0x80FFFFFF : WHITE);
+        boolean shut = picked != null && presets.contains(picked) && lockOf(picked) == Lock.SHUT;
+        Ui.text(context, presetName.isEmpty() && renaming == null ? tr(shut ? "whitevisuals.config.key" : "whitevisuals.config.name") : Ui.fit(presetName, w - save - 14) + (renaming == null ? cursor : ""), x, field + 4, presetName.isEmpty() ? 0xB0FFFFFF : WHITE);
         Ui.round(context, x, field + 15, w - save - 6, 0.7f, 0, presetName.isEmpty() ? 0x40FFFFFF : 0xE0FFFFFF);
         solid(context, x + w - save, field, save, tr("whitevisuals.config.save"), false, this::savePreset);
         boolean fresh = notice != null && System.currentTimeMillis() - noticeAt < 3000;
@@ -1819,13 +1838,18 @@ public final class MenuScreen extends Screen {
         Ui.bold(context, Ui.fit(title, w / 1.5f), 0, 0, WHITE);
         matrices.popMatrix();
         if (edit) Ui.round(context, x, top + 20, w, 0.7f, 0, 0xE0FFFFFF);
-        List<String> modules = contentsOf(key, () -> cloud != null ? cloud.json() : settings.exportPreset(key));
-        Ui.text(context, Text.translatable("whitevisuals.config.count", modules.size()).getString(), x, top + 24, 0x9AFFFFFF);
-        lines(context, String.join(", ", modules), x, top + 39, w, 7);
+        Lock lock = cloud != null ? Lock.NONE : lockOf(key);
+        if (shut) lines(context, tr("whitevisuals.config.lockhint"), x, top + 26, w, 7);
+        else {
+            List<String> modules = contentsOf(key, () -> cloud != null ? cloud.json() : settings.openPreset(key));
+            Ui.text(context, Text.translatable("whitevisuals.config.count", modules.size()).getString(), x, top + 24, 0xC4FFFFFF);
+            lines(context, String.join(", ", modules), x, top + 39, w, 7);
+        }
 
         float ay = top + 118;
-        solid(context, x, ay, w, tr("whitevisuals.config.load"), true, () -> {
-            if (cloud != null) imported(cloud.json(), cloud.name());
+        solid(context, x, ay, w, tr(shut ? "whitevisuals.config.open" : "whitevisuals.config.load"), true, () -> {
+            if (shut) unlock(key);
+            else if (cloud != null) imported(cloud.json(), cloud.name());
             else Sounds.play(settings.loadPreset(key), volume());
         });
         float left = x, right = x + w / 2, ly = ay + 22;
@@ -1845,7 +1869,27 @@ public final class MenuScreen extends Screen {
                 notice(tr("whitevisuals.config.copied"));
             });
             link(context, left, ly + 13, tr("whitevisuals.config.export"), () -> exportFile(key));
-            if (linked) link(context, left, ly + 26, tr("whitevisuals.cloud.upload"), () -> online.uploadConfig(key, settings.exportPreset(key)));
+            if (lock == Lock.NONE) link(context, left, ly + 26, tr("whitevisuals.config.lock"), () -> {
+                String code = settings.lockPreset(key);
+                if (code != null) client.keyboard.setClipboard(code);
+                notice(tr(code != null ? "whitevisuals.config.locked" : "whitevisuals.config.failed"));
+                listed();
+                Sounds.play(code != null, volume());
+            });
+            if (lock == Lock.KNOWN) {
+                link(context, left, ly + 26, tr("whitevisuals.config.lockcopy"), () -> {
+                    client.keyboard.setClipboard(settings.keyOf(key));
+                    notice(tr("whitevisuals.config.keycopied"));
+                });
+                link(context, right, ly + 26, tr("whitevisuals.config.unlock"), () -> {
+                    boolean done = settings.removeLock(key);
+                    notice(tr(done ? "whitevisuals.config.unlocked" : "whitevisuals.config.wrongkey"));
+                    listed();
+                    Sounds.play(!done, volume());
+                });
+            }
+            // Der Server kennt nur offene Configs
+            if (linked && lock == Lock.NONE) link(context, right, ly + 26, tr("whitevisuals.cloud.upload"), () -> online.uploadConfig(key, settings.exportPreset(key)));
         }
         // Löschen braucht einen zweiten Klick
         link(context, right, cloud != null ? ly : ly + 13, tr(sure ? "whitevisuals.config.sure" : "whitevisuals.config.delete"), () -> {
@@ -1868,6 +1912,7 @@ public final class MenuScreen extends Screen {
     private void listed() {
         presets = settings.presets();
         contents.clear();
+        locks.clear();
     }
 
     /** Eine Zeile der Liste: nur der Name; die gewählte ist hell und hat links einen Strich */
@@ -1875,7 +1920,9 @@ public final class MenuScreen extends Screen {
         boolean on = key.equals(picked), hover = over(paneX, y, LIST_W, 15);
         float in = glide("config:" + key, on);
         if (in > 0.02f) Ui.round(context, paneX, y + 7.5f - 5 * in, 1.5f, 10 * in, 0, Ui.alpha(0xFFFFFF, in));
-        Ui.text(context, Ui.fit(name, LIST_W - 10), paneX + 7 * in, y + 3.5f, on || hover ? WHITE : 0x9AFFFFFF);
+        Lock lock = presets.contains(key) ? lockOf(key) : Lock.NONE;
+        Ui.text(context, Ui.fit(name, LIST_W - (lock == Lock.NONE ? 10 : 22)), paneX + 7 * in, y + 3.5f, on || hover ? WHITE : 0xC4FFFFFF);
+        if (lock != Lock.NONE) Ui.icon(context, Ui.Icon.LOCK, paneX + LIST_W - 10, y + 4, 7, lock == Lock.SHUT ? WHITE : 0x80FFFFFF);
         spot(paneX, y, LIST_W, 15, false, (px, py, b) -> {
             picked = key;
             deleting = renaming = null;
@@ -1888,7 +1935,7 @@ public final class MenuScreen extends Screen {
     private float link(DrawContext context, float x, float y, String label, Runnable action) {
         float w = Ui.width(label);
         boolean hover = over(x, y, w, 12);
-        Ui.text(context, label, x, y + 2, hover ? WHITE : 0xB4FFFFFF);
+        Ui.text(context, label, x, y + 2, hover ? WHITE : 0xD0FFFFFF);
         if (hover) Ui.round(context, x, y + 11.5f, w, 0.7f, 0, 0xE0FFFFFF);
         spot(x, y, w, 12, false, (px, py, b) -> action.run());
         return y + 13;
@@ -1914,13 +1961,13 @@ public final class MenuScreen extends Screen {
                 continue;
             }
             if (row == max - 1) {
-                sized(context, Ui.fit(next + " ……", room), x, y + row * 10 + 4, size, 0x80FFFFFF);
+                sized(context, Ui.fit(next + " ……", room), x, y + row * 10 + 4, size, 0xB0FFFFFF);
                 return y + max * 10 + 2;
             }
-            sized(context, Ui.fit(line, room), x, y + row++ * 10 + 4, size, 0x80FFFFFF);
+            sized(context, Ui.fit(line, room), x, y + row++ * 10 + 4, size, 0xB0FFFFFF);
             line = word;
         }
-        sized(context, Ui.fit(line, room), x, y + row * 10 + 4, size, 0x80FFFFFF);
+        sized(context, Ui.fit(line, room), x, y + row * 10 + 4, size, 0xB0FFFFFF);
         return y + (row + 1) * 10 + 2;
     }
 
@@ -1952,7 +1999,7 @@ public final class MenuScreen extends Screen {
         listed();
         if (name != null) picked = name;
         Sounds.play(name != null, volume());
-        if (name != null) startRename(name); // gleich einen eigenen Namen geben statt „Import 2“
+        if (name != null && lockOf(name) != Lock.SHUT) startRename(name); // verschlossen: das Feld wartet auf den Schlüssel; sonst gleich einen eigenen Namen geben statt „Import 2“
     }
 
     /* Datei-Dialoge des Systems (blockieren kurz, wie jeder Datei-Dialog) */
@@ -2026,7 +2073,14 @@ public final class MenuScreen extends Screen {
 
     private void savePreset() {
         String name = presetName.trim();
-        if (!settings.savePreset(name)) return;
+        if (picked != null && presets.contains(picked) && lockOf(picked) == Lock.SHUT && ConfigLock.normal(name) != null) {
+            unlock(picked);
+            return;
+        }
+        if (!settings.savePreset(name)) {
+            if (presets.contains(name) && lockOf(name) == Lock.SHUT) notice(tr("whitevisuals.config.needkey"));
+            return;
+        }
         presetName = "";
         picked = name;
         listed();
@@ -2183,6 +2237,10 @@ public final class MenuScreen extends Screen {
             // Rechte Umschalttaste schließt hier nicht: Sie wird zum Tippen gebraucht
             if (key == GLFW.GLFW_KEY_ESCAPE) back();
             else if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) savePreset();
+            else if (input.isPaste()) {
+                String pasted = client.keyboard.getClipboard().strip();
+                if (pasted.length() <= 24 && Settings.validPreset(pasted)) presetName = pasted;
+            }
             else if (key == GLFW.GLFW_KEY_BACKSPACE && !presetName.isEmpty()) presetName = presetName.substring(0, presetName.length() - 1);
             return true;
         }

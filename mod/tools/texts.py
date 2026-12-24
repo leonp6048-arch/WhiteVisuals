@@ -16,6 +16,18 @@ config.rename|Umbenennen|Rename|Перейменувати|Переименов�
 config.copy|Kopieren|Copy|Копіювати|Копировать
 config.export|Als Datei|Save as file|У файл|В файл
 config.delete|Löschen|Delete|Видалити|Удалить
+config.lock|Abschließen|Lock|Замкнути|Закрыть на замок
+config.lockcopy|Schlüssel kopieren|Copy key|Скопіювати ключ|Копировать ключ
+config.unlock|Schloss entfernen|Remove lock|Зняти замок|Снять замок
+config.open|Mit Schlüssel öffnen|Open with key|Відкрити ключем|Открыть ключом
+config.lockhint|Diese Config ist verschlossen. Gib unten den Schlüssel ein oder kopiere ihn, dann öffnen.|This config is locked. Type the key below or copy it, then open.|Цей конфіг замкнено. Введи ключ нижче або скопіюй його й відкрий.|Этот конфиг закрыт. Введи ключ ниже или скопируй его и открой.
+config.key|Schlüssel eingeben …|Type the key …|Введіть ключ …|Введите ключ …
+config.locked|Verschlossen, Schlüssel kopiert|Locked, key copied|Замкнено, ключ скопійовано|Закрыто, ключ скопирован
+config.keycopied|Schlüssel kopiert|Key copied|Ключ скопійовано|Ключ скопирован
+config.unlocked|Schloss entfernt|Lock removed|Замок знято|Замок снят
+config.opened|Schlüssel passt, Config geöffnet|Key fits, config opened|Ключ підійшов, конфіг відкрито|Ключ подошёл, конфиг открыт
+config.wrongkey|Schlüssel passt nicht|Key does not fit|Ключ не підходить|Ключ не подходит
+config.needkey|Verschlossen: erst mit Schlüssel öffnen|Locked: open it with the key first|Замкнено: спершу відкрий ключем|Закрыто: сначала открой ключом
 config.sure|Wirklich?|Really?|Точно?|Точно?
 desc.elytraskin|Eigenes Aussehen für deine Elytra, nur bei dir. Die Vorschau fliegt mit deinen Flugspuren.|Your own look for your elytra, only for you. The preview flies with your flight trails.|Власний вигляд елітр, лише для тебе. Перегляд летить з твоїми слідами.|Свой вид элитр, только для тебя. Превью летит с твоими следами полёта.
 choice.ely_aetheris|Aetheris|Aetheris|Aetheris|Aetheris

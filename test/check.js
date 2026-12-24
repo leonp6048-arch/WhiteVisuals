@@ -60,12 +60,29 @@ for (const s of WV.SHOP) {
     assert.ok(r.quads.every((q) => q.uv[0] + q.uv[2] <= r.width && q.uv[1] + q.uv[3] <= r.height && q.corners.flat().every(Number.isFinite)), `${s.id}: Textur oder Ecken ungültig`);
   } else if (s.slot === 'mood') assert.ok(Models.voxels(s.id)?.size > 20, `${s.id}: Modell fehlt`);
   else if (s.slot === 'emote') assert.ok(Models.DANCES.includes(s.id), `${s.id}: Pose fehlt`);
-  else assert.ok(read('js/voxel.js').includes(`'${s.id}'`), `${s.id}: Cape fehlt`);
+  else assert.ok(fs.existsSync(path.join(__dirname, '..', 'assets/cosmetics/cape', `${s.id}.png`)), `${s.id}: Cape fehlt`);
   if (s.slot === 'emote' || s.slot === 'mood') {
     for (const time of [0, 0.4, 2.7, 9]) assert.ok(Object.values(Models.pose(s.id, s.id, time, false)).flat().every(Number.isFinite), `${s.id}: Pose ungültig`);
   }
   need(`item.${s.id}`);
   need(`type.${s.slot}`);
+}
+/* Jedes Design der Mod ist auf der Website: 3D-Modell, Textur oder Bild aus dem Spiel */
+const modules = JSON.parse(read('js/modules-data.js').split('WV_MODULES = ')[1].trim().replace(/;$/, '')).modules;
+const designs = (id, option) => modules.find((m) => m.id === id).opts.find((o) => o[1] === option)[3];
+const onSite = new Map([...WV.FREE_SHOWN, ...WV.SHOP].map((s) => [s.id, s]));
+assert.strictEqual(onSite.size, WV.FREE_SHOWN.length + WV.SHOP.length, 'Kennung doppelt');
+for (const [id, option, prefix] of [['wings', 'design', ''], ['cape', 'design', ''], ['elytraskin', 'design', ''], ['headwear', 'design', ''], ['backpack', 'design', ''], ['helditem', 'design', ''],
+  ['trails', 'style', 'trail_'], ['aura', 'style', 'aura_'], ['armorfx', 'style', 'fx_']]) {
+  for (const name of designs(id, option)) assert.ok(onSite.has(name === 'cape_mono' ? 'mono' : prefix + name), `${id}: ${name} fehlt auf der Website`);
+}
+for (const s of WV.FREE_SHOWN) {
+  const file = s.picture ? `fx/${s.id}.webp` : s.slot === 'cape' || s.slot === 'elytra' ? `${s.slot}/${s.id === 'mono' ? 'cape_mono' : s.id}.png` : null;
+  if (file) assert.ok(fs.existsSync(path.join(root, 'assets/cosmetics', file)), `${file} fehlt`);
+  else assert.ok(s.id === 'cone' || (['wings', 'item'].includes(s.slot) ? Sprites.sprite(s.id) : Rigs.rig(s.id) ?? Models.voxels(s.id)), `${s.id}: Modell fehlt`);
+  need(`item.${s.id}`);
+  need(`type.${s.slot}`);
+  need(`slot.${s.slot}`);
 }
 const shopper = (owned) => sanitize({ accounts: { 'a@b.de': { name: 'x', owned, look: { wings: 'seraph' }, purchases: [{ item: 'seraph', date: 1 }, { item: 'nix', date: 1 }] } } }).accounts['a@b.de'];
 assert.strictEqual(shopper([]).look.wings, 'none');

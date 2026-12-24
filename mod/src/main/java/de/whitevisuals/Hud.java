@@ -240,6 +240,7 @@ public final class Hud {
             draw(context);
         } finally {
             Ui.clean = false;
+            Ui.unit = 1;
             Ui.hudText(false);
         }
     }
@@ -269,6 +270,7 @@ public final class Hud {
         Matrix3x2fStack matrices = context.getMatrices();
         matrices.pushMatrix();
         matrices.scale(SCALE, SCALE);
+        Ui.unit = SCALE;
         width = Math.round(context.getScaledWindowWidth() / SCALE);
         height = Math.round(context.getScaledWindowHeight() / SCALE);
 
@@ -296,6 +298,7 @@ public final class Hud {
             inner.pushMatrix();
             inner.scale(1 / SCALE, 1 / SCALE);
             Ui.hudText(false); // Werte sitzen dicht unter den Stücken
+            Ui.unit /= SCALE;
             try {
                 float[] b = armor(context, client);
                 return b == null ? null : new float[] {b[0] / SCALE, b[1] / SCALE, b[2] / SCALE, b[3] / SCALE};
@@ -876,13 +879,15 @@ public final class Hud {
             appear(matrices, id, last, tx, ty, k);
             matrices.translate(-last[0], -last[1]);
         }
-        float fade = Ui.fade;
+        float fade = Ui.fade, unit = Ui.unit;
+        if (last != null) Ui.unit = unit * k;
         Ui.fade = fade * Math.min(1, shown(id) * 1.6f);
         Ui.bare = !settings.on("layout." + id + ".backdrop");
         float[] box;
         try {
             box = element.draw();
         } finally {
+            Ui.unit = unit;
             Ui.fade = fade;
             Ui.bare = false;
         }
@@ -1122,7 +1127,7 @@ public final class Hud {
             float ry = y + 23 + i * 11;
             int c = 0xFF000000 | colors.get(i);
             Ui.text(context, rows.get(i)[0], x + 6, ry, c == (0xFF000000 | 0xD8D8E0) ? SOFT : c);
-            Ui.bold(context, rows.get(i)[1], x + w - 7 - Ui.boldWidth(rows.get(i)[1]), ry, c);
+            Ui.bold(context, rows.get(i)[1], x + w - 7 - Ui.measure(rows.get(i)[1], true), ry, c);
         }
         return new float[] {x, y, w, h};
     }
@@ -1326,7 +1331,7 @@ public final class Hud {
         float ry = y + 5;
         for (String[] row : rows) {
             Ui.text(context, row[0], x + 7, ry, Ui.alpha(Ui.mix(0xFFFFFF, color, 0.35f), 0.75f));
-            Ui.bold(context, row[1], x + w - 7 - Ui.boldWidth(row[1]), ry, WHITE);
+            Ui.bold(context, row[1], x + w - 7 - Ui.measure(row[1], true), ry, WHITE);
             ry += 11;
         }
         return new float[] {x, y, w, h};
@@ -1413,7 +1418,7 @@ public final class Hud {
             boolean on = r[2].equals("1");
             Ui.round(context, x + 7, ry + 3, 4, 4, 2, on ? 0xFF4DFF88 : 0xFF5A5A66);
             Ui.text(context, r[0], x + 15, ry, on ? WHITE : 0xFF9A9AA6);
-            Ui.bold(context, r[1], x + w - 7 - Ui.boldWidth(r[1]), ry, Ui.alpha(color, 0.9f));
+            Ui.bold(context, r[1], x + w - 7 - Ui.measure(r[1], true), ry, Ui.alpha(color, 0.9f));
             ry += 12;
         }
         return new float[] {x, y, w, h};

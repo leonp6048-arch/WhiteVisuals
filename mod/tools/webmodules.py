@@ -62,6 +62,7 @@ for m in re.finditer(r'module\("(\w+)", "(\w+)"(.*?)\);\n', catalog, re.S):
                     "desc": [lang[c].get(f"whitevisuals.desc.{mid}", "") for c in LANGS]})
 cats = ["hud", "effects", "world", "hand", "cosmetics", "extra"]
 catnames = {c: [lang[l].get(f"whitevisuals.category.{c}", c) for l in LANGS] for c in cats}
+catnames["design"] = ["Design"] * 4  # steht im Menü auf der Seite „Design“
 
 order = icons.module_order()
 assert [m["id"] for m in modules] == order, "Reihenfolge weicht von icons.py ab"
@@ -75,8 +76,29 @@ out.mkdir(parents=True, exist_ok=True)
 icons.white(sheet).save(out / "icons.png", optimize=True)
 for i, m in enumerate(modules):
     m["icon"] = i
-data = {"cats": cats, "catNames": catnames, "cols": COLS, "size": S, "rows": rows, "modules": modules, "labels": labels}
+# Seiten „Configs“ und „Design“ des Menüs: mitgelieferte Configs, Themen mit Akzent und Glasfarbe, Optionen, Texte
+builtin = (ROOT / "mod/src/main/java/de/whitevisuals/BuiltinConfigs.java").read_text(encoding="utf-8")
+base = re.findall(r'"(\w+)"', re.search(r"BASE = List\.of\((.*?)\);", builtin, re.S).group(1))
+configs = {}
+for name, start, body in re.findall(r'CONFIGS\.put\("(\w+)", new Config\((join\(BASE|List\.of\()(.*?)\),\s*Map\.of', builtin, re.S):
+    configs[name] = list(dict.fromkeys((base if start.startswith("join") else []) + re.findall(r'"(\w+)"', body)))
+assert configs and all(set(c) <= {m["id"] for m in modules} for c in configs.values())
+menu = (ROOT / "mod/src/main/java/de/whitevisuals/MenuScreen.java").read_text(encoding="utf-8")
+themes = {k: [a, g] for k, a, g in re.findall(r'Map\.entry\("(\w+)", new String\[\] \{"(#\w+)", "(#\w+)"\}\)', menu)}
+design = opts(re.search(r"THEME = List\.of\((.*?)\);", catalog, re.S).group(1))
+design = [o for o in design if o[1] not in ("theme", "menulayout", "menufps")]  # Themen als Knöpfe; Aufbau und Bildrate gibt es hier nicht
+for name in themes:
+    label("choice", name)
+CONFIG = ("load", "copy", "lock", "lockcopy", "unlock", "open", "lockhint", "key", "locked", "keycopied", "unlocked", "opened", "wrongkey", "count")
+labels["config"] = {k: [lang[c][f"whitevisuals.config.{k}"] for c in LANGS] for k in CONFIG}
+labels["option"]["theme"] = [lang[c]["whitevisuals.option.theme"] for c in LANGS]
+data = {"configs": configs, "themes": themes, "design": design, "cats": cats, "catNames": catnames, "cols": COLS, "size": S, "rows": rows, "modules": modules, "labels": labels}
 (ROOT / "js/modules-data.js").write_text(
     "/* Aus dem Mod erzeugt (mod/tools/webmodules.py), nicht von Hand ändern */\nwindow.WV_MODULES = "
     + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n", encoding="utf-8")
+for kind in ("cape", "elytra"):  # Texturen für die 3D-Ansicht der Website
+    target = ROOT / "assets/cosmetics" / kind
+    target.mkdir(parents=True, exist_ok=True)
+    for png in (ROOT / "mod/src/main/resources/assets/whitevisuals/textures" / kind).glob("*.png"):
+        (target / png.name).write_bytes(png.read_bytes())
 print("ok", len(modules), "modules,", {c: sum(m["cat"] == c for m in modules) for c in cats})

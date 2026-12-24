@@ -102,15 +102,28 @@ final class Sounds {
         return a * a * Math.exp(-t * decay);
     }
 
+    /** Weich angeschlagener Ton (Filz auf Stab): leicht verstimmtes Paar, Obertöne verklingen zuerst */
+    private static double felt(double t, double freq, double decay) {
+        double p = 2 * Math.PI * freq * t;
+        return env(t, 0.005, decay) * (0.65 * Math.sin(p) + 0.35 * Math.sin(p * 1.004) + 0.25 * Math.sin(2 * p) * Math.exp(-Math.max(0, t) * 22) + 0.1 * Math.sin(3.93 * p) * Math.exp(-Math.max(0, t) * 70));
+    }
+
+    /** Runder Klang ohne Anschlag, für Akkorde */
+    private static double pad(double t, double freq, double attack, double decay) {
+        double p = 2 * Math.PI * freq * t;
+        return env(t, attack, decay) * (0.6 * Math.sin(p) + 0.4 * Math.sin(p * 1.006) + 0.14 * Math.sin(2 * p));
+    }
+
     /** Rohsignal −1..1; pitch verschiebt alle Frequenzen und die Länge */
     static double[] synth(String name, float pitch) {
         double seconds = switch (name) {
             case "shimmer" -> 0.9;
             case "slash" -> 0.45;
             case "clicky", "tactile", "linear", "thock", "mouse" -> 0.14; // Tasten: kurz
-            case "tick", "tick_off" -> 0.16;
-            case "ui_select", "ui_step" -> 0.09;
-            case "ui_open", "ui_close" -> 0.19;
+            case "tick", "tick_off" -> 0.38;
+            case "ui_select", "ui_step" -> 0.07;
+            case "ui_open" -> 0.5;
+            case "ui_close" -> 0.36;
             default -> 0.6;
         } / pitch;
         seconds = Math.min(0.95, seconds); // tiefe Tonhöhe: nie länger als eine Sekunde
@@ -147,43 +160,25 @@ final class Sounds {
                     v += env(t - 0.045, 0.002, 6.5) * (0.36 * Math.sin(phase3) + 0.12 * Math.sin(phase4) * Math.exp(-t * 6));
                     v += 0.12 * env(t, 0.004, 22) * a.step(n, 7000 * pitch, 0.7)[2];
                 }
-                case "tick", "tick_off" -> {
-                    // Ein heller Druckpunkt, gefolgt von einem kurzen, gestimmten Signal.
-                    boolean on = name.equals("tick");
-                    double accent = t - (on ? 0.042 : 0.031);
-                    double motion = Math.max(0, accent);
-                    phase1 += 2 * Math.PI * (on ? 710 : 570) * pitch / RATE;
-                    phase2 += 2 * Math.PI * (on ? 1130 + 520 * (1 - Math.exp(-motion * 38))
-                        : 1330 - 480 * (1 - Math.exp(-motion * 40))) * pitch / RATE;
-                    phase3 += 2 * Math.PI * (on ? 3560 : 2760) * pitch / RATE;
-                    v += 0.35 * env(t, 0.001, 95) * Math.sin(phase1);
-                    v += 0.24 * env(t, 0.0007, 250) * a.step(n, 3150 * pitch, 1.8)[1];
-                    v += 0.76 * env(accent, 0.0016, 58) * Math.sin(phase2);
-                    v += 0.22 * env(accent, 0.0008, 205) * Math.sin(phase3);
+                case "tick" -> { // an: zwei weiche Töne aufwärts (Quinte), darüber ein Hauch Luft
+                    v += 0.55 * felt(t, 440, 24) + 0.8 * felt(t - 0.05, 659.3, 17);
+                    v += 0.1 * env(t - 0.05, 0.002, 60) * a.step(n, 7000 * pitch, 0.8)[2];
                 }
-                case "ui_select" -> {
-                    // Trockener Klick mit kurzem, tiefem Anschlag für Navigation und Auswahl.
-                    phase1 += 2 * Math.PI * (172 + 85 * Math.exp(-t * 160)) * pitch / RATE;
-                    v += 0.54 * env(t, 0.0013, 108) * Math.sin(phase1);
-                    v += 0.68 * env(t, 0.0007, 240) * a.step(n, 2920 * pitch, 1.9)[1];
-                    v += 0.17 * env(t - 0.011, 0.0006, 360) * b.step(n, 4900 * pitch, 2.8)[1];
+                case "tick_off" -> { // aus: dieselben Töne abwärts, tiefer und kürzer
+                    v += 0.6 * felt(t, 493.9, 26) + 0.8 * felt(t - 0.045, 329.6, 21);
+                    v += 0.06 * env(t, 0.002, 70) * a.step(n, 5000 * pitch, 0.8)[2];
                 }
-                case "ui_step" -> {
-                    // Kleine, trockene Rastung für Regler, auch bei schnellen Bewegungen.
-                    v += 0.8 * env(t, 0.0005, 490) * a.step(n, 4400 * pitch, 2.3)[1];
-                    phase1 += 2 * Math.PI * 2080 * pitch / RATE;
-                    v += 0.23 * env(t, 0.0008, 390) * Math.sin(phase1);
+                case "ui_select" -> { // kurzer satter Tipp: tiefer Körper, feine Höhen, keine Mitten
+                    v += 0.9 * env(t, 0.0012, 150) * Math.sin(2 * Math.PI * 118 * t);
+                    v += 0.5 * env(t, 0.0006, 330) * a.step(n, 7000 * pitch, 0.9)[2];
+                    v += 0.12 * env(t, 0.0008, 170) * Math.sin(2 * Math.PI * 880 * t);
                 }
-                case "ui_open", "ui_close" -> {
-                    boolean open = name.equals("ui_open");
-                    phase1 += 2 * Math.PI * (open ? 355 : 690) * pitch / RATE;
-                    phase2 += 2 * Math.PI * (open ? 660 : 350) * pitch / RATE;
-                    double tail = t - 0.033;
-                    v += 0.47 * env(t, 0.003, 52) * (Math.sin(phase1) + 0.18 * Math.sin(2 * phase1));
-                    v += 0.52 * env(tail, 0.005, 43) * (Math.sin(phase2) + 0.17 * Math.sin(2 * phase2));
-                    v += 0.25 * env(t, 0.0015, 81) * a.step(n, (open ? 2330 : 1660) * pitch, 1.2)[1];
-                    v += 0.11 * env(tail, 0.009, 48) * b.step(n, 5900 * pitch, 0.8)[2];
-                }
+                case "ui_step" -> // feine Rastung für Regler
+                    v += 0.8 * env(t, 0.0005, 520) * a.step(n, 6500 * pitch, 1.1)[1] + 0.25 * env(t, 0.0008, 300) * Math.sin(2 * Math.PI * 1320 * t);
+                case "ui_open" -> // warmer Akkord schwillt an: Grundton, Quinte, Oktave, None
+                    v += pad(t, 146.8, 0.02, 11) + 0.75 * pad(t - 0.012, 220, 0.02, 11) + 0.6 * pad(t - 0.03, 293.7, 0.016, 12) + 0.28 * pad(t - 0.055, 659.3, 0.012, 16);
+                case "ui_close" -> // derselbe Akkord fällt zusammen
+                    v += 0.35 * pad(t, 440, 0.006, 30) + 0.7 * pad(t - 0.012, 293.7, 0.008, 22) + 0.9 * pad(t - 0.035, 146.8, 0.012, 17);
                 case "clicky" -> { // klickender Schalter: heller Klick, dann das Aufsetzen der Taste
                     v += 0.9 * env(t, 0.0003, 260) * a.step(n, 5200 * pitch, 1.2)[2];
                     phase1 += 2 * Math.PI * 3100 * pitch / RATE;
@@ -220,8 +215,8 @@ final class Sounds {
             }
             out[i] = v;
         }
-        // Tasten trocken, Schläge mit etwas Raum; Spitze auf 0.9, sanft gesättigt, Ende ausgeblendet
-        boolean key = name.startsWith("tick") || name.startsWith("ui_") || name.equals("clicky") || name.equals("tactile") || name.equals("linear") || name.equals("thock") || name.equals("mouse");
+        // Tasten trocken, Schläge und Töne mit etwas Raum
+        boolean key = name.equals("ui_select") || name.equals("ui_step") || name.equals("clicky") || name.equals("tactile") || name.equals("linear") || name.equals("thock") || name.equals("mouse");
         return master(out, key ? 0 : 0.12);
     }
 
@@ -286,10 +281,10 @@ final class Sounds {
             }
             out[i] = mix;
         }
-        return bytes(master(out, 0.16), volume * 0.6f); // normiert: leiser ansetzen als die Synth-Klänge
+        return bytes(master(out, 0.16), volume);
     }
 
-    /** Fertig mischen: Gleichanteil weg, kleiner Raumhall (vier Kammfilter, zwei Allpässe), weiche Sättigung, Spitze auf 0,9 */
+    /** Fertig mischen: Gleichanteil weg, kleiner Raumhall (vier Kammfilter, zwei Allpässe), weiche Sättigung, alle Klänge gleich laut */
     static double[] master(double[] dry, double wet) {
         int length = dry.length;
         double[] out = new double[length];
@@ -327,8 +322,20 @@ final class Sounds {
         for (int i = 0; i < length; i++) {
             double fade = Math.min(1, (length - i) / (RATE * 0.03)); // kein Knacken am Ende
             double rise = Math.min(1, i / (RATE * 0.0015)); // kein Knacken am Anfang
-            out[i] = Math.tanh(out[i] / peak * 1.2) / Math.tanh(1.2) * 0.9 * fade * rise;
+            out[i] = Math.tanh(out[i] / peak * 1.2) / Math.tanh(1.2) * fade * rise;
         }
+        // Gleich laut statt gleich hohe Spitzen: lauteste 50 ms zählen, Tiefen unter 200 Hz weniger (so hört das Ohr)
+        double low = 0, sum = 0, loudest = 1e-9;
+        double[] heard = new double[length];
+        int window = RATE / 20;
+        for (int i = 0; i < length; i++) {
+            low += (out[i] - low) * (2 * Math.PI * 200 / RATE);
+            heard[i] = (out[i] - low) * (out[i] - low);
+            sum += heard[i] - (i >= window ? heard[i - window] : 0);
+            loudest = Math.max(loudest, sum / window);
+        }
+        double gain = Math.min(0.9, 0.2 / Math.sqrt(loudest));
+        for (int i = 0; i < length; i++) out[i] *= gain;
         return out;
     }
 
@@ -373,7 +380,8 @@ final class Sounds {
         if (settings == null || !settings.enabled("customsounds")) return;
         String name = settings.get("customsounds." + event + "sound");
         if (name.equals("off")) return;
-        start(event, name, volume * settings.number("customsounds.volume") / 100f, settings.number("customsounds.pitch") / 100f);
+        float vary = RECORDED.contains(name) ? 1 : 0.96f + VARY.nextInt(5) * 0.02f; // Treffer klingen nie genau gleich
+        start(event, name, volume * settings.number("customsounds.volume") / 100f, settings.number("customsounds.pitch") / 100f * vary);
     }
 
     private static final java.util.Random KEY_VARY = new java.util.Random();

@@ -21,12 +21,16 @@ for folder in ["textures/font", "textures/gui/icons", "font"]:
 # Dieselbe Liste steht in Ui.java
 SIZES = list(range(6, 29)) + [30, 32, 34, 36, 38, 40]
 TITLE_SIZES = SIZES + [44, 48, 52, 56, 60]  # nur fett, für große Überschriften
-WEIGHTS = {"m": 600, "b": 780}
+WEIGHTS = {"m": 640, "b": 780}
 latin = [chr(c) for c in range(33, 127)] + list("ÄÖÜäöüß·–—…’„“”°×∞€→←‹›")
 cyrillic = [chr(c) for c in range(0x410, 0x450)] + list("ЁёЄєІіЇїҐґ")
 
 
 SHARP = [0 if a < 2 else round(255 * min(1.0, max(0.0, (a / 255 - 0.2) * 1.6)) ** 0.9) for a in range(256)]  # blasse Säume weg, Kanten satter
+
+
+SIDES = {"m": {}, "b": {}}  # Rand links und rechts der Tinte in Tausendstel Geviert
+SHIFT = 0xE100  # Zeichen ohne Bild, die um -8 bis +119 Pixel rücken
 
 
 def atlas(name, woff, weight, size, chars):
@@ -42,20 +46,13 @@ def atlas(name, woff, weight, size, chars):
     height = ascent + max(1, max(b[3] for b in boxes.values()))
     glyphs = {}
     for char in chars:
-        # Vorschub aus der großen Schrift: die kleine rundet jeden Buchstaben für sich auf und zieht Wörter auseinander
-        advance = max(2, round(big.getlength(char) * size / 1000))
         glyph = Image.new("L", (size * 3, height), 0)
         ImageDraw.Draw(glyph).text((max(0, -boxes[char][0]), ascent), char, font=font, fill=255, anchor="ls")
         glyph = glyph.point(SHARP)
+        # Nur die Tinte: Das Spiel rückt je Zeichen um ihre Breite + 1 weiter, die Abstände setzt Ui.spaced
         left, _, right, _ = glyph.getbbox() or (0, 0, 1, 0)
-        # Rechts bleibt eine Spalte frei; reicht der Platz nicht, rückt das Zeichen in seinen linken Rand, sonst wird es breiter
-        shift = min(left, max(0, right - (advance - 1)))
-        advance = max(advance, right - shift + 1)
-        glyph = glyph.crop((shift, 0, shift + advance, height))
-        # Minecraft liest die Breite an der letzten sichtbaren Spalte ab und addiert 1:
-        # ein unsichtbarer Punkt legt den Vorschub damit pixelgenau fest.
-        if glyph.getpixel((advance - 2, 0)) == 0:
-            glyph.putpixel((advance - 2, 0), 1)
+        glyph = glyph.crop((left, 0, right, height))
+        SIDES[name[0]][char] = (round(big.getbbox(char, anchor="ls")[0]), round(big.getlength(char) - big.getbbox(char, anchor="ls")[2]))
         glyphs[char] = glyph
     cell = max(g.width for g in glyphs.values())
     rows = [chars[i:i + 16] for i in range(0, len(chars), 16)]
@@ -73,12 +70,27 @@ def atlas(name, woff, weight, size, chars):
 for key, weight in WEIGHTS.items():
     for size in (TITLE_SIZES if key == "b" else SIZES):
         providers = [
-            {"type": "space", "advances": {" ": max(2, round(size * 0.3))}},
+            {"type": "space", "advances": {" ": max(2, round(size * 0.3)), **{chr(SHIFT + 8 + k): k for k in range(-8, 120)}}},
             atlas(f"{key}{size}_l", "manrope-latin.woff2", weight, size, latin),
             atlas(f"{key}{size}_c", "manrope-cyrillic.woff2", weight, size, cyrillic),
             {"type": "reference", "id": "minecraft:default"},
         ]
         (assets / f"font/{key}{size}.json").write_text(json.dumps({"providers": providers}, ensure_ascii=False), encoding="utf-8")
+
+
+chars = "".join(sorted(SIDES["m"]))
+assert set(chars) == set(SIDES["b"])
+escaped = "".join(c if 32 < ord(c) < 127 and c not in '"\\' else f"\\u{ord(c):04x}" if c not in '"\\' else "\\" + c for c in chars)
+(root / "mod/src/main/java/de/whitevisuals/GlyphSides.java").write_text("""package de.whitevisuals;
+
+// Erzeugt von mod/tools/assets.py: Rand links und rechts der Tinte in Tausendstel Geviert, erst normal, dann fett
+final class GlyphSides {
+    static final String CHARS = "%s";
+    static final short[][] LEFT = {%s}, RIGHT = {%s};
+
+    private GlyphSides() {}
+}
+""" % (escaped, *(", ".join("{" + ", ".join(str(SIDES[w][c][side]) for c in chars) + "}" for w in "mb") for side in (0, 1))), encoding="utf-8")
 
 
 # --- Schrift des Spiels (Modul customfont): Zeile 9, Oberlänge 7 wie im Original, für jede GUI-Größe in deren Auflösung gerastert ---
@@ -423,6 +435,12 @@ def icon(name):
             d.line(pts, fill=255, width=W - 2, joint="curve")
         for x, top, low in [(48, 56, 128), (90, 24, 122), (132, 44, 96), (174, 22, 94), (212, 60, 112)]:
             line((x, top), (x, low), w=14)
+    elif name == "lock":
+        d.arc([70, 20, 186, 136], 180, 360, fill=255, width=W)
+        line((70 + W / 2, 78), (70 + W / 2, 124))
+        line((186 - W / 2, 78), (186 - W / 2, 124))
+        d.rounded_rectangle([40, 112, 216, 236], radius=30, fill=255)
+        d.rounded_rectangle([117, 150, 139, 198], radius=11, fill=0)
     elif name == "chevron":
         line((62, 100), (128, 164), (194, 100), w=26)
     elif name == "keyboard":
@@ -438,7 +456,7 @@ def icon(name):
 ICONS = ["logo", "person", "fps", "cloud", "clock", "pin", "signal", "gauge", "globe", "sliders", "gear", "power",
          "search", "dots", "heart", "layout", "spark", "sun", "hand", "shield", "pencil", "export", "close", "question",
          "eye", "star", "cube", "wing", "crown", "sword", "drop", "wave", "bolt", "target", "chest", "mic", "chat", "paw",
-         "palette", "steps", "fire", "note", "camera", "key", "play", "chevron", "keyboard", "saturn", "blossom", "leaf", "snow", "aurora"]
+         "palette", "steps", "fire", "note", "camera", "key", "play", "chevron", "keyboard", "saturn", "blossom", "leaf", "snow", "aurora", "lock"]
 masters = [icon(name) for name in ICONS]
 for size in ICON_SIZES:
     strip = Image.new("L", (size * len(ICONS), size), 0)
@@ -828,7 +846,7 @@ T = {
     "whitevisuals.choice.phantom": ["Phantom", "Phantom", "Фантом", "Фантом"],
     "whitevisuals.choice.cape_constellation": ["Sternbild", "Constellation", "Сузір'я", "Созвездие"],
     "whitevisuals.choice.cape_eclipse": ["Finsternis", "Eclipse", "Затемнення", "Затмение"],
-    "whitevisuals.choice.cape_grid": ["Raster", "Grid", "Сітка", "Сетка"],
+    "whitevisuals.choice.cape_grid": ["Perspektive", "Perspective", "Перспектива", "Перспектива"],
     "whitevisuals.choice.cape_split": ["Geteilt", "Split", "Навпіл", "Пополам"],
     "whitevisuals.choice.cape_wave": ["Wellen", "Waves", "Хвилі", "Волны"],
     "whitevisuals.choice.comet": ["Komet", "Comet", "Комета", "Комета"],
@@ -1146,7 +1164,7 @@ T.update({
     "whitevisuals.choice.slash": ["Schnitt", "Slash", "Розріз", "Разрез"],
     "whitevisuals.choice.strike": ["Treffer", "Strike", "Удар", "Удар"],
     "whitevisuals.choice.tick": ["Tick (Menü)", "Tick (menu)", "Тік (меню)", "Тик (меню)"],
-    "whitevisuals.choice.shimmer": ["Glanz", "Shimmer", "Мерехтіння", "Мерцание"],
+    "whitevisuals.choice.shimmer": ["Schimmer", "Shimmer", "Мерехтіння", "Мерцание"],
     "whitevisuals.choice.thud": ["Wumms", "Thud", "Гуркіт", "Глухой удар"],
     "whitevisuals.module.wings": ["Flügel", "Wings", "Крила", "Крылья"],
     "whitevisuals.module.headwear": ["Kopfbedeckung", "Headwear", "Головний убір", "Головной убор"],
@@ -1604,7 +1622,7 @@ T.update({
     "whitevisuals.choice.islandsplit": ["Island, geteilt", "Island, split", "Island, розділений", "Island, разделённый"],
     "whitevisuals.choice.plmobs": ["Spieler und Mobs", "Players and mobs", "Гравці та моби", "Игроки и мобы"],
     "whitevisuals.choice.angelwing": ["Engelsflügel", "Angel wings", "Крила ангела", "Крылья ангела"],
-    "whitevisuals.choice.aetherwing": ["Aetheris-Flügel", "Aetheris wings", "Крила Aetheris", "Крылья Aetheris"],
+    "whitevisuals.choice.aetherwing": ["Äther-Flügel", "Aether wings", "Крила ефіру", "Крылья эфира"],
     "whitevisuals.choice.aurorawing": ["Nordlicht-Flügel", "Aurora wings", "Крила полярного сяйва", "Крылья северного сияния"],
     "whitevisuals.choice.voidwing": ["Leerenflügel", "Void wings", "Крила порожнечі", "Крылья пустоты"],
     "whitevisuals.choice.sakurawing": ["Kirschblüten-Flügel", "Sakura wings", "Крила сакури", "Крылья сакуры"],

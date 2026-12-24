@@ -49,6 +49,19 @@ public final class Tags {
         HEARTS.clear();
         ready = on() || hearts();
         VIEW_PROJECTION.set(projection).mul(view);
+        Visuals.entityParams(MinecraftClient.getInstance()); // vor dem Umriss-Shader desselben Bildes
+    }
+
+    /** Ort im Bild wie im Shader (0…1, unten 0), auch außerhalb des Bildes; null hinter der Kamera */
+    static float[] screen(Vec3d at) {
+        Vec3d eye = MinecraftClient.getInstance().gameRenderer.getCamera().getCameraPos();
+        Vector4f clip = VIEW_PROJECTION.transform(new Vector4f((float) (at.x - eye.x), (float) (at.y - eye.y), (float) (at.z - eye.z), 1));
+        return clip.isFinite() && clip.w > 0.05f ? new float[] {(1 + clip.x / clip.w) * 0.5f, (1 + clip.y / clip.w) * 0.5f} : null;
+    }
+
+    /** Anteil der Bildhöhe, den ein Meter in einem Meter Abstand einnimmt (mit Zoom und Sprint-Sichtfeld) */
+    static float zoom() {
+        return 0.5f * (float) Math.sqrt(VIEW_PROJECTION.m01() * VIEW_PROJECTION.m01() + VIEW_PROJECTION.m11() * VIEW_PROJECTION.m11() + VIEW_PROJECTION.m21() * VIEW_PROJECTION.m21());
     }
 
     /** Ort im Bild (0…1, 0…1) eines Punkts der Welt; null, wenn er hinter der Kamera oder außerhalb liegt */

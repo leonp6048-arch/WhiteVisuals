@@ -273,7 +273,7 @@
   }
 
   function buildModules() {
-    if (!$('#filters')) return; // neue Modul-Ansicht: js/modules.js
+    if (!$('#filters')) return; // neue Modul-Ansicht: js/menu.js
     $('#filters').innerHTML = tabButtons('filter', CATEGORIES.map((c) => [c, t(`cat.${c}`)]));
     const keep = selected;
     selected = null; // Texte neu zeichnen
@@ -300,7 +300,7 @@
       }
     } else trial[slot] = id;
     // Tanz und Emotion schließen sich gegenseitig aus
-    const other = { emote: 'mood', mood: 'emote' }[slot];
+    const other = { emote: 'mood', mood: 'emote', cape: 'elytra' }[slot]; // Elytra verdeckt das Cape
     if (other && id !== 'none') {
       delete trial[other];
       if (shownLook()[other] !== 'none') trial[other] = 'none';
@@ -313,7 +313,7 @@
   /* Figur so drehen, dass man das gewählte Stück sieht */
   function face(el, slot) {
     const canvas = $('.viewer canvas', el);
-    if (['wings', 'cape', 'back'].includes(slot)) canvas.angle = BACK_VIEW;
+    if (['wings', 'cape', 'elytra', 'back'].includes(slot)) canvas.angle = BACK_VIEW;
     else if (['hat', 'emote', 'mood', 'item'].includes(slot)) canvas.angle = FRONT_VIEW;
   }
 
@@ -355,9 +355,10 @@
   /* ---------- Cosmetics-Shop ---------- */
 
   let shopFilter = 'all';
-  const shopSlots = [...new Set(SHOP.map((s) => s.slot))];
+  const shopSlots = [...new Set([...FREE_SHOWN, ...SHOP].map((s) => s.slot))];
   /* Hüte sieht man am Kopf, Tänze und Emotionen an der Figur, alles andere einzeln */
   function itemPreview(s) {
+    if (s.picture) return `<img src="assets/cosmetics/fx/${s.id}.webp" width="360" height="360" loading="lazy" alt="${itemTitle(s.id)}">`;
     const person = ['hat', 'emote', 'mood'].includes(s.slot);
     const attrs = person ? `data-view="player" data-card="1"${s.slot === 'hat' ? ' data-focus="head"' : ''}` : `data-view="item" data-item="${s.id}"`;
     return `<canvas class="view fill" ${attrs} data-look="${s.slot}:${s.id}" role="img" aria-label="${itemTitle(s.id)}"></canvas>`;
@@ -392,11 +393,11 @@
     $('#shopGrid').innerHTML = [...FREE_SHOWN, ...SHOP].filter((s) => shopFilter === 'all' || s.slot === shopFilter).map((s) => `
       <li class="item panel" data-item-card="${s.id}" style="--c:${s.color}">
         <div class="item-view on-dark">${itemPreview(s)}
-          ${s.isNew || s.free ? `<span class="badge">${t('shop.new')}</span>` : ''}<span class="badge badge-owned" hidden>${t('shop.owned')}</span></div>
+          ${s.isNew ? `<span class="badge">${t('shop.new')}</span>` : ''}<span class="badge badge-owned" hidden>${t('shop.owned')}</span></div>
         <h3>${itemTitle(s.id)}</h3>
         <p class="item-meta"><span>${t(`slot.${s.slot}`)}</span><b>${s.free ? t('shop.free') : itemPrice()}</b></p>
-        <div class="row"><button type="button" class="btn btn-sm" data-action="try" data-id="${s.id}">${t('shop.try')}</button>
-        ${s.free ? '' : `<button type="button" class="btn btn-sm btn-solid" data-action="shopMain" data-id="${s.id}"></button>`}</div>
+        ${s.picture ? '' : `<div class="row"><button type="button" class="btn btn-sm" data-action="try" data-id="${s.id}">${t('shop.try')}</button>
+        ${s.free ? '' : `<button type="button" class="btn btn-sm btn-solid" data-action="shopMain" data-id="${s.id}"></button>`}</div>`}
       </li>`).join('');
     $$('#shopGrid canvas[data-view="player"]').forEach((canvas) => {
       const [slot, id] = canvas.dataset.look.split(':');
@@ -740,7 +741,6 @@
     buildPricing();
     buildShop();
     if ($('#showcase')) window.WShowcase.build();
-    window.WModules?.build();
     window.WMenu?.build();
     if ($('#factCosmetics')) $('#factCosmetics').textContent = SHOP.length;
     if ($('#bandCos')) $('#bandCos').textContent = FREE_SHOWN.length + SHOP.length;
@@ -1190,13 +1190,6 @@
   $('#dRange')?.addEventListener('input', (e) => {
     rangeValues[selected] = e.target.value;
     $('#dStage').style.setProperty('--i', e.target.value / 100);
-  });
-  $('#dActive')?.addEventListener('change', (e) => {
-    const next = activeModules().filter((id) => id !== selected);
-    if (e.target.checked) next.push(selected);
-    if (account()) { account().modules = next; save(); } else guestModules = next;
-    $(`.module[data-id="${selected}"]`)?.toggleAttribute('data-on', e.target.checked); // Schalter in der Liste wie im Spielmenü
-    toast(t(e.target.checked ? 'fx.on' : 'fx.off'));
   });
 
   $('#auth').addEventListener('close', () => (pending = null));

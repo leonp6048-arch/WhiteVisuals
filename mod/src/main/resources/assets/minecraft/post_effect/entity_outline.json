@@ -65,7 +65,7 @@
                 {
                     "sampler_name": "Params",
                     "location": "whitevisuals:entityfx_params",
-                    "width": 8,
+                    "width": 11,
                     "height": 1,
                     "bilinear": false
                 }
@@ -99,7 +99,7 @@
                 {
                     "sampler_name": "Params",
                     "location": "whitevisuals:entityfx_params",
-                    "width": 8,
+                    "width": 11,
                     "height": 1,
                     "bilinear": false
                 }
@@ -134,7 +134,7 @@
                 {
                     "sampler_name": "Params",
                     "location": "whitevisuals:entityfx_params",
-                    "width": 8,
+                    "width": 11,
                     "height": 1,
                     "bilinear": false
                 }
@@ -174,7 +174,7 @@
                 {
                     "sampler_name": "Params",
                     "location": "whitevisuals:entityfx_params",
-                    "width": 8,
+                    "width": 11,
                     "height": 1,
                     "bilinear": false
                 }
@@ -214,7 +214,7 @@
                 {
                     "sampler_name": "Params",
                     "location": "whitevisuals:entityfx_params",
-                    "width": 8,
+                    "width": 11,
                     "height": 1,
                     "bilinear": false
                 }
@@ -254,7 +254,7 @@
                 {
                     "sampler_name": "Params",
                     "location": "whitevisuals:entityfx_params",
-                    "width": 8,
+                    "width": 11,
                     "height": 1,
                     "bilinear": false
                 }
@@ -294,7 +294,7 @@
                 {
                     "sampler_name": "Params",
                     "location": "whitevisuals:entityfx_params",
-                    "width": 8,
+                    "width": 11,
                     "height": 1,
                     "bilinear": false
                 }
@@ -334,7 +334,7 @@
                 {
                     "sampler_name": "Params",
                     "location": "whitevisuals:entityfx_params",
-                    "width": 8,
+                    "width": 11,
                     "height": 1,
                     "bilinear": false
                 }
@@ -377,6 +377,15 @@
                     "use_depth_buffer": true
                 },
                 {
+                    "sampler_name": "Main",
+                    "target": "minecraft:main"
+                },
+                {
+                    "sampler_name": "Fire",
+                    "target": "fire",
+                    "bilinear": true
+                },
+                {
                     "sampler_name": "Soft",
                     "target": "fire_soft",
                     "bilinear": true
@@ -389,7 +398,7 @@
                 {
                     "sampler_name": "Params",
                     "location": "whitevisuals:entityfx_params",
-                    "width": 8,
+                    "width": 11,
                     "height": 1,
                     "bilinear": false
                 }

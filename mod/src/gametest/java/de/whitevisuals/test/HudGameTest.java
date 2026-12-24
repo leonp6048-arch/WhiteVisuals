@@ -2651,6 +2651,14 @@ public final class HudGameTest implements FabricClientGameTest {
                     case "cmd" -> world.getServer().runCommand(rest);
                     case "wait" -> context.waitTicks(Integer.parseInt(rest));
                     case "shot" -> context.takeScreenshot("list-" + rest);
+                    case "size" -> { // Breite, Höhe, GUI-Größe
+                        String[] size = rest.split(" ");
+                        context.getInput().resizeWindow(Integer.parseInt(size[0]), Integer.parseInt(size[1]));
+                        context.runOnClient(client -> {
+                            client.options.getGuiScale().setValue(Integer.parseInt(size[2]));
+                            client.onResolutionChanged();
+                        });
+                    }
                     case "apply" -> {
                         String[] both = rest.split("\\|", 2);
                         java.util.Map<String, String> values = new java.util.HashMap<>();
@@ -2665,13 +2673,27 @@ public final class HudGameTest implements FabricClientGameTest {
                     case "totem" -> context.runOnClient(client -> client.gameRenderer.showFloatingItem(new net.minecraft.item.ItemStack(net.minecraft.item.Items.TOTEM_OF_UNDYING)));
                     case "status" -> context.runOnClient(client -> de.whitevisuals.Visuals.totemPop(client.player));
                     case "friend" -> context.runOnClient(client -> de.whitevisuals.Visuals.testFriend(client.player.getGameProfile().name()));
-                    case "hold" -> context.getInput().holdKey(options -> rest.equals("use") ? options.useKey : options.attackKey);
-                    case "release" -> context.getInput().releaseKey(options -> rest.equals("use") ? options.useKey : options.attackKey);
+                    case "hold" -> context.getInput().holdKey(options -> rest.equals("use") ? options.useKey : rest.equals("left") ? options.leftKey : rest.equals("right") ? options.rightKey : options.attackKey);
+                    case "release" -> context.getInput().releaseKey(options -> rest.equals("use") ? options.useKey : rest.equals("left") ? options.leftKey : rest.equals("right") ? options.rightKey : options.attackKey);
                     case "press" -> context.getInput().pressKey(options -> rest.equals("use") ? options.useKey : options.attackKey);
                     case "waypoint" -> context.runOnClient(client -> de.whitevisuals.Visuals.testWaypoint(client.player.getBlockPos().add(0, 0, Integer.parseInt(rest))));
                     case "menu" -> context.runOnClient(client -> de.whitevisuals.MenuScreen.testShow(rest));
                     case "wheel" -> context.runOnClient(client -> de.whitevisuals.Visuals.testWheel(rest));
                     case "mouse" -> context.getInput().setCursorPos(Double.parseDouble(rest.split(" ")[0]), Double.parseDouble(rest.split(" ")[1]));
+                    case "click" -> { // Klick an der Stelle des Zeigers
+                        context.getInput().setCursorPos(Double.parseDouble(rest.split(" ")[0]), Double.parseDouble(rest.split(" ")[1]));
+                        context.waitTicks(3);
+                        context.getInput().pressMouse(0);
+                    }
+                    case "write" -> { // Datei im Ordner whitevisuals ablegen: write <Pfad> <Inhalt>
+                        try {
+                            java.nio.file.Files.writeString(net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("whitevisuals").resolve(rest.split(" ", 2)[0]), rest.split(" ", 2)[1]);
+                        } catch (java.io.IOException error) {
+                            throw new AssertionError(error);
+                        }
+                    }
+                    case "type" -> context.getInput().typeChars(rest);
+                    case "enter" -> context.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
                     case "pick" -> context.runOnClient(client -> { // Inventarplatz wie im Auswahlrad gewählt
                         var stack = client.player.getInventory().getStack(Integer.parseInt(rest)).copy();
                         de.whitevisuals.Visuals.testPick(stack);

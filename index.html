@@ -6,12 +6,12 @@
   <meta name="theme-color" content="#000000">
   <!-- Adresse des Aetheris-Servers; leer = dieselbe Adresse wie diese Seite -->
   <meta name="wv-api" content="">
-  <meta name="wv-download" content="releases/v1.2.4/AetherisClient-Setup.exe">
+  <meta name="wv-download" content="releases/v1.2.5/AetherisClient-Setup.exe">
   <title>Aetheris Client – Fabric 1.21.11 Visual-Mod für Minecraft</title>
   <meta name="description" content="Aetheris Client ist eine reine Visual-Mod für Minecraft (Fabric 1.21.11): Optik, HUD und Animationen. Keine Cheats.">
   <link rel="icon" href="assets/icon-64.png" type="image/png">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="css/styles.css?v=20261244">
+  <link rel="stylesheet" href="css/styles.css?v=20261258">
   <script>
     try { if (localStorage.getItem('wv-theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
   </script>
@@ -88,7 +88,7 @@
         </div>
         <p class="x-meta" data-i18n="hero.w.meta"></p>
       </div>
-      <div class="wrap x-gui"><div class="am" data-amenu></div></div>
+      <div class="wrap x-gui" id="funktionen"><div class="am" data-amenu></div></div>
     </section>
 
     <!-- Echte Zahlen aus dem Mod und dem Shop -->
@@ -132,34 +132,6 @@
       </div>
     </section>
 
-
-    <!-- Alle Module: echte Liste aus dem Mod (js/modules-data.js), je Bereich, mit Suche; Klick öffnet die Beschreibung -->
-    <section class="x-sec" id="funktionen" aria-labelledby="modsTitle">
-      <div class="wrap">
-        <header class="x-head">
-          <h2 id="modsTitle" data-i18n="fx.title">Alles für Optik, Übersicht und Komfort</h2>
-          <p data-i18n="mods.sub"></p>
-        </header>
-        <div class="mods-bar">
-          <div class="tabs" role="group" data-i18n-aria="fx.cats" id="modTabs"></div>
-          <label class="mods-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input type="search" id="modSearch" data-i18n-ph="mods.search" placeholder="Suchen"></label>
-        </div>
-        <ul class="mods" id="modList"></ul>
-      </div>
-      <dialog class="mod-win" id="modWin" aria-labelledby="modWinName">
-        <div class="mod-win-top">
-          <span class="mod-ico mod-ico-lg" id="modWinIco" aria-hidden="true"></span>
-          <div><p class="mod-win-cat" id="modWinCat"></p><h3 id="modWinName"></h3></div>
-          <button class="island-btn mod-win-x" type="button" data-close data-i18n-aria="close" aria-label="Schließen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-        </div>
-        <figure class="mod-win-view" id="modWinView"></figure>
-        <p id="modWinText"></p>
-        <div class="mod-win-foot">
-          <span id="modWinOpts"></span>
-          <label class="mod-win-switch"><input type="checkbox" id="modWinOn"><i aria-hidden="true"></i><span data-i18n="mods.inconfig"></span></label>
-        </div>
-      </dialog>
-    </section>
 
     <!-- Mehr als Optik: vier Kacheln mit Oberflächen aus dem Client, als HTML nachgebaut (keine Spielbilder) -->
     <section class="x-sec" id="more" aria-labelledby="moreTitle">
@@ -405,22 +377,21 @@
   <div class="toast" id="toast" role="status" hidden></div>
   <noscript><p class="note wrap">JavaScript required / JavaScript wird benötigt.</p></noscript>
 
-  <script src="js/logic.js?v=20261244"></script>
-  <script src="js/modules-data.js?v=20261244"></script>
-  <script src="js/api.js?v=20261244"></script>
-  <script src="js/i18n.js?v=20261244"></script>
-  <script src="js/saturn.js?v=20261244"></script>
-  <script src="js/cosmetics.js?v=20261244"></script>
-  <script src="js/models.js?v=20261244"></script>
-  <script src="js/rigs.js?v=20261244"></script>
-  <script src="js/voxel.js?v=20261244"></script>
-  <script src="js/scene.js?v=20261244"></script>
-  <script src="js/visuals.js?v=20261244"></script>
-  <script src="js/showcase.js?v=20261244"></script>
-  <script src="js/modules.js?v=20261244"></script>
-  <script src="js/menu.js?v=20261244"></script>
-  <script src="js/aurora.js?v=20261244"></script>
-  <script src="js/footer-scene.js?v=20261244"></script>
-  <script src="js/app.js?v=20261244"></script>
+  <script src="js/logic.js?v=20261258"></script>
+  <script src="js/modules-data.js?v=20261258"></script>
+  <script src="js/api.js?v=20261258"></script>
+  <script src="js/i18n.js?v=20261258"></script>
+  <script src="js/saturn.js?v=20261258"></script>
+  <script src="js/cosmetics.js?v=20261258"></script>
+  <script src="js/models.js?v=20261258"></script>
+  <script src="js/rigs.js?v=20261258"></script>
+  <script src="js/voxel.js?v=20261258"></script>
+  <script src="js/scene.js?v=20261258"></script>
+  <script src="js/visuals.js?v=20261258"></script>
+  <script src="js/showcase.js?v=20261258"></script>
+  <script src="js/menu.js?v=20261258"></script>
+  <script src="js/aurora.js?v=20261258"></script>
+  <script src="js/footer-scene.js?v=20261258"></script>
+  <script src="js/app.js?v=20261258"></script>
 </body>
 </html>

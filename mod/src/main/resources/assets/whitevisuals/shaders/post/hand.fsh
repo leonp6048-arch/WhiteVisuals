@@ -21,6 +21,15 @@ float hand(vec2 uv) {
     return texture(InDepthSampler, uv).r < limit ? 1.0 : 0.0;
 }
 
+float solid(vec2 uv) {
+    return hand(uv);
+}
+
+/** weiche Maske für Opal */
+float veil(vec2 uv) {
+    return texture(NearSampler, uv).b;
+}
+
 #moj_import <whitevisuals:classic.glsl>
 
 vec3 rainbow(float x) {
@@ -171,25 +180,14 @@ void main() {
         color = mix(color, mix(tint, vec3(1.0), 0.55), edge * 0.9);
     }
     int auraStyle = mode == 7 ? 5 : int(texelFetch(ParamsSampler, ivec2(6, 0), 0).b * 255.0 + 0.5);
-    if (mode == 3 && classicStyle(auraStyle) && inside > 0.5) {
-        // der Gegenstand bleibt klar: ein Hauch Farbe und eine feine helle Kante
-        float line = 0.0;
-        for (int i = 0; i < 32; i++) {
-            float a = 6.2831853 * float(i) / 16.0;
-            if (hand(texCoord + vec2(cos(a), sin(a)) * radius * (i < 16 ? 0.5 : 1.0) * px) < 0.5) line = 1.0;
-        }
-        color = mix(mix(base.rgb, tint, fill * 0.25), mix(tint, vec3(1.0), 0.55), line);
-    } else if (mode == 3 && classicStyle(auraStyle)) {
-        color = classicAura(auraStyle, base.rgb, inside, time, width, glow, size, first, second);
-    } else if (mode == 3 || mode == 7) {
-        // Aura: Stil in Pixel 6 (Blau); Höhe und Tempo dort, Luftzug in Pixel 5 und 7
-        vec3 tune = texelFetch(ParamsSampler, ivec2(6, 0), 0).rgb;
-        vec2 lean = texelFetch(ParamsSampler, ivec2(5, 0), 0).rg * 2.0 - 1.0;
-        vec4 look = aura(auraStyle, texCoord, size.x / size.y, time * (0.35 + 1.6 * tune.g), handRise(), lean, first, second);
-        float alpha = look.a * (0.3 + 0.7 * glow);
-        if (inside > 0.5) alpha *= 0.08 + 0.55 * halo; // der Gegenstand selbst bleibt zu sehen
-        color = mix(base.rgb, look.rgb, alpha * 0.8) + look.rgb * alpha * 0.28;
-        color = color / (1.0 + max(color - 1.0, 0.0)); // weiche Obergrenze
+    if (mode == 3 || mode == 7) {
+        // Aura: Höhe und Tempo in Pixel 6, Luftzug in Pixel 5 und 7
+        auraTune = texelFetch(ParamsSampler, ivec2(6, 0), 0).rgb;
+        auraLean = texelFetch(ParamsSampler, ivec2(5, 0), 0).rg * 2.0 - 1.0;
+        vec3 history = texelFetch(ParamsSampler, ivec2(7, 0), 0).rgb;
+        auraTip = history.rg * 2.0 - 1.0;
+        auraPace = history.b;
+        color = fireAura(auraStyle, base.rgb, inside, halo, time, width, glow, fill, size, handRise(), first, second);
     } else if (inside < 0.5) {
         // Leuchten außerhalb
         color = base.rgb + tint * pow(halo, 1.8) * glow * 0.8;

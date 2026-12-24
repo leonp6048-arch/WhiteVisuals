@@ -773,14 +773,14 @@ public final class Visuals {
             }
         }
         // Feuer-Leuchten lässt leuchtende Freunde aus, sonst überdeckt es ihr Freunde-Leuchten
-        fireHeight = 0;
+        net.minecraft.entity.Entity burning = null; // die größte brennende Gestalt im Bild
         if (on("fireaura")) {
             int base = settings.color("fireaura.color"), hit = settings.color("fireaura.hit");
             if (settings.get("fireaura.who").equals("players")) {
                 for (var player : client.world.getPlayers()) {
                     if (player != client.player && !glowingFriends.contains(player.getId()) && player.squaredDistanceTo(client.player) < 40 * 40 && visible(client, player)) {
                         next.put(player.getId(), (player == target ? Ui.mix(base, hit, Stats.hitFade()) : base) | 0x010000);
-                        fireHeight = Math.max(fireHeight, apparent(client, player));
+                        if (burning == null || apparent(client, player) > apparent(client, burning)) burning = player;
                     }
                 }
                 fireShow = 1;
@@ -800,10 +800,11 @@ public final class Visuals {
                 fireShow = fireFade * fireFade * (3 - 2 * fireFade);
                 if (fireTarget != null) {
                     next.put(fireTarget.getId(), Ui.mix(base, hit, fireTarget == target ? Stats.hitFade() : 0) | 0x010000);
-                    fireHeight = apparent(client, fireTarget);
+                    burning = fireTarget;
                 }
             }
         }
+        fireBody = burning;
         // Unsichtbare (Trank, Zuschauer) bekommen nie einen Umriss: sonst verriete er sie
         next.keySet().removeIf(id -> {
             var entity = client.world.getEntityById(id);
@@ -817,13 +818,34 @@ public final class Visuals {
     private static long fireShowAt;
     private static net.minecraft.entity.LivingEntity fireTarget;
 
-    /** Höhe der größten brennenden Gestalt als Anteil der Bildhöhe: Flammen wachsen mit ihr, statt weit weg turmhoch aufzusteigen */
-    private static float fireHeight;
+    /** Größte brennende Gestalt: ihr Feuer wächst mit ihr im Bild und hängt an ihrer Mitte */
+    private static net.minecraft.entity.Entity fireBody, windBody;
+    private static float fireHeight, fireX, fireY;
+    private static final HandShader.Wind fireWind = new HandShader.Wind();
 
+    /** Höhe im Bild als Anteil der Bildhöhe */
     private static float apparent(net.minecraft.client.MinecraftClient client, net.minecraft.entity.Entity entity) {
-        double distance = Math.max(0.5, Math.sqrt(entity.squaredDistanceTo(client.gameRenderer.getCamera().getCameraPos())));
-        double fov = Math.toRadians(client.options.getFov().getValue());
-        return (float) Math.min(1, entity.getHeight() / (2 * distance * Math.tan(fov / 2)));
+        double distance = Math.max(0.5, entity.getLerpedPos(client.getRenderTickCounter().getTickProgress(false)).distanceTo(client.gameRenderer.getCamera().getCameraPos()));
+        return (float) Math.min(1, entity.getHeight() * Tags.zoom() / distance);
+    }
+
+    private static void placeFire(net.minecraft.client.MinecraftClient client) {
+        if (fireBody == null) return;
+        fireHeight = apparent(client, fireBody);
+        var middle = fireBody.getLerpedPos(client.getRenderTickCounter().getTickProgress(false)).add(0, fireBody.getHeight() / 2, 0);
+        float[] at = Tags.screen(middle);
+        if (at != null) {
+            fireX = at[0];
+            fireY = at[1];
+        }
+        fireWind.move(fireBody.getX() - fireBody.lastX, fireBody.getY() - fireBody.lastY, fireBody.getZ() - fireBody.lastZ,
+            client.gameRenderer.getCamera().getYaw(), settings.number("fireaura.sway") / 100f, fireBody != windBody);
+        windBody = fireBody;
+    }
+
+    /** −2…3 Bildbreiten in 16 Bit */
+    private static int wide16(float value) {
+        return Math.round(Math.clamp((value + 2) / 5, 0f, 1f) * 65535);
     }
 
     /** Spieler-Leuchten: Basic (weiß), eigene Farbe, Regenbogen (läuft), Teamfarbe (sonst eigene) */
@@ -875,17 +897,24 @@ public final class Visuals {
     static void entityParams(net.minecraft.client.MinecraftClient client) {
         if (outlines.isEmpty()) return;
         ensureEntityParams(client);
+        placeFire(client);
+        int x = wide16(fireX), y = wide16(fireY), high = Math.round(fireHeight * 65535);
         // Leucht-Stil: Spieler-Leuchten bestimmt ihn, sonst Freunde-Leuchten
         boolean glow = on("playerglow") ? settings.get("playerglow.style").equals("glow") : on("friendglow") && !settings.get("friendglow.style").equals("outline");
         entityParams.set(
             (PostShader.byteOf(settings.number("playerglow.width") / 20f) << 16) | (PostShader.byteOf(settings.number("playerglow.softness") / 100f) << 8)
                 | PostShader.byteOf(settings.number("playerglow.brightness") / 100f),
             (PostShader.byteOf(settings.number("fireaura.size") / 200f) << 16) | (PostShader.byteOf(settings.number("fireaura.intensity") / 100f) << 8)
-                | PostShader.byteOf(fireHeight),
+                | high >> 8,
             PostShader.clock(),
             (glow ? 0xFF0000 : 0) | HandShader.fireStyle(settings) << 8 | PostShader.byteOf(far(client)),
             settings.color("fireaura.color2"),
-            rgb(fireShow, settings.number("fireaura.height") / 100f, settings.number("fireaura.speed") / 100f));
+            rgb(fireShow, settings.number("fireaura.height") / 100f, settings.number("fireaura.speed") / 100f),
+            x << 8 | y >> 8,
+            (y & 255) << 16 | HandShader.packedWind(fireWind.rootX, fireWind.rootY) >> 8,
+            HandShader.packedWind(fireWind.tipX, fireWind.tipY) | PostShader.byteOf(fireWind.pace),
+            high & 255,
+            settings.color("fireaura.color"));
     }
 
     /** Nur die eigenen Effekte zeigen: Spiel-Partikel weglassen, die WhiteVisuals ersetzt */
@@ -1356,7 +1385,6 @@ public final class Visuals {
     /** Bildlook über der fertigen Welt (Modul „Shader“) */
     public static void afterWorld(net.minecraft.client.MinecraftClient client, net.minecraft.client.util.memory.ObjectAllocator pool) {
         if (client.world == null) return;
-        entityParams(client);
         // Himmel: ganze Welt in eine Farbe tönen (sky.worldtint), vor Jahreszeit und Bildlook
         if (on("sky") && settings.number("sky.worldtintstrength") > 0) {
             int tint = Ui.mix(0xFFFFFF, settings.color("sky.worldtint"), settings.number("sky.worldtintstrength") / 100f);

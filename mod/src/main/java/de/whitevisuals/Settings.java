@@ -157,7 +157,15 @@ public final class Settings {
     private boolean read(Path source) {
         try {
             if (!Files.isRegularFile(source) || Files.size(source) > MAX_BYTES) return false;
-            JsonObject root = JsonParser.parseString(Files.readString(source, StandardCharsets.UTF_8)).getAsJsonObject();
+            return read(Files.readString(source, StandardCharsets.UTF_8));
+        } catch (IOException error) {
+            return false;
+        }
+    }
+
+    private boolean read(String json) {
+        try {
+            JsonObject root = JsonParser.parseString(json).getAsJsonObject();
             Set<String> nextModules = new LinkedHashSet<>();
             // Der Launcher schreibt keine Module: dann gelten die Vorgaben
             if (root.has("modules")) {
@@ -204,7 +212,7 @@ public final class Settings {
             values = nextValues;
             clearCaches();
             return true;
-        } catch (IOException | RuntimeException error) {
+        } catch (RuntimeException error) {
             return false;
         }
     }
@@ -228,27 +236,19 @@ public final class Settings {
     }
 
     private boolean write(Path target, JsonObject root) {
-        try {
-            JsonArray list = new JsonArray();
-            modules.forEach(list::add);
-            JsonObject stored = new JsonObject();
-            values.forEach(stored::addProperty);
-            root.addProperty("client", "WhiteVisuals");
-            root.addProperty("plus", true);
-            root.addProperty("sounds2", true);
-            root.addProperty("anim2", true);
-            root.addProperty("hands2", true);
-            root.addProperty("fog2", true);
-            root.add("modules", list);
-            root.add("settings", stored);
-            Files.createDirectories(target.getParent());
-            Path temp = target.resolveSibling(target.getFileName() + ".tmp");
-            Files.writeString(temp, new GsonBuilder().setPrettyPrinting().create().toJson(root), StandardCharsets.UTF_8);
-            Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
-            return true;
-        } catch (IOException error) {
-            return false;
-        }
+        return store(target, content(root));
+    }
+
+    private String content(JsonObject root) {
+        JsonArray list = new JsonArray();
+        modules.forEach(list::add);
+        JsonObject stored = new JsonObject();
+        values.forEach(stored::addProperty);
+        root.addProperty("client", "WhiteVisuals");
+        for (String flag : FLAGS) root.addProperty(flag, true);
+        root.add("modules", list);
+        root.add("settings", stored);
+        return new GsonBuilder().setPrettyPrinting().create().toJson(root);
     }
 
     /* ---------- Configs: benannte Stände unter whitevisuals/configs ---------- */
@@ -299,6 +299,38 @@ public final class Settings {
         String stem = base == null ? "" : base.strip();
         if (stem.length() > 20 || !validPreset(stem)) stem = "Import";
         if (json == null || json.length() > MAX_BYTES || presets().size() >= MAX_PRESETS) return null;
+        // Verschlossen: unverändert ablegen, geprüft wird der Inhalt beim Öffnen
+        String clean = locked(json) ? json : clean(json);
+        if (clean == null) return null;
+        for (int n = 1; n <= MAX_PRESETS + 1; n++) {
+            String name = n == 1 ? stem : stem + " " + n;
+            if (Files.exists(preset(name))) continue;
+            return store(name, clean) ? name : null;
+        }
+        return null;
+    }
+
+    private boolean store(String name, String json) {
+        return store(preset(name), json);
+    }
+
+    /** Erst daneben schreiben, dann tauschen: bricht etwas ab, bleibt die alte Datei heil */
+    private static boolean store(Path target, String json) {
+        try {
+            Files.createDirectories(target.getParent());
+            Path temp = target.resolveSibling(target.getFileName() + ".tmp");
+            Files.writeString(temp, json, StandardCharsets.UTF_8);
+            Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
+            return true;
+        } catch (IOException error) {
+            return false;
+        }
+    }
+
+    private static final List<String> FLAGS = List.of("plus", "sounds2", "anim2", "hands2", "fog2");
+
+    /** Config aus fremder Hand: nur bekannte Module und gültige Werte; null, wenn es keine Config ist */
+    private static String clean(String json) {
         JsonObject root;
         try {
             root = JsonParser.parseString(json).getAsJsonObject();
@@ -327,18 +359,81 @@ public final class Settings {
         clean.addProperty("client", "WhiteVisuals");
         clean.add("modules", modules);
         clean.add("settings", values);
-        for (int n = 1; n <= MAX_PRESETS + 1; n++) {
-            String name = n == 1 ? stem : stem + " " + n;
-            if (Files.exists(preset(name))) continue;
-            try {
-                Files.createDirectories(preset(name).getParent());
-                Files.writeString(preset(name), new GsonBuilder().setPrettyPrinting().create().toJson(clean), StandardCharsets.UTF_8);
-                return name;
-            } catch (IOException error) {
-                return null;
-            }
+        // Merker der einmaligen Umstellungen: ohne sie schaltet das Laden Module von selbst ein
+        for (String flag : FLAGS) if (root.has(flag)) clean.addProperty(flag, true);
+        return new GsonBuilder().setPrettyPrinting().create().toJson(clean);
+    }
+
+    /* ---------- Schloss: der Inhalt der Config steht nur verschlüsselt in der Datei (Verfahren in ConfigLock) ---------- */
+
+    static boolean locked(String json) {
+        return ConfigLock.id(json) != null;
+    }
+
+    boolean lockedPreset(String name) {
+        return locked(exportPreset(name));
+    }
+
+    /** Schlüssel, die auf diesem PC schon einmal gepasst haben, je Schloss; nie Teil der Config selbst */
+    private Path keyFile() {
+        return file.resolveSibling("config-keys.json");
+    }
+
+    private JsonObject keys() {
+        try {
+            return JsonParser.parseString(Files.readString(keyFile(), StandardCharsets.UTF_8)).getAsJsonObject();
+        } catch (IOException | RuntimeException none) {
+            return new JsonObject();
         }
-        return null;
+    }
+
+    /** Bekannter Schlüssel einer verschlossenen Config oder null */
+    String keyOf(String name) {
+        String id = ConfigLock.id(exportPreset(name));
+        JsonElement key = id == null ? null : keys().get(id);
+        return key != null && key.isJsonPrimitive() ? key.getAsString() : null;
+    }
+
+    private boolean remember(String locked, String key) {
+        JsonObject keys = keys();
+        keys.addProperty(ConfigLock.id(locked), key);
+        return store(keyFile(), keys.toString());
+    }
+
+    /** Lesbarer Inhalt; null, wenn die Config verschlossen ist und der Schlüssel fehlt oder nicht passt */
+    String openPreset(String name) {
+        String json = exportPreset(name);
+        if (!locked(json)) return json;
+        String key = keyOf(name), open = key == null ? null : ConfigLock.open(json, key);
+        return open == null ? null : clean(open);
+    }
+
+    /** Verschließt eine offene Config; liefert den neuen Schlüssel oder null */
+    String lockPreset(String name) {
+        String json = exportPreset(name);
+        if (json == null || locked(json) || clean(json) == null) return null;
+        String key = ConfigLock.newKey();
+        return lock(name, json, key) ? key : null;
+    }
+
+    /** Erst den Schlüssel merken, dann die Datei ersetzen: sonst könnte niemand sie mehr öffnen */
+    private boolean lock(String name, String json, String key) {
+        String locked = ConfigLock.lock(json, key);
+        return locked != null && locked.length() <= MAX_BYTES && remember(locked, key) && store(name, locked);
+    }
+
+    /** Prüft den Schlüssel und merkt ihn sich, wenn er passt */
+    boolean unlockPreset(String name, String key) {
+        String json = exportPreset(name), typed = ConfigLock.normal(key);
+        if (!locked(json) || typed == null) return false;
+        String open = ConfigLock.open(json, typed);
+        return open != null && clean(open) != null && remember(json, typed);
+    }
+
+    /** Nimmt das Schloss ab; der Schlüssel muss bekannt sein */
+    boolean removeLock(String name) {
+        String open = lockedPreset(name) ? openPreset(name) : null;
+        return open != null && store(name, open);
     }
 
     boolean renamePreset(String from, String to) {
@@ -353,11 +448,15 @@ public final class Settings {
 
     boolean savePreset(String name) {
         if (!validPreset(name) || (!Files.exists(preset(name)) && presets().size() >= MAX_PRESETS)) return false;
-        return write(preset(name), new JsonObject());
+        if (!lockedPreset(name)) return write(preset(name), new JsonObject());
+        // Verschlossene Config überschreiben: nur mit passendem Schlüssel, und sie bleibt verschlossen
+        String key = openPreset(name) == null ? null : keyOf(name);
+        return key != null && lock(name, content(new JsonObject()), key);
     }
 
     boolean loadPreset(String name) {
-        if (!validPreset(name) || !read(preset(name))) return false;
+        String json = openPreset(name);
+        if (json == null || json.length() > MAX_BYTES || !read(json)) return false;
         dirty = true;
         save();
         return true;

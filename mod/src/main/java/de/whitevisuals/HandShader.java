@@ -99,7 +99,7 @@ final class HandShader {
         };
     }
 
-    private static int packedWind(float x, float y) {
+    static int packedWind(float x, float y) {
         return (PostShader.byteOf(0.5f + x * 0.5f) << 16) | (PostShader.byteOf(0.5f + y * 0.5f) << 8);
     }
 
@@ -150,6 +150,29 @@ final class HandShader {
         veilTipX += (veilRootX - veilTipX) * tip;
         veilTipY += (veilRootY - veilTipY) * tip;
         veilPace += ((float) Math.min(1, velocity.horizontalLength() * 3.2) - veilPace) * tip;
+    }
+
+    /** Luftzug an einer brennenden Gestalt: wie an der Hand, nur aus ihrer eigenen Bewegung (Blöcke je Tick) */
+    static final class Wind {
+        float rootX, rootY, tipX, tipY, pace;
+        private long frame;
+
+        void move(double x, double y, double z, float cameraYaw, float sway, boolean reset) {
+            long now = System.nanoTime();
+            if (reset || now - frame > 350_000_000L) rootX = rootY = tipX = tipY = pace = 0;
+            float seconds = Math.clamp((now - frame) / 1e9f, 0.001f, 0.1f);
+            frame = now;
+            double yaw = Math.toRadians(cameraYaw), sideways = x * -Math.cos(yaw) + z * -Math.sin(yaw);
+            boolean opal = fireStyle(Visuals.settings) == 3; // Opal zählt die Richtung andersherum (siehe lean)
+            float goalX = (float) Math.clamp(sideways * (opal ? -2.8 * sway : 5 * (0.4 + sway)) + (opal ? 0 : Math.sin(now * 4.8e-9) * 0.055 * sway), -1, 1);
+            float goalY = (float) Math.clamp(-y * (opal ? 1.5 : 0.7) * sway, -1, 1);
+            float root = 1 - (float) Math.exp(-seconds * 12), tip = 1 - (float) Math.exp(-seconds * 4.8);
+            rootX += (goalX - rootX) * root;
+            rootY += (goalY - rootY) * root;
+            tipX += (rootX - tipX) * tip;
+            tipY += (rootY - tipY) * tip;
+            pace += ((float) Math.min(1, Math.hypot(x, z) * 3.2) - pace) * tip;
+        }
     }
 
     private static Method instance, inUse;

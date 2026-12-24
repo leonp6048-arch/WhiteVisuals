@@ -4,12 +4,12 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.texture.NativeImageBackedTexture;
 import net.minecraft.util.Identifier;
 
-/** 8×1-Textur mit Werten für einen Shader, den das Spiel selbst startet (z. B. den Umriss-Shader) */
+/** 11×1-Textur mit Werten für einen Shader, den das Spiel selbst startet (z. B. den Umriss-Shader) */
 final class NativeParams {
     private final NativeImageBackedTexture texture;
 
     NativeParams(MinecraftClient client, String name) {
-        texture = new NativeImageBackedTexture("whitevisuals " + name, 8, 1, true);
+        texture = new NativeImageBackedTexture("whitevisuals " + name, 11, 1, true);
         client.getTextureManager().registerTexture(Identifier.of("whitevisuals", "textures/effect/" + name + "_params.png"), texture);
     }
 

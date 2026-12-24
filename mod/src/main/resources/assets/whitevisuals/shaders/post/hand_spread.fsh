@@ -20,20 +20,14 @@ void main() {
     ivec2 reach = ivec2(ceil(wide / aspect * 192.0), ceil(wide * 108.0)) + 1;
     ivec2 side = reach;
     int below = reach.y, above = reach.y;
-    if (mode == 3 || mode == 7) { // Flammen, Schleier und Rauch steigen auf und wehen zur Seite
-        side.x += int(ceil(0.32 / aspect * 192.0));
-        below += int(ceil(handRise() * 1.35 * 108.0)) + 1;
-        above += int(ceil(0.06 * 108.0));
-    }
-
     vec3 tune = texelFetch(ParamsSampler, ivec2(6, 0), 0).rgb;
-    int style = mode == 3 ? int(tune.b * 255.0 + 0.5) : -1;
-    if (classicStyle(style)) { // so weit tastet classic.glsl
-        float width = texelFetch(ParamsSampler, ivec2(3, 0), 0).b * 10.0;
-        float height = style == 3 ? 0.45 + 0.25 * tune.r : style == 2 ? (0.07 + 0.12 * tune.r) * clamp(width / 3.5, 0.5, 2.0) : 0.12 + 0.5 * tune.r;
-        side.x = max(side.x, int(ceil((style == 2 ? height : 0.57) / aspect * 192.0)) + 1);
-        below = max(below, int(ceil(height * 108.0)) + 2);
-        if (style != 0) above = max(above, below);
+    int style = mode == 7 ? 5 : mode == 3 ? int(tune.b * 255.0 + 0.5) : -1;
+    if (style >= 0) {
+        vec3 far = fireReach(style, texelFetch(ParamsSampler, ivec2(3, 0), 0).b * 10.0, tune.r, handRise(),
+            texelFetch(ParamsSampler, ivec2(5, 0), 0).rg * 2.0 - 1.0, texelFetch(ParamsSampler, ivec2(7, 0), 0).rg * 2.0 - 1.0, texelFetch(ParamsSampler, ivec2(7, 0), 0).b);
+        side.x += int(ceil(far.x / aspect * 192.0));
+        below += int(ceil(far.y * 108.0)) + 1;
+        above += int(ceil(far.z * 108.0));
     }
 
     ivec2 cell = ivec2(gl_FragCoord.xy), last = ivec2(191, 107);
