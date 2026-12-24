@@ -2393,7 +2393,7 @@ public final class HudGameTest implements FabricClientGameTest {
             world.getServer().runCommand("give @a minecraft:splash_potion[minecraft:potion_contents={potion:\"minecraft:healing\"}] 3");
             world.getServer().runCommand("give @a minecraft:potion[minecraft:potion_contents={potion:\"minecraft:swiftness\"}] 2");
             context.waitTicks(5);
-            context.runOnClient(client -> de.whitevisuals.Visuals.testWheel());
+            context.runOnClient(client -> de.whitevisuals.Visuals.testWheel("potions"));
             context.waitTicks(5);
             context.takeScreenshot("swapwheel");
             context.runOnClient(client -> client.setScreen(null));
@@ -2670,6 +2670,22 @@ public final class HudGameTest implements FabricClientGameTest {
                     case "press" -> context.getInput().pressKey(options -> rest.equals("use") ? options.useKey : options.attackKey);
                     case "waypoint" -> context.runOnClient(client -> de.whitevisuals.Visuals.testWaypoint(client.player.getBlockPos().add(0, 0, Integer.parseInt(rest))));
                     case "menu" -> context.runOnClient(client -> de.whitevisuals.MenuScreen.testShow(rest));
+                    case "wheel" -> context.runOnClient(client -> de.whitevisuals.Visuals.testWheel(rest));
+                    case "mouse" -> context.getInput().setCursorPos(Double.parseDouble(rest.split(" ")[0]), Double.parseDouble(rest.split(" ")[1]));
+                    case "pick" -> context.runOnClient(client -> { // Inventarplatz wie im Auswahlrad gewählt
+                        var stack = client.player.getInventory().getStack(Integer.parseInt(rest)).copy();
+                        de.whitevisuals.Visuals.testPick(stack);
+                    });
+                    case "items" -> context.runOnClient(client -> { // Inventar ins Protokoll
+                        StringBuilder all = new StringBuilder("ITEMS " + rest + ": selected=" + client.player.getInventory().getSelectedSlot());
+                        for (int i = 0; i < client.player.getInventory().size(); i++) {
+                            var stack = client.player.getInventory().getStack(i);
+                            if (!stack.isEmpty()) all.append(" ").append(i).append("=").append(stack.getCount()).append("x").append(stack.getName().getString());
+                        }
+                        long thrown = 0;
+                        for (var entity : client.world.getEntities()) if (entity instanceof net.minecraft.entity.projectile.thrown.PotionEntity) thrown++;
+                        System.out.println(all + " thrown=" + thrown);
+                    });
                     case "player" -> context.runOnClient(client -> { // Name und Abstand nach vorn
                         String[] who = rest.split(" ");
                         var p = new net.minecraft.client.network.OtherClientPlayerEntity(client.world, new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), who[0]));

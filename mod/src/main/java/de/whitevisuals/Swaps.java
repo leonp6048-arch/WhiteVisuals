@@ -84,12 +84,12 @@ public final class Swaps {
         }
         fastXp(client, settings, free);
         if (free && settings.enabled("elytraswap") && pressed(client, settings, "elytraswap.swap")) elytraSwap(client);
-        // Auswahlrad für Tränke und Pfeile
+        // Auswahlrad für Tränke, Pfeile und Totems
         if (free && settings.enabled("swapwheel")) {
-            for (String kind : new String[] {"potions", "arrows"}) {
+            for (String kind : new String[] {"potions", "arrows", "totems"}) {
                 if (!pressed(client, settings, "swapwheel." + kind)) continue;
-                SwapWheelScreen wheel = new SwapWheelScreen(kind.equals("arrows"), Math.round(settings.number("swapwheel." + kind)));
-                client.setScreen(wheel);
+                client.setScreen(new SwapWheelScreen(kind, Math.round(settings.number("swapwheel." + kind))));
+                break; // zwei Tasten im selben Tick: nur ein Rad
             }
         }
     }
@@ -151,6 +151,28 @@ public final class Swaps {
             client.interactionManager.clickSlot(handler.syncId, slot, offhand ? OFFHAND_BUTTON : inventory.getSelectedSlot(), SlotActionType.SWAP, player);
             return;
         }
+    }
+
+    /** Einmal werfen, aus Zweithand, Schnellleiste oder Inventar; danach liegt alles wieder wie vorher und das alte Fach ist gewählt */
+    static void toss(MinecraftClient client, Predicate<ItemStack> wanted) {
+        PlayerEntity player = client.player;
+        if (wanted.test(player.getOffHandStack())) {
+            client.interactionManager.interactItem(player, Hand.OFF_HAND);
+            player.swingHand(Hand.OFF_HAND);
+            return;
+        }
+        var inventory = player.getInventory();
+        int before = inventory.getSelectedSlot(), from = -1;
+        for (int i = 0; i < 36 && from < 0; i++) if (wanted.test(inventory.getStack(i))) from = i;
+        if (from < 0) return;
+        var handler = player.playerScreenHandler;
+        if (from < 9) inventory.setSelectedSlot(from);
+        else if (player.currentScreenHandler != handler || !handler.getCursorStack().isEmpty()) return;
+        else client.interactionManager.clickSlot(handler.syncId, from, before, SlotActionType.SWAP, player);
+        client.interactionManager.interactItem(player, Hand.MAIN_HAND);
+        player.swingHand(Hand.MAIN_HAND);
+        if (from < 9) inventory.setSelectedSlot(before);
+        else client.interactionManager.clickSlot(handler.syncId, from, before, SlotActionType.SWAP, player);
     }
 
     /** Für den Spieltest: Fast-Swap-Taste eines Gegenstands wie per Druck */

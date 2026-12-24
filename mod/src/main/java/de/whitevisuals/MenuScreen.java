@@ -1540,6 +1540,7 @@ public final class MenuScreen extends Screen {
     }
 
     private static String label(Catalog.Option option) {
+        if (option.key().startsWith("swapwheel.") && !option.key().endsWith(".key")) return tr("whitevisuals." + option.key()); // „arrows“ heißt anderswo etwas anderes
         return tr("whitevisuals.option." + option.key().substring(option.key().indexOf('.') + 1));
     }
 

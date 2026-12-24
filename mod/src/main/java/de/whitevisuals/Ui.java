@@ -35,7 +35,7 @@ final class Ui {
 
     static final Identifier HUE = id("textures/gui/hue.png");
     static final Identifier RAMP = id("textures/gui/ramp.png");
-    private static final Identifier DISC = id("textures/gui/disc.png");
+    static final Identifier DISC = id("textures/gui/disc.png");
     private static final Identifier[] RINGS = {id("textures/gui/ring1.png"), id("textures/gui/ring2.png"), id("textures/gui/ring3.png")};
     private static final Map<Integer, Style> FONTS = new HashMap<>();
 
