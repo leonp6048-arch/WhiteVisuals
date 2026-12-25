@@ -20,6 +20,9 @@ The nested jars can be replaced: Fabric Loader prefers a newer version of the sa
 
 ## Fonts (rendered into textures)
 
+Inter, Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter),
+SIL Open Font License 1.1 (OFL-1.1.txt).
+
 Manrope, Copyright 2019 The Manrope Project Authors (https://github.com/googlefonts/manrope),
 SIL Open Font License 1.1 (OFL-1.1.txt).
 

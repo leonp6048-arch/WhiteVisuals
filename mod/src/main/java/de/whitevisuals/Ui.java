@@ -88,21 +88,23 @@ final class Ui {
      */
     static String spaced(String value, int weight, int size) {
         StringBuilder out = new StringBuilder(value.length() * 2);
-        float gap = 0; // Tausendstel Geviert seit der letzten Tinte
+        float gap = 0, edge = 1; // gap: Tausendstel Geviert seit der letzten Tinte; edge: wie viel ihrer letzten Pixelspalte sie füllt
         boolean first = true, blank = false;
         for (int i = 0; i < value.length(); i++) {
             char c = value.charAt(i);
             if (c == ' ') {
-                gap += 300;
+                gap += 250;
                 blank = true;
                 continue;
             }
             int side = c < SIDES.length ? SIDES[c] - 1 : GlyphSides.CHARS.indexOf(c);
             int pixels = Math.round((gap + (side < 0 ? 0 : GlyphSides.LEFT[weight][side])) * size / 1000);
-            if (!first && !blank) pixels = Math.max(1, pixels); // Buchstaben dürfen nicht zusammenkleben
+            if (!first && !blank) pixels = Math.max(edge < 0.5f ? 0 : 1, pixels); // Buchstaben dürfen nicht zusammenkleben
             shift(out, first ? pixels : pixels - 1);
             out.append(c);
-            gap = side < 0 ? 1000f / size : GlyphSides.RIGHT[weight][side]; // fremdes Zeichen: bringt seinen Abstand mit
+            float ink = side < 0 ? 1 : GlyphSides.INK[weight][side] * size / 1000f, box = (float) Math.max(1, Math.ceil(ink));
+            edge = 1 - (box - ink);
+            gap = side < 0 ? 1000f / size : GlyphSides.RIGHT[weight][side] - (box - ink) * 1000 / size; // fremdes Zeichen: bringt seinen Abstand mit
             first = blank = false;
         }
         if (blank) shift(out, Math.round(gap * size / 1000) - (first ? 0 : 1));
@@ -165,7 +167,7 @@ final class Ui {
     private static final Identifier SCRIPT_SMALL = id("textures/gui/pinyon16.png");
     private static final Identifier SCRIPT_LARGE = id("textures/gui/pinyon32.png");
 
-    // Preserve the label slot and use Manrope for unsupported scripts.
+    // Preserve the label slot and use Inter for unsupported scripts.
     static void signature(DrawContext context, String value, float x, float y, int argb) {
         int tint = faded(argb);
         if ((tint >>> 24) < 4 || value.isEmpty()) return;

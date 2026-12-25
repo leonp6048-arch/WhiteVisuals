@@ -25,6 +25,7 @@
     "RenderLayerInvoker",
     "CreativeStyleMixin",
     "CullMixin",
+    "DeathSmokeMixin",
     "EquipDipMixin",
     "FogRendererMixin",
     "FriendNameMixin",

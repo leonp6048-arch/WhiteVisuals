@@ -15,6 +15,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 abstract class CullMixin {
     @Inject(method = "shouldRender", at = @At("RETURN"), cancellable = true)
     private void whitevisuals$cull(Entity entity, Frustum frustum, double x, double y, double z, CallbackInfoReturnable<Boolean> info) {
+        if (Visuals.fallen(entity)) { // Kill-Effekt zeichnet die Gestalt selbst (in Stücken)
+            info.setReturnValue(false);
+            return;
+        }
         // Removals „Karten“: Rahmen mit Karten nicht zeichnen (spart viel bei Kartenwänden)
         if (entity instanceof net.minecraft.entity.decoration.ItemFrameEntity frame && frame.getHeldItemStack().isOf(net.minecraft.item.Items.FILLED_MAP) && Visuals.removed("maps")) {
             info.setReturnValue(false);

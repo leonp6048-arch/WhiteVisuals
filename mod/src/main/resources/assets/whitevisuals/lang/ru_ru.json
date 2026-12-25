@@ -361,7 +361,7 @@
   "whitevisuals.desc.crosshair": "Свой прицел.",
   "whitevisuals.desc.targetfx": "Светящаяся отметка вокруг цели: дуги, треугольники, цилиндр, скобки, контур, кристаллы, куб.",
   "whitevisuals.desc.particles": "Осколки, световые дуги, звёзды, круги, кубы или ромбы при ударах, с переходом цвета.",
-  "whitevisuals.desc.jump": "Фигура на земле при прыжке: кольцо, звезда, куб, шестиугольник, волны, лучи.",
+  "whitevisuals.desc.jump": "Фигура на земле при прыжке: неоновый круг, частицы, блоковая и шейдерная волна, иней, лотос и другие.",
   "whitevisuals.desc.trails": "След позади: лента, линия, волна, точки, звёзды или кубы.",
   "whitevisuals.desc.hat": "Светящаяся шляпа, видна со стороны.",
   "whitevisuals.desc.hitcolor": "Цвет поражённых существ.",
@@ -2011,5 +2011,14 @@
   "whitevisuals.group.nofriends": "Все друзья уже здесь, или их пока нет",
   "whitevisuals.group.points": "Метки группы",
   "whitevisuals.group.keep": "Сохранить",
-  "whitevisuals.group.you": "ты"
+  "whitevisuals.group.you": "ты",
+  "whitevisuals.choice.cards": "Игральные карты",
+  "whitevisuals.choice.icestatue": "Ледяная статуя",
+  "whitevisuals.choice.neonring": "Неоновый круг",
+  "whitevisuals.choice.starburst": "Только частицы",
+  "whitevisuals.choice.ringburst": "Круг + частицы",
+  "whitevisuals.choice.blockwave": "Блоковая волна",
+  "whitevisuals.choice.shaderwave": "Шейдер-волна",
+  "whitevisuals.choice.hoarfrost": "Иней",
+  "whitevisuals.choice.lotus": "Лотос"
 }

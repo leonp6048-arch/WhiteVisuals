@@ -361,7 +361,7 @@
   "whitevisuals.desc.crosshair": "Власний приціл.",
   "whitevisuals.desc.targetfx": "Сяйлива позначка навколо цілі: дуги, трикутники, циліндр, дужки, контур, кристали, куб.",
   "whitevisuals.desc.particles": "Уламки, світлові дуги, зірки, кола, куби чи ромби при ударах, з переходом кольору.",
-  "whitevisuals.desc.jump": "Фігура на землі при стрибку: кільце, зірка, куб, шестикутник, хвилі, промені.",
+  "whitevisuals.desc.jump": "Фігура на землі при стрибку: неонове коло, частинки, блокова та шейдерна хвиля, іній, лотос тощо.",
   "whitevisuals.desc.trails": "Слід позаду: стрічка, лінія, хвиля, точки, зірки чи куби.",
   "whitevisuals.desc.hat": "Сяйливий капелюх, видно ззовні.",
   "whitevisuals.desc.hitcolor": "Колір уражених істот.",
@@ -2011,5 +2011,14 @@
   "whitevisuals.group.nofriends": "Усі друзі вже тут або їх ще немає",
   "whitevisuals.group.points": "Мітки групи",
   "whitevisuals.group.keep": "Зберегти",
-  "whitevisuals.group.you": "ти"
+  "whitevisuals.group.you": "ти",
+  "whitevisuals.choice.cards": "Гральні карти",
+  "whitevisuals.choice.icestatue": "Крижана статуя",
+  "whitevisuals.choice.neonring": "Неонове коло",
+  "whitevisuals.choice.starburst": "Лише частинки",
+  "whitevisuals.choice.ringburst": "Коло + частинки",
+  "whitevisuals.choice.blockwave": "Блокова хвиля",
+  "whitevisuals.choice.shaderwave": "Шейдерна хвиля",
+  "whitevisuals.choice.hoarfrost": "Іній",
+  "whitevisuals.choice.lotus": "Лотос"
 }

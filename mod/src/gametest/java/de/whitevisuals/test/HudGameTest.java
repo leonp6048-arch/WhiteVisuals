@@ -2527,6 +2527,24 @@ public final class HudGameTest implements FabricClientGameTest {
                     case "cmd" -> world.getServer().runCommand(rest);
                     case "wait" -> context.waitTicks(Integer.parseInt(rest));
                     case "shot" -> context.takeScreenshot("list-" + rest);
+                    case "film" -> { // Name, Bilder: jedes Bild trägt seine Zeit in ms, damit das Video richtig schnell läuft
+                        String[] film = rest.split(" ");
+                        java.nio.file.Path folder = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("screenshots");
+                        long from = System.currentTimeMillis();
+                        for (int i = 0; i < Integer.parseInt(film[1]); i++) {
+                            context.runOnClient(client -> net.minecraft.client.util.ScreenshotRecorder.takeScreenshot(client.getFramebuffer(), image -> {
+                                String name = "film-" + film[0] + "-" + String.format("%06d", System.currentTimeMillis() - from) + ".png";
+                                net.minecraft.util.Util.getIoWorkerExecutor().execute(() -> {
+                                    try (image) {
+                                        image.writeTo(folder.resolve(name));
+                                    } catch (IOException error) {
+                                        throw new UncheckedIOException(error);
+                                    }
+                                });
+                            }));
+                            context.waitTick();
+                        }
+                    }
                     case "size" -> { // Breite, Höhe, GUI-Größe
                         String[] size = rest.split(" ");
                         context.getInput().resizeWindow(Integer.parseInt(size[0]), Integer.parseInt(size[1]));

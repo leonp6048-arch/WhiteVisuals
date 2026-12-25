@@ -1970,6 +1970,55 @@ public final class Hud {
         }
     }
 
+    /** Milchglas mit Neonrand: farbiger Schein, der atmet, helle durchscheinende Fläche, leuchtende Kante mit weißem Kern */
+    private void neonGlass(DrawContext context, int w, int h, float r, int color, float a) {
+        float pulse = 0.88f + 0.12f * (float) Math.sin(System.currentTimeMillis() / 450.0);
+        for (int i = 9; i >= 1; i--) { // nur Ringe: unter dem Glas bliebe sonst eine satte Farbfläche
+            float g = i * 0.9f;
+            Ui.outline(context, -g, -g, w + 2 * g, h + 2 * g, r + g, Ui.alpha(color, 0.5f * a * pulse * (10 - i) * (10 - i) / 81f));
+        }
+        Ui.round(context, 0, 0, w, h, r, Ui.alpha(Ui.mix(0x20242E, color, 0.16f), 0.62f * a));
+        Ui.round(context, 0, 0, w, h, r, Ui.alpha(Ui.mix(0xFFFFFF, color, 0.25f), 0.13f * a));
+        Ui.round(context, 1, 1, w - 2, h * 0.45f, Math.max(0, r - 1), Ui.alpha(0xFFFFFF, 0.1f * a));
+        Ui.outline(context, 0, 0, w, h, r, Ui.alpha(color, a));
+        Ui.outline(context, 0.5f, 0.5f, w - 1, h - 1, Math.max(0, r - 0.5f), Ui.alpha(Ui.mix(color, 0xFFFFFF, 0.75f), 0.75f * a * pulse));
+    }
+
+    /** Kopf des Ziels (Wesen ohne Skin: Anfangsbuchstabe) im leuchtenden Rahmen; ein Treffer färbt ihn kurz rot */
+    private void targetHead(DrawContext context, LivingEntity shown, float x, float y, int size, int color) {
+        float hurt = Math.min(1, shown.hurtTime / 8f);
+        int tone = Ui.mix(color, 0xFF3B50, hurt);
+        glow(context, x, y, size, size, 3, tone, 0.55f + 0.9f * hurt);
+        if (shown instanceof AbstractClientPlayerEntity player) {
+            PlayerSkinDrawer.draw(context, player.getSkin(), Math.round(x), Math.round(y), size);
+        } else {
+            Ui.round(context, x, y, size, size, 3, 0xFF000000 | Ui.mix(0x101014, color, 0.22f));
+            String initial = shown.getName().getString().substring(0, 1);
+            Ui.bold(context, initial, x + (size - Ui.boldWidth(initial)) / 2f, y + size / 2f - 4, 0xFF000000 | Ui.mix(color, 0xFFFFFF, 0.5f));
+        }
+        if (hurt > 0) Ui.round(context, x, y, size, size, 0, Ui.alpha(0xFF2A3C, 0.45f * hurt));
+        Ui.outline(context, x - 1, y - 1, size + 2, size + 2, 3, Ui.alpha(Ui.mix(tone, 0xFFFFFF, 0.45f), 0.95f));
+    }
+
+    /** Lebensbalken als Neonröhre: Schein, heller Kern, wandernder Glanz, Lichtpunkt an der Spitze; verlorenes Leben läuft hell nach */
+    private void neonBar(DrawContext context, float x, float y, float w, float h, float share, int bar) {
+        long now = System.currentTimeMillis();
+        boolean low = share < 0.3f;
+        float pulse = 0.82f + 0.18f * (float) Math.sin(now / (low ? 130.0 : 400.0)), r = h / 2;
+        Ui.round(context, x, y, w, h, r, 0x66000000);
+        Ui.round(context, x, y, w, h, r, 0x26FFFFFF);
+        if (shownHealth > share) Ui.round(context, x, y, w * shownHealth, h, r, Ui.alpha(0xFFFFFF, 0.7f));
+        if (share <= 0.02f) return;
+        float full = Math.max(h, w * share);
+        glow(context, x, y, full, h, r, bar, (low ? 2f : 1.5f) * pulse);
+        Ui.round(context, x, y, full, h, r, 0xFF000000 | bar);
+        Ui.round(context, x + 0.5f, y + h * 0.18f, full - 1, h * 0.4f, h * 0.2f, Ui.alpha(Ui.mix(bar, 0xFFFFFF, 0.7f), 0.9f));
+        float at = (now % 1900) / 1900f * (full + 26) - 18, from = Math.max(0, at), to = Math.min(full, at + 18);
+        if (to - from > 1) Ui.round(context, x + from, y, to - from, h, r, Ui.alpha(0xFFFFFF, 0.32f));
+        glow(context, x + full - h, y, h, h, r, 0xFFFFFF, 0.8f * pulse);
+        Ui.round(context, x + full - h, y, h, h, r, Ui.alpha(0xFFFFFF, 0.95f));
+    }
+
     /** Zielkarte: Kopf, Name, Leben, Balken, Ausrüstung, Distanz */
     private float[] targetHud(DrawContext context, MinecraftClient client) {
         LivingEntity target = Stats.target();
@@ -1995,17 +2044,10 @@ public final class Hud {
         matrices.pushMatrix();
         matrices.translate(x, y + (1 - targetAppear) * 6);
         matrices.scale(size, size);
-        glow(context, 0, 0, w, h, 10, color, 0.55f * targetAppear);
-        Ui.card(context, 0, 0, w, h, 10, color, 0.88f * targetAppear);
+        neonGlass(context, w, h, 10, Ui.mix(color, 0xFF3B50, 0.7f * Stats.hitFade()), targetAppear);
         if (targetAppear > 0.6f) {
             int bar = settings.color("targethud.bar");
-            if (shown instanceof AbstractClientPlayerEntity player) {
-                PlayerSkinDrawer.draw(context, player.getSkin(), 6, 6, 28);
-            } else {
-                Ui.round(context, 6, 6, 28, 28, 7, 0xFF000000 | Ui.mix(0x101014, color, 0.14f));
-                String initial = shown.getName().getString().substring(0, 1);
-                Ui.bold(context, initial, 20 - Ui.boldWidth(initial) / 2f, 16, 0xFF000000 | color);
-            }
+            targetHead(context, shown, 7, 7, 26, color);
             // Leben rechts oben, der Name bekommt den Rest der Zeile
             String health = String.format(Locale.ROOT, "%.1f", Visuals.health(shown) + shown.getAbsorptionAmount());
             float healthX = w - 7 - Ui.boldWidth(health);
@@ -2020,15 +2062,7 @@ public final class Hud {
             }
             Ui.signature(context, name, 40, 6, WHITE);
             float barWidth = w - 47;
-            Ui.round(context, 40, 18, barWidth, 3, 1.5f, 0xFF24242A);
-            if (shownHealth > share) Ui.round(context, 40, 18, barWidth * shownHealth, 3, 1.5f, Ui.alpha(0xFFFFFF, 0.7f));
-            if (share > 0.02f) {
-                // leuchtender Balken: Schein darunter, Balken, heller Kern
-                float pulse = 0.85f + 0.15f * (float) Math.sin(System.currentTimeMillis() / 400.0);
-                glow(context, 40, 18, barWidth * share, 3, 1.5f, bar, 1.4f * pulse);
-                Ui.round(context, 40, 18, barWidth * share, 3, 1.5f, 0xFF000000 | bar);
-                Ui.round(context, 40.5f, 18.6f, Math.max(1, barWidth * share - 1), 1.1f, 0.55f, Ui.alpha(Ui.mix(bar, 0xFFFFFF, 0.65f), 0.9f));
-            }
+            neonBar(context, 40, 17.5f, barWidth, 4, share, bar);
             List<ItemStack> gear = new ArrayList<>();
             for (EquipmentSlot slot : new EquipmentSlot[] {EquipmentSlot.MAINHAND, EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
                 ItemStack stack = shown.getEquippedStack(slot);
@@ -2047,7 +2081,7 @@ public final class Hud {
     /** Target HUD im Clean-Stil: Kopf (nur Spieler), Name, Ausrüstung, Leben als Zahl und als Balken über die ganze Breite */
     private float[] cleanTarget(DrawContext context, MinecraftClient client, LivingEntity shown, int color, float share, float size) {
         boolean extra = settings.on("targethud.extra");
-        int w = 118, h = extra ? 46 : 34, bar = settings.color("targethud.bar");
+        int w = 124, h = extra ? 48 : 36, bar = settings.color("targethud.bar");
         float x = 0.2f * Math.max(0, width - w * size) + width * 0.12f, y = 0.66f * Math.max(0, height - h * size);
         Matrix3x2fStack matrices = context.getMatrices();
         matrices.pushMatrix();
@@ -2056,10 +2090,9 @@ public final class Hud {
         float before = Ui.fade;
         Ui.fade = before * Math.min(1, targetAppear * 1.1f);
         try {
-            Ui.card(context, 0, 0, w, h, 8, color, 0.9f);
-            boolean face = shown instanceof AbstractClientPlayerEntity;
-            if (face && targetAppear > 0.5f) PlayerSkinDrawer.draw(context, ((AbstractClientPlayerEntity) shown).getSkin(), 6, 6, 20);
-            int left = face ? 31 : 7, at = left;
+            neonGlass(context, w, h, 6, Ui.mix(color, 0xFF3B50, 0.7f * Stats.hitFade()), 1);
+            if (targetAppear > 0.5f) targetHead(context, shown, 7, 6, 20, color);
+            int left = 33, at = left;
             String health = String.valueOf(Math.round(Visuals.health(shown) + shown.getAbsorptionAmount()));
             Ui.bold(context, health, w - 7 - Ui.boldWidth(health), 6, 0xFF000000 | Ui.mix(0xFF4D5E, 0xF2F4F8, Math.min(1, share * 3)));
             Ui.signature(context, Ui.fit(shown.getName().getString(), w - left - 13 - Ui.boldWidth(health)), left, 6, 0xFFF2F4F8);
@@ -2071,11 +2104,7 @@ public final class Hud {
             }
             String distance = String.format(Locale.ROOT, "%.1f m", client.player.distanceTo(shown));
             Ui.text(context, distance, at == left ? left : w - 7 - Ui.width(distance), 17, 0xFF9DA5B6);
-            // verlorenes Leben läuft hell nach
-            float track = w - 12;
-            Ui.round(context, 6, h - 4.5f, track, 2, 0, 0x24FFFFFF);
-            if (shownHealth > share) Ui.round(context, 6, h - 4.5f, track * shownHealth, 2, 0, 0x90FFFFFF);
-            Ui.round(context, 6, h - 4.5f, track * share, 2, 0, 0xFF000000 | bar);
+            neonBar(context, 6, h - 5.5f, w - 12, 3.5f, share, bar);
             if (extra) {
                 matrices.translate(left - 40, -9.5f);
                 targetExtra(context, shown, w);

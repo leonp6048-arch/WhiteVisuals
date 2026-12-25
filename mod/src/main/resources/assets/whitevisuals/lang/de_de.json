@@ -361,7 +361,7 @@
   "whitevisuals.desc.crosshair": "Eigenes Fadenkreuz.",
   "whitevisuals.desc.targetfx": "Leuchtende Markierung um dein Ziel: Bögen, Dreiecke, Zylinder, Klammern, Kontur, Kristalle, Würfel.",
   "whitevisuals.desc.particles": "Splitter, Lichtbögen, Sterne, Kreise, Würfel oder Rauten bei Treffern, mit Farbverlauf.",
-  "whitevisuals.desc.jump": "Form am Boden beim Springen: Ring, Stern, Würfel, Sechseck, Wellen, Strahlen.",
+  "whitevisuals.desc.jump": "Form am Boden beim Springen: Neonkreis, Funken, Blockwelle, Shader-Welle, Raureif, Lotus und mehr.",
   "whitevisuals.desc.trails": "Spur hinter dir: Band, Linie, Welle, Punkte, Sterne oder Würfel.",
   "whitevisuals.desc.hat": "Leuchtender Hut, von außen sichtbar.",
   "whitevisuals.desc.hitcolor": "Farbe getroffener Wesen.",
@@ -2011,5 +2011,14 @@
   "whitevisuals.group.nofriends": "Alle Freunde sind schon dabei, oder du hast noch keine",
   "whitevisuals.group.points": "Wegpunkte der Gruppe",
   "whitevisuals.group.keep": "Übernehmen",
-  "whitevisuals.group.you": "du"
+  "whitevisuals.group.you": "du",
+  "whitevisuals.choice.cards": "Spielkarten",
+  "whitevisuals.choice.icestatue": "Eisstatue",
+  "whitevisuals.choice.neonring": "Neonkreis",
+  "whitevisuals.choice.starburst": "Nur Funken",
+  "whitevisuals.choice.ringburst": "Kreis + Funken",
+  "whitevisuals.choice.blockwave": "Blockwelle",
+  "whitevisuals.choice.shaderwave": "Shader-Welle",
+  "whitevisuals.choice.hoarfrost": "Raureif",
+  "whitevisuals.choice.lotus": "Lotus"
 }

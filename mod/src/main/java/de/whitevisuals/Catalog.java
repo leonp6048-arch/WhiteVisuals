@@ -113,21 +113,21 @@ public final class Catalog {
             toggle("crosshair.reload", true), choice("crosshair.reloadstyle", "ring", "ring", "bar", "sides", "dots"), color("crosshair.reloadcolor", "accent"),
             slider("crosshair.reloadsize", 10, 5, 30), slider("crosshair.reloadthick", 2, 1, 5), toggle("crosshair.reloadready", true));
 
-        module("targetfx", "effects", choice("targetfx.mode", "orbits", "orbits", "orbitcrystals", "ghosts", "pointers", "ring", "marker", "contour", "crystals", "nova", "cube", "halo", "spiral", "brackets", "eclipse", "starfall", "crystalrelay"),
+        module("targetfx", "effects", choice("targetfx.mode", "ghosts", "orbits", "orbitcrystals", "ghosts", "cards", "pointers", "ring", "marker", "contour", "crystals", "nova", "cube", "halo", "spiral", "brackets", "eclipse", "starfall", "crystalrelay"),
             color("targetfx.color", "#8fc4ff"), color("targetfx.color2", "#ffffff"), color("targetfx.hit", "#ff3b50"), slider("targetfx.speed", 100, 20, 250), slider("targetfx.size", 100, 60, 160),
             slider("targetfx.count", 8, 3, 16), slider("targetfx.height", 100, 40, 160), slider("targetfx.spin", 100, 0, 300), toggle("targetfx.glow", true),
             slider("targetfx.crystals", 28, 6, 64), choice("targetfx.crystalstyle", "neon", "neon", "glass", "solid", "shards", "prismhelix", "corona"),
             choice("targetfx.whirl", "always", "always", "onhit", "off"), slider("targetfx.whirlduration", 1000, 200, 3000), color("targetfx.whirlcolor", "#ffffff"),
             slider("targetfx.whirlsize", 100, 40, 250), slider("targetfx.whirlarms", 7, 3, 12), slider("targetfx.whirlspeed", 100, 0, 300),
             toggle("targetfx.heat", true), slider("targetfx.heatstrength", 50, 0, 100));
-        module("particles", "effects", choice("particles.shape", "mix", "mix", "shards", "arcs", "stars", "circles", "cubes", "diamonds", "hearts", "streaks", "loops", "triangles", "notes", "hanzi", "crowns", "dollars", "bolts", "snowflakes", "lines"), color("particles.color", "accent"),
+        module("particles", "effects", choice("particles.shape", "mix", "mix", "shards", "arcs", "stars", "circles", "cubes", "diamonds", "hearts", "streaks", "loops", "triangles", "notes", "hanzi", "crowns", "dollars", "bolts", "snowflakes", "lines", "cards"), color("particles.color", "accent"),
             color("particles.color2", "#8fc4ff"), color("particles.color3", "#ff8fd8"), choice("particles.colormode", "single", "single", "rainbow", "perparticle", "palette"),
             slider("particles.saturation", 100, 0, 150), slider("particles.brightness", 100, 20, 150), slider("particles.colorspeed", 100, 0, 300),
             slider("particles.amount", 18, 4, 60), slider("particles.size", 100, 40, 250), slider("particles.spread", 100, 30, 250),
             slider("particles.gravity", 100, -50, 200), slider("particles.glow", 60, 0, 100), slider("particles.life", 900, 300, 2500),
             toggle("particles.onhit", true), toggle("particles.ontotem", false), toggle("particles.onwalk", false), slider("particles.walkamount", 10, 1, 40),
             choice("particles.mode", "normal", "normal", "explode", "dissolve", "soul", "ash"), toggle("particles.onidle", false), slider("particles.idleamount", 25, 5, 100), toggle("particles.onkill", false));
-        module("jump", "effects", choice("jump.style", "ring", "ring", "star", "cube", "hexagon", "ripples", "burst", "wavy", "fountain", "flower", "grid", "diamond", "lightning", "circle2", "flexible", "leeches", "wave"), color("jump.color", "accent"),
+        module("jump", "effects", choice("jump.style", "ring", "ring", "neonring", "starburst", "ringburst", "blockwave", "shaderwave", "hoarfrost", "lotus", "star", "cube", "hexagon", "ripples", "burst", "wavy", "fountain", "flower", "grid", "diamond", "lightning", "circle2", "flexible", "leeches", "wave"), color("jump.color", "accent"),
             color("jump.color2", "#8fc4ff"), slider("jump.radius", 18, 8, 40),
             slider("jump.duration", 900, 300, 2500), choice("jump.animation", "normal", "normal", "elastic", "back"), choice("jump.colormode", "gradient", "single", "gradient", "rainbow"), toggle("jump.glow", false),
             slider("jump.thickness", 100, 30, 300), slider("jump.turbulence", 30, 0, 200), slider("jump.radius2", 60, 20, 95), slider("jump.filings", 100, 20, 300), slider("jump.glowheight", 60, 10, 250), slider("jump.glowopacity", 70, 0, 100), choice("jump.wavecolor", "first", "first", "second"));
@@ -147,9 +147,9 @@ public final class Catalog {
         module("hitcolor", "effects", color("hitcolor.color", "#ff3b50"), choice("hitcolor.style", "solid", "solid", "pulse", "burn"), color("hitcolor.color2", "#ffffff"),
             slider("hitcolor.strength", 100, 20, 140), slider("hitcolor.duration", 600, 150, 2000));
         module("tnttimer", "effects");
-        module("killfx", "effects", choice("killfx.style", "ghost", "ghost", "pillar", "shatter", "cubes", "vortex", "lightning", "nova", "soul", "risingrings", "dissolve", "grave", "confetti", "implode", "wave", "frag"), choice("killfx.who", "target", "target", "all"),
+        module("killfx", "effects", choice("killfx.style", "ghost", "ghost", "pillar", "shatter", "cubes", "vortex", "lightning", "nova", "soul", "risingrings", "dissolve", "grave", "confetti", "implode", "wave", "frag", "cards", "icestatue"), choice("killfx.who", "target", "target", "all"),
             color("killfx.color", "accent"), color("killfx.color2", "#8fc4ff"),
-            slider("killfx.size", 100, 50, 200), slider("killfx.duration", 100, 50, 250), toggle("killfx.nomobs", false), toggle("killfx.totem", false),
+            slider("killfx.size", 100, 50, 200), slider("killfx.duration", 100, 50, 250), toggle("killfx.nomobs", false), toggle("killfx.totem", false), toggle("killfx.sound", true),
             slider("killfx.density", 100, 20, 250));
         module("worldparticles", "effects", choice("worldparticles.style", "cubes", "cubes", "minicubes", "starfield", "fallbig", "fallsmall", "glow", "snow", "fireflies", "embers", "bubbles", "leaves", "petals", "sparkles", "dust", "notes", "hanzi", "hearts", "crowns", "dollars", "bolts", "diamonds", "triangles", "flakes", "lines", "cubeburst", "stars", "stars2", "glows", "twinkles", "swords", "mixed", "wpfrost", "souls", "lanterns", "meteors", "lineglyphs", "glassdust", "polardrift"), toggle("worldparticles.addbig", false), toggle("worldparticles.addsmall", false), color("worldparticles.color", "#9cc8ff"), color("worldparticles.color2", "#ffffff"),
             color("worldparticles.color3", "#ffd27a"), choice("worldparticles.colormode", "single", "single", "rainbow", "perparticle", "palette"),

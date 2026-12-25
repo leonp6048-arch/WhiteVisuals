@@ -17,11 +17,12 @@ for old in ["textures/font", "textures/gui", "font"]:
 for folder in ["textures/font", "textures/gui/icons", "font"]:
     (assets / folder).mkdir(parents=True, exist_ok=True)
 
-# --- Schrift: Manrope, für jede Pixelgröße einzeln gerastert. Das Spiel zeichnet sie 1:1, ohne zu skalieren. ---
+# --- Schrift: Inter Medium und SemiBold, für jede Pixelgröße einzeln gerastert. Das Spiel zeichnet sie 1:1, ohne zu skalieren. ---
 # Dieselbe Liste steht in Ui.java
 SIZES = list(range(6, 29)) + [30, 32, 34, 36, 38, 40]
 TITLE_SIZES = SIZES + [44, 48, 52, 56, 60]  # nur fett, für große Überschriften
-WEIGHTS = {"m": 640, "b": 780}
+WEIGHTS = {"m": 500, "b": 650}
+TRACK = -33  # Laufweite in Tausendstel Geviert, an der Vorlage des Nutzers gemessen
 latin = [chr(c) for c in range(33, 127)] + list("ÄÖÜäöüß·–—…’„“”°×∞€→←‹›")
 cyrillic = [chr(c) for c in range(0x410, 0x450)] + list("ЁёЄєІіЇїҐґ")
 
@@ -29,14 +30,21 @@ cyrillic = [chr(c) for c in range(0x410, 0x450)] + list("ЁёЄєІіЇїҐґ")
 SHARP = [0 if a < 2 else round(255 * min(1.0, max(0.0, (a / 255 - 0.2) * 1.6)) ** 0.9) for a in range(256)]  # blasse Säume weg, Kanten satter
 
 
-SIDES = {"m": {}, "b": {}}  # Rand links und rechts der Tinte in Tausendstel Geviert
+SIDES = {"m": {}, "b": {}}  # Rand links und rechts der Tinte und ihre Breite in Tausendstel Geviert
 SHIFT = 0xE100  # Zeichen ohne Bild, die um -8 bis +119 Pixel rücken
 
 
+def drawn(fine, char, width, height, x, y):
+    """Zeichen in achtfacher Größe gezeichnet und verkleinert: FreeType zieht es sonst auf ganze Pixel und verfälscht Form und Breite"""
+    big = Image.new("L", (width * 8, height * 8), 0)
+    ImageDraw.Draw(big).text((round(x * 8), y * 8), char, font=fine, fill=255, anchor="ls")
+    return big.resize((width, height), Image.BOX)
+
+
 def atlas(name, woff, weight, size, chars):
-    path = str(root / "assets/fonts" / woff)
-    font, big = ImageFont.truetype(path, size), ImageFont.truetype(path, 1000)
-    for f in (font, big):
+    path = str(root / "mod/tools" / woff)
+    font, big, fine = (ImageFont.truetype(path, s) for s in (size, 1000, size * 8))
+    for f in (font, big, fine):
         f.set_variation_by_axes([weight])
     # Zeichen, die der Schrift fehlen, zeichnet sie als Kästchen: weglassen, dann nimmt das Spiel seine eigene Schrift
     box = bytes(font.getmask("\uffff"))
@@ -46,13 +54,15 @@ def atlas(name, woff, weight, size, chars):
     height = ascent + max(1, max(b[3] for b in boxes.values()))
     glyphs = {}
     for char in chars:
-        glyph = Image.new("L", (size * 3, height), 0)
-        ImageDraw.Draw(glyph).text((max(0, -boxes[char][0]), ascent), char, font=font, fill=255, anchor="ls")
-        glyph = glyph.point(SHARP)
-        # Nur die Tinte: Das Spiel rückt je Zeichen um ihre Breite + 1 weiter, die Abstände setzt Ui.spaced
-        left, _, right, _ = glyph.getbbox() or (0, 0, 1, 0)
-        glyph = glyph.crop((left, 0, right, height))
-        SIDES[name[0]][char] = (round(big.getbbox(char, anchor="ls")[0]), round(big.getlength(char) - big.getbbox(char, anchor="ls")[2]))
+        mask, (offset, _) = big.getmask2(char, "L", anchor="ls")  # getbbox der Schrift nennt den Vorschub, nicht die Tinte
+        left, right = (round(offset + mask.getbbox()[i]) for i in (0, 2))
+        ink = right - left
+        # Nur die Tinte, links bündig auf dem Pixel: Das Spiel rückt je Zeichen um die aufgerundete Breite + 1 weiter, die Abstände setzt Ui.spaced
+        width = max(1, -(-ink * size // 1000))
+        glyph = drawn(fine, char, width, height, -left * size / 1000, ascent).point(SHARP)
+        if glyph.crop((width - 1, 0, width, height)).getbbox() is None:
+            glyph.putpixel((width - 1, 0), 1)  # das Spiel misst die Breite an der letzten nicht leeren Spalte
+        SIDES[name[0]][char] = (left, round(big.getlength(char)) - right + TRACK, ink)
         glyphs[char] = glyph
     cell = max(g.width for g in glyphs.values())
     rows = [chars[i:i + 16] for i in range(0, len(chars), 16)]
@@ -71,8 +81,8 @@ for key, weight in WEIGHTS.items():
     for size in (TITLE_SIZES if key == "b" else SIZES):
         providers = [
             {"type": "space", "advances": {" ": max(2, round(size * 0.3)), **{chr(SHIFT + 8 + k): k for k in range(-8, 120)}}},
-            atlas(f"{key}{size}_l", "manrope-latin.woff2", weight, size, latin),
-            atlas(f"{key}{size}_c", "manrope-cyrillic.woff2", weight, size, cyrillic),
+            atlas(f"{key}{size}_l", "inter-latin.woff2", weight, size, latin),
+            atlas(f"{key}{size}_c", "inter-cyrillic.woff2", weight, size, cyrillic),
             {"type": "reference", "id": "minecraft:default"},
         ]
         (assets / f"font/{key}{size}.json").write_text(json.dumps({"providers": providers}, ensure_ascii=False), encoding="utf-8")
@@ -83,31 +93,31 @@ assert set(chars) == set(SIDES["b"])
 escaped = "".join(c if 32 < ord(c) < 127 and c not in '"\\' else f"\\u{ord(c):04x}" if c not in '"\\' else "\\" + c for c in chars)
 (root / "mod/src/main/java/de/whitevisuals/GlyphSides.java").write_text("""package de.whitevisuals;
 
-// Erzeugt von mod/tools/assets.py: Rand links und rechts der Tinte in Tausendstel Geviert, erst normal, dann fett
+// Erzeugt von mod/tools/assets.py: Rand links und rechts der Tinte und ihre Breite in Tausendstel Geviert, erst normal, dann fett
 final class GlyphSides {
     static final String CHARS = "%s";
-    static final short[][] LEFT = {%s}, RIGHT = {%s};
+    static final short[][] LEFT = {%s}, RIGHT = {%s}, INK = {%s};
 
     private GlyphSides() {}
 }
-""" % (escaped, *(", ".join("{" + ", ".join(str(SIDES[w][c][side]) for c in chars) + "}" for w in "mb") for side in (0, 1))), encoding="utf-8")
+""" % (escaped, *(", ".join("{" + ", ".join(str(SIDES[w][c][side]) for c in chars) + "}" for w in "mb") for side in (0, 1, 2))), encoding="utf-8")
 
 
 # --- Schrift des Spiels (Modul customfont): Zeile 9, Oberlänge 7 wie im Original, für jede GUI-Größe in deren Auflösung gerastert ---
 def game_atlas(name, woff, weight, scale, chars):
-    path, size = str(root / "assets/fonts" / woff), 8.6
-    font = ImageFont.truetype(path, round(size * scale))
-    font.set_variation_by_axes([weight])
+    path, size = str(root / "mod/tools" / woff), 8.6
+    font, fine = ImageFont.truetype(path, round(size * scale)), ImageFont.truetype(path, round(size * scale) * 8)
+    for f in (font, fine):
+        f.set_variation_by_axes([weight])
     box = bytes(font.getmask("\uffff"))
     chars = [c for c in chars if font.getmask(c).getbbox() is not None and bytes(font.getmask(c)) != box]
     top, height = 9, 12  # GUI-Einheiten: Platz für Punkte und Akzente über der Oberlänge, darunter Unterlängen
     glyphs = {}
     for char in chars:
-        glyph = Image.new("L", (size.__ceil__() * 3 * scale, height * scale), 0)
-        ImageDraw.Draw(glyph).text((scale, top * scale), char, font=font, fill=255, anchor="ls")
+        glyph = drawn(fine, char, size.__ceil__() * 3 * scale, height * scale, scale, top * scale).point(SHARP)
         left, _, right, _ = glyph.getbbox()
         # Vorschub in ganzen GUI-Einheiten (so rechnet das Spiel), das Zeichen sitzt mittig darin
-        units = max(2, round(font.getlength(char) / scale + 0.25), -(-(right - left) // scale) + (1 if right - left > scale else 0))
+        units = max(2, round(fine.getlength(char) / 8 / scale), -(-(right - left) // scale))
         pad = max(0, ((units * scale - (right - left)) // 2))
         out = Image.new("L", (units * scale, height * scale), 0)
         out.paste(glyph.crop((left, 0, right, height * scale)), (pad, 0))
@@ -127,10 +137,10 @@ def game_atlas(name, woff, weight, scale, chars):
     return {"type": "bitmap", "file": f"whitevisuals:font/{name}.png", "height": height, "ascent": top, "chars": ["".join(row).ljust(16, "\u0000") for row in rows]}
 
 
-for key, weight in (("gm", 640), ("gb", 800)):
+for key, weight in (("gm", 500), ("gb", 700)):
     for scale in range(1, 7):
-        providers = [{"type": "space", "advances": {" ": 3}}, game_atlas(f"{key}{scale}_l", "manrope-latin.woff2", weight, scale, latin),
-                     game_atlas(f"{key}{scale}_c", "manrope-cyrillic.woff2", weight, scale, cyrillic), {"type": "reference", "id": "minecraft:default"}]
+        providers = [{"type": "space", "advances": {" ": 3}}, game_atlas(f"{key}{scale}_l", "inter-latin.woff2", weight, scale, latin),
+                     game_atlas(f"{key}{scale}_c", "inter-cyrillic.woff2", weight, scale, cyrillic), {"type": "reference", "id": "minecraft:default"}]
         (assets / f"font/{key}{scale}.json").write_text(json.dumps({"providers": providers}, ensure_ascii=False), encoding="utf-8")
 
 

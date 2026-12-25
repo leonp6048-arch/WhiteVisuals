@@ -406,6 +406,11 @@ public final class Visuals {
         return 0.6f + (target - 0.6f) * ease;
     }
 
+    /** Gestalt, die gerade ein Kill-Effekt zeichnet: das Spiel lässt sie weg */
+    public static boolean fallen(net.minecraft.entity.Entity entity) {
+        return effects != null && effects.fallen(entity);
+    }
+
     public static float cameraOffset() {
         return on("camera") ? settings.number("camera.offset") / 10f : 0;
     }
@@ -1275,6 +1280,23 @@ public final class Visuals {
         lensColor = color;
     }
 
+    private static final PostShader JUMPWAVE = new PostShader("jumpwave");
+
+    /** Sprungkreis „Shader-Welle“: Ort, Fortschritt 0..1, Reichweite in Blöcken; WorldFx meldet die Wellen jedes Bild neu */
+    record JumpWave(net.minecraft.util.math.Vec3d at, float phase, float reach, int color) {}
+    static final java.util.List<JumpWave> jumpWaves = new java.util.ArrayList<>();
+
+    private static void jumpWave(net.minecraft.client.MinecraftClient client, net.minecraft.client.util.memory.ObjectAllocator pool, JumpWave wave) {
+        var camera = client.gameRenderer.getCamera();
+        net.minecraft.util.math.Vec3d d = wave.at.subtract(camera.getCameraPos());
+        if (d.lengthSquared() > 32 * 32) return;
+        org.joml.Vector3f v = new org.joml.Vector3f((float) d.x, (float) d.y, (float) d.z);
+        new org.joml.Quaternionf(camera.getRotation()).conjugate().transform(v);
+        float aspect = (float) client.getWindow().getFramebufferWidth() / Math.max(1, client.getWindow().getFramebufferHeight());
+        JUMPWAVE.render(client, pool, PostShader.share((v.x + 32) / 64), PostShader.share((v.y + 32) / 64), PostShader.share((v.z + 32) / 64),
+            PostShader.share(wave.phase), rgb(far(client), tanHalfFov(client) / 2, aspect / 4), rgb(wave.reach / 64, HandShader.irisPack() ? 1 : 0, 0), wave.color);
+    }
+
     private static final PostShader TARGETHEAT = new PostShader("targetheat");
     private static net.minecraft.util.math.Vec3d heatAt;
     private static double heatRadius;
@@ -1524,6 +1546,8 @@ public final class Visuals {
             if (on("wetworld") && (!settings.on("wetworld.rainonly") || client.world.getRainGradient(1) > 0.2f)) wetWorld(client, pool);
             if ((on("fog") || on("fogdistance")) && HandShader.irisPack()) packFog(client, pool);
             if (on("fogglow")) fogGlow(client, pool);
+            for (JumpWave wave : jumpWaves) jumpWave(client, pool, wave);
+            jumpWaves.clear();
             if (on("fogblur")) FOGBLUR.render(client, pool,
                 rgb(settings.number("fogblur.blurstart") / 100f, settings.number("fogblur.blurlength") / 100f, settings.number("fogblur.strength") / 100f),
                 rgb(settings.on("fogblur.blursky") ? 1 : 0, far(client), viewDistance(client)));

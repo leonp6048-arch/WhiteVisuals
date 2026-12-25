@@ -269,6 +269,16 @@ group.points|Wegpunkte der Gruppe|Group waypoints|Мітки групи|Метк
 group.keep|Übernehmen|Keep|Зберегти|Сохранить
 group.you|du|you|ти|ты
 group.invite|Einladen|Invite|Запросити|Пригласить
+choice.cards|Spielkarten|Playing cards|Гральні карти|Игральные карты
+choice.icestatue|Eisstatue|Ice statue|Крижана статуя|Ледяная статуя
+choice.neonring|Neonkreis|Neon circle|Неонове коло|Неоновый круг
+choice.starburst|Nur Funken|Sparks only|Лише частинки|Только частицы
+choice.ringburst|Kreis + Funken|Circle + sparks|Коло + частинки|Круг + частицы
+choice.blockwave|Blockwelle|Block wave|Блокова хвиля|Блоковая волна
+choice.shaderwave|Shader-Welle|Shader wave|Шейдерна хвиля|Шейдер-волна
+choice.hoarfrost|Raureif|Frost|Іній|Иней
+choice.lotus|Lotus|Lotus|Лотос|Лотос
+desc.jump|Form am Boden beim Springen: Neonkreis, Funken, Blockwelle, Shader-Welle, Raureif, Lotus und mehr.|Shape on the ground when jumping: neon circle, sparks, block wave, shader wave, frost, lotus and more.|Фігура на землі при стрибку: неонове коло, частинки, блокова та шейдерна хвиля, іній, лотос тощо.|Фигура на земле при прыжке: неоновый круг, частицы, блоковая и шейдерная волна, иней, лотос и другие.
 option.friends|Wegpunkte der Gruppe|Group waypoints|Мітки групи|Метки группы
 desc.waypoints|Mausrad-Klick setzt einen Wegpunkt. Bist du in einer Gruppe, sehen ihn auch deine Freunde.|Middle click sets a waypoint. In a group your friends see it too.|Клік коліщатком ставить мітку. У групі її бачать і друзі.|Клик колёсиком ставит метку. В группе её видят и друзья.
 desc.friends|Freunde mit eigenem Spitznamen. Seid ihr in einer Gruppe, zeigt das Esc-Menü ihr ganzes Inventar, egal wo sie sind.|Friends with your own nicknames. In a group, the Esc menu shows their full inventory wherever they are.|Друзі з власними прізвиськами. У групі меню Esc показує весь їхній інвентар, де б вони не були.|Друзья со своими прозвищами. В группе меню Esc показывает весь их инвентарь, где бы они ни были.

@@ -74,4 +74,15 @@ abstract class CameraMixin {
         setPos(de.whitevisuals.ChestView.cameraPos(k));
         thirdPerson = k > 0.6f; // eigene Figur erst, wenn die Kamera weit genug weg ist (nicht durch den Kopf)
     }
+
+    /** Modul-Einstellungen offen: Kamera fährt vor den Spieler, der Effekt läuft an ihm */
+    @Inject(method = "update", at = @At("TAIL"))
+    private void whitevisuals$preview(net.minecraft.world.World area, Entity focused, boolean third, boolean inverse, float tickProgress, CallbackInfo info) {
+        if (focused != MinecraftClient.getInstance().player) return;
+        net.minecraft.util.math.Vec3d eye = focused.getLerpedPos(tickProgress).add(0, net.minecraft.util.math.MathHelper.lerp(tickProgress, lastCameraY, cameraY), 0);
+        if (!de.whitevisuals.PreviewCam.move(focused, eye, tickProgress)) return;
+        setRotation(de.whitevisuals.PreviewCam.yaw, de.whitevisuals.PreviewCam.pitch);
+        setPos(de.whitevisuals.PreviewCam.pos);
+        thirdPerson = de.whitevisuals.PreviewCam.outside(eye);
+    }
 }

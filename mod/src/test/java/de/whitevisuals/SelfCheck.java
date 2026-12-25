@@ -7,6 +7,22 @@ import java.nio.file.attribute.FileTime;
 /** Läuft mit „gradle selfCheck“ (und als Teil von „gradle build“). */
 public final class SelfCheck {
     public static void main(String[] args) throws Exception {
+        // Kill-Effekte: ein Würfel, bei 0,25 geschnitten, ergibt zwei geschlossene Stücke der richtigen Höhe
+        java.util.List<Body.Face> cube = new java.util.ArrayList<>();
+        for (int axis = 0; axis < 3; axis++) for (int side = 0; side < 2; side++) {
+            float[] v = new float[20];
+            int[][] ring = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+            for (int i = 0; i < 4; i++) {
+                v[i * 5 + axis] = side;
+                v[i * 5 + (axis + 1) % 3] = ring[i][0];
+                v[i * 5 + (axis + 2) % 3] = ring[i][1];
+            }
+            cube.add(new Body.Face(v, axis == 0 ? side * 2 - 1 : 0, axis == 1 ? side * 2 - 1 : 0, axis == 2 ? side * 2 - 1 : 0, -1, 0, null, true));
+        }
+        var halves = Body.cut(Body.Piece.of(cube), 1, 0.25f);
+        assert halves.size() == 2 && Math.abs(halves.get(0).half().y - 0.125f) < 1e-4 && Math.abs(halves.get(1).half().y - 0.375f) < 1e-4 : halves;
+        for (var half : halves) assert half.faces().size() == 6 : "Schnittfläche fehlt: " + half.faces().size();
+        assert Body.chunks(Body.Piece.of(cube), 0.5f).size() == 8;
         assert Settings.duration(0).equals("0:00");
         assert Settings.duration(1680).equals("1:24");
         assert Settings.duration(-5).equals("0:00");

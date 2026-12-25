@@ -13,7 +13,7 @@ The nested jar can be replaced: Fabric Loader prefers a newer version of the sam
 
 ## Fonts (rendered into textures)
 
-Manrope, Copyright 2019 The Manrope Project Authors (https://github.com/googlefonts/manrope),
+Inter, Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter),
 SIL Open Font License 1.1 (OFL-1.1.txt).
 
 ## Not included: Sodium, Iris, Complementary Reimagined

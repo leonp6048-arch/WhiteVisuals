@@ -361,7 +361,7 @@
   "whitevisuals.desc.crosshair": "Custom crosshair.",
   "whitevisuals.desc.targetfx": "Glowing marker around your target: arcs, pointers, cylinder, brackets, contour, crystals, cube.",
   "whitevisuals.desc.particles": "Shards, light arcs, stars, circles, cubes or diamonds on hits, with a colour gradient.",
-  "whitevisuals.desc.jump": "Shape on the ground when jumping: ring, star, cube, hexagon, ripples, burst.",
+  "whitevisuals.desc.jump": "Shape on the ground when jumping: neon circle, sparks, block wave, shader wave, frost, lotus and more.",
   "whitevisuals.desc.trails": "Trail behind you: ribbon, line, wave, dots, stars or cubes.",
   "whitevisuals.desc.hat": "Glowing hat, seen from outside.",
   "whitevisuals.desc.hitcolor": "Colour of hit creatures.",
@@ -2011,5 +2011,14 @@
   "whitevisuals.group.nofriends": "All friends are in already, or you have none yet",
   "whitevisuals.group.points": "Group waypoints",
   "whitevisuals.group.keep": "Keep",
-  "whitevisuals.group.you": "you"
+  "whitevisuals.group.you": "you",
+  "whitevisuals.choice.cards": "Playing cards",
+  "whitevisuals.choice.icestatue": "Ice statue",
+  "whitevisuals.choice.neonring": "Neon circle",
+  "whitevisuals.choice.starburst": "Sparks only",
+  "whitevisuals.choice.ringburst": "Circle + sparks",
+  "whitevisuals.choice.blockwave": "Block wave",
+  "whitevisuals.choice.shaderwave": "Shader wave",
+  "whitevisuals.choice.hoarfrost": "Frost",
+  "whitevisuals.choice.lotus": "Lotus"
 }
