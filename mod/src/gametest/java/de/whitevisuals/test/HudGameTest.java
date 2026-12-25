@@ -449,14 +449,11 @@ public final class HudGameTest implements FabricClientGameTest {
             world.getServer().runCommand("tp @a ~ ~ ~-6 0 15");
             context.waitTicks(40);
             context.takeScreenshot("hd-extras");
-            // Schadenszahlen, HUD-Editor und die kompakten Einstellungen
-            config(HUD + ",\"damagenumbers\",\"watermark\",\"keystrokes\"", "\"layout.island.y\":\"820\",\"layout.keystrokes.x\":\"20\"");
+            // HUD-Editor und die kompakten Einstellungen
+            config(HUD + ",\"watermark\",\"keystrokes\"", "\"layout.island.y\":\"820\",\"layout.keystrokes.x\":\"20\"");
             world.getServer().runCommand("tp @a ~ ~ ~6 0 12");
             world.getServer().runCommand("execute as @p at @s run summon minecraft:zombie ^ ^ ^3 {NoAI:1b,Silent:1b}");
             context.waitTicks(30); // Einstellungen werden jede Sekunde neu gelesen
-            world.getServer().runCommand("damage @e[type=minecraft:zombie,limit=1,sort=nearest] 7");
-            context.waitTicks(6);
-            context.takeScreenshot("hd-damage-layout");
             context.runOnClient(client -> client.setScreen(new de.whitevisuals.HudEditorScreen(null)));
             context.waitTicks(10);
             context.takeScreenshot("hd-editor");
@@ -1339,7 +1336,7 @@ public final class HudGameTest implements FabricClientGameTest {
             context.runOnClient(client -> client.setScreen(null));
             // Übungs-Puppe mit Umriss und Feuer-Aura in eigenen Farben; Schläge bis zum Kill-Effekt
             world.getServer().runCommand("tp @a 0.5 ~ 0.5 0 5");
-            config("\"dummy\",\"fireaura\",\"targethud\",\"damagenumbers\",\"killfx\",\"mainmenu\"",
+            config("\"dummy\",\"fireaura\",\"targethud\",\"killfx\",\"mainmenu\"",
                 "\"dummy.armor\":\"on\",\"fireaura.who\":\"target\","
                 + "\"fireaura.color\":\"#ff3bd0\",\"fireaura.color2\":\"#ffe14d\",\"killfx.style\":\"ghost\"");
             context.waitTicks(30);
@@ -1839,7 +1836,7 @@ public final class HudGameTest implements FabricClientGameTest {
         world.getServer().runCommand("effect give @a minecraft:regeneration 300 0 true");
         world.getServer().runCommand("item replace entity @a armor.head with minecraft:iron_helmet[damage=150]");
         world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:ender_pearl[max_stack_size=16]");
-        config("\"targethud\",\"potions\",\"armorwarn\",\"keystrokes\",\"damagenumbers\",\"timechanger\",\"fogdistance\",\"blockfx\",\"totempop\"",
+        config("\"targethud\",\"potions\",\"armorwarn\",\"keystrokes\",\"timechanger\",\"fogdistance\",\"blockfx\",\"totempop\"",
             "\"timechanger.time\":\"sunset\",\"fogdistance.start\":\"10\",\"fogdistance.end\":\"40\"");
         context.waitTicks(30);
         context.runOnClient(client -> client.world.getEntities().forEach(e -> {

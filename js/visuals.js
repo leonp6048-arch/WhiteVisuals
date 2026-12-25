@@ -10,7 +10,7 @@
 
   /* Jedes Modul hat seine eigene Farbe */
   const COLORS = {
-    island: '#8fc4ff', particles: '#ff5d8f', crit: '#ffd23f', damage: '#ff4d4d', jump: '#3ee6c4', hat: '#b36bff', trails: '#4db8ff', viewmodel: '#3fe0d8',
+    island: '#8fc4ff', particles: '#ff5d8f', crit: '#ffd23f', jump: '#3ee6c4', hat: '#b36bff', trails: '#4db8ff', viewmodel: '#3fe0d8',
     aspect: '#7cff6b', sky: '#ff9a3c', bright: '#ffe66d', norender: '#ff6a2a', targethud: '#ff4d6d', watermark: '#9d8bff', fps: '#4dff88',
     keys: '#4dd2ff', potions: '#d072ff', menus: '#ffb13d', boost: '#62ff5c', limit: '#ff74d4', updates: '#5c8dff',
     targetfx: '#b36bff', killfx: '#ff8a3d', ambient: '#8fb8ff', skyshader: '#7a7bff', weather: '#6fd0ff', outline: '#3fffc0',
@@ -24,7 +24,6 @@
     island: () => `<div class="pv-island"><div class="hud">${mark}<b>Skyline_</b><span>144 FPS</span><span>23 ms</span><span>18:00</span></div><div class="hud"><b>XYZ</b><span>13 86 50</span><span>20 TPS</span><span>5.6 BPS</span></div></div>`,
     particles: () => `<div class="pv-burst">${dots(16, 'spark')}</div>`,
     crit: () => `<div class="pv-crit">${dots(8, 'ray')}<b>${t('pv.crit')}</b></div>`,
-    damage: () => '<div class="pv-damage"><b style="--n:0">6.5</b><b style="--n:1">4.0</b><b style="--n:2">9.5</b></div>',
     jump: () => `<div class="pv-jump">${dots(3, 'ripple')}<canvas class="view jumper" data-view="player"></canvas></div>`,
     hat: () => `<canvas class="view fill" data-view="player" data-focus="head" data-tint="${COLORS.hat}"></canvas>`,
     trails: () => `<div class="pv-trail">${dots(9, 'step')}</div>`,
@@ -64,7 +63,7 @@
     cmdguard: () => `<div class="hud pv-guard"><b>/clear</b><span>${t('pv.confirm')}</span><em>${t('pv.cancel')}</em></div>`,
     streamer: () => `<div class="hud pv-stream"><b>Skyline_</b><small>x 13 y 86 z 50</small><span>${t('pv.hidden')}</span></div>`,
     hitsound: () => `<div class="pv-sound">${dots(21, 'wavebar')}<span>hit.mp3</span></div>`,
-    dummy: () => `<canvas class="view figure" data-view="player"></canvas>${previews.damage.raw()}`,
+    dummy: () => `<canvas class="view figure" data-view="player"></canvas>`,
     waypoints: () => rows([[t('pv.home'), '240 m'], [t('pv.farm'), '512 m'], [t('sh.deathpoint'), '142 m']]),
   };
 

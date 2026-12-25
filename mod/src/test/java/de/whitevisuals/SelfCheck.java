@@ -39,7 +39,7 @@ public final class SelfCheck {
 
         // Auf FunTime verbotene Funktionsarten: dürfen nicht zurückkommen
         for (String banned : java.util.List.of("usetracker", "cooldowns", "fastswap", "elytraswap", "swapwheel", "fastxp", "itemscroller", "healthhearts", "healthbar",
-            "playerglow", "friendglow", "playerstyle", "shulker", "trajectories", "autorespawn", "eathelper")) assert !Catalog.MODULES.containsKey(banned) : banned;
+            "playerglow", "friendglow", "playerstyle", "shulker", "trajectories", "autorespawn", "eathelper", "damagenumbers")) assert !Catalog.MODULES.containsKey(banned) : banned;
         for (String module : Safety.RISKS.keySet()) assert Catalog.MODULES.containsKey(module) : module;
         BuiltinConfigs.check();
         assert UpdateCheck.compare("0.1.10", "0.1.9") > 0 && UpdateCheck.compare("0.1.5", "0.1.5") == 0 && UpdateCheck.compare("0.1.4", "0.2.0") < 0;

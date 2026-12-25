@@ -24,7 +24,7 @@
   // Echte Spielbilder, auf denen das Modul zu sehen ist
   const SHOT = {
     hitboxes: 'story-1-aim', targetfx: 'story-1-aim', targethud: 'story-1-aim', fireaura: 'story-1-aim',
-    particles: 'story-2-hit', critfx: 'story-2-hit', damagenumbers: 'story-2-hit', hitmarker: 'story-2-hit',
+    particles: 'story-2-hit', critfx: 'story-2-hit', hitmarker: 'story-2-hit',
     killfx: 'story-3-kill', hitwave: 'story-3-kill', wings: 'story-4-after', aura: 'story-4-after', hat: 'story-4-after', backpack: 'story-4-after',
     invstyle: 'film-inventory', blockoutline: 'film-outline', worldparticles: 'film-cubes', sky: 'hero', nosky: 'hero',
     hotbar: 'compare-wv', statusbars: 'compare-wv', armorhud: 'compare-wv', keystrokes: 'compare-wv', island: 'compare-wv', debuginfo: 'compare-wv',

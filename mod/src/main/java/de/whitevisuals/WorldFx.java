@@ -40,10 +40,8 @@ final class WorldFx {
     /** kind: 0 Lichtpunkt, 1 Glaswürfel, 2 Stern */
     private record Mote(Vec3d at, Vec3d drift, long born, long life, int kind, double size) {}
     /** heal: grüne Zahl mit Plus (Heilung durch Gapple, Regeneration …) */
-    private record Damage(Vec3d at, String text, long born, boolean heal) {}
 
     /** Siebensegment-Ziffern: Bits a b c d e f g (oben, oben rechts, unten rechts, unten, unten links, oben links, Mitte) */
-    private static final int[] DIGITS = {0b1111110, 0b0110000, 0b1101101, 0b1111001, 0b0110011, 0b1011011, 0b1011111, 0b1110000, 0b1111111, 0b1111011};
 
     private final Settings settings;
     private WorldRenderContext context; // für Effekte, die echte Modelle zeichnen (Geist)
@@ -54,8 +52,6 @@ final class WorldFx {
     private final List<Kill> kills = new ArrayList<>();
     private final List<Mote> motes = new ArrayList<>();
     private LivingEntity watched;
-    private final List<Damage> damages = new ArrayList<>();
-    private final java.util.Map<Integer, Float> healths = new java.util.HashMap<>();
     private boolean wasOnGround = true;
     /** Wesen im Umkreis von 48 Blöcken, einmal pro Tick gesucht statt in jedem Bild alle geladenen Wesen */
     private List<Entity> near = List.of();
@@ -213,26 +209,6 @@ final class WorldFx {
             }
         }
         if (dying.size() > 256) dying.clear();
-        // Schadenszahlen: Lebensverlust sichtbarer Wesen in der Nähe
-        if (settings.enabled("damagenumbers")) {
-            java.util.Map<Integer, Float> now2 = new java.util.HashMap<>();
-            for (Entity entity : near) {
-                if (!(entity instanceof LivingEntity living) || living == client.player || living.squaredDistanceTo(client.player) > 24 * 24) continue;
-                float health = living.getHealth();
-                Float before = healths.get(living.getId());
-                boolean heal = before != null && health - before > 0.05f && settings.on("damagenumbers.heal");
-                if (before != null && (before - health > 0.05f || heal) && !living.isInvisible()) {
-                    float lost = Math.abs(before - health);
-                    String text = lost >= 10 || Math.abs(lost - Math.round(lost)) < 0.05f ? String.valueOf(Math.round(lost)) : String.format(java.util.Locale.ROOT, "%.1f", lost);
-                    Vec3d at = living.getEntityPos().add((random.nextDouble() - 0.5) * 0.6, living.getHeight() + 0.45, (random.nextDouble() - 0.5) * 0.6);
-                    damages.add(new Damage(at, text, System.currentTimeMillis(), heal));
-                }
-                now2.put(living.getId(), health);
-            }
-            healths.clear();
-            healths.putAll(now2);
-            if (damages.size() > 40) damages.subList(0, damages.size() - 40).clear();
-        }
         // Welt-Partikel: schwebende Lichtpunkte rund um den Spieler
         long now = System.currentTimeMillis();
         String worldStyle = settings.get("worldparticles.style");
@@ -517,7 +493,6 @@ final class WorldFx {
         }
         if (settings.enabled("jump")) jumpRings(now);
         if (!kills.isEmpty()) kills(now);
-        if (!damages.isEmpty()) damages(now);
         if (settings.enabled("tnttimer")) tnt(client, tickDelta);
         if (settings.enabled("waypoints") || OnlineClient.grouped()) beacons(client, now);
         if (FtHelper.active()) {
@@ -2124,54 +2099,6 @@ final class WorldFx {
 
     /** Schriftgröße der Lebens-Anzeigen in der Welt: groß gerastert, dann klein gezeichnet, damit die Kanten scharf bleiben */
     private static final int HP_FONT = 48;
-
-    /**
-     * Lebensänderung als ruhige Zahl in der WhiteVisuals-Schrift („−3.5“, „+2“): kurz eingeblendet, steigt sanft auf und läuft aus.
-     * Darunter ein feiner Strich, dessen Länge der Menge entspricht. Keine Umrisse, kein Leuchten.
-     */
-    private void damages(long now) {
-        int hurt = settings.color("damagenumbers.color"), healColor = settings.color("damagenumbers.healcolor");
-        damages.removeIf(damage -> now - damage.born > 1300);
-        var font = MinecraftClient.getInstance().textRenderer;
-        org.joml.Quaternionf facing = MinecraftClient.getInstance().gameRenderer.getCamera().getRotation();
-        for (Damage damage : damages) {
-            double age = (now - damage.born) / 1300.0, ease = 1 - Math.pow(1 - age, 3);
-            float alpha = (float) (Math.min(1, age / 0.06) * Math.min(1, (1 - age) / 0.4));
-            double amount = Double.parseDouble(damage.text), grow = 1 + Math.min(0.45, amount / 24);
-            double height = 0.17 * grow * (age < 0.1 ? 1.12 - 0.12 * age / 0.1 : 1); // kurzer Anschlag, dann ruhig
-            // Etwas zur Kamera hin, damit Feuer und Rüstung die Zahl nicht verdecken
-            Vec3d base = damage.at.add(0, ease * 0.45, 0);
-            base = base.add(eye.subtract(base).normalize().multiply(0.6));
-            int color = damage.heal ? healColor : hurt;
-            String label = (damage.heal ? "+" : "\u2013") + damage.text; // Halbgeviertstrich als Minus
-            net.minecraft.text.Text text = Ui.styled(label, true, HP_FONT);
-            float scale = (float) (height / HP_FONT), width = font.getWidth(text);
-            org.joml.Matrix4f matrix = new org.joml.Matrix4f(entry.getPositionMatrix())
-                .translate((float) (base.x - eye.x), (float) (base.y - eye.y), (float) (base.z - eye.z)).rotate(facing).scale(scale, -scale, scale);
-            int a = Math.max(4, Math.round(alpha * 255)) << 24;
-            // Schatten der Schrift (eine Rasterzeile versetzt, dunkel): auch vor hellem Himmel lesbar
-            font.draw(text, -width / 2, -HP_FONT * 0.65f, a | (color & 0xFFFFFF), true, matrix, consumers,
-                net.minecraft.client.font.TextRenderer.TextLayerType.NORMAL, 0, 0xF000F0);
-            // Die Schrift hat den Leucht-Puffer abgeschlossen: neu holen, sonst „Not building!“
-            buffer = consumers.getBuffer(RenderLayers.eyes(GLOW));
-            // Mengenstrich unter der Zahl, wächst mit dem Alter von der Mitte nach außen
-            double bar = Math.min(0.5, 0.06 + amount * 0.02) * Math.min(1, age / 0.25), y = -height * 0.55;
-            Vec3d mid = base.add(up.multiply(y));
-            line(mid.subtract(right.multiply(bar)), mid.add(right.multiply(bar)), 0.012, color, alpha * 0.8f);
-        }
-    }
-
-    private void digit(Vec3d corner, int mask, double size, int color, float alpha) {
-        double w = size * 0.8, h = size * 1.6;
-        Vec3d[] p = {corner.add(up.multiply(h)), corner.add(right.multiply(w)).add(up.multiply(h)), corner.add(up.multiply(h / 2)),
-            corner.add(right.multiply(w)).add(up.multiply(h / 2)), corner, corner.add(right.multiply(w))};
-        int[][] lines = {{0, 1}, {1, 3}, {3, 5}, {4, 5}, {2, 4}, {0, 2}, {2, 3}};
-        for (int i = 0; i < 7; i++) {
-            if ((mask & (1 << (6 - i))) == 0) continue;
-            line(p[lines[i][0]], p[lines[i][1]], size * 0.22, color, alpha * 0.35f);
-            line(p[lines[i][0]], p[lines[i][1]], size * 0.1, 0xFFFFFF, alpha);
-        }
-    }
 
     /** Welt-Partikel nahe beim Spieler: Art (kind 0 und 3…10) mit eigener Höhe, Drift und Größe */
     private Mote ambient(MinecraftClient client, String style, long now) {

@@ -271,7 +271,6 @@ ICONS = {
                             p.rect(92, 126, 72, 90, 18), p.line((40, 150), (92, 140)), p.line((216, 150), (164, 140))),
     "hitboxes": lambda p: [p.line((x0, y0), (x1, y1), w=W - 4) for x0, y0, x1, y1 in ((40, 40, 100, 40), (156, 40, 216, 40), (40, 216, 100, 216), (156, 216, 216, 216), (40, 40, 40, 100), (40, 156, 40, 216), (216, 40, 216, 100), (216, 156, 216, 216))] and p.dot(128, 128, 18),
     "totempop": lambda p: (p.rect(96, 72, 64, 120, 16, glass=True), [p.line((128 + math.cos(a) * 92, 128 + math.sin(a) * 100), (128 + math.cos(a) * 122, 128 + math.sin(a) * 124)) for a in [i * math.pi / 4 for i in range(8)]]),
-    "damagenumbers": lambda p: (p.line((36, 128), (84, 128)), p.line((120, 70), (140, 56), (140, 196)), p.line((176, 70), (220, 70), (186, 130), (216, 160), (196, 196), (170, 190))),
     "blockfx": lambda p: (cube(p, 128, 132, 96), p.line((92, 60), (112, 110), (96, 150), w=W - 6)),
     "blockoutline": lambda p: cube(p, 128, 132, 96, glass=False),
     "blockoverlay": lambda p: (cube(p, 128, 132, 96), p.shine(84, 90)),

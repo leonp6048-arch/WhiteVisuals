@@ -13,7 +13,7 @@ import net.minecraft.item.Items;
 import net.minecraft.util.math.Vec3d;
 
 /**
- * Übungs-Puppe zum Ausprobieren von Umriss, Aura, Leuchten, Target HUD, Schadenszahlen und Kill-Effekten.
+ * Übungs-Puppe zum Ausprobieren von Umriss, Aura, Leuchten, Target HUD und Kill-Effekten.
  * Ein Spieler mit deinem Skin, den es nur in deinem Spiel gibt: der Server kennt ihn nicht, Schläge auf ihn
  * werden nie gesendet (WhiteVisualsClient: Angriff endet hier). Stirbt er, steht er kurz darauf wieder auf.
  */

@@ -28,7 +28,7 @@ final class BuiltinConfigs {
 
     static {
         CONFIGS.put("DonutSMP", new Config(join(BASE, "compass", "targethud", "totems", "totempop", "saturation", "lowhp", "paperdoll",
-                "killfx", "damagenumbers", "hitcolor", "waypoints", "itemphysics", "potionfx", "cape"),
+                "killfx", "hitcolor", "waypoints", "itemphysics", "potionfx", "cape"),
             Map.of("killfx.style", "grave", "critfx.style", "star", "paperdoll.size", "26", "cape.design", "whitevisuals")));
         CONFIGS.put("Hypixel", new Config(join(BASE, "cps", "keystrokes", "streak", "hitcounter", "killfx", "jump", "chathelper", "cape", "trails"),
             Map.of("killfx.style", "confetti", "trails.style", "comet", "critfx.style", "flare")));
@@ -45,7 +45,7 @@ final class BuiltinConfigs {
     static {
         // Alles in Eisblau und Weiß: Glas-Aurora am Himmel, Rauch um die Hände, Kristall-Treffer, Glasfalter und schlanke HUDs
         CONFIGS.put("Kristall", new Config(List.of("island", "targethud", "armorhud", "hotkeys", "notifications", "crosshair", "sky", "outline", "blockoverlay", "hiteffect", "stardust",
-                "butterflies", "worldparticles", "menuwaves", "mainmenu", "hitcolor", "damagenumbers", "betterminecraft"),
+                "butterflies", "worldparticles", "menuwaves", "mainmenu", "hitcolor", "betterminecraft"),
             Map.ofEntries(Map.entry("design.theme", "midnight"), Map.entry("design.accent", "#8fc4ff"), Map.entry("design.hudstyle", "hudclean"),
                 Map.entry("armorhud.layout", "ahclean"), Map.entry("sky.preset", "skglass"), Map.entry("sky.time", "day"), Map.entry("outline.mode", "hasmoke"), Map.entry("outline.color", "#7fb0ff"),
                 Map.entry("outline.color2", "#d8e8ff"), Map.entry("outline.width", "2"), Map.entry("outline.glow", "85"), Map.entry("blockoverlay.style", "boaurora"), Map.entry("hiteffect.mode", "hecrystals"),

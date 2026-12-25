@@ -16,7 +16,7 @@
 
   /* [id, Kategorie, Tag-Schlüssel] */
   const MODULES = [
-    ['particles', 'fx', ['particles', 'optics']], ['crit', 'fx', ['effect', 'light']], ['damage', 'fx', ['display', 'animation']],
+    ['particles', 'fx', ['particles', 'optics']], ['crit', 'fx', ['effect', 'light']],
     ['jump', 'fx', ['animation']], ['hat', 'fx', ['cosmetic']], ['trails', 'fx', ['cosmetic', 'light']],
     ['viewmodel', 'fx', ['display', 'firstPerson']], ['aspect', 'fx', ['camera']], ['sky', 'fx', ['atmosphere', 'shader']],
     ['bright', 'fx', ['light']], ['norender', 'fx', ['comfort', 'clarity']],

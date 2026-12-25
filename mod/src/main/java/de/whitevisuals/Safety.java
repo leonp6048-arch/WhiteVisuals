@@ -17,7 +17,7 @@ final class Safety {
 
     static final Map<String, Risk> RISKS = Map.ofEntries(
         block("hitboxes", "info"), block("nametags", "info"),
-        block("damagenumbers", "info"), block("freelook", "camera"), block("bright", "sight"), block("nooverlay", "sight"),
+        block("freelook", "camera"), block("bright", "sight"), block("nooverlay", "sight"),
         block("rendertweaks", "sight"), block("fireaura", "highlight"),
         warn("targethud", "info"), warn("tnttimer", "info"), warn("zoom", "camera"), 
         warn("breadcrumbs", "info"), warn("waypoints", "info"),

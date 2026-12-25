@@ -161,7 +161,6 @@ main:focus { outline: none; }
 .spot.bl { bottom: 6%; left: 4%; }
 .spot.br { bottom: 6%; right: 4%; }
 .spot.full { inset: 0; display: grid; place-items: center; }
-.scene .pv-damage { width: 200px; }
 
 /* ============ Module ============ */
 .modules { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 24px; margin-top: 32px; align-items: start; }
@@ -206,7 +205,7 @@ main:focus { outline: none; }
 .pv-update { width: 210px; }
 .pv-update .bar i { width: calc(var(--i, .6) * 100%); }
 
-.pv-burst, .pv-crit, .pv-jump, .pv-trail, .pv-damage { position: relative; width: 220px; height: 170px; }
+.pv-burst, .pv-crit, .pv-jump, .pv-trail { position: relative; width: 220px; height: 170px; }
 .spark { position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; background: var(--c); rotate: calc(var(--n) * 22.500deg); opacity: calc(.2 + var(--i, .6) * .8); animation: spark 1.4s ease-out infinite; animation-delay: calc(var(--n) * -.23s); }
 .pv-limit .spark { rotate: calc(var(--n) * 60deg); }
 .spark:nth-child(3n) { background: #fff; }
@@ -216,10 +215,6 @@ main:focus { outline: none; }
 .pv-crit .ray { position: absolute; left: calc(50% - 1px); top: 18px; width: 2px; height: 66px; background: linear-gradient(var(--c), transparent); transform-origin: 50% 100%; rotate: calc(var(--n) * 45deg); animation: pulse 1.2s ease-in-out infinite alternate; }
 .pv-crit b { position: relative; background: var(--c); color: #000; padding: 2px 10px; letter-spacing: .12em; }
 @keyframes pulse { from { opacity: .25; scale: .75; } to { opacity: 1; scale: 1; } }
-.pv-damage b { position: absolute; bottom: 20px; left: calc(30px + var(--n) * 62px); font-size: calc(16px + var(--i, .6) * 26px); font-weight: 800; animation: damage 1.8s ease-out infinite; animation-delay: calc(var(--n) * -.6s); text-shadow: 0 2px 0 #000; color: var(--c); }
-.pv-damage b:nth-child(2) { color: #ffb13d; }
-.pv-damage b:nth-child(3) { color: #ffe66d; }
-@keyframes damage { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-90px); opacity: 0; } }
 .ripple { position: absolute; left: 50%; bottom: 8px; width: calc(90px + var(--i, .6) * 130px); height: 56px; translate: -50% 0; border: 3px solid var(--c); border-radius: 50%; box-shadow: 0 0 14px var(--c); animation: ripple 2s ease-out infinite; animation-delay: calc(var(--n) * -.66s); }
 @keyframes ripple { from { scale: .15; opacity: 1; } to { scale: 1; opacity: 0; } }
 .jumper { position: absolute; left: 50%; bottom: 30px; width: 130px; height: 140px; translate: -50% 0; animation: hop .7s cubic-bezier(.3, .7, .5, 1) infinite alternate; }
@@ -543,7 +538,6 @@ input[aria-invalid="true"] { border-width: 3px; border-style: dashed; }
   /* Standbilder, die den Effekt trotzdem zeigen */
   .spark { transform: translate(calc(30px + var(--i, .6) * 40px), 0); }
   .ripple { scale: calc(.4 + var(--n) * .3); }
-  .pv-damage b { transform: translateY(calc(var(--n) * -30px)); }
 }
 
 /* Rechtsseiten */
