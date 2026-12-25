@@ -7,6 +7,7 @@ const { PLANS, SHOP, ITEM_PRICE, cleanLook } = require('./catalog.js');
 const payments = require('./payments.js');
 const { parse, publicProfile, friendList } = require('./players.js');
 const configs = require('./configs.js');
+const groups = require('./groups.js');
 
 module.exports = function webRoutes(db, config, hub) {
   const router = express.Router();
@@ -19,7 +20,7 @@ module.exports = function webRoutes(db, config, hub) {
     const purchases = await db.query('SELECT kind, ref, cents, provider, created FROM purchases WHERE user_id = $1 ORDER BY created', [user.id]);
     const players = await db.query('SELECT uuid, name FROM players WHERE user_id = $1 ORDER BY name_lower', [user.id]);
     return {
-      email: user.email, name: user.name, plan: payments.planOf(user), owned,
+      email: user.email.includes('@') ? user.email : null, name: user.name, plan: payments.planOf(user), owned,
       look: parse(user.look, {}),
       purchases: purchases.map((p) => ({ kind: p.kind, ref: p.ref, cents: p.cents, provider: p.provider, date: p.created })),
       configs: await configs.list(db, user.id),
@@ -27,14 +28,19 @@ module.exports = function webRoutes(db, config, hub) {
     };
   }
 
+  /* Freunde finden sich über den Namen: jeder gehört genau einem Konto */
+  const nameTaken = (name, own = '') => db.one('SELECT id FROM users WHERE LOWER(name) = $1 AND id <> $2', [name.toLowerCase(), own]);
+
   router.post('/auth/register', slow, async (req, res) => {
-    const email = S.str(req.body?.email, 120)?.trim().toLowerCase();
     const name = S.mcName(req.body?.name);
+    // Konto aus dem Launcher: nur Name und Passwort. Der Name steht dann statt der Adresse in der eindeutigen Spalte.
+    const email = req.body?.email === undefined ? name?.toLowerCase() : S.str(req.body.email, 120)?.trim().toLowerCase();
     const password = S.str(req.body?.password, 200, 8);
-    if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ error: 'email' });
     if (!name) return res.status(400).json({ error: 'name' });
+    if (!email || req.body.email !== undefined && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ error: 'email' });
     if (!password) return res.status(400).json({ error: 'password' });
     if (req.body.termsAccepted !== true) return res.status(400).json({ error: 'terms_required' });
+    if (await nameTaken(name)) return res.status(409).json({ error: 'exists' });
     const id = S.randomId();
     const created = await db.query('INSERT INTO users (id, email, name, pass, created) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (email) DO NOTHING RETURNING id',
       [id, email, name, await S.hashPassword(password), Date.now()]);
@@ -66,6 +72,7 @@ module.exports = function webRoutes(db, config, hub) {
   router.put('/me', auth, async (req, res) => {
     const name = req.body?.name === undefined ? null : S.mcName(req.body.name);
     if (req.body?.name !== undefined && !name) return res.status(400).json({ error: 'name' });
+    if (name && await nameTaken(name, req.subject)) return res.status(409).json({ error: 'exists' });
     if (name) await db.query('UPDATE users SET name = $1 WHERE id = $2', [name, req.subject]);
     if (req.body?.look !== undefined) {
       const look = JSON.stringify(cleanLook(req.body.look));
@@ -78,6 +85,17 @@ module.exports = function webRoutes(db, config, hub) {
       }
     }
     res.json(await me(await userOf(req)));
+  });
+
+  /* Der Spieler dieses Kontos: damit sind Freunde und Gruppen ohne Minecraft-Kauf nutzbar. Das Token bekommen Launcher und Spiel. */
+  router.post('/me/player', auth, S.rateLimit(30, 10 * 60e3, (r) => r.subject), async (req, res) => {
+    const user = await userOf(req);
+    const uuid = S.uuid(user.id);
+    await db.query(
+      `INSERT INTO players (uuid, name, name_lower, user_id, last_seen) VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (uuid) DO UPDATE SET name = excluded.name, name_lower = excluded.name_lower, user_id = excluded.user_id, last_seen = excluded.last_seen`,
+      [uuid, user.name, user.name.toLowerCase(), user.id, Date.now()]);
+    res.json({ token: await S.createSession(db, 'mc', uuid), uuid, name: user.name });
   });
 
   /* Freunde aller verknüpften Minecraft-Konten (für Launcher und Website) */
@@ -125,6 +143,8 @@ module.exports = function webRoutes(db, config, hub) {
     if (!await S.checkPassword(S.str(req.body?.password, 200) || '', (await userOf(req)).pass)) return res.status(403).json({ error: 'password' });
     const players = await db.query('SELECT uuid FROM players WHERE user_id = $1', [req.subject]);
     for (const { uuid } of players) {
+      await groups.leave(db, hub, uuid);
+      await db.query('DELETE FROM group_invites WHERE uuid = $1 OR from_uuid = $2', [uuid, uuid]);
       await db.query('DELETE FROM friends WHERE a = $1 OR b = $2', [uuid, uuid]);
       await db.query('DELETE FROM waypoints WHERE from_uuid = $1 OR to_uuid = $2', [uuid, uuid]);
       await db.query('DELETE FROM sessions WHERE subject = $1', [uuid]);

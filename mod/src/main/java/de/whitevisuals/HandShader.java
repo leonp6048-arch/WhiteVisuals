@@ -58,6 +58,12 @@ final class HandShader {
                 case "hachrome" -> 11;
                 case "haember" -> 12;
                 case "haprism" -> 13;
+                case "haplasma" -> 14;
+                case "hastardust" -> 15;
+                case "hamarble" -> 16;
+                case "hasilk" -> 17;
+                case "hacaustic" -> 18;
+                case "haveins" -> 19;
                 default -> 0;
             };
             int setup = (mode << 16) | (PostShader.byteOf(settings.number("outline.fill") / 100f) << 8) | PostShader.byteOf(settings.number("outline.glow") / 100f);

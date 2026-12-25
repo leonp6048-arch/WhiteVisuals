@@ -171,17 +171,10 @@ public final class WaypointScreen extends Screen {
         return online != null && online.online() && !online.friends.isEmpty() ? online : null;
     }
 
-    /** Wegpunkt an die eigene Gruppe (Freunde ohne Gruppe sehen keine Wegpunkte); Serveradresse nur mit „Server mit Freunden teilen“ */
+    /** Wegpunkt an die eigene Gruppe */
     private void share(Waypoints.Point point) {
-        BlockPos p = BlockPos.ofFloored(point.pos());
-        Online online = friends();
-        if (online == null || client.world == null) return;
-        var server = client.getCurrentServerEntry();
-        String address = server != null && Visuals.settings.on("online.presence") ? server.address : "";
-        String dimension = client.world.getRegistryKey().getValue().toString();
-        String label = Text.translatable("whitevisuals.waypoint." + point.type()).getString();
-        boolean grouped = online.group != null;
-        if (grouped) online.share("group", p.getX(), p.getY(), p.getZ(), dimension, address, label);
+        boolean grouped = OnlineClient.grouped();
+        if (grouped) OnlineClient.shareWaypoint(client, point.pos(), point.type(), false);
         notice = Text.translatable(grouped ? "whitevisuals.waypoint.shared" : "whitevisuals.online.error.no_group").getString();
         noticeAt = System.currentTimeMillis();
         Sounds.play(grouped, volume());

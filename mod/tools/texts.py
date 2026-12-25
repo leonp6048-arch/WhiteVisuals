@@ -1,11 +1,26 @@
 """Texte ab 1.1.0 in Kurzform: Schlüssel|Deutsch|Englisch|Ukrainisch|Russisch. Gelten vor denen in assets.py."""
 
 LINES = """
+choice.mlliquid|Flüssig|Liquid|Рідкий|Жидкий
+option.wallpaper|Menü-Hintergrund|Menu background|Фон меню|Фон меню
+choice.wpsilver|Silber|Silver|Срібло|Серебро
+choice.wpice|Eis|Ice|Лід|Лёд
+choice.wpaurora|Nordlicht|Aurora|Сяйво|Сияние
+choice.wpaccent|Akzentfarbe|Accent colour|Колір акценту|Цвет акцента
+cards.functions|Funktionen|Features|Функції|Функции
+cards.client|Client|Client|Клієнт|Клиент
+cards.favorites|Favoriten|Favourites|Обране|Избранное
+cards.fresh|Neu|New|Нове|Новое
+cards.wardrobe|Garderobe|Wardrobe|Гардероб|Гардероб
+cards.binds|Tasten|Binds|Бінди|Бинды
+cards.wallpaper|Hintergrund|Wallpaper|Шпалери|Обои
+cards.nowallpaper|Ohne|None|Без фону|Без фона
+cards.menu|Hauptmenü|Main menu|Головне меню|Главное меню
+cards.emptyfavorites|Noch leer: Tippe bei einem Modul auf den Stern.|Empty: click the star on a module.|Порожньо: натисни зірку біля модуля.|Пусто: нажми звезду у модуля.
+cards.emptybinds|Noch leer: Klicke bei einem Modul auf „Keine“ und drücke eine Taste.|Empty: click “None” on a module and press a key.|Порожньо: натисни «Немає» біля модуля, а потім клавішу.|Пусто: нажми «Нет» у модуля, затем клавишу.
 module.bloom|Bloom|Bloom|Bloom|Bloom
 desc.bloom|Helle Stellen strahlen weich in ihre Umgebung: Lampen, Lava, Sonne, Effekte.|Bright spots glow softly into their surroundings: lamps, lava, sun, effects.|Яскраві місця м’яко світяться: лампи, лава, сонце, ефекти.|Яркие места мягко светятся: лампы, лава, солнце, эффекты.
 option.bloomfrom|Ab Helligkeit|From brightness|Від яскравості|От яркости
-module.healthhearts|Lebensanzeige|Health Indicators|Індикатори здоров’я|Индикаторы здоровья
-desc.healthhearts|Herzen über Spielern und Mobs, die du gerade siehst. Nie durch Wände.|Hearts above players and mobs you can see. Never through walls.|Серця над гравцями й мобами, яких ти бачиш. Ніколи крізь стіни.|Сердца над игроками и мобами, которых ты видишь. Никогда сквозь стены.
 choice.hhrow|Herzreihe|Row of hearts|Ряд сердець|Ряд сердец
 choice.hhcompact|Herz mit Zahl|Heart and number|Серце й число|Сердце и число
 option.hurtonly|Nur Verletzte|Only when hurt|Лише поранені|Только раненые
@@ -44,12 +59,10 @@ choice.ely_aurora|Polarlicht|Aurora|Полярне сяйво|Северное �
 choice.ely_galaxy|Galaxie|Galaxy|Галактика|Галактика
 choice.ely_mecha|Mecha|Mecha|Меха|Меха
 choice.ely_butterfly|Schmetterling|Butterfly|Метелик|Бабочка
-module.healthbar|Spielerleiste|Player Bar|Панель гравця|Панель игрока
 module.dummy|Fake-Spieler|Fake Player|Фейк-гравець|Фейк-игрок
 module.statusbars|Eigene Leisten|Custom Bar|Своя смуга|Своя полоска
 module.shader|Bildlook|Image look|Вигляд картинки|Вид картинки
 desc.shader|Bildlook: Glas, Kino, Schwarz-Weiß oder kräftig; dazu Kantenglättung.|Image look: glass, cinema, black and white or vivid; plus anti-aliasing.|Вигляд: скло, кіно, ч/б або яскравий; плюс згладжування.|Вид: стекло, кино, ч/б или сочный; плюс сглаживание.
-desc.eathelper|Markiert im Inventar und in der Schnellleiste das Essen, das gerade passt: bei Hunger, wenig Leben und kritisch wenig Leben. Farben und Grenzen einstellbar.|Marks the food that fits right now in inventory and hotbar: when hungry, low and critically low on health. Colours and limits are adjustable.|Позначає в інвентарі й панелі їжу, яка зараз потрібна: голод, мало і критично мало здоров’я. Кольори й межі налаштовуються.|Отмечает в инвентаре и хотбаре еду, которая нужна сейчас: голод, мало и критически мало здоровья. Цвета и пороги настраиваются.
 option.hunger|Ab Hungerkeulen|From hunger points|Від голоду|От голода
 option.gapplehp|Goldapfel ab Leben|Golden apple from health|Золоте яблуко від здоров’я|Золотое яблоко от здоровья
 option.egapplehp|Verzauberter Apfel ab Leben|Enchanted apple from health|Зачароване яблуко від здоров’я|Чары-яблоко от здоровья
@@ -58,15 +71,9 @@ choice.ehfill|Fläche|Fill|Заливка|Заливка
 choice.ehframe|Rahmen|Frame|Рамка|Рамка
 choice.ehglow|Leuchten|Glow|Світіння|Свечение
 choice.ehdot|Punkt|Dot|Крапка|Точка
-desc.nametags|Klare Namensschilder: Privileg, Name, Leben. Nur in der Nähe und nie durch Wände.|Clean name tags: rank, name, health. Only nearby and never through walls.|Чисті таблички: привілей, ім’я, здоров’я. Лише поруч і ніколи крізь стіни.|Чистые таблички: привилегия, имя, здоровье. Только рядом и никогда сквозь стены.
+desc.nametags|Klare Namensschilder: Privileg und Name. Nur in der Nähe und nie durch Wände.|Clean name tags: rank and name. Only nearby and never through walls.|Чисті таблички: привілей та ім’я. Лише поруч і ніколи крізь стіни.|Чистые таблички: привилегия и имя. Только рядом и никогда сквозь стены.
 desc.armorfx|Leuchten, Energie, Glanz, Schimmer oder Wellen auf der Rüstung, dazu eine Tönung. Läuft auch mit Shaderpacks.|Glow, energy, glint, shimmer or waves on armour, plus a tint. Works with shader packs too.|Сяйво, енергія, блиск, мерехтіння або хвилі на броні та відтінок. Працює і з шейдерами.|Свечение, энергия, блеск, мерцание или волны на броне и оттенок. Работает и с шейдерами.
 desc.birds|Vögel verteilt über den ganzen Himmel: Schwärme ziehen vorbei, einzelne segeln, manche landen in der Nähe.|Birds all over the sky: flocks pass by, single ones glide, some fly low near you.|Птахи по всьому небу: зграї пролітають, поодинокі ширяють.|Птицы по всему небу: стаи пролетают, одиночки парят.
-desc.usetracker|Kleine Karten im HUD, wenn sichtbare Spieler ein Totem verlieren, Goldäpfel essen, Tränke trinken oder Perlen werfen.|Small HUD cards when visible players lose a totem, eat golden apples, drink potions or throw pearls.|Картки в HUD, коли видимі гравці втрачають тотем, їдять яблука, п’ють зілля чи кидають перлини.|Карточки в HUD, когда видимые игроки теряют тотем, едят яблоки, пьют зелья или бросают жемчуг.
-usetracker.totem|Totem verloren|Totem lost|Тотем втрачено|Тотем потерян
-usetracker.gapple|Goldapfel|Golden apple|Золоте яблуко|Золотое яблоко
-usetracker.egapple|Verzauberter Goldapfel|Enchanted golden apple|Зачароване яблуко|Зачарованное яблоко
-usetracker.potion|Trank|Potion|Зілля|Зелье
-usetracker.pearl|Enderperle|Ender pearl|Перлина Енду|Жемчуг Края
 option.stay|Anzeigedauer|Display time|Час показу|Время показа
 desc.armorwarn|Zeigt schwache Rüstungsteile über der Schnellleiste mit Prozent und Balken.|Shows weak armour pieces above the hotbar with percentage and bar.|Показує слабкі частини броні над панеллю з відсотком і смугою.|Показывает слабые части брони над хотбаром с процентом и полоской.
 desc.tnttimer|Feine Anzeige mit Sekunden über gezündetem TNT und der Sprengkreis am Boden.|Fine countdown above lit TNT and the blast circle on the ground.|Тонкий відлік над запаленим TNT і коло вибуху на землі.|Тонкий отсчёт над подожжённым TNT и круг взрыва на земле.
@@ -79,7 +86,6 @@ choice.bcbar|Leiste|Bar|Смуга|Полоса
 choice.bcarrow|Pfeil|Arrow|Стріла|Стрела
 desc.customfont|Ersetzt die Schrift des Spiels durch die von Aetheris, für jede GUI-Größe scharf gezeichnet.|Replaces the game font with the Aetheris font, drawn sharp for every GUI size.|Замінює шрифт гри шрифтом Aetheris, чіткий для кожного розміру GUI.|Заменяет шрифт игры шрифтом Aetheris, чёткий для каждого размера GUI.
 desc.zoom|Weich heranzoomen, solange die Taste gehalten wird. Mausrad ändert die Stufe.|Smooth zoom while the key is held. The mouse wheel changes the level.|Плавне наближення, поки тримаєш клавішу. Коліщатко змінює рівень.|Плавное приближение, пока держишь клавишу. Колесо меняет уровень.
-desc.shulker|Zeigt über einer Shulker-Box alle 27 Fächer, solange die Taste gehalten wird.|Shows all 27 slots over a shulker box while the key is held.|Показує всі 27 слотів шалкера, поки тримаєш клавішу.|Показывает все 27 слотов шалкера, пока держишь клавишу.
 option.needshift|Nur bei gehaltener Taste|Only while key is held|Лише з клавішею|Только с зажатой клавишей
 desc.chathelper|Uhrzeit, Erwähnungen mit Farbe und Ton, Nachricht per Rechtsklick kopieren, Verlauf behalten, Werbung ausblenden.|Time, mentions with colour and sound, copy a message with right click, keep history, hide ads.|Час, згадки з кольором і звуком, копіювання правим кліком, збереження історії, приховання реклами.|Время, упоминания с цветом и звуком, копирование правым кликом, сохранение истории, скрытие рекламы.
 option.stamp|Uhrzeit|Time|Час|Время
@@ -133,6 +139,21 @@ choice.hacrystal|Kristall|Crystal|Кристал|Кристалл
 choice.hachrome|Chrom|Chrome|Хром|Хром
 choice.haember|Glut|Ember|Жар|Жар
 choice.haprism|Prisma|Prism|Призма|Призма
+choice.haplasma|Plasma|Plasma|Плазма|Плазма
+choice.hastardust|Sternenstaub|Stardust|Зоряний пил|Звёздная пыль
+choice.hamarble|Marmor|Marble|Мармур|Мрамор
+choice.hasilk|Seide|Silk|Шовк|Шёлк
+choice.hacaustic|Wasserlicht|Water light|Світло води|Свет воды
+choice.haveins|Energieadern|Energy veins|Енергетичні жили|Энергожилы
+choice.fallbig|Sternschnuppen groß|Falling stars, big|Падаючі зорі, великі|Падающие звёзды, большие
+choice.fallsmall|Sternschnuppen klein|Falling stars, small|Падаючі зорі, малі|Падающие звёзды, маленькие
+option.addbig|Dazu große Sternschnuppen|Add big falling stars|Додати великі падаючі зорі|Добавить большие падающие звёзды
+option.addsmall|Dazu kleine Sternschnuppen|Add small falling stars|Додати малі падаючі зорі|Добавить маленькие падающие звёзды
+option.blurstart|Beginn (% der Sichtweite)|Start (% of view distance)|Початок (% дальності)|Начало (% дальности)
+option.blurlength|Übergang (%)|Transition (%)|Перехід (% дальності)|Переход (% дальности)
+option.blursky|Himmel auch unscharf|Blur the sky too|Розмити й небо|Размыть и небо
+module.fogblur|Nebel-Unschärfe|Fog Blur|Розмиття туману|Размытие тумана
+desc.fogblur|Die Ferne wird weich und unscharf, die Nähe bleibt klar.|The distance turns soft and blurry, nearby stays clear.|Далечінь стає м'якою й розмитою, поруч усе чітке.|Даль становится мягкой и размытой, вблизи всё чётко.
 choice.hasigil|Siegel|Sigil|Печатка|Печать
 choice.hawisp|Irrlichter|Wisps|Вогники|Огоньки
 choice.haribbon|Bänder|Ribbons|Стрічки|Ленты
@@ -231,6 +252,28 @@ section.clock|Uhrzeit|Time|Час|Время
 section.mention|Erwähnung|Mentions|Згадки|Упоминания
 section.handling|Gegenstände|Items|Предмети|Предметы
 section.mood|Stimmung|Mood|Настрій|Настроение
+friends.name|Aetheris-Name|Aetheris name|Нік Aetheris|Ник Aetheris
+friends.request|Anfrage senden|Send request|Надіслати запит|Отправить запрос
+friends.ingroup|in der Gruppe|in the group|у групі|в группе
+friends.offline|offline|offline|не в мережі|не в сети
+friends.hint|Wegpunkte und Inventar teilt ihr in einer Gruppe (Symbol daneben)|Share waypoints and inventory in a group (icon next to this one)|Мітками й інвентарем діляться в групі (значок поруч)|Метками и инвентарём делятся в группе (значок рядом)
+friends.offlinehint|Für Freunde und Gruppen: im Launcher unter „Freunde“ mit deinem Aetheris-Konto anmelden, dann von dort spielen.|For friends and groups: sign in to your Aetheris account under “Friends” in the launcher, then play from there.|Для друзів і груп: увійди в акаунт Aetheris у лаунчері в розділі «Друзі» й запусти гру звідти.|Для друзей и групп: войди в аккаунт Aetheris в лаунчере в разделе «Друзья» и запусти игру оттуда.
+friends.waiting|Inventar wird geladen …|Loading inventory …|Завантаження інвентарю …|Загрузка инвентаря …
+friends.nogroup|Erstelle eine Gruppe, um das Inventar deiner Freunde zu sehen|Create a group to see your friends’ inventories|Створи групу, щоб бачити інвентар друзів|Создай группу, чтобы видеть инвентарь друзей
+group.create|Gruppe erstellen|Create group|Створити групу|Создать группу
+group.what|In einer Gruppe seht ihr gegenseitig eure Wegpunkte, das ganze Inventar im Esc-Menü, Chat und Sprache. Freunde fügst du nach dem Erstellen hinzu.|In a group you see each other’s waypoints, the full inventory in the Esc menu, chat and voice. Add your friends after creating it.|У групі ви бачите мітки одне одного, повний інвентар у меню Esc, чат і голос. Друзів додаси після створення.|В группе вы видите метки друг друга, полный инвентарь в меню Esc, чат и голос. Друзей добавишь после создания.
+group.from|Einladung von %s|Invited by %s|Запрошення від %s|Приглашает %s
+group.add|Freunde hinzufügen|Add friends|Додати друзів|Добавить друзей
+group.nofriends|Alle Freunde sind schon dabei, oder du hast noch keine|All friends are in already, or you have none yet|Усі друзі вже тут або їх ще немає|Все друзья уже здесь, или их пока нет
+group.points|Wegpunkte der Gruppe|Group waypoints|Мітки групи|Метки группы
+group.keep|Übernehmen|Keep|Зберегти|Сохранить
+group.you|du|you|ти|ты
+group.invite|Einladen|Invite|Запросити|Пригласить
+option.friends|Wegpunkte der Gruppe|Group waypoints|Мітки групи|Метки группы
+desc.waypoints|Mausrad-Klick setzt einen Wegpunkt. Bist du in einer Gruppe, sehen ihn auch deine Freunde.|Middle click sets a waypoint. In a group your friends see it too.|Клік коліщатком ставить мітку. У групі її бачать і друзі.|Клик колёсиком ставит метку. В группе её видят и друзья.
+desc.friends|Freunde mit eigenem Spitznamen. Seid ihr in einer Gruppe, zeigt das Esc-Menü ihr ganzes Inventar, egal wo sie sind.|Friends with your own nicknames. In a group, the Esc menu shows their full inventory wherever they are.|Друзі з власними прізвиськами. У групі меню Esc показує весь їхній інвентар, де б вони не були.|Друзья со своими прозвищами. В группе меню Esc показывает весь их инвентарь, где бы они ни были.
+online.state.unverified|Nicht angemeldet|Not signed in|Не виконано вхід|Вход не выполнен
+online.state.off|Aus (Modul „Online“)|Off (module “Online”)|Вимкнено (модуль «Онлайн»)|Выключено (модуль «Онлайн»)
 """
 
 TEXTS = {}

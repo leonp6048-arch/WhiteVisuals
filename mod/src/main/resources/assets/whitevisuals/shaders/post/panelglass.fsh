@@ -24,6 +24,18 @@ float card(vec2 p, vec2 corner, vec2 size, float radius) {
     return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - radius;
 }
 
+// Fließende Seide: mehrfach verbogene Wellen, nur die Kämme der Falten sind hell. phase läuft in zehn Minuten einmal 0 … 2π, die Tempi sind ganzzahlig: kein Sprung. Dieselbe Formel zeichnet die Kacheln in MenuScreen.swatch
+float silk(vec2 p, float phase) {
+    vec2 q = mat2(0.82, 0.57, -0.57, 0.82) * p * 2.0;
+    for (int i = 1; i < 5; i++) {
+        float f = float(i);
+        q.x += 0.7 / f * sin(f * 1.35 * q.y + phase * (7.0 + 3.0 * f) + f * 1.7);
+        q.y += 0.5 / f * cos(f * 1.15 * q.x - phase * (5.0 + 4.0 * f) + f * 2.3);
+    }
+    float wave = 0.5 + 0.5 * sin(q.x * 1.6 + q.y * 4.2), fold = smoothstep(0.25, 1.0, wave);
+    return fold * fold * (0.62 + 0.38 * sin(q.x * 1.7 - q.y * 1.3)) + 0.06 * smoothstep(0.93, 1.0, wave);
+}
+
 void main() {
     vec2 res = vec2(textureSize(InSampler, 0)), p = vec2(texCoord.x, 1.0 - texCoord.y) * res;
     vec3 last = texelFetch(ParamsSampler, ivec2(7, 0), 0).rgb * 255.0;
@@ -45,6 +57,11 @@ void main() {
     vec3 glass = texture(BlurSampler, texCoord).rgb;
     glass = mix(vec3(dot(glass, vec3(0.299, 0.587, 0.114))), glass, 0.82);
     glass = mix(glass, vec3(0.42, 0.42, 0.47), 0.07);
+    if (texelFetch(ParamsSampler, ivec2(0, 0), 0).b > 0.5) { // Aufbau „Flüssig“: Seide in der gewählten Farbe statt der Welt
+        vec3 tone = texelFetch(ParamsSampler, ivec2(9, 0), 0).rgb;
+        float light = silk((p - corner - size * 0.5) / size.y, read16(8) * 6.2831853);
+        glass = mix(glass * 0.10 + vec3(0.012, 0.013, 0.017), tone, clamp(light, 0.0, 1.0) * 0.86);
+    }
     float grain = hash(floor(p)) * 0.6 + hash(floor(p / 2.0) + 71.0) * 0.4 - 0.5;
     glass += grain * 0.05;
     fragColor = vec4(mix(base, glass, clamp(0.5 - d, 0.0, 1.0) * appear), 1.0);

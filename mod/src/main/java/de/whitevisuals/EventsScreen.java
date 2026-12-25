@@ -17,63 +17,26 @@ import org.lwjgl.glfw.GLFW;
  * Events-Menü, gebaut wie eine Spalte des Modulmenüs: Kopf mit Linie, darunter eine Zeile je Ereignis.
  * Der Pfeil rechts legt „/an&lt;Nummer&gt;“ in die Chatzeile; abschicken musst du selbst. Nichts geht von allein an den Server.
  */
-public final class EventsScreen extends Screen {
-    private static final int ROW = 18, HEAD = 18, PAD = 8, WHITE = 0xFFF2F6FA, SOFT = 0xFF9C9CA6, DIM = 0xFFA2A2AE;
+public final class EventsScreen extends PanelScreen {
     private static final String[] TABS = {"whitevisuals.events.tab.current", "whitevisuals.events.tab.upcoming", "whitevisuals.events.tab.mines"};
 
-    /** Klickfläche des letzten Bildes: gezeichnet und getroffen wird immer dieselbe Stelle */
-    private record Spot(float x, float y, float w, float h, Runnable action) {}
-
-    private final Screen parent;
-    private final Anim shown = new Anim(240, 0, true);
-    private final Anim scroll = new Anim(160, 0, false);
-    private final List<Spot> spots = new ArrayList<>();
     private int tab = 1, group;
     private boolean filters, numbersFocused;
-    /** 0 Suche, 1 Name, 2 Minuten; -1 nichts */
-    private int focus = -1;
     private String search = "", name = "", minutes = "10";
-    private float scrollGoal;
-    private int mx, my;
 
     public EventsScreen(Screen parent) {
-        super(Text.translatable("whitevisuals.events.title"));
-        this.parent = parent;
+        super("whitevisuals.events.title", parent);
         FtFilters.load();
-    }
-
-    private static String tr(String key, Object... args) {
-        return Text.translatable(key, args).getString();
     }
 
     private static boolean inTab(FtHelper.Entry e, int tab, long now) {
         return tab == 2 ? e.mine() : !e.mine() && e.running(now) == (tab == 0);
     }
 
+    /** Textfelder: 0 Suche, 1 Name, 2 Minuten */
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
-        shown.target(1);
-        float outer = Ui.fade, size = Ui.em, appear = shown.value();
-        Ui.em = 6; // Schriftgrad der Modulzeilen
-        Ui.fade = outer * appear; // im Menü blendet schon dessen Fenster
-        try {
-            draw(context, mouseX, mouseY, appear);
-        } finally {
-            Ui.fade = outer;
-            Ui.em = size;
-        }
-    }
-
-    private void draw(DrawContext context, int mouseX, int mouseY, float appear) {
-        long now = System.currentTimeMillis();
-        boolean embedded = MenuScreen.embeddedNow(this); // im Menü liegt schon dessen Glas darunter: keine zweite Karte
-        float w = embedded ? width : Math.min(330, width - 16), h = embedded ? height : Math.min(height - 20, 260);
-        float x = (width - w) / 2, y = (height - h) / 2 + (embedded ? 0 : (1 - appear) * 10);
-        mx = mouseX;
-        my = mouseY;
-        spots.clear();
-        if (!embedded) Ui.round(context, x, y, w, h, 8, Ui.alpha(0x0E0F12, 0.9f));
+    void draw(DrawContext context, float x, float y, float w, float h, long now) {
+        FtFeed.tick(client, now); // das Menü lädt selbst: auf jedem Server, auch wenn das HUD aus ist
         List<FtHelper.Entry> all = FtFilters.rows(now);
         long running = all.stream().filter(e -> e.running(now)).count();
 
@@ -84,11 +47,7 @@ public final class EventsScreen extends Screen {
         } else Ui.icon(context, Ui.Icon.CLOCK, x + PAD, y + 5, 7, WHITE);
         Ui.bold(context, filters ? FtFilters.label("filters") : tr("whitevisuals.events.title"), x + PAD + 11, y + 4.5f, WHITE);
         boolean live = FtFeed.live(now);
-        String state = FtFilters.label(!Visuals.on("fthelper") ? "off" : live ? "live" : "local");
-        float sx = x + w - PAD - Ui.width(state);
-        Ui.text(context, state, sx, y + 4.5f, SOFT);
-        Ui.round(context, sx - 7, y + 7, 3, 3, 1.5f, live ? 0xFF000000 | Ui.AURORA : DIM);
-        Ui.round(context, x + PAD, y + HEAD - 2, w - 2 * PAD, 1, 0.5f, 0x21FFFFFF);
+        state(context, x, y, w, FtFilters.label(live ? "live" : "local"), live ? 0xFF000000 | Ui.AURORA : DIM);
         if (running > 0) Ui.round(context, x + PAD, y + HEAD - 2, (w - 2 * PAD) * running / all.size(), 1, 0.5f, 0xEBFFFFFF);
 
         if (filters) options(context, x, y + HEAD, w, h - HEAD, now);
@@ -234,26 +193,6 @@ public final class EventsScreen extends Screen {
         hit(left, y + h - 19, wide, 15, () -> numbersFocused = true);
     }
 
-    /* ---------- Bausteine ---------- */
-
-    /** Beginnt eine scrollbare Fläche (Aufrufer beendet den Ausschnitt) und liefert den Versatz */
-    private float scrolled(DrawContext context, float x, float top, float w, float bottom, float content) {
-        float view = bottom - top;
-        scrollGoal = Math.max(0, Math.min(scrollGoal, content - view));
-        scroll.target(scrollGoal);
-        float offset = Math.max(0, Math.min(scroll.value(), Math.max(0, content - view)));
-        if (content > view) {
-            float bar = Math.max(12, view * view / content);
-            Ui.round(context, x + w - 4, top + (view - bar) * offset / (content - view), 1.2f, bar, 0.6f, 0x40FFFFFF);
-        }
-        context.enableScissor(Math.round(x + PAD - 2), Math.round(top), Math.round(x + w - PAD + 2), Math.round(bottom));
-        return offset;
-    }
-
-    private void cell(DrawContext context, float x, float y, float w, float h, boolean on) {
-        Ui.round(context, x, y, w, h, 4.5f, Ui.alpha(0xFFFFFF, (on ? 0.11f : 0.03f) + (over(x, y, w, h) ? 0.035f : 0)));
-    }
-
     private void toggle(DrawContext context, float x, float y, float w, String label, boolean on, Runnable action) {
         cell(context, x, y + 1, w, ROW - 2, on);
         Ui.text(context, Ui.fit(label, w - 10), x + 5, y + ROW / 2f - 4.3f, on ? WHITE : DIM);
@@ -264,54 +203,10 @@ public final class EventsScreen extends Screen {
         });
     }
 
-    private void button(DrawContext context, float x, float y, String label, boolean main, Runnable action) {
-        float w = Ui.width(label) + 12;
-        if (main) Ui.round(context, x, y, w, 15, 4.5f, over(x, y, w, 15) ? 0xFFFFFFFF : 0xFF000000 | Ui.ICE);
-        else cell(context, x, y, w, 15, false);
-        Ui.text(context, label, x + 6, y + 3.4f, main ? 0xFF0A0B0D : over(x, y, w, 15) ? WHITE : SOFT);
-        hit(x, y, w, 15, action);
-    }
-
-    private void field(DrawContext context, int index, float x, float y, float w, String value, String hint, long now) {
-        input(context, x, y, w, value, hint, focus == index, now);
-        hit(x, y, w, 15, () -> focus = index);
-    }
-
-    private static void input(DrawContext context, float x, float y, float w, String value, String hint, boolean active, long now) {
-        Ui.round(context, x, y, w, 15, 4.5f, active ? 0x1CFFFFFF : 0x0DFFFFFF);
-        if (active) Ui.outline(context, x, y, w, 15, 4.5f, 0x60FFFFFF);
-        if (value.isEmpty() && !active) Ui.text(context, Ui.fit(hint, w - 10), x + 5, y + 3.4f, DIM);
-        else {
-            String tail = value;
-            while (Ui.width(tail) > w - 14 && !tail.isEmpty()) tail = tail.substring(1);
-            Ui.text(context, tail + (active && now / 500 % 2 == 0 ? "_" : ""), x + 5, y + 3.4f, WHITE);
-        }
-    }
-
-    private void hit(float x, float y, float w, float h, Runnable action) {
-        spots.add(new Spot(x, y, w, h, action));
-    }
-
-    private boolean over(float x, float y, float w, float h) {
-        return mx >= x && mx < x + w && my >= y && my < y + h;
-    }
-
     @Override
     public boolean mouseClicked(Click click, boolean doubled) {
-        focus = -1;
         numbersFocused = false;
-        double cx = click.x(), cy = click.y();
-        for (Spot s : List.copyOf(spots)) if (cx >= s.x && cx < s.x + s.w && cy >= s.y && cy < s.y + s.h) {
-            s.action.run();
-            return true;
-        }
         return super.mouseClicked(click, doubled);
-    }
-
-    @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
-        scrollGoal = Math.max(0, scrollGoal - (float) vertical * ROW * 2);
-        return true;
     }
 
     private void leaveOptions() {
@@ -330,14 +225,6 @@ public final class EventsScreen extends Screen {
             tab = 1; // der neue Timer liegt unter „kommt noch“
         }
         Sounds.play(ok, volume());
-    }
-
-    private float volume() {
-        return client.options.getSoundVolume(SoundCategory.MASTER);
-    }
-
-    private static String shorter(String value) {
-        return value.isEmpty() ? value : value.substring(0, value.length() - 1);
     }
 
     @Override
@@ -392,11 +279,6 @@ public final class EventsScreen extends Screen {
     @Override
     public void close() {
         if (filters) leaveOptions();
-        client.setScreen(parent);
-    }
-
-    @Override
-    public boolean shouldPause() {
-        return false;
+        super.close();
     }
 }

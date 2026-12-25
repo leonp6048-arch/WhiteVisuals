@@ -441,6 +441,20 @@ def icon(name):
         line((186 - W / 2, 78), (186 - W / 2, 124))
         d.rounded_rectangle([40, 112, 216, 236], radius=30, fill=255)
         d.rounded_rectangle([117, 150, 139, 198], radius=11, fill=0)
+    elif name == "check":
+        line((44, 136), (104, 196), (214, 70), w=30)
+    elif name == "group":
+        dot(128, 74, 36)
+        d.rounded_rectangle([68, 132, 188, 232], radius=54, fill=255)
+        d.rectangle([68, 196, 188, 232], fill=255)
+        for x in (44, 212):
+            dot(x, 104, 24)
+        d.pieslice([2, 146, 86, 230], 180, 270, fill=255)
+        d.rectangle([2, 188, 48, 232], fill=255)
+        d.rectangle([43, 146, 48, 200], fill=255)
+        d.pieslice([170, 146, 254, 230], 270, 360, fill=255)
+        d.rectangle([208, 188, 254, 232], fill=255)
+        d.rectangle([208, 146, 213, 200], fill=255)
     elif name == "chevron":
         line((62, 100), (128, 164), (194, 100), w=26)
     elif name == "keyboard":
@@ -456,7 +470,7 @@ def icon(name):
 ICONS = ["logo", "person", "fps", "cloud", "clock", "pin", "signal", "gauge", "globe", "sliders", "gear", "power",
          "search", "dots", "heart", "layout", "spark", "sun", "hand", "shield", "pencil", "export", "close", "question",
          "eye", "star", "cube", "wing", "crown", "sword", "drop", "wave", "bolt", "target", "chest", "mic", "chat", "paw",
-         "palette", "steps", "fire", "note", "camera", "key", "play", "chevron", "keyboard", "saturn", "blossom", "leaf", "snow", "aurora", "lock"]
+         "palette", "steps", "fire", "note", "camera", "key", "play", "chevron", "keyboard", "saturn", "blossom", "leaf", "snow", "aurora", "lock", "check", "group"]
 masters = [icon(name) for name in ICONS]
 for size in ICON_SIZES:
     strip = Image.new("L", (size * len(ICONS), size), 0)
@@ -489,7 +503,7 @@ assert _mod == _shop, f"Owned.SHOP passt nicht zu js/logic.js: {sorted(_mod ^ _s
 ui = (root / "mod/src/main/java/de/whitevisuals/Ui.java").read_text(encoding="utf-8")
 assert ", ".join(name.upper() for name in ICONS) in ui, "Icon-Reihenfolge in Ui.java passt nicht"
 
-# --- Saturn-Shader: eine Quelle für Mod und Launcher ---
+# --- Saturn-Shader ---
 core = (root / "mod/tools/saturn.glsl").read_text(encoding="utf-8")
 (assets / "shaders/post/saturn.fsh").write_text("""#version 330
 // Erzeugt aus mod/tools/saturn.glsl
@@ -517,19 +531,6 @@ void main() {
     fragColor = vec4(saturn(vec2(texCoord.x, 1.0 - texCoord.y) * uRes), 1.0);
 }
 """, encoding="utf-8", newline="\n")
-web = """#version 300 es
-precision highp float;
-uniform vec2 uRes;
-uniform float uTime;
-uniform vec3 uPlanet;
-uniform vec2 uPointer;
-out vec4 color;
-
-""" + core + """
-void main() { color = vec4(saturn(vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y)), 1.0); }
-"""
-(root / "launcher/ui/saturn-shader.js").write_text(
-    "/* Erzeugt aus mod/tools/saturn.glsl – dort ändern */\nwindow.WSaturnShader = " + json.dumps(web) + ";\n", encoding="utf-8", newline="\n")
 
 # --- Sprachdateien: de, en, uk, ru ---
 T = {
@@ -598,12 +599,10 @@ T = {
     "whitevisuals.choice.marker": ["Marker", "Marker", "Маркер", "Маркер"],
     "whitevisuals.choice.cube": ["Würfel", "Cube", "Куб", "Куб"],
     "whitevisuals.module.menuwaves": ["Menü-Wellen", "Menu waves", "Хвилі меню", "Волны меню"],
-    "whitevisuals.module.playerglow": ["Spieler-Leuchten", "Player glow", "Сяйво гравця", "Свечение игрока"],
     "whitevisuals.module.heathaze": ["Hitzeflimmern", "Heat haze", "Марево жару", "Марево жары"],
     "whitevisuals.module.swing": ["Swing-Animationen", "Swing animations", "Анімації удару", "Анимации удара"],
     "whitevisuals.module.customsounds": ["Eigene Klänge", "Custom sounds", "Власні звуки", "Свои звуки"],
     "whitevisuals.module.discord": ["Discord-Status", "Discord status", "Статус Discord", "Статус Discord"],
-    "whitevisuals.desc.playerglow": ["Weicher Lichtkranz um Spieler. Hinter Wänden unsichtbar.", "Soft halo around players. Hidden behind walls.", "М’яке сяйво навколо гравців. За стінами не видно.", "Мягкое свечение вокруг игроков. За стенами не видно."],
     "whitevisuals.desc.heathaze": ["Das Bild flimmert und wird weich, je näher du der Lava bist.", "The view shimmers and softens the closer you are to lava.", "Зображення мерехтить біля лави.", "Изображение дрожит и размывается у лавы."],
     "whitevisuals.desc.swing": ["Stil und Tempo des Arm-Schwungs. Nur Optik.", "Style and speed of the arm swing. Visual only.", "Стиль і швидкість змаху. Лише вигляд.", "Стиль и скорость взмаха. Только вид."],
     "whitevisuals.desc.customsounds": ["Weiche Klänge für Krit, Treffer und Klicks. Eigene WAVs in whitevisuals/sounds.", "Soft sounds for crits, hits and clicks. Own WAVs in whitevisuals/sounds.", "М’які звуки для крита, удару й кліку. Свої WAV у whitevisuals/sounds.", "Мягкие звуки для крита, удара и клика. Свои WAV в whitevisuals/sounds."],
@@ -706,7 +705,6 @@ T = {
     "whitevisuals.module.armorhud": ["Rüstungs-HUD", "Armour HUD", "HUD броні", "HUD брони"],
     "whitevisuals.module.inventory": ["Inventar-HUD", "Inventory HUD", "HUD інвентарю", "HUD инвентаря"],
     "whitevisuals.module.saturation": ["Sättigung", "Saturation", "Насичення", "Насыщение"],
-    "whitevisuals.module.cooldowns": ["Abklingzeiten", "Cooldowns", "Перезарядка", "Перезарядка"],
     "whitevisuals.module.hitcounter": ["Treffer-Zähler", "Hit counter", "Лічильник ударів", "Счётчик ударов"],
     "whitevisuals.module.effectnotify": ["Effekt-Hinweis", "Effect notify", "Сповіщення ефектів", "Уведомления эффектов"],
     "whitevisuals.module.lowhp": ["Low HP", "Low HP", "Мало HP", "Мало HP"],
@@ -805,8 +803,6 @@ T = {
     "whitevisuals.choice.metal": ["Metall", "Metal", "Метал", "Металл"],
     "whitevisuals.module.birds": ["Vögel", "Birds", "Птахи", "Птицы"],
     "whitevisuals.desc.birds": ["Vögel kreisen hoch über dir: Raben, Krähen, Möwen, Falken, Eulen oder Tauben. Nur Darstellung.", "Birds circle high above you: ravens, crows, gulls, falcons, owls or doves. Visual only.", "Птахи кружляють високо над тобою: круки, ворони, чайки, соколи, сови або голуби. Лише візуально.", "Птицы кружат высоко над тобой: вороны, грачи, чайки, соколы, совы или голуби. Только визуально."],
-    "whitevisuals.module.autorespawn": ["Auto-Respawn", "Auto respawn", "Авто-відродження", "Авто-возрождение"],
-    "whitevisuals.desc.autorespawn": ["Überspringt den Todesbildschirm und belebt dich sofort wieder. Nicht im Hardcore-Modus.", "Skips the death screen and respawns you at once. Not in hardcore.", "Пропускає екран смерті й одразу відроджує. Не в хардкорі.", "Пропускает экран смерти и сразу возрождает. Не в хардкоре."],
     "whitevisuals.option.offrotx": ["Zweite Hand Drehung X", "Off hand rotation X", "Друга рука поворот X", "Вторая рука поворот X"],
     "whitevisuals.option.offroty": ["Zweite Hand Drehung Y", "Off hand rotation Y", "Друга рука поворот Y", "Вторая рука поворот Y"],
     "whitevisuals.option.offrotz": ["Zweite Hand Drehung Z", "Off hand rotation Z", "Друга рука поворот Z", "Вторая рука поворот Z"],
@@ -861,8 +857,6 @@ T = {
     "whitevisuals.choice.hologram": ["Hologramm", "Hologram", "Голограма", "Голограмма"],
     "whitevisuals.choice.shadow": ["Schatten", "Shadow", "Тінь", "Тень"],
     "whitevisuals.choice.statue": ["Statue", "Statue", "Статуя", "Статуя"],
-    "whitevisuals.module.playerstyle": ["Spieler-Look", "Player Style", "Вигляд гравців", "Вид игроков"],
-    "whitevisuals.desc.playerstyle": ["Andere Spieler als Geist, Phantom, Schatten, Glas, Hologramm, Statue oder Gold. Nur Darstellung: Wände verdecken sie weiter.", "Show other players as ghost, phantom, shadow, glass, hologram, statue or gold. Visual only: walls still hide them.", "Інші гравці як привид, фантом, тінь, скло, голограма, статуя або золото. Лише візуально: стіни їх і далі ховають.", "Другие игроки как призрак, фантом, тень, стекло, голограмма, статуя или золото. Только визуально: стены их по-прежнему скрывают."],
     "whitevisuals.module.potionfx": ["Trank-Glitzer", "Potion Sparkle", "Блиск зілль", "Блеск зелий"],
     "whitevisuals.desc.potionfx": ["Tränke funkeln in ihrer Farbe, im Inventar, in der Schnellleiste und in der Hand.", "Potions sparkle in their colour in the inventory, hotbar and hand.", "Зілля виблискують своїм кольором в інвентарі, на панелі та в руці.", "Зелья сверкают своим цветом в инвентаре, на панели и в руке."],
     "whitevisuals.option.slots": ["Im Inventar", "In inventory", "В інвентарі", "В инвентаре"],
@@ -906,7 +900,6 @@ T = {
     "whitevisuals.desc.armorhud": ["Rüstung mit Haltbarkeit neben der Schnellleiste.", "Armour with durability next to the hotbar.", "Броня з міцністю біля хотбару.", "Броня с прочностью рядом с хотбаром."],
     "whitevisuals.desc.inventory": ["Inventar als kleines Raster.", "Inventory as a small grid.", "Інвентар у вигляді сітки.", "Инвентарь в виде сетки."],
     "whitevisuals.desc.saturation": ["Sättigung und Hunger als Zahl.", "Saturation and hunger as numbers.", "Насичення й голод числами.", "Насыщение и голод числами."],
-    "whitevisuals.desc.cooldowns": ["Abklingzeiten, z. B. der Enderperle.", "Cooldowns, e.g. of ender pearls.", "Перезарядка, напр. перлини Енду.", "Перезарядка, напр. жемчуга Края."],
     "whitevisuals.desc.hitcounter": ["Zählt deine Treffer und Combos.", "Counts your hits and combos.", "Рахує удари й комбо.", "Считает удары и комбо."],
     "whitevisuals.desc.effectnotify": ["Hinweis, wenn ein Effekt endet.", "Notice when an effect ends.", "Сповіщення, коли ефект закінчився.", "Уведомление, когда эффект закончился."],
     "whitevisuals.desc.lowhp": ["Roter Rand bei wenig Leben.", "Red edge when health is low.", "Червоний край при малому здоров’ї.", "Красный край при малом здоровье."],
@@ -961,11 +954,9 @@ for season, names in SEASONS.items():
 T.update({
     "whitevisuals.module.seasons": ["Jahreszeiten", "Seasons", "Пори року", "Времена года"],
     "whitevisuals.module.freelook": ["Free Look", "Free Look", "Вільний огляд", "Свободный обзор"],
-    "whitevisuals.module.shulker": ["Shulker-Vorschau", "Shulker preview", "Перегляд шалкера", "Просмотр шалкера"],
     "whitevisuals.module.realhands": ["Echte Hände", "Realistic hands", "Справжні руки", "Настоящие руки"],
     "whitevisuals.desc.seasons": ["Stimmung der Welt: Licht, Nebel, Kontrast und Partikel je Jahreszeit.", "World mood: light, fog, contrast and particles per season.", "Настрій світу: світло, туман, контраст і частинки для кожної пори.", "Настроение мира: свет, туман, контраст и частицы для каждого сезона."],
     "whitevisuals.desc.freelook": ["Taste halten: frei umschauen, Figur läuft weiter geradeaus.", "Hold the key to look around freely while you keep walking straight.", "Утримуй клавішу: вільно озирайся, персонаж іде прямо.", "Держи клавишу: свободно осматривайся, персонаж идёт прямо."],
-    "whitevisuals.desc.shulker": ["Shift über einer Shulker-Box zeigt alle 27 Fächer.", "Hold Shift over a shulker box to see all 27 slots.", "Shift над шалкером показує всі 27 слотів.", "Shift над шалкером показывает все 27 слотов."],
     "whitevisuals.desc.realhands": ["Echte Hand statt Block-Arm, bleibt mit Gegenstand sichtbar; folgt dem Umsehen mit leichter Trägheit und wippt beim Gehen.", "A real hand instead of the block arm, visible while holding items; follows your view with slight sway and bobs while walking.", "Справжня рука замість блокової, видна з предметом; м’яко відстає під час огляду й похитується при ходьбі.", "Настоящая рука вместо блочной, видна с предметом; мягко отстаёт при осмотре и покачивается при ходьбе."],
     "whitevisuals.desc.sky": ["Himmel: Farbe, Nebel, Tageszeit und Presets wie Polarlicht oder Saturn.", "Sky: colour, fog, time of day and presets like aurora or Saturn.", "Небо: колір, туман, час доби й пресети як полярне сяйво чи Сатурн.", "Небо: цвет, туман, время суток и пресеты как северное сияние или Сатурн."],
     "whitevisuals.desc.zoom": ["Weich heranzoomen mit C, Mausrad ändert die Stufe.", "Smooth zoom with C, the mouse wheel changes the level.", "Плавне наближення на C, коліщатко змінює рівень.", "Плавное приближение на C, колесо меняет уровень."],
@@ -1026,8 +1017,6 @@ T.update({
 })
 
 T.update({
-    "whitevisuals.module.trajectories": ["Flugbahn", "Trajectories", "Траєкторії", "Траектории"],
-    "whitevisuals.desc.trajectories": ["Zeigt die Flugbahn von Perle, Pfeil, Dreizack, Tränken und mehr, mit Landepunkt.", "Shows the flight path of pearls, arrows, tridents, potions and more, with the landing spot.", "Показує траєкторію перлини, стріли, тризуба, зілля та іншого з місцем падіння.", "Показывает траекторию жемчуга, стрелы, трезубца, зелий и прочего с местом падения."],
     "whitevisuals.option.marker": ["Landepunkt", "Landing marker", "Місце падіння", "Место падения"],
 })
 
@@ -1107,8 +1096,6 @@ T.update({
 })
 
 T.update({
-    "whitevisuals.module.eathelper": ["Eat Helper", "Eat helper", "Підказка їжі", "Подсказка еды"],
-    "whitevisuals.desc.eathelper": ["Im Inventar leuchtet passendes Essen: rot bei Hunger, gold bei wenig Leben, pink bei kritisch wenig Leben.", "Highlights food in your inventory: red when hungry, gold on low health, pink on critical health.", "Підсвічує їжу: червоним при голоді, золотим при малому здоров’ї, рожевим при критичному.", "Подсвечивает еду: красным при голоде, золотым при малом здоровье, розовым при критическом."],
 })
 
 T.update({
@@ -1347,8 +1334,6 @@ T.update({
 T.update({
     "whitevisuals.module.nametags": ["Namensschilder", "Custom NameTags", "Таблички імен", "Таблички имён"],
     "whitevisuals.desc.nametags": ["Leben, Rüstung, Ping und Totem hinter dem Namen anderer Spieler", "Health, armour, ping and totem after other players' names", "Здоров'я, броня, пінг і тотем після імені гравців", "Здоровье, броня, пинг и тотем после имени игроков"],
-    "whitevisuals.module.healthbar": ["Lebensbalken", "Health indicator", "Смуга здоров'я", "Полоса здоровья"],
-    "whitevisuals.desc.healthbar": ["Kompakter Balken über dem Kopf des Ziels", "Compact bar above the target's head", "Компактна смуга над головою цілі", "Компактная полоса над головой цели"],
     "whitevisuals.module.blockfx": ["Block-Effekt", "Block break / place", "Ефект блоків", "Эффект блоков"],
     "whitevisuals.desc.blockfx": ["Dezente Funken und Kanten beim Abbauen und Setzen", "Subtle sparks and edges when breaking and placing", "Іскри й контури при ламанні та встановленні", "Искры и контуры при ломании и установке"],
     "whitevisuals.module.nohurtcam": ["No Hurt Cam", "No hurt cam", "Без трясіння", "Без тряски"],
@@ -1573,8 +1558,6 @@ T.update({
     "whitevisuals.online.error.no_invite": ["Einladung abgelaufen", "Invite expired", "Запрошення застаріло", "Приглашение истекло"],
     "whitevisuals.online.error.not_friends": ["Nur angenommene Freunde", "Only accepted friends", "Лише прийняті друзі", "Только принятые друзья"],
     "whitevisuals.online.error.name": ["Bitte einen Namen eingeben", "Please enter a name", "Введи назву", "Введи название"],
-    "whitevisuals.module.friendglow": ["Freunde-Leuchten", "Friends glow", "Сяйво друзів", "Свечение друзей"],
-    "whitevisuals.desc.friendglow": ["Freunde (und deine Gruppe in ihrer Farbe) leuchten in deiner Farbe, nur wenn du sie direkt siehst.", "Friends (and your group in its colour) glow in your colour, only when you can see them directly.", "Друзі (і група своїм кольором) світяться твоїм кольором, лише коли ти їх бачиш.", "Друзья (и группа своим цветом) светятся твоим цветом, только когда ты их видишь."],
     "whitevisuals.option.group": ["Gruppe in ihrer Farbe", "Group in its colour", "Група своїм кольором", "Группа своим цветом"],
     "whitevisuals.choice.shine": ["Leuchten", "Glow", "Сяйво", "Свечение"],
     "whitevisuals.choice.breathe": ["Atmen", "Breathing", "Дихання", "Дыхание"],
@@ -1788,18 +1771,10 @@ T.update({
     "whitevisuals.desc.nea": ["Echtere Bewegungen in der dritten Person und Ich-Sicht aus der Mod Not Enough Animations (von tr7zw, eigenständig, von Modrinth). Der Launcher lädt sie dazu; dieses Modul schaltet sie im Spiel sofort an und aus. Einstellungen im eigenen Menü der Mod.", "More natural movement in third and first person from the mod Not Enough Animations (by tr7zw, standalone, from Modrinth). The launcher adds it; this module turns it on and off in game instantly. Settings in the mod's own menu.", "Природніші рухи від третьої й першої особи з мода Not Enough Animations (від tr7zw, окремий, з Modrinth). Лаунчер додає його; цей модуль вмикає й вимикає його в грі одразу. Налаштування в меню самого мода.", "Более естественные движения от третьего и первого лица из мода Not Enough Animations (от tr7zw, отдельный, с Modrinth). Лаунчер добавляет его; этот модуль включает и выключает его в игре сразу. Настройки в меню самого мода."],
     "whitevisuals.option.projectiles": ["Alle Geschosse und Würfe", "All projectiles and throwables", "Усі снаряди й кидки", "Все снаряды и броски"],
     "whitevisuals.option.other": ["Sonstige (Feuerwerk, Feuerbälle …)", "Others (fireworks, fireballs …)", "Інші (феєрверк, вогняні кулі …)", "Прочие (фейерверк, огненные шары …)"],
-    "whitevisuals.module.fastswap": ["Fast Swap", "Fast Swap", "Fast Swap", "Fast Swap"],
-    "whitevisuals.desc.fastswap": ["Je PvP-Gegenstand eine Taste (Schwert, Axt, Streitkolben, Speer, Perle, Äpfel, Tränke, Kristall, Anker, Eimer, Netz …): aus der Schnellleiste wählen oder aus dem Inventar ins gewählte Fach holen; Totem und Schild in die Zweithand. Dazu eine Taste zurück zum letzten Fach.", "One key per PvP item (sword, axe, mace, spear, pearl, apples, potions, crystal, anchor, buckets, cobweb …): selects it from the hotbar or swaps it from the inventory into the selected slot; totem and shield go to the offhand. Plus a key back to the last slot.", "Окрема клавіша для кожного PvP-предмета (меч, сокира, булава, спис, перлина, яблука, зілля, кристал, якір, відра, павутина …): вибирає з панелі або переносить з інвентаря в обраний слот; тотем і щит — у другу руку. Плюс клавіша до останнього слота.", "Отдельная клавиша для каждого PvP-предмета (меч, топор, булава, копьё, жемчуг, яблоки, зелья, кристалл, якорь, вёдра, паутина …): выбирает с хотбара или переносит из инвентаря в выбранный слот; тотем и щит — во вторую руку. Плюс клавиша к последнему слоту."],
-    "whitevisuals.module.fastxp": ["Fast XP", "Fast XP", "Fast XP", "Fast XP"],
-    "whitevisuals.desc.fastxp": ["Rechtsklick halten mit Erfahrungsfläschchen wirft jeden Tick (Würfe pro Tick einstellbar); mit der Halten-Taste wird das Fläschchen auch gewählt", "Holding right-click with bottles o' enchanting throws every tick (throws per tick adjustable); the hold key also selects the bottle", "Утримання ПКМ з пляшечками досвіду кидає щотіку (кількість за тік налаштовується); клавіша утримання також вибирає пляшечку", "Удержание ПКМ с пузырьками опыта бросает каждый тик (количество за тик настраивается); клавиша удержания тоже выбирает пузырёк"],
-    "whitevisuals.module.elytraswap": ["Elytra Swap", "Elytra Swap", "Elytra Swap", "Elytra Swap"],
-    "whitevisuals.desc.elytraswap": ["Tausch-Taste legt die Elytra an oder wieder ab: Brustpanzer zurück, ohne Brustpanzer kommt die Elytra ins Inventar. Die Ein/Aus-Taste schaltet nur das Modul.", "The swap key puts the elytra on or takes it off again: chestplate back, without a chestplate the elytra goes into the inventory. The toggle key only switches the module.", "Клавіша заміни вдягає або знімає елітри: нагрудник назад, без нагрудника елітри йдуть в інвентар. Клавіша вкл/викл лише перемикає модуль.", "Клавиша замены надевает или снимает элитры: нагрудник обратно, без нагрудника элитры уходят в инвентарь. Клавиша вкл/выкл только переключает модуль."],
 })
 
 # v0.2.0: Item Scroller, FT Helper (nur FunTime)
 T.update({
-    "whitevisuals.module.itemscroller": ["Item Scroller", "Item Scroller", "Item Scroller", "Item Scroller"],
-    "whitevisuals.desc.itemscroller": ["Shift + linke Maustaste halten und über Fächer ziehen: jedes überfahrene Fach wird einmal wie mit Shift-Klick verschoben.", "Hold Shift + left mouse and drag over slots: every slot you pass is moved once, like a Shift-click.", "Утримуй Shift + ліву кнопку й веди по слотах: кожен слот переміщується один раз, як Shift-клік.", "Удерживай Shift + левую кнопку и веди по слотам: каждый слот перемещается один раз, как Shift-клик."],
     "whitevisuals.module.fthelper": ["FT Events HUD", "FT Events HUD", "FT Events HUD", "FT Events HUD"],
     "whitevisuals.desc.fthelper": ["FunTime-Events mit Live-Daten und lokalen Meldungen. Filter im Events-Menü.", "FunTime events from live data and local messages. Filters in Events.", "Події FunTime з API та локальних повідомлень. Фільтри в меню подій.", "События FunTime из API и локальных сообщений. Фильтры в разделе событий."],
     "whitevisuals.ft.active": ["Aktiv", "Active", "Активація", "Активация"],
@@ -2002,7 +1977,7 @@ T2 = {
 "module.atmosphere": ["Atmosphäre", "Atmosphere", "Атмосфера", "Атмосфера"],
 "desc.atmosphere": ["Tiefer Dunst über dem Boden und Sonnenstrahlen am Himmel.", "Low haze above the ground and sun rays in the sky.", "Низький серпанок над землею і сонячні промені.", "Низкая дымка над землёй и солнечные лучи."],
 "module.camera": ["Kamera", "Camera", "Камера", "Камера"],
-"desc.camera": ["Entfernung und Seitenversatz der dritten Person, auf Wunsch durch Wände und mit weichem Nachlauf.", "Third person distance and side offset, optionally through walls and with smooth follow.", "Відстань і зсув камери від третьої особи, за бажанням крізь стіни та з плавним рухом.", "Расстояние и сдвиг камеры от третьего лица, по желанию сквозь стены и с плавным следованием."],
+"desc.camera": ["Entfernung und Seitenversatz der dritten Person, auf Wunsch mit weichem Nachlauf.", "Third person distance and side offset, optionally with smooth follow.", "Відстань і зсув камери від третьої особи, за бажанням з плавним рухом.", "Расстояние и сдвиг камеры от третьего лица, по желанию с плавным следованием."],
 "module.colorgrade": ["Farbkorrektur", "Color grading", "Корекція кольору", "Цветокоррекция"],
 "desc.colorgrade": ["Belichtung, Kontrast, Sättigung, Lebendigkeit, Gamma, Temperatur, Tönung, Schärfe und Vignette.", "Exposure, contrast, saturation, vibrance, gamma, temperature, tint, sharpness and vignette.", "Експозиція, контраст, насиченість, яскравість, гамма, температура, відтінок, різкість і віньєтка.", "Экспозиция, контраст, насыщенность, сочность, гамма, температура, оттенок, резкость и виньетка."],
 "module.cursor": ["Mauszeiger", "Cursor", "Курсор", "Курсор"],
@@ -2038,19 +2013,6 @@ T2 = {
 "desc.picture": ["Ein Bild schwebt über deinem Kopf (oder über Freunden); eigene PNGs aus whitevisuals/pictures.", "A picture floats above your head (or friends); your own PNGs from whitevisuals/pictures.", "Картинка над головою (або над друзями); свої PNG з whitevisuals/pictures.", "Картинка над головой (или над друзьями); свои PNG из whitevisuals/pictures."],
 "module.playtime": ["Spielzeit", "Play time", "Час гри", "Время игры"],
 "desc.playtime": ["Wie lange du schon spielst, dazu die Uhrzeit.", "How long you've been playing, plus the time of day.", "Скільки ти вже граєш, і поточний час.", "Сколько ты уже играешь, и текущее время."],
-"module.swapwheel": ["Auswahlrad", "Swap wheel", "Колесо вибору", "Колесо выбора"],
-"desc.swapwheel": ["Taste halten, Sorte wählen, loslassen: Wurftränke fliegen sofort, Pfeile und Totems kommen in die Zweithand.", "Hold the key, pick a kind, release: splash potions are thrown at once, arrows and totems go to your offhand.", "Утримуй клавішу, обери й відпусти: вибухові зілля летять одразу, стріли й тотеми йдуть у другу руку.", "Держи клавишу, выбери и отпусти: взрывные зелья летят сразу, стрелы и тотемы идут во вторую руку."],
-"swapwheel.arrows": ["Pfeile", "Arrows", "Стріли", "Стрелы"],
-"swapwheel.potions": ["Tränke", "Potions", "Зілля", "Зелья"],
-"swapwheel.totems": ["Totem Swap", "Totem Swap", "Totem Swap", "Totem Swap"],
-"swapwheel.none": ["Nichts im Inventar", "Nothing in inventory", "Нічого в інвентарі", "Ничего в инвентаре"],
-"module.usetracker": ["Item-Nutzung", "Use tracker", "Використання предметів", "Использование предметов"],
-"desc.usetracker": ["Meldet im Chat, wenn sichtbare Spieler ein Totem verlieren, Goldäpfel essen, Tränke trinken oder Perlen werfen.", "Tells you in chat when visible players lose a totem, eat golden apples, drink potions or throw pearls.", "Пише в чат, коли видимі гравці втрачають тотем, їдять яблука, п'ють зілля чи кидають перлини.", "Пишет в чат, когда видимые игроки теряют тотем, едят яблоки, пьют зелья или бросают жемчуг."],
-"usetracker.totem": ["hat ein Totem verloren (%s)", "lost a totem (%s)", "втратив тотем (%s)", "потерял тотем (%s)"],
-"usetracker.gapple": ["hat einen Goldapfel gegessen", "ate a golden apple", "з'їв золоте яблуко", "съел золотое яблоко"],
-"usetracker.egapple": ["hat einen verzauberten Goldapfel gegessen", "ate an enchanted golden apple", "з'їв зачароване яблуко", "съел зачарованное яблоко"],
-"usetracker.potion": ["hat einen Trank getrunken", "drank a potion", "випив зілля", "выпил зелье"],
-"usetracker.pearl": ["hat eine Perle geworfen", "threw a pearl", "кинув перлину", "бросил жемчуг"],
 "module.wetworld": ["Nasse Welt", "Wet world", "Мокрий світ", "Мокрый мир"],
 "desc.wetworld": ["Nasse Böden spiegeln die Umgebung, Regen kräuselt die Pfützen, beim Laufen spritzt es.", "Wet ground reflects its surroundings, rain ripples the puddles, walking splashes.", "Мокра земля відбиває оточення, дощ брижить калюжі, кроки розбризкують.", "Мокрая земля отражает окружение, дождь рябит лужи, шаги разбрызгивают."],
 # Optionen
@@ -2401,11 +2363,9 @@ T.update({
     "whitevisuals.module.scoreboardhp": ["Scoreboard-HP", "Scoreboard HP", "HP зі скорборду", "HP из скорборда"],
     "whitevisuals.module.blockfx": ["Block-Effekt", "Block effects", "Ефект блоків", "Эффект блоков"],
     "whitevisuals.module.sounds": ["Sound-Regler", "Sound mixer", "Звуки", "Звуки"],
-    "whitevisuals.module.healthbar": ["Lebensbalken", "Health bar", "Смуга здоров'я", "Полоса здоровья"],
     "whitevisuals.module.notifications": ["Meldungen", "Notifications", "Сповіщення", "Уведомления"],
     "whitevisuals.module.picture": ["Kopfbild", "Picture", "Картинка", "Картинка"],
     "whitevisuals.module.itemcounter": ["Item-Zähler", "Item counter", "Лічильник речей", "Счётчик вещей"],
-    "whitevisuals.module.usetracker": ["Item-Nutzung", "Use tracker", "Трекер предметів", "Трекер предметов"],
     "whitevisuals.module.dummy": ["Übungs-Puppe", "Test dummy", "Манекен", "Манекен"],
     "whitevisuals.module.effectnotify": ["Effekt-Hinweis", "Effect notify", "Нові ефекти", "Новые эффекты"],
     "whitevisuals.module.debuginfo": ["Debug-Panel", "Debug panel", "Міні-F3", "Мини-F3"],

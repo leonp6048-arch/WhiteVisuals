@@ -58,7 +58,7 @@ function place(file, dir) {
 
 function publish(releaseFile = path.join(root, 'release.json')) {
   const release = update.readRelease(releaseFile);
-  if (!release.server || !release.updateUrl.endsWith('/manifest.json')) throw new Error('In release.json fehlt "server" oder "updateUrl" (…/releases/manifest.json)');
+  if (!release.site || !release.updateUrl.endsWith('/manifest.json')) throw new Error('In release.json fehlt "site" oder "updateUrl" (…/releases/manifest.json)');
   const privateKey = fs.readFileSync(path.join(root, 'release-keys', 'update.private.pem'), 'utf8');
   const { MOD_MC } = require('../lib/minecraft.js');
   const modVersion = /^version = '([\d.]+)'/m.exec(fs.readFileSync(path.join(project, 'mod', 'build.gradle'), 'utf8'))[1];
@@ -68,8 +68,8 @@ function publish(releaseFile = path.join(root, 'release.json')) {
   const files = { setup: path.join(root, 'dist', 'AetherisClient-Setup.exe'), jar: path.join(root, 'bundle', MOD_MC, `aetherisclient-${modVersion}.jar`) };
   const payload = {
     created: new Date().toISOString(),
-    // url: ganze Datei über den Server, für Launcher bis 1.1.0, die keine Teile kennen
-    launcher: { version: launcherVersion, ...entry(files.setup, base), url: `${release.server}/releases/${folder}/${path.basename(files.setup)}` },
+    // url: ganze Datei über die Website, für Launcher bis 1.1.0, die keine Teile kennen
+    launcher: { version: launcherVersion, ...entry(files.setup, base), url: `${release.site}/releases/${folder}/${path.basename(files.setup)}` },
     mod: { version: modVersion, minecraft: MOD_MC, jar: entry(files.jar, base) },
   };
   const manifest = sign(payload, privateKey);

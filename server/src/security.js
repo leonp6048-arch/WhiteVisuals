@@ -4,7 +4,7 @@ const { promisify } = require('node:util');
 const scrypt = promisify(crypto.scrypt);
 
 const DAY = 86400e3;
-const TTL = { web: 30 * DAY, mc: DAY };
+const TTL = { web: 30 * DAY, mc: 7 * DAY };
 
 const sha256 = (value) => crypto.createHash('sha256').update(value).digest('hex');
 const randomId = (bytes = 16) => crypto.randomBytes(bytes).toString('hex');

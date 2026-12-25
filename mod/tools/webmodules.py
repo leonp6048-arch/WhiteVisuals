@@ -86,7 +86,7 @@ assert configs and all(set(c) <= {m["id"] for m in modules} for c in configs.val
 menu = (ROOT / "mod/src/main/java/de/whitevisuals/MenuScreen.java").read_text(encoding="utf-8")
 themes = {k: [a, g] for k, a, g in re.findall(r'Map\.entry\("(\w+)", new String\[\] \{"(#\w+)", "(#\w+)"\}\)', menu)}
 design = opts(re.search(r"THEME = List\.of\((.*?)\);", catalog, re.S).group(1))
-design = [o for o in design if o[1] not in ("theme", "menulayout", "menufps")]  # Themen als Knöpfe; Aufbau und Bildrate gibt es hier nicht
+design = [o for o in design if o[1] not in ("theme", "menulayout", "wallpaper", "menufps")]  # Themen als Knöpfe; Aufbau und Bildrate gibt es hier nicht
 for name in themes:
     label("choice", name)
 CONFIG = ("load", "copy", "lock", "lockcopy", "unlock", "open", "lockhint", "key", "locked", "keycopied", "unlocked", "opened", "wrongkey", "count")

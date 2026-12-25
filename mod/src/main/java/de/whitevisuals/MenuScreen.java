@@ -119,10 +119,20 @@ public final class MenuScreen extends Screen {
     }
 
     private List<Catalog.Module> modulesOf(String column) {
-        if (!grouped()) return Catalog.inCategory(column);
-        List<Catalog.Module> all = new ArrayList<>();
-        for (String category : GROUPS.getOrDefault(column, List.of())) all.addAll(Catalog.inCategory(category));
-        return all;
+        List<Catalog.Module> all = new ArrayList<>(), sorted = new ArrayList<>();
+        if (!grouped()) all.addAll(Catalog.inCategory(column));
+        else for (String category : GROUPS.getOrDefault(column, List.of())) all.addAll(Catalog.inCategory(category));
+        for (Catalog.Module module : all) { // Unterpunkte direkt unter ihr Modul
+            if (nested(module, all)) continue;
+            sorted.add(module);
+            for (Catalog.Module child : all) if (module.id().equals(Catalog.PARENT.get(child.id()))) sorted.add(child);
+        }
+        return sorted;
+    }
+
+    private static boolean nested(Catalog.Module module, List<Catalog.Module> among) {
+        String parent = Catalog.PARENT.get(module.id());
+        return parent != null && among.stream().anyMatch(other -> other.id().equals(parent));
     }
 
     private static Ui.Icon columnIcon(String id) {
@@ -162,9 +172,10 @@ public final class MenuScreen extends Screen {
         // Im Spiel bleibt die Welt klar, unscharf ist sie nur hinter den Karten (blurPanels); Sterne nur im Hauptmenü
         float appear = shown.value();
         if (live()) return; // Welt-Effekt live ansehen: weder Unschärfe noch Abdunkeln
-        if (settings.on("design.blur")) applyBlur(context);
+        if (settings.on("design.blur") || liquid()) applyBlur(context); // der flüssige Hintergrund entsteht im selben Schritt
         float dim = settings.number("design.dim") / 50f - 1; // bis 50 gar nicht abdunkeln
         if (dim > 0) context.fill(0, 0, width, height, Ui.alpha(Ui.base(), 0.7f * dim * appear));
+        if (liquid()) return; // Sterne und Wellen lägen sonst auf dem Hintergrund des Fensters
         if (client.world == null) Stars.draw(context, appear);
         if (settings.enabled("menuwaves")) waves(context); // auch im Spiel: hinter den Karten
     }
@@ -183,9 +194,11 @@ public final class MenuScreen extends Screen {
     public boolean blurPanels(net.minecraft.client.util.memory.ObjectAllocator pool) {
         if (cards[5] == 0) return true; // erstes Bild: noch keine Karten
         float gui = (float) client.getWindow().getScaleFactor();
-        if (!GLASS.params(client, PostShader.share((cards[0] / width + 1) / 3), PostShader.share(cards[1] / height), PostShader.share(cards[2] / width), PostShader.share(cards[3] / height),
+        boolean silk = liquid() && editing == null && !presetsOpen;
+        if (!GLASS.params(client, PostShader.share((cards[0] / width + 1) / 3) | (silk ? 255 : 0), PostShader.share(cards[1] / height), PostShader.share(cards[2] / width), PostShader.share(cards[3] / height),
             PostShader.share(cards[4] / width), PostShader.share(cards[6] / width) | Math.min(255, Math.round(BAR_H * scale * gui)), PostShader.share(cards[7] / height),
-            (Math.round(cards[5]) << 16) | (Math.min(255, Math.round(CORNER * scale * gui)) << 8) | PostShader.byteOf(shown.value()))) return false;
+            (Math.round(cards[5]) << 16) | (Math.min(255, Math.round(CORNER * scale * gui)) << 8) | PostShader.byteOf(shown.value()),
+            PostShader.share(System.currentTimeMillis() % 600_000L / 600_000.0), wallpaper(settings.get("design.wallpaper")))) return false;
         return GLASS.run(client, pool);
     }
 
@@ -411,9 +424,15 @@ public final class MenuScreen extends Screen {
             for (Catalog.Module module : modules) {
                 String name = moduleName(module.id());
                 if (!search.isEmpty() && !name.toLowerCase(Locale.ROOT).contains(needle)) continue;
+                float inset = search.isEmpty() && nested(module, modules) ? 7 : 0; // Unterpunkt: eingerückt mit Linie zum Modul darüber
+                if (inset > 0) Ui.round(context, paneX + 2.5f, y, 0.6f, ROW, 0, 0x3CFFFFFF);
+                paneX += inset;
+                paneW -= inset;
                 row(context, module, name, paneX, y);
                 y += ROW;
                 if (module.id().equals(expanded)) y = inline(context, module, y);
+                paneX -= inset;
+                paneW += inset;
             }
             inPane = false;
             pointerY -= scroll;
@@ -464,14 +483,15 @@ public final class MenuScreen extends Screen {
     /** Configs, Design, HUD-Editor usw. als Symbole links in der Leiste */
     private void shortcuts(DrawContext context, float x, float y) {
         List<RailItem> items = railItems();
-        x += (SIDE_W - items.size() * 15) / 2f;
+        float step = Math.min(15, (SIDE_W - 6f) / items.size()); // mit Welt sind es acht: etwas enger
+        x += (SIDE_W - items.size() * step) / 2f;
         for (RailItem item : items) {
-            boolean hover = over(x, y, 15, BAR_H), open = item.id().equals(panelId) && panelScreen != null;
-            if (hover || open) Ui.round(context, x + 0.5f, y + 2, 14, BAR_H - 4, 5, open ? 0x2EFFFFFF : 0x18FFFFFF);
-            Ui.icon(context, item.icon(), x + 4, y + BAR_H / 2f - 3.5f, 7, hover || open ? WHITE : 0xA0FFFFFF);
-            if (hover) tip(context, item.label(), x + 7.5f, y);
-            spot(x, y, 15, BAR_H, false, (px, py, b) -> openPanel(item.id(), 24));
-            x += 15;
+            boolean hover = over(x, y, step, BAR_H), open = item.id().equals(panelId) && panelScreen != null;
+            if (hover || open) Ui.round(context, x + 0.5f, y + 2, step - 1, BAR_H - 4, 5, open ? 0x2EFFFFFF : 0x18FFFFFF);
+            Ui.icon(context, item.icon(), x + step / 2 - 3.5f, y + BAR_H / 2f - 3.5f, 7, hover || open ? WHITE : 0xA0FFFFFF);
+            if (hover) tip(context, item.label(), x + step / 2, y);
+            spot(x, y, step, BAR_H, false, (px, py, b) -> openPanel(item.id(), 24));
+            x += step;
         }
     }
 
@@ -525,7 +545,7 @@ public final class MenuScreen extends Screen {
 
     /** Kleine Karte über dem Zahnrad: das Aussehen des Menüs selbst, jede Zeile ein Schalter */
     private void dockPanel(DrawContext context, float full, float bottom, float appear) {
-        String[][] rows = {{"design.menulayout", tr("whitevisuals.option.menulayout") + ": " + tr("whitevisuals.choice.mlcards")}, {"design.blur", tr("whitevisuals.option.blur")}, {"menuwaves", moduleName("menuwaves")}, {"design.glassmode", tr("whitevisuals.option.glassmode")},
+        String[][] rows = {{"mlcards", tr("whitevisuals.option.menulayout") + ": " + tr("whitevisuals.choice.mlcards")}, {"mlliquid", tr("whitevisuals.option.menulayout") + ": " + tr("whitevisuals.choice.mlliquid")}, {"design.blur", tr("whitevisuals.option.blur")}, {"menuwaves", moduleName("menuwaves")}, {"design.glassmode", tr("whitevisuals.option.glassmode")},
             {"design.stars", tr("whitevisuals.option.stars")}, {"design.glare", tr("whitevisuals.option.glare")}};
         float w = 128, h = rows.length * 16 + 43, x = full - w, y = bottom - h - 4;
         Ui.round(context, x, y, w, h, 10, Ui.alpha(0x0B0B0F, 0.99f * appear)); // liegt über den Spalten: kräftiger Grund
@@ -534,13 +554,13 @@ public final class MenuScreen extends Screen {
         float ry = y + 4;
         for (String[] row : rows) {
             String key = row[0];
-            boolean module = key.equals("menuwaves"), layout = key.equals("design.menulayout");
-            boolean on = layout ? settings.get(key).equals("mlcards") : module ? settings.chosen(key) : settings.on(key);
+            boolean module = key.equals("menuwaves"), layout = key.startsWith("ml");
+            boolean on = layout ? settings.get("design.menulayout").equals(key) : module ? settings.chosen(key) : settings.on(key);
             if (over(x + 3, ry, w - 6, 16)) Ui.round(context, x + 3, ry, w - 6, 16, 6, 0x14FFFFFF);
             Ui.text(context, Ui.fit(row[1], w - 36), x + 9, ry + 4, on ? WHITE : SOFT);
             toggle(context, x + w - 22, ry + 3.5f, on ? 1 : 0.35f, glide("dock:" + key, on));
             spot(x + 3, ry, w - 6, 16, false, (px, py, b) -> {
-                if (layout) settings.set(key, on ? "mlcolumns" : "mlcards"); // zweite Ansicht: Karten mit allen Einstellungen
+                if (layout) settings.set("design.menulayout", on ? "mlcolumns" : key); // zweite Ansicht: Karten mit allen Einstellungen
                 else if (module) settings.toggle(key);
                 else settings.set(key, on ? "off" : "on");
                 Sounds.play(!on, volume());
@@ -594,6 +614,7 @@ public final class MenuScreen extends Screen {
         if (client.world != null) items.add(new RailItem("hands", Ui.Icon.HAND, tr("whitevisuals.hands.title")));
         if (client.world != null) items.add(new RailItem("waypoints", Ui.Icon.PIN, tr("whitevisuals.module.waypoints")));
         items.add(new RailItem("friends", Ui.Icon.PERSON, tr("whitevisuals.module.friends")));
+        items.add(new RailItem("group", Ui.Icon.GROUP, tr("whitevisuals.group.title")));
         items.add(new RailItem("events", Ui.Icon.CLOCK, tr("whitevisuals.events.title")));
         return items;
     }
@@ -616,6 +637,7 @@ public final class MenuScreen extends Screen {
         Screen screen = switch (id) {
             case "waypoints" -> new WaypointScreen(this);
             case "friends" -> new FriendsScreen(this);
+            case "group" -> new GroupScreen(this);
             case "events" -> new EventsScreen(this);
             default -> { // Configs und Design: dieselbe Ansicht wie bisher, nur eingebettet
                 MenuScreen inner = new MenuScreen(settings, this);
@@ -688,6 +710,7 @@ public final class MenuScreen extends Screen {
         try {
             // dasselbe Glas wie die Spalten; die sind darunter ausgeblendet (siehe board), nichts scheint doppelt durch
             if (!cardLayout()) slab(context, 0, 0, r[2], r[3], t);
+            else if (liquid()) plate(context, 0, 0, r[2], r[3], CORNER);
             double[] at = toPanel(mouseX, mouseY);
             panelScreen.render(context, (int) Math.round(at[0]), (int) Math.round(at[1]), delta);
         } finally {
@@ -973,14 +996,14 @@ public final class MenuScreen extends Screen {
             Ui.round(context, W - 5, at, 2, bar, 1, 0x40FFFFFF);
         }
         if (preview) preview(context, appear);
-        context.getMatrices().popMatrix();
-        // das bearbeitete Cosmetic ist in der Vorschau (und im Bild dahinter) zu sehen, auch wenn es noch aus ist
-        settings.preview = preview && !bars() && !flat() ? editing.id() : null;
-        if (preview && !bars() && !flat()) previewFigure(context);
         if (live()) { // Hinweis: der Effekt ist hinter dem Menü live zu sehen
             String hint = tr("whitevisuals.preview.live");
             Ui.text(context, hint, W / 2f - Ui.width(hint) / 2f, H + 6, SOFT);
         }
+        context.getMatrices().popMatrix();
+        // das bearbeitete Cosmetic ist in der Vorschau (und im Bild dahinter) zu sehen, auch wenn es noch aus ist
+        settings.preview = preview && !bars() && !flat() ? editing.id() : null;
+        if (preview && !bars() && !flat()) previewFigure(context);
     }
 
     private void back() {
@@ -1088,7 +1111,7 @@ public final class MenuScreen extends Screen {
         net.minecraft.client.MinecraftClient client = net.minecraft.client.MinecraftClient.getInstance();
         MenuScreen menu = new MenuScreen(Visuals.settings, null);
         client.setScreen(menu);
-        if (List.of("design", "events", "configs", "friends").contains(what)) menu.openPanel(what, 24);
+        if (List.of("design", "events", "configs", "friends", "group").contains(what)) menu.openPanel(what, 24);
         else if (!what.isEmpty()) menu.edit(Catalog.MODULES.get(what));
     }
 
@@ -1116,7 +1139,7 @@ public final class MenuScreen extends Screen {
 
     /* ---------- Zweite Ansicht (Design → Menü-Aufbau „Karten“): links Kategorien, rechts Module als Karten mit allen Einstellungen ---------- */
 
-    private static final int CARD_W = 600, CARD_H = 320, CARD_SIDE = 104, CARD_TOP = 26;
+    private static final int CARD_W = 600, CARD_H = 350, CARD_SIDE = 104, CARD_TOP = 26;
     private String cardCategory = "all";
     private float cardScroll, cardGoal;
     /** Höhe jeder Karte im vorigen Bild (die Spalten werden danach aufgefüllt) */
@@ -1130,7 +1153,129 @@ public final class MenuScreen extends Screen {
     }
 
     private boolean cardLayout() {
-        return !embedded && settings.get("design.menulayout").equals("mlcards");
+        return !embedded && !settings.get("design.menulayout").equals("mlcolumns");
+    }
+
+    /** Karten-Ansicht, deren Fenster aus fließender Seide besteht (panelglass.fsh) */
+    private boolean liquid() {
+        return !embedded && settings.get("design.menulayout").equals("mlliquid");
+    }
+
+    private int wallpaper(String id) {
+        return switch (id) {
+            case "wpice" -> 0xB4DCFF;
+            case "wpaurora" -> Ui.AURORA;
+            case "wpaccent" -> accent();
+            default -> 0xF0F0F2;
+        };
+    }
+
+    /** Dunkle, durchscheinende Fläche auf dem flüssigen Hintergrund: hält die Schrift auch über hellen Falten lesbar */
+    private static void plate(DrawContext context, float x, float y, float w, float h, float radius) {
+        Ui.round(context, x, y, w, h, radius, 0xD4060709);
+        Ui.outline(context, x, y, w, h, radius, 0x38FFFFFF);
+    }
+
+    /** Eigene Abschnitte über den Kategorien: Zeichen, Module und Hinweis, wenn nichts darin ist */
+    private static final Map<String, Ui.Icon> SPECIAL = Map.of("all", Ui.Icon.CUBE, "favorites", Ui.Icon.STAR, "fresh", Ui.Icon.BOLT, "binds", Ui.Icon.KEYBOARD, "wallpaper", Ui.Icon.CAMERA);
+
+    private List<Catalog.Module> modulesFor(String id) {
+        return switch (id) {
+            case "all" -> everyModule();
+            case "favorites" -> everyModule().stream().filter(module -> settings.favorite(module.id())).toList();
+            case "fresh" -> everyModule().stream().filter(module -> Catalog.FRESH.contains(module.id())).toList();
+            case "binds" -> everyModule().stream().filter(module -> settings.number(module.id() + ".key") > 0).toList();
+            case "wallpaper" -> List.of();
+            default -> modulesOf(id);
+        };
+    }
+
+    private static String cardTitle(String id) {
+        return tr((SPECIAL.containsKey(id) ? "whitevisuals.cards." : "whitevisuals.category.") + id);
+    }
+
+    private static final int SIDE_ROW = 13;
+
+    /** Eine Zeile der Seitenleiste; count = Zahl rechts (0 = keine) */
+    private void sideRow(DrawContext context, Ui.Icon icon, String name, boolean chosen, long count, float y, Hit action) {
+        float w = CARD_SIDE - 12;
+        boolean hover = over(6, y, w, SIDE_ROW);
+        if (chosen || hover) Ui.round(context, 6, y, w, SIDE_ROW, 4.5f, chosen ? 0x26FFFFFF : 0x12FFFFFF);
+        Ui.icon(context, icon, 11, y + 3, 7, chosen ? WHITE : 0xB0FFFFFF);
+        sized(context, Ui.fit(name, (w - (count > 0 ? 34 : 20)) / 0.9f), 22, y + SIDE_ROW / 2f, 0.9f, chosen ? WHITE : SOFT);
+        if (count > 0) {
+            String text = String.valueOf(count);
+            float cw = Ui.width(text) * 0.62f + 7;
+            Ui.round(context, CARD_SIDE - 10 - cw, y + 2.5f, cw, 8, 4, chosen ? 0xFF000000 | accent() : 0x26FFFFFF);
+            sized(context, text, CARD_SIDE - 10 - cw + 3.5f, y + 6.5f, 0.62f, chosen && Ui.luminance(accent()) > 0.55f ? 0xFF000000 : WHITE);
+        }
+        spot(6, y, w, SIDE_ROW, false, action);
+    }
+
+    private void category(String id) {
+        cardCategory = id;
+        cardGoal = cardScroll = 0;
+        if (panelScreen != null) closePanel();
+        Sounds.ui("select", volume());
+    }
+
+    /** Unten in der Seitenleiste: Kopf des Skins, Name und wo man gerade spielt */
+    private void profile(DrawContext context) {
+        float y = CARD_H - 27;
+        context.fill(10, (int) y - 4, CARD_SIDE - 10, (int) y - 3, FAINT);
+        var skin = client.player != null ? client.player.getSkin() : client.getSkinProvider().supplySkinTextures(client.getGameProfile(), false).get();
+        net.minecraft.client.gui.PlayerSkinDrawer.draw(context, skin, 10, Math.round(y + 2), 14);
+        var server = client.getCurrentServerEntry();
+        String place = client.world == null ? tr("whitevisuals.cards.menu") : server == null ? tr("menu.singleplayer") : server.address;
+        sized(context, Ui.fit(client.getSession().getUsername(), (CARD_SIDE - 40) / 0.9f), 29, y + 6, 0.9f, WHITE);
+        sized(context, Ui.fit(place, (CARD_SIDE - 40) / 0.68f), 29, y + 14, 0.68f, 0xA8FFFFFF);
+    }
+
+    private static final int SWATCH_W = 288, SWATCH_H = 112;
+    private static final net.minecraft.util.Identifier SWATCH = net.minecraft.util.Identifier.of("whitevisuals", "dynamic/silk");
+    private static boolean swatched;
+
+    /** Ein stehendes Bild der Seide (silk aus panelglass.fsh) in Weiß, für die Kacheln eingefärbt; einmal berechnet */
+    private net.minecraft.util.Identifier swatch() {
+        if (swatched) return SWATCH;
+        var image = new net.minecraft.client.texture.NativeImage(SWATCH_W, SWATCH_H, false);
+        for (int py = 0; py < SWATCH_H; py++) for (int px = 0; px < SWATCH_W; px++) {
+            double u = (px - SWATCH_W / 2.0) / SWATCH_H, v = (py - SWATCH_H / 2.0) / SWATCH_H, qx = (0.82 * u - 0.57 * v) * 2, qy = (0.57 * u + 0.82 * v) * 2;
+            for (int f = 1; f < 5; f++) {
+                qx += 0.7 / f * Math.sin(f * 1.35 * qy + 2.1 * (7 + 3 * f) + f * 1.7);
+                qy += 0.5 / f * Math.cos(f * 1.15 * qx - 2.1 * (5 + 4 * f) + f * 2.3);
+            }
+            double t = Math.max(0, Math.min(1, (0.5 + 0.5 * Math.sin(qx * 1.6 + qy * 4.2) - 0.25) / 0.75)), fold = t * t * (3 - 2 * t);
+            image.setColorArgb(px, py, (int) (255 * fold * fold * (0.62 + 0.38 * Math.sin(qx * 1.7 - qy * 1.3))) << 24 | 0xFFFFFF);
+        }
+        client.getTextureManager().registerTexture(SWATCH, new net.minecraft.client.texture.NativeImageBackedTexture(() -> "whitevisuals silk", image));
+        swatched = true;
+        return SWATCH;
+    }
+
+    /** Abschnitt „Hintergrund“: jede Farbe als Kachel, „Ohne“ geht zurück zu den Karten auf Glas */
+    private void wallpapers(DrawContext context, float left, float right, float top) {
+        float gap = 8, w = (right - left - 2 * gap) / 3, h = 78, x = left, y = top;
+        for (String id : List.of("wpsilver", "wpice", "wpaurora", "wpaccent", "off")) {
+            boolean none = id.equals("off"), chosen = none ? !liquid() : liquid() && settings.get("design.wallpaper").equals(id);
+            boolean hover = over(x, y, w, h);
+            Ui.round(context, x, y, w, h, 7, 0xF0050608);
+            if (!none) context.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, swatch(), Math.round(x + 3), Math.round(y + 3), 0, 0, Math.round(w - 6), Math.round(h - 22),
+                SWATCH_W, SWATCH_H, SWATCH_W, SWATCH_H, Ui.alpha(wallpaper(id), Ui.fade));
+            Ui.outline(context, x, y, w, h, 7, chosen ? 0xFF000000 | accent() : hover ? 0x70FFFFFF : 0x26FFFFFF);
+            Ui.text(context, Ui.fit(tr(none ? "whitevisuals.cards.nowallpaper" : "whitevisuals.choice." + id), w - 26), x + 8, y + h - 14, chosen || hover ? WHITE : SOFT);
+            if (chosen) Ui.icon(context, Ui.Icon.CHECK, x + w - 16, y + h - 15, 8, 0xFF000000 | accent());
+            spot(x, y, w, h, false, (px, py, b) -> {
+                settings.set("design.menulayout", none ? "mlcards" : "mlliquid");
+                if (!none) settings.set("design.wallpaper", id);
+                Sounds.play(true, volume());
+            });
+            x += w + gap;
+            if (x + w > right + 1) {
+                x = left;
+                y += h + gap;
+            }
+        }
     }
 
     private void cardBoard(DrawContext context, int mouseX, int mouseY, float appear) {
@@ -1140,52 +1285,47 @@ public final class MenuScreen extends Screen {
         m.pushMatrix();
         m.translate(originX, originY);
         m.scale(scale, scale);
-        slab(context, 0, 0, CARD_W, CARD_H, appear);
-        context.fill(CARD_SIDE, 10, CARD_SIDE + 1, CARD_H - 10, FAINT);
+        Ui.unit = scale; // sonst misst Ui.width die Schrift in der falschen Größe und Text ragt über seine Fläche
+        boolean liquid = liquid();
+        if (liquid) {
+            Ui.outline(context, 0, 0, CARD_W, CARD_H, CORNER, 0x40FFFFFF);
+            plate(context, 3, 3, CARD_SIDE - 2, CARD_H - 6, CORNER - 1);
+            plate(context, CARD_SIDE + 5, 3, CARD_W - CARD_SIDE - 8, CARD_TOP - 6, CORNER - 1);
+        } else {
+            slab(context, 0, 0, CARD_W, CARD_H, appear);
+            context.fill(CARD_SIDE, 10, CARD_SIDE + 1, CARD_H - 10, FAINT);
+        }
 
-        // Seitenleiste: Name, Kategorien mit Zahl der eingeschalteten Module, darunter Configs, Design, HUD …
-        Ui.wordmark(context, 6, 4, 16, WHITE);
-        sized(context, tr("whitevisuals.cards.categories"), 10, 33, 0.62f, 0xA8FFFFFF);
-        float y = 39;
-        List<String> ids = new ArrayList<>(List.of("all"));
+        // Seitenleiste: Name, eigene Abschnitte und Kategorien mit Zahl der eingeschalteten Module, darunter alles rund um den Client
+        Ui.wordmark(context, 8, 6, 16, WHITE);
+        sized(context, tr("whitevisuals.cards.functions"), 10, 31, 0.62f, 0xA8FFFFFF);
+        float y = 36;
+        List<String> ids = new ArrayList<>(List.of("all", "favorites", "fresh"));
         ids.addAll(columns());
         for (String id : ids) {
-            List<Catalog.Module> modules = id.equals("all") ? everyModule() : modulesOf(id);
-            long active = modules.stream().filter(mod -> settings.enabled(mod.id())).count();
-            boolean chosen = id.equals(cardCategory), hover = over(6, y, CARD_SIDE - 12, 15);
-            if (chosen || hover) Ui.round(context, 6, y, CARD_SIDE - 12, 15, 5, chosen ? 0x1CFFFFFF : 0x0EFFFFFF);
-            Ui.icon(context, id.equals("all") ? Ui.Icon.CUBE : columnIcon(id), 11, y + 4, 7, chosen ? WHITE : 0xB0FFFFFF);
-            String name = tr(id.equals("all") ? "whitevisuals.cards.all" : "whitevisuals.category." + id);
-            Ui.text(context, Ui.fit(name, CARD_SIDE - 50), 22, y + 4, chosen ? WHITE : SOFT);
-            if (active > 0) {
-                String count = String.valueOf(active);
-                float cw = Ui.width(count) * 0.62f + 7;
-                Ui.round(context, CARD_SIDE - 10 - cw, y + 3.5f, cw, 8, 4, chosen ? 0xFF000000 | accent() : 0x26FFFFFF);
-                sized(context, count, CARD_SIDE - 10 - cw + 3.5f, y + 7.5f, 0.62f, chosen && Ui.luminance(accent()) > 0.55f ? 0xFF000000 : WHITE);
-            }
-            spot(6, y, CARD_SIDE - 12, 15, false, (px, py, b) -> {
-                cardCategory = id;
-                cardGoal = cardScroll = 0;
-                Sounds.ui("select", volume());
-            });
-            y += 16;
+            long active = modulesFor(id).stream().filter(mod -> settings.enabled(mod.id())).count();
+            sideRow(context, SPECIAL.getOrDefault(id, columnIcon(id)), cardTitle(id), id.equals(cardCategory) && panelScreen == null, active, y, (px, py, b) -> category(id));
+            y += SIDE_ROW;
         }
-        y += 6;
-        sized(context, tr("whitevisuals.cards.other"), 10, y + 3, 0.62f, 0xA8FFFFFF);
-        y += 9;
+        y += 5;
+        sized(context, tr("whitevisuals.cards.client"), 10, y + 3, 0.62f, 0xA8FFFFFF);
+        y += 8;
+        sideRow(context, Ui.Icon.CROWN, tr("whitevisuals.cards.wardrobe"), false, 0, y, (px, py, b) -> client.setScreen(new SkinScreen(this)));
+        y += SIDE_ROW;
         for (RailItem item : railItems()) {
-            boolean open = item.id().equals(panelId) && panelScreen != null, hover = over(6, y, CARD_SIDE - 12, 15);
-            if (open || hover) Ui.round(context, 6, y, CARD_SIDE - 12, 15, 5, open ? 0x1CFFFFFF : 0x0EFFFFFF);
-            Ui.icon(context, item.icon(), 11, y + 4, 7, open ? WHITE : 0xB0FFFFFF);
-            Ui.text(context, Ui.fit(item.label(), CARD_SIDE - 30), 22, y + 4, open ? WHITE : SOFT);
-            spot(6, y, CARD_SIDE - 12, 15, false, (px, py, b) -> openPanel(item.id(), 24));
-            y += 16;
+            sideRow(context, item.icon(), item.label(), item.id().equals(panelId) && panelScreen != null, 0, y, (px, py, b) -> openPanel(item.id(), 24));
+            y += SIDE_ROW;
         }
+        for (String id : List.of("binds", "wallpaper")) {
+            sideRow(context, SPECIAL.get(id), cardTitle(id), id.equals(cardCategory) && panelScreen == null, 0, y, (px, py, b) -> category(id));
+            y += SIDE_ROW;
+        }
+        profile(context);
 
         // Kopfzeile: Kategorie, Suche (tippen geht jederzeit), Hinweis
-        float left = CARD_SIDE + 10, right = CARD_W - 10;
-        String title = tr(cardCategory.equals("all") ? "whitevisuals.cards.all" : "whitevisuals.category." + cardCategory);
-        Ui.icon(context, cardCategory.equals("all") ? Ui.Icon.CUBE : columnIcon(cardCategory), left, 10, 8, WHITE);
+        float left = CARD_SIDE + 11, right = CARD_W - 11;
+        String title = cardTitle(cardCategory);
+        Ui.icon(context, SPECIAL.getOrDefault(cardCategory, columnIcon(cardCategory)), left, 10, 8, WHITE);
         Ui.bold(context, title, left + 12, 10, WHITE);
         float sw = 120, sx = (left + right) / 2 - sw / 2 + 20;
         Ui.round(context, sx, 6, sw, 15, 7.5f, 0x14FFFFFF);
@@ -1193,13 +1333,14 @@ public final class MenuScreen extends Screen {
         String typed = search.isEmpty() ? tr("whitevisuals.search") : search + (System.currentTimeMillis() / 500 % 2 == 0 ? "_" : "");
         Ui.text(context, Ui.fit(typed, sw - 22), sx + 15, 10, search.isEmpty() ? 0xA8FFFFFF : WHITE);
         String hint = tr("whitevisuals.cards.hint");
-        sized(context, Ui.fit(hint, (right - sx - sw - 8) / 0.62f), right - Math.min(Ui.width(hint) * 0.62f, right - sx - sw - 8), 13.5f, 0.62f, 0xA8FFFFFF);
-        context.fill((int) left, CARD_TOP - 2, (int) right, CARD_TOP - 1, FAINT);
+        sized(context, Ui.fit(hint, (right - sx - sw - 17) / 0.62f), right - 9 - Math.min(Ui.width(hint) * 0.62f, right - sx - sw - 17), 13.5f, 0.62f, 0xA8FFFFFF);
+        if (!liquid) context.fill((int) left, CARD_TOP - 2, (int) right, CARD_TOP - 1, FAINT);
 
         // Inhalt: Karten in Spalten, jede neue Karte kommt in die gerade kürzeste Spalte
         String needle = search.toLowerCase(Locale.ROOT);
         List<Catalog.Module> shown = new ArrayList<>();
-        for (Catalog.Module module : cardCategory.equals("all") ? everyModule() : modulesOf(cardCategory))
+        boolean picking = cardCategory.equals("wallpaper");
+        for (Catalog.Module module : modulesFor(cardCategory))
             if (search.isEmpty() || moduleName(module.id()).toLowerCase(Locale.ROOT).contains(needle)) shown.add(module);
         int columns = 2;
         float gap = 6, colW = (right - left - gap * (columns - 1)) / columns;
@@ -1216,6 +1357,10 @@ public final class MenuScreen extends Screen {
         java.util.Arrays.fill(bottoms, paneTop + 2);
         float fade = Ui.fade;
         try {
+            if (picking) {
+                Ui.fade = fade * (panelScreen == null ? 1 : 1 - panelShown.value());
+                wallpapers(context, left, right, paneTop + 2);
+            }
             for (Catalog.Module module : shown) {
                 int c = 0;
                 for (int i = 1; i < columns; i++) if (bottoms[i] < bottoms[c] - 0.5f) c = i;
@@ -1240,7 +1385,17 @@ public final class MenuScreen extends Screen {
             float bar = Math.max(12, room * room / content), at = paneTop + (room - bar) * scroll / Math.max(1, content - room);
             Ui.round(context, right + 4, at, 1.5f, bar, 0.75f, 0x40FFFFFF);
         }
-        if (shown.isEmpty()) Ui.text(context, tr("whitevisuals.cards.none"), (left + right) / 2 - Ui.width(tr("whitevisuals.cards.none")) / 2f, paneTop + 30, SOFT);
+        if (shown.isEmpty() && !picking && panelScreen == null) {
+            String empty = tr(!search.isEmpty() ? "whitevisuals.cards.none" : switch (cardCategory) {
+                case "favorites" -> "whitevisuals.cards.emptyfavorites";
+                case "binds" -> "whitevisuals.cards.emptybinds";
+                default -> "whitevisuals.cards.none";
+            });
+            float ew = Ui.width(empty), ex = (left + right) / 2 - ew / 2;
+            if (liquid) plate(context, ex - 10, paneTop + 23, ew + 20, 22, 7);
+            Ui.text(context, empty, ex, paneTop + 30, SOFT);
+        }
+        Ui.unit = 1;
         m.popMatrix();
     }
 
@@ -1251,15 +1406,21 @@ public final class MenuScreen extends Screen {
         float fadeBefore = Ui.fade, progress = glide("card:" + id, on);
         float h = cardHeights.getOrDefault(id, 24f);
         Ui.fade = fade;
+        if (liquid()) plate(context, x, y, w, h, 7);
         Ui.round(context, x, y, w, h, 7, Ui.alpha(0xFFFFFF, 0.035f + 0.03f * progress));
-        Ui.outline(context, x, y, w, h, 7, Ui.alpha(0xFFFFFF, 0.05f + 0.07f * progress));
+        if (!liquid()) Ui.outline(context, x, y, w, h, 7, Ui.alpha(0xFFFFFF, 0.05f + 0.07f * progress));
         boolean head = over(x, y, w, 20);
         float tx = x + 7;
         if (Ui.moduleIcon(context, id, x + 6, y + 6, 9, on ? WHITE : 0xB0FFFFFF)) tx += 13;
         String name = moduleName(id);
-        Ui.bold(context, Ui.fit(name, w - (tx - x) - 62), tx, y + 6.5f, on ? WHITE : Ui.alpha(0xFFFFFF, head ? 0.95f : 0.75f));
+        Ui.bold(context, Ui.fit(name, w - (tx - x) - 74), tx, y + 6.5f, on ? WHITE : Ui.alpha(0xFFFFFF, head ? 0.95f : 0.75f));
+        spot(x, y, w, 20, false, (px, py, button) -> {
+            if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && !module.category().equals("design")) edit(module); // Rechtsklick: großes Fenster mit Vorschau
+            else toggle(id);
+        });
         // Taste zum Umschalten (wie im Video „None“): Klick wartet auf eine Taste
         String keyId = id + ".key";
+        float starX = x + w - 33; // Stern links neben Taste und Schalter
         boolean hasKey = module.options().stream().anyMatch(o -> o.key().equals(keyId));
         if (hasKey) {
             int code = Math.round(settings.number(keyId));
@@ -1269,12 +1430,14 @@ public final class MenuScreen extends Screen {
             Ui.round(context, kx, y + 5.5f, kw, 9, 4.5f, keyId.equals(binding) ? 0xFF000000 | accent() : over(kx, y + 5.5f, kw, 9) ? 0x33FFFFFF : 0x16FFFFFF);
             sized(context, keyName, kx + 4, y + 10, 0.62f, 0xD0FFFFFF);
             spot(kx, y + 5.5f, kw, 9, false, (px, py, b) -> binding = keyId.equals(binding) ? null : keyId);
+            starX = kx - 11;
+        }
+        if (!module.category().equals("design")) {
+            boolean starred = settings.favorite(id);
+            Ui.icon(context, Ui.Icon.STAR, starX, y + 6.5f, 7, starred ? 0xFF000000 | accent() : over(starX - 1, y + 4, 10, 12) ? 0xB0FFFFFF : 0x38FFFFFF);
+            spot(starX - 1, y + 4, 10, 12, false, (px, py, b) -> Sounds.play(settings.star(id), volume()));
         }
         toggle(context, x + w - 20.5f, y + 5.5f, 1, progress);
-        spot(x, y, w, 20, false, (px, py, button) -> {
-            if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && !module.category().equals("design")) edit(module); // Rechtsklick: großes Fenster mit Vorschau
-            else toggle(id);
-        });
         float end = y + 20;
         List<Catalog.Option> rest = module.options().stream().filter(o -> !o.key().equals(keyId)).toList();
         if (!rest.isEmpty()) {
@@ -1332,10 +1495,9 @@ public final class MenuScreen extends Screen {
                 : name.startsWith("ground") ? "ground" : "";
             case "statusbars" -> name.startsWith("health") || name.equals("absorbcolor") || name.equals("lowpulse") ? "health" : name.startsWith("food") ? "food" : name.startsWith("armor") ? "armor"
                 : name.startsWith("xp") || name.equals("level") ? "xp" : "";
-            case "trajectories" -> option.kind() == Catalog.Kind.TOGGLE && !name.equals("marker") && !name.equals("info") ? "projectiles" : "";
             case "flighttrails" -> option.kind() == Catalog.Kind.TOGGLE ? "projectiles" : "";
             case "particles" -> name.matches("on\\w+|walkamount|idleamount") ? "trigger" : "";
-            case "worldparticles" -> name.startsWith("anim") ? "motion" : name.startsWith("glow") ? "glow" : "";
+            case "worldparticles" -> name.startsWith("add") ? "look" : name.startsWith("anim") ? "motion" : name.startsWith("glow") ? "glow" : "";
             case "blockfx" -> name.startsWith("break") ? "break" : name.startsWith("place") ? "place" : "";
             case "totempop" -> name.matches("small|size|anim|tilt|speed|stay") ? "animation" : name.startsWith("flash") ? "flash" : "";
             case "sky" -> name.startsWith("star") ? "stars" : name.contains("tint") || name.equals("saturation") ? "grading" : "";
@@ -1540,7 +1702,6 @@ public final class MenuScreen extends Screen {
     }
 
     private static String label(Catalog.Option option) {
-        if (option.key().startsWith("swapwheel.") && !option.key().endsWith(".key")) return tr("whitevisuals." + option.key()); // „arrows“ heißt anderswo etwas anderes
         return tr("whitevisuals.option." + option.key().substring(option.key().indexOf('.') + 1));
     }
 
@@ -1584,7 +1745,7 @@ public final class MenuScreen extends Screen {
     }
 
     /** Text auf eine Breite umbrechen; „ \n “ beginnt einen neuen Absatz */
-    private static List<String> wrap(String text, float width) {
+    static List<String> wrap(String text, float width) {
         List<String> lines = new java.util.ArrayList<>();
         String line = "";
         for (String word : text.split(" ")) {

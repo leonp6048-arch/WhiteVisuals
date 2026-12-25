@@ -238,24 +238,13 @@ async function scenario(injectedDb, expectedKind) {
     assert.strictEqual((await wa.next('web-look')).look.hat, 'foxears');
     assert.strictEqual((await api('GET', '/api/mc/me', { token: a.token })).data.lookBy, 'web');
 
-    /* Inventar: erst wenn ein Freund zuschaut */
-    wa.send({ type: 'inventory', items: [{ slot: 0, id: 'minecraft:stone', count: 3 }] });
-    await settle();
-    assert.strictEqual(wb.inbox.some((m) => m.type === 'inventory'), false);
+    /* Inventar: Freundschaft allein reicht nicht, erst die Gruppe */
     wb.send({ type: 'inv-watch', uuid: a.uuid, on: true });
-    assert.strictEqual((await wa.next('inv-wanted')).count, 1);
-    wa.send({ type: 'inventory', items: [{ slot: 0, id: '<script>', count: 3 }] });
-    wa.send({ type: 'inventory', items: [{ slot: 36, id: 'minecraft:diamond_boots', count: 1, damage: 12 }] });
-    assert.deepStrictEqual((await wb.next('inventory')).items, [{ slot: 36, id: 'minecraft:diamond_boots', count: 1, damage: 12 }]);
+    assert.strictEqual((await wa.next('inv-wanted')).count, 0);
 
     /* Wegpunkte: Freundschaft allein reicht nicht, erst die Gruppe */
     assert.strictEqual((await api('POST', '/api/mc/waypoints', { token: a.token, body: { to: b.uuid, x: 10, y: 64, z: -5, dimension: 'minecraft:overworld' } })).data.error, 'group_only');
-    /* an alle Freunde (ohne Gruppe): kommt beim Freund an, mit Absender und Art im Label */
-    const toFriends = await api('POST', '/api/mc/waypoints', { token: a.token, body: { to: 'friends', x: 3, y: 64, z: 9, dimension: 'minecraft:overworld', label: 'quick' } });
-    assert.strictEqual(toFriends.status, 201);
-    assert.deepStrictEqual(await wb.next('waypoint').then((m) => [m.group, m.label, m.name]), [false, 'quick', ALICE.name]);
-    assert.ok((await api('GET', '/api/mc/waypoints', { token: b.token })).data.waypoints[0].created > 0);
-    await api('DELETE', `/api/mc/waypoints/${toFriends.data.id}`, { token: b.token });
+    assert.strictEqual((await api('POST', '/api/mc/waypoints', { token: a.token, body: { to: 'friends', x: 3, y: 64, z: 9, dimension: 'minecraft:overworld' } })).data.error, 'group_only');
     assert.strictEqual((await api('POST', '/api/mc/waypoints', { token: a.token, body: { to: 'group', x: 10, y: 64, z: -5, dimension: 'minecraft:overworld' } })).data.error, 'no_group');
 
     /* Gruppen: nur Freunde einladen, beitreten mit Einladung, Chat und Sprache nur an Mitglieder */
@@ -280,13 +269,23 @@ async function scenario(injectedDb, expectedKind) {
     assert.strictEqual(wa.voice.length, 0, 'eigene Sprache kommt nicht zurück');
     const sent = await api('POST', '/api/mc/waypoints', { token: a.token, body: { to: 'group', x: 5, y: 70, z: 5, dimension: 'minecraft:overworld', label: 'Base' } });
     assert.strictEqual(sent.status, 201);
-    assert.deepStrictEqual(await wb.next('waypoint').then((m) => [m.group, m.label]), [true, 'Base']);
+    assert.deepStrictEqual(await wb.next('waypoint').then((m) => [m.name, m.label]), [ALICE.name, 'Base']);
     assert.strictEqual((await api('POST', '/api/mc/waypoints', { token: a.token, body: { to: 'group', x: 1e12, y: 0, z: 0, dimension: 'minecraft:overworld' } })).status, 400);
     await api('DELETE', `/api/mc/waypoints/${sent.data.id}`, { token: a.token });
     assert.strictEqual((await api('GET', '/api/mc/waypoints', { token: b.token })).data.waypoints.length, 1, 'nur der Empfänger löscht');
     await api('DELETE', `/api/mc/waypoints/${sent.data.id}`, { token: b.token });
     assert.strictEqual((await api('GET', '/api/mc/waypoints', { token: b.token })).data.waypoints.length, 0);
+    /* Inventar: erst wenn ein Gruppenmitglied zuschaut */
+    wa.send({ type: 'inventory', items: [{ slot: 0, id: 'minecraft:stone', count: 3 }] });
+    await settle();
+    assert.strictEqual(wb.inbox.some((m) => m.type === 'inventory'), false);
+    wb.send({ type: 'inv-watch', uuid: a.uuid, on: true });
+    assert.strictEqual((await wa.next('inv-wanted')).count, 1);
+    wa.send({ type: 'inventory', items: [{ slot: 0, id: '<script>', count: 3 }] });
+    wa.send({ type: 'inventory', items: [{ slot: 36, id: 'minecraft:diamond_boots', count: 1, damage: 12 }] });
+    assert.deepStrictEqual((await wb.next('inventory')).items, [{ slot: 36, id: 'minecraft:diamond_boots', count: 1, damage: 12 }]);
     group = (await api('POST', '/api/mc/group/leave', { token: a.token })).data;
+    assert.strictEqual((await wa.next('inv-wanted')).count, 0, 'nach dem Austritt schaut niemand mehr zu');
     assert.strictEqual(group.group, null);
     const left = (await api('GET', '/api/mc/group', { token: b.token })).data.group;
     assert.deepStrictEqual([left.owner, left.members.length], [b.uuid, 1], 'Besitz geht weiter');
@@ -299,11 +298,7 @@ async function scenario(injectedDb, expectedKind) {
     assert.strictEqual((await api('PUT', '/api/mc/skin', { token: a.token, body: { png: png(32, 32).toString('base64') } })).status, 400);
     assert.strictEqual((await api('PUT', '/api/mc/skin', { token: a.token, body: { png: Buffer.from('kein png').toString('base64') } })).status, 400);
     assert.strictEqual((await api('PUT', '/api/mc/skin', { token: a.token, body: { png: png().toString('base64'), model: 'slim' } })).status, 200);
-    /* Inventar: ein neu verbundener Freund erfährt sofort, dass jemand zuschaut, und schickt die Haupthand mit */
     const wa2 = socket(base, a.token);
-    assert.strictEqual((await wa2.next('inv-wanted')).count, 1);
-    wa2.send({ type: 'inventory', selected: 4, items: [{ slot: 4, id: 'minecraft:diamond_sword', count: 1 }] });
-    assert.strictEqual((await wb.next('inventory')).selected, 4);
 
     const skin = await api('GET', `/api/players/${a.uuid}/skin`, { token: b.token });
     assert.deepStrictEqual([skin.status, skin.headers.get('x-skin-model'), skin.buffer.equals(png())], [200, 'slim', true]);
@@ -421,6 +416,15 @@ async function scenario(injectedDb, expectedKind) {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 }
+
+test('Launcher-Konten: Anfrage, Gruppe, Wegpunkt, Inventar', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wv-server-'));
+  const server = await createApp(makeConfig({ DB_FILE: path.join(dir, 'test.db'), PAYMENTS: 'beta' }));
+  try { await require('./friends-flow.js')(await listen(server.server)); } finally {
+    await server.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 test('API mit SQLite', () => scenario(undefined, 'sqlite'));
 

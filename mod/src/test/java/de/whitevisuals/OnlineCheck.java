@@ -140,7 +140,15 @@ public final class OnlineCheck {
             alice.publishLook();
             await("Änderung kommt live", () -> "catears".equals(bob.looks.getOrDefault(alice.uuid(), Map.of()).get("hat")));
 
-            alice.share(bob.uuid(), 12, 64, -7, "minecraft:overworld", "", "Base");
+            alice.share("group", 12, 64, -7, "minecraft:overworld", "", "Base");
+            await("Wegpunkt ohne Gruppe abgelehnt", () -> aliceNotes.contains("whitevisuals.online.error.no_group"));
+            alice.createGroup("Team", "#4fe3ff");
+            await("Gruppe erstellt", () -> alice.group != null && alice.group.owner().equals(alice.uuid()));
+            alice.inviteToGroup(bob.uuid());
+            await("Einladung kommt an", () -> bob.invites.size() == 1);
+            bob.joinGroup(bob.invites.get(0).id());
+            await("beide in der Gruppe", () -> bob.group != null && alice.group.has(bob.uuid()) && alice.groupMember("Bob") != null);
+            alice.share("group", 12, 64, -7, "minecraft:overworld", "", "Base");
             await("Wegpunkt empfangen", () -> bob.waypoints.size() == 1 && bob.waypoints.get(0).label().equals("Base") && bob.waypoints.get(0).z() == -7);
             bob.dismiss(bob.waypoints.get(0));
             check(bob.waypoints.isEmpty(), "Wegpunkt verworfen");
@@ -189,12 +197,23 @@ public final class OnlineCheck {
             alice.deleteCloud(alice.cloud.get(0).id());
             await("gelöscht", () -> alice.cloud.isEmpty());
 
-            // Launcher legt einen Code ab: beim nächsten Verbinden verknüpft sich Bob von selbst mit seinem Konto
-            JsonObject bobAccount = post(base + "/api/auth/register", Online.object("email", "b@example.org", "name", "Bob", "password", "geheim-12345", "termsAccepted", true), null);
-            Path bobLink = Files.createTempDirectory("wv-link").resolve("link.txt");
-            Files.writeString(bobLink, post(base + "/api/me/link-code", new JsonObject(), bobAccount.get("token").getAsString()).get("code").getAsString());
-            bob.linkFile = bobLink;
-            check(!bob.linked(), "Bob noch nicht verknüpft");
+            // Konto aus dem Launcher: ohne Mojang-Prüfung online, unter dem Aetheris-Namen befreundet, im Spiel am Spielnamen erkannt
+            String carolWeb = post(base + "/api/auth/register", Online.object("name", "Carol", "password", "geheim-12345", "termsAccepted", true), null).get("token").getAsString();
+            Path file = Files.createTempDirectory("wv-session").resolve("session.json");
+            Files.writeString(file, post(base + "/api/me/player", new JsonObject(), carolWeb).toString());
+            Online carol = new Online(base, "SpielName", serverId -> { throw new IllegalStateException("kein Konto"); }, Runnable::run);
+            carol.session = Online.readSession(file);
+            check(carol.session != null && !Files.exists(file) && Online.readSession(file) == null, "Sitzung gelesen und Datei gelöscht");
+            carol.enable(true);
+            await("Launcher-Konto online", () -> carol.online() && carol.linked());
+            carol.status(null);
+            bob.addFriend("carol");
+            await("Anfrage an den Aetheris-Namen", () -> carol.friends.size() == 1);
+            carol.accept(bob.uuid());
+            await("am Spielnamen erkannt", () -> bob.friend("SpielName") != null && bob.friend("SpielName").name().equals("Carol") && bob.friend("Carol") == null);
+            carol.enable(false);
+            bob.leaveGroup();
+            await("Gruppe verlassen", () -> bob.group == null && !alice.group.has(bob.uuid()));
 
             server.close();
             await("Server weg → offline", () -> !alice.online() && !bob.online());
@@ -202,9 +221,8 @@ public final class OnlineCheck {
             server = new Server(port, db);
             fake[0] = server.fake;
             await("nach Neustart wieder verbunden", () -> alice.online() && bob.online() && bob.friend("Alice") != null);
-            await("Code vom Launcher eingelöst", () -> bob.linked() && !Files.exists(bobLink));
             bob.remove(bob.friend("Alice").uuid());
-            await("Entfernen", () -> alice.friends.isEmpty() && bob.friends.isEmpty());
+            await("Entfernen", () -> alice.friends.isEmpty());
             alice.enable(false);
             bob.enable(false);
             await("sauber getrennt", () -> alice.state() == Online.State.OFF);

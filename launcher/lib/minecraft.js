@@ -7,7 +7,6 @@ const { execFileSync } = require('node:child_process');
 const { COSMETICS, DEFAULT_LOOK } = require('../../js/logic.js');
 
 const LANGS = ['de', 'en', 'uk', 'ru'];
-const SCENES = ['saturn', 'spring', 'summer', 'autumn', 'winter', 'aurora'];
 const FOLDERS = { game: '', mods: 'mods', resourcepacks: 'resourcepacks', screenshots: 'screenshots', logs: 'logs' };
 const PROFILE_FILES = ['launcher_profiles.json', 'launcher_profiles_microsoft_store.json'];
 const STORE_APP = 'Microsoft.4297127D64EC6_8wekyb3d8bbwe';
@@ -47,12 +46,9 @@ function cleanSettings(raw, totalBytes = os.totalmem()) {
     offlineUsername: typeof input.offlineUsername === 'string' && /^[A-Za-z0-9_]{3,16}$/.test(input.offlineUsername.trim()) ? input.offlineUsername.trim() : '',
     lang: LANGS.includes(input.lang) ? input.lang : 'en',
     theme: input.theme === 'light' ? 'light' : 'dark',
-    accent: ['auto', 'aurora', 'ice', 'peach', 'amber', 'ember', 'sakura', 'mint', 'cyan', 'violet', 'mono'].includes(input.accent) ? input.accent : 'auto', // Akzentfarbe; auto = passend zum Hintergrund
-    style: ['glass', 'solid', 'clear', 'sharp'].includes(input.style) ? input.style : 'glass', // Struktur der Flächen
     shaders: input.shaders !== false,
     variant: input.variant === 'noshaders' ? 'noshaders' : 'full',
     version: Object.hasOwn(VERSIONS, input.version) ? input.version : MOD_MC,
-    scene: SCENES.includes(input.scene) ? input.scene : 'aurora',
     look,
   };
 }
@@ -669,4 +665,4 @@ function findLauncher(env = process.env, exists = fs.existsSync, location = stor
   return broken ? { broken: true } : null;
 }
 
-module.exports = { javaPlatform, VERSIONS, SCENES, versionList, liteVersion, prepareLite, installJava, BUNDLE, modVersion, saveBackend, MODRINTH, HMI, NEA, installShaders, installHmi, installNea, MOD_MC, FABRIC, instanceDir, bundleJars, installMod, installFabric, prepare, prepareOffline, buildOfflineLaunch, offlineUsername, offlineUuid, findJava, FOLDERS, defaultGameDir, listVersions, maxRam, cleanSettings, readSettings, writeJson, saveProfile, saveClientConfig, findLauncher };
+module.exports = { javaPlatform, VERSIONS, versionList, liteVersion, prepareLite, installJava, BUNDLE, modVersion, saveBackend, MODRINTH, HMI, NEA, installShaders, installHmi, installNea, MOD_MC, FABRIC, instanceDir, bundleJars, installMod, installFabric, prepare, prepareOffline, buildOfflineLaunch, offlineUsername, offlineUuid, findJava, FOLDERS, defaultGameDir, listVersions, maxRam, cleanSettings, readSettings, writeJson, saveProfile, saveClientConfig, findLauncher };

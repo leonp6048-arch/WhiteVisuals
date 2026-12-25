@@ -62,11 +62,12 @@ function writeOwned(instance, me, beta) {
   fs.writeFileSync(file, JSON.stringify({ owned: Array.isArray(me?.owned) ? me.owned : [], beta: Boolean(beta), name: me?.name || '' }));
 }
 
-/* Frischer Verknüpfungscode: die Mod verbindet beim Start dieses Minecraft-Konto mit dem angemeldeten Konto */
-function writeLinkCode(instance, code) {
-  const file = path.join(instance, 'whitevisuals', 'link.txt');
+/* Eigene Sitzung fürs Spiel: die Mod liest sie beim Start, löscht die Datei und ist damit als dieses Konto online */
+function writeGameSession(instance, player) {
+  const file = path.join(instance, 'whitevisuals', 'session.json');
+  if (!player) return fs.rmSync(file, { force: true });
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, `${code}\n`);
+  fs.writeFileSync(file, JSON.stringify({ token: player.token, uuid: player.uuid, name: player.name }), { mode: 0o600 });
 }
 
-module.exports = { ACCOUNT_REQUIRED, call, mayPlay, readSession, writeSession, writeOwned, writeLinkCode };
+module.exports = { ACCOUNT_REQUIRED, call, mayPlay, readSession, writeSession, writeOwned, writeGameSession };

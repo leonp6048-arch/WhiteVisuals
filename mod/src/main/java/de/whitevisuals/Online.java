@@ -40,7 +40,8 @@ final class Online {
     /** Meldet die serverId bei Mojang (joinServer); wirft, wenn das Konto nicht geprüft werden kann */
     interface Joiner { void join(String serverId) throws Exception; }
 
-    record Friend(String uuid, String name, String state, boolean online, String server, long skinAt, boolean slim) {}
+    /** name = Aetheris-Name, game = Name im Spiel (leer, solange er nicht online ist) */
+    record Friend(String uuid, String name, String game, String state, boolean online, String server, long skinAt, boolean slim) {}
     /** at = wann gesetzt (Serverzeit beim Abholen, sonst Empfang); label „quick“ = schneller Wegpunkt, sonst Art oder freier Text */
     record Waypoint(String id, String from, String name, int x, int y, int z, String dimension, String server, String label, long at) {
         boolean quick() {
@@ -51,7 +52,7 @@ final class Online {
     record Emote(String id, long at) {}
     /** Config in der Cloud; json = {"modules": [...], "settings": {...}} */
     record CloudConfig(String id, String name, String json) {}
-    record Member(String uuid, String name, boolean online) {}
+    record Member(String uuid, String name, String game, boolean online) {}
     /** Eigene Gruppe: Name, Farbe (#rrggbb), Besitzer, Mitglieder */
     record Group(String id, String name, String color, String owner, List<Member> members) {
         boolean has(String uuid) {
@@ -59,6 +60,8 @@ final class Online {
         }
     }
     record Invite(String id, String name, String from) {}
+    /** Vom Launcher angemeldetes Aetheris-Konto */
+    record Session(String token, String uuid, String name) {}
 
     enum State { OFF, CONNECTING, ONLINE, OFFLINE, UNVERIFIED }
 
@@ -75,6 +78,8 @@ final class Online {
     private volatile String token, uuid;
     private volatile WebSocket socket;
     private volatile boolean wanted, linked;
+    /** Konto aus dem Launcher; ohne (oder wenn abgelaufen) zählt das Minecraft-Konto, geprüft bei Mojang */
+    volatile Session session;
     private long backoff = 5;
     private int generation;
 
@@ -92,6 +97,8 @@ final class Online {
     volatile List<String> locked = List.of();
     /** Wie viele Freunde gerade das eigene Inventar sehen wollen */
     volatile int inventoryWanted;
+    /** Jemand hat gerade angefangen zuzuschauen: sofort senden, auch ohne Änderung */
+    volatile boolean inventoryDue;
     volatile Group group;
     final List<Invite> invites = new CopyOnWriteArrayList<>();
     /** Gruppen-Chat: [uuid, Name, Text] (Netz-Thread) */
@@ -119,6 +126,8 @@ final class Online {
             thread.setDaemon(true);
             return thread;
         });
+        // Cloudflare meldet stille Verbindungen nicht: regelmäßig ein Lebenszeichen, sonst trennt der Server nach 150 s
+        worker.scheduleWithFixedDelay(() -> message(object("type", "ping")), 45, 45, TimeUnit.SECONDS);
         // HTTP/1.1: ohne den „Upgrade: h2c“-Kopf, den Java sonst bei http mitschickt (der Server hält ihn für WebSocket)
         this.http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).connectTimeout(Duration.ofSeconds(8)).build();
     }
@@ -215,19 +224,23 @@ final class Online {
         int attempt = ++generation;
         state = State.CONNECTING;
         try {
-            JsonObject challenge = send("POST", "/api/mc/challenge", object("name", name), false);
-            String serverId = challenge.get("serverId").getAsString();
-            if (!serverId.matches("[0-9a-f]{16,40}")) throw new IOException("ungültige serverId");
-            try {
-                joiner.join(serverId);
-            } catch (Exception error) {
-                // Konto lässt sich bei Mojang nicht prüfen (z. B. ohne Microsoft-Konto): nicht dauernd wiederholen
-                state = State.UNVERIFIED;
-                return;
+            Session own = session;
+            if (own == null) {
+                JsonObject challenge = send("POST", "/api/mc/challenge", object("name", name), false);
+                String serverId = challenge.get("serverId").getAsString();
+                if (!serverId.matches("[0-9a-f]{16,40}")) throw new IOException("ungültige serverId");
+                try {
+                    joiner.join(serverId);
+                } catch (Exception error) {
+                    // Konto lässt sich bei Mojang nicht prüfen (z. B. ohne Microsoft-Konto): nicht dauernd wiederholen
+                    state = State.UNVERIFIED;
+                    return;
+                }
+                JsonObject verified = send("POST", "/api/mc/verify", object("name", name, "serverId", serverId), false);
+                own = new Session(verified.get("token").getAsString(), verified.get("uuid").getAsString(), name);
             }
-            JsonObject session = send("POST", "/api/mc/verify", object("name", name, "serverId", serverId), false);
-            token = session.get("token").getAsString();
-            uuid = session.get("uuid").getAsString();
+            token = own.token();
+            uuid = own.uuid();
             WebSocket opened = http.newWebSocketBuilder().connectTimeout(Duration.ofSeconds(8))
                 .buildAsync(URI.create("ws" + base.substring(4) + "/ws"), new Listener(attempt)).get(12, TimeUnit.SECONDS);
             socket = opened;
@@ -258,6 +271,9 @@ final class Online {
         inventories.clear();
         selectedSlots.clear();
         friends.clear();
+        group = null;
+        invites.clear();
+        waypoints.clear();
         inventoryWanted = 0;
         if (old != null) old.abort();
     }
@@ -305,7 +321,12 @@ final class Online {
 
         @Override
         public CompletionStage<?> onClose(WebSocket ws, int code, String reason) {
-            run(() -> { if (ws == socket) retry(generation); });
+            run(() -> {
+                if (ws != socket) return;
+                if (code == 4001) session = null; // Sitzung vom Launcher abgelaufen oder Konto gelöscht
+                if (code == 4000) backoff = MAX_BACKOFF; // dasselbe Konto spielt woanders: nicht ständig gegenseitig verdrängen
+                retry(generation);
+            });
             return null;
         }
 
@@ -324,15 +345,14 @@ final class Online {
                 status = null;
                 JsonObject me = send("GET", "/api/mc/me", null, true);
                 applyOwn(me);
-                me = linkFromLauncher(me);
                 // Hat die Website zuletzt geändert, gilt ihr Look; sonst senden wir den eigenen
                 if ("web".equals(text(me, "lookBy"))) {
                     Map<String, String> look = map(me.getAsJsonObject("look"));
                     game.accept(() -> webLook.accept(look));
                 }
                 refreshFriends();
-                refreshWaypoints();
                 refreshGroup();
+                refreshWaypoints();
             }
             case "group-changed" -> refreshGroup();
             case "group-invite" -> {
@@ -363,7 +383,10 @@ final class Online {
                 inventories.put(text(m, "uuid"), List.copyOf(items));
                 selectedSlots.put(text(m, "uuid"), m.has("selected") ? m.get("selected").getAsInt() : 0);
             }
-            case "inv-wanted" -> inventoryWanted = m.get("count").getAsInt();
+            case "inv-wanted" -> {
+                inventoryWanted = m.get("count").getAsInt();
+                inventoryDue = inventoryWanted > 0;
+            }
             case "web-look" -> {
                 Map<String, String> look = map(m.getAsJsonObject("look"));
                 sentLook = "";
@@ -373,8 +396,23 @@ final class Online {
         }
     }
 
-    /** Datei mit einem Verknüpfungscode, die der Launcher hinlegt (angemeldetes WhiteVisuals-Konto) */
-    volatile Path linkFile;
+    /** Vom Launcher beim Start hingelegtes Konto (session.json): lesen und sofort löschen, das Token bleibt nur im Speicher; null = keins */
+    static Session readSession(Path file) {
+        try {
+            if (!Files.isRegularFile(file)) return null;
+            JsonObject saved = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
+            Session read = new Session(text(saved, "token"), UUID.fromString(text(saved, "uuid")).toString(), text(saved, "name"));
+            return read.token().isEmpty() ? null : read;
+        } catch (IOException | RuntimeException broken) {
+            return null;
+        } finally {
+            try {
+                Files.deleteIfExists(file);
+            } catch (IOException locked) {
+                // wird beim nächsten Start vom Launcher überschrieben
+            }
+        }
+    }
 
     private void applyOwn(JsonObject me) {
         linked = me.get("linked").getAsBoolean();
@@ -450,14 +488,13 @@ final class Online {
         for (JsonElement e : result.getAsJsonArray("friends")) {
             JsonObject f = e.getAsJsonObject();
             JsonObject skin = f.has("skin") && f.get("skin").isJsonObject() ? f.getAsJsonObject("skin") : null;
-            next.add(new Friend(text(f, "uuid"), text(f, "name"), text(f, "state"), f.get("online").getAsBoolean(), text(f, "server"),
+            next.add(new Friend(text(f, "uuid"), text(f, "name"), text(f, "game"), text(f, "state"), f.get("online").getAsBoolean(), text(f, "server"),
                 skin == null ? 0 : skin.get("at").getAsLong(), skin != null && "slim".equals(text(skin, "model"))));
             if (text(f, "state").equals("incoming")) incoming++;
         }
         boolean fresh = incoming > friends.stream().filter(f -> f.state().equals("incoming")).count();
         friends.clear();
         friends.addAll(next);
-        inventories.keySet().removeIf(id -> next.stream().noneMatch(f -> f.uuid().equals(id)));
         if (fresh) notices.accept(new String[] {"whitevisuals.online.request", ""});
     }
 
@@ -480,9 +517,9 @@ final class Online {
         return id.replaceAll("[^0-9a-fA-F-]", "");
     }
 
-    /** Bekannter Freund mit diesem Minecraft-Namen oder null */
-    Friend friend(String friendName) {
-        for (Friend f : friends) if (f.name().equalsIgnoreCase(friendName)) return f;
+    /** Bekannter Freund mit diesem Namen im Spiel (offline: Aetheris-Name) oder null */
+    Friend friend(String player) {
+        for (Friend f : friends) if ((f.game().isEmpty() ? f.name() : f.game()).equalsIgnoreCase(player)) return f;
         return null;
     }
 
@@ -560,23 +597,6 @@ final class Online {
             HttpResponse<byte[]> response = http.send(request("/api/players/" + safe(friend) + "/skin", true).build(), HttpResponse.BodyHandlers.ofByteArray());
             if (response.statusCode() == 200 && response.body().length <= 32768) result.accept(response.body());
         });
-    }
-
-    /** Der Launcher legt beim Spielen einen frischen Code ab: dieses Minecraft-Konto gehört zum angemeldeten Konto */
-    private JsonObject linkFromLauncher(JsonObject me) throws IOException, InterruptedException {
-        Path file = linkFile;
-        if (file == null || !Files.isRegularFile(file)) return me;
-        String code = Files.readString(file, StandardCharsets.UTF_8).strip().toUpperCase(java.util.Locale.ROOT).replaceAll("[^A-Z0-9]", "");
-        Files.deleteIfExists(file);
-        if (code.isEmpty()) return me;
-        try {
-            JsonObject linkedMe = send("POST", "/api/mc/link", object("code", code), true);
-            applyOwn(linkedMe);
-            sentLook = "";
-            return linkedMe;
-        } catch (Refused refused) {
-            return me; // Code abgelaufen oder Konto voll: bleibt, wie es ist
-        }
     }
 
     void link(String code) {
@@ -681,10 +701,14 @@ final class Online {
             List<Member> members = new ArrayList<>();
             for (JsonElement e : o.getAsJsonArray("members")) {
                 JsonObject m = e.getAsJsonObject();
-                members.add(new Member(text(m, "uuid"), text(m, "name"), m.get("online").getAsBoolean()));
+                members.add(new Member(text(m, "uuid"), text(m, "name"), text(m, "game"), m.get("online").getAsBoolean()));
             }
             group = new Group(text(o, "id"), text(o, "name"), text(o, "color"), text(o, "owner"), List.copyOf(members));
         }
+        // Wegpunkte und Inventare gibt es nur untereinander in der Gruppe
+        Group own = group;
+        waypoints.removeIf(w -> own == null || !own.has(w.from()));
+        inventories.keySet().removeIf(id -> own == null || !own.has(id));
         List<Invite> next = new ArrayList<>();
         for (JsonElement e : result.getAsJsonArray("invites")) {
             JsonObject i = e.getAsJsonObject();
@@ -724,7 +748,7 @@ final class Online {
     /** Gruppenmitglied mit diesem Namen (für Looks und Leuchten auch ohne direkte Freundschaft) */
     Member groupMember(String memberName) {
         Group g = group;
-        if (g != null) for (Member m : g.members()) if (m.name().equalsIgnoreCase(memberName)) return m;
+        if (g != null) for (Member m : g.members()) if ((m.game().isEmpty() ? m.name() : m.game()).equalsIgnoreCase(memberName)) return m;
         return null;
     }
 
@@ -733,7 +757,7 @@ final class Online {
         String next = server == null ? "" : server;
         if (!online() || next.equals(status)) return;
         status = next;
-        message(object("type", "status", "server", server));
+        message(object("type", "status", "server", server, "game", name));
     }
 
     /** Sichtbare Spieler: Looks abrufen und Änderungen/Emotes abonnieren */

@@ -24,7 +24,7 @@ async function view(db, hub, uuid) {
   let out = null;
   if (group) {
     const members = [];
-    for (const id of await membersOf(db, group.id)) members.push({ uuid: id, name: await nameOf(id), online: hub.isOnline(id) });
+    for (const id of await membersOf(db, group.id)) members.push({ uuid: id, name: await nameOf(id), online: hub.isOnline(id), game: hub.gameOf(id) });
     out = { id: group.id, name: group.name, color: group.color, owner: group.owner, members };
   }
   const invites = [];
@@ -40,6 +40,8 @@ async function leave(db, hub, uuid) {
   const group = await groupOf(db, uuid);
   if (!group) return;
   await db.query('DELETE FROM group_members WHERE uuid = $1', [uuid]);
+  // Wegpunkte gelten nur innerhalb der Gruppe
+  await db.query('DELETE FROM waypoints WHERE from_uuid = $1 OR to_uuid = $2', [uuid, uuid]);
   const rest = await membersOf(db, group.id);
   if (!rest.length) {
     await db.query('DELETE FROM groups WHERE id = $1', [group.id]);

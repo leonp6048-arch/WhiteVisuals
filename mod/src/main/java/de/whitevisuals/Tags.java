@@ -31,23 +31,13 @@ public final class Tags {
         return Visuals.settings != null && Visuals.settings.enabled("nametags");
     }
 
-    /** Herzen über Wesen (Modul „healthhearts“) */
-    private static boolean hearts() {
-        return Visuals.settings != null && Visuals.settings.enabled("healthhearts");
-    }
-
-    private record Hearts(net.minecraft.entity.LivingEntity entity, float x, float y, double distance, float shown) {}
-    private static final java.util.List<Hearts> HEARTS = new java.util.ArrayList<>();
-    private static final java.util.Map<Integer, Float> HEARTS_SHOWN = new java.util.HashMap<>();
-
     private static final Matrix4f VIEW_PROJECTION = new Matrix4f();
     private static boolean ready;
 
     // Copy the actual frame transform, including view bobbing, damage tilt and zoom.
     public static void beginFrame(Matrix4f view, Matrix4f projection) {
         TAGS.clear();
-        HEARTS.clear();
-        ready = on() || hearts();
+        ready = on();
         VIEW_PROJECTION.set(projection).mul(view);
         Visuals.entityParams(MinecraftClient.getInstance()); // vor dem Umriss-Shader desselben Bildes
     }
@@ -83,7 +73,6 @@ public final class Tags {
         float step = Math.min(1, (now - last) / 120_000_000f); // 0,12 s ein und aus
         last = now;
         if (SHOWN.size() > 256) SHOWN.clear();
-        if (hearts()) collectHearts(client, eye, tickDelta, step);
         if (!on()) return;
         for (PlayerEntity player : client.world.getPlayers()) {
             if (player == client.player || player.isRemoved() || player.isSneaking() || player.isSpectator()) continue;
@@ -105,85 +94,7 @@ public final class Tags {
         TAGS.sort((a, b) -> Double.compare(b.distance(), a.distance())); // nahe zuletzt, also obenauf
     }
 
-    /** Nur Wesen in freier Sicht und in Reichweite: verrät nichts, was man nicht ohnehin sieht */
-    private static void collectHearts(MinecraftClient client, Vec3d eye, float tickDelta, float step) {
-        Settings settings = Visuals.settings;
-        double range = settings.number("healthhearts.sight");
-        String show = settings.get("healthhearts.show");
-        if (HEARTS_SHOWN.size() > 512) HEARTS_SHOWN.clear();
-        for (net.minecraft.entity.Entity e : client.world.getEntities()) {
-            if (!(e instanceof net.minecraft.entity.LivingEntity living) || e == client.player || e instanceof net.minecraft.entity.decoration.ArmorStandEntity || !living.isAlive()) continue;
-            boolean human = e instanceof PlayerEntity;
-            if (show.equals("players") && !human || show.equals("mobs") && human || e.isSneaking() || e.isSpectator() || e.isInvisibleTo(client.player)) continue;
-            if (settings.on("healthhearts.hurtonly") && living.getHealth() >= living.getMaxHealth()) continue;
-            Vec3d pos = e.getLerpedPos(tickDelta);
-            boolean named = human || e.shouldRenderName() || e.hasCustomName();
-            Vec3d top = pos.add(0, e.getHeight() + (human && on() ? 0.24 : named ? 0.62 : 0.32), 0);
-            double distance = top.distanceTo(eye);
-            if (distance > range) continue;
-            float[] at = project(top);
-            if (at == null) continue;
-            float shown = Math.max(0, Math.min(1, HEARTS_SHOWN.getOrDefault(e.getId(), 0f) + (Visuals.visible(client, e) ? step : -step)));
-            HEARTS_SHOWN.put(e.getId(), shown);
-            shown *= (float) Math.min(1, (range - distance) / 3);
-            if (shown > 0.02f) HEARTS.add(new Hearts(living, at[0], at[1], distance, shown));
-        }
-        HEARTS.sort((a, b) -> Double.compare(b.distance(), a.distance()));
-    }
-
-    private static net.minecraft.util.Identifier heart(String part) {
-        return net.minecraft.util.Identifier.ofVanilla("hud/heart/" + part);
-    }
-
-    private static final net.minecraft.util.Identifier EMPTY_HEART = heart("container"), FULL_HEART = heart("full"), HALF_HEART = heart("half"),
-        GOLD_HEART = heart("absorbing_full"), GOLD_HALF = heart("absorbing_half"), POISON_HEART = heart("poisoned_full"), POISON_HALF = heart("poisoned_half"),
-        WITHER_HEART = heart("withered_full"), WITHER_HALF = heart("withered_half");
-
-    private static void drawHearts(DrawContext context, float hudScale) {
-        Matrix3x2fStack m = context.getMatrices();
-        float width = context.getScaledWindowWidth() / hudScale, height = context.getScaledWindowHeight() / hudScale, before = Ui.fade;
-        boolean compact = Visuals.settings.get("healthhearts.style").equals("hhcompact");
-        float size = Visuals.settings.number("healthhearts.size") / 100f;
-        for (Hearts h : HEARTS) {
-            var e = h.entity();
-            int life = (int) Math.ceil(e.getHealth()), most = (int) Math.ceil(e.getMaxHealth()), extra = (int) Math.ceil(e.getAbsorptionAmount());
-            boolean poison = e.hasStatusEffect(net.minecraft.entity.effect.StatusEffects.POISON), wither = e.hasStatusEffect(net.minecraft.entity.effect.StatusEffects.WITHER);
-            var full = wither ? WITHER_HEART : poison ? POISON_HEART : FULL_HEART;
-            var half = wither ? WITHER_HALF : poison ? POISON_HALF : HALF_HEART;
-            float s = size * (float) Math.max(0.35, Math.min(1.1, 1.25 - h.distance() * 0.035));
-            m.pushMatrix();
-            // mit Namensschild: Herzen immer genau darüber (das Schild ist im Bild 15 hoch, egal wie weit weg)
-            float lift = on() && e instanceof PlayerEntity ? 17 * (float) Math.max(0.6, Math.min(1.0, 1.2 - h.distance() * 0.018)) : 0;
-            m.translate(h.x() * width, h.y() * height - lift);
-            m.scale(s, s);
-            int tint = (Math.round(255 * h.shown() * before) << 24) | 0xFFFFFF;
-            int hearts = (most + 1) / 2 + (extra + 1) / 2;
-            if (compact || hearts > 40) { // sehr viel Leben (Bosse): ein Herz und die Zahl
-                String text = String.valueOf(life + extra);
-                float w = 11 + Ui.boldWidth(text);
-                context.drawGuiTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, EMPTY_HEART, Math.round(-w / 2), -9, 9, 9, tint);
-                context.drawGuiTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, extra > 0 ? GOLD_HEART : full, Math.round(-w / 2), -9, 9, 9, tint);
-                Ui.fade = before * h.shown();
-                Ui.bold(context, text, -w / 2 + 11, -9, 0xFFFFFFFF);
-                Ui.fade = before;
-            } else {
-                int normal = (most + 1) / 2;
-                for (int i = 0; i < hearts; i++) {
-                    int row = i / 10, inRow = Math.min(10, hearts - row * 10), x = i % 10 * 8 - inRow * 4, y = -9 - row * 9;
-                    context.drawGuiTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, EMPTY_HEART, x, y, 9, 9, tint);
-                    int left = i < normal ? life - i * 2 : extra - (i - normal) * 2;
-                    if (left <= 0) continue;
-                    var sprite = i < normal ? left == 1 ? half : full : left == 1 ? GOLD_HALF : GOLD_HEART;
-                    context.drawGuiTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, sprite, x, y, 9, 9, tint);
-                }
-            }
-            m.popMatrix();
-        }
-        HEARTS.clear();
-    }
-
     static void draw(DrawContext context, float hudScale) {
-        if (!HEARTS.isEmpty()) drawHearts(context, hudScale);
         if (!on() || TAGS.isEmpty()) return;
         Matrix3x2fStack m = context.getMatrices();
         float width = context.getScaledWindowWidth() / hudScale;
@@ -193,11 +104,8 @@ public final class Tags {
             PlayerEntity player = tag.player();
             float s = (float) Math.max(0.6, Math.min(1.0, 1.2 - tag.distance() * 0.018));
             String name = player.getGameProfile().name(), rank = rank(player, name);
-            float share = Math.max(0, Math.min(1, player.getHealth() / Math.max(1, player.getMaxHealth())));
-            String life = String.valueOf((int) Math.ceil(player.getHealth() + player.getAbsorptionAmount()));
-            int lifeColor = share > 0.5f ? Ui.mix(0xFFD166, 0x6BE39B, (share - 0.5f) * 2) : Ui.mix(0xFF5C6C, 0xFFD166, share * 2);
             float rw = rank.isEmpty() ? 0 : Ui.boldWidth(rank) + 7;
-            float w = 7 + rw + Ui.boldWidth(name) + 7 + Ui.boldWidth(life) + 7, h = 15, x = -w / 2, y = -h;
+            float w = 7 + rw + Ui.boldWidth(name) + 7, h = 15, x = -w / 2, y = -h;
             m.pushMatrix();
             m.translate(tag.x() * width, tag.y() * height);
             m.scale(s, s);
@@ -210,9 +118,6 @@ public final class Tags {
                 cx += rw;
             }
             Ui.bold(context, name, cx, y + 3, Ui.alpha(0xF4F5F8, 1));
-            Ui.bold(context, life, x + w - 7 - Ui.boldWidth(life), y + 3, Ui.alpha(lifeColor, 1));
-            // Leben zusätzlich als feine Linie an der Unterkante
-            Ui.round(context, x + 5, y + h - 2, (w - 10) * share, 1, 0.5f, Ui.alpha(lifeColor, 0.9f));
             m.popMatrix();
         }
         Ui.fade = before;

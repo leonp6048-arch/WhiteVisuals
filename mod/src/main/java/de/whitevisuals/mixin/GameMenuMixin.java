@@ -85,7 +85,7 @@ abstract class GameMenuMixin extends Screen {
     /** „Fehler melden“ und „Feedback geben“ führen zur WhiteVisuals-Website (Support) statt zu Mojang */
     @org.spongepowered.asm.mixin.injection.ModifyVariable(method = "createUrlButton", at = @At("HEAD"), argsOnly = true)
     private static java.net.URI whitevisuals$site(java.net.URI original) {
-        return java.net.URI.create("https://whitevisuals.onrender.com/#support");
+        return java.net.URI.create("https://leonp6048-arch.github.io/WhiteVisuals/#support");
     }
 
     @Inject(method = "renderBackground", at = @At("TAIL"))

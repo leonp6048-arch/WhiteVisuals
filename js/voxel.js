@@ -95,8 +95,10 @@
     top: [u + d, v, w, d], bottom: [u + d + w, v, w, d],
   });
 
-  /* Eigener Standard-Skin im 64×64-Format: violetter Hoodie, blaue Hose */
-  function paintSkin() {
+  /* Eigener Standard-Skin im 64×64-Format: violetter Hoodie, blaue Hose; tone 'black' oder 'ice' (Launcher) kleidet ihn einfarbig */
+  function paintSkin(tone) {
+    const plain = { black: { base: '#17191c', light: '#2a2d31', dark: '#0c0d0f', trim: '#e8f4fb' }, ice: { base: '#dbe7ee', light: '#f4fafd', dark: '#b4c3cd', trim: '#101214' } }[tone];
+    const c = (own, kind) => (plain ? plain[kind] : own);
     const rnd = random(23);
     return paint(64, 64, (px, ctx) => {
       const part = (u, v, w, h, d, fn) => {
@@ -111,7 +113,7 @@
           }
         }
       };
-      const HAIR = '#4a2c17', LIGHT = '#6b4224', SKIN = '#e0ae88', HOOD = '#5b3fc4', WHITE = '#f4f2ff';
+      const HAIR = '#4a2c17', LIGHT = '#6b4224', SKIN = '#e0ae88', HOOD = c('#5b3fc4', 'base'), WHITE = c('#f4f2ff', 'trim');
       const hairRows = [3, 2, 2, 3, 2, 2, 3, 3];
       part(0, 0, 8, 8, 8, (f, x, y) => { // Kopf
         if (f === 'top') return HAIR;
@@ -136,34 +138,36 @@
       part(16, 16, 8, 12, 4, (f, x, y) => { // Hoodie
         if (f === 'front') {
           if (y < 4 && (x === 2 || x === 5)) return WHITE;
-          if (x === 4 && y > 0) return '#c4b8f4';
-          if (y === 8 && x > 0 && x < 7) return '#40298f';
+          if (x === 4 && y > 0) return c('#c4b8f4', 'trim');
+          if (y === 8 && x > 0 && x < 7) return c('#40298f', 'dark');
         }
-        if (f === 'back') { const r = Math.hypot(x - 3.5, y - 5); if (r > 2 && r < 3) return '#ffd23f'; }
+        if (f === 'back') { const r = Math.hypot(x - 3.5, y - 5); if (r > 2 && r < 3) return c('#ffd23f', 'trim'); }
         return y === 11 ? WHITE : HOOD;
       });
       part(16, 32, 8, 12, 4, (f, x, y) => { // Kragen und Kapuze
-        if (f === 'back') return y < 4 && x > 0 && x < 7 ? (y === 3 ? '#7458e0' : '#4a31a8') : null;
-        if (f === 'front') return y === 0 && (x < 3 || x > 4) ? '#7458e0' : null;
+        if (f === 'back') return y < 4 && x > 0 && x < 7 ? (y === 3 ? c('#7458e0', 'light') : c('#4a31a8', 'dark')) : null;
+        if (f === 'front') return y === 0 && (x < 3 || x > 4) ? c('#7458e0', 'light') : null;
         return null;
       });
       const arm = (f, x, y) => (f === 'bottom' ? '#c99470' : y > 8 && f !== 'top' ? SKIN : y === 8 || y === 2 ? WHITE : HOOD);
       part(40, 16, 4, 12, 4, arm);
       part(32, 48, 4, 12, 4, arm);
-      const leg = (f, x, y) => (f === 'bottom' ? '#222222' : f === 'top' ? '#34508f' : y === 11 ? '#f2f2f2' : y > 8 ? '#d93545' : y === 8 ? '#243a6e' : f === 'front' && x === 1 && y > 1 ? '#4a6cb4' : '#34508f');
+      const leg = (f, x, y) => (f === 'bottom' ? '#222222' : f === 'top' ? c('#34508f', 'base') : y === 11 ? c('#f2f2f2', 'trim') : y > 8 ? c('#d93545', 'dark') : y === 8 ? c('#243a6e', 'dark') : f === 'front' && x === 1 && y > 1 ? c('#4a6cb4', 'light') : c('#34508f', 'base'));
       part(0, 16, 4, 12, 4, leg);
       part(16, 48, 4, 12, 4, leg);
     });
   }
 
   /* Capes und Elytren: die Texturen der Mod (assets/cosmetics, kopiert von mod/tools/webmodules.py), erst geladen, wenn man sie sieht */
+  // neben diesem Skript gesucht, weil die Seite des Launchers in einem anderen Ordner liegt
+  const ASSETS = new URL('../assets/', document.currentScript.src).href;
   function cloth(kind, id) {
     const key = `${kind}:${id}`;
     if (!textures[key]) {
       textures[key] = upload(paint(1, 1, () => {}));
       const image = new Image();
       image.onload = () => { textures[key] = upload(image); };
-      image.src = `assets/cosmetics/${kind}/${id === 'mono' ? 'cape_mono' : id}.png`;
+      image.src = `${ASSETS}cosmetics/${kind}/${id === 'mono' ? 'cape_mono' : id}.png`;
     }
     return key;
   }
@@ -545,6 +549,7 @@
           speck(Math.sin(a) * r, 36 - ((36 - y + t * (2 + rnd() * 3)) % 36), Math.cos(a) * r, [0.55, 0.55, 0.55], 1, [0.75, 0.9, 1]);
         } else {
           const size = Math.max(0, Math.sin(t * 1.6 + i)) * 1.9;
+          if (size < 0.1) continue; // flache Würfel haben keine Normale und würden schwarz
           const at = [Math.sin(a) * r, y, Math.cos(a) * r];
           const color = i % 2 ? [1, 0.82, 0.25] : [1, 0.5, 0.8];
           speck(...at, [size, 0.28, 0.28], 1, color); speck(...at, [0.28, size, 0.28], 1, color); speck(...at, [0.28, 0.28, size], 1, color);
@@ -574,7 +579,7 @@
     const target = head ? [0, 31, 0] : [0, 16, 0];
     camera([0, target[1] + distance * (head ? 0.2 : 0.16), distance], target, fov, aspect, undefined, 0.3);
     const root = rotY(angle);
-    figure(root, { ...look }, t, hexColor(canvas.dataset.tint ?? '#e0508f'), Boolean(canvas.look || canvas.dataset.card));
+    figure(root, { ...look }, t, hexColor(canvas.dataset.tint ?? '#e0508f'), Boolean((canvas.look || canvas.dataset.card) && !canvas.dataset.body));
   }
 
   /* Ego-Ansicht: Arm mit extrudiertem Pixel-Schwert */
@@ -800,7 +805,7 @@
 
   const core = {
     gl, views, loc, textures, draw, camera, mesh, upload, chain, move, rotX, rotY, rotZ, around, scale, box, quad, solidUV, random,
-    buildWorld, figure, hexColor, still, models: () => models, program: () => program,
+    buildWorld, figure, paintSkin, ASSETS, hexColor, still, models: () => models, program: () => program,
   };
   window.WVoxel = { start, setSkin, core };
 })();

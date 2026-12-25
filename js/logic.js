@@ -27,9 +27,9 @@
     ['skyshader', 'fx', ['shader', 'atmosphere']], ['weather', 'fx', ['atmosphere']], ['outline', 'fx', ['shader', 'light']],
     ['blockoverlay', 'fx', ['optics']], ['motionblur', 'fx', ['camera', 'animation']], ['crosshair', 'fx', ['display']],
     ['draghud', 'hud', ['hud', 'interface']], ['totem', 'hud', ['hud', 'info']], ['tnt', 'hud', ['display']], ['saturation', 'hud', ['hud', 'info']],
-    ['armorwarn', 'hud', ['hud', 'clarity']], ['shulker', 'hud', ['interface', 'clarity']], ['keystrokes', 'hud', ['hud']],
+    ['armorwarn', 'hud', ['hud', 'clarity']], ['keystrokes', 'hud', ['hud']],
     ['deathpoint', 'hud', ['info', 'comfort']],
-    ['cooldowns', 'util', ['display', 'info']], ['minezone', 'util', ['display']], ['regions', 'util', ['display', 'clarity']],
+    ['minezone', 'util', ['display']], ['regions', 'util', ['display', 'clarity']],
     ['mace', 'util', ['display']], ['cmdguard', 'util', ['comfort']], ['streamer', 'util', ['comfort', 'interface']],
     ['hitsound', 'util', ['effect', 'comfort']], ['dummy', 'util', ['animation']], ['waypoints', 'util', ['info', 'interface']],
   ].map(([id, cat, tags]) => ({ id, cat, tags }));

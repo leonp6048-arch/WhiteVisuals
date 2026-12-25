@@ -1,5 +1,5 @@
 """Hintergründe für Hauptmenü und Launcher aus eigenen Aufnahmen (gradle prodClientGameTest -Pscenes -PshaderTest=…).
-Wählt je Szene einen Blick, färbt ihn passend ein und schreibt assets/whitevisuals/scenes/mb<name>.jpg sowie launcher/ui/scenes/<name>.jpg.
+Wählt je Szene einen Blick, färbt ihn passend ein und schreibt assets/whitevisuals/scenes/mb<name>.jpg.
 Aufruf im Projektordner: python mod/tools/scenes.py <Ordner mit den Aufnahmen>"""
 import sys
 from pathlib import Path
@@ -53,15 +53,13 @@ def grade(name, a):
 
 
 def main(folder):
-    game, launcher = ROOT / "mod/src/main/resources/assets/whitevisuals/scenes", ROOT / "launcher/ui/scenes"
-    for target in (game, launcher):
-        target.mkdir(parents=True, exist_ok=True)
+    game = ROOT / "mod/src/main/resources/assets/whitevisuals/scenes"
+    game.mkdir(parents=True, exist_ok=True)
     for name, pick in PICKS.items():
         source = next(Path(folder).glob(f"*scene-{pick}.png"))
         a = np.asarray(Image.open(source).convert("RGB")).astype(np.float64) / 255
         image = Image.fromarray(np.round(np.clip(grade(name, a), 0, 1) * 255).astype(np.uint8))
         image.save(game / f"mb{name}.jpg", quality=84, optimize=True)
-        image.save(launcher / f"{name}.jpg", quality=80, optimize=True, progressive=True)
         print(name, (game / f"mb{name}.jpg").stat().st_size // 1024, "KB")
 
 

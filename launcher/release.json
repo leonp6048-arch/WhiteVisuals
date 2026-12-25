@@ -1,5 +1,6 @@
 {
-  "server": "https://whitevisuals.onrender.com",
+  "server": "https://aetheris-events.leonp6048.workers.dev",
+  "site": "https://leonp6048-arch.github.io/WhiteVisuals",
   "updateUrl": "https://raw.githubusercontent.com/leonp6048-arch/WhiteVisuals/main/releases/manifest.json",
   "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAyyk7PJwoUQ7VfZqVfE1qvrwLz9miU96aSHXX5Vy9W78=\n-----END PUBLIC KEY-----\n"
 }

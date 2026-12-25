@@ -17,7 +17,7 @@ import org.joml.Matrix3x2fStack;
  */
 final class Ui {
     /** Reihenfolge wie in assets.py */
-    enum Icon { LOGO, PERSON, FPS, CLOUD, CLOCK, PIN, SIGNAL, GAUGE, GLOBE, SLIDERS, GEAR, POWER, SEARCH, DOTS, HEART, LAYOUT, SPARK, SUN, HAND, SHIELD, PENCIL, EXPORT, CLOSE, QUESTION, EYE, STAR, CUBE, WING, CROWN, SWORD, DROP, WAVE, BOLT, TARGET, CHEST, MIC, CHAT, PAW, PALETTE, STEPS, FIRE, NOTE, CAMERA, KEY, PLAY, CHEVRON, KEYBOARD, SATURN, BLOSSOM, LEAF, SNOW, AURORA, LOCK }
+    enum Icon { LOGO, PERSON, FPS, CLOUD, CLOCK, PIN, SIGNAL, GAUGE, GLOBE, SLIDERS, GEAR, POWER, SEARCH, DOTS, HEART, LAYOUT, SPARK, SUN, HAND, SHIELD, PENCIL, EXPORT, CLOSE, QUESTION, EYE, STAR, CUBE, WING, CROWN, SWORD, DROP, WAVE, BOLT, TARGET, CHEST, MIC, CHAT, PAW, PALETTE, STEPS, FIRE, NOTE, CAMERA, KEY, PLAY, CHEVRON, KEYBOARD, SATURN, BLOSSOM, LEAF, SNOW, AURORA, LOCK, CHECK, GROUP }
 
     // Schriftgrößen in Pixeln, Listen wie in assets.py
     private static final int[] SIZES = {6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 30, 32, 34, 36, 38, 40};
@@ -379,13 +379,16 @@ final class Ui {
         return clean || !ownStyle && Visuals.settings != null && Visuals.settings.get("design.hudstyle").equals("hudclean");
     }
 
+    /** Alle Anzeigen haben dieselbe knappe Ecke, egal wie hoch sie sind: keine Pillen neben Karten */
+    private static final float HUD_RADIUS = 3;
+
     /** HUD-Element ohne Hintergrund (HUD-Editor): card und black zeichnen dann nichts */
     static boolean bare;
 
     static void card(DrawContext context, float x, float y, float width, float height, float radius, int accent, float opacity) {
         if (bare) return;
         if (menuGlass()) {
-            glass(context, x, y, width, height, radius, opacity);
+            glass(context, x, y, width, height, Math.min(radius, HUD_RADIUS), opacity);
             return;
         }
         round(context, x - 0.5f, y + 1, width + 1, height + 0.5f, radius, alpha(0x000000, 0.22f * opacity));        // Schatten
@@ -410,7 +413,7 @@ final class Ui {
     static void black(DrawContext context, float x, float y, float width, float height, float radius, int tint, float opacity) {
         if (bare) return;
         if (menuGlass()) {
-            glass(context, x, y, width, height, radius, opacity);
+            glass(context, x, y, width, height, Math.min(radius, HUD_RADIUS), opacity);
             return;
         }
         if (Visuals.settings != null && Visuals.settings.on("design.glassmode")) { // Milchglas: hell getönt, durchscheinend, deutlicher Lichtrand

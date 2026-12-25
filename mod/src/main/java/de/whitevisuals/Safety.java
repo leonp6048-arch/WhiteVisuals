@@ -16,13 +16,13 @@ final class Safety {
     record Risk(Level level, String reason) {}
 
     static final Map<String, Risk> RISKS = Map.ofEntries(
-        block("hitboxes", "info"), block("trajectories", "aim"), block("healthbar", "info"), block("nametags", "info"),
+        block("hitboxes", "info"), block("nametags", "info"),
         block("damagenumbers", "info"), block("freelook", "camera"), block("bright", "sight"), block("nooverlay", "sight"),
-        block("rendertweaks", "sight"), block("playerglow", "highlight"), block("friendglow", "highlight"), block("fireaura", "highlight"),
+        block("rendertweaks", "sight"), block("fireaura", "highlight"),
         warn("targethud", "info"), warn("tnttimer", "info"), warn("zoom", "camera"), 
-        warn("autorespawn", "automation"), warn("shulker", "info"), warn("breadcrumbs", "info"), warn("waypoints", "info"),
-        warn("fogdistance", "sight"), warn("playerstyle", "sight"), warn("friends", "info"), warn("online", "info"),
-        warn("usetracker", "info"), warn("scoreboardhp", "info"), warn("deathmark", "info"), warn("camera", "camera"));
+        warn("breadcrumbs", "info"), warn("waypoints", "info"),
+        warn("fogdistance", "sight"), warn("friends", "info"), warn("online", "info"),
+        warn("scoreboardhp", "info"), warn("deathmark", "info"), warn("camera", "camera"));
 
     /** Wirken mit einem Shaderpack nicht (das Pack berechnet Licht und Nebel selbst) */
     static final Set<String> NO_EFFECT_WITH_SHADERS = Set.of();

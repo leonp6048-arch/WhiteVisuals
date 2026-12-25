@@ -1,5 +1,6 @@
 /* Nordlicht für Website und Launcher, je Abschnitt eine eigene Komposition (<canvas data-aurora="…">):
-   ribbon  – große, rauchige Diagonal-Bänder wie im Vorbild (Hero, Launcher)
+   ribbon  – große, rauchige Diagonal-Bänder wie im Vorbild (Hero)
+   launcher – dieselben Bänder, breiter und kräftiger
    horizon – ein ruhiges, flaches Band tief im Bild
    curtain – Vorhang aus senkrechten Strahlen über einer Wellenlinie
    arc     – ein einzelner weiter Bogen
@@ -14,6 +15,12 @@
       { y: 0.54, a: 0.12, k: 1.5, s: -0.15, w: 0.2, c: GREEN, o: 0.5, n: 22 },
       { y: 0.5, a: 0.1, k: 1.9, s: 0.22, w: 0.07, c: MINT, o: 0.55, n: 10 },
       { y: 0.38, a: 0.08, k: 2.4, s: -0.26, w: 0.05, c: ICE, o: 0.28, n: 8 },
+    ] },
+    launcher: { tilt: -0.34, bands: [
+      { y: 0.78, a: 0.1, k: 1.1, s: 0.16, w: 0.36, c: TEAL, o: 0.34, n: 0 },
+      { y: 0.6, a: 0.13, k: 1.5, s: -0.14, w: 0.34, c: GREEN, o: 0.72, n: 26 },
+      { y: 0.52, a: 0.11, k: 1.9, s: 0.2, w: 0.1, c: MINT, o: 0.7, n: 12 },
+      { y: 0.36, a: 0.09, k: 2.3, s: -0.22, w: 0.07, c: GREEN, o: 0.4, n: 10 },
     ] },
     horizon: { tilt: 0, bands: [
       { y: 0.78, a: 0.04, k: 1.2, s: 0.12, w: 0.18, c: GREEN, o: 0.36, n: 14 },

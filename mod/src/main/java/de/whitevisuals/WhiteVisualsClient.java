@@ -21,14 +21,6 @@ public final class WhiteVisualsClient implements ClientModInitializer {
     private final Set<String> held = new java.util.HashSet<>();
     private static long lastError;
 
-    /** Todesbildschirm überspringen: sofort wiederbeleben (nicht im Hardcore-Modus, dort gibt es keine Wiederbelebung) */
-    private static void autoRespawn(MinecraftClient client, Settings settings) {
-        if (!settings.enabled("autorespawn") || !(client.currentScreen instanceof net.minecraft.client.gui.screen.DeathScreen) || client.player == null
-            || client.world == null || client.world.getLevelProperties().isHardcore()) return;
-        client.player.requestRespawn();
-        client.setScreen(null);
-    }
-
     /** Eigene Tasten der Module: einmal drücken schaltet um */
     private void moduleKeys(MinecraftClient client, Settings settings) {
         for (Catalog.Module module : Catalog.MODULES.values()) {
@@ -172,8 +164,6 @@ public final class WhiteVisualsClient implements ClientModInitializer {
             Visuals.tickOutlines(client);
             ShaderClouds.tick(client);
             FreeLook.tick(client, settings);
-            Swaps.tick(client, settings);
-            autoRespawn(client, settings);
             discord.tick(client);
             Stats.tick(client);
             effects.tick(client);

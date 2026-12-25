@@ -61,6 +61,58 @@ float stars(vec2 p, float time) {
     return step(0.62, r.y) * smoothstep(0.16, 0.0, d) * (0.55 + 0.45 * sin(time * (1.5 + r.x * 2.5) + r.y * 40.0));
 }
 
+/** Netz aus hellen Linien wie Licht unter Wasser */
+float caustic(vec2 p, float time) {
+    float sum = 0.0;
+    vec2 q = p;
+    for (int i = 1; i <= 4; i++) {
+        float n = float(i);
+        q = p + vec2(cos(time * 0.7 - q.x * 1.1 + n) + sin(time * 0.5 + q.y), sin(time * 0.6 - q.y * 1.1 + n) + cos(time * 0.4 + q.x));
+        sum += 1.0 / (0.6 + 9.0 * abs(sin(q.x + n) * cos(q.y * 0.9)));
+    }
+    return sum * 0.25;
+}
+
+/** Licht auf dem Gegenstand (Modus 14 bis 19): seine Textur bleibt sichtbar. rgb = Licht, a = Abdunkeln darunter */
+vec4 sheen(int mode, vec2 p, float time, vec3 first, vec3 second) {
+    if (mode == 14) { // Plasma: wabernde Wolken in zwei Farben mit warmen, hellen Stellen
+        vec2 warp = vec2(auraFbm(p * 2.6 + vec2(time * 0.16, 0.0)), auraFbm(p * 2.6 + vec2(4.7, -time * 0.13)));
+        float a = auraFbm(p * 2.2 + warp * 2.6), b = auraFbm(p * 3.0 - warp * 2.0 + vec2(time * 0.1, 8.0));
+        vec3 light = mix(first, second, smoothstep(0.35, 0.65, a)) * (0.22 + 0.75 * smoothstep(0.35, 0.75, b));
+        return vec4(light + mix(second, vec3(1.0, 0.72, 0.5), 0.6) * pow(smoothstep(0.52, 0.8, a * 0.5 + b * 0.55), 2.0) * 0.8, 0.25);
+    }
+    if (mode == 15) { // Sternenstaub: Farbfelder ziehen darüber, feiner Staub und wenige große weiche Sterne
+        float a = auraFbm(p * 1.7 + vec2(time * 0.09, -time * 0.06)), b = auraFbm(p * 1.9 + vec2(-time * 0.07, 6.3));
+        vec3 light = (first * smoothstep(0.42, 0.68, a) + second * smoothstep(0.42, 0.68, b)) * 0.75;
+        vec2 go = vec2(time * 0.012, time * 0.02);
+        float dust = stars((p + go) * 62.0, time * 1.4) + stars((p - go * 0.7) * 38.0 + 5.1, time);
+        float big = stars((p + go * 1.6) * 9.0 + 2.3, time * 0.6);
+        return vec4(light + vec3(dust * 0.75) + mix(vec3(1.0), first, 0.3) * big * big * 0.85, 0.3);
+    }
+    if (mode == 16) { // Marmor: verwirbelte Adern wie Tinte in Wasser
+        vec2 warp = vec2(auraNoise(p * 3.2 + vec2(time * 0.1, 0.0)), auraNoise(p * 3.2 + vec2(7.3, time * 0.08)));
+        float form = auraNoise(p * 2.4 + warp * 2.2 - vec2(0.0, time * 0.05)) + warp.x * 0.35;
+        float band = abs(fract(form * 9.0) - 0.5) * 2.0, wide = max(fwidth(form) * 18.0, 0.12);
+        float vein = 1.0 - smoothstep(0.0, wide + 0.16, band), glow = smoothstep(0.45, 0.8, auraNoise(p * 1.8 - vec2(time * 0.14, 0.0)));
+        return vec4(mix(first, second, warp.y) * (0.22 + 0.75 * glow) + second * (1.0 - smoothstep(0.0, wide + 0.2, 1.0 - band)) * 0.3, 0.12 + 0.6 * vein);
+    }
+    if (mode == 17) { // Seide: breite, weiche Glanzbänder gleiten darüber
+        float form = p.x * 0.8 + p.y * 1.1 + auraNoise(p * 1.6 + vec2(0.0, time * 0.1)) * 0.55;
+        float band = pow(0.5 + 0.5 * sin(form * 8.0 - time * 0.9), 2.0), thin = pow(0.5 + 0.5 * sin(form * 19.0 - time * 1.3), 8.0);
+        return vec4(mix(first, second, band) * (0.06 + 0.62 * band) + vec3(thin * 0.16), 0.3 * (1.0 - band));
+    }
+    if (mode == 18) { // Wasserlicht: wanderndes Netz aus Licht
+        float web = caustic(p * 13.0, time), deep = auraNoise(p * 2.0 + vec2(time * 0.08, 0.0));
+        return vec4(mix(first, second, deep) * (0.12 + 0.55 * web) + vec3(smoothstep(0.6, 1.1, web) * 0.5), 0.28);
+    }
+    // Energieadern: glühende Risse, durch die Licht pulst
+    vec2 warp = vec2(auraNoise(p * 5.0 + time * 0.12), auraNoise(p * 5.0 + 9.1 - time * 0.1));
+    float ridge = abs(auraNoise(p * 5.5 + warp * 1.6) - 0.5), small = abs(auraNoise(p * 12.0 + warp * 2.0) - 0.5);
+    float pulse = 0.45 + 0.55 * pow(0.5 + 0.5 * sin(p.x * 7.0 + p.y * 5.0 - time * 2.2), 3.0);
+    float core = 1.0 - smoothstep(0.0, 0.025, ridge), glow = exp(-ridge * 22.0) + exp(-small * 40.0) * 0.35;
+    return vec4(mix(second, first, clamp(glow, 0.0, 1.0)) * glow * (0.35 + 0.75 * pulse) + vec3(core * pulse * 0.8), 0.3);
+}
+
 void main() {
     vec4 base = texture(InSampler, texCoord);
     if (texelFetch(ParamsSampler, ivec2(4, 0), 0).r > 0.5) limit = 0.62; // gemessen: Iris-Hand 0,5…0,6, Gelände ab 0,95
@@ -93,7 +145,7 @@ void main() {
     if (mode != 3 && mode != 7 && halo > 0.0) {
         float cover = 0.0;
         for (int i = 0; i < 32; i++) {
-            float r = sqrt((float(i) + 0.5) / 32.0) * max(1.0, radius * 0.75), a = float(i) * 2.3999632;
+            float r = sqrt((float(i) + 0.5) / 32.0) * max(1.0, radius * (mode >= 14 ? 0.5 : 0.75)), a = float(i) * 2.3999632;
             cover += hand(texCoord + vec2(cos(a), sin(a)) * r * px) / 32.0;
         }
         edge = inside > 0.5 ? 1.0 - smoothstep(0.55, 0.92, cover) : smoothstep(0.03, 0.34, cover);
@@ -144,6 +196,12 @@ void main() {
             float light = dot(base.rgb, light3);
             color = mix(base.rgb, mix(first, second, texCoord.y) * (0.5 + light * 0.8), fill);
             color += tint * halo * glow * 0.4;
+        } else if (mode >= 14) {
+            vec4 s = sheen(mode, texCoord * vec2(size.x / size.y, 1.0), time, first, second);
+            float part = min(1.0, fill * 1.8), light = dot(base.rgb, light3);
+            vec3 shine = clamp(s.rgb * (0.7 + 0.6 * glow) * (0.55 + 0.75 * light), 0.0, 1.0);
+            vec3 under = base.rgb * (1.0 - s.a);
+            color = mix(base.rgb, 1.0 - (1.0 - under) * (1.0 - shine), part);
         } else if (mode >= 8) {
             vec2 p = texCoord * vec2(size.x / size.y, 1.0);
             float light = dot(base.rgb, light3);
@@ -177,7 +235,7 @@ void main() {
         } else if (mode != 3 && mode != 7) { // Umriss: Hand bleibt, nur ein Hauch Farbe
             color = mix(base.rgb, tint, fill * 0.25);
         }
-        color = mix(color, mix(tint, vec3(1.0), 0.55), edge * 0.9);
+        color = mix(color, mix(tint, vec3(1.0), mode >= 14 ? 0.92 : 0.55), edge * 0.9); // Lichter auf dem Gegenstand: feine weiße Kontur
     }
     int auraStyle = mode == 7 ? 5 : int(texelFetch(ParamsSampler, ivec2(6, 0), 0).b * 255.0 + 0.5);
     if (mode == 3 || mode == 7) {
@@ -190,8 +248,8 @@ void main() {
         color = fireAura(auraStyle, base.rgb, inside, halo, time, width, glow, fill, size, handRise(), first, second);
     } else if (inside < 0.5) {
         // Leuchten außerhalb
-        color = base.rgb + tint * pow(halo, 1.8) * glow * 0.8;
-        color = mix(color, mix(tint, vec3(1.0), 0.35), edge * (mode == 2 ? 1.0 : 0.8));
+        color = base.rgb + tint * pow(halo, 1.8) * glow * (mode >= 14 ? 0.25 : 0.8);
+        color = mix(color, mix(tint, vec3(1.0), mode >= 14 ? 0.92 : 0.35), edge * (mode == 2 ? 1.0 : 0.8));
     }
 
     fragColor = vec4(color, base.a);

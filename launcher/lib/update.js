@@ -13,16 +13,17 @@ const FILE = /^[A-Za-z0-9][A-Za-z0-9._+ -]{0,120}\.(jar|exe)$/;
 
 const failure = (code, detail) => Object.assign(new Error(detail || code), { code });
 
-/* release.json: { server, updateUrl, publicKey } */
+/* release.json: { server, site, updateUrl, publicKey } */
 function readRelease(file) {
   let raw = {};
   try { raw = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* ohne Datei: alles aus */ }
   const server = secureUrl(raw.server) ? raw.server.replace(/\/+$/, '') : '';
+  const site = secureUrl(raw.site) ? raw.site.replace(/\/+$/, '') : '';
   const updateUrl = secureUrl(raw.updateUrl) ? raw.updateUrl : server ? `${server}/api/updates/manifest` : '';
   const publicKey = typeof raw.publicKey === 'string' && raw.publicKey.includes('PUBLIC KEY') ? raw.publicKey : '';
   // Eigene, bei Microsoft registrierte App für die Kontoverknüpfung (leer = aus)
   const msClientId = typeof raw.msClientId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(raw.msClientId) ? raw.msClientId : '';
-  return { server, updateUrl, publicKey, msClientId };
+  return { server, site, updateUrl, publicKey, msClientId };
 }
 
 /* https, oder http auf dem eigenen Rechner zum Testen */

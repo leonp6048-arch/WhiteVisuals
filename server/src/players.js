@@ -51,6 +51,7 @@ async function friendList(db, hub, uuid) {
       state: accepted ? 'accepted' : row.a === uuid ? 'outgoing' : 'incoming',
       online: accepted && hub.isOnline(other),
       server: accepted ? hub.serverOf(other) : null,
+      game: accepted ? hub.gameOf(other) : null,
       skin: accepted && player.skin ? { model: player.skin_model, at: player.skin_at } : null,
     });
   }

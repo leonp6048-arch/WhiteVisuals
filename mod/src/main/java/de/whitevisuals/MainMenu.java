@@ -81,6 +81,11 @@ public final class MainMenu {
         return Math.max(28, Math.min(top(height) + 78, height - 8 - stackHeight));
     }
 
+    /** Titelbildschirm neu geöffnet: Wortmarke von vorn schreiben */
+    public static void write() {
+        Wordmark.write();
+    }
+
     private static long entered;
 
     /** Titelbildschirm neu aufgebaut: Schrift und Knöpfe laufen gestaffelt ein */
@@ -101,9 +106,12 @@ public final class MainMenu {
         Matrix3x2fStack matrices = context.getMatrices();
         float head = arrive(0), name = arrive(1), under = arrive(2);
         int available = buttonTop(height) - y;
-        if (available >= 18) {
-            Ui.wordmark(context, x - 2 - (1 - head) * 12, y - 7, 21, Ui.alpha(0xFFFFFF, head));
-        }
+        // Große geschriebene Wortmarke rechts, über dem Planeten; ist dort kein Platz, bleibt die kleine links
+        float side = x + buttonWidth(width), room = width - side - 24;
+        int logo = Math.round(Math.min(height * 0.17f, room / Wordmark.ASPECT));
+        if (MinecraftClient.getInstance().getOverlay() != null) Wordmark.write(); // erst nach dem Ladebild schreiben
+        else if (logo >= 34) Wordmark.draw(context, Math.max(side + 12 + logo * Wordmark.ASPECT / 2, Math.min(width * 0.66f, width - 12 - logo * Wordmark.ASPECT / 2)), 28 + Math.max(0, (height * 0.3f - 28 - logo) / 2), logo, accentLight());
+        else if (available >= 18) Ui.wordmark(context, x - 2 - (1 - head) * 12, y - 7, 21, Ui.alpha(0xFFFFFF, head));
         if (available >= 51) {
             matrices.pushMatrix();
             matrices.translate(x - (1 - name) * 14, y + 17);

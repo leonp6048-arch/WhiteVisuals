@@ -48,8 +48,11 @@ module.exports = async function check(root) {
   const instance = path.join(root, 'acc-instance');
   account.writeOwned(instance, { name: 'A', owned: ['halo'] }, true);
   assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(instance, 'whitevisuals', 'account.json'), 'utf8')), { owned: ['halo'], beta: true, name: 'A' });
-  account.writeLinkCode(instance, 'ABCD1234');
-  assert.strictEqual(fs.readFileSync(path.join(instance, 'whitevisuals', 'link.txt'), 'utf8').trim(), 'ABCD1234');
+  const player = { token: 't', uuid: 'u', name: 'A' };
+  account.writeGameSession(instance, player);
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(instance, 'whitevisuals', 'session.json'), 'utf8')), player);
+  account.writeGameSession(instance, null);
+  assert.ok(!fs.existsSync(path.join(instance, 'whitevisuals', 'session.json')), 'abgemeldet: keine alte Sitzung im Spiel');
 
   /* release.json: Microsoft-App nur mit gültiger Client-ID */
   const release = path.join(root, 'ms-release.json');

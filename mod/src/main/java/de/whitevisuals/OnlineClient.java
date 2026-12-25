@@ -50,11 +50,26 @@ public final class OnlineClient {
         }, client::execute);
         online.ownLook = () -> ownLook(settings);
         online.webLook = OnlineClient::applyWebLook;
-        online.linkFile = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("whitevisuals").resolve("link.txt");
+        var folder = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("whitevisuals");
+        online.session = Online.readSession(folder.resolve("session.json"));
+        if (online.session != null) welcome(folder.resolve("account.txt"), online.session.uuid());
         online.notices = notice -> client.execute(() -> SystemToast.add(client.getToastManager(), SystemToast.Type.PERIODIC_NOTIFICATION,
             Text.literal("Aetheris"), Text.translatable(notice[0], notice[1])));
         online.voice = Voice::receive;
         online.groupChat = message -> client.execute(() -> showGroupChat(client, message));
+    }
+
+    /** Mit einem Konto aus dem Launcher zum ersten Mal hier: Online, Freunde und Gruppe einschalten; danach gelten die Schalter im Menü */
+    private static void welcome(java.nio.file.Path file, String account) {
+        try {
+            if (Files.isRegularFile(file) && Files.readString(file).strip().equals(account)) return;
+            for (String module : new String[] {"online", "friends", "group"}) set(module, true);
+            settings.save();
+            Files.createDirectories(file.getParent());
+            Files.writeString(file, account);
+        } catch (IOException error) {
+            // dann beim nächsten Start noch einmal
+        }
     }
 
     /* ---------- Gruppe: Chat ---------- */
@@ -95,9 +110,14 @@ public final class OnlineClient {
         if (group == null || !settings.enabled("group") || !settings.on("group.chat") || !message.startsWith("#") || message.length() < 2) return false;
         String text = message.substring(1).strip();
         online.groupChat(text);
-        log(groupLine(group, client.getSession().getUsername(), text));
+        log(groupLine(group, me(group), text));
         client.inGameHud.getChatHud().addMessage(LOG.getLast());
         return true;
+    }
+
+    private static String me(Online.Group group) {
+        for (Online.Member member : group.members()) if (member.uuid().equals(online.uuid())) return member.name();
+        return MinecraftClient.getInstance().getSession().getUsername();
     }
 
     /* ---------- Freunde und Gruppe: wer ist wer ---------- */
@@ -157,43 +177,55 @@ public final class OnlineClient {
             // geteilte Pings laufen wie eigene nach wenigen Sekunden ab und verschwinden auch beim Server
             long clock = System.currentTimeMillis();
             for (Online.Waypoint point : online.waypoints) if (point.quick() && clock - point.at() > Waypoints.QUICK_MS) online.dismiss(point);
-            // Inventar nur senden, wenn eingeschaltet, ein Freund zuschaut und sich etwas geändert hat
+            // Inventar nur senden, wenn eingeschaltet, jemand aus der Gruppe zuschaut und sich etwas geändert hat
             // auf gesperrten (strengen) Servern wird auch das Inventar nicht geteilt
             if (online.inventoryWanted > 0 && settings.on("online.inventory") && client.player != null) {
                 List<Online.Item> items = inventory(client);
                 int selected = client.player.getInventory().getSelectedSlot();
                 String now = items.toString() + selected;
-                if (!now.equals(sentInventory) || ticks % 200 == 10) {
+                if (!now.equals(sentInventory) || online.inventoryDue) {
+                    online.inventoryDue = false;
                     sentInventory = now;
                     online.sendInventory(items, selected);
                 }
             } else {
                 sentInventory = "";
             }
-            // Inventar der Freunde nur abonnieren, solange die Freunde-Karte im Esc-Menü offen ist
+            // Inventar der Gruppe nur abonnieren, solange die Karte im Esc-Menü offen ist
             boolean looking = client.currentScreen instanceof GameMenuScreen && settings.enabled("friends") && settings.on("friends.panel");
-            for (Online.Friend friend : online.friends) {
-                if (!friend.state().equals("accepted")) continue;
-                boolean want = looking && friend.online();
+            Online.Group group = online.group;
+            if (group == null) watching.clear();
+            else for (Online.Member member : group.members()) {
+                if (member.uuid().equals(online.uuid())) continue;
+                boolean want = looking && member.online();
                 // alle 10 s erneut anmelden: nach einer Wiederverbindung kennt der Server das Zuschauen sonst nicht mehr
-                if (want != watching.contains(friend.uuid()) || want && ticks % 200 == 10) {
-                    online.watchInventory(friend.uuid(), want);
-                    if (want) watching.add(friend.uuid());
-                    else watching.remove(friend.uuid());
+                if (want != watching.contains(member.uuid()) || want && ticks % 200 == 10) {
+                    online.watchInventory(member.uuid(), want);
+                    if (want) watching.add(member.uuid());
+                    else watching.remove(member.uuid());
                 }
             }
         }
     }
 
+    /** In einer Gruppe: deren Wegpunkte erscheinen auch ohne das Wegpunkte-Modul */
+    static boolean grouped() {
+        return online != null && online.group != null;
+    }
+
     private static final java.util.Set<String> watching = new java.util.HashSet<>();
 
-    /** Gesetzten Wegpunkt mit Freunden oder der Gruppe teilen (Wegpunkte → Teilen mit); label „quick“ oder die Art */
+    /** Gesetzten Wegpunkt mit der Gruppe teilen (Wegpunkte → Teilen mit); label „quick“ oder die Art */
     static void shareWaypoint(MinecraftClient client, net.minecraft.util.math.Vec3d at, String label) {
-        String to = settings == null ? "off" : settings.get("waypoints.share");
-        if (to.equals("off") || online == null || !online.online() || client.world == null) return;
+        if (!settings.get("waypoints.share").equals("off")) shareWaypoint(client, at, label, false);
+    }
+
+    /** Von Hand geteilt: mit Hinweis im Spiel; Serveradresse nur mit „Server mit Freunden teilen“ */
+    static void shareWaypoint(MinecraftClient client, net.minecraft.util.math.Vec3d at, String label, boolean notice) {
+        if (online == null || !online.online() || online.group == null || client.world == null) return;
         var server = client.getCurrentServerEntry();
         String address = server != null && settings.on("online.presence") ? server.address : "";
-        online.share(to, (int) Math.floor(at.x), (int) Math.floor(at.y), (int) Math.floor(at.z), client.world.getRegistryKey().getValue().toString(), address, label, false);
+        online.share("group", (int) Math.floor(at.x), (int) Math.floor(at.y), (int) Math.floor(at.z), client.world.getRegistryKey().getValue().toString(), address, label, notice);
     }
 
     private static List<Online.Item> inventory(MinecraftClient client) {

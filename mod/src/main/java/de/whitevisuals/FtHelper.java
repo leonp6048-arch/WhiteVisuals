@@ -108,8 +108,9 @@ public final class FtHelper {
     /** Per /an<Nummer> angefragte Anarchie: gilt nach dem Weltwechsel, auch wenn die Seitenleiste keine Nummer zeigt */
     private static String requested;
     private static long requestedAt;
-    /** Seitenleiste oder TAB-Liste nennen FunTime (auch bei einer IP-Adresse statt des Namens) */
-    private static volatile boolean hinted;
+    /** Adresse, auf der Seitenleiste oder TAB-Liste FunTime genannt haben (auch bei einer IP-Adresse statt des Namens) */
+    private static volatile String hinted;
+    private static long lastTick;
     /** Zuletzt gelesener Text je Quelle (Bossleiste, Actionbar, TAB-Zeile) */
     private static final Map<String, String> lastTexts = new java.util.HashMap<>();
     /** Zuletzt genannte Anarchie einer Zeile ohne Ereignis („Анархия #212:“ über einer /event-Liste) und wann */
@@ -128,14 +129,29 @@ public final class FtHelper {
         return (own ? "own" : "chat") + ':' + where + ':' + name;
     }
 
-    /** An, wenn das Modul an ist und die Verbindung zu funtime.su (oder einer Unteradresse) besteht */
+    /** Zeichen in der Welt: nur mit eingeschaltetem Modul und auf FunTime. Menü und Chat brauchen das Modul nicht */
     static boolean active() {
-        if (!Visuals.on("fthelper")) return false;
+        return Visuals.on("fthelper") && onFuntime();
+    }
+
+    private static boolean onFuntime() {
         if (testServer) return true;
-        if (hinted) return true;
         var server = MinecraftClient.getInstance().getCurrentServerEntry();
         // jede Adresse mit „funtime“ (funtime.su, mc.funtime.su, play.funtime.me …); sonst erkennt die Seitenleiste/TAB den Server
-        return server != null && server.address.toLowerCase(Locale.ROOT).contains("funtime");
+        return server != null && (server.address.equals(hinted) || server.address.toLowerCase(Locale.ROOT).contains("funtime"));
+    }
+
+    private static final String SMALL = "ᴀʙᴄᴅᴇғꜰɢʜɪᴊᴋʟᴍɴᴏᴘᴩʀꜱᴛᴜᴠᴡʏᴢ", LATIN = "abcdeffghijklmnopprstuvwyz", CYRILLIC = "авсдеффгнизклмпорряётуввуз";
+
+    /** Klein geschrieben, Zierschrift aufgelöst: Server schreiben ihren Namen gern in Kapitälchen („ꜰᴜɴᴛɪᴍᴇ“) */
+    static String plain(String text, boolean cyrillic) {
+        String lower = java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFKC).toLowerCase(Locale.ROOT);
+        StringBuilder out = new StringBuilder(lower);
+        for (int i = 0; i < out.length(); i++) {
+            int at = SMALL.indexOf(out.charAt(i));
+            if (at >= 0) out.setCharAt(i, (cyrillic ? CYRILLIC : LATIN).charAt(at));
+        }
+        return out.toString();
     }
 
     /**
@@ -144,15 +160,15 @@ public final class FtHelper {
      * und überschreiben nicht die Einträge der vorigen.
      */
     static void tick(MinecraftClient client) {
-        if (client.world == null || !Visuals.on("fthelper")) {
+        long now = System.currentTimeMillis();
+        if (Visuals.on("fthelper")) FtFeed.tick(client, now); // für das HUD; das Menü lädt selbst
+        if (client.world == null) {
+            // auch beim Anarchie-Wechsel kurz so: Ereignisse laufen von selbst ab, /an<Nummer> gilt weiter
             if (world != null) {
                 world = null;
-                hinted = false;
                 lastTexts.clear();
                 anarchy = "?";
-                context = requested = null;
-                entries.values().removeIf(e -> !e.own());
-                FtFeed.reset();
+                context = null;
                 version++;
             }
             return;
@@ -161,24 +177,23 @@ public final class FtHelper {
         world = client.world;
         if (switched) {
             // Meldungen bis zur nächsten Nummer landen unter „?“ und ziehen dann um, statt die alte Anarchie zu überschreiben
-            anarchy = requested != null && System.currentTimeMillis() - requestedAt < 15000 ? requested : "?";
+            anarchy = requested != null && now - requestedAt < 15000 ? requested : "?";
             context = null;
             lastTexts.clear();
             entries.values().removeIf(e -> !e.own() && e.anarchy().equals("?"));
             version++;
             requested = null;
-        } else if (client.world.getTime() % 20 != 0) return;
+        } else if (now - lastTick < 1000) return; // eigene Uhr: die Weltzeit steht auf manchen Servern still
+        lastTick = now;
         var hud = client.inGameHud;
         var tab = (de.whitevisuals.mixin.PlayerListHudAccessor) hud.getPlayerListHud();
         String header = text(tab.whitevisuals$header()), footer = text(tab.whitevisuals$footer());
         String board = sidebar(client) + header + '\n' + footer;
-        hinted = board.toLowerCase(Locale.ROOT).contains("funtime");
-        if (!active()) return;
-        fromBoard(board);
-        FtFeed.tick(client,System.currentTimeMillis()); // Seitenleiste zuerst, sonst die TAB-Liste
+        if (client.getCurrentServerEntry() != null && plain(board, false).contains("funtime")) hinted = client.getCurrentServerEntry().address;
+        if (!onFuntime()) return;
+        fromBoard(board); // Seitenleiste zuerst, sonst die TAB-Liste
         // Countdowns in Bossleisten, der Zeile über der Hotbar und der TAB-Liste: nur geänderte Texte auswerten,
         // sonst würde ein gleichbleibendes „через 5 минут“ den Start jede Sekunde nach hinten schieben
-        long now = System.currentTimeMillis();
         java.util.Set<String> live = new java.util.HashSet<>();
         for (var bar : ((de.whitevisuals.mixin.BossBarHudAccessor) hud.getBossBarHud()).whitevisuals$bars().entrySet()) {
             seen("boss:" + bar.getKey(), bar.getValue().getName().getString(), now, live);
@@ -230,8 +245,12 @@ public final class FtHelper {
 
     /** Anarchie-Nummer aus dem Text der Seitenleiste übernehmen (getrennt testbar) */
     static void fromBoard(String text) {
-        Matcher m = ANARCHY.matcher(text.toLowerCase(Locale.ROOT));
-        if (m.find()) here(number(m));
+        for (boolean cyrillic : new boolean[] {true, false}) {
+            Matcher m = ANARCHY.matcher(plain(text, cyrillic));
+            if (!m.find()) continue;
+            here(number(m));
+            return;
+        }
     }
 
     /** Eigene Anarchie setzen; was seit dem Wechsel ohne Nummer kam (unter „?“), zieht mit dorthin */
@@ -257,7 +276,7 @@ public final class FtHelper {
 
     /** Jede Chatzeile (ChatMixin) */
     public static void chat(String line) {
-        if (!active()) return;
+        if (!onFuntime()) return;
         block(line, System.currentTimeMillis());
     }
 
@@ -295,7 +314,7 @@ public final class FtHelper {
 
     /** Eigene Befehle: true = abgefangen, nicht an den Server */
     public static boolean command(String command) {
-        if (!active()) return false;
+        if (!onFuntime()) return false;
         String lower = command.toLowerCase(Locale.ROOT).trim();
         Matcher go = SWITCH.matcher(lower);
         if (go.find()) { requested = go.group(1); requestedAt = System.currentTimeMillis(); } // Wechsel auf eine Anarchie: der Befehl geht normal an den Server
@@ -501,6 +520,7 @@ public final class FtHelper {
         var list = all(true, now);
         if (list.size() != 7 || !anarchy.equals("212")) throw new IllegalStateException("FT Helper: " + list);
         if (all(false, now).size() != 3) throw new IllegalStateException("FT Helper: eigene Anarchie");
+        if (!plain("ꜰᴜɴᴛɪᴍᴇ", false).equals("funtime") || !plain("ᴀнᴀᴩхия 𝟹0", true).equals("анархия 30")) throw new IllegalStateException("FT Helper: Zierschrift");
         // /event-Liste: Überschrift mit Nummer, darunter Ereignisse ohne
         parse("анархия #415:", now);
         parse("вулкан через 12 минут", now);

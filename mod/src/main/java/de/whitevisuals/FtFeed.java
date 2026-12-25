@@ -9,10 +9,12 @@ import net.minecraft.client.MinecraftClient;
 import static de.whitevisuals.FtHelper.Entry;
 
 final class FtFeed {
-    private static long next, expires;
-    private static boolean busy;
-    private static int generation;
-    private static List<Entry> snapshot = List.of();
+    /** So lange gilt ein Stand als aktuell; bei einer Störung bleibt er bis KEPT sichtbar (dann ohne „Live“) */
+    private static final long LIVE = 90_000, KEPT = 300_000;
+    private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
+    private static volatile long next, taken;
+    private static volatile boolean busy;
+    private static volatile List<Entry> snapshot = List.of();
     private static final Map<String,String> TYPES = Map.ofEntries(
         Map.entry("VOLCANO","Вулкан"), Map.entry("DEATH_CHEST","Сундук смерти"),
         Map.entry("MYSTIC_CHEST","Мистический сундук"), Map.entry("METEOR_RAIN","Метеоритный дождь"),
@@ -22,54 +24,45 @@ final class FtFeed {
 
     private static long lastManual;
     static void refresh(MinecraftClient client,long now) {
-        if (now-lastManual < 10000 || busy || !FtHelper.active()) return;
+        if (now-lastManual < 10000 || busy) return;
         lastManual=now;
         next=0;
         tick(client,now);
     }
-    static void reset() {
-        generation++;
-        busy = false;
-        snapshot = List.of();
-        expires = next = 0;
-    }
 
-    static boolean live(long now) { return now < expires; }
+    static boolean live(long now) { return now - taken < LIVE; }
+
+    /** Holt alle 30 s einen neuen Stand, solange jemand ihn braucht (Menü offen oder HUD an); nach einem Fehler schon nach 10 s */
     static void tick(MinecraftClient client, long now) {
         if (FtHelper.testServer || busy || now < next) return;
         String base = Online.normalize(Online.address("events.txt"));
         if (base.isBlank()) { next = now + 60000; return; }
-        final String endpoint = base + "/api/funtime/events";
-        int ticket = generation;
         busy = true;
         next = now + 30000;
         Thread.startVirtualThread(() -> {
-            List<Entry> result = null;
-            long valid = 0;
             try {
-                var request = HttpRequest.newBuilder(URI.create(endpoint)).timeout(Duration.ofSeconds(18)).GET().build();
-                var response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
-                if (response.statusCode() == 200 && response.body().length() < 500000) {
-                    var json = JsonParser.parseString(response.body()).getAsJsonObject();
-                    long age = json.get("ageMs").getAsLong();
-                    if (age >= 0 && age < 90000) {
-                        long at = System.currentTimeMillis() - age;
-                        result = decode(json.getAsJsonArray("events"), at);
-                        valid = at + 90000;
-                    }
+                var request = HttpRequest.newBuilder(URI.create(base + "/api/funtime/events")).timeout(Duration.ofSeconds(15))
+                    .header("Accept-Encoding", "gzip").GET().build();
+                var response = HTTP.send(request, HttpResponse.BodyHandlers.ofInputStream());
+                String text;
+                try (var body = response.body(); var plain = response.headers().firstValue("Content-Encoding").orElse("").equals("gzip")
+                    ? new java.util.zip.GZIPInputStream(body) : body) {
+                    text = new String(plain.readNBytes(500000), java.nio.charset.StandardCharsets.UTF_8);
                 }
-            } catch (Exception ignored) { /* chat remains usable during outages */ }
-            var rows = result;
-            long until = valid;
-            client.execute(() -> {
-                if (ticket != generation) return;
-                busy = false;
-                if (rows != null) {
+                if (response.statusCode() != 200) throw new java.io.IOException("HTTP " + response.statusCode());
+                var json = JsonParser.parseString(text).getAsJsonObject();
+                long at = System.currentTimeMillis() - Math.max(0, json.get("ageMs").getAsLong());
+                var rows = decode(json.getAsJsonArray("events"), at);
+                client.execute(() -> {
                     snapshot = rows;
-                    expires = until;
+                    taken = at;
                     FtHelper.version++;
-                } else next = System.currentTimeMillis() + 60000;
-            });
+                });
+            } catch (Throwable error) { // der letzte Stand und der Chat bleiben sichtbar
+                next = System.currentTimeMillis() + 10000;
+            } finally {
+                busy = false;
+            }
         });
     }
 
@@ -104,7 +97,7 @@ final class FtFeed {
     }
 
     static void merge(List<Entry> local, long now, boolean every) {
-        if (!live(now)) return;
+        if (now - taken >= KEPT) return;
         var visible = new ArrayList<Entry>();
         for (var e : snapshot) {
             if ((!every && !e.anarchy().equals(FtHelper.anarchy)) || e.expired(now)) continue;

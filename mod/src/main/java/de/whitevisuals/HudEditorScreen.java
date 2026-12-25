@@ -93,7 +93,7 @@ public final class HudEditorScreen extends Screen {
     /** Module, die in einem Element stecken: die linke Spalte und die Widgets sammeln mehrere */
     private static java.util.List<String> modules(String id) {
         return switch (id) {
-            case "column" -> java.util.List.of("watermark", "saturation", "hitcounter", "cps", "streak", "totems", "speed", "cooldowns");
+            case "column" -> java.util.List.of("watermark", "saturation", "hitcounter", "cps", "streak", "totems", "speed");
             case "speedpill" -> java.util.List.of("speed");
             case "gauge", "badges" -> java.util.List.of("widgets");
             default -> java.util.List.of(id);

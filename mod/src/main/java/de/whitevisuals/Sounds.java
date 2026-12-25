@@ -115,7 +115,7 @@ final class Sounds {
     }
 
     /** Rohsignal −1..1; pitch verschiebt alle Frequenzen und die Länge */
-    static double[] synth(String name, float pitch) {
+    static double[][] synth(String name, float pitch) {
         double seconds = switch (name) {
             case "shimmer" -> 0.9;
             case "slash" -> 0.45;
@@ -162,16 +162,18 @@ final class Sounds {
                 }
                 case "tick" -> { // an: zwei weiche Töne aufwärts (Quinte), darüber ein Hauch Luft
                     v += 0.55 * felt(t, 440, 24) + 0.8 * felt(t - 0.05, 659.3, 17);
+                    v += 0.16 * felt(t - 0.05, 1318.5, 24) + 0.4 * env(t, 0.0015, 70) * Math.sin(2 * Math.PI * 165 * t); // Oktave darüber, Holz darunter
                     v += 0.1 * env(t - 0.05, 0.002, 60) * a.step(n, 7000 * pitch, 0.8)[2];
                 }
                 case "tick_off" -> { // aus: dieselben Töne abwärts, tiefer und kürzer
                     v += 0.6 * felt(t, 493.9, 26) + 0.8 * felt(t - 0.045, 329.6, 21);
+                    v += 0.45 * env(t, 0.0015, 65) * Math.sin(2 * Math.PI * 130.8 * t);
                     v += 0.06 * env(t, 0.002, 70) * a.step(n, 5000 * pitch, 0.8)[2];
                 }
                 case "ui_select" -> { // kurzer satter Tipp: tiefer Körper, feine Höhen, keine Mitten
                     v += 0.9 * env(t, 0.0012, 150) * Math.sin(2 * Math.PI * 118 * t);
                     v += 0.5 * env(t, 0.0006, 330) * a.step(n, 7000 * pitch, 0.9)[2];
-                    v += 0.12 * env(t, 0.0008, 170) * Math.sin(2 * Math.PI * 880 * t);
+                    v += 0.2 * env(t, 0.0008, 120) * Math.sin(2 * Math.PI * 587.3 * t) + 0.08 * env(t, 0.0008, 170) * Math.sin(2 * Math.PI * 1174.7 * t);
                 }
                 case "ui_step" -> // feine Rastung für Regler
                     v += 0.8 * env(t, 0.0005, 520) * a.step(n, 6500 * pitch, 1.1)[1] + 0.25 * env(t, 0.0008, 300) * Math.sin(2 * Math.PI * 1320 * t);
@@ -217,13 +219,14 @@ final class Sounds {
         }
         // Tasten trocken, Schläge und Töne mit etwas Raum
         boolean key = name.equals("ui_select") || name.equals("ui_step") || name.equals("clicky") || name.equals("tactile") || name.equals("linear") || name.equals("thock") || name.equals("mouse");
-        return master(out, key ? 0 : 0.12);
+        return master(out, key ? 0.025 : 0.17);
     }
 
-    private static byte[] bytes(double[] signal, float volume) {
-        byte[] data = new byte[signal.length * 2];
-        for (int i = 0; i < signal.length; i++) {
-            short value = (short) Math.round(Math.max(-1, Math.min(1, signal[i] * 0.55 * volume)) * Short.MAX_VALUE);
+    /** Stereo, 16 Bit, links und rechts abwechselnd */
+    private static byte[] bytes(double[][] signal, float volume) {
+        byte[] data = new byte[signal[0].length * 4];
+        for (int i = 0; i < data.length / 2; i++) {
+            short value = (short) Math.round(Math.max(-1, Math.min(1, signal[i % 2][i / 2] * 0.55 * volume)) * Short.MAX_VALUE);
             data[i * 2] = (byte) value;
             data[i * 2 + 1] = (byte) (value >> 8);
         }
@@ -251,7 +254,7 @@ final class Sounds {
         Note[] notes = preset(name);
         double longest = 0;
         for (Note note : notes) longest = Math.max(longest, note.delay + 6.0 / note.decay);
-        int length = (int) (RATE * Math.min(0.95, longest / pitch + 0.25)); // + Hallfahne, unter einer Sekunde
+        int length = (int) (RATE * Math.min(0.95, longest / pitch));
         double[] out = new double[length];
         // Wie ein angeschlagener Klangstab statt reiner Sinuston: Grundton plus unharmonische Teiltöne (Stab 2,76 und 5,40,
         // Glocke 2,0 / 2,76 / 4,07), höhere klingen schneller ab; dazu ein kurzer, gefilterter Anschlag (Schlägel)
@@ -281,61 +284,72 @@ final class Sounds {
             }
             out[i] = mix;
         }
-        return bytes(master(out, 0.16), volume);
+        return bytes(master(out, 0.2), volume);
     }
 
-    /** Fertig mischen: Gleichanteil weg, kleiner Raumhall (vier Kammfilter, zwei Allpässe), weiche Sättigung, alle Klänge gleich laut */
-    static double[] master(double[] dry, double wet) {
-        int length = dry.length;
-        double[] out = new double[length];
-        double lowpass = 0;
-        for (int i = 0; i < length; i++) { // Hochpass ~30 Hz
-            lowpass += (dry[i] - lowpass) * (2 * Math.PI * 30 / RATE);
-            out[i] = dry[i] - lowpass;
+    /**
+     * Fertig mischen: Gleichanteil weg, etwas Wärme, kleiner Raumhall mit eigener Fahne links und rechts (dadurch weit statt
+     * flach), weiche Sättigung, alle Klänge gleich laut. Liefert {links, rechts}.
+     */
+    static double[][] master(double[] dry, double wet) {
+        int length = dry.length + (int) (RATE * (wet > 0.1 ? 0.35 : 0.06)); // Platz zum Ausklingen
+        double[] body = new double[length];
+        double lowpass = 0, warm = 0;
+        for (int i = 0; i < length; i++) { // Hochpass ~30 Hz, unter 300 Hz etwas voller
+            double in = i < dry.length ? dry[i] * Math.min(1, (dry.length - i) / (RATE * 0.02)) : 0;
+            lowpass += (in - lowpass) * (2 * Math.PI * 30 / RATE);
+            warm += (in - lowpass - warm) * (2 * Math.PI * 300 / RATE);
+            body[i] = in - lowpass + 0.3 * warm;
         }
-        if (wet > 0) {
-            int[] combs = {1116, 1188, 1277, 1356};
-            double[] room = new double[length];
-            for (int c : combs) {
-                double[] buffer = new double[c];
-                double damp = 0;
-                for (int i = 0; i < length; i++) {
-                    double delayed = buffer[i % c];
-                    damp = delayed * 0.6 + damp * 0.4; // Höhen verlieren sich im Raum
-                    buffer[i % c] = out[i] + damp * 0.72;
-                    room[i] += delayed / combs.length;
-                }
-            }
-            for (int a : new int[] {556, 441}) {
-                double[] buffer = new double[a];
-                for (int i = 0; i < length; i++) {
-                    double delayed = buffer[i % a];
-                    double v = room[i] + delayed * 0.5;
-                    buffer[i % a] = v;
-                    room[i] = delayed - v * 0.5;
-                }
-            }
-            for (int i = 0; i < length; i++) out[i] = out[i] * (1 - wet * 0.5) + room[i] * wet;
-        }
+        double[][] out = {room(body, wet, 0), room(body, wet, 37)};
         double peak = 1e-6;
-        for (double v : out) peak = Math.max(peak, Math.abs(v));
-        for (int i = 0; i < length; i++) {
-            double fade = Math.min(1, (length - i) / (RATE * 0.03)); // kein Knacken am Ende
-            double rise = Math.min(1, i / (RATE * 0.0015)); // kein Knacken am Anfang
-            out[i] = Math.tanh(out[i] / peak * 1.2) / Math.tanh(1.2) * fade * rise;
-        }
+        for (double[] side : out) for (double v : side) peak = Math.max(peak, Math.abs(v));
         // Gleich laut statt gleich hohe Spitzen: lauteste 50 ms zählen, Tiefen unter 200 Hz weniger (so hört das Ohr)
-        double low = 0, sum = 0, loudest = 1e-9;
-        double[] heard = new double[length];
+        double loudest = 1e-9;
         int window = RATE / 20;
-        for (int i = 0; i < length; i++) {
-            low += (out[i] - low) * (2 * Math.PI * 200 / RATE);
-            heard[i] = (out[i] - low) * (out[i] - low);
-            sum += heard[i] - (i >= window ? heard[i - window] : 0);
-            loudest = Math.max(loudest, sum / window);
+        for (double[] side : out) {
+            double low = 0, sum = 0;
+            double[] heard = new double[length];
+            for (int i = 0; i < length; i++) {
+                double fade = Math.min(1, (length - i) / (RATE * 0.03)), rise = Math.min(1, i / (RATE * 0.0015)); // kein Knacken am Rand
+                side[i] = Math.tanh(side[i] / peak * 1.2) / Math.tanh(1.2) * fade * rise;
+                low += (side[i] - low) * (2 * Math.PI * 200 / RATE);
+                heard[i] = (side[i] - low) * (side[i] - low);
+                sum += heard[i] - (i >= window ? heard[i - window] : 0);
+                loudest = Math.max(loudest, sum / window);
+            }
         }
         double gain = Math.min(0.9, 0.2 / Math.sqrt(loudest));
-        for (int i = 0; i < length; i++) out[i] *= gain;
+        for (double[] side : out) for (int i = 0; i < length; i++) side[i] *= gain;
+        return out;
+    }
+
+    /** Raumhall einer Seite: sechs Kammfilter, zwei Allpässe; spread verschiebt die Laufzeiten, damit beide Seiten verschieden klingen */
+    private static double[] room(double[] dry, double wet, int spread) {
+        int[] combs = {1116, 1188, 1277, 1356, 1422, 1491};
+        double[] room = new double[dry.length], out = new double[dry.length];
+        for (int comb : combs) {
+            int c = comb + spread;
+            double[] buffer = new double[c];
+            double damp = 0;
+            for (int i = 0; i < dry.length; i++) {
+                double delayed = buffer[i % c];
+                damp = delayed * 0.6 + damp * 0.4; // Höhen verlieren sich im Raum
+                buffer[i % c] = dry[i] + damp * 0.76;
+                room[i] += delayed / combs.length;
+            }
+        }
+        for (int pass : new int[] {556, 441}) {
+            int a = pass + spread;
+            double[] buffer = new double[a];
+            for (int i = 0; i < dry.length; i++) {
+                double delayed = buffer[i % a];
+                double v = room[i] + delayed * 0.5;
+                buffer[i % a] = v;
+                room[i] = delayed - v * 0.5;
+            }
+        }
+        for (int i = 0; i < dry.length; i++) out[i] = dry[i] * (1 - wet * 0.5) + room[i] * wet * 2.2;
         return out;
     }
 
@@ -458,7 +472,7 @@ final class Sounds {
                 } else {
                     byte[] data = CACHE.computeIfAbsent(name + ":" + Math.round(volume * 50) + ":" + Math.round(pitch * 50),
                         key -> samples(name, Math.round(volume * 50) / 50f, Math.round(pitch * 50) / 50f));
-                    clip.open(new AudioFormat(RATE, 16, 1, true, false), data, 0, data.length);
+                    clip.open(new AudioFormat(RATE, 16, 2, true, false), data, 0, data.length);
                 }
                 clip.start();
             } catch (Exception error) {

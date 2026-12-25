@@ -109,6 +109,7 @@ I18N.set('de');
 
 /* Alle verwendeten Textschlüssel existieren */
 const html = read('index.html');
+for (const [, id] of html.matchAll(/data-amcard="(\w+)"/g)) assert.ok(read('js/modules-data.js').includes(`"id":"${id}"`), `Modul der Karte fehlt: ${id}`); // sonst bleibt die Kachel leer
 const app = read('js/app.js');
 const visuals = read('js/visuals.js');
 for (const [, key] of html.matchAll(/data-i18n(?:-aria|-ph)?="([\w.]+)"/g)) need(key);

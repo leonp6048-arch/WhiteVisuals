@@ -9,9 +9,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(net.minecraft.client.MinecraftClient.class)
 abstract class TickMixin {
     @Inject(method = "tick", at = @At("HEAD"))
-    private void nightclient$sprint(CallbackInfo info) {
-        net.minecraft.client.MinecraftClient client = (net.minecraft.client.MinecraftClient) (Object) this;
-        if (client.player != null && client.currentScreen == null && Lite.INSTANCE.on("sprint")) client.options.keySprint.setPressed(true);
+    private void nightclient$tick(CallbackInfo info) {
         nightclient.lite.Bridge.tick();
     }
 }

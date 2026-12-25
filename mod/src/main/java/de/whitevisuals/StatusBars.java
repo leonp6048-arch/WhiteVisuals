@@ -95,8 +95,8 @@ public final class StatusBars {
                 }
             }
             default -> {
-                Ui.round(context, x, y, 182, 5, 2.5f, 0x8C000000);
-                Ui.outline(context, x, y, 182, 5, 2.5f, 0x1FFFFFFF);
+                Ui.round(context, x, y, 182, 5, 1, 0x8C000000);
+                Ui.outline(context, x, y, 182, 5, 1, 0x1FFFFFFF);
                 for (int i = 0; i < fill; i++) {
                     int c = switch (style) {
                         case "gradient" -> Ui.mix(a, b, i / 181f);
@@ -221,17 +221,17 @@ public final class StatusBars {
         int c = 0xFF000000 | color;
         switch (style) {
             case "bar" -> {
-                Ui.round(context, x, y + 2, W, 5, 2.5f, empty(0.55f));
-                Ui.outline(context, x, y + 2, W, 5, 2.5f, 0x26FFFFFF);
+                Ui.round(context, x, y + 2, W, 5, 1, empty(0.55f));
+                Ui.outline(context, x, y + 2, W, 5, 1, 0x26FFFFFF);
                 float fill = W * part;
-                if (fill > 0) Ui.round(context, mirror ? x + W - fill : x, y + 2, fill, 5, 2.5f, c);
+                if (fill > 0) Ui.round(context, mirror ? x + W - fill : x, y + 2, fill, 5, 1, c);
                 if (plus > 0) Ui.round(context, x, y + 2, W * plus, 2, 1, gold());
             }
             case "pill" -> {
-                Ui.round(context, x, y, W, 9, 4.5f, empty(0.7f));
+                Ui.round(context, x, y, W, 9, 1.5f, empty(0.7f));
                 float fill = Math.max(9, W * part);
-                if (part > 0) Ui.round(context, mirror ? x + W - fill : x, y, fill, 9, 4.5f, Ui.alpha(color, 0.75f));
-                Ui.outline(context, x, y, W, 9, 4.5f, plus > 0 ? gold() : 0x33FFFFFF);
+                if (part > 0) Ui.round(context, mirror ? x + W - fill : x, y, fill, 9, 1.5f, Ui.alpha(color, 0.75f));
+                Ui.outline(context, x, y, W, 9, 1.5f, plus > 0 ? gold() : 0x33FFFFFF);
                 String text = number(value * 2) + (extra > 0 ? " +" + number(extra * 2) : "");
                 Ui.text(context, text, x + (W - Ui.width(text)) / 2f, y + 1, 0xFFFFFFFF);
             }

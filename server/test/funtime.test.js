@@ -12,7 +12,8 @@ test('FunTime coalesces requests, filters fields and expires stale data',async()
   assert.equal(calls,1);
   assert.deepEqual(res.value.events[0],{server:'1001',name:'Вулкан',type:'',loot:'',phase:'ACTIVE',seconds:60,xyz:[-2,60,12]});
   t+=31000;await feed({},res);assert.equal(res.value.ageMs,31000);
-  t+=61000;await feed({},res);assert.equal(calls,2);assert.equal(res.code,503);
+  t+=61000;await feed({},res);assert.equal(calls,2);assert.equal(res.code,200); // Störung: letzter Stand bis 5 Minuten, ageMs sagt wie alt
+  t+=210000;await feed({},res);assert.equal(res.code,503);
   await eventFeed('')({},res);assert.equal(res.value.error,'not_configured');
 });
 

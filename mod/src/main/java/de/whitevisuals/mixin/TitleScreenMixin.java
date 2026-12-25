@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** Eigenes Hauptmenü. Die Klasse bleibt TitleScreen, damit andere Mods sie weiter erkennen. */
 @Mixin(TitleScreen.class)
 abstract class TitleScreenMixin extends Screen {
-    @Unique private boolean whitevisuals$custom;
+    @Unique private boolean whitevisuals$custom, whitevisuals$written;
 
     private TitleScreenMixin(Text title) {
         super(title);
@@ -26,6 +26,8 @@ abstract class TitleScreenMixin extends Screen {
         // Die Demo behält ihre eigenen Knöpfe
         whitevisuals$custom = Visuals.mainMenu() && !client.isDemo();
         if (!whitevisuals$custom) return;
+        if (!whitevisuals$written) MainMenu.write(); // neu geöffnet, nicht nur die Fenstergröße geändert
+        whitevisuals$written = true;
         clearChildren();
         MainMenu.buttons(this).forEach(this::addDrawableChild);
     }

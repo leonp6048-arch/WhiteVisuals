@@ -1,7 +1,13 @@
 name = "aetheris-events"
 main = "worker.js"
 compatibility_date = "2025-09-01"
+compatibility_flags = ["nodejs_compat"]
 workers_dev = true
+
+# server/src runs unchanged: "express" is the small router next to this file, "ws" is only needed on Node.
+[alias]
+express = "./express.js"
+ws = "./express.js"
 
 [[durable_objects.bindings]]
 name = "FEED"

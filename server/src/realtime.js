@@ -2,9 +2,8 @@
 /* Echtzeit über WebSocket (/ws): Anwesenheit, Emotes, geänderte Looks, geteiltes Inventar, Gruppen-Chat und -Sprache.
    Chat und Sprache werden nur weitergereicht, nie gespeichert.
    Anmeldung mit der ersten Nachricht {type:'auth', token}, damit das Token nie in Adressen oder Logs steht. */
-const { WebSocketServer } = require('ws');
-const { findSession, uuid: cleanUuid } = require('./security.js');
-const { areFriends, friendIds, ownedByPlayer } = require('./players.js');
+const { findSession, mcName, uuid: cleanUuid } = require('./security.js');
+const { friendIds, ownedByPlayer } = require('./players.js');
 const { mayEmote } = require('./catalog.js');
 
 const MAX_WATCH = 100;
@@ -27,6 +26,7 @@ function cleanItems(items) {
 
 function createHub(db, { heartbeat = 30000 } = {}) {
   const online = new Map(); // uuid -> Verbindung
+  const sockets = new Set();
 
   const send = (socket, message) => { if (socket?.readyState === 1) socket.send(JSON.stringify(message)); };
   const notify = (uuid, message) => send(online.get(uuid), message);
@@ -36,6 +36,7 @@ function createHub(db, { heartbeat = 30000 } = {}) {
     for (const friend of await friendIds(db, socket.uuid)) {
       notify(friend, { type: 'presence', uuid: socket.uuid, online: isOnline, server: isOnline ? socket.server : null });
     }
+    for (const mate of groupmates(socket.uuid)) notify(mate, { type: 'group-changed' });
   }
 
   /* Gruppe je Verbindung (Mitglieder-UUIDs), für Chat und Sprache ohne Datenbank-Abfrage je Paket */
@@ -44,7 +45,13 @@ function createHub(db, { heartbeat = 30000 } = {}) {
     for (const [id, members] of groups) for (const u of uuids) members.delete(u);
     if (groupId) groups.set(groupId, new Set(uuids));
     for (const [id, members] of groups) if (!members.size) groups.delete(id);
+    // wer nicht mehr in derselben Gruppe ist, schaut auch nicht mehr zu
+    for (const socket of online.values()) {
+      const mates = groupmates(socket.uuid);
+      for (const target of socket.invWatch) if (!mates.includes(target)) { socket.invWatch.delete(target); tellWatched(target); }
+    }
   }
+  const tellWatched = (target) => notify(target, { type: 'inv-wanted', count: [...online.values()].filter((s) => s.invWatch.has(target)).length });
   const groupmates = (uuid) => {
     for (const members of groups.values()) if (members.has(uuid)) return [...members].filter((m) => m !== uuid);
     return [];
@@ -61,6 +68,7 @@ function createHub(db, { heartbeat = 30000 } = {}) {
     },
     async status(socket, m) {
       socket.server = typeof m.server === 'string' && m.server.length <= 80 ? m.server : null;
+      socket.game = mcName(m.game); // Name im Spiel, falls er vom Aetheris-Namen abweicht
       await presence(socket, true);
     },
     async watch(socket, m) {
@@ -76,38 +84,38 @@ function createHub(db, { heartbeat = 30000 } = {}) {
       }
       for (const other of watchersOf(socket.uuid)) send(other, { type: 'emote', uuid: socket.uuid, id });
     },
-    /* „Ich will das Inventar dieses Freundes sehen“ (oder nicht mehr) */
+    /* „Ich will das Inventar dieses Gruppenmitglieds sehen“ (oder nicht mehr) */
     async 'inv-watch'(socket, m) {
       const target = cleanUuid(m.uuid);
       if (!target) return;
-      if (m.on && await areFriends(db, socket.uuid, target)) socket.invWatch.add(target);
+      if (m.on && groupmates(socket.uuid).includes(target)) socket.invWatch.add(target);
       else socket.invWatch.delete(target);
-      const count = [...online.values()].filter((s) => s.invWatch.has(target)).length;
-      notify(target, { type: 'inv-wanted', count });
+      tellWatched(target);
     },
-    /* Nur weiterreichen, nie speichern; nur an Freunde, die gerade zuschauen */
+    /* Nur weiterreichen, nie speichern; nur an Mitglieder derselben Gruppe, die gerade zuschauen */
     async inventory(socket, m) {
       const items = cleanItems(m.items);
       if (!items) return;
       const selected = Number.isInteger(m.selected) && m.selected >= 0 && m.selected <= 8 ? m.selected : 0; // Platz der Haupthand
-      for (const other of online.values()) {
-        if (other.invWatch.has(socket.uuid) && await areFriends(db, socket.uuid, other.uuid)) send(other, { type: 'inventory', uuid: socket.uuid, items, selected });
+      for (const mate of groupmates(socket.uuid)) {
+        if (online.get(mate)?.invWatch.has(socket.uuid)) notify(mate, { type: 'inventory', uuid: socket.uuid, items, selected });
       }
     },
+    ping() {}, // Lebenszeichen: jede Nachricht zählt (seen), Cloudflare kann selbst keine Pings senden
   };
 
-  const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
-
-  wss.on('connection', (socket) => {
-    Object.assign(socket, { uuid: null, server: null, watch: new Set(), invWatch: new Set(), alive: true, budget: 40, voice: VOICE_PER_SECOND, queue: Promise.resolve() });
-    const refill = setInterval(() => {
-      socket.budget = Math.min(40, socket.budget + 20);
-      socket.voice = VOICE_PER_SECOND;
-    }, 1000);
+  /* Eine neue Verbindung: ws (Node) oder der Adapter in events-worker/ */
+  function connect(socket) {
+    sockets.add(socket);
+    Object.assign(socket, { uuid: null, server: null, game: null, watch: new Set(), invWatch: new Set(), seen: Date.now(), refilled: Date.now(), budget: 40, voice: VOICE_PER_SECOND, queue: Promise.resolve() });
     const deadline = setTimeout(() => { if (!socket.uuid) socket.close(4001, 'auth'); }, 10000);
-    socket.on('pong', () => (socket.alive = true));
+    socket.on('pong', () => (socket.seen = Date.now()));
     socket.on('error', () => socket.terminate());
     socket.on('message', (data, binary) => {
+      const now = Date.now(), seconds = (now - socket.refilled) / 1000;
+      socket.seen = socket.refilled = now;
+      socket.budget = Math.min(40, socket.budget + seconds * 20);
+      socket.voice = Math.min(VOICE_PER_SECOND, socket.voice + seconds * VOICE_PER_SECOND);
       // Sprache: Binärpaket an alle Gruppenmitglieder, vorne die UUID des Sprechers (36 Zeichen); eigenes Budget
       if (binary) {
         if (!socket.uuid || --socket.voice < 0 || data.length > MAX_VOICE) return;
@@ -141,36 +149,39 @@ function createHub(db, { heartbeat = 30000 } = {}) {
       }).catch((error) => console.error('ws:', error.message));
     });
     socket.on('close', () => {
-      clearInterval(refill);
+      sockets.delete(socket);
       clearTimeout(deadline);
       if (socket.uuid && online.get(socket.uuid) === socket) {
         online.delete(socket.uuid);
-        for (const target of socket.invWatch) notify(target, { type: 'inv-wanted', count: [...online.values()].filter((s) => s.invWatch.has(target)).length });
+        for (const target of socket.invWatch) tellWatched(target);
         presence(socket, false).catch(() => {});
       }
     });
-  });
+  }
 
   const beat = setInterval(() => {
-    for (const socket of wss.clients) {
-      if (!socket.alive) { socket.terminate(); continue; }
-      socket.alive = false;
-      socket.ping();
+    for (const socket of sockets) {
+      if (Date.now() - socket.seen > heartbeat * 5) socket.terminate();
+      else socket.ping();
     }
   }, heartbeat);
-  beat.unref();
+  beat.unref?.();
 
   return {
+    connect,
     attach(server) {
+      const { WebSocketServer } = require('ws');
+      const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
       server.on('upgrade', (request, socket, head) => {
         if (request.url !== '/ws') return socket.destroy();
-        wss.handleUpgrade(request, socket, head, (ws) => wss.emit('connection', ws, request));
+        wss.handleUpgrade(request, socket, head, connect);
       });
     },
     notify,
     setGroup,
     isOnline: (uuid) => online.has(uuid),
     serverOf: (uuid) => online.get(uuid)?.server ?? null,
+    gameOf: (uuid) => online.get(uuid)?.game ?? null,
     /* Kauf auf der Website: verknüpfte Minecraft-Konten holen ihre Liste neu, damit das Spiel sofort passt */
     async ownedChanged(userId) {
       for (const { uuid } of await db.query('SELECT uuid FROM players WHERE user_id = $1', [userId])) notify(uuid, { type: 'owned-changed' });
@@ -181,8 +192,7 @@ function createHub(db, { heartbeat = 30000 } = {}) {
     },
     close() {
       clearInterval(beat);
-      for (const socket of wss.clients) socket.terminate();
-      wss.close();
+      for (const socket of sockets) socket.terminate();
     },
   };
 }

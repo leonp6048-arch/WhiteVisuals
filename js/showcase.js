@@ -34,7 +34,7 @@
   const WIDGETS = () => ({
     bar: '<div class="g-row"><b class="g-violet">Skyline_</b><span><b data-live="fps">60</b> FPS</span><span><b>29</b> ms</span><span data-live="clock">00:00</span></div>',
     coords: '<div class="g-row"><span data-live="xyz">x 0 y 0 z 0</span><span><b>20.0</b> TPS</span><span><b>0.0</b> BPS</span></div>',
-    stats: `<ul>${list([[t('sh.sat'), '18.4'], [t('sh.cooldown'), '2.1 s'], [t('sh.deathpoint'), '142 m']])}</ul>`,
+    stats: `<ul>${list([[t('sh.sat'), '18.4'], [t('sh.deathpoint'), '142 m']])}</ul>`,
     target: `<div class="g-target"><canvas class="avatar" data-view="face"></canvas><div><b>Dummy</b><div class="bar"><i data-live="healthbar"></i></div><small><span data-live="health">20.0</span> ${t('pv.health')} · ${t('pv.armor')} 16 · 6,0 m</small></div></div>`,
     score: `<strong>Aetheris</strong><ul>${list([[t('sh.rank'), 'Elite', 'g-violet'], [t('sh.coins'), '3 374', 'g-gold'], [t('sh.hits'), '<span data-live="hits">0</span>', 'g-green'], [t('sh.kills'), '<span data-live="kills">0</span>', 'g-red']])}</ul>`,
     potions: `<ul>${list([[t('pv.speed'), '1:24', 'g-cyan'], [t('pv.night'), '4:02', 'g-violet'], [t('pv.strength'), '0:37', 'g-red']])}</ul>`,

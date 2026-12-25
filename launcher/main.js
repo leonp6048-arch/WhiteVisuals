@@ -56,9 +56,22 @@ async function loadSession() {
   }
 }
 let session = { token: null, me: null, beta: false, state: 'out' }; // out | checking | in | offline
+let player = null; // Spieler-Sitzung dieses Kontos für Freunde: { token, uuid, name }
 let msLogin = null; // laufende Microsoft-Anmeldung: { userCode, url, cancelled }
 
 const api = (method, route, body) => account.call(release.server, method, route, { token: session.token, body });
+
+/* Freunde gehören zum Spieler des Kontos; dessen Token wird bei Bedarf geholt und einmal erneuert */
+const newPlayer = () => api('POST', '/api/me/player');
+async function playerApi(method, route, body) {
+  for (let retry = false; ; retry = true) {
+    player ??= await newPlayer();
+    try { return await account.call(release.server, method, route, { token: player.token, body }); } catch (error) {
+      if (error.code !== 'expired' || retry) throw error;
+      player = null;
+    }
+  }
+}
 
 /* Konto neu laden; abgelaufene Anmeldung = abmelden, ohne Netz = letzter Stand bleibt */
 async function refreshAccount() {
@@ -77,6 +90,7 @@ async function refreshAccount() {
 
 function signOut() {
   session = { token: null, me: null, beta: false, state: 'out' };
+  player = null;
   saveSession(null).catch(() => {});
 }
 
@@ -121,7 +135,7 @@ function snapshot() {
     appVersion: VERSION,
     updates,
     canSend: Boolean(release.server),
-    account: { state: session.state, me: session.me, beta: session.beta, mayPlay: account.mayPlay(session.me), required: account.ACCOUNT_REQUIRED },
+    account: { state: session.state, me: session.me, beta: session.beta, mayPlay: account.mayPlay(session.me) },
     server: release.server,
     ms: { setUp: Boolean(release.msClientId), pending: msLogin && !msLogin.cancelled ? { userCode: msLogin.userCode, url: msLogin.url } : null },
   };
@@ -171,9 +185,10 @@ handle('open', async (key) => {
   if (!fs.existsSync(target) || !fs.statSync(target).isDirectory()) return { error: 'noFolder' };
   return (await shell.openPath(target)) ? { error: 'noFolder' } : { ok: true };
 });
-handle('login', async (login, password) => {
+async function signIn(route, body) {
   try {
-    const result = await account.call(release.server, 'POST', '/api/auth/login', { body: { login: String(login || ''), password: String(password || '') } });
+    const result = await account.call(release.server, 'POST', route, { body });
+    player = null;
     session = { token: result.token, me: result.me, beta: false, state: 'in' };
     try { await saveSession(result.token); } catch { /* nur für diese Sitzung */ }
     await refreshAccount();
@@ -181,6 +196,14 @@ handle('login', async (login, password) => {
   } catch (error) {
     return { error: error.code || 'offline' };
   }
+}
+handle('login', (login, password) => signIn('/api/auth/login', { login: String(login || ''), password: String(password || '') }));
+/* Nur Name und Passwort; die Zustimmung kommt aus dem Häkchen im Formular */
+handle('register', (name, password, terms) => signIn('/api/auth/register', { name: String(name || ''), password: String(password || ''), termsAccepted: terms === true }));
+handle('deleteAccount', async (password) => {
+  try { await api('DELETE', '/api/me', { password: String(password || '') }); } catch (error) { return { error: error.code || 'offline' }; }
+  signOut();
+  return { ok: true };
 });
 handle('logout', async () => {
   try { await api('POST', '/api/auth/logout'); } catch { /* lokal trotzdem abmelden */ }
@@ -188,12 +211,22 @@ handle('logout', async () => {
   return snapshot();
 });
 handle('refreshAccount', async () => { await refreshAccount(); return snapshot(); });
-handle('website', (hash) => shell.openExternal(`${release.server}/${/^#[\w-]*$/.test(hash) ? hash : ''}`));
-handle('friends', async () => {
-  try { return await api('GET', '/api/me/friends'); } catch (error) { return { error: error.code || 'offline' }; }
+handle('website', (hash) => shell.openExternal(`${release.site}/${/^(#[\w-]*|[a-z]+\.html)$/.test(hash) ? hash : ''}`));
+/* Freunde: Liste, Anfrage an einen Aetheris-Namen, annehmen, ablehnen oder entfernen; jede Antwort ist die neue Liste */
+const cleanUuid = (uuid) => String(uuid).replace(/[^0-9a-f-]/gi, '');
+const FRIENDS = {
+  list: () => ['GET', '/api/mc/friends'],
+  add: (name) => ['POST', '/api/mc/friends/request', { name: String(name || '').trim() }],
+  accept: (uuid) => ['POST', '/api/mc/friends/accept', { uuid: cleanUuid(uuid) }],
+  remove: (uuid) => ['DELETE', `/api/mc/friends/${cleanUuid(uuid)}`],
+};
+handle('friends', async (action, value) => {
+  if (!Object.hasOwn(FRIENDS, action)) return { error: 'server' };
+  if (!session.token) return { error: 'signedOut' };
+  try { return await playerApi(...FRIENDS[action](value)); } catch (error) { return { error: error.code || 'offline' }; }
 });
 handle('unlink', async (uuid) => {
-  try { session.me = await api('DELETE', `/api/me/players/${String(uuid).replace(/[^0-9a-f-]/gi, '')}`); } catch (error) { return { error: error.code || 'offline' }; }
+  try { session.me = await api('DELETE', `/api/me/players/${cleanUuid(uuid)}`); } catch (error) { return { error: error.code || 'offline' }; }
   return snapshot();
 });
 /* Microsoft: Code anzeigen, Seite öffnen, auf Bestätigung warten, dann das Minecraft-Konto beim Server verknüpfen */
@@ -237,7 +270,9 @@ handle('play', async () => {
     if (full) {
       // Aetheris account data is separate from the local offline Minecraft identity.
       account.writeOwned(instance, session.me, session.beta);
-      try { account.writeLinkCode(instance, (await api('POST', '/api/me/link-code')).code); } catch (error) { log('Verknüpfungscode:', error.code || ''); }
+      let own = null;
+      if (session.token) try { own = await newPlayer(); } catch (error) { log('Online-Sitzung:', error.code || ''); }
+      account.writeGameSession(instance, own);
       progress(50);
       await mc.installShaders(instance, settings); // Sodium, Iris und Complementary von Modrinth (je nach Variante)
       await mc.installHmi(instance); // Hold My Items und Not Enough Animations immer; an/aus schaltet die Mod im Spiel

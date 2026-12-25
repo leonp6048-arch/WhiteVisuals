@@ -2,45 +2,33 @@ package de.whitevisuals;
 
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.input.CharInput;
 import net.minecraft.client.input.KeyInput;
-import net.minecraft.sound.SoundCategory;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * Gruppe: erstellen (Name, Farbe), Einladungen annehmen, Freunde einladen, Mitglieder mit Sprech-Anzeige,
- * Gruppen-Chat, eigene Position an alle, verlassen. Glaskarte wie das Freunde-Menü.
+ * Gruppe: erst erstellen, dann Freunde hinzufügen. Nur untereinander gibt es Wegpunkte, das Inventar im Esc-Menü, Chat und Sprache.
  */
-public final class GroupScreen extends Screen {
-    private static final int W = 280, ROW = 18, WHITE = 0xFFFFFFFF, SOFT = 0xFF9C9CA6, DIM = 0xFFA2A2AE;
+public final class GroupScreen extends PanelScreen {
+    private static final int TALL = 20;
     private static final String[] COLORS = {"#4dff88", "#4fe3ff", "#8f7bff", "#ff74d4", "#ff4d5e", "#ffd23f", "#ffffff"};
-    private final Screen parent;
     private String name = "", message = "", color = COLORS[0];
-    private int focus = 0; // 0 Name bzw. Nachricht
-    private final List<Spot> spots = new ArrayList<>();
-    private final long opened = System.currentTimeMillis();
-
-    private record Spot(float x, float y, float w, float h, Runnable action) {}
 
     public GroupScreen(Screen parent) {
-        super(Text.translatable("whitevisuals.group.title"));
-        this.parent = parent;
-    }
-
-    private static String tr(String key, Object... args) {
-        return Text.translatable(key, args).getString();
+        super("whitevisuals.group.title", parent);
+        focus = 0;
     }
 
     private static Online online() {
-        return OnlineClient.online != null && OnlineClient.online.online() ? OnlineClient.online : null;
+        return FriendsScreen.online();
     }
 
-    private static int rgb(String hex) {
+    static int rgb(String hex) {
         try {
             return Integer.parseInt(hex.substring(1), 16);
         } catch (RuntimeException odd) {
@@ -49,90 +37,177 @@ public final class GroupScreen extends Screen {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
-        spots.clear();
+    void draw(DrawContext context, float x, float y, float w, float h, long now) {
         Online online = online();
         Online.Group group = online == null ? null : online.group;
-        float appear = Math.min(1, (System.currentTimeMillis() - opened) / 220f);
-        int accent = group != null ? rgb(group.color()) : rgb(color);
-        List<Online.Friend> invitable = new ArrayList<>();
-        if (online != null && group != null) for (Online.Friend f : online.friends) if (f.state().equals("accepted") && !group.has(f.uuid())) invitable.add(f);
-        int rows = group == null ? Math.max(1, online == null ? 1 : online.invites.size()) : group.members().size() + Math.min(4, invitable.size()) + 6;
-        float h = 70 + rows * ROW, x = (width - W) / 2f, y = Math.max(8, (height - h) / 2) + (1 - appear) * 8;
-        Ui.card(context, x, y, W, h, 12, 0xFFFFFF, 0.95f * appear);
-        Ui.icon(context, Ui.Icon.PERSON, x + 12, y + 11, 9, 0xFF000000 | accent);
-        Ui.bold(context, group != null ? group.name() : tr("whitevisuals.group.title"), x + 25, y + 12, WHITE);
-        context.fill(Math.round(x + 12), Math.round(y + 27), Math.round(x + W - 12), Math.round(y + 28), 0x14FFFFFF);
-        float ly = y + 36;
+        Ui.icon(context, Ui.Icon.GROUP, x + PAD, y + 5, 7, group == null ? WHITE : 0xFF000000 | rgb(group.color()));
+        Ui.bold(context, group == null ? tr("whitevisuals.group.title") : group.name(), x + PAD + 11, y + 4.5f, WHITE);
+        state(context, x, y, w, group == null ? FriendsScreen.connection() : group.members().size() + " / 8", online != null ? 0xFF000000 | GREEN : DIM);
+        if (group != null) inside(context, online, group, x, y + HEAD, w, h - HEAD, now);
+        else outside(context, online, x, y + HEAD, w, h - HEAD, now);
+    }
+
+    /** Noch keine Gruppe: erstellen oder eine Einladung annehmen */
+    private void outside(DrawContext context, Online online, float x, float y, float w, float h, long now) {
+        float left = x + PAD, right = x + w - PAD;
         if (online == null) {
-            Ui.text(context, tr("whitevisuals.friends.offlinehint"), x + 12, ly + 4, DIM);
+            lines(context, tr("whitevisuals.friends.offlinehint"), left, y + 8, w - 2 * PAD);
             return;
         }
-        if (group == null) {
-            // Neue Gruppe: Name, Farbe, Erstellen
-            field(context, x + 12, ly, 128, name, "whitevisuals.group.name", 0);
-            float cx = x + 146;
-            for (String c : COLORS) {
-                boolean chosen = c.equals(color);
-                Ui.round(context, cx, ly + 3, 10, 10, 5, 0xFF000000 | rgb(c));
-                if (chosen) Ui.outline(context, cx - 1.5f, ly + 1.5f, 13, 13, 6.5f, WHITE);
-                spots.add(new Spot(cx - 1, ly + 1, 12, 14, () -> color = c));
-                cx += 13;
+        String create = tr("whitevisuals.group.create");
+        float bx = right - buttonWidth(create), dots = bx - 6 - COLORS.length * 12;
+        field(context, 0, left, y + 4, dots - 6 - left, name, tr("whitevisuals.group.name"), now);
+        for (int i = 0; i < COLORS.length; i++) {
+            String c = COLORS[i];
+            float cx = dots + i * 12;
+            Ui.round(context, cx + 2, y + 7.5f, 8, 8, 4, 0xFF000000 | rgb(c));
+            if (c.equals(color)) Ui.outline(context, cx, y + 5.5f, 12, 12, 6, WHITE);
+            hit(cx, y + 4, 12, 15, () -> color = c);
+        }
+        button(context, bx, y + 4, create, true, this::create);
+        float ly = lines(context, tr("whitevisuals.group.what"), left, y + 27, w - 2 * PAD - 8) + 8;
+        for (Online.Invite invite : online.invites) {
+            Ui.round(context, left, ly + 1, right - left, TALL - 2, 4.5f, 0x16FFFFFF);
+            float mid = ly + TALL / 2f, cx = right - 5;
+            String yes = tr("whitevisuals.friends.accept"), no = tr("whitevisuals.friends.decline");
+            cx -= choiceWidth(yes);
+            choice(context, cx, mid - 7, Ui.Icon.CHECK, yes, GREEN, () -> {
+                online.joinGroup(invite.id());
+                sound(true);
+            });
+            cx -= choiceWidth(no) + 4;
+            choice(context, cx, mid - 7, Ui.Icon.CLOSE, no, RED, () -> {
+                online.declineGroup(invite.id());
+                sound(false);
+            });
+            Ui.icon(context, Ui.Icon.GROUP, left + 6, mid - 4, 8, WHITE);
+            Ui.bold(context, invite.name(), left + 20, mid - 4.3f, WHITE);
+            float tx = left + 26 + Ui.boldWidth(invite.name());
+            Ui.text(context, Ui.fit(tr("whitevisuals.group.from", invite.from()), cx - 6 - tx), tx, mid - 4.3f, SOFT);
+            ly += TALL;
+        }
+    }
+
+    /** Text auf mehrere Zeilen; gibt das Ende zurück */
+    private static float lines(DrawContext context, String text, float x, float y, float w) {
+        StringBuilder line = new StringBuilder();
+        for (String word : text.split(" ")) {
+            if (!line.isEmpty() && Ui.width(line + " " + word) > w) {
+                Ui.text(context, line.toString(), x, y, SOFT);
+                line.setLength(0);
+                y += 10;
             }
-            button(context, mouseX, mouseY, x + W - 12 - 36, ly, 36, "+", this::create);
-            ly += 24;
-            Ui.text(context, tr("whitevisuals.group.invites"), x + 12, ly, SOFT);
-            ly += 12;
-            if (online.invites.isEmpty()) Ui.text(context, tr("whitevisuals.group.noinvites"), x + 12, ly + 4, DIM);
-            for (Online.Invite invite : online.invites) {
-                Ui.round(context, x + 8, ly, W - 16, ROW - 2, 6, 0x0DFFFFFF);
-                Ui.text(context, invite.name() + "  ·  " + invite.from(), x + 16, ly + 4.5f, WHITE);
-                button(context, mouseX, mouseY, x + W - 82, ly + 1, 52, tr("whitevisuals.group.join"), () -> online.joinGroup(invite.id()), 14);
-                icon(context, mouseX, mouseY, Ui.Icon.CLOSE, x + W - 26, ly, () -> online.declineGroup(invite.id()));
-                ly += ROW;
-            }
-            return;
+            line.append(line.isEmpty() ? "" : " ").append(word);
         }
-        // Mitglieder: online, spricht gerade, Besitzer
-        for (Online.Member member : group.members()) {
-            boolean me = member.name().equalsIgnoreCase(client.getSession().getUsername());
-            boolean speaking = me ? Voice.talking() : Voice.speaking(member.uuid());
-            Ui.round(context, x + 8, ly, W - 16, ROW - 2, 6, speaking ? Ui.alpha(accent, 0.22f) : 0x0DFFFFFF);
-            Ui.round(context, x + 14, ly + 6, 5, 5, 2.5f, member.online() ? 0xFF4DFF88 : 0xFF55555E);
-            Ui.bold(context, member.name(), x + 25, ly + 4.5f, member.uuid().equals(group.owner()) ? 0xFF000000 | accent : WHITE);
-            if (speaking) Ui.icon(context, Ui.Icon.MIC, x + W - 26, ly + 4, 8, 0xFF000000 | accent);
-            ly += ROW;
-        }
-        // Freunde einladen
-        for (Online.Friend friend : invitable.subList(0, Math.min(4, invitable.size()))) {
-            Ui.text(context, friend.name(), x + 16, ly + 4.5f, SOFT);
-            button(context, mouseX, mouseY, x + W - 82, ly + 1, 70, tr("whitevisuals.group.invite"), () -> {
-                online.inviteToGroup(friend.uuid());
-                Sounds.play(true, volume());
-            }, 14);
-            ly += ROW;
-        }
-        // Chat: letzte Nachrichten und Eingabe
-        ly += 4;
+        Ui.text(context, line.toString(), x, y, SOFT);
+        return y + 10;
+    }
+
+    private void inside(DrawContext context, Online online, Online.Group group, float x, float y, float w, float h, long now) {
+        float left = x + PAD, right = x + w - PAD, wide = right - left;
+        List<Online.Friend> invitable = new ArrayList<>();
+        for (Online.Friend f : online.friends) if (f.state().equals("accepted") && !group.has(f.uuid())) invitable.add(f);
+        List<Online.Waypoint> points = online.waypoints.stream().filter(p -> !p.quick()).toList();
+
+        // Mitglieder, Freunde zum Hinzufügen, Wegpunkte der Gruppe; unten Chat und Aktionen
         List<Text> log = OnlineClient.groupLog();
-        for (Text line : log.subList(Math.max(0, log.size() - 3), log.size())) {
-            context.drawTextWithShadow(textRenderer, line, Math.round(x + 12), Math.round(ly + 3), WHITE);
-            ly += 12;
+        int said = Math.min(3, log.size());
+        float top = y + 3, bottom = y + h - 41 - said * 10;
+        float content = group.members().size() * TALL + 14 + Math.max(1, invitable.size()) * TALL + (points.isEmpty() ? 0 : 14 + points.size() * TALL);
+        float ry = top - scrolled(context, x, top, w, bottom, content);
+        int from = spots.size();
+        for (Online.Member member : group.members()) {
+            member(context, online, group, member, left, ry, wide);
+            ry += TALL;
         }
-        ly = y + h - 58;
-        field(context, x + 12, ly, W - 24 - 50, message, "whitevisuals.group.message", 0);
-        button(context, mouseX, mouseY, x + W - 58, ly, 46, tr("whitevisuals.group.send"), this::send);
-        ly += 22;
-        button(context, mouseX, mouseY, x + 12, ly, 120, tr("whitevisuals.group.sharepos"), this::sharePosition);
-        button(context, mouseX, mouseY, x + W - 92, ly, 80, tr("whitevisuals.group.leave"), () -> {
+        ry = title(context, "whitevisuals.group.add", left, ry);
+        if (invitable.isEmpty()) {
+            Ui.text(context, tr("whitevisuals.group.nofriends"), left + 5, ry + 5.7f, DIM);
+            ry += TALL;
+        }
+        for (Online.Friend friend : invitable) {
+            row(context, left, ry, wide);
+            float mid = ry + TALL / 2f;
+            face(context, friend.game().isEmpty() ? friend.name() : friend.game(), left + 5, mid - 5, friend.online());
+            Ui.bold(context, friend.name(), left + 20, mid - 4.3f, friend.online() ? WHITE : SOFT);
+            String label = tr("whitevisuals.group.invite");
+            button(context, right - 5 - buttonWidth(label), mid - 7.5f, label, false, () -> {
+                online.inviteToGroup(friend.uuid());
+                sound(true);
+            });
+            ry += TALL;
+        }
+        if (!points.isEmpty()) ry = title(context, "whitevisuals.group.points", left, ry);
+        for (Online.Waypoint point : points) {
+            row(context, left, ry, wide);
+            float mid = ry + TALL / 2f;
+            Ui.icon(context, Ui.Icon.PIN, left + 6, mid - 4, 8, 0xFF000000 | rgb(group.color()));
+            Ui.bold(context, point.name(), left + 20, mid - 4.3f, WHITE);
+            Ui.text(context, point.x() + "  " + point.y() + "  " + point.z(), left + 26 + Ui.boldWidth(point.name()), mid - 4.3f, SOFT);
+            icon(context, Ui.Icon.CLOSE, right - 14, mid, () -> {
+                online.dismiss(point);
+                sound(false);
+            });
+            String keep = tr("whitevisuals.group.keep");
+            button(context, right - 21 - buttonWidth(keep), mid - 7.5f, keep, false, () -> keep(online, point));
+            ry += TALL;
+        }
+        if (my < top || my >= bottom) while (spots.size() > from) spots.removeLast();
+        context.disableScissor();
+
+        float ly = y + h - 38 - said * 10;
+        for (Text line : log.subList(log.size() - said, log.size())) {
+            Ui.text(context, Ui.fit(line.getString(), wide), left, ly, SOFT);
+            ly += 10;
+        }
+        ly = y + h - 36;
+        String send = tr("whitevisuals.group.send"), share = tr("whitevisuals.group.sharepos"), leave = tr("whitevisuals.group.leave");
+        field(context, 0, left, ly, wide - buttonWidth(send) - 3, message, tr("whitevisuals.group.message"), now);
+        button(context, right - buttonWidth(send), ly, send, false, this::send);
+        ly += 17;
+        button(context, left, ly, share, true, this::sharePosition);
+        choice(context, right - choiceWidth(leave), ly + 0.5f, Ui.Icon.CLOSE, leave, RED, () -> {
             online.leaveGroup();
-            Sounds.play(false, volume());
+            sound(false);
         });
-        String key = Visuals.settings.enabled("group") ? tr("whitevisuals.group.talkhint",
-            Keys.name(Math.round(Visuals.settings.number("group.talk"))))
-            : tr("whitevisuals.group.moduleoff");
-        Ui.text(context, Voice.micFailed() ? tr("whitevisuals.group.nomic") : key, x + 12, y + h - 13, DIM);
+        String talk = Voice.micFailed() ? tr("whitevisuals.group.nomic") : Visuals.on("group")
+            ? tr("whitevisuals.group.talkhint", Keys.name(Math.round(Visuals.settings.number("group.talk")))) : tr("whitevisuals.group.moduleoff");
+        float hx = left + buttonWidth(share) + 7;
+        Ui.text(context, Ui.fit(talk, right - choiceWidth(leave) - 6 - hx), hx, ly + 3.4f, DIM);
+    }
+
+    private static float title(DrawContext context, String key, float x, float y) {
+        Ui.text(context, tr(key), x + 1, y + 4, DIM);
+        return y + 14;
+    }
+
+    private void row(DrawContext context, float x, float y, float w) {
+        Ui.round(context, x, y + 1, w, TALL - 2, 4.5f, Ui.alpha(0xFFFFFF, over(x, y, w, TALL) ? 0.065f : 0.03f));
+    }
+
+    private void member(DrawContext context, Online online, Online.Group group, Online.Member member, float x, float y, float w) {
+        boolean me = member.uuid().equals(online.uuid()), speaking = me ? Voice.talking() : Voice.speaking(member.uuid());
+        row(context, x, y, w);
+        float mid = y + TALL / 2f, text = mid - 4.3f;
+        face(context, member.game().isEmpty() ? member.name() : member.game(), x + 5, mid - 5, member.online());
+        Ui.bold(context, member.name(), x + 20, text, member.online() ? WHITE : SOFT);
+        float tx = x + 26 + Ui.boldWidth(member.name());
+        if (me) Ui.text(context, tr("whitevisuals.group.you"), tx, text, DIM);
+        else if (!member.game().isEmpty() && !member.game().equalsIgnoreCase(member.name())) Ui.text(context, member.game(), tx, text, DIM);
+        String state = member.online() ? "Online" : tr("whitevisuals.friends.offline");
+        float right = x + w - 6 - Ui.width(state);
+        Ui.text(context, state, right, text, SOFT);
+        Ui.round(context, right - 7, mid - 1.5f, 3, 3, 1.5f, member.online() ? 0xFF000000 | GREEN : 0xFF55555E);
+        if (member.uuid().equals(group.owner())) Ui.icon(context, Ui.Icon.CROWN, right -= 19, mid - 3.5f, 7, SOFT);
+        if (speaking) Ui.icon(context, Ui.Icon.MIC, right - 12, mid - 3.5f, 7, 0xFF000000 | rgb(group.color()));
+    }
+
+    /** Wegpunkt aus der Gruppe zu den eigenen übernehmen */
+    private void keep(Online online, Online.Waypoint point) {
+        boolean here = client.world != null && client.world.getRegistryKey().getValue().toString().equals(point.dimension());
+        boolean added = here && Visuals.waypoints != null && Visuals.waypoints.add(client, Vec3d.ofBottomCenter(new BlockPos(point.x(), point.y(), point.z())), "meet");
+        if (added) online.dismiss(point);
+        sound(added);
     }
 
     private void create() {
@@ -140,83 +215,33 @@ public final class GroupScreen extends Screen {
         if (online == null || name.isBlank()) return;
         online.createGroup(name.strip(), color);
         name = "";
-        Sounds.play(true, volume());
+        sound(true);
     }
 
     private void send() {
-        if (message.isBlank() || client == null) return;
+        if (message.isBlank()) return;
         OnlineClient.sendGroupChat(client, "#" + message);
         message = "";
     }
 
     /** Eigene Position an alle anderen in der Gruppe */
     private void sharePosition() {
-        Online online = online();
-        if (online == null || client.player == null || client.world == null) return;
-        BlockPos at = client.player.getBlockPos();
-        var server = client.getCurrentServerEntry();
-        String address = server != null && Visuals.settings.on("online.presence") ? server.address : "";
-        online.share("group", at.getX(), at.getY(), at.getZ(), client.world.getRegistryKey().getValue().toString(), address, "");
-        Sounds.play(true, volume());
-    }
-
-    private void field(DrawContext context, float x, float y, float w, String value, String hint, int index) {
-        boolean active = focus == index;
-        Ui.round(context, x, y, w, 16, 6, active ? 0x22FFFFFF : 0x12FFFFFF);
-        Ui.outline(context, x, y, w, 16, 6, active ? 0xB3FFFFFF : 0x26FFFFFF);
-        boolean empty = value.isEmpty() && !active;
-        String shown = empty ? tr(hint) : value + (active && System.currentTimeMillis() / 500 % 2 == 0 ? "_" : "");
-        while (shown.length() > 1 && Ui.width(shown) > w - 12) shown = shown.substring(1);
-        Ui.text(context, shown, x + 7, y + 4, empty ? DIM : WHITE);
-        spots.add(new Spot(x, y, w, 16, () -> focus = index));
-    }
-
-    private void button(DrawContext context, int mouseX, int mouseY, float x, float y, float w, String label, Runnable action) {
-        button(context, mouseX, mouseY, x, y, w, label, action, 16);
-    }
-
-    private void button(DrawContext context, int mouseX, int mouseY, float x, float y, float w, String label, Runnable action, float h) {
-        Ui.round(context, x, y, w, h, 6, over(mouseX, mouseY, x, y, w, h) ? 0xFFFFFFFF : 0xE6FFFFFF);
-        Ui.bold(context, label, x + (w - Ui.boldWidth(label)) / 2, y + (h - 8) / 2, 0xFF000000);
-        spots.add(0, new Spot(x, y, w, h, action));
-    }
-
-    private void icon(DrawContext context, int mouseX, int mouseY, Ui.Icon icon, float x, float y, Runnable action) {
-        Ui.icon(context, icon, x, y + 4, 8, over(mouseX, mouseY, x - 3, y, 14, ROW - 2) ? WHITE : SOFT);
-        spots.add(0, new Spot(x - 3, y, 14, ROW - 2, action));
-    }
-
-    private static boolean over(double mx, double my, float x, float y, float w, float h) {
-        return mx >= x && mx < x + w && my >= y && my < y + h;
-    }
-
-    private float volume() {
-        return client.options.getSoundVolume(SoundCategory.MASTER);
-    }
-
-    @Override
-    public boolean mouseClicked(Click click, boolean doubled) {
-        for (Spot spot : List.copyOf(spots)) {
-            if (over(click.x(), click.y(), spot.x(), spot.y(), spot.w(), spot.h())) {
-                spot.action().run();
-                return true;
-            }
-        }
-        return super.mouseClicked(click, doubled);
+        if (client.player == null) return;
+        OnlineClient.shareWaypoint(client, client.player.getEntityPos(), "meet", true);
+        sound(true);
     }
 
     @Override
     public boolean keyPressed(KeyInput input) {
         int key = input.key();
         boolean inGroup = online() != null && online().group != null;
-        if (key == GLFW.GLFW_KEY_ESCAPE) {
-            close();
-        } else if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+        if (key == GLFW.GLFW_KEY_ESCAPE) close();
+        else if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
             if (inGroup) send();
             else create();
         } else if (key == GLFW.GLFW_KEY_BACKSPACE) {
-            if (inGroup && !message.isEmpty()) message = message.substring(0, message.length() - 1);
-            else if (!inGroup && !name.isEmpty()) name = name.substring(0, name.length() - 1);
+            if (inGroup) message = shorter(message);
+            else name = shorter(name);
         }
         return true;
     }
@@ -228,15 +253,5 @@ public final class GroupScreen extends Screen {
         if (inGroup && message.length() < 200) message += input.asString();
         else if (!inGroup && name.length() < 24) name += input.asString();
         return true;
-    }
-
-    @Override
-    public void close() {
-        client.setScreen(parent);
-    }
-
-    @Override
-    public boolean shouldPause() {
-        return false;
     }
 }

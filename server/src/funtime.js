@@ -47,7 +47,7 @@ function eventSource(token, request = fetch, clock = Date.now) {
     if (!token) return [503, {error:'not_configured'}];
     if (!pending && clock() >= next) pending = refresh().catch(e=>{ reason = 'network: ' + String(e?.message).slice(0,80); }).finally(()=>{pending=null;});
     if (pending) await pending;
-    if (!snapshot || clock()-snapshot.at > 90000) return [503, {error:'unavailable', reason}];
+    if (!snapshot || clock()-snapshot.at > 300000) return [503, {error:'unavailable', reason}];
     return [200, {events:snapshot.rows, ageMs:clock()-snapshot.at}];
   };
 }

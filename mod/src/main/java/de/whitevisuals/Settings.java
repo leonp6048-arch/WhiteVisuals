@@ -25,7 +25,7 @@ import java.util.stream.Stream;
  */
 public final class Settings {
     /** Gilt, solange noch nichts gespeichert wurde. */
-    static final Set<String> DEFAULTS = Set.of("nea", "holdmyitems", "island", "targethud", "targetfx", "outline", "mainmenu", "miniitems", "lowfire", "menuwaves", "customsounds", "shulker", "freelook", "totempop", "vanillaplus");
+    static final Set<String> DEFAULTS = Set.of("nea", "holdmyitems", "island", "targethud", "targetfx", "outline", "mainmenu", "miniitems", "lowfire", "menuwaves", "customsounds", "freelook", "totempop", "vanillaplus");
     static final int MAX_PRESETS = 12;
     private static final Pattern PRESET = Pattern.compile("[\\p{L}\\p{N}_-]([\\p{L}\\p{N} _-]{0,22}[\\p{L}\\p{N}_-])?");
     private static final long MAX_BYTES = 256 * 1024;
@@ -34,6 +34,8 @@ public final class Settings {
     private final Path file;
     private Set<String> modules = new LinkedHashSet<>(DEFAULTS);
     private Map<String, String> values = new TreeMap<>();
+    /** Mit Stern markierte Module; gehören zum Spieler, nicht zu einer Config */
+    private Set<String> favorites = new LinkedHashSet<>();
     private FileTime seen;
     private boolean dirty;
     /** Geprüfte Werte, damit get() im Bild nicht jedes Mal prüft; bei jeder Änderung geleert */
@@ -70,6 +72,16 @@ public final class Settings {
         if (!modules.remove(module)) modules.add(module);
         dirty = true;
         return chosen(module);
+    }
+
+    boolean favorite(String module) {
+        return favorites.contains(module);
+    }
+
+    boolean star(String module) {
+        if (!favorites.remove(module)) favorites.add(module);
+        dirty = true;
+        return favorite(module);
     }
 
     /** Gespeicherter Wert, sonst die Vorgabe. Ungültiges wird ignoriert. */
@@ -208,6 +220,11 @@ public final class Settings {
                     if (old != null && !old.equals("off") && !Sounds.RECORDED.contains(old)) nextValues.put(key, value);
                 });
             }
+            if (root.has("favorites")) { // fehlt in Configs: dann bleiben die eigenen
+                Set<String> starred = new LinkedHashSet<>();
+                for (JsonElement entry : root.getAsJsonArray("favorites")) starred.add(entry.getAsString());
+                favorites = starred;
+            }
             modules = nextModules;
             values = nextValues;
             clearCaches();
@@ -226,6 +243,9 @@ public final class Settings {
         } catch (IOException | RuntimeException broken) {
             root = new JsonObject();
         }
+        JsonArray starred = new JsonArray();
+        favorites.forEach(starred::add);
+        root.add("favorites", starred);
         if (!write(file, root)) return; // bleibt „dirty“ und wird beim nächsten Schließen erneut versucht
         try {
             seen = Files.getLastModifiedTime(file);

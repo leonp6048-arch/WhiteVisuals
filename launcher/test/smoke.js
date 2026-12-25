@@ -31,6 +31,12 @@ const ready = (async () => {
   const base = `http://127.0.0.1:${server.server.address().port}`;
   const created = await fetch(`${base}/api/auth/register`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'smoke@example.org', name: 'SmokeTest', password: 'geheim-12345', termsAccepted: true }) });
   if (created.status !== 201) throw new Error(`Testkonto: ${created.status}`);
+  // Zwei Freunde: einer fragt an, einer wird gefragt
+  global.call = async (method, route, token, body) => (await fetch(base + route, { method, headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) }, body: body && JSON.stringify(body) })).json();
+  global.friend = async (name) => {
+    const { token } = await global.call('POST', '/api/auth/register', null, { name, password: 'geheim-12345', termsAccepted: true });
+    return global.call('POST', '/api/me/player', token);
+  };
   fs.writeFileSync(process.env.WV_RELEASE, JSON.stringify({ server: base }));
   require('../main.js');
 })();
@@ -38,7 +44,7 @@ ready.catch((error) => { console.error(error); app.exit(1); });
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const finish = (code) => { try { fs.rmSync(temp, { recursive: true, force: true }); } catch { /* Windows hält Dateien noch offen */ } app.exit(code); };
-setTimeout(() => { console.error('Zeitüberschreitung'); finish(1); }, 90000);
+setTimeout(() => { console.error('Zeitüberschreitung'); finish(1); }, 120000);
 
 app.on('browser-window-created', (_, win) => {
   const problems = [];
@@ -50,55 +56,71 @@ app.on('browser-window-created', (_, win) => {
       const shot = async (name) => { await wait(1500); fs.writeFileSync(path.join(shots, `${name}.png`), (await win.webContents.capturePage()).toPNG()); };
       const saved = () => JSON.parse(fs.readFileSync(path.join(user, 'settings.json'), 'utf8'));
       await wait(1500);
-      assert.deepStrictEqual(await run('[typeof require, typeof process, Object.keys(window.launcher).length]'), ['undefined', 'undefined', 21], 'Oberfläche läuft abgeschottet');
+      assert.deepStrictEqual(await run('[typeof require, typeof process, Object.keys(window.launcher).length]'), ['undefined', 'undefined', 23], 'Oberfläche läuft abgeschottet');
       // Ohne Anmeldung: solange Konten pausiert sind (account.ACCOUNT_REQUIRED), kein Anmeldefenster und Spielen frei; sonst umgekehrt
       const required = require('../lib/account.js').ACCOUNT_REQUIRED;
-      assert.strictEqual(await run('!document.querySelector("#gate").hidden'), required, 'Anmeldefenster nur mit Kontopflicht');
-      if (required) assert.ok(await run('document.querySelector("#play").disabled'), 'ohne Konto kein Spielen');
-      else assert.ok(await run('!document.querySelector("#play").disabled'), 'Spielen ohne Konto');
+      assert.strictEqual(await run('document.querySelector("#play").disabled'), required, 'Spielen ohne Konto nur ohne Kontopflicht');
+      assert.ok(await run('document.querySelector(\'#tabs [data-page="account"]\').hidden'), 'ohne Anmeldung kein Konto-Reiter');
+      await click('[data-page="friends"]');
+      await shot('register');
+      await run(`{ const f = document.querySelector("#loginForm"); f.elements.login.value = "Neu_1"; f.elements.password.value = "geheim-12345"; f.requestSubmit(); }`);
+      await wait(300);
+      assert.match(await run('document.querySelector("#gateError").textContent'), /AGB/, 'ohne Häkchen kein Konto');
+      await click('[data-mode="login"]');
       await shot('login');
       await run(`{ const f = document.querySelector("#loginForm"); f.elements.login.value = "SmokeTest"; f.elements.password.value = "falsch-123"; f.requestSubmit(); }`);
       await wait(1500);
       assert.ok(await run('!document.querySelector("#gateError").hidden'), 'falsches Passwort gemeldet');
       await run(`{ const f = document.querySelector("#loginForm"); f.elements.login.value = "SmokeTest"; f.elements.password.value = "geheim-12345"; f.requestSubmit(); }`);
       await wait(2500);
-      assert.ok(await run('document.querySelector("#gate").hidden'), 'angemeldet');
+      assert.ok(await run('document.querySelector("#loginForm").hidden'), 'angemeldet');
       assert.ok(fs.existsSync(path.join(user, 'session.bin')), 'Sitzung gespeichert');
+      /* Freunde: eingehende Anfrage annehmen, selbst anfragen, unbekannter Name, Entfernen fragt nach */
+      await shot('friends-empty');
+      const [mia, leo, tom] = [await friend('Mia_Craft'), await friend('LeoNord'), await friend('Tom_77')];
+      for (const who of [mia, tom]) await call('POST', '/api/mc/friends/request', who.token, { name: 'smoketest' });
+      const ask = async (name) => { await run(`{ const f = document.querySelector("#friendForm"); f.elements.name.value = ${JSON.stringify(name)}; f.requestSubmit(); }`); await wait(700); };
+      await ask('Gibt_es_nicht');
+      assert.ok(await run('document.querySelector("#friendNote").classList.contains("bad")'), 'unbekannter Name gemeldet');
+      await ask('leonord');
+      assert.strictEqual((await call('GET', '/api/mc/friends', leo.token)).friends[0].state, 'incoming');
+      assert.strictEqual(await run('document.querySelector("#friendBadge").textContent'), '2');
+      await shot('friends-requests');
+      await click('[data-state="incoming"] [data-friend="accept"]');
+      await click('[data-state="incoming"] [data-friend="remove"]');
+      assert.deepStrictEqual(await run('[...document.querySelectorAll("#friendLists .friend")].map((f) => f.dataset.state)'), ['accepted', 'outgoing']);
+      await click('[data-state="accepted"] [data-friend="arm"]');
+      assert.strictEqual(await run('document.querySelectorAll("#friendLists .friend").length'), 2, 'erster Klick entfernt noch nichts');
+      await shot('friends');
       await click('[data-page="account"]');
       await wait(800);
       assert.strictEqual(await run('document.querySelector("#accName").textContent'), 'SmokeTest');
       assert.match(await run('document.querySelector("#accPlan").textContent'), /Beta/);
-      assert.match(await run('document.querySelector("#friends").textContent'), /Minecraft/);
       await shot('account');
       await click('[data-page="home"]');
-      assert.deepStrictEqual(await run('[...document.querySelectorAll("#tabs button")].map((b) => b.dataset.page)'), ['home', 'cosmetics', 'account', 'settings']);
+      assert.deepStrictEqual(await run('[...document.querySelectorAll("#tabs button")].map((b) => b.dataset.page)'), ['home', 'cosmetics', 'friends', 'account', 'settings']);
       assert.ok(await run('document.querySelector("#boot").classList.contains("gone")'), 'Startbild ist weg');
       await shot('home');
       assert.deepStrictEqual(await run('[...document.querySelectorAll("#versions button")].map((b) => b.dataset.version)'), ['26.3', '1.21.11', '1.16.5']);
-      for (const scene of ['spring', 'winter', 'saturn']) {
-        await click(`#scenes [data-scene="${scene}"]`);
-        await wait(900);
-        await shot(`home-${scene}`);
-      }
-      assert.strictEqual(await run('document.querySelector("#space").dataset.renderer'), 'webgl', 'Saturn läuft als Shader');
       await click('#versions [data-version="1.16.5"]');
-      assert.deepStrictEqual([saved().scene, saved().version], ['saturn', '1.16.5'], 'Hintergrund und Version gespeichert');
+      assert.deepStrictEqual([saved().version, await run('document.querySelector("#versions [aria-pressed=true]").dataset.version')], ['1.16.5', '1.16.5'], 'Version gespeichert und markiert');
       await click('#versions [data-version="1.21.11"]');
-      await click('#scenes [data-scene="aurora"]');
       // „Spielen“ startet Minecraft seit 0.4.11 direkt mit Java: hier nicht anklicken (lüde das ganze Spiel), nur den Zustand prüfen
       const ready = await run('!document.querySelector("#play").disabled');
       assert.match(await run('document.querySelector("#status").textContent'), ready ? /^Bereit/ : /Java 21|Mod-Datei/);
       assert.deepStrictEqual(fs.readdirSync(game), [], 'vor dem Spielen wird nichts in den Spielordner geschrieben');
       await click('[data-page="cosmetics"]');
       await click('[data-slot="wings"][data-id="sapphire"]');
+      await click('[data-cat="cape"]');
       await click('[data-slot="cape"][data-id="mono"]');
       assert.deepStrictEqual([saved().look.cape, saved().look.wings], ['mono', 'sapphire'], 'Beta: Shop-Stück gehört dir und wird gespeichert');
       await shot('cosmetics');
+      assert.ok(await run('new Promise((done) => { const i = new Image(); i.onload = () => done(true); i.onerror = () => done(false); i.src = `${window.WVoxel.core.ASSETS}cosmetics/cape/cape_mono.png`; })'), 'Cape-Texturen werden gefunden');
       await click('[data-page="settings"]');
-      // Die Pille liegt genau unter dem gewählten Reiter
+      // Die Fläche liegt genau unter dem gewählten Reiter
       await wait(600); // Gleitbewegung (0,45 s) abwarten
-      const gap = await run('(() => { const a = document.querySelector("#indicator").getBoundingClientRect(), b = document.querySelector("#tabs [aria-selected=true]").getBoundingClientRect(); return Math.abs(a.left - b.left) + Math.abs(a.width - b.width); })()');
-      assert.ok(gap < 2, `Reiter-Pille verrutscht: ${gap}`);
+      const gap = await run('(() => { const a = document.querySelector("#indicator").getBoundingClientRect(), b = document.querySelector("#tabs [aria-selected=true]").getBoundingClientRect(); return Math.abs(a.top - b.top) + Math.abs(a.height - b.height); })()');
+      assert.ok(gap < 2, `Reiter-Fläche verrutscht: ${gap}`);
       await shot('settings');
       // Updates ohne Schlüssel aus, Senden ohne Server gesperrt, Variante wird gespeichert
       assert.deepStrictEqual(await run('["#checkUpdates", "#sendReport", "#installUpdate"].map((s) => { const b = document.querySelector(s); return b.disabled || b.hidden; })'), [true, false, true]);
@@ -114,10 +136,16 @@ app.on('browser-window-created', (_, win) => {
       assert.deepStrictEqual([saved().lang, saved().theme], ['ru', 'light']);
       await shot('settings-light-ru');
       await click('[data-page="home"]');
+      await shot('home-light');
+      await click('#themes button');
+      await click('[data-page="home"]');
       await shot('home-ru');
-      // Fertig-Zustand mit abgehakten Schritten (nur Anzeige)
-      await run('document.querySelector("#steps").hidden = false; document.querySelectorAll("#steps li").forEach((li) => li.classList.add("done"))');
-      await shot('home-steps');
+      await click('#langs button');
+      // Start-Zustand (nur Anzeige)
+      await run('document.querySelector("#play").disabled = true; document.querySelector("#playText").textContent = "Wird gestartet …"; document.querySelector("#progress").hidden = false; document.querySelector("#progressBar").style.width = "64%"; document.querySelector("#progressText").textContent = "64 %"');
+      await shot('home-start');
+      win.setSize(940, 620);
+      await shot('home-small');
       assert.deepStrictEqual(problems, [], 'keine Warnungen oder Fehler in der Konsole');
       console.log(`Smoke-Test bestanden. Bilder: ${shots}`);
       finish(0);

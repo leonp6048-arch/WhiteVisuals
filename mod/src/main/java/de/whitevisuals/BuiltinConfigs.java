@@ -27,17 +27,17 @@ final class BuiltinConfigs {
     static final Map<String, Config> CONFIGS = new LinkedHashMap<>();
 
     static {
-        CONFIGS.put("DonutSMP", new Config(join(BASE, "compass", "targethud", "totems", "totempop", "cooldowns", "saturation", "lowhp", "paperdoll",
-                "killfx", "damagenumbers", "healthbar", "hitcolor", "waypoints", "shulker", "itemphysics", "potionfx", "cape"),
+        CONFIGS.put("DonutSMP", new Config(join(BASE, "compass", "targethud", "totems", "totempop", "saturation", "lowhp", "paperdoll",
+                "killfx", "damagenumbers", "hitcolor", "waypoints", "itemphysics", "potionfx", "cape"),
             Map.of("killfx.style", "grave", "critfx.style", "star", "paperdoll.size", "26", "cape.design", "whitevisuals")));
-        CONFIGS.put("Hypixel", new Config(join(BASE, "cps", "keystrokes", "streak", "hitcounter", "cooldowns", "killfx", "jump", "chathelper", "cape", "trails"),
+        CONFIGS.put("Hypixel", new Config(join(BASE, "cps", "keystrokes", "streak", "hitcounter", "killfx", "jump", "chathelper", "cape", "trails"),
             Map.of("killfx.style", "confetti", "trails.style", "comet", "critfx.style", "flare")));
         CONFIGS.put("BedWars", new Config(join(BASE, "cps", "keystrokes", "streak", "inventory", "compass", "blockfx", "blockoverlay", "tnttimer", "killfx", "lowhp"),
             Map.of("killfx.style", "nova", "blockoverlay.opacity", "18", "critfx.style", "slash")));
         CONFIGS.put("Anarchy", new Config(join(BASE, "compass", "targethud", "totems", "totempop", "crystalaura", "armorwarn", "lowhp", "nametags",
-                "hitboxes", "trajectories", "bright", "rendertweaks", "lowfire", "nohurtcam", "waypoints", "breadcrumbs", "killfx", "playerglow"),
-            Map.of("killfx.style", "lightning", "playerglow.scope", "players", "playerglow.style", "outline", "totempop.flash", "on")));
-        CONFIGS.put("Grief", new Config(join(BASE, "compass", "blockfx", "blockoverlay", "tnttimer", "waypoints", "breadcrumbs", "shulker", "itemphysics",
+                "hitboxes", "bright", "rendertweaks", "lowfire", "nohurtcam", "waypoints", "breadcrumbs", "killfx"),
+            Map.of("killfx.style", "lightning", "totempop.flash", "on")));
+        CONFIGS.put("Grief", new Config(join(BASE, "compass", "blockfx", "blockoverlay", "tnttimer", "waypoints", "breadcrumbs", "itemphysics",
                 "inventory", "totems", "bright", "lowfire", "killfx"),
             Map.of("killfx.style", "grave", "breadcrumbs.lifetime", "120")));
     }

@@ -168,16 +168,13 @@ public final class Hud {
             }
             default -> { // glass
                 Ui.card(context, x, y, 182, 22, 8, color, 0.85f);
-                Ui.round(context, sx, y + 1, 20, 20, 7, Ui.alpha(color, 0.16f));
-                Ui.outline(context, sx, y + 1, 20, 20, 7, Ui.alpha(color, 0.9f));
+                Ui.round(context, sx, y + 1, 20, 20, 3, Ui.alpha(color, 0.16f));
+                Ui.outline(context, sx, y + 1, 20, 20, 3, Ui.alpha(color, 0.9f));
             }
         }
         for (int slot = 0; slot < 9; slot++) {
             ItemStack stack = client.player.getInventory().getStack(slot);
             if (stack.isEmpty()) continue;
-            // Eat Helper: passendes Essen leuchtet, in der Form des gewählten Stils
-            int eat = Visuals.eatHint(stack);
-            if (eat != 0) Visuals.eatMark(context, x + 2 + slot * 20, y + 2, 18, eat);
             context.drawItem(stack, x + 3 + slot * 20, y + 3);
             context.drawStackOverlay(client.textRenderer, stack, x + 3 + slot * 20, y + 3);
         }
@@ -259,9 +256,8 @@ public final class Hud {
         // Vor dem Verkleinern: liegt über dem ganzen Bild
         if (settings.enabled("lowhp")) lowHealth(context, client);
         popFlash(context);
-        trajectoryInfo(context);
         if (settings.enabled("crosshair") && client.options.getPerspective().isFirstPerson()) crosshair(context);
-        if (client.options.getPerspective().isFirstPerson() && (FtHelper.active() || settings.enabled("waypoints") && settings.on("waypoints.arrows"))) waypointArrows(context, client);
+        if (client.options.getPerspective().isFirstPerson() && (FtHelper.active() || (settings.enabled("waypoints") || OnlineClient.grouped()) && settings.on("waypoints.arrows"))) waypointArrows(context, client);
         WaypointMarks.draw(context, settings.get("waypoints.style"));
         WaypointMarks.drawTnt(context);
         if (settings.enabled("group")) speakers(context, client);
@@ -288,7 +284,6 @@ public final class Hud {
         if (settings.enabled("hotkeys")) element(context, "hotkeys", () -> hotkeys(context, client));
         Tags.draw(context, SCALE);
         if (settings.enabled("notifications")) notifications(context);
-        if (settings.enabled("usetracker")) element(context, "usetracker", () -> UseTracker.draw(context, client, width, height));
         if (settings.enabled("playtime")) element(context, "playtime", () -> playtime(context, client));
         if (settings.enabled("widgets") && settings.on("widgets.gauge")) element(context, "gauge", () -> gauge(context, client));
         if (settings.enabled("widgets")) element(context, "badges", () -> badges(context, client));
@@ -313,7 +308,7 @@ public final class Hud {
         if (settings.enabled("compass")) element(context, "compass", () -> compass(context, client));
         if (settings.enabled("bossbar") && !Visuals.removed("bossbar")) element(context, "bossbar", () -> bossbars(context, client));
         if (settings.enabled("scoreboard") && !Visuals.removed("scoreboard")) element(context, "scoreboard", () -> scoreboard(context, client));
-        if (FtHelper.active()) element(context, "fthelper", () -> ftHelper(context, client));
+        if (Visuals.on("fthelper")) element(context, "fthelper", () -> ftHelper(context, client));
         if (RwHelper.active() || settings.enabled("rwhelper") && client.currentScreen instanceof HudEditorScreen) element(context, "rwhelper", () -> rwHelper(context, client));
         matrices.popMatrix();
         if (settings.enabled("paperdoll") && !client.player.isInvisible()) paperdoll(context, client);
@@ -342,10 +337,9 @@ public final class Hud {
         boxes.add(new Box("paperdoll", x1, y1, w, h));
     }
 
-    /** Hinter der Paperdoll: weicher Schein in der Farbe von Player Glow, Feuer-Aura oder Akzent */
+    /** Hinter der Paperdoll: weicher Schein in der Farbe von Feuer-Aura oder Akzent */
     private void paperdollBack(DrawContext context, int x1, int y1, int x2, int y2) {
-        int color = settings.enabled("fireaura") ? Ui.mix(settings.color("fireaura.color"), settings.color("fireaura.hit"), Stats.hitFade())
-            : settings.enabled("playerglow") ? settings.color("playerglow.color") : settings.color(Catalog.ACCENT.key());
+        int color = settings.enabled("fireaura") ? Ui.mix(settings.color("fireaura.color"), settings.color("fireaura.hit"), Stats.hitFade()) : settings.color(Catalog.ACCENT.key());
         float w = x2 - x1, h = y2 - y1, pulse = 0.75f + 0.25f * (float) Math.sin(System.currentTimeMillis() / 520.0);
         glow(context, x1 + w * 0.22f, y1 + h * 0.08f, w * 0.56f, h * 0.86f, w * 0.28f, color, 0.42f * pulse);
         // Boden: flacher Lichtfleck unter den Füßen
@@ -431,15 +425,6 @@ public final class Hud {
             context.fill(inset, inset + 4, inset + 4, hgt - inset - 4, a);
             context.fill(w - inset - 4, inset + 4, w - inset, hgt - inset - 4, a);
         }
-    }
-
-    /** Trajectory-Details: Distanz und Flugzeit bis zum Aufschlag, klein unter dem Fadenkreuz */
-    private void trajectoryInfo(DrawContext context) {
-        if (Visuals.trajectoryDistance < 0 || !settings.enabled("trajectories") || !settings.on("trajectories.info")) return;
-        String text = String.format(Locale.ROOT, "%.1f m  ·  %.1f s", Visuals.trajectoryDistance, Visuals.trajectorySeconds);
-        float w = Ui.width(text) + 12, x = context.getScaledWindowWidth() / 2f - w / 2, y = context.getScaledWindowHeight() / 2f + 12;
-        Ui.round(context, x, y, w, 13, 6.5f, 0x8C0B0B10);
-        Ui.text(context, text, x + 6, y + 2.5f, 0xFFE8E8EE);
     }
 
     /** Kurzes Kreuz am Fadenkreuz bei einem Treffer */
@@ -610,7 +595,7 @@ public final class Hud {
                 Ui.round(context, px - 0.5f, y + 6.5f, 1, 3, 0.5f, Ui.alpha(0xFFFFFF, fade * 0.45f));
             }
         }
-        Ui.round(context, x + w / 2 - 1.5f, y + h - 3, 3, 3, 1.5f, 0xFF000000 | color);
+        Ui.round(context, x + w / 2 - 0.5f, y, 1, 3, 0, 0xFF000000 | color);
         String server = client.getCurrentServerEntry() == null ? null : client.getCurrentServerEntry().address;
         if (server == null || !settings.on("compass.server")) return new float[] {x, y, w, h};
         Ui.text(context, server, x + (w - Ui.width(server)) / 2, y + h + 3, SOFT);
@@ -618,30 +603,23 @@ public final class Hud {
     }
 
     /**
-     * Esc-Menü rechts: Freunde mit Spitzname, Rüstung, Haupt- und Zweithand (wie im Spiel sichtbar).
-     * Das ganze Inventar und geteilte Wegpunkte kommen mit dem WhiteVisuals-Server.
+     * Esc-Menü rechts: die Gruppe mit Rüstung, Händen, Inventar und Schnellleiste. Alles kommt vom Spiel des Mitglieds selbst,
+     * egal wo es ist; die Rüstung an der Figur zählt nicht, weil Server sie für Teams gegen gefärbtes Leder tauschen.
      */
     public static void friendsPanel(DrawContext context) {
         Settings settings = Visuals.settings;
         MinecraftClient client = MinecraftClient.getInstance();
-        if (settings == null || !settings.enabled("friends") || !settings.on("friends.panel") || Visuals.friends == null || client.world == null) return;
-        // angenommene Freunde vom Server zuerst (auch wenn sie in der eigenen Liste fehlen), dann die eigene Liste ohne Konto
-        java.util.Map<String, String> all = new java.util.LinkedHashMap<>();
-        if (OnlineClient.online != null && OnlineClient.online.online()) {
-            for (Online.Friend f : OnlineClient.online.friends) {
-                if (!f.state().equals("accepted")) continue;
-                String nick = Visuals.friends.nick(f.name());
-                all.put(f.name().toLowerCase(Locale.ROOT), nick == null ? "" : nick);
-            }
-        } else {
-            all.putAll(Visuals.friends.all());
-        }
-        int accent = settings.color("friends.color");
-        int w = 160, h = all.isEmpty() ? 38 : 19, shown = 0;
-        for (String name : all.keySet()) {
-            if (shown++ == 4) break;
-            h += friendHeight(client, name) + 4;
-        }
+        Online online = OnlineClient.online;
+        if (settings == null || !settings.enabled("friends") || !settings.on("friends.panel") || client.world == null || online == null || !online.online()) return;
+        Online.Group group = online.group;
+        List<Online.Member> members = new ArrayList<>();
+        if (group != null) for (Online.Member member : group.members()) if (!member.uuid().equals(online.uuid())) members.add(member);
+        members.sort(java.util.Comparator.comparing(member -> !member.online()));
+        if (members.size() > 4) members = members.subList(0, 4);
+        float w = 9 * PITCH + 11, h = 20;
+        for (Online.Member member : members) h += memberHeight(online, member);
+        List<String> hint = members.isEmpty() ? MenuScreen.wrap(Text.translatable(group == null ? "whitevisuals.friends.nogroup" : "whitevisuals.group.add").getString(), w - 14) : List.of();
+        h += hint.isEmpty() ? 0 : hint.size() * 10 + 5;
         context.createNewRootLayer();
         // rechts neben den Knöpfen des Spiels (204 breit, mittig): so verkleinert, dass nichts überlappt
         float room = (context.getScaledWindowWidth() - 214) / 2f - 8, fit = Math.min(1, Math.min(room / w, (context.getScaledWindowHeight() - 40f) / h));
@@ -650,109 +628,70 @@ public final class Hud {
         matrices.translate(context.getScaledWindowWidth() - 8 - w * fit, 32); // unter dem Knopf „Deine Konten“
         matrices.scale(fit, fit);
         try {
-            drawFriends(context, client, all, accent, w, h);
+            Ui.glass(context, 0, 0, w, h, 5, 1);
+            Ui.bold(context, Ui.fit(group == null ? Text.translatable("whitevisuals.module.group").getString() : group.name(), w - 40), 7, 6, WHITE);
+            if (group != null) {
+                String count = group.members().stream().filter(Online.Member::online).count() + "/" + group.members().size();
+                Ui.text(context, count, w - 7 - Ui.width(count), 6, SOFT);
+            }
+            float y = 20;
+            for (String line : hint) {
+                Ui.text(context, line, 7, y, SOFT);
+                y += 10;
+            }
+            for (Online.Member member : members) {
+                Ui.round(context, 7, y, w - 14, 0.5f, 0, 0x1EFFFFFF);
+                drawMember(context, client, online, member, w, y);
+                y += memberHeight(online, member);
+            }
         } finally {
             matrices.popMatrix();
         }
     }
 
-    /** Freund in der Nähe (gleiche Welt) oder null */
-    private static AbstractClientPlayerEntity nearby(MinecraftClient client, String name) {
-        for (var player : client.world.getPlayers()) if (player.getGameProfile().name().equalsIgnoreCase(name)) return player;
-        return null;
-    }
-
-    /** Geteiltes Inventar eines Freundes vom Server oder null */
-    private static List<Online.Item> sharedInventory(String name) {
-        Online.Friend remote = OnlineClient.online == null ? null : OnlineClient.online.friend(name);
-        return remote == null ? null : OnlineClient.online.inventories.get(remote.uuid());
-    }
-
-    /** Kopfzeile, dazu Rüstung und Hände (in der Nähe oder geteilt) und das ganze Inventar (nur geteilt) */
-    private static int friendHeight(MinecraftClient client, String name) {
-        return sharedInventory(name) != null ? 116 : nearby(client, name) != null ? 45 : 22;
-    }
-
-    private static final float PITCH = 16.5f;
+    private static final float PITCH = 14.5f;
     private static final net.minecraft.util.Identifier FIN = net.minecraft.util.Identifier.of("whitevisuals", "textures/gui/fin.png");
 
-    private static void drawFriends(DrawContext context, MinecraftClient client, java.util.Map<String, String> all, int accent, int w, int h) {
-        // Überschrift und je Freund eine eigene Glasfläche, wie die Spalten im Modulmenü
-        Ui.glass(context, 0, 0, w, 15, 7.5f, 1);
-        Ui.icon(context, Ui.Icon.PERSON, 7, 4, 7, WHITE);
-        Ui.bold(context, Text.translatable("whitevisuals.module.friends").getString(), 18, 3.8f, WHITE);
-        String count = String.valueOf(all.size());
-        Ui.text(context, count, w - 8 - Ui.width(count), 3.8f, SOFT);
-        if (all.isEmpty()) {
-            Ui.glass(context, 0, 19, w, 19, 8, 1);
-            Ui.text(context, Ui.fit(Text.translatable("whitevisuals.friends.empty").getString(), w - 16), 8, 24.5f, SOFT);
-            return;
-        }
-        float fy = 19;
-        int shown = 0;
-        for (var entry : all.entrySet()) {
-            if (shown++ == 4) break;
-            String name = entry.getKey(), nick = entry.getValue().isEmpty() ? name : entry.getValue();
-            AbstractClientPlayerEntity friend = nearby(client, name);
-            Online.Friend remote = OnlineClient.online == null ? null : OnlineClient.online.friend(name);
-            List<Online.Item> shared = sharedInventory(name);
-            int rowH = friendHeight(client, name);
-            Ui.glass(context, 0, fy, w, rowH, 9, 1);
-            boolean online = friend != null || remote != null && remote.online();
-            if (friend != null) PlayerSkinDrawer.draw(context, friend.getSkin(), 7, Math.round(fy) + 5, 12);
-            else Ui.icon(context, Ui.Icon.PERSON, 8, fy + 6, 10, online ? WHITE : 0xFF6C6C76);
-            String shownName = Ui.fit(friend != null && entry.getValue().isEmpty() ? friend.getName().getString() : nick, 74);
-            Ui.bold(context, shownName, 24, fy + 7, 0xFF000000 | accent);
-            String where = friend != null ? String.format(Locale.ROOT, "%.0f m", client.player.distanceTo(friend))
-                : remote == null ? Text.translatable("whitevisuals.friends.local").getString()
-                : !remote.online() ? Text.translatable("whitevisuals.friends.offline").getString()
-                : remote.server().isEmpty() ? "Online" : remote.server();
-            where = Ui.fit(where, w - 44 - Ui.boldWidth(shownName));
-            Ui.text(context, where, w - 15 - Ui.width(where), fy + 7, SOFT);
-            Ui.round(context, w - 11, fy + 9, 4, 4, 2, online ? 0xFF4DFF88 : 0xFF55555E);
-            if (rowH > 22) {
-                // Rüstung, Haupt- und Zweithand: in der Nähe aus der Welt, sonst aus der Übertragung; Inventar 9–35, Schnellleiste 0–8
-                ItemStack[] gear = new ItemStack[6], items = new ItemStack[36];
-                java.util.Arrays.fill(items, ItemStack.EMPTY);
-                EquipmentSlot[] slots = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND};
-                for (int i = 0; i < 6; i++) gear[i] = friend != null ? friend.getEquippedStack(slots[i]) : ItemStack.EMPTY;
-                int selected = shared == null || remote == null ? -1 : Math.max(0, Math.min(8, OnlineClient.online.selectedSlots.getOrDefault(remote.uuid(), 0)));
-                if (shared != null) {
-                    for (Online.Item item : shared) {
-                        ItemStack stack = OnlineClient.stack(item);
-                        if (item.slot() < 36) items[item.slot()] = stack;
-                        else if (friend == null && item.slot() <= 40) gear[item.slot() == 40 ? 5 : 39 - item.slot()] = stack;
-                    }
-                    if (friend == null && selected >= 0) gear[4] = items[selected];
-                }
-                float left = (w - 8 * PITCH - 15) / 2f, gy = fy + 24;
-                for (int i = 0; i < 4; i++) slot(context, left + i * PITCH, gy, gear[i], 0x12FFFFFF);
-                slot(context, left + 7 * PITCH, gy, gear[4], Ui.alpha(accent, 0.2f)); // Hände rechts, wie man sie hält
-                slot(context, left + 8 * PITCH, gy, gear[5], 0x12FFFFFF);
-                if (shared != null) {
-                    for (int row = 0; row < 3; row++) for (int col = 0; col < 9; col++) slot(context, left + col * PITCH, gy + 20 + row * PITCH, items[9 + row * 9 + col], 0x0AFFFFFF);
-                    for (int col = 0; col < 9; col++) {
-                        slot(context, left + col * PITCH, gy + 23 + 3 * PITCH, items[col], col == selected ? Ui.alpha(accent, 0.2f) : 0x12FFFFFF);
-                    }
-                }
-            }
-            fy += rowH + 4;
-        }
+    private static float memberHeight(Online online, Online.Member member) {
+        return !member.online() ? 18 : online.inventories.get(member.uuid()) == null ? 29 : 27 + 5 * PITCH;
     }
 
-    /** Ein Fach der Freundes-Karte: Glasfeld, Gegenstand verkleinert, Anzahl ab 2 */
+    /** Name und Server; Rüstung links, Haupt- und Zweithand rechts; drei Reihen Inventar; Schnellleiste mit gewähltem Fach */
+    private static void drawMember(DrawContext context, MinecraftClient client, Online online, Online.Member member, float w, float y) {
+        Online.Friend friend = online.friends.stream().filter(f -> f.uuid().equals(member.uuid())).findFirst().orElse(null);
+        String name = Ui.fit(member.name(), 78);
+        Ui.bold(context, name, 7, y + 5, member.online() ? WHITE : 0xFF7C7C86);
+        String where = !member.online() ? Text.translatable("whitevisuals.friends.offline").getString() : friend == null ? "" : friend.server();
+        where = Ui.fit(where == null ? "" : where, w - 22 - Ui.boldWidth(name));
+        Ui.text(context, where, w - 7 - Ui.width(where), y + 5, SOFT);
+        if (!member.online()) return;
+        List<Online.Item> shared = online.inventories.get(member.uuid());
+        if (shared == null) {
+            Ui.text(context, Ui.fit(Text.translatable("whitevisuals.friends.waiting").getString(), w - 14), 7, y + 16, SOFT);
+            return;
+        }
+        ItemStack[] items = new ItemStack[41]; // wie im Spiel: 0–8 Schnellleiste, 9–35 Inventar, 36–39 Füße bis Kopf, 40 Zweithand
+        java.util.Arrays.fill(items, ItemStack.EMPTY);
+        for (Online.Item item : shared) if (item.slot() >= 0 && item.slot() < items.length) items[item.slot()] = OnlineClient.stack(item);
+        int selected = Math.max(0, Math.min(8, online.selectedSlots.getOrDefault(member.uuid(), 0)));
+        float left = 5.75f, top = y + 17;
+        for (int i = 0; i < 4; i++) slot(context, left + i * PITCH, top, items[39 - i], 0x16FFFFFF);
+        slot(context, left + 7 * PITCH, top, items[selected], 0x16FFFFFF);
+        slot(context, left + 8 * PITCH, top, items[40], 0x16FFFFFF);
+        for (int i = 0; i < 27; i++) slot(context, left + i % 9 * PITCH, top + 2.5f + (1 + i / 9) * PITCH, items[9 + i], 0x0CFFFFFF);
+        for (int i = 0; i < 9; i++) slot(context, left + i * PITCH, top + 5 + 4 * PITCH, items[i], i == selected ? 0x4CFFFFFF : 0x16FFFFFF);
+    }
+
+    /** Ein Fach der Gruppen-Karte: Feld, Gegenstand verkleinert, Haltbarkeit, Anzahl ab 2 */
     private static void slot(DrawContext context, float x, float y, ItemStack stack, int fill) {
-        Ui.round(context, x, y, 15, 15, 4, fill);
+        Ui.round(context, x, y, PITCH - 1, PITCH - 1, 1.5f, fill);
         if (stack.isEmpty()) return;
-        itemAt(context, stack, x + 1.1f, y + 1.1f, 0.8f);
+        itemAt(context, stack, x + 0.75f, y + 0.75f, 0.75f);
         if (stack.isDamaged()) {
-            Ui.round(context, x + 2.5f, y + 13, 10, 1, 0.5f, 0x80000000);
-            Ui.round(context, x + 2.5f, y + 13, Math.max(1, 10f * (stack.getMaxDamage() - stack.getDamage()) / stack.getMaxDamage()), 1, 0.5f, 0xFF000000 | stack.getItemBarColor());
+            Ui.round(context, x + 2, y + 11.6f, 9.5f, 1, 0, 0x90000000);
+            Ui.round(context, x + 2, y + 11.6f, Math.max(1, 9.5f * (stack.getMaxDamage() - stack.getDamage()) / stack.getMaxDamage()), 1, 0, 0xFF000000 | stack.getItemBarColor());
         }
-        if (stack.getCount() > 1) {
-            String count = String.valueOf(stack.getCount());
-            Ui.text(context, count, x + 14.5f - Ui.width(count), y + 7.5f, WHITE);
-        }
+        if (stack.getCount() > 1) count(context, String.valueOf(stack.getCount()), x + PITCH - 1, y + PITCH - 0.5f);
     }
 
     /** Scoreboard rechts in einer Glaskarte; rote Zahlen nur, wenn eingeschaltet */
@@ -910,7 +849,6 @@ public final class Hud {
     private Element previewElement(DrawContext context, MinecraftClient client, String module) {
         return switch (module) {
             case "island" -> () -> island(context, client);
-            case "usetracker" -> () -> UseTracker.draw(context, client, width, height);
             case "speed" -> () -> pill(context, Ui.Icon.WING, 5, 5, settings.color("speed.color"), String.format(Locale.ROOT, "%.2f", Stats.bps()), "BPS");
             case "potions" -> () -> potions(context, client);
             case "inventory" -> () -> inventory(context, client);
@@ -1073,7 +1011,6 @@ public final class Hud {
                 settings.color("totems.color"), 0xFF000000 | warn);
         }
         if (settings.enabled("speed") && !Ui.clean) y = chip(context, 5, y, Ui.Icon.GAUGE, String.format(Locale.ROOT, "%.2f BPS", Stats.bps()), settings.color("speed.color"));
-        if (settings.enabled("cooldowns")) y = cooldowns(context, client, y);
         return new float[] {5, 5, columnWidth, y - 8};
     }
 
@@ -1148,8 +1085,7 @@ public final class Hud {
         java.util.Map.entry("density", net.minecraft.item.Items.HEAVY_CORE), java.util.Map.entry("breach", net.minecraft.item.Items.MACE), java.util.Map.entry("wind_burst", net.minecraft.item.Items.WIND_CHARGE),
         java.util.Map.entry("lure", net.minecraft.item.Items.FISHING_ROD), java.util.Map.entry("luck_of_the_sea", net.minecraft.item.Items.NAUTILUS_SHELL), java.util.Map.entry("vanishing_curse", net.minecraft.item.Items.ENDER_EYE), java.util.Map.entry("binding_curse", net.minecraft.item.Items.CHAIN_COMMAND_BLOCK));
 
-    /** Schild-Farbe je Stufe: I grau, II grün, III blau, IV lila, V rot, darüber (Server-Items) gold */
-    private static final int[] LEVEL_COLORS = {0x8A8A94, 0x3FA45B, 0x2F6FD0, 0x8A4DD8, 0xD8343F, 0xE0A020};
+    /** Farbe je Stufe: I grau, II grün, III blau, IV lila, V rot, darüber (Server-Items) gold */
 
     /** true, solange die eigene Anzeige mit Namen zu sehen ist: dann bleibt der Name des Spiels über der Schnellleiste weg */
     public static boolean enchantTitle() {
@@ -1195,15 +1131,12 @@ public final class Hud {
         float ry = y + 13;
         for (Row row : rows) {
             String level = row.level() == 0 ? "" : row.level() <= 10 ? Text.translatable("enchantment.level." + row.level()).getString() : String.valueOf(row.level());
-            float badge = level.isEmpty() ? 0 : Ui.boldWidth(level) + 8, w = 13 + Ui.width(row.name()) + (badge > 0 ? 5 + badge : 0), x = width / 2f - w / 2;
+            float badge = Ui.boldWidth(level), w = 13 + Ui.width(row.name()) + (badge > 0 ? 5 + badge : 0), x = width / 2f - w / 2;
             widest = Math.max(widest, w);
             if (fade > 0.35f) itemAt(context, new ItemStack(row.icon()), x, ry, 0.62f); // Gegenstände lassen sich nicht blass zeichnen
             Ui.text(context, row.name(), x + 13, ry + 1, Ui.alpha(row.curse() ? 0xFF6A74 : 0xD6D6DE, fade));
             if (badge > 0) {
-                int tone = LEVEL_COLORS[Math.min(LEVEL_COLORS.length, row.level()) - 1];
-                Ui.round(context, x + w - badge, ry - 0.5f, badge, 11, 3, Ui.alpha(tone, fade));
-                Ui.round(context, x + w - badge + 0.5f, ry, badge - 1, 4.5f, 2.5f, Ui.alpha(0xFFFFFF, 0.18f * fade));
-                Ui.bold(context, level, x + w - badge + 4, ry + 1, Ui.alpha(0xFFFFFF, fade));
+                Ui.bold(context, level, x + w - badge, ry + 1, Ui.alpha(0xFFFFFF, fade));
             }
             ry += 12;
         }
@@ -1290,8 +1223,6 @@ public final class Hud {
         String value = String.valueOf(total);
         float w = Ui.boldWidth(value) + 30, h = 20, x = width / 2f - 96 / SCALE - w, y = height - h - 4; // links neben der Schnellleiste (91 GUI-Pixel halbe Breite)
         Ui.black(context, x, y, w, h, 6, color, 0.92f);
-        Ui.round(context, x + 2.5f, y + 2.5f, 15, 15, 4, Ui.alpha(color, 0.2f));
-        Ui.outline(context, x + 2.5f, y + 2.5f, 15, 15, 4, Ui.alpha(color, 0.35f));
         itemAt(context, shown, x + 4, y + 4, 0.75f);
         // wenig übrig: Zahl in Rot, damit es auffällt
         Ui.bold(context, value, x + 23, y + 6, total <= 4 ? 0xFFFF4D5E : WHITE);
@@ -1344,14 +1275,12 @@ public final class Hud {
         String title = Text.translatable("whitevisuals.deathcam.title").getString().toUpperCase(Locale.ROOT);
         String where = String.format(Locale.ROOT, "%d  %d  %d", client.player.getBlockX(), client.player.getBlockY(), client.player.getBlockZ());
         float w = Math.max(Ui.boldWidth(title) * 2 + 40, 220), h = 40, x = width / 2f - w / 2, y = 22 - (1 - ease) * 60;
-        glow(context, x, y, w, h, 6, color, 0.7f * ease);
         Ui.card(context, x, y, w, h, 6, color, 0.95f);
-        Ui.round(context, x, y + h - 3, w * ease, 3, 1.5f, 0xFF000000 | color);
         Matrix3x2fStack matrices = context.getMatrices();
         matrices.pushMatrix();
         matrices.translate(width / 2f, y + 7);
         matrices.scale(2, 2);
-        Ui.signature(context, title, -Ui.boldWidth(title) / 2, 0, WHITE);
+        Ui.signature(context, title, -Ui.boldWidth(title) / 2, 0, 0xFF000000 | color);
         matrices.popMatrix();
         Ui.text(context, where, width / 2f - Ui.width(where) / 2, y + h + 4, Ui.alpha(0xFFFFFF, 0.8f * ease));
     }
@@ -1375,16 +1304,13 @@ public final class Hud {
             float age = (now - t.at()) / 1000f, in = Math.min(1, age / 0.22f), fade = Math.min(1, (2 - age) / 0.4f);
             String name = Text.translatable("whitevisuals.module." + t.module()).getString();
             String state = Text.translatable(t.on() ? "whitevisuals.notifications.on" : "whitevisuals.notifications.off").getString();
-            // ruhige dunkle Pille: Symbol in der Farbe, Name weiß, Zustand grau; nur ein feiner Zeitstrich unten
+            // Symbol in der Farbe, Name weiß, Zustand grau
             float w = Ui.boldWidth(name) + Ui.width(state) + 34, x = width - w - 6 + (1 - in) * (1 - in) * (1 - in) * 50;
-            Ui.round(context, x, y + 1, w, 20, 10, Ui.alpha(0x000000, 0.22f * fade));
-            Ui.round(context, x, y, w, 20, 10, Ui.alpha(0x0C0E12, 0.78f * fade));
-            Ui.outline(context, x, y, w, 20, 10, Ui.alpha(0xFFFFFF, 0.07f * fade));
+            Ui.card(context, x, y, w, 20, 8, accent, fade);
             int icon = Ui.alpha(t.on() ? accent : 0x8A8A94, fade);
             if (!Ui.moduleIcon(context, t.module(), x + 6, y + 5, 10, icon)) Ui.round(context, x + 8, y + 7, 6, 6, 3, icon);
             Ui.signature(context, name, x + 21, y + 6, Ui.alpha(0xF2F4F8, fade));
             Ui.text(context, state, x + 21 + Ui.boldWidth(name) + 5, y + 6, Ui.alpha(t.on() ? 0xB4BCC8 : 0x7C8492, fade));
-            Ui.round(context, x + 10, y + 18.6f, (w - 20) * Math.max(0, 1 - age / 2), 0.6f, 0.3f, Ui.alpha(accent, 0.45f * fade));
             y -= 24;
         }
     }
@@ -1409,16 +1335,15 @@ public final class Hud {
         if (rows.isEmpty()) return null;
         int color = settings.color("hotkeys.color");
         float w = 0;
-        for (String[] r : rows) w = Math.max(w, Ui.width(r[0]) + Ui.boldWidth(r[1]) + 34);
+        for (String[] r : rows) w = Math.max(w, Ui.width(r[0]) + Ui.boldWidth(r[1]) + 28);
         float h = rows.size() * 12 + 18, x = 5, y = height / 2f - h / 2;
         Ui.card(context, x, y, w, h, 8, color, 0.85f);
         Ui.signature(context, "Hotkeys", x + 7, y + 5, WHITE);
         float ry = y + 16;
         for (String[] r : rows) {
             boolean on = r[2].equals("1");
-            Ui.round(context, x + 7, ry + 3, 4, 4, 2, on ? 0xFF4DFF88 : 0xFF5A5A66);
-            Ui.text(context, r[0], x + 15, ry, on ? WHITE : 0xFF9A9AA6);
-            Ui.bold(context, r[1], x + w - 7 - Ui.measure(r[1], true), ry, Ui.alpha(color, 0.9f));
+            Ui.text(context, r[0], x + 7, ry, on ? WHITE : 0xFF82828E);
+            Ui.bold(context, r[1], x + w - 7 - Ui.measure(r[1], true), ry, on ? 0xFF000000 | color : 0xFF82828E);
             ry += 12;
         }
         return new float[] {x, y, w, h};
@@ -1431,7 +1356,7 @@ public final class Hud {
         long seconds = (System.currentTimeMillis() - SESSION_START) / 1000;
         String time = String.format(Locale.ROOT, "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60);
         String clock = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"));
-        String text = time + (settings.on("playtime.clock") ? "  ·  " + clock : "");
+        String text = time + (settings.on("playtime.clock") ? "   " + clock : "");
         int color = settings.color("playtime.color");
         float w = Ui.width(text) + 26, h = 16, x = 5, y = 5;
         if (Ui.clean) h = 17;
@@ -1552,7 +1477,6 @@ public final class Hud {
         Ui.card(context, x, y, width, 17, 6, color, opacity);
         for (int i = 0; i < parts.size(); i++) {
             Part part = parts.get(i);
-            if (i > 0) Ui.round(context, cursor - 6.4f, y + 7.6f, 1.8f, 1.8f, 0.9f, 0x66AEB6C8);
             if (part.text().isEmpty()) Ui.icon(context, part.icon(), cursor, y + 3, 11, 0xFF000000 | color);
             else {
                 if (part.icon() == Ui.Icon.PERSON && player != null) PlayerSkinDrawer.draw(context, player.getSkin(), Math.round(cursor), y + 4, 9);
@@ -1645,42 +1569,39 @@ public final class Hud {
 
     private float[] potions(DrawContext context, MinecraftClient client) {
         int color = settings.color("potions.color");
-        int y = 44, widest = 0;
-        boolean split = settings.on("potions.split");
         List<StatusEffectInstance> effects = new ArrayList<>(client.player.getStatusEffects());
-        // Buffs zuerst, dann Debuffs; dazwischen etwas Abstand, links ein farbiger Streifen
+        if (effects.isEmpty()) return null;
+        boolean split = settings.on("potions.split");
+        // Buffs zuerst, dann Debuffs in Rot, dazwischen etwas Abstand
         if (split) effects.sort(java.util.Comparator.comparingInt(e -> harmful(e) ? 1 : 0));
-        Boolean lastBad = null;
-        for (StatusEffectInstance effect : effects) {
-            boolean bad = harmful(effect);
-            if (split && lastBad != null && lastBad != bad) y += 6;
-            lastBad = bad;
-            String time = effect.isInfinite() ? "∞" : Settings.duration(effect.getDuration());
-            String name = effect.getEffectType().value().getName().getString() + " " + Settings.level(effect.getAmplifier());
-            int tint = effect.getEffectType().value().getColor();
-            int w = Ui.width(name) + Ui.boldWidth(time) + 36;
-            int x = width - w - 5;
-            Ui.card(context, x, y, w, 19, 9.5f, color, 0.85f);
-            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, net.minecraft.client.gui.hud.InGameHud.getEffectTexture(effect.getEffectType()), x + 6, y + 4, 10, 10);
-            if (split) Ui.round(context, x + 1.5f, y + 5, 1.5f, 9, 0.75f, bad ? 0xFFFF4D5E : 0xFF4DFF88);
-            Ui.text(context, name, x + 20, y + 4, WHITE);
-            Ui.bold(context, time, x + w - 8 - Ui.boldWidth(time), y + 4, 0xFF000000 | color);
-            // Restzeit als feine Linie in der Effektfarbe; die volle Länge ist die längste Dauer, die dieser Effekt hier hatte
-            String key = effect.getEffectType().getIdAsString();
-            int most = Math.max(effect.getDuration(), POTION_MAX.getOrDefault(key, 0));
-            POTION_MAX.put(key, most);
-            float left = effect.isInfinite() ? 1 : effect.getDuration() / (float) Math.max(1, most), track = w - 28;
-            Ui.round(context, x + 20, y + 14.5f, track, 1.2f, 0.6f, 0x1AFFFFFF);
-            Ui.round(context, x + 20, y + 14.5f, Math.max(1, track * left), 1.2f, 0.6f, 0xE0000000 | tint);
-            widest = Math.max(widest, w);
-            y += 22;
+        float w = 0, h = 8 + effects.size() * 14, y = 44;
+        for (int i = 0; i < effects.size(); i++) {
+            StatusEffectInstance effect = effects.get(i);
+            w = Math.max(w, Ui.width(effectName(effect)) + Ui.boldWidth(effectTime(effect)) + 40);
+            if (split && i > 0 && harmful(effect) != harmful(effects.get(i - 1))) h += 5;
         }
-        if (effects.isEmpty()) POTION_MAX.clear();
-        return new float[] {width - widest - 5, 44, widest, y - 47};
+        float x = width - w - 5, row = y + 4;
+        Ui.card(context, x, y, w, h, 8, color, 0.85f);
+        for (int i = 0; i < effects.size(); i++) {
+            StatusEffectInstance effect = effects.get(i);
+            boolean bad = split && harmful(effect), ending = !effect.isInfinite() && effect.getDuration() < 200;
+            if (split && i > 0 && harmful(effect) != harmful(effects.get(i - 1))) row += 5;
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, net.minecraft.client.gui.hud.InGameHud.getEffectTexture(effect.getEffectType()), Math.round(x + 6), Math.round(row + 2), 10, 10);
+            Ui.text(context, effectName(effect), x + 20, row + 3, bad ? 0xFFFF8088 : WHITE);
+            String time = effectTime(effect);
+            Ui.bold(context, time, x + w - 7 - Ui.boldWidth(time), row + 3, ending ? 0xFFFF5A66 : 0xFF000000 | color); // die letzten 10 Sekunden rot
+            row += 14;
+        }
+        return new float[] {x, y, w, h};
     }
 
-    /** Längste gesehene Dauer je Effekt (Ticks), damit der Restzeit-Balken weiß, was „voll“ ist */
-    private static final java.util.Map<String, Integer> POTION_MAX = new java.util.HashMap<>();
+    private static String effectName(StatusEffectInstance effect) {
+        return effect.getEffectType().value().getName().getString() + " " + Settings.level(effect.getAmplifier());
+    }
+
+    private static String effectTime(StatusEffectInstance effect) {
+        return effect.isInfinite() ? "∞" : Settings.duration(effect.getDuration());
+    }
 
     /** Hinweis, wenn ein Effekt abläuft */
     private void effectNotify(DrawContext context, MinecraftClient client) {
@@ -1705,25 +1626,6 @@ public final class Hud {
         Ui.icon(context, Ui.Icon.CLOCK, (width - w) / 2f + 7, 45.5f, 9, Ui.alpha(settings.color("effectnotify.color"), fade));
         Ui.text(context, text, (width - w) / 2f + 20, 46, Ui.alpha(0xFFFFFF, fade));
         matrices.popMatrix();
-    }
-
-    /** Gegenstände mit Abklingzeit (z. B. Enderperle) mit Fortschrittsbalken */
-    private int cooldowns(DrawContext context, MinecraftClient client, int y) {
-        int color = settings.color("cooldowns.color");
-        var manager = client.player.getItemCooldownManager();
-        Set<String> shown = new HashSet<>();
-        for (int slot = 0; slot < 9; slot++) {
-            ItemStack stack = client.player.getInventory().getStack(slot);
-            if (stack.isEmpty() || !manager.isCoolingDown(stack) || !shown.add(stack.getItem().toString())) continue;
-            float left = manager.getCooldownProgress(stack, 0);
-            Ui.card(context, 5, y, 70, 16, 8, color, 0.85f);
-            itemAt(context, stack, 7, y, 0.75f);
-            Ui.round(context, 24, y + 7, 44, 2.5f, 1.25f, 0xFF2A2A30);
-            Ui.round(context, 24, y + 7, 44 * left, 2.5f, 1.25f, 0xFF000000 | color);
-            columnWidth = Math.max(columnWidth, 70);
-            y += 19;
-        }
-        return y;
     }
 
     /** Hauptinventar als kleines Raster rechts */
@@ -1797,7 +1699,7 @@ public final class Hud {
                 float f = stack.isDamageable() ? 1 - stack.getDamage() / (float) Math.max(1, stack.getMaxDamage()) : 1;
                 itemAt(context, stack, x + i * 19, y, 0.9f);
                 Ui.round(context, x + i * 19, y + 15.5f, 15, 1.4f, 0.7f, 0x90101318);
-                Ui.round(context, x + i * 19, y + 15.5f, Math.max(1, 15 * f), 1.4f, 0.7f, 0xFF000000 | (f > 0.5f ? Ui.mix(0xFFD23F, 0x8BE04E, (f - 0.5f) * 2) : Ui.mix(0xFF4D5E, 0xFFD23F, f * 2)));
+                Ui.round(context, x + i * 19, y + 15.5f, Math.max(1, 15 * f), 1.4f, 0.7f, 0xFF000000 | (f > 0.5f ? 0xF2F4F8 : Ui.mix(0xFF4D5E, 0xFFD23F, f * 2)));
             }
             return new float[] {x, y, worn.size() * 19, 18};
         }
@@ -1841,7 +1743,7 @@ public final class Hud {
         }
         int max = stack.getMaxDamage(), left = max - stack.getDamage();
         float f = left / (float) Math.max(1, max);
-        int c = 0xFF000000 | (f > 0.5f ? Ui.mix(0xFFD23F, 0x6AFF7A, (f - 0.5f) * 2) : Ui.mix(0xFF4D5E, 0xFFD23F, f * 2));
+        int c = 0xFF000000 | (f > 0.5f ? 0xF2F4F8 : Ui.mix(0xFF4D5E, 0xFFD23F, f * 2));
         if (value.equals("bar")) {
             Ui.round(context, x + 1, y + 15, 14, 2, 1, 0x99000000);
             Ui.round(context, x + 1, y + 15, Math.max(1, 14 * f), 2, 1, c);
@@ -1891,7 +1793,7 @@ public final class Hud {
                     String label = labels.get(i);
                     if (!label.isEmpty()) {
                         float f = (stack.getMaxDamage() - stack.getDamage()) / (float) Math.max(1, stack.getMaxDamage());
-                        int c = 0xFF000000 | (f > 0.5f ? Ui.mix(0xFFD23F, 0x6AFF7A, (f - 0.5f) * 2) : Ui.mix(0xFF4D5E, 0xFFD23F, f * 2));
+                        int c = 0xFF000000 | (f > 0.5f ? 0xF2F4F8 : Ui.mix(0xFF4D5E, 0xFFD23F, f * 2));
                         Ui.bold(context, label, cursor + 14, y + 4.5f + bob, c);
                     }
                 } else {
@@ -1912,7 +1814,7 @@ public final class Hud {
         count(context, String.valueOf(totems), x + 17, y + 17);
     }
 
-    /** Ziel-Bogen: drei Viertel eines Kreises füllen sich bis zum Ziel, Prozent in der Mitte, darunter Wert und Ziel */
+    /** Ziel: Name links, Wert und Ziel rechts, darunter der Fortschritt */
     private float[] gauge(DrawContext context, MinecraftClient client) {
         String source = settings.get("widgets.source");
         float goal = settings.number("widgets.goal"), value;
@@ -1933,25 +1835,17 @@ public final class Hud {
         }
         float part = Math.max(0, Math.min(1, value / Math.max(1, goal)));
         int color = settings.color("widgets.color");
-        float x = width - 70, y = 6, cx = x + 32, cy = y + 30, r = 24;
-        // Bogen aus dicht gesetzten runden Punkten: glatt in jeder Größe, ohne Treppen
-        int steps = 150;
-        for (int i = 0; i <= steps; i++) {
-            double a = Math.toRadians(135 + 270.0 * i / steps);
-            boolean on = i <= part * steps;
-            float px = cx + (float) Math.cos(a) * r, py = cy + (float) Math.sin(a) * r;
-            Ui.round(context, px - 2.5f, py - 2.5f, 5, 5, 2.5f, on ? 0xFF000000 | color : 0x33FFFFFF);
-        }
-        String percent = Math.round(part * 100) + "%";
-        Ui.bold(context, percent, cx - Ui.boldWidth(percent) / 2f, cy - 4, WHITE);
-        String count = (int) value + "/" + (int) goal;
-        Ui.bold(context, count, cx - Ui.boldWidth(count) / 2f, y + 60, WHITE);
-        String label = Text.translatable("whitevisuals.widgets." + source).getString();
-        Ui.text(context, label, cx - Ui.width(label) / 2f, y + 72, 0xFFB8B8C0);
-        return new float[] {x, y, 64, 82};
+        String label = Text.translatable("whitevisuals.widgets." + source).getString(), count = (int) value + " / " + (int) goal;
+        float w = Math.max(96, Ui.width(label) + Ui.boldWidth(count) + 24), h = 21, x = width - w - 6, y = 4;
+        Ui.card(context, x, y, w, h, 8, color, 0.85f);
+        Ui.text(context, label, x + 7, y + 4, SOFT);
+        Ui.bold(context, count, x + w - 7 - Ui.boldWidth(count), y + 4, WHITE);
+        Ui.round(context, x + 7, y + 15.5f, w - 14, 1.5f, 0, 0x24FFFFFF);
+        Ui.round(context, x + 7, y + 15.5f, (w - 14) * part, 1.5f, 0, 0xFF000000 | color);
+        return new float[] {x, y, w, h};
     }
 
-    /** Plaketten: Tag der Welt, Sitzungszeit, FPS, je ein kleines dunkles Glasfeld */
+    /** Tag der Welt, Sitzungszeit, FPS nebeneinander in einem Feld */
     private float[] badges(DrawContext context, MinecraftClient client) {
         List<String> parts = new ArrayList<>();
         if (settings.on("widgets.days")) parts.add(Text.translatable("whitevisuals.widgets.daycount", client.world.getTimeOfDay() / 24000L).getString());
@@ -1962,17 +1856,15 @@ public final class Hud {
         if (settings.on("widgets.fps")) parts.add(client.getCurrentFps() + " FPS");
         if (parts.isEmpty()) return null;
         int color = settings.color("widgets.color");
-        float total = 0;
-        for (String part : parts) total += Ui.width(part) + 14;
-        total += (parts.size() - 1) * 3;
-        float x = width - total - 6, y = 96, at = x; // oben rechts unter dem Ziel-Bogen, frei von Rüstung und Schnellleiste
+        float total = 14 + (parts.size() - 1) * 10;
+        for (String part : parts) total += Ui.width(part);
+        float x = width - total - 6, y = 27, at = x + 7; // zwischen Ziel und Trank-Effekten
+        Ui.black(context, x, y, total, 15, 4, color, 0.85f);
         for (String part : parts) {
-            float w = Ui.width(part) + 14;
-            Ui.black(context, at, y, w, 16, 4, color, 0.85f);
-            Ui.text(context, part, at + 7, y + 4, WHITE);
-            at += w + 3;
+            Ui.text(context, part, at, y + 3.5f, WHITE);
+            at += Ui.width(part) + 10;
         }
-        return new float[] {x, y, total, 16};
+        return new float[] {x, y, total, 15};
     }
 
     /* Ein Gegenstand in Bildschirm-Einheiten bei (x, y), size = Anteil von 16 */
@@ -2152,10 +2044,10 @@ public final class Hud {
         return new float[] {x, y, w * size, h * size};
     }
 
-    /** Target HUD im Clean-Stil: Kopf, Name, Ausrüstung und rechts das Leben als Ring mit Zahl */
+    /** Target HUD im Clean-Stil: Kopf (nur Spieler), Name, Ausrüstung, Leben als Zahl und als Balken über die ganze Breite */
     private float[] cleanTarget(DrawContext context, MinecraftClient client, LivingEntity shown, int color, float share, float size) {
         boolean extra = settings.on("targethud.extra");
-        int w = 122, h = extra ? 46 : 32;
+        int w = 118, h = extra ? 46 : 34, bar = settings.color("targethud.bar");
         float x = 0.2f * Math.max(0, width - w * size) + width * 0.12f, y = 0.66f * Math.max(0, height - h * size);
         Matrix3x2fStack matrices = context.getMatrices();
         matrices.pushMatrix();
@@ -2165,33 +2057,27 @@ public final class Hud {
         Ui.fade = before * Math.min(1, targetAppear * 1.1f);
         try {
             Ui.card(context, 0, 0, w, h, 8, color, 0.9f);
-            if (shown instanceof AbstractClientPlayerEntity player && targetAppear > 0.5f) PlayerSkinDrawer.draw(context, player.getSkin(), 5, 5, 22);
-            else {
-                Ui.round(context, 5, 5, 22, 22, 5, Ui.alpha(Ui.mix(0x0B0E13, color, 0.12f), 1));
-                String initial = shown.getName().getString().substring(0, 1);
-                Ui.bold(context, initial, 16 - Ui.boldWidth(initial) / 2f, 12, 0xFF000000 | color);
-            }
-            Ui.signature(context, Ui.fit(shown.getName().getString(), 58), 32, 6, 0xFFF2F4F8);
-            int at = 32;
+            boolean face = shown instanceof AbstractClientPlayerEntity;
+            if (face && targetAppear > 0.5f) PlayerSkinDrawer.draw(context, ((AbstractClientPlayerEntity) shown).getSkin(), 6, 6, 20);
+            int left = face ? 31 : 7, at = left;
+            String health = String.valueOf(Math.round(Visuals.health(shown) + shown.getAbsorptionAmount()));
+            Ui.bold(context, health, w - 7 - Ui.boldWidth(health), 6, 0xFF000000 | Ui.mix(0xFF4D5E, 0xF2F4F8, Math.min(1, share * 3)));
+            Ui.signature(context, Ui.fit(shown.getName().getString(), w - left - 13 - Ui.boldWidth(health)), left, 6, 0xFFF2F4F8);
             if (targetAppear > 0.6f) for (EquipmentSlot slot : new EquipmentSlot[] {EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND, EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
                 ItemStack stack = shown.getEquippedStack(slot);
                 if (stack.isEmpty()) continue;
                 itemAt(context, stack, at, 17, 0.6f);
                 at += 10;
             }
-            if (at == 32) Ui.text(context, String.format(Locale.ROOT, "%.1f m", client.player.distanceTo(shown)), 32, 17, 0xFF9DA5B6);
-            // Ring aus dicht gesetzten Punkten, oben beginnend; verlorenes Leben läuft hell nach
-            int steps = 56, bar = settings.color("targethud.bar");
-            for (int i = 0; i < steps; i++) {
-                double a = Math.PI * 2 * i / steps - Math.PI / 2;
-                float part = i / (float) steps, px = 106 + (float) Math.cos(a) * 10, py = 16 + (float) Math.sin(a) * 10;
-                int tint = part < share ? 0xFF000000 | Ui.mix(bar, color, Math.min(1, share * 1.2f)) : part < shownHealth ? 0xC8FFFFFF : 0x30AEB6C8;
-                Ui.round(context, px - 1.1f, py - 1.1f, 2.2f, 2.2f, 1.1f, tint);
-            }
-            String health = String.valueOf(Math.round(Visuals.health(shown) + shown.getAbsorptionAmount()));
-            Ui.bold(context, health, 106 - Ui.boldWidth(health) / 2f, 11.5f, 0xFFF2F4F8);
+            String distance = String.format(Locale.ROOT, "%.1f m", client.player.distanceTo(shown));
+            Ui.text(context, distance, at == left ? left : w - 7 - Ui.width(distance), 17, 0xFF9DA5B6);
+            // verlorenes Leben läuft hell nach
+            float track = w - 12;
+            Ui.round(context, 6, h - 4.5f, track, 2, 0, 0x24FFFFFF);
+            if (shownHealth > share) Ui.round(context, 6, h - 4.5f, track * shownHealth, 2, 0, 0x90FFFFFF);
+            Ui.round(context, 6, h - 4.5f, track * share, 2, 0, 0xFF000000 | bar);
             if (extra) {
-                matrices.translate(-8, -6);
+                matrices.translate(left - 40, -9.5f);
                 targetExtra(context, shown, w);
             }
         } finally {
@@ -2204,12 +2090,10 @@ public final class Hud {
     /** Target HUD, dritte Zeile: Totem in der Hand, gezählte Totem-Pops, Trankwirkungen (soweit der Client sie kennt) */
     private void targetExtra(DrawContext context, LivingEntity shown, int w) {
         float cx = 40, y = 39;
-        context.fill(40, 36, w - 7, 37, 0x14FFFFFF);
         boolean totem = Visuals.holdsTotem(shown);
-        Ui.icon(context, Ui.Icon.SHIELD, cx, y, 7, totem ? 0xFFFFD23F : 0xFF55555E);
         String state = Text.translatable(totem ? "whitevisuals.target.totem" : "whitevisuals.target.nototem").getString();
-        Ui.text(context, state, cx + 9, y, totem ? 0xFFFFD23F : SOFT);
-        cx += 9 + Ui.width(state) + 6;
+        Ui.text(context, state, cx, y, totem ? 0xFFFFD23F : SOFT);
+        cx += Ui.width(state) + 6;
         int pops = Visuals.pops(shown);
         if (pops > 0) {
             String text = pops + "× Pop";
@@ -2351,10 +2235,10 @@ public final class Hud {
      * vorn, verschwindet der Pfeil; nah = deutlicher. Eigene, schnelle und von Freunden geteilte Wegpunkte.
      */
     private void waypointArrows(DrawContext context, MinecraftClient client) {
-        boolean normal = settings.enabled("waypoints") && settings.on("waypoints.arrows");
+        boolean arrows = settings.on("waypoints.arrows"), normal = arrows && settings.enabled("waypoints");
         List<Waypoints.Point> points = normal ? new java.util.ArrayList<>(waypoints.active(client)) : new java.util.ArrayList<>();
         FtFilters.points(client,points);
-        Online online = normal ? OnlineClient.online : null;
+        Online online = arrows && OnlineClient.grouped() ? OnlineClient.online : null;
         if (online != null && settings.on("waypoints.friends")) {
             String dimension = client.world.getRegistryKey().getValue().toString();
             for (Online.Waypoint shared : online.waypoints) {
@@ -2480,7 +2364,7 @@ public final class Hud {
                 m.rotate((float) diff);
                 for (int s = 0; s < 9; s++) Ui.round(context, -s * 0.36f - 0.2f, -4.5f + s * 0.9f, s * 0.72f + 0.4f, 1, 0, 0xFF000000 | color); // schlankes Dreieck
                 m.popMatrix();
-            } else Ui.round(context, x + 10, ry + 2.5f, 4, 4, 2, 0xFF000000 | tones.get(i));
+            }
             Ui.text(context, row[0], x + 20, ry, WHITE);
             Ui.bold(context, row[1], x + w - 8 - Ui.boldWidth(row[1]), ry, 0xFF000000 | tones.get(i));
             ry += 14;
@@ -2495,49 +2379,41 @@ public final class Hud {
         long now = System.currentTimeMillis();
         boolean coords = settings.on("fthelper.eventcoords");
         var list = FtFilters.rows(now);
-        int[] counts = new int[2];
         int limit = Math.max(1, Math.min(3, (height - 68) / (coords ? 50 : 30)));
-        float w = 186, h = 52;
-        for (var event : list) {
-            int group = event.running(now) ? 0 : 1;
-            if (++counts[group] <= limit) h += coords && event.at() != null ? 25 : 15;
+        List<FtHelper.Entry> shown = new ArrayList<>(); // erst laufende, dann kommende
+        for (boolean running : new boolean[] {true, false}) list.stream().filter(e -> e.running(now) == running).limit(limit).forEach(shown::add);
+        long active = shown.stream().filter(e -> e.running(now)).count();
+        boolean gap = active > 0 && active < shown.size();
+        float w = 186, h = 24 + (shown.isEmpty() ? 13 : 0) + (gap ? 7 : 0), number = 0;
+        for (var e : shown) {
+            h += coords && e.at() != null ? 24 : 13;
+            number = Math.max(number, Ui.width(e.anarchy()));
         }
-        for (int count : counts) if (count == 0) h += 15;
-        float x = 5, y = height / 2f - h / 2;
-        Ui.card(context,x,y,w,h,8,color,0.87f);
-        Ui.icon(context,Ui.Icon.CLOCK,x+7,y+5,9,0xFF000000 | color);
-        Ui.bold(context,"FT Events   #" + FtHelper.anarchy,x+20,y+5,WHITE);
-        String source = FtFilters.label(FtFeed.live(now) ? "live" : "local");
-        Ui.text(context,source,x+w-8-Ui.width(source),y+5,SOFT);
-        context.fill(Math.round(x+8),Math.round(y+16),Math.round(x+w-8),Math.round(y+17),0x14FFFFFF);
-        float row = y+20;
-        for (int group = 0; group < 2; group++) {
-            int tint = group == 0 ? 0xFF000000 | Ui.AURORA : WHITE;
-            String title = Text.translatable("whitevisuals.events.tab." + (group == 0 ? "current" : "upcoming")).getString();
-            Ui.text(context,title,x+8,row,SOFT);
-            Ui.text(context,String.valueOf(counts[group]),x+w-8-Ui.width(String.valueOf(counts[group])),row,SOFT);
-            row += 14;
-            if (counts[group] == 0) {
-                Ui.text(context,FtFilters.label("emptylist"),x+8,row,SOFT);
-                row += 15;
+        float x = 5, y = height / 2f - h / 2, row = y + 20;
+        Ui.card(context, x, y, w, h, 8, color, 0.87f);
+        Ui.bold(context, "FT Events", x + 8, y + 6, 0xFF000000 | color);
+        String source = !FtFeed.live(now) ? FtFilters.label("local") : FtHelper.anarchy.equals("?") ? "" : "#" + FtHelper.anarchy;
+        Ui.text(context, source, x + w - 8 - Ui.width(source), y + 6, SOFT);
+        if (shown.isEmpty()) Ui.text(context, FtFilters.label("emptylist"), x + 8, row, SOFT);
+        for (int i = 0; i < shown.size(); i++) {
+            var e = shown.get(i);
+            if (gap && i == active) {
+                Ui.round(context, x + 8, row, w - 16, 0.5f, 0, 0x24FFFFFF);
+                row += 7;
             }
-            int displayed = 0;
-            for (var e : list) {
-                if (e.running(now) != (group == 0)) continue;
-                if (++displayed > limit) break;
-                String right = e.timer(now);
-                Ui.bold(context,right,x+w-8-Ui.boldWidth(right),row,tint);
-                String label = "#" + e.anarchy() + "  " + (e.unknown() ? FtFilters.label("soon") : e.name()) + FtFilters.suffix(e);
-                Ui.text(context,Ui.fit(label,w-24-Ui.boldWidth(right)),x+8,row,e.anarchy().equals(FtHelper.anarchy) ? WHITE : SOFT);
-                row += 15;
-                if (coords && e.at() != null) {
-                    int[] at = e.at();
-                    String place = at[0]+"  "+at[1]+"  "+at[2];
-                    if (e.anarchy().equals(FtHelper.anarchy) && !FtHelper.anarchy.equals("?"))
-                        place += "   ·   "+Math.round(Math.hypot(at[0]-client.player.getX(),at[2]-client.player.getZ()))+" m";
-                    Ui.text(context,place,x+8,row-5,SOFT);
-                    row += 10;
-                }
+            boolean here = e.anarchy().equals(FtHelper.anarchy);
+            String right = e.timer(now), label = (e.unknown() ? FtFilters.label("soon") : e.name()) + FtFilters.suffix(e);
+            float name = x + 14 + number;
+            Ui.text(context, e.anarchy(), x + 8, row, here ? WHITE : SOFT);
+            Ui.text(context, Ui.fit(label, x + w - 14 - Ui.boldWidth(right) - name), name, row, WHITE);
+            Ui.bold(context, right, x + w - 8 - Ui.boldWidth(right), row, e.running(now) ? 0xFF000000 | Ui.AURORA : WHITE);
+            row += 13;
+            if (coords && e.at() != null) {
+                int[] at = e.at();
+                String place = at[0] + " " + at[1] + " " + at[2];
+                if (here) place += "   " + Math.round(Math.hypot(at[0] - client.player.getX(), at[2] - client.player.getZ())) + " m";
+                Ui.text(context, place, name, row - 2, SOFT);
+                row += 11;
             }
         }
         return new float[] {x, y, w, h};
@@ -2555,9 +2431,8 @@ public final class Hud {
             // Standardfarbe
         }
         float y = 6;
-        String me = client.getSession().getUsername();
         for (Online.Member member : group.members()) {
-            boolean own = member.name().equalsIgnoreCase(me);
+            boolean own = member.uuid().equals(online.uuid());
             if (!(own ? Voice.talking() : Voice.speaking(member.uuid()))) continue;
             float w = Ui.width(member.name()) + 24, x = context.getScaledWindowWidth() - w - 6;
             Ui.card(context, x, y, w, 15, 7.5f, color, 0.85f);

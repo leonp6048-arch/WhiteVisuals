@@ -37,6 +37,9 @@ public final class SelfCheck {
         NeaSwitch.apply(probe, false);
         assert probe.enableFoo && !probe.disableBar && probe.sheathSwords;
 
+        // Auf FunTime verbotene Funktionsarten: dürfen nicht zurückkommen
+        for (String banned : java.util.List.of("usetracker", "cooldowns", "fastswap", "elytraswap", "swapwheel", "fastxp", "itemscroller", "healthhearts", "healthbar",
+            "playerglow", "friendglow", "playerstyle", "shulker", "trajectories", "autorespawn", "eathelper")) assert !Catalog.MODULES.containsKey(banned) : banned;
         for (String module : Safety.RISKS.keySet()) assert Catalog.MODULES.containsKey(module) : module;
         BuiltinConfigs.check();
         assert UpdateCheck.compare("0.1.10", "0.1.9") > 0 && UpdateCheck.compare("0.1.5", "0.1.5") == 0 && UpdateCheck.compare("0.1.4", "0.2.0") < 0;
@@ -58,7 +61,7 @@ public final class SelfCheck {
         }
         for (String name : names) for (float pitch : new float[] {0.5f, 1f, 2f}) {
             byte[] sound = Sounds.samples(name, 1, pitch);
-            assert sound.length > 2000 && sound.length % 2 == 0 && sound.length < 44100 * 2 : name + " " + sound.length;
+            assert sound.length > 2000 && sound.length % 4 == 0 && sound.length < 44100 * 4 * 1.35 : name + " " + sound.length;
             int peak = 0;
             for (int i = 0; i < sound.length; i += 2) peak = Math.max(peak, Math.abs((short) ((sound[i] & 255) | (sound[i + 1] << 8))));
             assert peak > 500 && peak < 20000 : name + " peak " + peak;
@@ -98,10 +101,11 @@ public final class SelfCheck {
             settings.set("watermark.color", "rot");
             assert settings.get("watermark.color").equals("accent");
             assert settings.toggle("cps") && !settings.toggle("watermark");
+            assert settings.star("fog");
             settings.save();
             Settings again = new Settings(file);
             again.reload();
-            assert again.enabled("cps") && !again.enabled("watermark") && again.color("design.accent") == 0xFF0000;
+            assert again.enabled("cps") && !again.enabled("watermark") && again.color("design.accent") == 0xFF0000 && again.favorite("fog") && again.star("hat") && !again.star("hat");
             assert Files.readString(file).contains("\"uk\"") : "fremde Einträge bleiben";
             again.reset(Catalog.MODULES.get("hat"));
             assert again.get("hat.color").equals("accent");
