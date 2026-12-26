@@ -366,17 +366,23 @@ final class Ui {
     /** HUD-Stil „Clean“: an, solange das HUD gezeichnet wird; card und black werden zu ruhigem Schieferglas ohne Rand und Glanz */
     static boolean clean;
 
-    /** Dasselbe matte Glas wie die Spalten des Modulmenüs: Farbe und Deckkraft aus dem Design-Menü, kein Rand, nur weicher Schatten */
+    /** Dasselbe matte Glas wie die Spalten des Modulmenüs: Farbe und Deckkraft aus dem Design-Menü, kein Rand, nur ein leiser Schatten */
     static void glass(DrawContext context, float x, float y, float width, float height, float radius, float opacity) {
         int tone = Visuals.settings == null ? 0 : Visuals.settings.color("design.glasscolor");
         float strength = Visuals.settings == null ? 1 : Visuals.settings.number("design.opacity") / 92f, r = Math.min(radius, Math.min(height, width) / 2);
-        if (clean) { // HUD: dunkler als das Menü und ohne Kante, die Fläche läuft in einem breiten weichen Schatten aus
-            for (int i = 4; i >= 1; i--) round(context, x - i, y - i + 0.5f, width + 2 * i, height + 2 * i, r + i, alpha(0x000000, 0.085f * opacity));
-            round(context, x, y, width, height, r, alpha(mix(0x0B0A0C, tone, tone == 0 ? 0 : 0.35f), Math.min(1, 0.74f * strength * opacity)));
+        if (clean) { // HUD: hat keine Unschärfe dahinter, darum gleich in dem matten Grau, das beim Menü aus Unschärfe und Tönung entsteht
+            round(context, x - 1, y - 0.3f, width + 2, height + 2, r + 1, alpha(0x000000, 0.07f * opacity));
+            round(context, x, y, width, height, r, alpha(matte(), Math.min(1, 0.82f * strength * opacity)));
             return;
         }
         round(context, x - 0.5f, y + 0.4f, width + 1, height + 0.8f, r + 0.5f, alpha(0x000000, 0.16f * opacity));
         round(context, x, y, width, height, r, alpha(mix(0x0E0F12, tone, tone == 0 ? 0 : 0.35f), Math.min(1, 0.76f * strength * opacity)));
+    }
+
+    /** Mattes Grau aller Flächen ohne Unschärfe dahinter (HUD, Suchfenster, kleine Einstellfenster), getönt wie im Design-Menü */
+    static int matte() {
+        int tone = Visuals.settings == null ? 0 : Visuals.settings.color("design.glasscolor");
+        return mix(0x2A2B30, tone, tone == 0 ? 0 : 0.35f);
     }
 
     /** Inventar-Stile zeichnen ihre eigenen Flächen, auch wenn sonst alles das Glas des Menüs nutzt */
@@ -387,7 +393,7 @@ final class Ui {
     }
 
     /** Alle Anzeigen haben dieselbe knappe Ecke, egal wie hoch sie sind: keine Pillen neben Karten */
-    private static final float HUD_RADIUS = 3;
+    private static final float HUD_RADIUS = 5;
 
     /** HUD-Element ohne Hintergrund (HUD-Editor): card und black zeichnen dann nichts */
     static boolean bare;

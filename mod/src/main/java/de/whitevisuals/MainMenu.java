@@ -316,43 +316,13 @@ public final class MainMenu {
         return button;
     }
 
-    /**
-     * Kopf über den Knöpfen: Logo, Name, darunter Chips mit Ort (Server oder Welt), Spielern und Ping.
-     * bottom = Unterkante des Kopfes (Oberkante der Knöpfe minus Abstand).
-     */
+    /** Schriftzug über den Knöpfen; bottom = Unterkante (Oberkante der Knöpfe minus Abstand) */
     public static void pauseHeader(DrawContext context, int width, int bottom) {
-        MinecraftClient client = MinecraftClient.getInstance();
         float appear = Math.min(1, (System.currentTimeMillis() - pauseOpened) / 260f), ease = 1 - (1 - appear) * (1 - appear);
-        int top = Math.max(6, bottom - 40);
         Matrix3x2fStack matrices = context.getMatrices();
         matrices.pushMatrix();
         matrices.translate(0, (1 - ease) * -6);
-        float wh = 19;
-        Ui.wordmark(context, (width - wh * Ui.WORDMARK_ASPECT) / 2f, top - 4, wh, Ui.alpha(0xFFFFFF, ease));
-        // Ort und Werte als Chips in einer Reihe
-        java.util.List<Object[]> chips = new java.util.ArrayList<>();
-        var server = client.getCurrentServerEntry();
-        if (client.isInSingleplayer() && client.getServer() != null) {
-            chips.add(new Object[] {Ui.Icon.PERSON, Text.translatable("menu.singleplayer").getString()});
-            chips.add(new Object[] {Ui.Icon.GLOBE, client.getServer().getSaveProperties().getLevelName()});
-        } else if (server != null) {
-            chips.add(new Object[] {Ui.Icon.GLOBE, server.isRealm() ? "Realms" : server.address});
-            if (client.getNetworkHandler() != null) chips.add(new Object[] {Ui.Icon.PERSON, client.getNetworkHandler().getPlayerList().size() + " " + Text.translatable("whitevisuals.pause.online").getString()});
-            var entry = client.getNetworkHandler() == null || client.player == null ? null : client.getNetworkHandler().getPlayerListEntry(client.player.getUuid());
-            if (entry != null) chips.add(new Object[] {Ui.Icon.SIGNAL, entry.getLatency() + " ms"});
-        }
-        if (client.player != null) chips.add(new Object[] {Ui.Icon.PIN, client.player.getBlockX() + " " + client.player.getBlockY() + " " + client.player.getBlockZ()});
-        float total = -6;
-        for (Object[] chip : chips) total += Ui.width((String) chip[1]) + 26 + 6;
-        float cx = (width - total) / 2f, cy = top + 17;
-        for (Object[] chip : chips) {
-            String text = (String) chip[1];
-            float w = Ui.width(text) + 26;
-            glass(context, cx, cy, w, 15, 6, 0, ease);
-            Ui.icon(context, (Ui.Icon) chip[0], cx + 7, cy + 3.5f, 8, Ui.alpha(0xFFFFFF, 0.7f * ease));
-            Ui.text(context, text, cx + 19, cy + 3.5f, Ui.alpha(0xE8E8EE, ease));
-            cx += w + 6;
-        }
+        Ui.wordmark(context, (width - 19 * Ui.WORDMARK_ASPECT) / 2f, Math.max(2, bottom - 21), 19, Ui.alpha(0xFFFFFF, ease));
         matrices.popMatrix();
     }
 

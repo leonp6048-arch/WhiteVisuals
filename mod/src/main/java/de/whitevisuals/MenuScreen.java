@@ -21,7 +21,7 @@ import org.lwjgl.glfw.GLFW;
  * Links die Kategorien, rechts Module, Einstellungen oder Configs (scrollbar).
  */
 public final class MenuScreen extends Screen {
-    private static final int ROW = 18, COLUMN = 106, GAP = 9, HEAD = 18, LIST = 13 * ROW + 5, CORNER = 8; // LIST: die 14. Zeile ist angeschnitten, so sieht man, dass es weitergeht
+    private static final int ROW = 18, COLUMN = 106, GAP = 5, HEAD = 18, LIST = 13 * ROW + 5, CORNER = 8; // LIST: die 14. Zeile ist angeschnitten, so sieht man, dass es weitergeht
     /** Schriftgröße der Zeilen und der Überschriften */
     private static final float TEXT = 0.8f, TITLE = 0.88f;
     /** Fenster für Einstellungen und Configs */
@@ -59,7 +59,7 @@ public final class MenuScreen extends Screen {
     private String search = "";
     /** Suchfenster offen (erst ein Klick in das Suchfeld öffnet es) und seine Treffer: Modul, passender Unterpunkt oder "", Spalte */
     private boolean searching;
-    private record Found(Catalog.Module module, String via, String column) {}
+    private record Found(Catalog.Module module, String column) {}
     private List<Found> found = List.of();
     private float findScroll, findGoal, placedW, placedH;
     /** Modul, das nach der Suche angesteuert und mit einer Neonlinie markiert wird */
@@ -388,11 +388,11 @@ public final class MenuScreen extends Screen {
         if (inPanel(mouseX, mouseY) || searching) pointerX = pointerY = -9999; // offenes Fenster: Zeilen darunter reagieren nicht
     }
 
-    /** Spalten: je Kategorie eine dunkle Glaskarte, Beschreibung darüber, Suche darunter */
+    /** Spalten: je Kategorie eine Glaskarte, Suche darunter */
     private void board(DrawContext context, int mouseX, int mouseY, float appear) {
         List<String> columns = columns();
         int count = columns.size();
-        float total = count * COLUMN + (count - 1) * GAP, columnHeight = HEAD + LIST, top = 16;
+        float total = count * COLUMN + (count - 1) * GAP, columnHeight = HEAD + LIST, top = 0;
         place(total, top + columnHeight + DOCK + BAR_H, appear, mouseX, mouseY);
         // offenes Fenster (Configs, Freunde …): die Spalten weichen ihm ganz, statt dunkel darunter zu liegen
         float open = panelScreen == null ? 0 : panelShown.value(), before = Ui.fade;
@@ -404,8 +404,6 @@ public final class MenuScreen extends Screen {
         context.getMatrices().translate(originX, originY);
         context.getMatrices().scale(scale, scale);
 
-        if (about != null) describe(context, about, total);
-        about = null;
         float x = 0;
         Ui.fade = before * (1 - open);
         if (open < 0.99f) for (String id : columns) {
@@ -467,9 +465,6 @@ public final class MenuScreen extends Screen {
         context.getMatrices().popMatrix();
     }
 
-    /** Modul unter der Maus: sein Name und seine Beschreibung stehen über den Glas-Spalten (Stand des vorigen Bildes) */
-    private String about;
-
     /** Text in anderer Größe, y ist die Mitte der Zeile */
     static void sized(DrawContext context, String text, float x, float y, float size, int argb) {
         context.getMatrices().pushMatrix();
@@ -479,21 +474,13 @@ public final class MenuScreen extends Screen {
         context.getMatrices().popMatrix();
     }
 
-    private void describe(DrawContext context, String id, float full) {
-        String text = tr("whitevisuals.desc." + id);
-        if (text.startsWith("whitevisuals.")) return;
-        float size = Math.min(1.1f, full / Math.max(1, Ui.width(text))), x = (full - Ui.width(text) * size) / 2;
-        sized(context, text, x + 0.6f, 7.6f, size, 0x90000000);
-        sized(context, text, x, 7, size, 0xFFF2F2F6);
-    }
-
     /** Mattes Glas: die Milchigkeit und das feine Korn kommen aus dem Shader (panelglass), hier nur die Tönung; kein Rand, die Karte hebt sich durch ihren Schatten ab */
     private void slab(DrawContext context, float x, float y, float w, float h, float appear) {
         boolean frosted = settings.on("design.blur") && client.world != null;
         Ui.round(context, x, y, w, h, Math.min(CORNER, h / 2), Ui.alpha(Ui.mix(0x0E0F12, panel(), panel() == 0 ? 0 : 0.35f), Math.min(1, (frosted ? 0.58f : 0.82f) * glass()) * appear));
     }
 
-    /** Configs, Design, HUD-Editor usw. als Symbole links in der Leiste */
+    /** Configs, Design usw. als Symbole links in der Leiste */
     private void shortcuts(DrawContext context, float x, float y) {
         List<RailItem> items = railItems();
         float step = Math.min(15, (SIDE_W - 6f) / items.size()); // mit Welt sind es acht: etwas enger
@@ -611,7 +598,7 @@ public final class MenuScreen extends Screen {
         return value;
     }
 
-    /* ---------- Seitenleiste: Configs, Design, HUD-Editor, Wegpunkte, Freunde, Events ---------- */
+    /* ---------- Seitenleiste: Configs, Design, Hände, Wegpunkte, Freunde, Events ---------- */
 
     /** Fenster, das rechts aus der Seitenleiste fährt: Inhalt, gewählter Eintrag, Höhe seines Knopfs, Ausfahr-Animation */
     private Screen panelScreen;
@@ -625,29 +612,20 @@ public final class MenuScreen extends Screen {
 
     private List<RailItem> railItems() {
         List<RailItem> items = new java.util.ArrayList<>(List.of(new RailItem("configs", Ui.Icon.SLIDERS, "Configs"),
-            new RailItem("design", Ui.Icon.PALETTE, "Design"), new RailItem("hud", Ui.Icon.LAYOUT, tr("whitevisuals.module.layout"))));
+            new RailItem("design", Ui.Icon.PALETTE, "Design")));
         if (client.world != null) items.add(new RailItem("hands", Ui.Icon.HAND, tr("whitevisuals.hands.title")));
         if (client.world != null) items.add(new RailItem("waypoints", Ui.Icon.PIN, tr("whitevisuals.module.waypoints")));
         items.add(new RailItem("friends", Ui.Icon.PERSON, tr("whitevisuals.module.friends")));
         items.add(new RailItem("group", Ui.Icon.GROUP, tr("whitevisuals.group.title")));
         items.add(new RailItem("events", Ui.Icon.CLOCK, tr("whitevisuals.events.title")));
-        items.add(new RailItem("packs", Ui.Icon.PALETTE, tr("whitevisuals.module.packs")));
         return items;
     }
 
-    /** Eintrag öffnen: HUD-Editor als ganzer Bildschirm, alles andere als Fenster rechts vom Knopf; erneuter Klick schließt */
+    /** Eintrag öffnen: Hand-Editor als ganzer Bildschirm, alles andere als Fenster rechts vom Knopf; erneuter Klick schließt */
     private void openPanel(String id, float anchor) {
         Sounds.ui("open", volume());
-        if (id.equals("hud")) {
-            client.setScreen(new HudEditorScreen(settings, this));
-            return;
-        }
         if (id.equals("hands")) {
             client.setScreen(new HandEditorScreen(settings, this));
-            return;
-        }
-        if (id.equals("packs")) {
-            client.setScreen(new PacksScreen(this));
             return;
         }
         if (id.equals(panelId) && panelScreen != null) {
@@ -693,7 +671,7 @@ public final class MenuScreen extends Screen {
     /** Fenster in Menü-Einheiten: rechts über den Symbolen, so hoch wie die Spalten, höchstens 330 breit */
     private float[] panelRect() {
         if (cardLayout()) return new float[] {CARD_SIDE + 6, CARD_TOP + 2, CARD_W - CARD_SIDE - 12, CARD_H - CARD_TOP - 8};
-        return new float[] {(columns().size() * (COLUMN + GAP) - GAP - PANEL_W) / 2f, 16, PANEL_W, HEAD + LIST};
+        return new float[] {(columns().size() * (COLUMN + GAP) - GAP - PANEL_W) / 2f, 0, PANEL_W, HEAD + LIST};
     }
 
     private static final int PANEL_W = 330;
@@ -809,7 +787,7 @@ public final class MenuScreen extends Screen {
      */
     private void preview(DrawContext context, float appear) {
         float x = W + 6;
-        Ui.black(context, x, 0, PREVIEW, H, 14, panel(), 0.95f * glass() * appear);
+        Ui.round(context, x, 0, PREVIEW, H, CORNER, Ui.alpha(Ui.matte(), Math.min(1, 0.82f * glass()) * appear));
         Ui.bold(context, tr("whitevisuals.preview"), x + 12, 11, WHITE);
         if (flat()) { // HUD-Element oder Inventar im gewählten Stil, mittig
             if (editing.id().equals("invstyle")) {
@@ -1021,7 +999,6 @@ public final class MenuScreen extends Screen {
         boolean on = settings.chosen(module.id()), hasOptions = !module.options().isEmpty(), arrow = module.options().size() > 1; // nur die Taste: kein Pfeil, Rechtsklick geht trotzdem
         float w = paneW, h = ROW - 2, mid = y + ROW / 2f; // Mittellinie: Text, Punkte und Schalter sitzen darauf
         boolean hover = over(x, y, w, ROW);
-        if (hover) about = module.id();
         float progress = glide(module.id(), on);
         // Kein Schalter: eingeschaltet wird die Zeile zu hellem Glas, sonst ist sie nur angedeutet
         Ui.round(context, x, y + 1, w, h, 4.5f, Ui.alpha(0xFFFFFF, 0.018f + 0.092f * progress + (hover ? 0.035f : 0)));
@@ -1071,10 +1048,10 @@ public final class MenuScreen extends Screen {
         List<List<Found>> ranks = List.of(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
         if (!needle.isEmpty()) for (String column : columns()) for (Catalog.Module module : modulesOf(column)) {
             String name = moduleName(module.id()).toLowerCase(Locale.ROOT);
-            if (name.contains(needle)) ranks.get(name.startsWith(needle) ? 0 : 1).add(new Found(module, "", column));
+            if (name.contains(needle)) ranks.get(name.startsWith(needle) ? 0 : 1).add(new Found(module, column));
             else module.options().stream().flatMap(option -> java.util.stream.Stream.concat(java.util.stream.Stream.of(label(option)),
                 option.choices().stream().map(choice -> tr("whitevisuals.choice." + choice)))).filter(label -> label.toLowerCase(Locale.ROOT).contains(needle)).findFirst()
-                .ifPresent(label -> ranks.get(2).add(new Found(module, label, column)));
+                .ifPresent(label -> ranks.get(2).add(new Found(module, column)));
         }
         found = ranks.stream().flatMap(List::stream).toList();
     }
@@ -1095,8 +1072,7 @@ public final class MenuScreen extends Screen {
             spot(-9999, -9999, 19998, 19998, false, (px, py, b) -> closeSearch());
             spot(x, y, FIND_W, h, false, (px, py, b) -> { });
         }
-        Ui.round(context, x, y, FIND_W, h, 9, 0xF40D0F14);
-        Ui.outline(context, x, y, FIND_W, h, 9, 0x20FFFFFF);
+        Ui.round(context, x, y, FIND_W, h, 9, Ui.alpha(Ui.matte(), 0.97f));
         // Feld: Text mit Strich, dahinter blass, wie der erste Treffer weitergeht (Tab übernimmt)
         Ui.round(context, x + 6, y + 6, FIND_W - 12, 18, 6, 0x14FFFFFF);
         Ui.outline(context, x + 6, y + 6, FIND_W - 12, 18, 6, Ui.alpha(accent(), 0.45f));
@@ -1125,15 +1101,11 @@ public final class MenuScreen extends Screen {
             boolean on = settings.chosen(hit.module().id()), hover = over(x + 5, ry, FIND_W - 10, FIND_ROW) && pointerY >= top && pointerY < top + list;
             if (hover) Ui.round(context, x + 5, ry + 0.5f, FIND_W - 10, FIND_ROW - 1, 5, Ui.alpha(accent(), 0.2f));
             String name = moduleName(hit.module().id()), column = tr("whitevisuals.category." + hit.column());
-            float cx = right - 34 - Ui.width(column) * TEXT, room = cx - x - 18;
+            float cx = right - 12 - Ui.width(column) * TEXT, room = cx - x - 18;
             Ui.text(context, Ui.fit(name, room), x + 12, ty, on || hover ? WHITE : 0xFFA6AAB8);
-            float nx = x + 17 + Ui.width(name);
-            if (!hit.via().isEmpty() && cx - 5 - nx > 20) sized(context, Ui.fit(hit.via(), (cx - 5 - nx) / TEXT), nx, ry + FIND_ROW / 2f, TEXT, 0xFF7C8090);
-            sized(context, column, cx, ry + FIND_ROW / 2f, TEXT, 0xFF7C8090);
-            toggle(context, right - 27, ry + 4, 1, glide(hit.module().id(), on));
+            sized(context, column, cx, ry + FIND_ROW / 2f + 0.8f, TEXT, 0xFF9094A2);
             if (!searching || ry + FIND_ROW / 2f < top || ry + FIND_ROW / 2f > top + list) continue;
             spot(x + 5, ry, FIND_W - 10, FIND_ROW, false, (px, py, b) -> reveal(hit.module()));
-            spot(right - 30, ry, 22, FIND_ROW, false, (px, py, b) -> toggle(hit.module().id()));
         }
         context.disableScissor();
         Ui.unit = 1;
@@ -1165,24 +1137,16 @@ public final class MenuScreen extends Screen {
         return module.id().equals(mark) && System.currentTimeMillis() - markAt < 600;
     }
 
-    /** Neonlinie, die einmal von links nach rechts über das gefundene Modul zieht; ihr Schweif und ein feiner Rand klingen aus */
+    /** Gefundenes Modul: seine Fläche leuchtet zweimal weich auf und klingt aus, genau in der runden Form der Zeile */
     private void sweep(DrawContext context, float x, float y, float w, float h, float radius) {
-        float t = (System.currentTimeMillis() - markAt - 350) / 900f;
+        float t = (System.currentTimeMillis() - markAt - 300) / 1700f;
         if (t < 0) return;
-        if (t > 2) {
+        if (t > 1) {
             mark = null;
             return;
         }
-        int neon = Ui.mix(accent(), 0xFFFFFF, 0.2f);
-        float run = Math.min(1, t / 1.2f), eased = run * run * (3 - 2 * run), tail = Math.min(110, w * 0.7f), head = x + (w + tail) * eased, rest = 1 - t / 2;
-        Ui.outline(context, x, y, w, h, radius, Ui.alpha(neon, 0.75f * rest * Math.min(1, t * 4)));
-        context.enableScissor(Math.round(x), Math.round(y), Math.round(x + w), Math.round(y + h));
-        Ui.gradient(context, Ui.RAMP, head - tail, y, tail, h, Ui.alpha(neon, 0.42f));
-        Ui.gradient(context, Ui.RAMP, head - tail, y, tail, 1, Ui.alpha(neon, 1));
-        Ui.gradient(context, Ui.RAMP, head - tail, y + h - 1, tail, 1, Ui.alpha(neon, 1));
-        Ui.gradient(context, Ui.RAMP, head - 14, y, 14, h, Ui.alpha(neon, 0.6f));
-        Ui.round(context, head - 1.2f, y, 1.6f, h, 0.8f, WHITE);
-        context.disableScissor();
+        float glow = (float) Math.pow(Math.sin(t * Math.PI * 2), 2) * (1 - 0.45f * t);
+        Ui.round(context, x, y, w, h, radius, Ui.alpha(accent(), 0.34f * glow));
     }
 
     private void expand(Catalog.Module module) {

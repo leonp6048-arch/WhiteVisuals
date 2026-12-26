@@ -35,7 +35,7 @@ public final class Catalog {
     /** Reihenfolge der Anmeldung: danach liegen die Modul-Icons im Bild */
     static final List<String> ORDER = new ArrayList<>();
     /** Elemente, die der HUD-Editor verschieben kann */
-    public static final List<String> LAYOUT = List.of("island", "column", "speedpill", "potions", "keystrokes", "inventory", "targethud", "compass", "bossbar", "scoreboard", "paperdoll", "fthelper", "rwhelper", "enchants", "itemcounter", "debuginfo", "hotkeys", "playtime", "usetracker", "gauge", "badges", "armorhud", "lookat", "date", "countdown", "jumps", "fpsgraph", "speeddial");
+    public static final List<String> LAYOUT = List.of("island", "column", "speedpill", "potions", "keystrokes", "inventory", "targethud", "compass", "bossbar", "scoreboard", "paperdoll", "fthelper", "rwhelper", "enchants", "itemcounter", "debuginfo", "hotkeys", "playtime", "usetracker", "gauge", "badges", "armorhud", "coords", "lookat", "date", "countdown", "jumps", "fpsgraph", "speeddial");
     /** Gilt für alles, was keine eigene Farbe hat. */
     public static final Option ACCENT = color("design.accent", "#ffffff");
     /** ClickGUI-Thema: Akzent, Tönung und Deckkraft der Glasflächen, Modul-Icons */
@@ -66,7 +66,6 @@ public final class Catalog {
         module("widgets", "hud", color("widgets.color", "accent"), toggle("widgets.gauge", true), choice("widgets.source", "xp", "xp", "durability", "day", "blocks", "hits", "health"),
             slider("widgets.goal", 1000, 10, 10000), toggle("widgets.days", true), toggle("widgets.session", true), toggle("widgets.fps", true));
         module("inventory", "hud", color("inventory.color", "accent"));
-        module("saturation", "hud", color("saturation.color", "#ffb020"));
         module("cooldowns", "hud", color("cooldowns.color", "accent"));
         module("flighttrails", "effects", choice("flighttrails.style", "glimmer", "glimmer", "ribbon", "sparks", "stars", "smoke", "spiral", "pixels", "rainbow", "comet", "fairy", "flames", "electric", "blizzard", "cosmos", "hearts", "fxrunes", "fxpetals", "fxfeathers", "fxbubbles", "fxnebula"),
             choice("flighttrails.elytrastyle", "fxsame", "fxsame", "fxrunes", "fxpetals", "fxfeathers", "fxbubbles", "fxnebula", "glimmer", "ribbon", "fairy", "flames", "electric", "blizzard", "cosmos", "rainbow"),
@@ -105,7 +104,7 @@ public final class Catalog {
         module("compass", "hud", color("compass.color", "accent"), toggle("compass.server", true));
         module("scoreboard", "hud", color("scoreboard.color", "accent"), toggle("scoreboard.numbers", false), slider("scoreboard.size", 100, 50, 150));
         module("bossbar", "hud", choice("bossbar.mode", "compact", "compact", "hide"), color("bossbar.color", "accent"), slider("bossbar.size", 80, 50, 130));
-        module("paperdoll", "hud", slider("paperdoll.size", 30, 15, 60), toggle("paperdoll.health", true));
+        module("paperdoll", "hud", slider("paperdoll.size", 30, 15, 60));
         module("hitmarker", "hud", color("hitmarker.color", "#ffffff"),
             choice("hitmarker.style", "cross", "cross", "brackets", "circle", "text"), choice("hitmarker.colormode", "custom", "custom", "accent", "health"), toggle("hitmarker.crit", true), color("hitmarker.critcolor", "#ffd23f"), slider("hitmarker.size", 100, 50, 250), slider("hitmarker.duration", 260, 100, 1000));
         module("crosshair", "hud", color("crosshair.color", "accent"), choice("crosshair.shape", "cross", "cross", "dot", "ring"),
@@ -366,9 +365,6 @@ public final class Catalog {
             "onyx", "venom", "cosmos", "dusk", "synth", "rainbow", "ruby", "azure", "midas", "ivory"),
             toggle("swords.tools", true));
         module("totemskin", "hand", choice("totemskin.design", "aetheris", "aetheris", "phoenix", "sakura", "galaxy", "frost", "emerald", "obsidian", "angel", "copper", "candy", "knight", "shades", "mono", "neon", "crystal", "royal", "ghost", "pixel"));
-        // Resource Packs (PacksScreen): eigene Texturen in zehn Farbwelten, nur Aussehen und nur beim eigenen Spieler
-        module("packs", "hand", choice("packs.talisman", "pkaether", "off", "pkaether", "pkinferno", "pkvoid", "pkjade", "pksakura", "pkroyal", "pkfrost", "pktoxic", "pkobsidian", "pkstorm"), choice("packs.mace", "pkaether", "off", "pkaether", "pkinferno", "pkvoid", "pkjade", "pksakura", "pkroyal", "pkfrost", "pktoxic", "pkobsidian", "pkstorm"),
-            choice("packs.armor", "off", "off", "pkaether", "pkinferno", "pkvoid", "pkjade", "pksakura", "pkroyal", "pkfrost", "pktoxic", "pkobsidian", "pkstorm"), choice("packs.items", "pkaether", "off", "pkaether", "pkinferno", "pkvoid", "pkjade", "pksakura", "pkroyal", "pkfrost", "pktoxic", "pkobsidian", "pkstorm"), choice("packs.flame", "off", "off", "pkaether", "pkinferno", "pkvoid", "pkjade", "pksakura", "pkroyal", "pkfrost", "pktoxic", "pkobsidian", "pkstorm"));
         module("outline", "hand", choice("outline.mode", "glass", "glass", "flow", "outline", "aura", "space", "nebula", "gradient", "hasmoke", "hahologram", "haaurora", "hacrystal", "hachrome", "haember", "haprism", "haplasma", "hastardust", "hamarble", "hasilk", "hacaustic", "haveins"), color("outline.color", "#b58cff"),
             color("outline.color2", "#4fd8ff"), slider("outline.fill", 45, 0, 100), slider("outline.width", 3, 1, 8), slider("outline.glow", 70, 0, 100),
             toggle("outline.rainbow", false), slider("outline.rainbowspeed", 100, 20, 400));
@@ -425,6 +421,7 @@ public final class Catalog {
             slider("auroraday.brightness", 100, 40, 160), slider("auroraday.stars", 100, 0, 200), toggle("auroraday.asday", true));
         module("screenfx", "hud", toggle("screenfx.sfrain", true), toggle("screenfx.sfvignette", false), toggle("screenfx.sfbars", false), toggle("screenfx.sfedges", false), toggle("screenfx.sfspeed", false),
             toggle("screenfx.sfheart", false), toggle("screenfx.sftv", false), slider("screenfx.strength", 70, 10, 100), color("screenfx.color", "#4fe6ff"));
+        module("coords", "hud", color("coords.color", "accent"));
         module("lookat", "hud", color("lookat.color", "accent"));
         module("date", "hud", color("date.color", "accent"));
         module("countdown", "hud", color("countdown.color", "accent"), choice("countdown.event", "cdchristmas", "cdchristmas", "cdnewyear"));
@@ -433,7 +430,7 @@ public final class Catalog {
         module("speeddial", "hud", color("speeddial.color", "accent"));
         module("discord", "extra", toggle("discord.server", false), toggle("discord.modules", true), toggle("discord.playtime", true));
 
-        // Positionen aus dem HUD-Editor (Promille der Bildschirmgröße, -1 = Standard); erscheint nicht im Menü
+        // Im Chat verschobene Anzeigen (Promille der Bildschirmgröße, -1 = Standard); erscheint nicht im Menü
         List<Option> places = new ArrayList<>();
         for (String element : LAYOUT) {
             places.add(slider("layout." + element + ".x", -1, -1, 1000));

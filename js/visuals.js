@@ -15,7 +15,7 @@
     keys: '#4dd2ff', potions: '#d072ff', menus: '#ffb13d', boost: '#62ff5c', limit: '#ff74d4', updates: '#5c8dff',
     targetfx: '#b36bff', killfx: '#ff8a3d', ambient: '#8fb8ff', skyshader: '#7a7bff', weather: '#6fd0ff', outline: '#3fffc0',
     blockoverlay: '#ffd23f', motionblur: '#ff5dc8', crosshair: '#5cff8a', draghud: '#4dd2ff', totem: '#ffcf4a', tnt: '#ff4436',
-    saturation: '#ffa63d', armorwarn: '#ffd23f', shulker: '#c58bff', keystrokes: '#7ee8ff', coords: '#9dff6a', deathpoint: '#ff6a8a',
+    armorwarn: '#ffd23f', shulker: '#c58bff', keystrokes: '#7ee8ff', coords: '#9dff6a', deathpoint: '#ff6a8a',
     cooldowns: '#5fb0ff', minezone: '#ffb347', regions: '#4dffd0', mace: '#ff7b54', cmdguard: '#ff5a5a', streamer: '#b48cff',
     hitsound: '#ff74d4', dummy: '#e0a96d', waypoints: '#58e0ff',
   };
@@ -54,7 +54,6 @@
     draghud: () => `<div class="pv-drag"><div class="hud a"><b>FPS</b> 192</div><div class="hud b"><b>XYZ</b> 13 86 50</div><div class="hud c"><b>HUD</b> ✥</div></div>`,
     totem: () => '<div class="hud pv-big"><i class="gem"></i><b>× 3</b></div>',
     tnt: () => '<div class="pv-tnt"><span class="count"></span><i>TNT</i></div>',
-    saturation: () => `<div class="hud pv-food"><div>${dots(10, 'pip')}</div><b>18.4</b></div>`,
     armorwarn: () => `<div class="hud pv-warn"><b>⚠</b> ${t('sh.lowArmor')}<div class="bar"><i style="width:9%"></i></div></div>`,
     shulker: () => `<div class="hud pv-grid">${dots(27, 'slot')}</div>`,
     keystrokes: () => '<div class="pv-keys"><kbd style="grid-area:w">W</kbd><kbd style="grid-area:a">A</kbd><kbd style="grid-area:s">S</kbd><kbd style="grid-area:d">D</kbd><kbd style="grid-area:l">LMB</kbd><kbd style="grid-area:r">RMB</kbd></div>',

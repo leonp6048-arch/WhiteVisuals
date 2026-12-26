@@ -315,7 +315,7 @@ public final class Hud {
         if (settings.enabled("bossbar") && !Visuals.removed("bossbar")) element(context, "bossbar", () -> bossbars(context, client));
         if (settings.enabled("scoreboard") && !Visuals.removed("scoreboard")) element(context, "scoreboard", () -> scoreboard(context, client));
         if (Visuals.on("fthelper")) element(context, "fthelper", () -> ftHelper(context, client));
-        if (RwHelper.active() || settings.enabled("rwhelper") && client.currentScreen instanceof HudEditorScreen) element(context, "rwhelper", () -> rwHelper(context, client));
+        if (RwHelper.active() || settings.enabled("rwhelper") && HudEditor.active()) element(context, "rwhelper", () -> rwHelper(context, client));
         matrices.popMatrix();
         if (settings.enabled("paperdoll") && !client.player.isInvisible()) paperdoll(context, client);
         if (settings.enabled("hitmarker")) hitmarker(context);
@@ -331,89 +331,11 @@ public final class Hud {
         int screenW = context.getScaledWindowWidth(), screenH = context.getScaledWindowHeight();
         float k = scale("paperdoll");
         int size = Math.round(settings.number("paperdoll.size") * k);
-        boolean health = settings.on("paperdoll.health");
-        int w = size * 2, h = size * 3 + (health ? 16 : 0);
+        int w = size * 2, h = size * 3;
         int x1 = Math.round(place(settings.number("layout.paperdoll.x"), screenW, 8, w, 1));
         int y1 = Math.round(place(settings.number("layout.paperdoll.y"), screenH, screenH / 2f - size, h, 1));
-        int x2 = x1 + w, y2 = y1 + size * 3;
-        paperdollBack(context, x1, y1, x2, y2);
-        net.minecraft.client.gui.screen.ingame.InventoryScreen.drawEntity(context, x1, y1, x2, y2, size, 0.0625f, (x1 + x2) / 2f + 20, y1 + size * 0.8f, client.player);
-        paperdollFront(context, x1, y1, x2, y2);
-        if (health) paperdollHealth(context, client, x1, x2, y2);
+        net.minecraft.client.gui.screen.ingame.InventoryScreen.drawEntity(context, x1, y1, x1 + w, y1 + h, size, 0.0625f, x1 + w / 2f + 20, y1 + size * 0.8f, client.player);
         boxes.add(new Box("paperdoll", x1, y1, w, h));
-    }
-
-    /** Hinter der Paperdoll: weicher Schein in der Farbe von Player Glow, Feuer-Aura oder Akzent */
-    private void paperdollBack(DrawContext context, int x1, int y1, int x2, int y2) {
-        int color = settings.enabled("fireaura") ? Ui.mix(settings.color("fireaura.color"), settings.color("fireaura.hit"), Stats.hitFade())
-            : settings.enabled("playerglow") ? settings.color("playerglow.color") : settings.color(Catalog.ACCENT.key());
-        float w = x2 - x1, h = y2 - y1, pulse = 0.75f + 0.25f * (float) Math.sin(System.currentTimeMillis() / 520.0);
-        glow(context, x1 + w * 0.22f, y1 + h * 0.08f, w * 0.56f, h * 0.86f, w * 0.28f, color, 0.42f * pulse);
-        // Boden: flacher Lichtfleck unter den Füßen
-        Ui.round(context, x1 + w * 0.25f, y2 - h * 0.04f, w * 0.5f, h * 0.035f, h * 0.0175f, Ui.alpha(color, 0.35f));
-    }
-
-    /** Vor der Paperdoll: Aura-Funkeln oder Schnee, Feuerfunken nach oben (wie die Effekte in der Welt) */
-    private void paperdollFront(DrawContext context, int x1, int y1, int x2, int y2) {
-        float w = x2 - x1, h = y2 - y1, t = (System.currentTimeMillis() % 1_000_000L) / 1000f;
-        java.util.Random rnd = new java.util.Random(7);
-        if (settings.enabled("aura")) {
-            boolean snow = settings.get("aura.style").equals("snow");
-            for (int i = 0; i < 18; i++) {
-                float a = rnd.nextFloat() * 6.283f + t * 0.4f, r = 0.32f + rnd.nextFloat() * 0.18f, fall = 0.08f + rnd.nextFloat() * 0.1f;
-                float x = x1 + w / 2 + (float) Math.sin(a) * r * w;
-                float y = snow ? y1 + ((rnd.nextFloat() + t * fall) % 1f) * h : y1 + h * (0.1f + rnd.nextFloat() * 0.85f);
-                float s = snow ? 1.4f : Math.max(0, (float) Math.sin(t * 1.6 + i)) * 3.2f;
-                if (s < 0.3f) continue;
-                int color = snow ? 0xFFD8ECFF : 0xFF000000 | settings.color(i % 2 == 1 ? "aura.color" : "aura.color2");
-                if (snow) Ui.round(context, x - s / 2, y - s / 2, s, s, s / 2, color);
-                else {
-                    context.fill(Math.round(x - s), Math.round(y), Math.round(x + s), Math.round(y + 1), color);
-                    context.fill(Math.round(x), Math.round(y - s), Math.round(x + 1), Math.round(y + s), color);
-                }
-            }
-        }
-        if (settings.enabled("fireaura")) {
-            int color = Ui.mix(settings.color("fireaura.color"), settings.color("fireaura.hit"), Stats.hitFade());
-            for (int i = 0; i < 14; i++) {
-                float speed = 0.35f + rnd.nextFloat() * 0.4f, phase = (rnd.nextFloat() + t * speed) % 1f;
-                float x = x1 + w * (0.3f + rnd.nextFloat() * 0.4f) + (float) Math.sin(t * 3 + i) * 2;
-                float y = y2 - h * 0.05f - phase * h * 0.95f, s = 2.6f * (1 - phase);
-                Ui.round(context, x - s / 2, y - s / 2, s, s, s / 2, Ui.alpha(Ui.mix(0xFFFFFF, color, phase), 0.85f * (1 - phase)));
-            }
-        }
-    }
-
-    private float dollHealth = -1, dollTrail = -1;
-    private long dollFrame;
-
-    /**
-     * Leben unter der Paperdoll: feine Leiste, Verlust läuft hell nach, Absorption als goldene Linie darüber, Wert in Zahlen darunter.
-     * Unter 30 % pulsiert die Leiste leicht rot.
-     */
-    private void paperdollHealth(DrawContext context, MinecraftClient client, int x1, int x2, int y2) {
-        float max = Math.max(1, client.player.getMaxHealth()), health = Math.max(0, client.player.getHealth()), extra = client.player.getAbsorptionAmount();
-        long now = System.currentTimeMillis();
-        float dt = dollFrame == 0 ? 1 : Math.min(1, (now - dollFrame) / 1000f);
-        dollFrame = now;
-        if (dollHealth < 0) dollHealth = dollTrail = health;
-        dollHealth += (health - dollHealth) * (1 - (float) Math.exp(-dt * 14));
-        dollTrail = health >= dollTrail ? dollHealth : dollTrail + (health - dollTrail) * (1 - (float) Math.exp(-dt * 2.2));
-        float w = (x2 - x1) * 0.66f, x = (x1 + x2 - w) / 2f, y = y2 + 3;
-        boolean low = health / max <= 0.3f;
-        int fill = low ? Ui.mix(0xFFFFFF, 0xFF5050, 0.55f + 0.45f * (float) Math.sin(now / 160.0)) : 0xFFFFFF;
-        Ui.round(context, x, y, w, 2, 1, 0x2EFFFFFF);
-        Ui.round(context, x, y, w * Math.min(1, dollTrail / max), 2, 1, 0x80FF6A6A);
-        Ui.round(context, x, y, Math.max(2, w * Math.min(1, dollHealth / max)), 2, 1, Ui.alpha(fill, 0.95f));
-        if (extra > 0) Ui.round(context, x, y - 2.5f, Math.max(2, w * Math.min(1, extra / max)), 1, 0.5f, 0xE6FFD166);
-        String value = number(health) + (extra > 0 ? " +" + number(extra) : ""), cap = " / " + number(max);
-        float tw = Ui.boldWidth(value) + Ui.width(cap), tx = (x1 + x2 - tw) / 2f;
-        Ui.bold(context, value, tx, y + 4, low ? Ui.alpha(fill, 1) : 0xFFFFFFFF);
-        Ui.text(context, cap, tx + Ui.boldWidth(value), y + 4, 0x99FFFFFF);
-    }
-
-    private static String number(float value) {
-        return Math.abs(value - Math.round(value)) < 0.05f ? String.valueOf(Math.round(value)) : String.format(java.util.Locale.ROOT, "%.1f", value);
     }
 
     /** Eigener Totem-Pop: Bildschirm leuchtet kurz in der gewählten Farbe auf, stärker am Rand (Vignette) */
@@ -737,7 +659,7 @@ public final class Hud {
                 names.add(net.minecraft.scoreboard.Team.decorateName(board.getScoreHolderTeam(entry.owner()), entry.name()));
                 values.add(entry.formatted(format));
             }
-        } else if (client.currentScreen instanceof HudEditorScreen) {
+        } else if (HudEditor.active()) {
             title = Text.literal("Scoreboard");
             for (int i = 0; i < 5; i++) {
                 names.add(Text.literal("Line " + (i + 1)));
@@ -781,7 +703,7 @@ public final class Hud {
             names.add(bar.getName());
             shares.add(bar.getPercent());
         }
-        if (names.isEmpty() && client.currentScreen instanceof HudEditorScreen) {
+        if (names.isEmpty() && HudEditor.active()) {
             names.add(Text.literal("Boss bar"));
             shares.add(0.6f);
         }
@@ -864,7 +786,7 @@ public final class Hud {
     /** Modul → HUD-Element, das es zeichnet (für die Vorschau im Menü) */
     private Element previewElement(DrawContext context, MinecraftClient client, String module) {
         return switch (module) {
-            case "lookat", "date", "countdown", "jumps", "fpsgraph", "speeddial" -> () -> small(context, client, module);
+            case "coords", "lookat", "date", "countdown", "jumps", "fpsgraph", "speeddial" -> () -> small(context, client, module);
             case "island" -> () -> island(context, client);
             case "usetracker" -> () -> UseTracker.draw(context, client, width, height);
             case "speed" -> () -> pill(context, Ui.Icon.WING, 5, 5, settings.color("speed.color"), String.format(Locale.ROOT, "%.2f", Stats.bps()), "BPS");
@@ -917,6 +839,7 @@ public final class Hud {
         Matrix3x2fStack matrices = context.getMatrices();
         matrices.pushMatrix();
         float fade = Ui.fade;
+        Ui.clean = settings.get("design.hudstyle").equals("hudclean");
         if (last == null) Ui.fade = 0;
         else {
             float k = Math.min(1.6f, Math.min(w / last[2], h / last[3]));
@@ -929,6 +852,7 @@ public final class Hud {
             if (box != null && box[2] > 0 && box[3] > 0) previewBoxes.put(module, box);
         } finally {
             Ui.fade = fade;
+            Ui.clean = false;
             matrices.popMatrix();
         }
     }
@@ -1000,11 +924,6 @@ public final class Hud {
         columnWidth = 0;
         int y = 5;
         if (settings.enabled("watermark")) y = chip(context, 5, y, Ui.Icon.LOGO, "Aetheris", settings.color("watermark.color"));
-        if (settings.enabled("saturation")) {
-            var hunger = client.player.getHungerManager();
-            y = chip(context, 5, y, Ui.Icon.HEART, String.format(Locale.ROOT, "%s %.1f  ·  %d / 20",
-                Text.translatable("whitevisuals.hud.saturation").getString(), hunger.getSaturationLevel(), hunger.getFoodLevel()), settings.color("saturation.color"));
-        }
         if (settings.enabled("hitcounter")) y = chip(context, 5, y, Ui.Icon.SPARK, Text.translatable("whitevisuals.hud.hits").getString() + " " + Stats.hits()
             + "  ·  " + Text.translatable("whitevisuals.hud.combo").getString() + " " + Stats.combo(), settings.color("hitcounter.color"));
         if (settings.enabled("waypoints")) {
@@ -1046,7 +965,7 @@ public final class Hud {
         if (settings.get("enchants.mode").equals("enicons")) return enchantIcons(context, client);
         ItemStack stack = client.player.getMainHandStack();
         var list = net.minecraft.enchantment.EnchantmentHelper.getEnchantments(stack);
-        boolean example = list.isEmpty() && client.currentScreen instanceof HudEditorScreen;
+        boolean example = list.isEmpty() && HudEditor.active();
         if (list.isEmpty() && !example) return null;
         int color = settings.color("enchants.color");
         List<String[]> rows = new java.util.ArrayList<>();
@@ -1116,7 +1035,7 @@ public final class Hud {
      * darunter je Zeile Symbol, Verzauberung und ein farbiges Schild mit der Stufe. Blendet nach 3,5 s aus.
      */
     private float[] enchantIcons(DrawContext context, MinecraftClient client) {
-        boolean editor = client.currentScreen instanceof HudEditorScreen;
+        boolean editor = HudEditor.active();
         ItemStack stack = client.player.getMainHandStack();
         long now = System.currentTimeMillis();
         if (!ItemStack.areItemsEqual(stack, enchantSeen) || !java.util.Objects.equals(stack.get(net.minecraft.component.DataComponentTypes.ENCHANTMENTS), enchantSeen.get(net.minecraft.component.DataComponentTypes.ENCHANTMENTS))) {
@@ -1172,7 +1091,7 @@ public final class Hud {
             enchantSince = now;
         }
         var list = net.minecraft.enchantment.EnchantmentHelper.getEnchantments(stack);
-        boolean editor = client.currentScreen instanceof HudEditorScreen;
+        boolean editor = HudEditor.active();
         float age = (now - enchantSince) / 1000f;
         if (!editor && (list.isEmpty() || age > 3)) return null;
         float fade = editor ? 1 : Math.min(1, Math.min(age / 0.18f, (3 - age) / 0.5f));
@@ -1226,7 +1145,7 @@ public final class Hud {
             ItemStack same = held;
             counted = stack -> ItemStack.areItemsAndComponentsEqual(stack, same);
         }
-        boolean example = counted == null && client.currentScreen instanceof HudEditorScreen;
+        boolean example = counted == null && HudEditor.active();
         if (counted == null && !example) return null;
         int total = 0;
         if (example) {
@@ -1348,7 +1267,7 @@ public final class Hud {
             String key = Keys.name(code);
             rows.add(new String[] {Text.translatable("whitevisuals.module." + module.id()).getString(), key, settings.enabled(module.id()) ? "1" : "0"});
         }
-        if (rows.isEmpty() && client.currentScreen instanceof HudEditorScreen) rows.add(new String[] {"Zoom", "C", "1"});
+        if (rows.isEmpty() && HudEditor.active()) rows.add(new String[] {"Zoom", "C", "1"});
         if (rows.isEmpty()) return null;
         int color = settings.color("hotkeys.color");
         float w = 78;
@@ -1448,12 +1367,13 @@ public final class Hud {
     }
 
     /** Kleine Anzeigen, jede für sich verschiebbar */
-    private static final List<String> SMALL = List.of("lookat", "date", "countdown", "jumps", "fpsgraph", "speeddial");
+    private static final List<String> SMALL = List.of("coords", "lookat", "date", "countdown", "jumps", "fpsgraph", "speeddial");
 
     private float[] small(DrawContext context, MinecraftClient client, String id) {
         int color = settings.color(id + ".color");
         float y = height * 0.49f;
         return switch (id) {
+            case "coords" -> pill(context, Ui.Icon.PIN, width * 0.148f, y - 21, color, client.player.getBlockX() + "  " + client.player.getBlockY() + "  " + client.player.getBlockZ(), "");
             case "lookat" -> lookAt(context, client, color);
             case "date" -> {
                 String language = client.options.language;
@@ -2160,7 +2080,7 @@ public final class Hud {
     private void targetHead(DrawContext context, LivingEntity shown, float x, float y, int size, int color) {
         float hurt = Math.min(1, shown.hurtTime / 8f);
         int tone = Ui.mix(color, 0xFF3B50, hurt);
-        glow(context, x, y, size, size, 3, tone, 0.55f + 0.9f * hurt);
+        if (!Ui.clean) glow(context, x, y, size, size, 3, tone, 0.55f + 0.9f * hurt);
         if (shown instanceof AbstractClientPlayerEntity player) {
             PlayerSkinDrawer.draw(context, player.getSkin(), Math.round(x), Math.round(y), size);
         } else {
@@ -2169,12 +2089,18 @@ public final class Hud {
             Ui.bold(context, initial, x + (size - Ui.boldWidth(initial)) / 2f, y + size / 2f - 4, 0xFF000000 | Ui.mix(color, 0xFFFFFF, 0.5f));
         }
         if (hurt > 0) Ui.round(context, x, y, size, size, 0, Ui.alpha(0xFF2A3C, 0.45f * hurt));
-        Ui.outline(context, x - 1, y - 1, size + 2, size + 2, 3, Ui.alpha(Ui.mix(tone, 0xFFFFFF, 0.45f), 0.95f));
+        if (!Ui.clean) Ui.outline(context, x - 1, y - 1, size + 2, size + 2, 3, Ui.alpha(Ui.mix(tone, 0xFFFFFF, 0.45f), 0.95f));
     }
 
     /** Lebensbalken als Neonröhre: Schein, heller Kern, wandernder Glanz, Lichtpunkt an der Spitze; verlorenes Leben läuft hell nach */
     private void neonBar(DrawContext context, float x, float y, float w, float h, float share, int bar) {
         long now = System.currentTimeMillis();
+        if (Ui.clean) { // ruhiger Balken ohne Schein; verlorenes Leben läuft hell nach
+            Ui.round(context, x, y, w, h, h / 2, 0x24FFFFFF);
+            if (shownHealth > share) Ui.round(context, x, y, w * shownHealth, h, h / 2, 0x80FFFFFF);
+            if (share > 0.02f) Ui.round(context, x, y, Math.max(h, w * share), h, h / 2, 0xFF000000 | bar);
+            return;
+        }
         boolean low = share < 0.3f;
         float pulse = 0.82f + 0.18f * (float) Math.sin(now / (low ? 130.0 : 400.0)), r = h / 2;
         Ui.round(context, x, y, w, h, r, 0x66000000);
@@ -2194,9 +2120,8 @@ public final class Hud {
     /** Zielkarte: Kopf, Name, Leben, Balken, Ausrüstung, Distanz */
     private float[] targetHud(DrawContext context, MinecraftClient client) {
         LivingEntity target = Stats.target();
-        // Im Chat und im HUD-Editor bleibt die Karte zum Anschauen sichtbar
-        if (target == null && (client.currentScreen instanceof net.minecraft.client.gui.screen.ChatScreen
-            || client.currentScreen instanceof HudEditorScreen)) target = client.player;
+        // Im Chat und in der Vorschau des Menüs bleibt die Karte zum Anschauen sichtbar
+        if (target == null && (HudEditor.active() || client.currentScreen instanceof MenuScreen)) target = client.player;
         if (target != null && target != lastTarget) shownHealth = Visuals.health(target) / Math.max(1, Visuals.maxHealth(target));
         if (target != null) lastTarget = target;
         targetAppear += ((target != null ? 1 : 0) - targetAppear) * 0.18f;
@@ -2262,7 +2187,7 @@ public final class Hud {
         float before = Ui.fade;
         Ui.fade = before * Math.min(1, targetAppear * 1.1f);
         try {
-            neonGlass(context, w, h, 6, Ui.mix(color, 0xFF3B50, 0.7f * Stats.hitFade()), 1);
+            Ui.card(context, 0, 0, w, h, 6, color, 1);
             if (targetAppear > 0.5f) targetHead(context, shown, 7, 6, 20, color);
             int left = 33, at = left;
             String health = String.valueOf(Math.round(Visuals.health(shown) + shown.getAbsorptionAmount()));
@@ -2521,7 +2446,7 @@ public final class Hud {
         long now = System.currentTimeMillis(), pvp = settings.on("rwhelper.rwpvp") ? RwHelper.pvpSeconds(now) : -1, left = settings.on("rwhelper.rwpvp") ? RwHelper.left(now) : -1;
         RwHelper.Drop drop = settings.on("rwhelper.rwdrop") ? RwHelper.drop(now) : null;
         if (pvp < 0 && left < 0 && drop == null) {
-            if (!(client.currentScreen instanceof HudEditorScreen)) return null;
+            if (!(HudEditor.active())) return null;
             drop = new RwHelper.Drop("Аирдроп", new int[] {-2276, -564}, now, null);
         }
         int color = settings.color("rwhelper.color");

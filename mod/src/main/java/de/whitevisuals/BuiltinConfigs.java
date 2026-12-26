@@ -27,7 +27,7 @@ final class BuiltinConfigs {
     static final Map<String, Config> CONFIGS = new LinkedHashMap<>();
 
     static {
-        CONFIGS.put("DonutSMP", new Config(join(BASE, "compass", "targethud", "totems", "totempop", "cooldowns", "saturation", "lowhp", "paperdoll",
+        CONFIGS.put("DonutSMP", new Config(join(BASE, "compass", "targethud", "totems", "totempop", "cooldowns", "lowhp", "paperdoll",
                 "killfx", "damagenumbers", "healthbar", "hitcolor", "waypoints", "shulker", "itemphysics", "potionfx", "cape"),
             Map.of("killfx.style", "grave", "critfx.style", "star", "paperdoll.size", "26", "cape.design", "whitevisuals")));
         CONFIGS.put("Hypixel", new Config(join(BASE, "cps", "keystrokes", "streak", "hitcounter", "cooldowns", "killfx", "jump", "chathelper", "cape", "trails"),

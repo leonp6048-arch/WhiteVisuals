@@ -8,6 +8,7 @@ from pathlib import Path
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import glyphs
 from logo import mark
 
 root = Path(sys.argv[1])
@@ -226,262 +227,15 @@ hue = Image.new("HSV", (256, 1))
 hue.putdata([(x, 255, 255) for x in range(256)])
 hue.convert("RGBA").save(assets / "textures/gui/hue.png")
 
-# --- Icons: feine Linienzeichnungen, je Pixelgröße ein Streifen. Reihenfolge wie Ui.Icon ---
+# --- Icons: gezeichnet in glyphs.py, je Pixelgröße ein Streifen. Reihenfolge wie Ui.Icon ---
 ICON_SIZES = list(range(8, 41)) + [44, 48, 52, 56, 60, 64]
-G = 256  # Zeichenraster
-W = 22   # Strichstärke
-
-
-def icon(name):
-    img = Image.new("L", (G, G), 0)
-    d = ImageDraw.Draw(img)
-    line = lambda *pts, w=W: (d.line(list(pts), fill=255, width=w, joint="curve"),
-                              [d.ellipse([x - w / 2, y - w / 2, x + w / 2, y + w / 2], fill=255) for x, y in (pts[0], pts[-1])])
-    circle = lambda x, y, r, w=W: d.ellipse([x - r, y - r, x + r, y + r], outline=255, width=w)
-    dot = lambda x, y, r: d.ellipse([x - r, y - r, x + r, y + r], fill=255)
-    if name == "logo":
-        return mark(G)
-    if name == "person":
-        dot(128, 62, 40)
-        d.rounded_rectangle([52, 128, 204, 236], radius=70, fill=255)
-        d.rectangle([52, 200, 204, 236], fill=255)
-    elif name == "fps":
-        for x, h in [(40, 90), (96, 150), (152, 200), (208, 120)]:
-            line((x, 128 - h / 2), (x, 128 + h / 2), w=30)
-    elif name == "cloud":
-        mask = Image.new("L", (G, G), 0)
-        m = ImageDraw.Draw(mask)
-        for box in [(24, 104, 128, 208), (64, 52, 188, 176), (136, 96, 236, 208)]:
-            m.ellipse(box, fill=255)
-        m.rectangle([76, 140, 186, 208], fill=255)
-        inner = mask.resize((G, G))
-        from PIL import ImageFilter
-        inner = inner.filter(ImageFilter.MinFilter(41))
-        img = ImageChops.subtract(mask, inner)
-    elif name == "clock":
-        circle(128, 128, 106)
-        line((128, 66), (128, 128), (172, 156))
-    elif name == "pin":
-        circle(128, 100, 78)
-        line((66, 148), (128, 232), (190, 148))
-        d.rectangle([96, 150, 160, 176], fill=0)
-        dot(128, 100, 28)
-    elif name == "signal":
-        for i, x in enumerate([40, 98, 156, 214]):
-            line((x, 220), (x, 220 - 52 * i - 20), w=32)
-    elif name == "gauge":
-        d.arc([22, 40, 234, 252], 150, 390, fill=255, width=W)
-        line((128, 146), (182, 96))
-        dot(128, 146, 20)
-    elif name == "globe":
-        circle(128, 128, 106)
-        d.ellipse([78, 22, 178, 234], outline=255, width=W - 4)
-        line((24, 128), (232, 128), w=W - 4)
-    elif name == "sliders":
-        for y, x in [(60, 168), (128, 88), (196, 148)]:
-            line((30, y), (226, y), w=W - 4)
-            dot(x, y, 30)
-    elif name == "gear":
-        for i in range(8):
-            a = math.tau * i / 8
-            line((128 + math.cos(a) * 70, 128 + math.sin(a) * 70), (128 + math.cos(a) * 106, 128 + math.sin(a) * 106), w=40)
-        circle(128, 128, 76, 34)
-    elif name == "power":
-        d.arc([34, 40, 222, 228], 300, 600, fill=255, width=W + 4)
-        line((128, 24), (128, 116), w=W + 4)
-    elif name == "search":
-        circle(108, 108, 76)
-        line((166, 166), (226, 226), w=W + 6)
-    elif name == "dots":
-        for x in [52, 128, 204]:
-            dot(x, 128, 24)
-    elif name == "heart":
-        dot(82, 96, 56)
-        dot(174, 96, 56)
-        d.polygon([(30, 118), (128, 228), (226, 118), (128, 80)], fill=255)
-    elif name == "layout":
-        for box in [(28, 28, 114, 114), (142, 28, 228, 114), (28, 142, 114, 228), (142, 142, 228, 228)]:
-            d.rounded_rectangle(box, radius=22, outline=255, width=W)
-    elif name == "spark":
-        d.polygon([(128, 14), (154, 102), (242, 128), (154, 154), (128, 242), (102, 154), (14, 128), (102, 102)], fill=255)
-    elif name == "sun":
-        circle(128, 128, 48)
-        for i in range(8):
-            a = math.tau * i / 8
-            line((128 + math.cos(a) * 84, 128 + math.sin(a) * 84), (128 + math.cos(a) * 110, 128 + math.sin(a) * 110))
-    elif name == "hand":
-        for x, top in [(66, 76), (108, 40), (150, 48), (192, 82)]:
-            line((x, top), (x, 160), w=30)
-        d.rounded_rectangle([50, 128, 208, 232], radius=48, fill=255)
-        line((26, 124), (70, 178), w=32)
-    elif name == "pencil":
-        d.polygon([(54, 170), (172, 52), (204, 84), (86, 202)], outline=255, width=W)
-        d.polygon([(54, 170), (86, 202), (36, 222)], fill=255)
-        line((152, 72), (184, 104), w=W)
-    elif name == "export":
-        line((128, 30), (128, 160), w=W + 2)
-        line((72, 86), (128, 30), (184, 86), w=W + 2)
-        line((44, 150), (44, 220), (212, 220), (212, 150), w=W)
-    elif name == "close":
-        line((62, 62), (194, 194), w=W + 4)
-        line((194, 62), (62, 194), w=W + 4)
-    elif name == "question":
-        d.arc([66, 30, 190, 154], 180, 400, fill=255, width=W + 2)
-        line((150, 140), (128, 162), (128, 178), w=W + 2)
-        dot(128, 220, 16)
-    elif name == "shield":
-        d.polygon([(128, 18), (222, 54), (214, 150), (128, 238), (42, 150), (34, 54)], outline=255, width=W)
-    elif name == "eye":
-        d.arc([20, 54, 236, 254], 210, 330, fill=255, width=W)
-        d.arc([20, 2, 236, 202], 30, 150, fill=255, width=W)
-        dot(128, 128, 36)
-    elif name == "star":
-        pts = [(128 + math.cos(-math.pi / 2 + math.pi * i / 5) * (112 if i % 2 == 0 else 48), 136 + math.sin(-math.pi / 2 + math.pi * i / 5) * (112 if i % 2 == 0 else 48)) for i in range(10)]
-        d.polygon(pts, outline=255, width=W)
-    elif name == "cube":
-        d.polygon([(128, 24), (224, 76), (128, 128), (32, 76)], outline=255, width=W)
-        line((32, 76), (32, 180), (128, 232), (224, 180), (224, 76))
-        line((128, 128), (128, 232))
-    elif name == "wing":
-        for i, (x, y) in enumerate([(232, 40), (220, 104), (196, 162), (160, 214)]):
-            line((40, 196), (x, y), w=W - 2 * i)
-        line((40, 196), (232, 40), w=W + 4)
-    elif name == "crown":
-        d.polygon([(30, 200), (30, 70), (88, 130), (128, 50), (168, 130), (226, 70), (226, 200)], outline=255, width=W)
-    elif name == "sword":
-        line((70, 186), (222, 34), w=W + 4)
-        line((44, 136), (120, 212), w=W + 2)
-        line((70, 186), (30, 226), w=W + 8)
-    elif name == "drop":
-        d.arc([44, 92, 212, 244], 0, 360, fill=255, width=W)
-        line((60, 140), (128, 16), (196, 140))
-    elif name == "wave":
-        for y in (84, 172):
-            pts = [(20 + i * 6, y + math.sin(i * 0.35) * 28) for i in range(37)]
-            d.line(pts, fill=255, width=W, joint="curve")
-    elif name == "bolt":
-        d.polygon([(150, 14), (52, 146), (122, 146), (104, 242), (204, 104), (134, 104)], fill=255)
-    elif name == "target":
-        circle(128, 128, 104)
-        circle(128, 128, 52)
-        dot(128, 128, 18)
-    elif name == "chest":
-        d.rounded_rectangle([28, 60, 228, 224], radius=24, outline=255, width=W)
-        line((28, 124), (228, 124))
-        d.rectangle([110, 108, 146, 156], fill=255)
-    elif name == "mic":
-        d.rounded_rectangle([86, 20, 170, 160], radius=42, outline=255, width=W)
-        d.arc([48, 70, 208, 200], 0, 180, fill=255, width=W)
-        line((128, 200), (128, 238))
-    elif name == "chat":
-        d.rounded_rectangle([24, 34, 232, 186], radius=40, outline=255, width=W)
-        d.polygon([(70, 180), (70, 236), (126, 180)], fill=255)
-    elif name == "paw":
-        d.ellipse([72, 120, 184, 222], fill=255)
-        for x, y in [(52, 92), (100, 52), (156, 52), (204, 92)]:
-            dot(x, y, 26)
-    elif name == "palette":
-        d.ellipse([20, 28, 236, 228], outline=255, width=W)
-        for x, y in [(80, 92), (134, 70), (182, 110)]:
-            dot(x, y, 18)
-        d.ellipse([110, 150, 170, 210], fill=0)
-        d.ellipse([110, 150, 170, 210], outline=255, width=W - 6)
-    elif name == "steps":
-        for x, y in [(70, 180), (160, 76)]:
-            d.ellipse([x - 34, y - 52, x + 34, y + 30], fill=255)
-            dot(x, y + 56, 22)
-    elif name == "fire":
-        d.polygon([(128, 18), (196, 120), (204, 176), (168, 232), (88, 232), (52, 176), (70, 110), (104, 140)], outline=255, width=W)
-    elif name == "note":
-        line((96, 196), (96, 40), (204, 22), (204, 168))
-        dot(70, 200, 36)
-        dot(178, 172, 36)
-    elif name == "camera":
-        d.rounded_rectangle([20, 70, 236, 220], radius=30, outline=255, width=W)
-        circle(128, 146, 46)
-        d.rectangle([84, 42, 156, 74], fill=255)
-    elif name == "key":
-        circle(76, 128, 52)
-        line((128, 128), (236, 128))
-        line((200, 128), (200, 176))
-        line((228, 128), (228, 166))
-    elif name == "saturn":
-        dot(128, 128, 58)
-        ring = Image.new("L", (G, G), 0)
-        ImageDraw.Draw(ring).ellipse([8, 88, 248, 168], outline=255, width=18)
-        gap = Image.new("L", (G, G), 0)
-        ImageDraw.Draw(gap).ellipse([0, 78, 256, 178], outline=255, width=40)
-        ImageDraw.Draw(gap).rectangle([0, 0, G, 128], fill=0)
-        img.paste(0, (0, 0), gap)
-        hidden = Image.new("L", (G, G), 0)
-        ImageDraw.Draw(hidden).ellipse([58, 58, 198, 198], fill=255)
-        ImageDraw.Draw(hidden).rectangle([0, 128, G, G], fill=0)
-        ring.paste(0, (0, 0), hidden)
-        return ImageChops.lighter(img, ring).rotate(20, resample=Image.BICUBIC)
-    elif name == "blossom":
-        for i in range(5):
-            a = math.tau * i / 5 - math.pi / 2
-            circle(128 + math.cos(a) * 62, 128 + math.sin(a) * 62, 44, W - 4)
-        d.ellipse([92, 92, 164, 164], fill=0)
-        dot(128, 128, 24)
-    elif name == "leaf":
-        pts = [(220, 36), (96, 52), (44, 120), (62, 194), (136, 212), (204, 160), (220, 36)]
-        d.line(pts, fill=255, width=W, joint="curve")
-        for x, y in pts:
-            d.ellipse([x - W / 2, y - W / 2, x + W / 2, y + W / 2], fill=255)
-        d.line([(34, 226), (150, 110)], fill=255, width=W)
-    elif name == "snow":
-        for i in range(3):
-            a = math.pi * i / 3 + math.pi / 2
-            c, s = math.cos(a), math.sin(a)
-            line((128 - c * 104, 128 - s * 104), (128 + c * 104, 128 + s * 104), w=W - 4)
-            for k in (-1, 1):
-                for turn in (-0.75, 0.75):
-                    bx, by = 128 + k * c * 62, 128 + k * s * 62
-                    line((bx, by), (bx + k * math.cos(a + turn) * 38, by + k * math.sin(a + turn) * 38), w=W - 6)
-    elif name == "aurora":
-        for i, (y, top) in enumerate([(150, 40), (206, 110)]):
-            pts = [(18 + k * 5.5, y + math.sin(k * 0.24 + i * 1.6) * 20) for k in range(41)]
-            d.line(pts, fill=255, width=W - 2, joint="curve")
-        for x, top, low in [(48, 56, 128), (90, 24, 122), (132, 44, 96), (174, 22, 94), (212, 60, 112)]:
-            line((x, top), (x, low), w=14)
-    elif name == "lock":
-        d.arc([70, 20, 186, 136], 180, 360, fill=255, width=W)
-        line((70 + W / 2, 78), (70 + W / 2, 124))
-        line((186 - W / 2, 78), (186 - W / 2, 124))
-        d.rounded_rectangle([40, 112, 216, 236], radius=30, fill=255)
-        d.rounded_rectangle([117, 150, 139, 198], radius=11, fill=0)
-    elif name == "check":
-        line((44, 136), (104, 196), (214, 70), w=30)
-    elif name == "group":
-        dot(128, 74, 36)
-        d.rounded_rectangle([68, 132, 188, 232], radius=54, fill=255)
-        d.rectangle([68, 196, 188, 232], fill=255)
-        for x in (44, 212):
-            dot(x, 104, 24)
-        d.pieslice([2, 146, 86, 230], 180, 270, fill=255)
-        d.rectangle([2, 188, 48, 232], fill=255)
-        d.rectangle([43, 146, 48, 200], fill=255)
-        d.pieslice([170, 146, 254, 230], 270, 360, fill=255)
-        d.rectangle([208, 188, 254, 232], fill=255)
-        d.rectangle([208, 146, 213, 200], fill=255)
-    elif name == "chevron":
-        line((62, 100), (128, 164), (194, 100), w=26)
-    elif name == "keyboard":
-        d.rounded_rectangle([14, 60, 242, 196], radius=30, outline=255, width=W - 2)
-        for x in (62, 106, 150, 194):
-            dot(x, 106, 12)
-        line((86, 152), (170, 152), w=W - 4)
-    elif name == "play":
-        d.polygon([(70, 40), (70, 216), (214, 128)], fill=255)
-    return img
-
+G = 256  # Zeichenraster der Marke
 
 ICONS = ["logo", "person", "fps", "cloud", "clock", "pin", "signal", "gauge", "globe", "sliders", "gear", "power",
          "search", "dots", "heart", "layout", "spark", "sun", "hand", "shield", "pencil", "export", "close", "question",
          "eye", "star", "cube", "wing", "crown", "sword", "drop", "wave", "bolt", "target", "chest", "mic", "chat", "paw",
          "palette", "steps", "fire", "note", "camera", "key", "play", "chevron", "keyboard", "saturn", "blossom", "leaf", "snow", "aurora", "lock", "check", "group"]
-masters = [icon(name) for name in ICONS]
+masters = [mark(G) if name == "logo" else glyphs.ui(name) for name in ICONS]
 for size in ICON_SIZES:
     strip = Image.new("L", (size * len(ICONS), size), 0)
     for i, master in enumerate(masters):
@@ -715,7 +469,6 @@ T = {
     "whitevisuals.config.hint": ["Höchstens 12. Zweimal × löscht.", "Up to 12. Click × twice to delete.", "До 12. × двічі, щоб видалити.", "До 12. × дважды, чтобы удалить."],
     "whitevisuals.module.armorhud": ["Rüstungs-HUD", "Armour HUD", "HUD броні", "HUD брони"],
     "whitevisuals.module.inventory": ["Inventar-HUD", "Inventory HUD", "HUD інвентарю", "HUD инвентаря"],
-    "whitevisuals.module.saturation": ["Sättigung", "Saturation", "Насичення", "Насыщение"],
     "whitevisuals.module.hitcounter": ["Treffer-Zähler", "Hit counter", "Лічильник ударів", "Счётчик ударов"],
     "whitevisuals.module.effectnotify": ["Effekt-Hinweis", "Effect notify", "Сповіщення ефектів", "Уведомления эффектов"],
     "whitevisuals.module.lowhp": ["Low HP", "Low HP", "Мало HP", "Мало HP"],
@@ -724,7 +477,6 @@ T = {
     "whitevisuals.module.zoom": ["Zoom", "Zoom", "Зум", "Зум"],
     "whitevisuals.option.threshold": ["Ab Herzen", "From hearts", "Від сердець", "От сердец"],
     "whitevisuals.option.level": ["Stufe", "Level", "Рівень", "Уровень"],
-    "whitevisuals.hud.saturation": ["Sättigung", "Saturation", "Насичення", "Насыщение"],
     "whitevisuals.hud.hits": ["Treffer", "Hits", "Удари", "Удары"],
     "whitevisuals.hud.combo": ["Combo", "Combo", "Комбо", "Комбо"],
     "whitevisuals.hud.minutes": ["%sm", "%sm", "%sхв", "%sм"],
@@ -768,7 +520,6 @@ T = {
     "whitevisuals.option.fire": ["Kein Feuer am Bildschirm", "No fire on screen", "Без вогню на екрані", "Без огня на экране"],
     "whitevisuals.key.none": ["Keine", "None", "Немає", "Нет"],
     "whitevisuals.key.press": ["Taste oder Maustaste …", "Key or mouse button …", "Клавіша або кнопка миші …", "Клавиша или кнопка мыши …"],
-    "whitevisuals.editor.hint": ["Ziehen: verschieben · Mausrad: Größe · Rechtsklick: einstellen · Esc: fertig", "Drag: move · Scroll: size · Right-click: options · Esc: done", "Тягни: перемістити · Коліщатко: розмір · ПКМ: налаштувати · Esc: готово", "Тяни: переместить · Колёсико: размер · ПКМ: настроить · Esc: готово"],
     "whitevisuals.choice.polarwing": ["Polarlicht", "Polar Light", "Полярне сяйво", "Полярное сияние"],
     "whitevisuals.choice.emberwing": ["Glut", "Ember", "Жар", "Жар-птица"],
     "whitevisuals.choice.lilacwing": ["Flieder", "Lilac", "Бузок", "Сирень"],
@@ -911,7 +662,6 @@ T = {
     "whitevisuals.desc.armorwarn": ["Warnt, wenn Rüstung fast kaputt ist.", "Warns when armour is almost broken.", "Попереджає, коли броня майже зламана.", "Предупреждает, когда броня почти сломана."],
     "whitevisuals.desc.armorhud": ["Rüstung mit Haltbarkeit neben der Schnellleiste.", "Armour with durability next to the hotbar.", "Броня з міцністю біля хотбару.", "Броня с прочностью рядом с хотбаром."],
     "whitevisuals.desc.inventory": ["Inventar als kleines Raster.", "Inventory as a small grid.", "Інвентар у вигляді сітки.", "Инвентарь в виде сетки."],
-    "whitevisuals.desc.saturation": ["Sättigung und Hunger als Zahl.", "Saturation and hunger as numbers.", "Насичення й голод числами.", "Насыщение и голод числами."],
     "whitevisuals.desc.hitcounter": ["Zählt deine Treffer und Combos.", "Counts your hits and combos.", "Рахує удари й комбо.", "Считает удары и комбо."],
     "whitevisuals.desc.effectnotify": ["Hinweis, wenn ein Effekt endet.", "Notice when an effect ends.", "Сповіщення, коли ефект закінчився.", "Уведомление, когда эффект закончился."],
     "whitevisuals.desc.lowhp": ["Roter Rand bei wenig Leben.", "Red edge when health is low.", "Червоний край при малому здоров’ї.", "Красный край при малом здоровье."],
@@ -1375,7 +1125,6 @@ T.update({
     "whitevisuals.choice.headset_gamer": ["Gaming-Headset mit Mikro", "Gaming headset with mic", "Ігрова гарнітура з мікрофоном", "Игровая гарнитура с микрофоном"],
     "whitevisuals.choice.headset_aurora": ["Headset Aurora", "Aurora headset", "Гарнітура Аврора", "Гарнитура Аврора"],
     "whitevisuals.choice.headset_mono": ["Headset Mono (Schwarz-Weiß)", "Mono headset (black and white)", "Гарнітура Моно (чорно-біла)", "Гарнитура Моно (чёрно-белая)"],
-    "whitevisuals.pause.online": ["online", "online", "онлайн", "онлайн"],
     "whitevisuals.option.firstperson": ["In Ego-Ansicht zeigen", "Show in first person", "Показувати від першої особи", "Показывать от первого лица"],
     "whitevisuals.option.health": ["Leben", "Health", "Здоров'я", "Здоровье"],
     "whitevisuals.option.armor": ["Rüstung", "Armour", "Броня", "Броня"],
@@ -2622,38 +2371,6 @@ T.update({
     "whitevisuals.desc.sky": ["Himmel: Farbe, Tageszeit und Presets wie Polarlicht oder Saturn.", "Sky: colour, time of day and presets like aurora or Saturn.", "Небо: колір, час доби й пресети як полярне сяйво чи Сатурн.", "Небо: цвет, время суток и пресеты как северное сияние или Сатурн."],
     "whitevisuals.module.fog": ["Nebel", "Fog", "Туман", "Туман"],
     "whitevisuals.desc.fog": ["Nebelfarbe und Sichtweite im Nebel.", "Fog colour and how far you see in fog.", "Колір туману й видимість у ньому.", "Цвет тумана и видимость в нём."],
-})
-
-# Resource Packs (PacksScreen, tools/packs.py)
-T.update({
-    "whitevisuals.module.packs": ["Resource Packs", "Resource Packs", "Ресурспаки", "Ресурспаки"],
-    "whitevisuals.desc.packs": ["Eigene Texturen in zehn Farbwelten: FunTime-Talismane, Streitkolben, Rüstung, Goldäpfel, Perle und Feuer. Nur Aussehen, nur bei dir. Auswahl im Menü unter Resource Packs.", "Own textures in ten colour worlds: FunTime talismans, mace, armour, golden apples, pearl and fire. Looks only, only for you. Pick them in the menu under Resource Packs.", "Власні текстури в десяти кольорових світах: талісмани FunTime, булава, броня, золоті яблука, перлина й вогонь. Лише вигляд, лише в тебе. Вибір у меню «Ресурспаки».", "Свои текстуры в десяти цветовых мирах: талисманы FunTime, булава, броня, золотые яблоки, жемчуг и огонь. Только вид, только у тебя. Выбор в меню «Ресурспаки»."],
-    "whitevisuals.option.talisman": ["Talismane", "Talismans", "Талісмани", "Талисманы"],
-    "whitevisuals.option.items": ["Äpfel und Perle", "Apples and pearl", "Яблука й перлина", "Яблоки и жемчуг"],
-    "whitevisuals.option.flame": ["Feuer am Bildschirm", "Fire on screen", "Вогонь на екрані", "Огонь на экране"],
-    "whitevisuals.packs.talisman": ["Talismane", "Talismans", "Талісмани", "Талисманы"],
-    "whitevisuals.packs.totem": ["Totems", "Totems", "Тотеми", "Тотемы"],
-    "whitevisuals.packs.swords": ["Schwerter", "Swords", "Мечі", "Мечи"],
-    "whitevisuals.packs.mace": ["Streitkolben", "Maces", "Булави", "Булавы"],
-    "whitevisuals.packs.armor": ["Rüstung", "Armour", "Броня", "Броня"],
-    "whitevisuals.packs.items": ["Äpfel, Perle", "Apples, pearl", "Яблука, перлина", "Яблоки, жемчуг"],
-    "whitevisuals.packs.gui": ["Inventar", "Inventory", "Інвентар", "Инвентарь"],
-    "whitevisuals.packs.fire": ["Feuer", "Fire", "Вогонь", "Огонь"],
-    "whitevisuals.packs.particles": ["Partikel", "Particles", "Частинки", "Частицы"],
-    "whitevisuals.packs.sky": ["Himmel", "Sky", "Небо", "Небо"],
-    "whitevisuals.packs.own": ["Eigene Texturen · nur bei dir", "Own textures · only for you", "Власні текстури · лише в тебе", "Свои текстуры · только у тебя"],
-    "whitevisuals.packs.vanilla": ["Original", "Original", "Оригінал", "Оригинал"],
-    "whitevisuals.choice.pkaether": ["Aether", "Aether", "Етер", "Эфир"],
-    "whitevisuals.choice.pkinferno": ["Inferno", "Inferno", "Інферно", "Инферно"],
-    "whitevisuals.choice.pkvoid": ["Leere", "Void", "Безодня", "Бездна"],
-    "whitevisuals.choice.pkjade": ["Jade", "Jade", "Нефрит", "Нефрит"],
-    "whitevisuals.choice.pksakura": ["Sakura", "Sakura", "Сакура", "Сакура"],
-    "whitevisuals.choice.pkroyal": ["Königlich", "Royal", "Королівський", "Королевский"],
-    "whitevisuals.choice.pkfrost": ["Frost", "Frost", "Мороз", "Мороз"],
-    "whitevisuals.choice.pktoxic": ["Toxisch", "Toxic", "Токсик", "Токсик"],
-    "whitevisuals.choice.pkobsidian": ["Obsidian", "Obsidian", "Обсидіан", "Обсидиан"],
-    "whitevisuals.choice.pkstorm": ["Gewitter", "Storm", "Гроза", "Гроза"],
-    "whitevisuals.packs.done": ["Fertig", "Done", "Готово", "Готово"],
 })
 
 from texts import apply as _apply

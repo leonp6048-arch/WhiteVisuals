@@ -24,7 +24,6 @@ public final class HudGameTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
         if (Boolean.getBoolean("wv.nocturne")) { nocturne(context); return; }
-        if (Boolean.getBoolean("wv.packs")) { packsShots(context); return; }
         if (System.getProperty("wv.list") != null) { listShots(context, Path.of(System.getProperty("wv.list"))); return; }
         if (Boolean.getBoolean("wv.compat")) {
             compat(context);
@@ -438,7 +437,7 @@ public final class HudGameTest implements FabricClientGameTest {
             config(HUD + ",\"watermark\",\"keystrokes\",\"potions\"", "");
             context.waitTicks(60);
             context.takeScreenshot("hd-hud");
-            config(HUD + ",\"armorhud\",\"inventory\",\"saturation\",\"hitcounter\",\"lowhp\",\"worldparticles\",\"effectnotify\"",
+            config(HUD + ",\"armorhud\",\"inventory\",\"hitcounter\",\"lowhp\",\"worldparticles\",\"effectnotify\"",
                 "\"lowhp.threshold\":\"14\"");
             world.getServer().runCommand("effect clear @a minecraft:speed");
             world.getServer().runCommand("item replace entity @a armor.chest with minecraft:diamond_chestplate");
@@ -464,7 +463,7 @@ public final class HudGameTest implements FabricClientGameTest {
             world.getServer().runCommand("damage @e[type=minecraft:zombie,limit=1,sort=nearest] 7");
             context.waitTicks(6);
             context.takeScreenshot("hd-damage-layout");
-            context.runOnClient(client -> client.setScreen(new de.whitevisuals.HudEditorScreen(null)));
+            context.runOnClient(client -> client.setScreen(new net.minecraft.client.gui.screen.ChatScreen("", false)));
             context.waitTicks(10);
             context.takeScreenshot("hd-editor");
             context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
@@ -1441,7 +1440,7 @@ public final class HudGameTest implements FabricClientGameTest {
             config(hud, "\"keystrokes.cps\":\"off\"");
             context.waitTicks(20);
             context.takeScreenshot("h-hud-keys-nocps");
-            context.runOnClient(client -> client.setScreen(new de.whitevisuals.HudEditorScreen(null)));
+            context.runOnClient(client -> client.setScreen(new net.minecraft.client.gui.screen.ChatScreen("", false)));
             context.waitTicks(15);
             context.takeScreenshot("h-hud-editor");
             context.runOnClient(client -> client.setScreen(null));
@@ -2552,48 +2551,6 @@ public final class HudGameTest implements FabricClientGameTest {
     }
 
     /** 0.7.7: Menü, Einstellungen eines Moduls, Design-Fenster; Armor-HUD geteilt; Umriss um Mobs; Blockrahmen an Pflanzen */
-    /** Resource Packs: Auswahl-Fenster je Gruppe, Talisman, Streitkolben, Äpfel und Perle in der Hand, Rüstung von vorn, Feuer */
-    private void packsShots(ClientGameTestContext context) {
-        context.waitForScreen(TitleScreen.class);
-        context.getInput().resizeWindow(1280, 720);
-        context.waitTicks(10);
-        try (TestSingleplayerContext world = context.worldBuilder().create()) {
-            world.getClientWorld().waitForChunksRender();
-            for (String command : new String[] {"time set 6000", "gamerule advance_time false", "gamerule spawn_mobs false", "tp @a 0.5 -60 0.5 0 10",
-                "item replace entity @a weapon.mainhand with mace", "item replace entity @a weapon.offhand with totem_of_undying[custom_name=\"Талисман Крушителя\"]",
-                "item replace entity @a armor.head with netherite_helmet", "item replace entity @a armor.chest with netherite_chestplate",
-                "item replace entity @a armor.legs with netherite_leggings", "item replace entity @a armor.feet with netherite_boots",
-                "item replace entity @a hotbar.1 with golden_apple", "item replace entity @a hotbar.2 with enchanted_golden_apple",
-                "item replace entity @a hotbar.3 with ender_pearl", "item replace entity @a hotbar.4 with totem_of_undying[custom_name=\"Ураган\"]",
-                "item replace entity @a hotbar.5 with totem_of_undying[custom_name=\"Демон\"]"}) world.getServer().runCommand(command);
-            context.waitTicks(20);
-            String[] palettes = {"void", "inferno", "jade"};
-            for (String p : palettes) {
-                context.runOnClient(client -> de.whitevisuals.Visuals.testApply(java.util.List.of("packs"),
-                    java.util.Map.of("packs.talisman", "pk" + p, "packs.mace", "pk" + p, "packs.armor", "pk" + p, "packs.items", "pk" + p, "packs.flame", "pk" + p)));
-                context.waitTicks(10);
-                context.takeScreenshot("packs-hand-" + p);
-                context.runOnClient(client -> client.options.setPerspective(net.minecraft.client.option.Perspective.THIRD_PERSON_FRONT));
-                context.waitTicks(10);
-                context.takeScreenshot("packs-armor-" + p);
-                context.runOnClient(client -> client.options.setPerspective(net.minecraft.client.option.Perspective.FIRST_PERSON));
-            }
-            for (int g = 0; g < 10; g++) {
-                int group = g;
-                context.runOnClient(client -> client.setScreen(new de.whitevisuals.PacksScreen(null).select(group)));
-                context.waitTicks(15);
-                context.takeScreenshot("packs-screen-" + g);
-            }
-            context.runOnClient(client -> client.setScreen(null));
-            world.getServer().runCommand("gamemode survival @a");
-            world.getServer().runCommand("effect give @a fire_resistance 60 0 true");
-            context.runOnClient(client -> client.options.getParticles().setValue(net.minecraft.particle.ParticlesMode.MINIMAL)); // ohne Rauch vor der Kamera
-            world.getServer().runCommand("setblock 0 -60 0 fire");
-            context.waitTicks(30);
-            context.takeScreenshot("packs-fire-jade");
-        }
-    }
-
     private void v35Shots(ClientGameTestContext context) {
         context.waitForScreen(TitleScreen.class);
         context.getInput().resizeWindow(1280, 720);
@@ -2794,6 +2751,8 @@ public final class HudGameTest implements FabricClientGameTest {
                         screen.mouseReleased(over.apply(to));
                     });
                     case "inventory" -> context.runOnClient(client -> client.setScreen(new net.minecraft.client.gui.screen.ingame.InventoryScreen(client.player)));
+                    case "chat" -> context.runOnClient(client -> client.setScreen(new net.minecraft.client.gui.screen.ChatScreen("", false)));
+                    case "rightclick" -> context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
                     case "pause" -> context.runOnClient(client -> client.setScreen(new net.minecraft.client.gui.screen.GameMenuScreen(true)));
                     case "close" -> context.runOnClient(client -> client.setScreen(null));
                     default -> throw new IllegalArgumentException(line);
@@ -3113,7 +3072,6 @@ public final class HudGameTest implements FabricClientGameTest {
             context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
             context.waitTicks(10);
             context.takeScreenshot("v26-chat-popup");
-            if (!context.computeOnClient(client -> client.currentScreen instanceof de.whitevisuals.HudEditorScreen)) throw new AssertionError("Chat: Rechtsklick öffnet den HUD-Editor nicht");
             int fps = context.computeOnClient(client -> de.whitevisuals.Visuals.menuFps());
             if (fps != 60) throw new AssertionError("FPS-Grenze " + fps);
             context.getInput().setCursorPos(1000, 800);
@@ -3123,6 +3081,17 @@ public final class HudGameTest implements FabricClientGameTest {
             context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
             context.waitTicks(10);
             context.takeScreenshot("v26-all");
+            // Ziehen im offenen Chat verschiebt die Anzeige, der Chat bleibt offen
+            context.getInput().setCursorPos(1000, 800);
+            context.waitTick();
+            context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+            context.waitTicks(2);
+            double[] grab = context.computeOnClient(client -> de.whitevisuals.Visuals.testBox("keystrokes"));
+            drag(context, grab[0] * 3, grab[1] * 3, grab[0] * 3 - 150, grab[1] * 3 - 90);
+            context.waitTicks(3);
+            double[] moved = context.computeOnClient(client -> de.whitevisuals.Visuals.testBox("keystrokes"));
+            if (grab[0] - moved[0] < 40 || grab[1] - moved[1] < 20) throw new AssertionError("Chat: Ziehen verschiebt die Anzeige nicht: " + moved[0] + " " + moved[1]);
+            if (!context.computeOnClient(client -> client.currentScreen instanceof net.minecraft.client.gui.screen.ChatScreen)) throw new AssertionError("Chat ist nach dem Ziehen zu");
             context.runOnClient(client -> client.currentScreen.close());
             config("\"island\",\"watermark\",\"potions\",\"keystrokes\"", "\"layout.column.backdrop\":\"off\",\"layout.keystrokes.backdrop\":\"off\"");
             context.waitTicks(40);

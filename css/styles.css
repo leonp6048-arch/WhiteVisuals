@@ -346,8 +346,6 @@ main:focus { outline: none; }
 .pv-tnt i { display: grid; place-items: center; width: 86px; height: 86px; border-radius: 6px; background: linear-gradient(#c9302a 0 33%, #f4efe6 33% 66%, #c9302a 66%); color: #14100e; font: 800 1.3rem "Manrope", sans-serif; animation: pulse .5s ease-in-out infinite alternate; }
 .count::after { content: "4.0 s"; color: var(--c); font-weight: 800; font-size: 1.4rem; animation: count 4s steps(1) infinite; }
 @keyframes count { 0% { content: "4.0 s"; } 25% { content: "3.0 s"; } 50% { content: "2.0 s"; } 75% { content: "1.0 s"; } }
-.pv-food { display: grid; justify-items: center; gap: 8px; }
-.pv-food div { display: flex; gap: 4px; }
 .pip { width: 13px; height: 13px; border-radius: 50% 50% 50% 3px; background: var(--c); }
 .pip:nth-child(n+9) { opacity: .25; }
 .pv-warn { text-align: center; animation: pulse .8s ease-in-out infinite alternate; }

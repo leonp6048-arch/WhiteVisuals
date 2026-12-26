@@ -106,7 +106,7 @@ final class UseTracker {
         float life = settings.number("usetracker.stay") * 1000f;
         FEED.removeIf(e -> now - e.at > life);
         List<Entry> shown = FEED;
-        if (FEED.isEmpty() && (client.currentScreen instanceof HudEditorScreen || client.currentScreen instanceof MenuScreen) && client.player != null) {
+        if (FEED.isEmpty() && (HudEditor.active() || client.currentScreen instanceof MenuScreen) && client.player != null) {
             Entry one = new Entry(client.player.getName().getString(), "totem", new ItemStack(Items.TOTEM_OF_UNDYING)), two = new Entry("Steve", "egapple", new ItemStack(Items.ENCHANTED_GOLDEN_APPLE));
             one.count = 2;
             two.count = 1;

@@ -74,14 +74,18 @@ final class OptionPanel {
         return this;
     }
 
+    /** Mausrad: höher als der Bildschirm lässt sich das Fenster hoch und runter schieben */
+    void scroll(double amount, int screenHeight) {
+        y = Math.max(Math.min(4, screenHeight - height() - 4), Math.min(Math.max(4, y), y + (float) amount * ROW * 2));
+    }
+
     boolean contains(double px, double py) {
         return px >= x && px < x + width && py >= y && py < y + height();
     }
 
     void draw(DrawContext context, int mouseX, int mouseY) {
         int accent = settings.color(Catalog.ACCENT.key());
-        Ui.round(context, x, y, width, height(), 8, 0xF2101015);
-        Ui.outline(context, x, y, width, height(), 8, 0x24FFFFFF);
+        Ui.round(context, x, y, width, height(), 8, Ui.alpha(Ui.matte(), 0.95f));
         Ui.bold(context, Ui.fit(title, width - 16), x + 8, y + 6, 0xFFFFFFFF);
         for (int i = 0; i < tabs.size(); i++) {
             float w = (width - 12) / tabs.size(), tx = x + 6 + i * w;
@@ -99,12 +103,12 @@ final class OptionPanel {
             boolean toggle = option == null ? row.on() != null : option.kind() == Catalog.Kind.TOGGLE;
             if (toggle) {
                 boolean on = option == null ? row.on().getAsBoolean() : settings.on(option.key());
-                Ui.round(context, x + width - 24, ry + 3, 15, 8, 4, on ? 0xFF000000 | accent : 0xFF2A2A32);
+                Ui.round(context, x + width - 24, ry + 3, 15, 8, 4, on ? 0xFF000000 | accent : 0x33FFFFFF);
                 Ui.round(context, x + width - 24 + (on ? 8 : 1), ry + 4, 6, 6, 3, on && Ui.luminance(accent) > 0.8f ? 0xFF101015 : 0xFFFFFFFF);
             } else if (option != null && option.kind() == Catalog.Kind.SLIDER) {
                 value = String.valueOf(Math.round(settings.number(option.key())));
                 float track = width - 16, share = (settings.number(option.key()) - option.min()) / (option.max() - option.min());
-                Ui.round(context, x + 8, ry + ROW - 3, track, 1.5f, 0.7f, 0xFF2A2A32);
+                Ui.round(context, x + 8, ry + ROW - 3, track, 1.5f, 0.7f, 0x33FFFFFF);
                 Ui.round(context, x + 8, ry + ROW - 3, Math.max(1.5f, track * share), 1.5f, 0.7f, 0xFF000000 | accent);
                 Ui.round(context, x + 8 + track * share - 2, ry + ROW - 4.2f, 4, 4, 2, 0xFFFFFFFF);
             } else if (option != null && option.kind() == Catalog.Kind.COLOR) {

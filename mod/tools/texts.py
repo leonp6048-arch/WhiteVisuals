@@ -337,7 +337,7 @@ for line in LINES.strip().splitlines():
     TEXTS[f"whitevisuals.{key}"] = words
 
 # Module, die es nicht mehr gibt, und der frühere Server-Schutz
-GONE = "arraylist autogg commandsafe coords emotes fps handskin handtrail killcards killedit killspray kithelper lootbox nbttooltips realhands seasons serverguard".split()
+GONE = "arraylist autogg commandsafe emotes fps handskin handtrail killcards killedit killspray kithelper lootbox nbttooltips realhands seasons serverguard".split()
 
 
 def apply(texts):
