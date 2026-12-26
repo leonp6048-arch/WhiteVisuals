@@ -12,4 +12,8 @@ public interface MinecraftClientAccessor {
     @Mutable
     @Accessor("session")
     void whitevisuals$setSession(Session session);
+
+    /** Fast XP: Pause bis zum nächsten Wurf durch das Spiel selbst */
+    @Accessor("itemUseCooldown")
+    void whitevisuals$setItemUseCooldown(int ticks);
 }

@@ -361,6 +361,9 @@ public final class Catalog {
 
         module("zoom", "extra", key("zoom.hold", 67), slider("zoom.level", 4, 2, 10), toggle("zoom.scroll", true), toggle("zoom.sensitivity", true), toggle("zoom.cinematic", false));
         module("freelook", "extra", key("freelook.hold", 342), slider("freelook.return", 100, 30, 300));
+        // Shift + linke Maustaste gedrückt über Fächer ziehen: jedes Fach einmal wie Shift-Klick
+        module("itemscroller", "extra", slider("itemscroller.delay", 0, 0, 200));
+        module("fastxp", "extra", slider("fastxp.rate", 2, 1, 4), key("fastxp.hold", 0));
         // Nur auf FunTime (funtime.su): Ereignisse der Anarchien aus dem Chat und eigene Timer, reine Anzeige
         module("fthelper", "hud", color("fthelper.color", "accent"), toggle("fthelper.eventcoords", true));
         module("rwhelper", "hud", color("rwhelper.color", "accent"), toggle("rwhelper.rwdrop", true), toggle("rwhelper.rwbeacon", true), toggle("rwhelper.rwpvp", true));

@@ -255,6 +255,8 @@ ICONS = {
     "deathmark": lambda p: (p.line((128, 40), (128, 200)), p.line((88, 86), (168, 86)), p.d.ellipse([60, 196, 196, 236], outline=255, width=W - 6)),
     "picture": lambda p: (person(p, 128, 170, 0.7), p.rect(70, 24, 116, 80, 16, glass=True), p.line((90, 84), (118, 56), (138, 76), (166, 46))),
     "colorgrade": lambda p: (p.circle(100, 108, 62, glass=True), p.circle(156, 108, 62), p.circle(128, 156, 62)),
+    "itemscroller": lambda p: ([p.rect(30 + i * 58, 150, 50, 50, 8, glass=True, width=W - 6) for i in range(4)], p.arc(128, 150, 96, 200, 340), p.fill([(226, 118), (196, 102), (206, 140)])),
+    "fastxp": lambda p: (p.circle(150, 128, 70, glass=True), star(p, 150, 128, 34), p.line((20, 90), (64, 90)), p.line((30, 128), (64, 128)), p.line((20, 166), (64, 166))),
     "fogblur": lambda p: (p.circle(76, 128, 44), p.line((140, 84), (230, 84), w=12), p.line((150, 128), (230, 128), w=12), p.line((140, 172), (230, 172), w=12)),
     "fogglow": lambda p: (p.line((30, 90), (226, 90)), p.line((50, 130), (206, 130)), p.line((30, 170), (226, 170)), star(p, 128, 60, 26)),
     "atmosphere": lambda p: (p.circle(128, 96, 40, glass=True), [p.line((128 + math.cos(a) * 60, 96 + math.sin(a) * 60), (128 + math.cos(a) * 100, 96 + math.sin(a) * 100)) for a in [math.pi * (0.15 + 0.14 * i) for i in range(6)]], p.line((30, 200), (226, 200))),

@@ -969,6 +969,11 @@ public final class Visuals {
         zoomGoal = held && on("zoom") ? (scrolled > 0 ? scrolled : settings.number("zoom.level")) : 1;
     }
 
+    /** Item Scroller: Pause zwischen zwei Fächern in ms */
+    public static long scrollerDelay() {
+        return Math.round(settings.number("itemscroller.delay"));
+    }
+
     /** Mausrad während des Zooms: Stufe ändern statt Schnellleiste wechseln */
     public static boolean scrollZoom(double amount) {
         if (zoomGoal <= 1 || amount == 0 || !settings.on("zoom.scroll")) return false;

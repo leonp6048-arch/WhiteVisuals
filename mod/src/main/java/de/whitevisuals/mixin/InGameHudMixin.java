@@ -25,6 +25,11 @@ abstract class InGameHudMixin {
         if (de.whitevisuals.Hud.enchantTitle()) info.cancel();
     }
 
+    @Inject(method = "renderStatusEffectOverlay", at = @At("HEAD"), cancellable = true)
+    private void whitevisuals$effects(DrawContext context, net.minecraft.client.render.RenderTickCounter counter, CallbackInfo info) {
+        if (de.whitevisuals.Hud.ownEffects()) info.cancel();
+    }
+
     @Inject(method = "renderOverlay", at = @At("HEAD"), cancellable = true)
     private void whitevisuals$pumpkin(DrawContext context, Identifier texture, float opacity, CallbackInfo info) {
         if (texture.getPath().contains("powder_snow") && Visuals.noOverlay("powdersnow")) info.cancel();

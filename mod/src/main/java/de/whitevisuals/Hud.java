@@ -1055,16 +1055,14 @@ public final class Hud {
         String title = Ui.fit(stack.getName().getString(), 120);
         int w = Math.round(Math.max(Ui.boldWidth(title) + 30, nameW + levelW + 24)), h = 22 + rows.size() * 11;
         float x = width / 2f + 96 / SCALE, y = height - h - 4; // rechts neben der Schnellleiste (91 GUI-Pixel halbe Breite)
-        Hud.glow(context, x, y, w, h, 8, color, 0.2f);
-        Ui.card(context, x, y, w, h, 8, color, 0.85f);
-        itemAt(context, stack, x + 5, y + 4, 0.75f);
-        Ui.signature(context, title, x + 20, y + 6, WHITE);
-        context.fill(Math.round(x + 6), Math.round(y + 19), Math.round(x + w - 6), Math.round(y + 20), 0x14FFFFFF);
+        Ui.card(context, x, y, w, 17, 4, color, 0.95f);
+        itemAt(context, stack, x + 4, y + 2.5f, 0.75f);
+        Ui.text(context, title, x + 20, y + 4.5f, WHITE);
         for (int i = 0; i < rows.size(); i++) {
             float ry = y + 23 + i * 11;
             int c = 0xFF000000 | colors.get(i);
-            Ui.text(context, rows.get(i)[0], x + 6, ry, c == (0xFF000000 | 0xD8D8E0) ? SOFT : c);
-            Ui.bold(context, rows.get(i)[1], x + w - 7 - Ui.measure(rows.get(i)[1], true), ry, c);
+            loose(context, rows.get(i)[0], x + 6, ry, c);
+            loose(context, rows.get(i)[1], x + w - 6 - Ui.measure(rows.get(i)[1], false), ry, c);
         }
         return new float[] {x, y, w, h};
     }
@@ -1255,14 +1253,14 @@ public final class Hud {
         float label = 0, value = 0;
         for (String[] row : rows) {
             label = Math.max(label, Ui.width(row[0]));
-            value = Math.max(value, Ui.boldWidth(row[1]));
+            value = Math.max(value, Ui.width(row[1]));
         }
-        float w = label + value + 22, h = rows.size() * 11 + 8, x = 5, y = height - h - 60 / SCALE;
-        Ui.card(context, x, y, w, h, 8, color, 0.85f);
-        float ry = y + 5;
+        float w = Math.max(78, label + value + 22), h = rows.size() * 11 + 18, x = 5, y = height - h - 60 / SCALE;
+        head(context, x, y, w, Ui.Icon.GAUGE, "info", color);
+        float ry = y + 20;
         for (String[] row : rows) {
-            Ui.text(context, row[0], x + 7, ry, Ui.alpha(Ui.mix(0xFFFFFF, color, 0.35f), 0.75f));
-            Ui.bold(context, row[1], x + w - 7 - Ui.measure(row[1], true), ry, WHITE);
+            loose(context, row[0], x + 6, ry, 0xFFC4C4CC);
+            loose(context, row[1], x + w - 6 - Ui.measure(row[1], false), ry, WHITE);
             ry += 11;
         }
         return new float[] {x, y, w, h};
@@ -1334,19 +1332,35 @@ public final class Hud {
         if (rows.isEmpty() && client.currentScreen instanceof HudEditorScreen) rows.add(new String[] {"Zoom", "C", "1"});
         if (rows.isEmpty()) return null;
         int color = settings.color("hotkeys.color");
-        float w = 0;
-        for (String[] r : rows) w = Math.max(w, Ui.width(r[0]) + Ui.boldWidth(r[1]) + 28);
+        float w = 78;
+        for (String[] r : rows) w = Math.max(w, Ui.width(r[0]) + Ui.width(r[1]) + 34);
         float h = rows.size() * 12 + 18, x = 5, y = height / 2f - h / 2;
-        Ui.card(context, x, y, w, h, 8, color, 0.85f);
-        Ui.signature(context, "Hotkeys", x + 7, y + 5, WHITE);
-        float ry = y + 16;
+        head(context, x, y, w, Ui.Icon.KEYBOARD, "hot keys", color);
+        float ry = y + 20;
         for (String[] r : rows) {
             boolean on = r[2].equals("1");
-            Ui.text(context, r[0], x + 7, ry, on ? WHITE : 0xFF82828E);
-            Ui.bold(context, r[1], x + w - 7 - Ui.measure(r[1], true), ry, on ? 0xFF000000 | color : 0xFF82828E);
+            int ink = on ? 0xFFE6E6EA : 0xFFA4A4AC;
+            Ui.outline(context, x + 5.5f, ry + 1, 8, 5, 2.5f, ink); // kleiner Schalter: Punkt rechts = an
+            Ui.round(context, x + (on ? 9.5f : 7), ry + 2.5f, 2.5f, 2, 1, ink);
+            loose(context, r[0], x + 17, ry, ink);
+            loose(context, r[1], x + w - 6 - Ui.measure(r[1], false), ry, on ? 0xFFC4C4CC : 0xFF94949C);
             ry += 12;
         }
         return new float[] {x, y, w, h};
+    }
+
+    /** Kopf einer Liste: dunkle Leiste mit Symbol, feinem Trennstrich und Titel; die Zeilen darunter stehen frei (loose) */
+    private static void head(DrawContext context, float x, float y, float w, Ui.Icon icon, String title, int color) {
+        Ui.card(context, x, y, w, 15, 4, color, 0.95f);
+        Ui.icon(context, icon, x + 5, y + 3.5f, 8, 0xFF000000 | color);
+        Ui.round(context, x + 15, y + 5, 0.5f, 5, 0, 0x2EFFFFFF);
+        Ui.text(context, title, x + 17.5f, y + 3.5f, WHITE);
+    }
+
+    /** Text ohne Fläche darunter: ein weicher Schatten hält ihn auch vor hellem Himmel lesbar */
+    private static void loose(DrawContext context, String text, float x, float y, int argb) {
+        Ui.text(context, text, x + 0.5f, y + 0.5f, 0x8C000000);
+        Ui.text(context, text, x, y, argb);
     }
 
     private static final long SESSION_START = System.currentTimeMillis();
@@ -1574,33 +1588,61 @@ public final class Hud {
         boolean split = settings.on("potions.split");
         // Buffs zuerst, dann Debuffs in Rot, dazwischen etwas Abstand
         if (split) effects.sort(java.util.Comparator.comparingInt(e -> harmful(e) ? 1 : 0));
-        float w = 0, h = 8 + effects.size() * 14, y = 44;
+        float w = 0, h = -4, y = 5;
+        Set<String> now = new HashSet<>();
         for (int i = 0; i < effects.size(); i++) {
             StatusEffectInstance effect = effects.get(i);
-            w = Math.max(w, Ui.width(effectName(effect)) + Ui.boldWidth(effectTime(effect)) + 40);
-            if (split && i > 0 && harmful(effect) != harmful(effects.get(i - 1))) h += 5;
+            now.add(effectKey(effect));
+            effectLongest.merge(effectKey(effect), effect.getDuration(), Math::max);
+            w = Math.max(w, effectWidth(effect));
+            h += 20;
+            if (split && i > 0 && harmful(effect) != harmful(effects.get(i - 1))) h += 4;
         }
-        float x = width - w - 5, row = y + 4;
-        Ui.card(context, x, y, w, h, 8, color, 0.85f);
+        effectLongest.keySet().retainAll(now);
+        float x = width - w - 5, row = y, saved = settings.number("layout.potions.x");
+        boolean right = saved < 0 || saved / 1000f * width + w / 2 > width / 2f; // Kärtchen sind verschieden breit: bündig zur näheren Bildschirmkante
         for (int i = 0; i < effects.size(); i++) {
             StatusEffectInstance effect = effects.get(i);
             boolean bad = split && harmful(effect), ending = !effect.isInfinite() && effect.getDuration() < 200;
-            if (split && i > 0 && harmful(effect) != harmful(effects.get(i - 1))) row += 5;
-            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, net.minecraft.client.gui.hud.InGameHud.getEffectTexture(effect.getEffectType()), Math.round(x + 6), Math.round(row + 2), 10, 10);
-            Ui.text(context, effectName(effect), x + 20, row + 3, bad ? 0xFFFF8088 : WHITE);
-            String time = effectTime(effect);
-            Ui.bold(context, time, x + w - 7 - Ui.boldWidth(time), row + 3, ending ? 0xFFFF5A66 : 0xFF000000 | color); // die letzten 10 Sekunden rot
-            row += 14;
+            if (split && i > 0 && harmful(effect) != harmful(effects.get(i - 1))) row += 4;
+            float pw = effectWidth(effect), px = right ? x + w - pw : x;
+            Ui.card(context, px, row, pw, 16, 4, color, 0.85f);
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, net.minecraft.client.gui.hud.InGameHud.getEffectTexture(effect.getEffectType()), Math.round(px + 4), Math.round(row + 3), 9, 9);
+            Ui.text(context, effectTitle(effect), px + 17, row + 3.5f, bad ? 0xFFFF8088 : WHITE);
+            Ui.text(context, effectShort(effect), px + 21 + Ui.width(effectTitle(effect)), row + 3.5f, ending ? 0xFFFF5A66 : 0xFF9A9AA4); // die letzten 10 Sekunden rot
+            // Restzeit als Linie an der Unterkante, gemessen an der längsten Dauer seit Beginn des Effekts
+            float share = effect.isInfinite() ? 1 : Math.min(1, effect.getDuration() / (float) Math.max(1, effectLongest.get(effectKey(effect))));
+            Ui.round(context, px + 2, row + 15, (pw - 4) * share, 1, 0.5f, bad || ending ? 0xFFFF5A66 : 0xFF000000 | color);
+            row += 20;
         }
         return new float[] {x, y, w, h};
     }
 
-    private static String effectName(StatusEffectInstance effect) {
-        return effect.getEffectType().value().getName().getString() + " " + Settings.level(effect.getAmplifier());
+    /** true: die Effekt-Symbole des Spiels bleiben weg, sie stünden doppelt in derselben Ecke */
+    public static boolean ownEffects() {
+        return Visuals.settings != null && Visuals.settings.enabled("potions");
     }
 
-    private static String effectTime(StatusEffectInstance effect) {
-        return effect.isInfinite() ? "∞" : Settings.duration(effect.getDuration());
+    /** Längste gesehene Dauer je laufendem Effekt samt Stufe (Ticks) */
+    private final java.util.Map<String, Integer> effectLongest = new java.util.HashMap<>();
+
+    private static String effectKey(StatusEffectInstance effect) {
+        return effect.getTranslationKey() + effect.getAmplifier();
+    }
+
+    private static String effectTitle(StatusEffectInstance effect) {
+        return effect.getEffectType().value().getName().getString() + " " + (effect.getAmplifier() + 1);
+    }
+
+    /** Restzeit knapp: ganze Minuten, in der letzten Minute Sekunden */
+    private static String effectShort(StatusEffectInstance effect) {
+        if (effect.isInfinite()) return "∞";
+        int seconds = effect.getDuration() / 20;
+        return Text.translatable(seconds >= 60 ? "whitevisuals.hud.minutes" : "whitevisuals.hud.seconds", seconds >= 60 ? seconds / 60 : seconds).getString();
+    }
+
+    private static float effectWidth(StatusEffectInstance effect) {
+        return 27 + Ui.width(effectTitle(effect)) + Ui.width(effectShort(effect));
     }
 
     /** Hinweis, wenn ein Effekt abläuft */

@@ -158,6 +158,7 @@ public final class WhiteVisualsClient implements ClientModInitializer {
             Visuals.hitColor(client);
             Visuals.heat(client);
             Dummy.tick(client, settings);
+            FastXp.tick(client, settings);
             HoldMyItems.tick(client, settings);
             NeaSwitch.tick(settings);
             Voice.tick(client, settings);

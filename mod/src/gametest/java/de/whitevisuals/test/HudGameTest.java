@@ -2651,6 +2651,19 @@ public final class HudGameTest implements FabricClientGameTest {
                         client.world.addEntity(p);
                     });
                     case "jump" -> context.getInput().holdKeyFor(options -> options.jumpKey, 3);
+                    case "scroll" -> context.runOnClient(client -> { // Item Scroller: mit Shift über Inventarfächer ziehen (scroll <von> <bis>)
+                        var screen = (net.minecraft.client.gui.screen.ingame.HandledScreen<?>) client.currentScreen;
+                        var box = (de.whitevisuals.mixin.HandledScreenAccessor) screen;
+                        java.util.function.IntFunction<net.minecraft.client.gui.Click> over = id -> {
+                            var slot = screen.getScreenHandler().getSlot(id);
+                            return new net.minecraft.client.gui.Click(box.whitevisuals$x() + slot.x + 8, box.whitevisuals$y() + slot.y + 8,
+                                new net.minecraft.client.input.MouseInput(0, GLFW.GLFW_MOD_SHIFT));
+                        };
+                        int from = Integer.parseInt(rest.split(" ")[0]), to = Integer.parseInt(rest.split(" ")[1]);
+                        screen.mouseClicked(over.apply(from), false);
+                        for (int id = from; id <= to; id++) screen.mouseDragged(over.apply(id), 0, 0);
+                        screen.mouseReleased(over.apply(to));
+                    });
                     case "inventory" -> context.runOnClient(client -> client.setScreen(new net.minecraft.client.gui.screen.ingame.InventoryScreen(client.player)));
                     case "pause" -> context.runOnClient(client -> client.setScreen(new net.minecraft.client.gui.screen.GameMenuScreen(true)));
                     case "close" -> context.runOnClient(client -> client.setScreen(null));

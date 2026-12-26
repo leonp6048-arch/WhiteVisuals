@@ -370,6 +370,11 @@ final class Ui {
     static void glass(DrawContext context, float x, float y, float width, float height, float radius, float opacity) {
         int tone = Visuals.settings == null ? 0 : Visuals.settings.color("design.glasscolor");
         float strength = Visuals.settings == null ? 1 : Visuals.settings.number("design.opacity") / 92f, r = Math.min(radius, Math.min(height, width) / 2);
+        if (clean) { // HUD: dunkler als das Menü und ohne Kante, die Fläche läuft in einem breiten weichen Schatten aus
+            for (int i = 4; i >= 1; i--) round(context, x - i, y - i + 0.5f, width + 2 * i, height + 2 * i, r + i, alpha(0x000000, 0.085f * opacity));
+            round(context, x, y, width, height, r, alpha(mix(0x0B0A0C, tone, tone == 0 ? 0 : 0.35f), Math.min(1, 0.74f * strength * opacity)));
+            return;
+        }
         round(context, x - 0.5f, y + 0.4f, width + 1, height + 0.8f, r + 0.5f, alpha(0x000000, 0.16f * opacity));
         round(context, x, y, width, height, r, alpha(mix(0x0E0F12, tone, tone == 0 ? 0 : 0.35f), Math.min(1, 0.76f * strength * opacity)));
     }
