@@ -57,6 +57,8 @@ const ready = (async () => {
 ready.catch((error) => { console.error(error); app.exit(1); });
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+// Fragt bis zu 8 s nach, bis ok(Wert) stimmt (Suche, Animation): feste Pausen reichen auf einem ausgelasteten Rechner nicht
+const until = async (get, ok) => { let value; for (let i = 0; i < 27 && !ok(value = await get()); i++) await wait(300); return value; };
 const finish = (code) => { try { fs.rmSync(temp, { recursive: true, force: true }); } catch { /* Windows hält Dateien noch offen */ } app.exit(code); };
 setTimeout(() => { console.error('Zeitüberschreitung'); finish(1); }, 120000);
 
@@ -133,8 +135,7 @@ app.on('browser-window-created', (_, win) => {
       assert.ok(fs.existsSync(modFile), 'Mod liegt in der Instanz');
       await shot('workshop');
       await run('{ const i = document.querySelector("#wsText"); i.value = "apple"; i.dispatchEvent(new Event("input")); }');
-      await wait(900);
-      assert.deepStrictEqual(await rows(), ['AppleSkin']);
+      assert.deepStrictEqual(await until(rows, (names) => names.length === 1), ['AppleSkin']);
       await click('#wsSources [data-source="curseforge"]');
       assert.match(await run('document.querySelector("#wsNote").textContent'), /CurseForge/);
       await shot('workshop-curseforge');
@@ -155,8 +156,7 @@ app.on('browser-window-created', (_, win) => {
       assert.ok(await run('new Promise((done) => { const i = new Image(); i.onload = () => done(true); i.onerror = () => done(false); i.src = `${window.WVoxel.core.ASSETS}cosmetics/cape/cape_mono.png`; })'), 'Cape-Texturen werden gefunden');
       await click('[data-page="settings"]');
       // Die Fläche liegt genau unter dem gewählten Reiter
-      await wait(600); // Gleitbewegung (0,45 s) abwarten
-      const gap = await run('(() => { const a = document.querySelector("#indicator").getBoundingClientRect(), b = document.querySelector("#tabs [aria-selected=true]").getBoundingClientRect(); return Math.abs(a.top - b.top) + Math.abs(a.height - b.height); })()');
+      const gap = await until(() => run('(() => { const a = document.querySelector("#indicator").getBoundingClientRect(), b = document.querySelector("#tabs [aria-selected=true]").getBoundingClientRect(); return Math.abs(a.top - b.top) + Math.abs(a.height - b.height); })()'), (g) => g < 2); // Gleitbewegung (0,45 s) abwarten
       assert.ok(gap < 2, `Reiter-Fläche verrutscht: ${gap}`);
       await shot('settings');
       // Updates ohne Schlüssel aus, Senden ohne Server gesperrt, Variante wird gespeichert

@@ -188,8 +188,8 @@ choice.hat_aurorahalo|Polarlicht-Ring|Aurora halo|Сяйний німб|Нимб
 choice.hat_beanie|Bommelmütze|Beanie|Шапка з помпоном|Шапка с помпоном
 choice.hat_visor|Datenbrille|Visor|Візор|Визор
 choice.hat_frostcrown|Frostkrone|Frost crown|Крижана корона|Ледяная корона
-choice.hat_horns|Hörner|Horns|Роги|Рога
-choice.hat_antlers|Geweih|Antlers|Оленячі роги|Оленьи рога
+choice.hat_horns|Drachenhörner|Dragon horns|Роги дракона|Рога дракона
+choice.hat_antlers|Waldgeist|Forest spirit|Дух лісу|Дух леса
 choice.hat_samurai|Samurai-Helm|Samurai helmet|Шолом самурая|Шлем самурая
 choice.hat_tophat|Zylinder|Top hat|Циліндр|Цилиндр
 choice.hat_flowers|Blumenkranz|Flower crown|Вінок|Венок

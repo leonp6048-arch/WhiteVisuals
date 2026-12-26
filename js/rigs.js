@@ -53,6 +53,9 @@
     return [v[0] + o[0], v[1] + o[1], v[2] + o[2]];
   };
 
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const unit = (v) => v.map((n) => n / (Math.hypot(...v) || 1));
+
   /* Teile zu Textur und Flächen; Texturbreite fest, Höhe nach Bedarf */
   function build(parts) {
     const W = 128, rects = [];
@@ -60,7 +63,7 @@
     for (const part of parts) {
       const d = [0, 1, 2].map((i) => part.to[i] - part.from[i]);
       for (const name of part.faces || Object.keys(FACE)) {
-        const [fw, fh] = FACE[name].s(d).map((v) => Math.max(1, Math.round(v)));
+        const [fw, fh] = FACE[name].s(d).map((v) => Math.max(1, Math.round(v * (part.res || 1)))); // res: Texel je Einheit
         if (x + fw > W) { x = 0; y += row; row = 0; }
         rects.push({ part, name, x, y, w: fw, h: fh });
         x += fw;
@@ -76,6 +79,12 @@
         pixels.set(c.length === 4 ? c : [...c, 255], ((r.y + v) * W + r.x + u) * 4);
       }
       let corners = FACE[r.name].c(r.part.from, r.part.to), normal = FACE[r.name].n;
+      if (r.part.warp) { // verformter Quader: Normale aus den Diagonalen der neuen Fläche
+        corners = corners.map(r.part.warp);
+        const [a, b] = [[2, 0], [3, 1]].map(([i, j]) => corners[i].map((v, k) => v - corners[j][k]));
+        const n = cross(b, a);
+        if (Math.hypot(...n) > 1e-6) normal = unit(n);
+      }
       for (const rot of r.part.rot || []) {
         corners = corners.map((p) => turn(p, rot[0], rot[1], rot[2]));
         normal = turn(normal, rot[0], rot[1], [0, 0, 0]);
@@ -93,6 +102,33 @@
     box([r, y0, -r], [r + t, y1, r], paint), box([-r - t, y0, -r], [-r, y1, r], paint),
   ];
   const mirrorX = (part) => [part, { ...part, from: [-part.to[0], part.from[1], part.from[2]], to: [-part.from[0], part.to[1], part.to[2]] }];
+  /* Geschwungenes Rundstück ohne Knicke (Horn, Ast, Ohr, Band) durch die Punkte [x, y, z, halbe Dicke].
+     steps: Abschnitte je Punktpaar, flat: Tiefe als Anteil der Breite, ref: grobe Richtung der Vorderseite.
+     paint(t, face, x, y, w, h): Farbe; t läuft über die ganze Länge von 0 bis 1 */
+  function curve(points, paint, { steps = 3, flat = 1, ref = [0, 0, 1], res = 2, grain = 8, seed = 1 } = {}) {
+    const at = (i) => points[Math.max(0, Math.min(points.length - 1, i))], line = [];
+    for (let i = 0; i < points.length - 1; i++) for (let s = 0; s < steps + (i === points.length - 2 ? 1 : 0); s++) {
+      const t = s / steps, [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)]; // Catmull-Rom
+      line.push(b.map((v, k) => v + 0.5 * t * (c[k] - a[k] + t * (2 * a[k] - 5 * v + 4 * c[k] - d[k] + t * (3 * (v - c[k]) + d[k] - a[k])))));
+    }
+    const frame = line.map((_, i) => {
+      const p = line[Math.max(0, i - 1)], q = line[Math.min(line.length - 1, i + 1)];
+      const up = unit([q[0] - p[0], q[1] - p[1], q[2] - p[2]]), side = unit(cross(up, ref));
+      return [side, cross(side, up)];
+    });
+    const n = line.length - 1, corner = (i, x, z) => [0, 1, 2].map((k) => line[i][k] + (frame[i][0][k] * x + frame[i][1][k] * z * flat) * Math.max(0.05, line[i][3]));
+    return line.slice(1).map((q, i) => {
+      const p = line[i], r = Math.max(p[3], q[3], 0.05), len = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]);
+      const own = (f, x, y, w, h) => paint(f === 'up' ? 1 : f === 'down' ? 0 : (i + 1 - (y + 0.5) / h) / n, f, x, y, w, h);
+      return box([-r, 0, -r * flat], [r, len, r * flat], mat('#ffffff', { grain, edge: 1, fade: 0, seed: seed + i, over: own }), {
+        res, faces: ['front', 'back', 'east', 'west', ...(i === 0 ? ['down'] : []), ...(i === n - 1 ? ['up'] : [])],
+        warp: ([x, y, z]) => corner(y > len / 2 ? i + 1 : i, Math.sign(x), Math.sign(z)) });
+    });
+  }
+  // Verlauf durch mehrere Farben: blend(t, '#…', '#…', …)
+  const blend = (t, ...hex) => { const f = Math.max(0, Math.min(0.9999, t)) * (hex.length - 1), i = Math.floor(f); return mix(rgb(hex[i]), rgb(hex[i + 1]), f - i); };
+  const both = (make) => [-1, 1].flatMap(make);
+
   // Lage auf einer Fläche, mittig: (cx, cy) mit y nach oben
   const centred = (x, y, w, h) => [x - w / 2 + 0.5, h / 2 - y - 0.5];
   const disc = (x, y, cx, cy, r) => Math.hypot(x - cx, y - cy) < r;
@@ -102,6 +138,66 @@
   const gem = (color) => mat(color, { grain: 4, edge: 0.7, over: (f, x, y) => (x === 0 && y === 0 ? '#ffffff' : null) });
 
   const HATS = {
+    catears: () => { // Samtkatze: weich zulaufende Ohren mit hellem Flaum auf einem schmalen Reif, Goldring und Glöckchen
+      const gold2 = (seed) => mat('#f0bd4a', { grain: 8, seed, top: 1.3 });
+      return [
+        box([-9.4, 8.6, -0.9], [9.4, 9.9, 0.9], mat('#1c1d24', { grain: 6, top: 1.5 }), { res: 2 }),
+        ...both((s) => [
+          ...curve([[s * 5.4, 8.6, 0, 3.6], [s * 6.2, 11.4, 0, 3.05], [s * 7.1, 14.2, -0.2, 1.75], [s * 7.8, 16.8, -0.5, 0.15]], (t, f, x, y, w) => {
+            const c = Math.abs((x + 0.5) / w - 0.5) * 2;
+            if (f === 'front' && t < 0.84 && c < 0.7) return t < 0.3 && noise(x, 3, 9) > t * 2.6 ? '#fbf3f6' : blend(c * 0.7 + t * 0.5, '#ffd3df', '#f290ae', '#b9506f');
+            return shade(blend(t, '#23242c', '#34363f', '#4b4e5a'), c > 0.86 && f === 'front' ? 1.5 : 1);
+          }, { flat: 0.42, res: 3, steps: 3, seed: 2 }),
+        ]),
+        ...Array.from({ length: 8 }, (_, i) => box([8.3, 12.8, 1], [9.1, 13.1, 1.4], gold2(i), { res: 2, rot: [['z', i * 45, [8.7, 11.9, 0]]] })),
+        box([-10.6, 5.6, -1.1], [-8.4, 7.8, 1.1], gold2(9), { res: 2 }), box([-10.8, 6.5, -1.3], [-8.2, 6.9, 1.3], mat('#9a6a1c'), { res: 2 }), box([-9.8, 7.8, -0.3], [-9.2, 8.8, 0.3], gold2(10)),
+      ];
+    },
+    foxears: () => { // Kitsune: hohe Fuchsohren und eine bemalte Fuchsmaske seitlich am Kopf
+      const mask = (seed) => mat('#fbf7ef', { grain: 3, edge: 0.92, fade: 0.06, seed, over: (f, x, y, w, h) => {
+        if (f !== 'east') return null;
+        const cx = (x + 0.5) / w - 0.5, cy = 0.5 - (y + 0.5) / h, a = Math.abs(cx);
+        if (a > 0.1 && a < 0.4 && Math.abs(cy - 0.02 - (a - 0.1) * 0.5) < 0.055) return '#1a1014'; // Augenschlitze
+        if (a > 0.14 && a < 0.46 && Math.abs(cy - 0.13 - (a - 0.1) * 0.55) < 0.03) return '#d3262e';
+        if (a < 0.1 && cy > 0.2 && Math.abs(cy - 0.31) + a * 1.2 < 0.12) return '#d3262e'; // Stirnflamme
+        if (a > 0.28 && a < 0.46 && (Math.abs(cy + 0.14 - a * 0.12) < 0.02 || Math.abs(cy + 0.24 - a * 0.12) < 0.02)) return '#d3262e';
+        return null;
+      } });
+      const tilt = [['x', 14, [0, 4, 0]], ['z', -8, [10, 4, 0]]];
+      return [
+        ...both((s) => curve([[s * 5.2, 8, 0, 3.7], [s * 6, 12, 0.2, 3.1], [s * 7, 16.4, 0, 1.7], [s * 7.6, 20.4, -0.6, 0.12]], (t, f, x, y, w) => {
+          const c = Math.abs((x + 0.5) / w - 0.5) * 2;
+          if (f === 'front' && t < 0.7 && c < 0.72) return t < 0.4 && noise(x, 5, 4) > t * 2 ? '#fffaf0' : blend(c * 0.6 + t * 0.5, '#fff0d8', '#f0c9a0', '#b9652f');
+          return blend(t, '#d9601c', '#f0842e', '#e2701f', '#3a1a12', '#1a0f0d');
+        }, { flat: 0.42, res: 3, steps: 3, seed: 5 })),
+        ...ring(4.4, 5.6, 9.2, 0.6, mat('#c3222b', { grain: 6, over: (f, x, y) => ((x + y) % 3 === 0 ? '#8c141c' : null) })).map((p) => ({ ...p, res: 2 })),
+        box([10, -1.5, -5], [11.2, 8.5, 5], mask(1), { res: 3, rot: tilt }),
+        box([10.2, -3.4, -3], [11.4, -1.5, 3], mat('#fbf7ef', { grain: 3, edge: 0.94 }), { res: 2, rot: tilt }),
+        box([11.2, -2.2, -1.5], [13.4, 1.4, 1.5], mat('#fffdf8', { grain: 3, edge: 0.95 }), { res: 2, rot: tilt }),
+        box([13.2, 0.2, -0.8], [13.9, 1.5, 0.8], mat('#1a1014', { edge: 1 }), { res: 2, rot: tilt }),
+        ...[-1, 1].flatMap((s) => curve([[10.6, 7.8, s * 3.4, 1.7], [10.6, 10.4, s * 4.1, 1.1], [10.4, 12.8, s * 4.5, 0.1]], (t, f, x, y, w) => (f === 'front' && Math.abs((x + 0.5) / w - 0.5) < 0.26 && t < 0.7 ? '#d3262e' : '#fbf7ef'), { flat: 0.35, ref: [1, 0, 0], steps: 2 }).map((p) => ({ ...p, rot: tilt }))),
+        ...[-1, 1].flatMap((s) => curve([[10.6, 2.5, s * 5.2, 0.35], [11, -3, s * 5.6, 0.35], [11.2, -8, s * 5, 0.35]], () => '#c3222b', { steps: 2 })),
+        ...[-1, 1].map((s) => box([10.6, -10.6, s * 5 - 0.6], [11.8, -8, s * 5 + 0.6], mat('#e8b84a', { grain: 12 }), { res: 2 })),
+      ];
+    },
+    bandana: () => { // Schattenläufer: schwarzes Stirnband mit graviertem Stahl und langen, wehenden Enden
+      const cloth = (seed) => mat('#17191f', { grain: 7, edge: 0.95, seed, over: (f, x, y, w, h) => (f === 'up' || f === 'down' ? null : y === 0 || y === h - 1 ? '#3fdca6' : shade(rgb('#1b1e26'), 1 + Math.sin(y * 1.7 + Math.sin(x * 0.3) * 1.2) * 0.22)) });
+      const plate = mat('#aebac6', { grain: 5, edge: 0.7, over: (f, x, y, w, h) => {
+        if (f !== 'front') return f === 'up' ? '#eef5fa' : null;
+        const [cx, cy] = centred(x, y, w, h), a = Math.abs(cx), b = Math.abs(cy);
+        if (Math.sqrt(a) + Math.sqrt(b) < 2.75) return a + b < 2.6 ? '#3fdca6' : '#14181f'; // vierzackiger Stern
+        if (a > w / 2 - 3.2 && a < w / 2 - 1.4 && b < 1.2) return b < 0.6 ? '#f4fafd' : '#5c6874'; // Nieten
+        return Math.abs(cx + cy * 1.2 - 8) < 1.4 || Math.abs(cx + cy * 1.2 + 9) < 0.8 ? '#ffffff' : blend(y / h, '#e3ecf3', '#a3b0bd', '#76838f');
+      } });
+      const tail = (pts, seed) => curve(pts, (t, f, x, y, w) => (x === 0 || x === w - 1 ? '#3fdca6' : t > 0.95 && x % 2 ? '#3fdca6' : shade(rgb('#1b1e26'), 1.1 + Math.sin(x * 1.3 + t * 9) * 0.3)), { flat: 0.14, seed, steps: 4 });
+      return [
+        ...ring(2.6, 6.8, 10, 0.9, cloth(1)).map((p) => ({ ...p, res: 2 })),
+        box([-6.2, 2, 10.8], [6.2, 7.4, 11.7], plate, { res: 3 }),
+        box([-2, 2.8, -13], [2, 6.6, -10.8], cloth(5), { res: 2 }),
+        ...tail([[1, 4.6, -12, 1.4], [3.4, 2.6, -15, 1.9], [4.2, -3, -16.4, 2], [6.8, -9, -18.4, 2], [6.4, -15, -21, 1.9]], 11),
+        ...tail([[-1, 4.4, -12, 1.4], [-3, 1.4, -14.4, 1.8], [-3.2, -4, -15, 1.9], [-5.4, -9.4, -17.4, 1.8]], 31),
+      ];
+    },
     crown: () => [
       box([-8.5, 8, -8.5], [8.5, 11, 8.5], mat('#9e1530', { grain: 14, top: 1.05, over: (f, x, y, w, h) => (f === 'up' && (x + y) % 4 === 0 ? '#c42a48' : null) })),
       ...ring(8, 12, 8.5, 1.5, gold(3)),
@@ -236,19 +332,34 @@
           box([9, 13, s], [10.5, 15.5, s + 2.5], stone(5)), box([-10.5, 13, s], [-9, 15.5, s + 2.5], stone(6))]),
       ];
     },
-    desertmask: () => {
-      const strap = mat('#6a4326', { grain: 10 });
-      const lens = mat('#35d9d0', { grain: 4, edge: 1, over: (f, x, y, w, h) => {
-        if (f !== 'front') return '#8a6a3a';
-        const [cx, cy] = centred(x, y, w, h);
-        const r = Math.hypot(cx, cy);
-        return r > 2.4 ? '#b8903f' : cx < -0.5 && cy > 0.5 ? '#c8fffb' : null;
+    desertmask: () => { // Wüstenläufer: gewickelter Schal mit wehendem Ende, runde Messingbrille auf der Stirn
+      const linen = (seed, a, b) => mat(a, { grain: 9, seed, edge: 0.9, over: (f, x, y, w, h) => {
+        if (f === 'up' || f === 'down') return b;
+        const fold = Math.sin(y * 1.5 + Math.sin(x * 0.22 + seed) * 1.6);
+        return mix(rgb(b), rgb(a), 0.5 + fold * 0.5);
       } });
+      const brass = (seed) => mat('#c9974a', { grain: 10, seed, top: 1.3, over: (f, x, y) => (f === 'front' && y === 0 ? '#ffe2a0' : null) });
+      const leather = mat('#3b2417', { grain: 12, edge: 0.85, over: (f, x, y, w, h) => (f !== 'up' && f !== 'down' && (y === 1 || y === h - 2) && x % 3 ? '#8a5f3c' : null) });
+      const [ey, r] = [6.2, 3.1];
+      const lens = (cx) => [
+        ...Array.from({ length: 8 }, (_, i) => box([cx - 1.35, ey + r - 0.9, 9.6], [cx + 1.35, ey + r, 12], brass(i), { res: 2, rot: [['z', i * 45, [cx, ey, 0]]] })),
+        box([cx - 2.1, ey - 2.1, 9.7], [cx + 2.1, ey + 2.1, 11.1], mat('#1b5c6e', { grain: 2, edge: 1, fade: 0, over: (f, x, y, w, h) => {
+          const d = x + y, k = d / (w + h);
+          return Math.abs(d - w * 0.62) < 1.2 ? '#f2fffd' : Math.abs(d - w * 0.95) < 0.6 ? '#a8f5ea' : blend(k, '#6fe6d8', '#1f7f95', '#0b2438');
+        } }), { res: 3 }),
+      ];
       return [
-        ...ring(2, 4, 8.6, 0.8, strap),
-        box([-7.5, 0.5, 9.4], [-1.5, 6.5, 11], lens), box([1.5, 0.5, 9.4], [7.5, 6.5, 11], lens),
-        box([-1.5, 2.5, 9.4], [1.5, 3.5, 10.2], mat('#b8903f')),
-        box([-9.2, -8, 8.6], [9.2, -2, 9.6], mat('#c29a62', { grain: 12, over: (f, x, y) => (f === 'front' && (y === 1 || y === 4) ? '#a07a46' : null) })),
+        ...ring(4.6, 7.8, 9.1, 0.8, leather).map((p) => ({ ...p, res: 2 })),
+        ...lens(-3.9), ...lens(3.9),
+        box([-1.1, 5.7, 10], [1.1, 6.9, 11.2], brass(20), { res: 2 }),
+        ...both((s) => [box([s * 10.2 - 0.5, 4.9, -1.5], [s * 10.2 + 0.5, 7.5, 1.5], brass(21 + s), { res: 2 })]),
+        ...ring(-7, -2.4, 8.7, 1.5, linen(1, '#e3c99c', '#a37f52')).map((p) => ({ ...p, res: 2 })),
+        ...ring(-9.6, -5.6, 9.7, 1.6, linen(4, '#d4b27e', '#8a6640')).map((p) => ({ ...p, res: 2, rot: [['x', 5, [0, -7, 0]]] })),
+        box([-6.5, -8.4, 10.6], [5, -4.4, 12.2], linen(7, '#e9d2a8', '#a98658'), { res: 2, rot: [['z', -9, [0, -6, 0]]] }),
+        ...curve([[5, -5, -10.5, 2.6], [6.5, -8, -13, 2.8], [6, -13, -14, 3], [8, -18, -16, 3.1]], (t, f, x, y) => {
+          const band = t > 0.72 && t < 0.78 || t > 0.84 && t < 0.88;
+          return t > 0.96 && x % 2 ? '#7a5836' : band ? '#8c3b22' : blend(0.5 + Math.sin(x * 0.9 + t * 5) * 0.4, '#9a774b', '#d9ba86');
+        }, { flat: 0.16, seed: 9 }),
       ];
     },
     deepsea: () => [
@@ -377,22 +488,32 @@
       }
       return parts;
     },
-    hat_horns: () => {
-      const horn = (seed) => mat('#2a2228', { grain: 14, seed, over: (f, x, y) => (f !== 'up' && y % 2 === 0 ? '#3e323a' : null) });
-      const side = (s) => [[7, 4.4, 3.6, 0], [9.6, 3.6, 3.4, 22], [11.6, 2.8, 3.2, 46], [12.4, 2, 3, 74]].map(([x, w, h, a], i) => {
-        const y = [8, 10.6, 13.4, 16.2][i];
-        return box([s * x - w / 2, y, -w / 2 + 1], [s * x + w / 2, y + h, w / 2 + 1], i === 3 ? mat('#c8bcae', { grain: 10 }) : horn(i + 1), { rot: [['z', s * (14 - a * 0.45), [s * x, y, 0]]] });
-      });
-      return [...side(-1), ...side(1)];
-    },
-    hat_antlers: () => {
-      const bone = (seed) => mat('#8a6a4a', { grain: 14, seed });
-      return [-1, 1].flatMap((s) => [
-        box([s * 5 - 1, 8, -1], [s * 5 + 1, 14, 1], bone(1), { rot: [['z', -s * 22, [s * 5, 8, 0]]] }),
-        box([s * 8 - 0.9, 13, -0.9], [s * 8 + 0.9, 21, 0.9], bone(2), { rot: [['z', -s * 12, [s * 8, 13, 0]]] }),
-        box([s * 8 - 0.7, 15, 0], [s * 8 + 0.7, 16.4, 5.5], bone(3), { rot: [['x', -28, [0, 15, 0]]] }),
-        box([s * 9 - 0.7, 17, -0.7], [s * 9 + 0.7, 22, 0.7], bone(4), { rot: [['z', -s * 58, [s * 9, 17, 0]]] }),
-        box([s * 7 - 0.7, 12.5, -0.7], [s * 7 + 0.7, 17, 0.7], bone(5), { rot: [['z', s * 34, [s * 7, 12.5, 0]]] }),
+    hat_horns: () => both((s) => [ // Drachenhörner: Obsidian mit Rillen, Glut zur Spitze, Goldringe
+      ...curve([[s * 5, 7, 3, 2.5], [s * 8.6, 11, 2.6, 2.3], [s * 11.8, 14.5, 0.4, 1.95], [s * 13.2, 19, -2.6, 1.5], [s * 11.6, 23.4, -4.2, 0.95], [s * 8.6, 26.6, -3.2, 0.12]], (t, f, x) => {
+        const groove = Math.sin(t * 74) > 0.62 && t < 0.8, crack = noise(x, Math.floor(t * 60), 5 + f.length) > 0.93 && t > 0.3;
+        return crack ? '#ff8a3c' : shade(blend(t, '#15121a', '#1d1822', '#3a1620', '#b3201f', '#ff9a3d'), (groove ? 0.55 : 1) * (f === 'front' ? 1.2 : 0.95));
+      }, { steps: 4, seed: 3 }),
+      ...[[7.1, 9.2, 2.9, 2.75], [12.2, 15.6, -0.2, 2.35]].map(([x, y, z, r], i) => curve([[s * x, y, z, r], [s * (x + 0.75), y + 1.1 + i * 0.2, z - 0.1 - i * 0.5, r - 0.05]], (t, f, u) => (t > 0.75 ? '#fff0a8' : t < 0.25 ? '#a8741a' : u % 3 === 1 ? '#ffe07a' : '#e2ae3c'), { steps: 1 })).flat(),
+      ...curve([[s * 3.2, 7.4, 6, 1], [s * 3.9, 10, 6.6, 0.75], [s * 4.1, 12.4, 6, 0.1]], (t) => blend(t, '#15121a', '#3a1620', '#ff9a3d'), { seed: 8 }),
+    ]),
+    hat_antlers: () => { // Waldgeist: verzweigtes Geweih mit Blättern, Blüten und kleinen Lichtern
+      const bark = (t, f, x, y) => shade(blend(t, '#6b4a30', '#a07d56', '#dcc7a0', '#fff6de'), noise(x, Math.floor(y / 3), 7 + f.length) > 0.78 ? 0.8 : 1);
+      const tine = (s, pts, seed) => curve(pts.map(([x, y, z, r]) => [s * x, y, z, r]), (t, ...a) => bark(0.35 + t * 0.65, ...a), { seed });
+      const leaf = (s, x, y, z, a, tone) => curve([[s * x, y, z, 0.25], [s * (x + 1.2 * Math.cos(a)), y + 1.2 * Math.sin(a), z + 0.4, 1], [s * (x + 3 * Math.cos(a)), y + 3 * Math.sin(a), z + 0.2, 0.08]], (t, f, u, v, w) => (Math.abs(u - w / 2 + 0.5) < 0.6 ? '#bff5c0' : tone), { flat: 0.22, steps: 2 });
+      const bloom = (s, x, y, z) => [
+        ...Array.from({ length: 5 }, (_, i) => box([s * x - 0.6, y + 0.35, z], [s * x + 0.6, y + 1.9, z + 0.5], mat(i % 2 ? '#ffffff' : '#ffe3ef', { grain: 4, edge: 0.95 }), { res: 2, rot: [['z', i * 72, [s * x, y, 0]]] })),
+        box([s * x - 0.55, y - 0.55, z + 0.2], [s * x + 0.55, y + 0.55, z + 1], mat('#ffd45a', { edge: 1 }), { res: 2 }),
+      ];
+      const lantern = (s, x, y, z) => [box([s * x - 0.12, y, z - 0.12], [s * x + 0.12, y + 2.2, z + 0.12], mat('#cbb48a')), box([s * x - 0.7, y - 1.4, z - 0.7], [s * x + 0.7, y, z + 0.7], mat('#d8ffe9', { grain: 3, edge: 0.88, over: (f, u, v) => (f !== 'up' && u + v === 2 ? '#ffffff' : null) }), { res: 2 })];
+      return both((s) => [
+        ...curve([[s * 4.6, 7.2, 0, 1.7], [s * 7.6, 11, -1.4, 1.4], [s * 11.6, 15.5, -2.2, 1.15], [s * 13, 21, -0.8, 0.85], [s * 11.4, 26.5, 1.6, 0.12]], bark, { seed: 1 }),
+        ...tine(s, [[6.2, 9.4, -0.7, 0.95], [6, 12.4, 2.6, 0.75], [6.8, 16, 4.6, 0.1]], 11),
+        ...tine(s, [[10.6, 14.4, -2, 0.95], [14.6, 16.4, -1.6, 0.75], [18, 20.6, 0, 0.1]], 21),
+        ...tine(s, [[12.8, 19.4, -1.4, 0.8], [15.4, 22.6, -2.6, 0.6], [16, 26.4, -2.2, 0.1]], 31),
+        ...tine(s, [[11, 15, -2.2, 0.8], [8.6, 18.6, -3.4, 0.6], [8, 22.4, -3, 0.1]], 41),
+        ...leaf(s, 5, 8.6, 1.8, 0.5, '#3f9e58'), ...leaf(s, 4.4, 8.4, 1.8, 2.5, '#2d7d4a'), ...leaf(s, 11.8, 16.4, -1, 2.6, '#57b868'), ...leaf(s, 13, 20.4, 0.2, 0.2, '#3f9e58'), ...leaf(s, 7.4, 10.6, 0.2, 3.4, '#57b868'),
+        ...bloom(s, 6.4, 9.2, 2.2), ...(s > 0 ? bloom(s, 12.1, 17.6, -0.6) : bloom(s, 9.6, 13.6, -0.2)),
+        ...lantern(s, 15.4, 14.2, -1.4), ...(s < 0 ? lantern(s, 9, 15.6, -3.2) : []),
       ]);
     },
     hat_samurai: () => {
@@ -466,7 +587,39 @@
     pack_jungle: () => pack('#3d6a2c', '#1f3a18', (x, y) => (y > -1 && y < 8 && Math.abs(x) < (8 - y) * 0.85 ? (y > 4 ? '#ffffff' : '#c9b27a') : (Math.sin(x * 0.9) + Math.cos(y * 1.1 + x * 0.4)) > 1.1 ? '#2a4d1f' : (Math.sin(x * 0.5 + 2) + Math.cos(y * 0.7)) > 1.2 ? '#8aa04a' : null), { pocket: '#2a4d1f' }),
     pack_zigzag: () => pack('#f0f0f0', '#bfc3cc', (x, y) => ((((Math.floor(y) + Math.abs(((Math.floor(x) % 8) + 8) % 8 - 4)) % 6) + 6) % 6 < 3 ? '#121212' : null)),
     pack_star: () => pack('#101a3a', '#ffd23f', (x, y) => { const a = Math.atan2(y - 1, x), r = Math.hypot(x, y - 1); return r < 2.4 + 3 * Math.pow(Math.abs(Math.cos(a * 2.5)), 6) ? '#ffd23f' : noise(Math.round(x * 3), Math.round(y * 3), 9) > 0.97 ? '#ffffff' : null; }),
-    pack_heart: () => pack('#f2f2f2', '#ff3b6b', (x, y) => { const u = x / 5.5, v = (y - 1) / 5.5; return u * u + (v - Math.sqrt(Math.abs(u)) * 0.8) ** 2 < 1 ? (u < -0.2 && v > 0.3 ? '#ff7a99' : '#ff3b6b') : null; }),
+    pack_heart: () => { // Herzstück: gerundetes Leder, Klappe mit gewölbtem Glasherz in Goldfassung, Schnallen, Anhänger
+      const leather = (seed, tone = '#4a1230') => mat(tone, { grain: 10, edge: 0.82, top: 1.35, seed, over: (f, x, y, w, h) => {
+        const inset = Math.min(x, y, w - 1 - x, h - 1 - y);
+        return inset === 2 && (x + y) % 3 !== 0 && w > 10 && h > 8 ? '#e58aa8' : null; // Ziernaht
+      } });
+      const gold2 = (seed) => mat('#e9b64c', { grain: 9, seed, top: 1.3, over: (f, x, y) => (x + y === 1 ? '#fff3c0' : null) });
+      const heart = (cx, cy, size, z0, z1, paint, rows) => { // Herz aus dünnen Reihen, damit der Rand rund wirkt
+        const parts = [], step = (2.3 * size) / rows, inside = (u, v) => u * u + (v - Math.sqrt(Math.abs(u)) * 0.8) ** 2 < 1;
+        for (let i = 0; i < rows; i++) {
+          const v = -1 + ((i + 0.5) * 2.3) / rows;
+          let from = null;
+          for (let k = -60; k <= 60; k++) {
+            const hit = k < 60 && inside(k / 55, v);
+            if (hit && from === null) from = k;
+            if (!hit && from !== null) { parts.push(box([cx + (from / 55) * size, cy + v * size - step / 2, z0], [cx + (k / 55) * size, cy + v * size + step / 2, z1], paint(v), { res: 2 })); from = null; }
+          }
+        }
+        return parts;
+      };
+      const glass = (k) => (v) => mat(shade(blend((v + 1) / 2.3, '#b0104a', '#ff2f6e', '#ff86a8'), k), { grain: 3, edge: 1, fade: 0, top: 1.1 });
+      return [
+        box([-7, -10, -6.8], [7, 8.6, 0], leather(1), { res: 2 }), box([-8, -9, -6], [8, 7.6, -0.3], leather(2, '#3b0e27'), { res: 2 }), box([-6.4, 8.6, -6], [6.4, 9.6, -0.6], leather(3), { res: 2 }),
+        box([-6, -9, -8.8], [6, -2.6, -6.8], leather(4, '#5a1739'), { res: 2 }), box([-5.2, -9.5, -8.2], [5.2, -9, -6.8], leather(5)), // Vordertasche
+        box([-5.6, -3.2, -9.1], [5.6, -2.5, -8.6], gold2(6), { res: 2 }), box([4, -4.8, -9.3], [4.7, -3, -8.9], gold2(7), { res: 2 }),
+        box([-7.4, -1.6, -8], [7.4, 9.2, -6.8], leather(8, '#64193f'), { res: 2 }), box([-7.4, 8.8, -7.6], [7.4, 9.9, 0.2], leather(9, '#64193f'), { res: 2 }), box([-6.4, -2.4, -7.8], [6.4, -1.6, -6.8], leather(10, '#64193f'), { res: 2 }), // Klappe
+        ...heart(0, 3.2, 4.7, -8.7, -7.9, () => gold2(11), 16),
+        ...heart(0, 3.2, 4.05, -9.5, -8.6, glass(0.86), 15), ...heart(0, 3.25, 3.3, -10.1, -9.4, glass(1), 13), ...heart(0, 3.3, 2.3, -10.5, -10, glass(1.12), 10),
+        box([1, 5, -10.75], [2, 5.9, -10.4], mat('#ffffff', { edge: 1 })), box([0.4, 4.3, -10.7], [0.9, 4.8, -10.4], mat('#ffe6ee', { edge: 1 })),
+        ...both((s) => [box([s * 9 - 1.3, -8.6, -5.6], [s * 9 + 1.3, -2, -1.2], leather(12 + s, '#5a1739'), { res: 2 }), box([s * 9 - 1.5, -2.4, -5.8], [s * 9 + 1.5, -1.6, -1], gold2(14), { res: 2 })]),
+        ...curve([[-2.6, 9.4, -3, 0.6], [-1.9, 11.7, -3, 0.6], [1.9, 11.7, -3, 0.6], [2.6, 9.4, -3, 0.6]], (t) => (Math.abs(t - 0.5) > 0.42 ? '#e9b64c' : '#3b0e27'), { steps: 3 }), // Griff
+        ...curve([[-6.6, -1.8, -8, 0.16], [-7, -3.4, -8.8, 0.16], [-6.9, -5, -9.1, 0.16]], () => '#f4d27a', { steps: 1 }), ...heart(-6.9, -6.1, 1.15, -9.6, -8.8, () => mat('#ffd9e4', { edge: 0.95, top: 1.2 }), 7), // Anhänger
+      ];
+    },
     // Stern im Stern (Aetheris-Logo) in mattem Lila
     pack_aetheris: () => pack('#1a1430', '#a58de0', (x, y) => {
       const a = Math.atan2(y - 1, x) + Math.PI / 2, r = Math.hypot(x, y - 1), k = Math.pow(Math.abs(Math.cos(a * 2.5)), 6);

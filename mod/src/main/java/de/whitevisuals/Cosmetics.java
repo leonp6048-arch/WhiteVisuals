@@ -142,7 +142,7 @@ public final class Cosmetics {
             if (all != null && all.has(id)) {
                 JsonArray flat = all.getAsJsonArray(id);
                 for (int i = 0; i + 3 < flat.size(); i += 4) cells.put(pack(flat.get(i).getAsInt(), flat.get(i + 1).getAsInt(), flat.get(i + 2).getAsInt()), flat.get(i + 3).getAsInt());
-            } else if (!builtin(id, cells)) {
+            } else {
                 return null;
             }
             Builder builder = new Builder();
@@ -201,54 +201,11 @@ public final class Cosmetics {
         return new int[] {(int) (key >> 40) - 512, (int) ((key >> 20) & 0xFFFFF) - 512, (int) (key & 0xFFFFF) - 512};
     }
 
-    /* ---------- Eigene Modelle (nicht aus dem Shop): Kopfbedeckungen und Haustiere ---------- */
-
-    private static void box(Map<Long, Integer> cells, int x0, int y0, int z0, int x1, int y1, int z1, int rgb) {
-        for (int x = x0; x < x1; x++) for (int y = y0; y < y1; y++) for (int z = z0; z < z1; z++) cells.put(pack(x, y, z), rgb);
-    }
-
-    /** Ohren: je Seite eine spitz zulaufende Platte auf dem Kopf (Einheit halbe Skin-Pixel, Kopf −8…8) */
-    private static void ears(Map<Long, Integer> cells, int height, int outer, int inner, int tip) {
-        for (int side = -1; side <= 1; side += 2) {
-            for (int k = 0; k < height; k++) {
-                int half = Math.max(0, 3 - k * 3 / height), cx = side * 5;
-                for (int x = cx - half; x <= cx + half; x++) {
-                    int rgb = k >= height - 2 && tip != 0 ? tip : outer;
-                    cells.put(pack(x, 8 + k, 0), rgb);
-                    cells.put(pack(x, 8 + k, -1), rgb);
-                    if (Math.abs(x - cx) < half && k < height - 2) cells.put(pack(x, 8 + k, 1), inner); // Innenseite vorne
-                }
-            }
-        }
-    }
-
     /** Kopfbedeckungen mit eigener Leuchtfarbe (für die Partikel) */
     private static final Map<String, Integer> HAT_LIGHT = Map.of("headphones", 0xFF3B6B, "halo", 0xFFE066, "hat_aetheris", 0x6DFFD0, "hat_aurorahalo", 0x4BE0B0, "hat_visor", 0x5FB8FF, "hat_frostcrown", 0xA9DCF5, "hat_planet", 0xDFF3FB);
 
     static int hatLight(String id) {
         return id == null ? 0 : HAT_LIGHT.getOrDefault(id, 0);
-    }
-
-    /** Eingebaute Modelle; false = unbekannt */
-    private static boolean builtin(String id, Map<Long, Integer> cells) {
-        switch (id) {
-            case "catears" -> ears(cells, 5, 0x34343A, 0xFF9FB5, 0);
-            case "foxears" -> ears(cells, 7, 0xE0782A, 0xF3E3D0, 0x2B1A10);
-            case "bandana" -> {
-                // Ring außerhalb von Haar-Schicht (±9) und Helm (±10), sonst verdecken sie das Tuch
-                for (int x = -11; x < 11; x++) for (int z = -11; z < 11; z++) for (int y = 3; y < 7; y++) {
-                    if (x != -11 && x != 10 && z != -11 && z != 10) continue;
-                    cells.put(pack(x, y, z), Math.floorMod(x + 2 * y + z, 6) == 0 ? 0xF4F4F4 : 0xD92C3A);
-                }
-                box(cells, -2, 3, -14, 2, 7, -11, 0xB5202C); // Knoten hinten
-                box(cells, -4, -1, -15, -1, 3, -13, 0xD92C3A);
-                box(cells, 1, -2, -15, 4, 2, -13, 0xD92C3A);
-            }
-            default -> {
-                return false;
-            }
-        }
-        return true;
     }
 
     /**

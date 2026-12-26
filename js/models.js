@@ -88,27 +88,9 @@
     return active ? { ...rest(t, false), ...active(t) } : rest(t, walking);
   }
 
-  /* Ohren und Tuch wie in der Mod (Cosmetics.java) */
-  const ears = (height, outer, inner, tip) => ({ box }) => {
-    for (const cx of [-5, 5]) for (let k = 0; k < height; k++) {
-      const half = Math.max(0, 3 - Math.floor((k * 3) / height));
-      box(cx - half, 8 + k, -1, cx + half + 1, 9 + k, 1, k >= height - 2 && tip ? tip : outer);
-      if (k < height - 2 && half) box(cx - half + 1, 8 + k, 1, cx + half, 9 + k, 2, inner);
-    }
-  };
-  const HEAD = {
-    catears: ears(5, '#34343a', '#ff9fb5'), foxears: ears(7, '#e0782a', '#f3e3d0', '#2b1a10'),
-    bandana: ({ box }) => {
-      box(-11, 3, -11, 11, 7, 11, (x, y, z) => (x !== -11 && x !== 10 && z !== -11 && z !== 10 ? null : (x + 2 * y + z + 66) % 6 === 0 ? '#f4f4f4' : '#d92c3a'));
-      box(-2, 3, -14, 2, 7, -11, '#b5202c');
-      box(-4, -1, -15, -1, 3, -13, '#d92c3a');
-      box(1, -2, -15, 4, 2, -13, '#d92c3a');
-    },
-  };
-  const MODELS = { ...MOODS, ...HEAD };
   const cache = new Map();
   const make = (key, draw) => { if (!cache.has(key)) cache.set(key, build(draw)); return cache.get(key); };
-  const voxels = (id) => (Object.hasOwn(MODELS, id) ? make(id, MODELS[id]) : null);
+  const voxels = (id) => (Object.hasOwn(MOODS, id) ? make(id, MOODS[id]) : null);
   const icon = (id) => (Object.hasOwn(ICONS, id) ? make(`icon:${id}`, ICONS[id]) : null);
 
   const api = { voxels, icon, pose, MOODS: Object.keys(MOODS), DANCES: Object.keys(EMOTES).filter((id) => !id.startsWith('mood_')) };
