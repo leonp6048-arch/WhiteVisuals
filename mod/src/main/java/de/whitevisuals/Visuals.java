@@ -57,6 +57,7 @@ public final class Visuals {
 
     /** Die Glas-Aurora bringt ihren hellen Himmel mit; alle anderen liegen auf der gewählten Farbe */
     private static int skyColor() {
+        if (NeonSky.is(settings.get("sky.preset"))) return 0; // Neon braucht einen schwarzen Grund
         return switch (settings.get("sky.preset")) {
             case "skglass" -> settings.on("sky.custom") ? Ui.mix(settings.color("sky.primary"), 0xFFFFFF, 0.2f) : 0xA3B8FA;
             case "frostdawn" -> settings.on("sky.custom") ? settings.color("sky.primary") : 0x8C9AE2; // Nebel wird daraus ein heller Lavendel-Dunst
@@ -68,7 +69,7 @@ public final class Visuals {
     public static void fogColor(Vector4f color) {
         if (!on("fog") && !on("sky")) return;
         // Nur Himmel an: der Horizont nimmt die etwas hellere Himmelsfarbe, sonst steht ein dunkler Himmel über hellem Nebel (harte Kante)
-        int rgb = on("fog") ? settings.color("fog.fog") : Ui.mix(skyColor(), 0xFFFFFF, settings.get("sky.preset").equals("frostdawn") ? 0.42f : 0.14f);
+        int rgb = on("fog") ? settings.color("fog.fog") : NeonSky.is(settings.get("sky.preset")) ? 0 : Ui.mix(skyColor(), 0xFFFFFF, settings.get("sky.preset").equals("frostdawn") ? 0.42f : 0.14f);
         color.set(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, color.w);
     }
 
@@ -274,6 +275,9 @@ public final class Visuals {
     /** Waagrechte PvP-Haltung (Klinge liegt quer, Spitze nach innen), für Spieltests veränderbar */
     public static final float[] FLAT = {-10, 72, -23, 95, 30, 0, -110};
 
+    /** Liegende Klinge von „swdrop“: Spitze nach links, flache Seite zum Spieler */
+    private static final float[] LYING = {8, 34, -14, 82, -85, 0, 88};
+
     /** Haltung je Vorlage: x, y, z (wie ViewModel, 160 = 1 Block), Größe in %, Drehung x, y, z in Grad */
     private static final java.util.Map<String, float[]> POSES = java.util.Map.of("posegame", new float[] {0, 0, 0, 100, 0, 0, 0},
         "poseclean", new float[] {8, -14, -10, 82, 0, -4, 0}, "poselow", new float[] {4, -26, -4, 92, 0, 0, 0}, "poseclose", new float[] {-12, -6, 12, 105, 0, 4, 0},
@@ -283,7 +287,10 @@ public final class Visuals {
     /** Haltung aus der Schwung-Animation (Vorlage plus eigene Regler) oder null; die Nebenhand nur, wenn eingeschaltet */
     public static float[] swingPose(boolean offHand) {
         if (!on("swing") || offHand && !settings.on("swing.posoff")) return null;
-        float[] p = POSES.get(settings.get("swing.pose")).clone();
+        String pose = settings.get("swing.pose");
+        // „swdrop“ lebt von der liegenden Klinge: ohne eigene Haltung und ohne View Model legt er sie selbst hin
+        if (pose.equals("posegame") && viewmodel() == null && settings.get("swing.style").equals("swdrop")) pose = "";
+        float[] p = pose.isEmpty() ? LYING.clone() : POSES.get(pose).clone();
         p[0] += settings.number("swing.posx");
         p[1] += settings.number("swing.posy");
         p[2] += settings.number("swing.posz");
@@ -348,6 +355,7 @@ public final class Visuals {
 
     /** Modul „nosky“: dieser Teil des Himmels (clouds, sun, moon, stars, sunset) wird nicht gezeichnet */
     public static boolean noSky(String part) {
+        if (part.equals("sunset") && on("sky") && NeonSky.is(settings.get("sky.preset"))) return true;
         return on("nosky") && settings.on("nosky.no" + part)
                 || (part.equals("sun") || part.equals("moon")) && (on("atmosphere") || !season().equals("off"));
     }
@@ -1543,6 +1551,7 @@ public final class Visuals {
         // Tiefen-Effekte: hier steht die Welt noch im Tiefenpuffer (danach leert das Spiel ihn für die Hand).
         // Ohne Shaderpack kommt die Hand erst danach; mit Iris liegen sie auf dem fertigen Bild des Packs, die Glas-Hand danach obendrauf.
         if (client.world != null) {
+            if (on("sky") && HandShader.irisPack() && NeonSky.is(settings.get("sky.preset"))) NeonSky.render(settings, 1);
             if (on("wetworld") && (!settings.on("wetworld.rainonly") || client.world.getRainGradient(1) > 0.2f)) wetWorld(client, pool);
             if ((on("fog") || on("fogdistance")) && HandShader.irisPack()) packFog(client, pool);
             if (on("fogglow")) fogGlow(client, pool);

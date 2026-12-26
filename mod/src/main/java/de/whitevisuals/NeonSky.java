@@ -1,0 +1,44 @@
+package de.whitevisuals;
+
+import de.whitevisuals.mixin.GameRendererAccessor;
+import java.util.List;
+import net.minecraft.client.MinecraftClient;
+import org.joml.Vector3f;
+
+/** Berechneter Neon-Himmel (post/neonsky.fsh). Er füllt nur, wo keine Welt steht; Wolken, Partikel und Effekte liegen davor. */
+final class NeonSky {
+    /** Reihenfolge = Modus im Shader; „saturn“ heißt im Menü Black Hole (der alte Name bleibt, damit gespeicherte Configs passen) */
+    private static final List<String> MODES = List.of("saturn", "aurora", "nebula", "galaxy", "dusk", "lava", "space", "halloween");
+    private static final PostShader SHADER = new PostShader("neonsky");
+
+    private NeonSky() {}
+
+    static boolean is(String preset) {
+        return MODES.contains(preset);
+    }
+
+    static void render(Settings settings, float fade) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        // Der Blick reist als drei Vektoren: Bildmitte und die Wege zum rechten und oberen Rand
+        Vector3f middle = Tags.ray(0, 0), across = Tags.ray(1, 0).sub(middle), upward = Tags.ray(0, 1).sub(middle);
+        float length = middle.length();
+        if (!(length > 0) || !Float.isFinite(length)) return;
+        float[] view = {middle.x, middle.y, middle.z, across.x, across.y, across.z, upward.x, upward.y, upward.z};
+        int[] extra = {MODES.indexOf(settings.get("sky.preset")), percent(settings, "sky.brightness", 1.25f), percent(settings, "sky.contrast", 1), percent(settings, "sky.size", 1),
+            percent(settings, "sky.stars", 1), percent(settings, "sky.starsize", 1), percent(settings, "sky.saturation", 1), percent(settings, "sky.tintstrength", 1),
+            (settings.on("sky.custom") ? 1 : 0) | (HandShader.irisPack() ? 2 : 0)};
+        int[] values = new int[14];
+        for (int i = 0; i < 9; i++) values[i] = PostShader.share(view[i] / length / 8 + 0.5) | extra[i];
+        double seconds = (System.currentTimeMillis() % 3_600_000L) / 1000.0 * settings.number("sky.speed") / 100.0;
+        values[9] = (int) Math.round(seconds / 10_800 * 0xFFFFFF);
+        values[10] = settings.color("sky.primary") & 0xFFFFFF;
+        values[11] = settings.color("sky.secondary") & 0xFFFFFF;
+        values[12] = settings.color("sky.tint") & 0xFFFFFF;
+        values[13] = PostShader.byteOf(fade) << 16;
+        SHADER.render(client, ((GameRendererAccessor) client.gameRenderer).whitevisuals$pool(), values);
+    }
+
+    private static int percent(Settings settings, String key, float scale) {
+        return Math.min(255, Math.round(settings.number(key) * scale));
+    }
+}

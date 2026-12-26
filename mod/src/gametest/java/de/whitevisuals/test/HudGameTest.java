@@ -2573,6 +2573,7 @@ public final class HudGameTest implements FabricClientGameTest {
                     case "press" -> context.getInput().pressKey(options -> rest.equals("use") ? options.useKey : options.attackKey);
                     case "waypoint" -> context.runOnClient(client -> de.whitevisuals.Visuals.testWaypoint(client.player.getBlockPos().add(0, 0, Integer.parseInt(rest))));
                     case "menu" -> context.runOnClient(client -> de.whitevisuals.MenuScreen.testShow(rest));
+                    case "expand" -> context.runOnClient(client -> de.whitevisuals.MenuScreen.testExpand(rest)); // Spalten, Modul aufgeklappt
                     case "cards" -> context.runOnClient(client -> de.whitevisuals.MenuScreen.testCards(rest)); // Karten-Ansicht mit Abschnitt
                     case "mouse" -> context.getInput().setCursorPos(Double.parseDouble(rest.split(" ")[0]), Double.parseDouble(rest.split(" ")[1]));
                     case "click" -> { // Klick an der Stelle des Zeigers

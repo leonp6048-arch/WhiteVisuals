@@ -101,6 +101,7 @@ final class HandShader {
             case "faclean" -> 2;
             case "opalflow" -> 3;
             case "fireveil" -> 4;
+            case "fasilk" -> 6;
             default -> 0; // Lichter
         };
     }

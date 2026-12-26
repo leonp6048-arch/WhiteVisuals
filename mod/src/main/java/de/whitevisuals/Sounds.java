@@ -102,10 +102,10 @@ final class Sounds {
         return a * a * Math.exp(-t * decay);
     }
 
-    /** Weich angeschlagener Ton (Filz auf Stab): leicht verstimmtes Paar, Obertöne verklingen zuerst */
-    private static double felt(double t, double freq, double decay) {
+    /** Fingertipp auf Glas: klarer Ton, dessen einziger Oberton sofort verklingt */
+    private static double tap(double t, double freq, double decay) {
         double p = 2 * Math.PI * freq * t;
-        return env(t, 0.005, decay) * (0.65 * Math.sin(p) + 0.35 * Math.sin(p * 1.004) + 0.25 * Math.sin(2 * p) * Math.exp(-Math.max(0, t) * 22) + 0.1 * Math.sin(3.93 * p) * Math.exp(-Math.max(0, t) * 70));
+        return env(t, 0.0016, decay) * (Math.sin(p) + 0.22 * Math.sin(2.76 * p) * Math.exp(-Math.max(0, t) * 260));
     }
 
     /** Runder Klang ohne Anschlag, für Akkorde */
@@ -120,10 +120,10 @@ final class Sounds {
             case "shimmer" -> 0.9;
             case "slash" -> 0.45;
             case "clicky", "tactile", "linear", "thock", "mouse" -> 0.14; // Tasten: kurz
-            case "tick", "tick_off" -> 0.38;
+            case "tick", "tick_off" -> 0.16;
             case "ui_select", "ui_step" -> 0.07;
-            case "ui_open" -> 0.5;
-            case "ui_close" -> 0.36;
+            case "ui_open" -> 0.2;
+            case "ui_close" -> 0.16;
             default -> 0.6;
         } / pitch;
         seconds = Math.min(0.95, seconds); // tiefe Tonhöhe: nie länger als eine Sekunde
@@ -160,27 +160,19 @@ final class Sounds {
                     v += env(t - 0.045, 0.002, 6.5) * (0.36 * Math.sin(phase3) + 0.12 * Math.sin(phase4) * Math.exp(-t * 6));
                     v += 0.12 * env(t, 0.004, 22) * a.step(n, 7000 * pitch, 0.7)[2];
                 }
-                case "tick" -> { // an: zwei weiche Töne aufwärts (Quinte), darüber ein Hauch Luft
-                    v += 0.55 * felt(t, 440, 24) + 0.8 * felt(t - 0.05, 659.3, 17);
-                    v += 0.16 * felt(t - 0.05, 1318.5, 24) + 0.4 * env(t, 0.0015, 70) * Math.sin(2 * Math.PI * 165 * t); // Oktave darüber, Holz darunter
-                    v += 0.1 * env(t - 0.05, 0.002, 60) * a.step(n, 7000 * pitch, 0.8)[2];
-                }
-                case "tick_off" -> { // aus: dieselben Töne abwärts, tiefer und kürzer
-                    v += 0.6 * felt(t, 493.9, 26) + 0.8 * felt(t - 0.045, 329.6, 21);
-                    v += 0.45 * env(t, 0.0015, 65) * Math.sin(2 * Math.PI * 130.8 * t);
-                    v += 0.06 * env(t, 0.002, 70) * a.step(n, 5000 * pitch, 0.8)[2];
-                }
-                case "ui_select" -> { // kurzer satter Tipp: tiefer Körper, feine Höhen, keine Mitten
-                    v += 0.9 * env(t, 0.0012, 150) * Math.sin(2 * Math.PI * 118 * t);
-                    v += 0.5 * env(t, 0.0006, 330) * a.step(n, 7000 * pitch, 0.9)[2];
-                    v += 0.2 * env(t, 0.0008, 120) * Math.sin(2 * Math.PI * 587.3 * t) + 0.08 * env(t, 0.0008, 170) * Math.sin(2 * Math.PI * 1174.7 * t);
-                }
-                case "ui_step" -> // feine Rastung für Regler
-                    v += 0.8 * env(t, 0.0005, 520) * a.step(n, 6500 * pitch, 1.1)[1] + 0.25 * env(t, 0.0008, 300) * Math.sin(2 * Math.PI * 1320 * t);
-                case "ui_open" -> // warmer Akkord schwillt an: Grundton, Quinte, Oktave, None
-                    v += pad(t, 146.8, 0.02, 11) + 0.75 * pad(t - 0.012, 220, 0.02, 11) + 0.6 * pad(t - 0.03, 293.7, 0.016, 12) + 0.28 * pad(t - 0.055, 659.3, 0.012, 16);
-                case "ui_close" -> // derselbe Akkord fällt zusammen
-                    v += 0.35 * pad(t, 440, 0.006, 30) + 0.7 * pad(t - 0.012, 293.7, 0.008, 22) + 0.9 * pad(t - 0.035, 146.8, 0.012, 17);
+                // Menü: kurze, trockene Glasklicks. Ein klarer Ton (kein Rauschteppich, kein Hall), darunter ein leiser tiefer Körper
+                case "tick" -> // an: zwei Tipper aufwärts (Quarte)
+                    v += 0.55 * tap(t, 1318.5, 95) + 0.9 * tap(t - 0.034, 1760, 62) + 0.4 * env(t, 0.0015, 90) * Math.sin(2 * Math.PI * 175 * t);
+                case "tick_off" -> // aus: dieselben Tipper abwärts, eine Quinte tiefer
+                    v += 0.6 * tap(t, 1174.7, 95) + 0.8 * tap(t - 0.032, 880, 70) + 0.45 * env(t, 0.0015, 85) * Math.sin(2 * Math.PI * 130.8 * t);
+                case "ui_select" -> // Auswahl: ein einzelner Tipper mit weichem Aufsetzen
+                    v += 0.8 * tap(t, 2637, 120) + 0.6 * env(t, 0.0012, 115) * Math.sin(2 * Math.PI * 110 * t);
+                case "ui_step" -> // Regler: winzige Rastung
+                    v += 0.7 * tap(t, 3136, 330) + 0.25 * env(t, 0.0008, 260) * Math.sin(2 * Math.PI * 520 * t);
+                case "ui_open" -> // drei weiche Töne auf, dicht hintereinander
+                    v += 0.8 * pad(t, 523.3, 0.004, 38) + 0.7 * pad(t - 0.028, 784, 0.004, 36) + 0.5 * pad(t - 0.056, 1046.5, 0.004, 34);
+                case "ui_close" -> // dieselben abwärts
+                    v += 0.5 * pad(t, 784, 0.004, 46) + 0.85 * pad(t - 0.028, 523.3, 0.004, 40);
                 case "clicky" -> { // klickender Schalter: heller Klick, dann das Aufsetzen der Taste
                     v += 0.9 * env(t, 0.0003, 260) * a.step(n, 5200 * pitch, 1.2)[2];
                     phase1 += 2 * Math.PI * 3100 * pitch / RATE;
@@ -217,9 +209,9 @@ final class Sounds {
             }
             out[i] = v;
         }
-        // Tasten trocken, Schläge und Töne mit etwas Raum
-        boolean key = name.equals("ui_select") || name.equals("ui_step") || name.equals("clicky") || name.equals("tactile") || name.equals("linear") || name.equals("thock") || name.equals("mouse");
-        return master(out, key ? 0.025 : 0.17);
+        // Menü und Tasten trocken, Schläge und Töne mit etwas Raum
+        boolean key = name.startsWith("ui_") || name.startsWith("tick") || name.equals("clicky") || name.equals("tactile") || name.equals("linear") || name.equals("thock") || name.equals("mouse");
+        return master(out, key ? 0.02 : 0.1);
     }
 
     /** Stereo, 16 Bit, links und rechts abwechselnd */
@@ -284,7 +276,7 @@ final class Sounds {
             }
             out[i] = mix;
         }
-        return bytes(master(out, 0.2), volume);
+        return bytes(master(out, 0.11), volume);
     }
 
     /**

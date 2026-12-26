@@ -36,7 +36,7 @@ float auraRise(vec2 uv, float aspect, float reach, float bendAmount, vec2 lean, 
     return height;
 }
 
-/** Farbe und Deckkraft; style: 0 Lichter, 1 Flammen, 2 Klar, 3 Opal, 4 Schleier, 5 Rauch */
+/** Farbe und Deckkraft; style: 0 Lichter, 1 Flammen, 2 Klar, 3 Opal, 4 Schleier, 5 Rauch, 6 Seidenfäden */
 vec4 aura(int style, vec2 uv, float aspect, float t, float reach, vec2 lean, vec3 outer, vec3 inner) {
     vec2 q = auraSpace(uv, aspect);
     float s = texture(SoftSampler, uv).a;
@@ -81,6 +81,18 @@ vec4 aura(int style, vec2 uv, float aspect, float t, float reach, vec2 lean, vec
         float n = auraFbm(q * vec2(9.0, 7.0) + vec2(auraNoise(q * 6.0 - t * 0.4) * 2.0, -t * 1.1));
         float smoke = smoothstep(0.12, 0.85, d * 1.25 - n * 0.55 * (1.2 - d));
         return vec4(mix(outer, inner, n), max(smoke * 0.8, near * near * 0.4));
+    }
+    if (style == 6) { // Seidenfäden: durchsichtige Bahnen aus Licht, nur ihre Kanten leuchten; sie steigen auf, wickeln sich umeinander und reißen oben ab
+        float d = auraRise(uv, aspect, reach * 1.35, 0.2, lean, vec2(t * 0.12, t * 0.4));
+        // der Weg schlängelt sich mit der Höhe; quer dicht, längs gestreckt: lange Strähnen statt Kringel
+        float bend = auraFbm(vec2(q.x * 2.2, q.y * 2.6 - t * 0.38)) - 0.5, curl = auraNoise(vec2(q.x * 5.0 + 4.0, q.y * 5.5 - t * 0.7)) - 0.5;
+        float x = q.x * 9.0 + bend * 5.5 + curl * 1.1 + lean.x * q.y * 2.5;
+        float a = 1.0 - abs(auraNoise(vec2(x, q.y * 0.9 - t * 0.3)) * 2.0 - 1.0), b = 1.0 - abs(auraNoise(vec2(x * 1.7 + 21.0, q.y * 1.2 - t * 0.42)) * 2.0 - 1.0);
+        float thread = 0.75 * pow(a, 6.0) + 0.45 * pow(b, 5.0), sheet = 0.5 * a * a * b + 0.12;
+        float haze = 0.55 + 0.45 * auraFbm(vec2(q.x * 6.0, q.y * 4.0 - t * 0.6));
+        float lift = smoothstep(0.0, 0.7, d);
+        float glow = lift * (thread * 0.6 + sheet * 0.45) * haze + pow(near, 3.0) * 0.28;
+        return vec4(mix(outer, mix(inner, vec3(1.0), 0.4), clamp(thread * 0.8 + near * 0.2, 0.0, 1.0)), clamp(glow, 0.0, 0.9));
     }
     // Lichter: heller Kern am Umriss, weiter ruhiger Schein, atmet langsam
     float wide = pow(near, 1.35), core = pow(near, 4.5);

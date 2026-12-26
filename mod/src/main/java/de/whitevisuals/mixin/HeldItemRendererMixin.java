@@ -57,6 +57,19 @@ abstract class HeldItemRendererMixin {
         int index = off ? 1 : 0;
         whitevisuals$blend[index] += ((Visuals.viewmodel() != null && !item.isEmpty() && !eating ? 1 : 0) - whitevisuals$blend[index]) * 0.25f;
         float w = whitevisuals$blend[index] < 0.002f ? 0 : whitevisuals$blend[index];
+        String style = Visuals.swingStyle();
+        float s = Visuals.testSwing >= 0 ? Visuals.testSwing : hand == player.preferredHand ? player.getHandSwingProgress(tickProgress) : 0;
+        if ("swdrop".equals(style) && s > 0) { // vor aller Haltung, also in Bildrichtung: Klinge kippt auf der Stelle, Spitze nach unten und zum Betrachter
+            float t = Visuals.swingCubic() ? whitevisuals$cubic(s) : s, drop = whitevisuals$soft(t, 0.85f) * Visuals.swingAmount();
+            float[] at = Visuals.swingPose(off);
+            float cx = px + side * ((Visuals.value("viewmodel.x") + (off ? Visuals.value("viewmodel.offx") : 0)) * w + (at == null ? 0 : at[0])) / 160f;
+            float cy = py + ((Visuals.value("viewmodel.y") + (off ? Visuals.value("viewmodel.offy") : 0)) * w + (at == null ? 0 : at[1])) / 160f;
+            float cz = pz + ((Visuals.value("viewmodel.z") + (off ? Visuals.value("viewmodel.offz") : 0)) * w + (at == null ? 0 : at[2])) / 160f;
+            matrices.translate(cx, cy - 0.015f * drop, cz);
+            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * 13 * drop));
+            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * 33 * drop));
+            matrices.translate(-cx, -cy, -cz);
+        }
         if (w > 0) {
             matrices.translate(px + w * (side * Visuals.value("viewmodel.x") / 160f + (off ? side * Visuals.value("viewmodel.offx") / 160f : 0)),
                 py + w * (Visuals.value("viewmodel.y") / 160f + (off ? Visuals.value("viewmodel.offy") / 160f : 0)),
@@ -101,11 +114,8 @@ abstract class HeldItemRendererMixin {
             matrices.scale(size, size, size);
             matrices.translate(-px, -py, -pz);
         }
-        String style = Visuals.swingStyle();
-        if (style == null) return;
-        float s = Visuals.testSwing >= 0 ? Visuals.testSwing : hand == player.preferredHand ? player.getHandSwingProgress(tickProgress) : 0;
-        if (s <= 0 || style.equals("none")) return; // „Ohne“: Gegenstand bleibt beim Schlag ruhig
-        if (Visuals.swingCubic()) s = s < 0.5f ? 4 * s * s * s : 1 - (float) Math.pow(-2 * s + 2, 3) / 2; // kubisch beschleunigt
+        if (style == null || s <= 0 || style.equals("none") || style.equals("swdrop")) return; // „Ohne“: Gegenstand bleibt beim Schlag ruhig
+        if (Visuals.swingCubic()) s = whitevisuals$cubic(s); // kubisch beschleunigt
         float arc = (float) Math.sin(Math.sqrt(s) * Math.PI), half = (float) Math.sin(s * Math.PI);
         float amount = Visuals.swingAmount(); // Ausschlag (Winkel) des Schwungs
         arc *= amount;
@@ -232,6 +242,11 @@ abstract class HeldItemRendererMixin {
             }
         }
         matrices.translate(-px, -py, -pz);
+    }
+
+    @org.spongepowered.asm.mixin.Unique
+    private static float whitevisuals$cubic(float s) {
+        return s < 0.5f ? 4 * s * s * s : 1 - (float) Math.pow(-2 * s + 2, 3) / 2;
     }
 
     /** 0 → 1 → 0 mit ruhigem Anfang und Ende; peak unter 1 zieht den Höhepunkt nach vorn */

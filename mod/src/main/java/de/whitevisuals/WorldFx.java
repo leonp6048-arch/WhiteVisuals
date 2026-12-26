@@ -106,20 +106,12 @@ final class WorldFx {
         }
     }
 
-    /** Spiralgalaxie: je Stern Abstand zur Mitte (0..1), Winkel und Helligkeit */
-    private static final double[] GALAXY = new double[3 * 520];
     /** Dichtes Sternenfeld („starlight“): Richtungen und Helligkeit; Farben echter Sterne (bläulich bis warm) */
     private static final Vec3d[] DEEP = new Vec3d[1100];
     private static final float[] DEEP_LIGHT = new float[1100];
     private static final int[] STAR_TINTS = {0xFFFFFF, 0xCFE0FF, 0xA9C8FF, 0xFFF1D6, 0xFFD9A8, 0xFFFFFF, 0xE6EEFF};
     static {
         Random seed = new Random(13);
-        for (int i = 0; i < GALAXY.length; i += 3) {
-            double r = Math.sqrt(seed.nextDouble()) * 0.95 + 0.05;
-            GALAXY[i] = r;
-            GALAXY[i + 1] = (i / 3 % 2) * Math.PI + r * 4.4 + seed.nextGaussian() * 0.32 * (1.1 - r * 0.6); // zwei Arme
-            GALAXY[i + 2] = Math.pow(seed.nextDouble(), 1.6);
-        }
         for (int i = 0; i < DEEP.length; i++) {
             double y = seed.nextDouble() * 1.02 - 0.02, a = seed.nextDouble() * Math.PI * 2, r = Math.sqrt(1 - Math.min(1, y * y));
             DEEP[i] = new Vec3d(Math.cos(a) * r, y, Math.sin(a) * r);
@@ -3023,6 +3015,10 @@ final class WorldFx {
             skyChanged = now;
         }
         if (preset.equals("none")) return;
+        if (NeonSky.is(preset)) { // mit Shaderpack erst am fertigen Bild (Visuals.beforeHandClear)
+            if (!HandShader.irisPack()) NeonSky.render(settings, Math.min(1, (now - skyChanged) / Math.max(1f, settings.number("sky.fade"))));
+            return;
+        }
         float fade = Math.min(1, (now - skyChanged) / Math.max(1f, settings.number("sky.fade"))); // weicher Übergang beim Wechsel
         float bright = settings.number("sky.brightness") / 100f * fade;
         double contrast = 1.5 - settings.number("sky.contrast") / 100.0;
@@ -3033,18 +3029,12 @@ final class WorldFx {
             : value -> Math.pow(Math.max(0, Math.min(1, value * bright)), contrast);
         boolean custom = settings.on("sky.custom");
         int primary = settings.color("sky.primary"), secondary = settings.color("sky.secondary");
-        // Saturn-Himmel: Sterne hinter dem Planeten weglassen
-        Vec3d planetDir = sky(120, 30, 1).subtract(eye).normalize();
-        double planetCos = Math.cos(Math.asin(Math.min(0.95, 9 * settings.number("sky.size") / 100.0 / R)));
         // Finsternis: keine Sterne hinter der dunklen Scheibe
-        if (preset.equals("eclipse")) {
-            planetDir = sky(140, 34, 1).subtract(eye).normalize();
-            planetCos = Math.cos(Math.asin(Math.min(0.95, 6.2 * settings.number("sky.size") / 100.0 / R)));
-        }
-        boolean hidesStars = preset.equals("saturn") || preset.equals("eclipse");
+        Vec3d planetDir = sky(140, 34, 1).subtract(eye).normalize();
+        double planetCos = Math.cos(Math.asin(Math.min(0.95, 6.2 * settings.number("sky.size") / 100.0 / R)));
+        boolean hidesStars = preset.equals("eclipse");
         int starCount = switch (preset) {
-            case "dusk" -> 120;
-            case "aurora", "ionveil", "magnetstorm" -> 300;
+            case "ionveil", "magnetstorm" -> 300;
             case "twilight" -> 160;
             case "skglass" -> 90;
             case "golden" -> 40;
@@ -3223,86 +3213,6 @@ final class WorldFx {
                     }
                 }
             }
-            case "aurora" -> {
-                // Polarlicht: vier Vorhänge hintereinander aus feinen senkrechten Strahlen; unten grün mit scharfer, heller Kante,
-                // oben weich auslaufend und violett. Die Bögen wogen langsam, die Strahlen flackern über den Bogen.
-                for (int band = 3; band >= 0; band--) {
-                    double centre = 225 + band * 26, span = 150 - band * 15, depth = 1 - band * 0.18;
-                    int low = custom ? primary : band % 2 == 0 ? 0x4DFF9A : 0x5CFFC8, top = custom ? secondary : band >= 2 ? 0xB070FF : 0x6AD8FF;
-                    int edgeColor = Ui.mix(low, 0xFFFFFF, 0.6f);
-                    Vec3d pb = null, pm = null, pt = null;
-                    double previousGlow = 0;
-                    int steps = 90;
-                    for (int j = 0; j <= steps; j++) {
-                        double u = j / (double) steps;
-                        double az = centre - span / 2 + span * u + Math.sin(time * 0.35 + u * 7 + band) * 5 + Math.sin(time * 0.9 + u * 19) * 1.2;
-                        double base = 16 + band * 6 + Math.sin(u * 5.5 + time * 0.25 + band * 1.7) * 4;
-                        double ray = 0.5 + 0.5 * Math.sin(u * 61 + time * 1.6 + band * 3) * Math.sin(u * 23 - time * 0.7);
-                        double height = 12 + 10 * (0.5 + 0.5 * Math.sin(u * 9 - time * 0.5 + band)) + ray * 6;
-                        double glow = Math.pow(Math.sin(Math.PI * u), 0.7) * depth * (0.45 + 0.55 * ray);
-                        Vec3d b = sky(az, base, R), m = sky(az, base + height * 0.35, R), tp = sky(az, base + height, R);
-                        if (pb != null) {
-                            double g = (glow + previousGlow) / 2;
-                            quad(pb, b, m, pm, low, (float) a.applyAsDouble(0.5 * g), (float) a.applyAsDouble(0.28 * g));
-                            quad(pm, m, tp, pt, top, (float) a.applyAsDouble(0.24 * g), 0);
-                            line(pb, b, 0.14, edgeColor, (float) a.applyAsDouble(0.5 * g));
-                        }
-                        pb = b;
-                        pm = m;
-                        pt = tp;
-                        previousGlow = glow;
-                    }
-                }
-            }
-            case "space" -> {
-                // Milchstraße: schräges Band aus Licht und dichten Sternen
-                Vec3d normal = new Vec3d(0.35, 0.55, 0.76).normalize();
-                Vec3d u = normal.crossProduct(new Vec3d(0, 1, 0)).normalize(), v = normal.crossProduct(u).normalize();
-                for (int i = 0; i < 72; i++) {
-                    double t0 = Math.PI * 2 * i / 72, t1 = Math.PI * 2 * (i + 1) / 72;
-                    Vec3d c0 = u.multiply(Math.cos(t0)).add(v.multiply(Math.sin(t0))), c1 = u.multiply(Math.cos(t1)).add(v.multiply(Math.sin(t1)));
-                    if (c0.y < -0.1 && c1.y < -0.1) continue;
-                    float glow = (float) a.applyAsDouble(0.24 * (0.7 + 0.3 * Math.sin(i * 0.9)));
-                    for (int side : new int[] {1, -1}) {
-                        Vec3d w = normal.multiply(0.16 * side);
-                        quad(eye.add(c0.multiply(R)), eye.add(c1.multiply(R)), eye.add(c1.add(w).normalize().multiply(R)), eye.add(c0.add(w).normalize().multiply(R)), custom ? secondary : 0xC8C0FF, glow, 0);
-                    }
-                }
-                Random seed = new Random(11);
-                for (int i = 0; i < 320; i++) {
-                    double t0 = seed.nextDouble() * Math.PI * 2;
-                    Vec3d d = u.multiply(Math.cos(t0)).add(v.multiply(Math.sin(t0))).add(normal.multiply(seed.nextGaussian() * 0.07)).normalize();
-                    if (d.y < 0.02) continue;
-                    star(eye.add(d.multiply(R)), 0.06 + seed.nextDouble() * 0.09, 0xFFFFFF, (float) a.applyAsDouble(0.3 + seed.nextDouble() * 0.5));
-                }
-                // Saturn mit Ringen
-                Vec3d centre = sky(115 + Math.sin(time * 0.01) * 4, 30, R);
-                double planet = 3.3;
-                Vec3d dir = centre.subtract(eye).normalize();
-                Vec3d ru = dir.crossProduct(new Vec3d(0, 1, 0)).normalize(), rv = ru.crossProduct(dir).normalize();
-                int planetColor = custom ? primary : 0xF2E8D8;
-                orb(centre, planet * 1.9, planetColor, (float) a.applyAsDouble(0.12));
-                orb(centre, planet, planetColor, (float) a.applyAsDouble(0.55));
-                double tilt = Math.toRadians(-18);
-                for (int ring = 0; ring < 6; ring++) {
-                    double rr = planet * (1.45 + ring * 0.14);
-                    for (int i = 0; i < 64; i++) {
-                        double t0 = Math.PI * 2 * i / 64, t1 = Math.PI * 2 * (i + 1) / 64;
-                        Vec3d e0 = ring(centre, ru, rv, rr, t0, tilt), e1 = ring(centre, ru, rv, rr, t1, tilt);
-                        boolean behind = Math.sin(t0) > 0; // hintere Hälfte: hinter dem Planeten, schwächer
-                        line(e0, e1, 0.13 + ring * 0.015, planetColor, (float) a.applyAsDouble((behind ? 0.18 : 0.6) * (1 - ring * 0.1)));
-                    }
-                }
-            }
-            case "dusk" -> {
-                for (int i = 0; i < 72; i++) {
-                    double az0 = i * 5, az1 = (i + 1) * 5;
-                    double sunward = 0.45 + 0.55 * Math.pow((Math.cos(Math.toRadians(az0 - 180)) + 1) / 2, 2);
-                    quad(sky(az0, -4, R), sky(az1, -4, R), sky(az1, 24, R), sky(az0, 24, R), custom ? primary : 0xFF8A3C, (float) a.applyAsDouble(0.62 * sunward), 0);
-                    quad(sky(az0, 6, R), sky(az1, 6, R), sky(az1, 42, R), sky(az0, 42, R), custom ? secondary : 0xFF6FA8, (float) a.applyAsDouble(0.16 * sunward), 0);
-                    quad(sky(az0, -2, R), sky(az1, -2, R), sky(az1, 5, R), sky(az0, 5, R), 0xFFFFFF, (float) a.applyAsDouble(0.12), 0); // Dunst am Horizont
-                }
-            }
             case "skglass" -> { // Glas-Aurora: heller Pastellhimmel, hohe Lichtvorhänge rundum, schwebende Glaswürfel, Lichtkugeln und Sternschnuppen
                 int ice = custom ? primary : 0xA9C8FF, lilac = custom ? secondary : 0xC3AEFF, mint = Ui.mix(ice, 0xB8FFF0, 0.6f);
                 gradientDome(custom ? new int[] {Ui.mix(primary, 0xFFFFFF, 0.75f), primary, secondary, secondary} : new int[] {0xEEF2FF, 0xB6C6FF, 0x9FA4F2, 0x8E9CE8}, R, time, v -> a.applyAsDouble(v * 0.85));
@@ -3337,26 +3247,6 @@ final class WorldFx {
                     double life = time * (0.09 + 0.03 * i) + i * 0.37, k = (life % 1) / 0.3;
                     int turn = (int) Math.floor(life) * 19 + i;
                     if (k < 1) skyMeteor(hash(turn, 91) * 360, 34 + 34 * hash(turn, 92), k, R * 0.95, 0.7 + 0.5 * hash(turn, 93), i == 1 ? lilac : ice, (float) a.applyAsDouble(1));
-                }
-            }
-            case "saturn" -> saturn(Math.min(1, settings.number("sky.brightness") / 80f) * fade, R, contrast, custom ? primary : 0xFFFFFF, custom ? secondary : 0xD6D6DC);
-            case "galaxy" -> { // Spiralgalaxie: warmer Kern, zwei Arme aus Sternen und Staubwolken, dreht sich langsam
-                Vec3d centre = sky(70, 38, R);
-                Vec3d dir = centre.subtract(eye).normalize();
-                Vec3d gu = dir.crossProduct(new Vec3d(0, 1, 0)).normalize(), gv = gu.crossProduct(dir).normalize();
-                double scale = 13 * settings.number("sky.size") / 100.0, spin = time * 0.004, tilt = 0.42, cos = Math.cos(-0.35), sin = Math.sin(-0.35);
-                int arm = custom ? primary : 0x9A7BFF, dust = custom ? secondary : 0x5CC8FF;
-                orb(centre, scale * 1.3, Ui.mix(arm, 0xFFE2C0, 0.5f), (float) a.applyAsDouble(0.22));
-                orb(centre, scale * 0.6, 0xFFE2C0, (float) a.applyAsDouble(0.45));
-                orb(centre, scale * 0.22, 0xFFF6EA, (float) a.applyAsDouble(0.8));
-                for (int i = 0; i < GALAXY.length; i += 3) {
-                    double r = GALAXY[i] * scale, angle = GALAXY[i + 1] + spin;
-                    double x = Math.cos(angle) * r, y = Math.sin(angle) * r * tilt;
-                    Vec3d p = centre.add(gu.multiply(x * cos - y * sin)).add(gv.multiply(x * sin + y * cos));
-                    float k = (float) GALAXY[i + 2];
-                    int tone = Ui.mix(arm, dust, k);
-                    if (i % 3 == 0) orb(p, scale * 0.22 * (1.25 - GALAXY[i]), tone, (float) a.applyAsDouble(0.2 * (1 - GALAXY[i] * 0.5)));
-                    else star(p, 0.07 + k * 0.12, Ui.mix(0xFFFFFF, tone, 0.35f), (float) a.applyAsDouble(0.45 + 0.5 * k));
                 }
             }
             case "starlight" -> { // dichtes Sternenfeld in den Farben echter Sterne, dazu ab und zu eine Sternschnuppe
@@ -3484,47 +3374,8 @@ final class WorldFx {
                 orb(diamond, r * 0.55, corona, (float) a.applyAsDouble(0.5 * sparkle));
                 orb(diamond, r * 0.13, 0xFFFFFF, (float) a.applyAsDouble(sparkle));
             }
-            default -> { // nebula
-                double[][] clouds = {{40, 35, 38}, {75, 55, 30}, {160, 25, 45}, {220, 50, 34}, {300, 30, 40}, {350, 65, 28}, {255, 15, 36}};
-                int[] colors = {0x8A5CFF, 0x3A7BFF, 0xFF5CA8, 0x5CE1FF, 0xB05CFF, 0xFF8AD0, 0x6A6CFF};
-                for (int i = 0; i < clouds.length; i++) {
-                    Vec3d c = sky(clouds[i][0] + Math.sin(time * 0.02 + i) * 3, clouds[i][1], R);
-                    float pulse = (float) (0.8 + 0.2 * Math.sin(time * 0.5 + i));
-                    if (custom) colors[i] = Ui.mix(primary, secondary, i / (float) (clouds.length - 1));
-                    orb(c, clouds[i][2] * 0.5, colors[i], (float) a.applyAsDouble(0.32 * pulse));
-                    orb(c, clouds[i][2] * 0.22, Ui.mix(colors[i], 0xFFFFFF, 0.4f), (float) a.applyAsDouble(0.2 * pulse));
-                }
-            }
+            default -> { }
         }
-    }
-
-    /** Saturn: fertiges Bild (SaturnArt) auf einem Viereck fest am Himmel; außerhalb des Blickfelds gar nicht */
-    private void saturn(float alpha, double R, double contrast, int ringColor, int bandColor) {
-        double half = 9 * settings.number("sky.size") / 100.0 * SaturnArt.HALF;
-        Vec3d centre = sky(120, 30, R);
-        if (!SaturnArt.ready(ringColor, bandColor, 0.05 + 0.1 * settings.number("sky.softness") / 100.0, contrast) || outside(centre.x, centre.y, centre.z, half * 1.42)) return;
-        Vec3d dir = centre.subtract(eye).normalize(), r = dir.crossProduct(new Vec3d(0, 1, 0)).normalize(), u = r.crossProduct(dir).normalize();
-        r = r.multiply(half);
-        u = u.multiply(half);
-        var layer = RenderLayers.eyes(SaturnArt.TEXTURE);
-        buffer = consumers.getBuffer(layer);
-        // unten links, unten rechts, oben rechts, oben links: zeigt zur Kamera
-        vertex(centre.subtract(r).subtract(u), 0xFFFFFF, alpha, 0, 1);
-        vertex(centre.add(r).subtract(u), 0xFFFFFF, alpha, 1, 1);
-        vertex(centre.add(r).add(u), 0xFFFFFF, alpha, 1, 0);
-        vertex(centre.subtract(r).add(u), 0xFFFFFF, alpha, 0, 0);
-        // ohne Weltnebel: der färbte den Planeten sonst in der Nebelfarbe ein (bei schwarzem Himmel war er fast unsichtbar)
-        if (consumers instanceof net.minecraft.client.render.VertexConsumerProvider.Immediate immediate) {
-            var fog = com.mojang.blaze3d.systems.RenderSystem.getShaderFog();
-            com.mojang.blaze3d.systems.RenderSystem.setShaderFog(((de.whitevisuals.mixin.GameRendererAccessor) MinecraftClient.getInstance().gameRenderer)
-                .whitevisuals$fogRenderer().getFogBuffer(net.minecraft.client.render.fog.FogRenderer.FogType.NONE));
-            try {
-                immediate.draw(layer);
-            } finally {
-                com.mojang.blaze3d.systems.RenderSystem.setShaderFog(fog);
-            }
-        }
-        buffer = consumers.getBuffer(RenderLayers.eyes(GLOW));
     }
 
     private static Vec3d ring(Vec3d centre, Vec3d ru, Vec3d rv, double radius, double angle, double tilt) {

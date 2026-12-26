@@ -42,6 +42,12 @@ public final class Tags {
         Visuals.entityParams(MinecraftClient.getInstance()); // vor dem Umriss-Shader desselben Bildes
     }
 
+    /** Blickstrahl durch einen Bildpunkt (−1…1), nicht normiert: linear über das Bild, mit Wackeln und Zoom */
+    static org.joml.Vector3f ray(float x, float y) {
+        Vector4f at = new Matrix4f(VIEW_PROJECTION).invert().transform(new Vector4f(x, y, 1, 1));
+        return new org.joml.Vector3f(at.x, at.y, at.z).div(at.w);
+    }
+
     /** Ort im Bild wie im Shader (0…1, unten 0), auch außerhalb des Bildes; null hinter der Kamera */
     static float[] screen(Vec3d at) {
         Vec3d eye = MinecraftClient.getInstance().gameRenderer.getCamera().getCameraPos();
