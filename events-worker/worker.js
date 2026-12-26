@@ -10,6 +10,7 @@ import payments from '../server/src/payments.js';
 import S from '../server/src/security.js';
 import webRoutes from '../server/src/routes-web.js';
 import mcRoutes from '../server/src/routes-mc.js';
+import curseForge from '../server/src/curseforge.js';
 import { body } from './express.js';
 
 const BODY_LIMIT = 64 * 1024, MESSAGE_LIMIT = 16 * 1024;
@@ -51,7 +52,7 @@ export class Feed extends DurableObject {
     db.one = async (text, params) => (await db.query(text, params))[0] || null;
     payments.configure(CONFIG);
     this.hub = createHub(db);
-    this.routers = [webRoutes(db, CONFIG, this.hub), mcRoutes(db, CONFIG, this.hub)];
+    this.routers = [webRoutes(db, CONFIG, this.hub), mcRoutes(db, CONFIG, this.hub), curseForge(env.CURSEFORGE_API_KEY)];
     this.limit = S.rateLimit(600, 60e3);
   }
 

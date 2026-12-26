@@ -195,6 +195,84 @@
     return result;
   }
 
+  /* ---------- Werkstatt ---------- */
+  const shop = { source: 'modrinth', key: null, hits: null, more: false, error: null, mods: [] };
+  const loading = new Set(); // laufende Installationen „Version:Quelle:id“
+  const shopKey = () => [shop.source, data.modMc, $('#wsText').value.trim()].join('|');
+  const modJob = (id) => `${data.modMc}:${shop.source}:${id}`;
+
+  function modRow(mod) {
+    const here = mod.file ? mod : shop.mods.find((m) => m.source === shop.source && m.id === mod.id);
+    const name = esc(mod.title), wait = loading.has(modJob(mod.id));
+    const title = mod.page ? `<button type="button" class="link" data-mod="page" data-value="${esc(mod.page)}">${name}</button>` : `<b>${name}</b>`;
+    const facts = mod.file ? esc(mod.file) : `${mod.author ? `${esc(mod.author)} · ` : ''}${t('l.ws.downloads', { n: new Intl.NumberFormat(I18N.lang, { notation: 'compact' }).format(mod.downloads) })}`;
+    const act = (kind, value, look, label) => `<button type="button" class="btn ${look}" data-mod="${kind}" data-value="${esc(value)}" aria-label="${esc(`${label}: ${mod.title}`)}"${wait ? ' disabled' : ''}>${label}</button>`;
+    const action = mod.managed ? `<small>${t('l.ws.managed')}</small>` : here ? act('remove', here.file, 'btn-quiet', t('l.ws.remove')) : act('install', mod.id, 'btn-solid', t(wait ? 'l.ws.installing' : 'l.ws.install'));
+    return `<li class="mod"><span class="mod-icon" aria-hidden="true">${esc([...mod.title][0] || '?')}${mod.icon ? `<img src="${esc(mod.icon)}" alt="" loading="lazy">` : ''}</span><div class="mod-text">${title}<span>${facts}</span>${mod.text ? `<p>${esc(mod.text)}</p>` : ''}</div>${action}</li>`;
+  }
+
+  function renderShop() {
+    if (document.body.dataset.page !== 'workshop') return;
+    if (shop.key !== shopKey()) { loadShop(); return; }
+    const local = shop.source === 'installed', rows = local ? shop.mods : shop.hits;
+    $$('#wsSources button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.source === shop.source));
+    const versions = data.versions.map((v) => `<button type="button" data-version="${v.id}" aria-pressed="${v.id === data.modMc}"${busy || !v.ready ? ' disabled' : ''}>${v.id}</button>`).join('');
+    if ($('#wsVersions').innerHTML !== versions) {
+      const focused = document.activeElement?.closest('#wsVersions button')?.dataset.version;
+      $('#wsVersions').innerHTML = versions;
+      if (focused) $(`#wsVersions [data-version="${focused}"]`)?.focus({ preventScroll: true });
+    }
+    $('#wsSearch').hidden = local;
+    $('#wsFolder').hidden = !local;
+    $('#wsMore').hidden = local || !shop.more;
+    const note = shop.error ? t(`l.err.${shop.error}`) : !rows ? t('l.acc.friendsLoading') : rows.length ? '' : t(local ? 'l.ws.empty' : 'l.ws.none');
+    $('#wsNote').hidden = !note;
+    $('#wsNote').textContent = note;
+    $('#wsList').hidden = !rows?.length;
+    const html = (rows || []).map(modRow).join('');
+    if (shop.html === html) return;
+    const focused = document.activeElement?.closest('#wsList button');
+    const at = focused && [...$$('#wsList .mod')].indexOf(focused.closest('.mod'));
+    shop.html = html;
+    $('#wsList').innerHTML = html;
+    // Ein fehlendes Bild lässt den Anfangsbuchstaben stehen
+    $$('#wsList img').forEach((img) => img.addEventListener('error', () => img.remove()));
+    if (focused) $(`#wsList .mod:nth-child(${at + 1}) > button`)?.focus({ preventScroll: true });
+  }
+
+  /* Neue Quelle, Version oder Suche: von vorn; append hängt die nächste Seite an. Veraltete Antworten zählen nicht. */
+  async function loadShop(append = false) {
+    const key = shopKey();
+    if (!append) Object.assign(shop, { key, hits: null, more: false, error: null });
+    renderShop();
+    const [local, found] = await Promise.all([api.mods('installed'),
+      shop.source === 'installed' ? {} : api.mods('search', { source: shop.source, text: $('#wsText').value, offset: append ? shop.hits.length : 0 })]);
+    if (shop.key !== key || key !== shopKey()) return renderShop();
+    shop.mods = local.mods || [];
+    if (found.error && append) toast(t(`l.err.${found.error}`));
+    else if (found.error) Object.assign(shop, { error: found.error, hits: [] });
+    else if (found.hits) {
+      const old = append ? shop.hits : [];
+      Object.assign(shop, { hits: [...old, ...found.hits.filter((h) => !old.some((o) => o.id === h.id))], more: found.more });
+    }
+    renderShop();
+  }
+
+  async function modAction(action, value) {
+    const job = modJob(value);
+    if (action === 'install') { loading.add(job); renderShop(); }
+    const result = await api.mods(action, action === 'install' ? { source: shop.source, id: value } : value);
+    loading.delete(job);
+    if (result.error) toast(t(`l.err.${result.error}`));
+    else if (action === 'install') toast(t('l.ws.done', { names: result.titles.join(', ') }));
+    else if (action === 'remove') toast(t('l.ws.removed'));
+    if (action === 'install' || action === 'remove') shop.mods = (await api.mods('installed')).mods || [];
+    renderShop();
+  }
+
+  let typing;
+  $('#wsText').addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(renderShop, 350); });
+
   /* Geöffnet alle 15 s, sonst jede Minute; im Hintergrund (Spiel läuft) gar nicht */
   let lastPoll = 0;
   setInterval(() => {
@@ -220,6 +298,7 @@
     renderSettings();
     renderAccount();
     renderFriends();
+    renderShop();
     moveIndicator(); // Reiterbreiten ändern sich mit der Sprache
     if (key) $(`button${key}`)?.focus({ preventScroll: true });
   }
@@ -252,9 +331,13 @@
   document.addEventListener('click', async (e) => {
     const button = e.target.closest('button');
     if (!button || button.disabled) return;
-    const { page, window: action, folder, slot, cat: chosen, id, version, site, mode, friend, uuid } = button.dataset;
+    const { page, window: action, folder, slot, cat: chosen, id, version, site, mode, friend, uuid, source, mod, value } = button.dataset;
     if (friend !== 'arm' && armed) { armed = null; renderFriends(); }
-    if (page) { showPage(page); if (page === 'friends') lastPoll = 0; }
+    if (page) { showPage(page); if (page === 'friends') lastPoll = 0; if (page === 'workshop') { shop.key = null; renderShop(); } }
+    else if (source) { shop.source = source; $('#workshop').scrollTop = 0; renderShop(); }
+    else if (mod) await modAction(mod, value);
+    else if (button.id === 'wsMore') { button.disabled = true; await loadShop(true); button.disabled = false; }
+    else if (button.id === 'wsFolder') await modAction('folder');
     else if (site) api.website(site);
     else if (mode) { signMode = mode; $('#gateError').hidden = true; renderSign(); }
     else if (friend === 'arm') { armed = uuid; renderFriends(); }
@@ -353,6 +436,7 @@
     const next = tabs[(tabs.indexOf(document.activeElement) + step + tabs.length) % tabs.length];
     next.focus();
     showPage(next.dataset.page);
+    renderShop();
   });
 
   /* Figur drehen */

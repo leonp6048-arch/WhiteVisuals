@@ -116,7 +116,7 @@ async function createApp(config, { injectedDb, heartbeat } = {}) {
   });
   app.get('/api/admin/contacts', S.rateLimit(30, 60e3), admin, async (req, res) => res.json({ contacts: await db.query('SELECT * FROM contacts ORDER BY received DESC') }));
 
-  app.use('/api', webRoutes(db, config, hub), mcRoutes(db, config, hub));
+  app.use('/api', webRoutes(db, config, hub), mcRoutes(db, config, hub), require('./curseforge')(process.env.CURSEFORGE_API_KEY));
   app.use('/api', (req, res) => res.status(404).json({ error: 'not_found' }));
 
   /* Große Downloads liegen im Repository in Teilen (GitHub nimmt höchstens 100 MB je Datei):

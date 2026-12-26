@@ -10,6 +10,7 @@ const update = require('./lib/update.js');
 const report = require('./lib/report.js');
 const account = require('./lib/account.js');
 const microsoft = require('./lib/microsoft.js');
+const workshop = require('./lib/workshop.js');
 
 if (process.env.WV_USER_DATA) app.setPath('userData', process.env.WV_USER_DATA); // für Tests
 
@@ -224,6 +225,29 @@ handle('friends', async (action, value) => {
   if (!Object.hasOwn(FRIENDS, action)) return { error: 'server' };
   if (!session.token) return { error: 'signedOut' };
   try { return await playerApi(...FRIENDS[action](value)); } catch (error) { return { error: error.code || 'offline' }; }
+});
+/* Werkstatt: Mods für die gewählte Minecraft-Version suchen, installieren, in den Papierkorb legen */
+const MODS = {
+  search: (value, net, instance, version) => workshop.search(net, version, value),
+  installed: (value, net, instance, version) => ({ mods: workshop.installed(instance, version) }),
+  install: async (value, net, instance, version) => ({ titles: await workshop.install(net, instance, version, value, settings) }),
+  remove: async (file, net, instance, version) => { await workshop.remove(instance, version, String(file), (target) => shell.trashItem(target)); return { ok: true }; },
+  page: async (url) => { if (workshop.isPage(url)) await shell.openExternal(url); return { ok: true }; },
+  folder: async (value, net, instance) => {
+    fs.mkdirSync(path.join(instance, 'mods'), { recursive: true });
+    return (await shell.openPath(path.join(instance, 'mods'))) ? { error: 'noFolder' } : { ok: true };
+  },
+};
+handle('mods', async (action, value) => {
+  if (!Object.hasOwn(MODS, action)) return { error: 'server' };
+  const { version } = settings;
+  try {
+    return await MODS[action](value ?? {}, { get: mc.fetchBytes, server: release.server }, mc.instanceDir(settings.gameDir, version), version);
+  } catch (error) {
+    log('Werkstatt:', action, error.code || '', error.message);
+    if (error.code === 'modBlocked' && workshop.isPage(error.page)) shell.openExternal(error.page);
+    return { error: ['modOffline', 'cfSetup', 'noModFile', 'needsShaders', 'modBlocked', 'modCheck'].includes(error.code) ? error.code : 'write' };
+  }
 });
 handle('unlink', async (uuid) => {
   try { session.me = await api('DELETE', `/api/me/players/${cleanUuid(uuid)}`); } catch (error) { return { error: error.code || 'offline' }; }

@@ -1,7 +1,7 @@
 /* Startet die echte App mit Wegwerf-Ordnern, klickt durch alle Seiten und speichert Bildschirmfotos:  npm run smoke
    Der Minecraft Launcher wird dabei nie geöffnet und das echte .minecraft nie berührt. */
 'use strict';
-const { app } = require('electron');
+const { app, shell } = require('electron');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -21,6 +21,20 @@ process.env.WV_RELEASE = path.join(temp, 'release.json'); // eigener Testserver:
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
+
+/* Modrinth nachgestellt: der Test lädt nichts aus dem Netz; gelöschte Testdateien landen nicht im Papierkorb */
+const jar = Buffer.from('smoke-jar'), realFetch = globalThis.fetch;
+globalThis.fetch = async (url, options) => {
+  const { hostname, pathname, searchParams } = new URL(url);
+  if (hostname === 'cdn.modrinth.com') return new Response(jar);
+  if (hostname !== 'api.modrinth.com') return realFetch(url, options);
+  const names = ['Mod Menu', 'Sodium', 'Zoomify', 'AppleSkin', 'Lithium', 'Ferrite Core'].filter((n) => n.toLowerCase().includes((searchParams.get('query') || '').toLowerCase()));
+  if (pathname.endsWith('/search')) return Response.json({ offset: 0, total_hits: names.length, hits: names.map((title) => ({ project_id: title.replace(' ', ''), slug: title.toLowerCase(), title, author: 'Autor', downloads: 12345678, description: 'Beschreibung des Mods, die auch etwas länger sein darf und dann auf zwei Zeilen umbricht, damit man sieht, wie der Rest abgeschnitten wird.' })) });
+  const id = pathname.split('/')[3];
+  if (pathname.endsWith('/version')) return Response.json([{ version_type: 'release', dependencies: [], files: [{ primary: true, filename: `${id}.jar`, url: `https://cdn.modrinth.com/${id}.jar`, size: jar.length, hashes: { sha512: require('node:crypto').createHash('sha512').update(jar).digest('hex') } }] }]);
+  return Response.json({ id, slug: id, title: id });
+};
+shell.trashItem = async (file) => fs.rmSync(file);
 
 /* Echter Server im selben Prozess (Beta, Wegwerf-Datenbank) mit einem Testkonto */
 const ready = (async () => {
@@ -56,7 +70,7 @@ app.on('browser-window-created', (_, win) => {
       const shot = async (name) => { await wait(1500); fs.writeFileSync(path.join(shots, `${name}.png`), (await win.webContents.capturePage()).toPNG()); };
       const saved = () => JSON.parse(fs.readFileSync(path.join(user, 'settings.json'), 'utf8'));
       await wait(1500);
-      assert.deepStrictEqual(await run('[typeof require, typeof process, Object.keys(window.launcher).length]'), ['undefined', 'undefined', 23], 'Oberfläche läuft abgeschottet');
+      assert.deepStrictEqual(await run('[typeof require, typeof process, Object.keys(window.launcher).length]'), ['undefined', 'undefined', 24], 'Oberfläche läuft abgeschottet');
       // Ohne Anmeldung: solange Konten pausiert sind (account.ACCOUNT_REQUIRED), kein Anmeldefenster und Spielen frei; sonst umgekehrt
       const required = require('../lib/account.js').ACCOUNT_REQUIRED;
       assert.strictEqual(await run('document.querySelector("#play").disabled'), required, 'Spielen ohne Konto nur ohne Kontopflicht');
@@ -98,7 +112,7 @@ app.on('browser-window-created', (_, win) => {
       assert.match(await run('document.querySelector("#accPlan").textContent'), /Beta/);
       await shot('account');
       await click('[data-page="home"]');
-      assert.deepStrictEqual(await run('[...document.querySelectorAll("#tabs button")].map((b) => b.dataset.page)'), ['home', 'cosmetics', 'friends', 'account', 'settings']);
+      assert.deepStrictEqual(await run('[...document.querySelectorAll("#tabs button")].map((b) => b.dataset.page)'), ['home', 'cosmetics', 'workshop', 'friends', 'account', 'settings']);
       assert.ok(await run('document.querySelector("#boot").classList.contains("gone")'), 'Startbild ist weg');
       await shot('home');
       assert.deepStrictEqual(await run('[...document.querySelectorAll("#versions button")].map((b) => b.dataset.version)'), ['26.3', '1.21.11', '1.16.5']);
@@ -109,6 +123,29 @@ app.on('browser-window-created', (_, win) => {
       const ready = await run('!document.querySelector("#play").disabled');
       assert.match(await run('document.querySelector("#status").textContent'), ready ? /^Bereit/ : /Java 21|Mod-Datei/);
       assert.deepStrictEqual(fs.readdirSync(game), [], 'vor dem Spielen wird nichts in den Spielordner geschrieben');
+      /* Werkstatt: suchen, installieren, unter „Installiert“ finden, entfernen; CurseForge ohne Schlüssel meldet sich verständlich */
+      await click('[data-page="workshop"]');
+      const rows = () => run('[...document.querySelectorAll("#wsList .mod")].map((m) => m.querySelector(".mod-text > :first-child").textContent)');
+      assert.strictEqual((await rows()).length, 6);
+      assert.ok(await run('!document.querySelector("#wsList .mod:nth-child(2) > button")'), 'Sodium verwaltet der Launcher');
+      await click('#wsList [data-mod="install"][data-value="Zoomify"]');
+      const modFile = path.join(game, 'whitevisuals', 'instance-1.21.11', 'mods', 'Zoomify.jar');
+      assert.ok(fs.existsSync(modFile), 'Mod liegt in der Instanz');
+      await shot('workshop');
+      await run('{ const i = document.querySelector("#wsText"); i.value = "apple"; i.dispatchEvent(new Event("input")); }');
+      await wait(900);
+      assert.deepStrictEqual(await rows(), ['AppleSkin']);
+      await click('#wsSources [data-source="curseforge"]');
+      assert.match(await run('document.querySelector("#wsNote").textContent'), /CurseForge/);
+      await shot('workshop-curseforge');
+      await click('#wsSources [data-source="installed"]');
+      assert.deepStrictEqual(await rows(), ['Zoomify']);
+      await shot('workshop-installed');
+      await click('#wsVersions [data-version="1.16.5"]');
+      assert.deepStrictEqual(await rows(), [], 'jede Version hat eigene Mods');
+      await click('#wsVersions [data-version="1.21.11"]');
+      await click('#wsList [data-mod="remove"]');
+      assert.ok(!fs.existsSync(modFile), 'Mod entfernt');
       await click('[data-page="cosmetics"]');
       await click('[data-slot="wings"][data-id="sapphire"]');
       await click('[data-cat="cape"]');

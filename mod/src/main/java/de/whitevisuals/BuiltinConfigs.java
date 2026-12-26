@@ -51,6 +51,24 @@ final class BuiltinConfigs {
                 Map.entry("outline.color2", "#d8e8ff"), Map.entry("outline.width", "2"), Map.entry("outline.glow", "85"), Map.entry("blockoverlay.style", "boaurora"), Map.entry("hiteffect.mode", "hecrystals"),
                 Map.entry("butterflies.style", "bfglass"), Map.entry("butterflies.color", "#9fdcff"), Map.entry("butterflies.density", "24"), Map.entry("worldparticles.style", "wpfrost"),
                 Map.entry("worldparticles.color", "#8fb8ff"), Map.entry("hitcolor.strength", "60"), Map.entry("betterminecraft.bmlook", "bmcold"))));
+        // Violett und Schwarz: schwarzer Himmel mit hellblauem Polarlicht, Fliederdunst in der Ferne, liegendes Schwert mit dünnem Rand,
+        // Splitter um das Ziel. Gedacht ohne Shaderpack (mit Pack malt dieses Licht und Himmel mit)
+        CONFIGS.put("Nebula", new Config(List.of("island", "keystrokes", "hotkeys", "targethud", "armorhud", "inventory", "sky", "fogglow", "outline", "blockoverlay", "targetfx", "worldparticles", "motionblur", "chattweaks", "viewmodel", "wings", "hat", "mainmenu", "bright", "nooverlay"),
+            Map.ofEntries(Map.entry("design.theme", "violet"), Map.entry("design.accent", "#6a5cff"), Map.entry("design.hudstyle", "hudclean"), Map.entry("island.isclock", "off"), Map.entry("island.iscoords", "off"),
+                Map.entry("island.istps", "off"), Map.entry("island.isbps", "off"), Map.entry("keystrokes.cps", "off"), Map.entry("layout.keystrokes.x", "4"), Map.entry("layout.keystrokes.y", "312"),
+                Map.entry("layout.hotkeys.x", "221"), Map.entry("layout.hotkeys.y", "592"), Map.entry("layout.targethud.x", "744"), Map.entry("layout.targethud.y", "465"), Map.entry("layout.inventory.x", "437"),
+                Map.entry("layout.inventory.y", "749"), Map.entry("layout.inventory.backdrop", "off"), Map.entry("armorhud.layout", "ahclean"), Map.entry("layout.armorhud.x", "612"), Map.entry("layout.armorhud.y", "955"),
+                Map.entry("sky.time", "day"), Map.entry("sky.custom", "on"), Map.entry("sky.color", "#000000"), Map.entry("sky.brightness", "150"), Map.entry("sky.contrast", "80"),
+                Map.entry("fogglow.color", "#cdb8ea"), Map.entry("fogglow.start", "5"), Map.entry("fogglow.distance", "50"), Map.entry("fogglow.glow", "20"), Map.entry("outline.mode", "nebula"),
+                Map.entry("outline.color", "#8a6cff"), Map.entry("outline.color2", "#ffffff"), Map.entry("outline.width", "1"), Map.entry("outline.glow", "0"), Map.entry("outline.fill", "35"),
+                Map.entry("blockoverlay.style", "bofill"), Map.entry("blockoverlay.color", "#d2b8f4"), Map.entry("blockoverlay.color2", "#d2b8f4"), Map.entry("blockoverlay.opacity", "100"), Map.entry("blockoverlay.boedges", "off"),
+                Map.entry("targetfx.mode", "crystals"), Map.entry("targetfx.crystalstyle", "shards"), Map.entry("targetfx.color", "#b08cf0"), Map.entry("targetfx.color2", "#c8a8ff"), Map.entry("targetfx.crystals", "16"),
+                Map.entry("targetfx.size", "130"), Map.entry("targetfx.glow", "off"), Map.entry("targetfx.whirl", "off"), Map.entry("worldparticles.style", "twinkles"), Map.entry("worldparticles.color", "#ffffff"),
+                Map.entry("worldparticles.amount", "80"), Map.entry("worldparticles.size", "45"), Map.entry("motionblur.strength", "70"), Map.entry("wings.design", "raven"), Map.entry("hat.color", "#d8a8f0"),
+                Map.entry("targethud.bar", "#6a5cff"), Map.entry("targethud.color", "#6a5cff"), Map.entry("mainmenu.background", "mbaurora"), Map.entry("viewmodel.scale", "57"), Map.entry("viewmodel.offscale", "175"),
+                Map.entry("viewmodel.offx", "-7"), Map.entry("viewmodel.offy", "-46"), Map.entry("nooverlay.vignette", "on"), Map.entry("nooverlay.spyglass", "off"), Map.entry("nooverlay.portal", "off"),
+                Map.entry("nooverlay.nausea", "off"), Map.entry("nooverlay.powdersnow", "off"), Map.entry("sky.preset", "skglass"), Map.entry("sky.primary", "#38c8ff"), Map.entry("sky.secondary", "#000000"),
+                Map.entry("sky.size", "50"), Map.entry("viewmodel.x", "13"), Map.entry("viewmodel.y", "14"), Map.entry("viewmodel.rotx", "-90"), Map.entry("viewmodel.rotz", "90"))));
     }
 
     private static List<String> join(List<String> base, String... more) {

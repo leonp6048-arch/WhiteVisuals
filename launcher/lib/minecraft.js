@@ -198,8 +198,8 @@ const SHADER_MODS = /^(iris|sodium)-fabric-.*\.jar$/;
 const hash = (kind, data) => require('node:crypto').createHash(kind).update(data).digest('hex');
 const matches = (file, data) => data.length === file.size && hash('sha1', data) === file.sha1 && hash('sha512', data) === file.sha512;
 
-async function fetchBytes(url) {
-  const response = await fetch(url, { headers: { 'User-Agent': 'whitevisuals-launcher' }, signal: AbortSignal.timeout(5 * 60000) });
+async function fetchBytes(url, timeout = 5 * 60000) {
+  const response = await fetch(url, { headers: { 'User-Agent': 'whitevisuals-launcher' }, signal: AbortSignal.timeout(timeout) });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return Buffer.from(await response.arrayBuffer());
 }
@@ -665,4 +665,4 @@ function findLauncher(env = process.env, exists = fs.existsSync, location = stor
   return broken ? { broken: true } : null;
 }
 
-module.exports = { javaPlatform, VERSIONS, versionList, liteVersion, prepareLite, installJava, BUNDLE, modVersion, saveBackend, MODRINTH, HMI, NEA, installShaders, installHmi, installNea, MOD_MC, FABRIC, instanceDir, bundleJars, installMod, installFabric, prepare, prepareOffline, buildOfflineLaunch, offlineUsername, offlineUuid, findJava, FOLDERS, defaultGameDir, listVersions, maxRam, cleanSettings, readSettings, writeJson, saveProfile, saveClientConfig, findLauncher };
+module.exports = { fetchBytes, MOD_JAR, LITE_JAR, SHADER_MODS, HMI_JARS, NEA_JARS, javaPlatform, VERSIONS, versionList, liteVersion, prepareLite, installJava, BUNDLE, modVersion, saveBackend, MODRINTH, HMI, NEA, installShaders, installHmi, installNea, MOD_MC, FABRIC, instanceDir, bundleJars, installMod, installFabric, prepare, prepareOffline, buildOfflineLaunch, offlineUsername, offlineUuid, findJava, FOLDERS, defaultGameDir, listVersions, maxRam, cleanSettings, readSettings, writeJson, saveProfile, saveClientConfig, findLauncher };
