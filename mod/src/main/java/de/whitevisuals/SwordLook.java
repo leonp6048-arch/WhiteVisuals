@@ -18,6 +18,9 @@ public final class SwordLook {
     public static Identifier model(ItemStack stack, HeldItemContext holder, Identifier original) {
         Settings settings = Visuals.settings;
         if (original == null || settings == null) return original;
+        // Resource Packs: Talismane, Streitkolben, Rüstung, Äpfel, Perle; eigene Modelle (Zwinker-Pop) bleiben
+        Identifier pack = original.getNamespace().equals("whitevisuals") ? null : Packs.model(stack, holder);
+        if (pack != null) return pack;
         // Totem: nur das echte Modell des Spiels (der Zwinker-Pop hat sein eigenes), überall wo das eigene Totem zu sehen ist
         if (settings.enabled("totemskin") && stack.isOf(net.minecraft.item.Items.TOTEM_OF_UNDYING) && original.getNamespace().equals("minecraft")
             && (holder == null || holder.getEntity() == null || holder.getEntity() == MinecraftClient.getInstance().player))

@@ -1,0 +1,14 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "whitevisuals:pack_royal"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "whitevisuals:pack_royal"
+      }
+    ]
+  }
+}

@@ -631,6 +631,7 @@ public final class MenuScreen extends Screen {
         items.add(new RailItem("friends", Ui.Icon.PERSON, tr("whitevisuals.module.friends")));
         items.add(new RailItem("group", Ui.Icon.GROUP, tr("whitevisuals.group.title")));
         items.add(new RailItem("events", Ui.Icon.CLOCK, tr("whitevisuals.events.title")));
+        items.add(new RailItem("packs", Ui.Icon.PALETTE, tr("whitevisuals.module.packs")));
         return items;
     }
 
@@ -643,6 +644,10 @@ public final class MenuScreen extends Screen {
         }
         if (id.equals("hands")) {
             client.setScreen(new HandEditorScreen(settings, this));
+            return;
+        }
+        if (id.equals("packs")) {
+            client.setScreen(new PacksScreen(this));
             return;
         }
         if (id.equals(panelId) && panelScreen != null) {

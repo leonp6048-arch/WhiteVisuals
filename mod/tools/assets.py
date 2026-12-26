@@ -2581,6 +2581,38 @@ T.update({
     "whitevisuals.desc.fog": ["Nebelfarbe und Sichtweite im Nebel.", "Fog colour and how far you see in fog.", "Колір туману й видимість у ньому.", "Цвет тумана и видимость в нём."],
 })
 
+# Resource Packs (PacksScreen, tools/packs.py)
+T.update({
+    "whitevisuals.module.packs": ["Resource Packs", "Resource Packs", "Ресурспаки", "Ресурспаки"],
+    "whitevisuals.desc.packs": ["Eigene Texturen in zehn Farbwelten: FunTime-Talismane, Streitkolben, Rüstung, Goldäpfel, Perle und Feuer. Nur Aussehen, nur bei dir. Auswahl im Menü unter Resource Packs.", "Own textures in ten colour worlds: FunTime talismans, mace, armour, golden apples, pearl and fire. Looks only, only for you. Pick them in the menu under Resource Packs.", "Власні текстури в десяти кольорових світах: талісмани FunTime, булава, броня, золоті яблука, перлина й вогонь. Лише вигляд, лише в тебе. Вибір у меню «Ресурспаки».", "Свои текстуры в десяти цветовых мирах: талисманы FunTime, булава, броня, золотые яблоки, жемчуг и огонь. Только вид, только у тебя. Выбор в меню «Ресурспаки»."],
+    "whitevisuals.option.talisman": ["Talismane", "Talismans", "Талісмани", "Талисманы"],
+    "whitevisuals.option.items": ["Äpfel und Perle", "Apples and pearl", "Яблука й перлина", "Яблоки и жемчуг"],
+    "whitevisuals.option.flame": ["Feuer am Bildschirm", "Fire on screen", "Вогонь на екрані", "Огонь на экране"],
+    "whitevisuals.packs.talisman": ["Talismane", "Talismans", "Талісмани", "Талисманы"],
+    "whitevisuals.packs.totem": ["Totems", "Totems", "Тотеми", "Тотемы"],
+    "whitevisuals.packs.swords": ["Schwerter", "Swords", "Мечі", "Мечи"],
+    "whitevisuals.packs.mace": ["Streitkolben", "Maces", "Булави", "Булавы"],
+    "whitevisuals.packs.armor": ["Rüstung", "Armour", "Броня", "Броня"],
+    "whitevisuals.packs.items": ["Äpfel, Perle", "Apples, pearl", "Яблука, перлина", "Яблоки, жемчуг"],
+    "whitevisuals.packs.gui": ["Inventar", "Inventory", "Інвентар", "Инвентарь"],
+    "whitevisuals.packs.fire": ["Feuer", "Fire", "Вогонь", "Огонь"],
+    "whitevisuals.packs.particles": ["Partikel", "Particles", "Частинки", "Частицы"],
+    "whitevisuals.packs.sky": ["Himmel", "Sky", "Небо", "Небо"],
+    "whitevisuals.packs.own": ["Eigene Texturen · nur bei dir", "Own textures · only for you", "Власні текстури · лише в тебе", "Свои текстуры · только у тебя"],
+    "whitevisuals.packs.vanilla": ["Original", "Original", "Оригінал", "Оригинал"],
+    "whitevisuals.choice.pkaether": ["Aether", "Aether", "Етер", "Эфир"],
+    "whitevisuals.choice.pkinferno": ["Inferno", "Inferno", "Інферно", "Инферно"],
+    "whitevisuals.choice.pkvoid": ["Leere", "Void", "Безодня", "Бездна"],
+    "whitevisuals.choice.pkjade": ["Jade", "Jade", "Нефрит", "Нефрит"],
+    "whitevisuals.choice.pksakura": ["Sakura", "Sakura", "Сакура", "Сакура"],
+    "whitevisuals.choice.pkroyal": ["Königlich", "Royal", "Королівський", "Королевский"],
+    "whitevisuals.choice.pkfrost": ["Frost", "Frost", "Мороз", "Мороз"],
+    "whitevisuals.choice.pktoxic": ["Toxisch", "Toxic", "Токсик", "Токсик"],
+    "whitevisuals.choice.pkobsidian": ["Obsidian", "Obsidian", "Обсидіан", "Обсидиан"],
+    "whitevisuals.choice.pkstorm": ["Gewitter", "Storm", "Гроза", "Гроза"],
+    "whitevisuals.packs.done": ["Fertig", "Done", "Готово", "Готово"],
+})
+
 from texts import apply as _apply
 _apply(T)
 

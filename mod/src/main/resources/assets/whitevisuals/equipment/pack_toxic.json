@@ -1,0 +1,14 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "whitevisuals:pack_toxic"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "whitevisuals:pack_toxic"
+      }
+    ]
+  }
+}

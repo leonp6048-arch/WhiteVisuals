@@ -1,0 +1,14 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "whitevisuals:pack_frost"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "whitevisuals:pack_frost"
+      }
+    ]
+  }
+}
