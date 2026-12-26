@@ -24,6 +24,7 @@ public final class HudGameTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
         if (Boolean.getBoolean("wv.nocturne")) { nocturne(context); return; }
+        if (Boolean.getBoolean("wv.packs")) { packsShots(context); return; }
         if (System.getProperty("wv.list") != null) { listShots(context, Path.of(System.getProperty("wv.list"))); return; }
         if (Boolean.getBoolean("wv.compat")) {
             compat(context);
@@ -2427,6 +2428,48 @@ public final class HudGameTest implements FabricClientGameTest {
     }
 
     /** 0.7.7: Menü, Einstellungen eines Moduls, Design-Fenster; Armor-HUD geteilt; Umriss um Mobs; Blockrahmen an Pflanzen */
+    /** Resource Packs: Auswahl-Fenster je Gruppe, Talisman, Streitkolben, Äpfel und Perle in der Hand, Rüstung von vorn, Feuer */
+    private void packsShots(ClientGameTestContext context) {
+        context.waitForScreen(TitleScreen.class);
+        context.getInput().resizeWindow(1280, 720);
+        context.waitTicks(10);
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            world.getClientWorld().waitForChunksRender();
+            for (String command : new String[] {"time set 6000", "gamerule advance_time false", "gamerule spawn_mobs false", "tp @a 0.5 -60 0.5 0 10",
+                "item replace entity @a weapon.mainhand with mace", "item replace entity @a weapon.offhand with totem_of_undying[custom_name=\"Талисман Крушителя\"]",
+                "item replace entity @a armor.head with netherite_helmet", "item replace entity @a armor.chest with netherite_chestplate",
+                "item replace entity @a armor.legs with netherite_leggings", "item replace entity @a armor.feet with netherite_boots",
+                "item replace entity @a hotbar.1 with golden_apple", "item replace entity @a hotbar.2 with enchanted_golden_apple",
+                "item replace entity @a hotbar.3 with ender_pearl", "item replace entity @a hotbar.4 with totem_of_undying[custom_name=\"Ураган\"]",
+                "item replace entity @a hotbar.5 with totem_of_undying[custom_name=\"Демон\"]"}) world.getServer().runCommand(command);
+            context.waitTicks(20);
+            String[] palettes = {"void", "inferno", "jade"};
+            for (String p : palettes) {
+                context.runOnClient(client -> de.whitevisuals.Visuals.testApply(java.util.List.of("packs"),
+                    java.util.Map.of("packs.talisman", "pk" + p, "packs.mace", "pk" + p, "packs.armor", "pk" + p, "packs.items", "pk" + p, "packs.flame", "pk" + p)));
+                context.waitTicks(10);
+                context.takeScreenshot("packs-hand-" + p);
+                context.runOnClient(client -> client.options.setPerspective(net.minecraft.client.option.Perspective.THIRD_PERSON_FRONT));
+                context.waitTicks(10);
+                context.takeScreenshot("packs-armor-" + p);
+                context.runOnClient(client -> client.options.setPerspective(net.minecraft.client.option.Perspective.FIRST_PERSON));
+            }
+            for (int g = 0; g < 10; g++) {
+                int group = g;
+                context.runOnClient(client -> client.setScreen(new de.whitevisuals.PacksScreen(null).select(group)));
+                context.waitTicks(15);
+                context.takeScreenshot("packs-screen-" + g);
+            }
+            context.runOnClient(client -> client.setScreen(null));
+            world.getServer().runCommand("gamemode survival @a");
+            world.getServer().runCommand("effect give @a fire_resistance 60 0 true");
+            context.runOnClient(client -> client.options.getParticles().setValue(net.minecraft.particle.ParticlesMode.MINIMAL)); // ohne Rauch vor der Kamera
+            world.getServer().runCommand("setblock 0 -60 0 fire");
+            context.waitTicks(30);
+            context.takeScreenshot("packs-fire-jade");
+        }
+    }
+
     private void v35Shots(ClientGameTestContext context) {
         context.waitForScreen(TitleScreen.class);
         context.getInput().resizeWindow(1280, 720);

@@ -140,6 +140,7 @@ tasks.register('prodClientGameTest', net.fabricmc.loom.task.prod.ClientProductio
     if (project.hasProperty('cinema')) jvmArgs.addAll(['-Dwv.film=true', '-Dwv.cinema=true', '-Dwv.quick=true'])
     if (project.hasProperty('list')) jvmArgs.addAll(['-Dwv.list=' + file(project.property('list')).absolutePath, '-Dwv.quick=true'])
     if (project.hasProperty('nocturne')) jvmArgs.add('-Dwv.nocturne=true')
+    if (project.hasProperty('packs')) jvmArgs.add('-Dwv.packs=true') // Resource Packs: Fenster, Items, Rüstung, Feuer
     if (project.hasProperty('film')) jvmArgs.addAll(['-Dwv.film=true', '-Dwv.quick=true'])
     if (project.hasProperty('ftShots')) jvmArgs.addAll(['-Dwv.ftShots=true', '-Dwv.quick=true'])
     if (project.hasProperty('tagShots')) jvmArgs.addAll(['-Dwv.tagShots=true', '-Dwv.quick=true'])

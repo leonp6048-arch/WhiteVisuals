@@ -352,6 +352,9 @@ public final class Catalog {
             "onyx", "venom", "cosmos", "dusk", "synth", "rainbow", "ruby", "azure", "midas", "ivory"),
             toggle("swords.tools", true));
         module("totemskin", "hand", choice("totemskin.design", "aetheris", "aetheris", "phoenix", "sakura", "galaxy", "frost", "emerald", "obsidian", "angel", "copper", "candy", "knight", "shades", "mono", "neon", "crystal", "royal", "ghost", "pixel"));
+        // Resource Packs (PacksScreen): eigene Texturen in zehn Farbwelten, nur Aussehen und nur beim eigenen Spieler
+        module("packs", "hand", choice("packs.talisman", "pkaether", "off", "pkaether", "pkinferno", "pkvoid", "pkjade", "pksakura", "pkroyal", "pkfrost", "pktoxic", "pkobsidian", "pkstorm"), choice("packs.mace", "pkaether", "off", "pkaether", "pkinferno", "pkvoid", "pkjade", "pksakura", "pkroyal", "pkfrost", "pktoxic", "pkobsidian", "pkstorm"),
+            choice("packs.armor", "off", "off", "pkaether", "pkinferno", "pkvoid", "pkjade", "pksakura", "pkroyal", "pkfrost", "pktoxic", "pkobsidian", "pkstorm"), choice("packs.items", "pkaether", "off", "pkaether", "pkinferno", "pkvoid", "pkjade", "pksakura", "pkroyal", "pkfrost", "pktoxic", "pkobsidian", "pkstorm"), choice("packs.flame", "off", "off", "pkaether", "pkinferno", "pkvoid", "pkjade", "pksakura", "pkroyal", "pkfrost", "pktoxic", "pkobsidian", "pkstorm"));
         module("outline", "hand", choice("outline.mode", "glass", "glass", "flow", "outline", "aura", "space", "nebula", "gradient", "hasmoke", "hahologram", "haaurora", "hacrystal", "hachrome", "haember", "haprism", "haplasma", "hastardust", "hamarble", "hasilk", "hacaustic", "haveins"), color("outline.color", "#b58cff"),
             color("outline.color2", "#4fd8ff"), slider("outline.fill", 45, 0, 100), slider("outline.width", 3, 1, 8), slider("outline.glow", 70, 0, 100),
             toggle("outline.rainbow", false), slider("outline.rainbowspeed", 100, 20, 400));

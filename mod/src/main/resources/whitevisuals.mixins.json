@@ -87,6 +87,8 @@
     "OutlineLoadMixin",
     "OutlineMixin",
     "OverlayMixin",
+    "PacksFireMixin",
+    "PacksMixin",
     "OverlayTextureAccessor",
     "ParticleHideMixin",
     "PlayNetworkMixin",
