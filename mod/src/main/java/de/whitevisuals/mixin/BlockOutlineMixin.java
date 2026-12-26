@@ -15,6 +15,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class BlockOutlineMixin {
     @Inject(method = "renderTargetBlockOutline", at = @At("HEAD"), cancellable = true)
     private void whitevisuals$outline(VertexConsumerProvider.Immediate consumers, MatrixStack matrices, boolean translucent, WorldRenderState state, CallbackInfo info) {
-        if (Visuals.blockOutline()) info.cancel();
+        if (Visuals.blockOutline() || de.whitevisuals.PreviewCam.studio() > 0.5f) info.cancel();
     }
 }

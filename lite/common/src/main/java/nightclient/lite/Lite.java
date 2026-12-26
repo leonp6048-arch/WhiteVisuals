@@ -36,6 +36,7 @@ public final class Lite {
         add("fullbright", "world", false, "Fullbright|Fullbright|Fullbright|Fullbright", "Nacht und Höhlen taghell.|Night and caves as bright as day.|Ніч і печери світлі, як день.|Ночь и пещеры светлые, как день.");
         add("nohurtcam", "world", false, "Kein Treffer-Wackeln|No hurt cam|Без тряски від удару|Без тряски от удара", "Die Kamera kippt bei Treffern nicht.|The camera does not tilt when you are hit.|Камера не хитається від ударів.|Камера не качается от ударов.");
         add("zoom", "player", true, "Zoom|Zoom|Зум|Зум", "Taste halten, um heranzuzoomen.|Hold the key to zoom in.|Утримуй клавішу, щоб наблизити.|Удерживай клавишу, чтобы приблизить.");
+        add("sprint", "player", false, "Dauersprint|Toggle sprint|Автобіг|Автобег", "Du sprintest beim Laufen von selbst.|You sprint by yourself while walking.|Ти біжиш сам під час ходьби.|Ты бежишь сам при ходьбе.");
     }
 
     private Module add(String id, String column, boolean on, String names, String texts) {

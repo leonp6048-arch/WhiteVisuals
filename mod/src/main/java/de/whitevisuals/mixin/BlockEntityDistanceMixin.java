@@ -18,6 +18,6 @@ abstract class BlockEntityDistanceMixin {
 
     @Inject(method = "getRenderState", at = @At("HEAD"), cancellable = true)
     private void whitevisuals$distance(BlockEntity entity, float tickProgress, ModelCommandRenderer.CrumblingOverlayCommand crumbling, CallbackInfoReturnable<Object> info) {
-        if (Visuals.optimizeLevel() >= 3 && cameraPos != null && entity.getPos().getSquaredDistance(cameraPos) > 32 * 32) info.setReturnValue(null);
+        if (de.whitevisuals.PreviewCam.studio() > 0.5f || Visuals.optimizeLevel() >= 3 && cameraPos != null && entity.getPos().getSquaredDistance(cameraPos) > 32 * 32) info.setReturnValue(null);
     }
 }

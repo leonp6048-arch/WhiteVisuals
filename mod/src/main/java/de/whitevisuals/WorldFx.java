@@ -40,8 +40,10 @@ final class WorldFx {
     /** kind: 0 Lichtpunkt, 1 Glaswürfel, 2 Stern */
     private record Mote(Vec3d at, Vec3d drift, long born, long life, int kind, double size) {}
     /** heal: grüne Zahl mit Plus (Heilung durch Gapple, Regeneration …) */
+    private record Damage(Vec3d at, String text, long born, boolean heal) {}
 
     /** Siebensegment-Ziffern: Bits a b c d e f g (oben, oben rechts, unten rechts, unten, unten links, oben links, Mitte) */
+    private static final int[] DIGITS = {0b1111110, 0b0110000, 0b1101101, 0b1111001, 0b0110011, 0b1011011, 0b1011111, 0b1110000, 0b1111111, 0b1111011};
 
     private final Settings settings;
     private WorldRenderContext context; // für Effekte, die echte Modelle zeichnen (Geist)
@@ -52,6 +54,8 @@ final class WorldFx {
     private final List<Kill> kills = new ArrayList<>();
     private final List<Mote> motes = new ArrayList<>();
     private LivingEntity watched;
+    private final List<Damage> damages = new ArrayList<>();
+    private final java.util.Map<Integer, Float> healths = new java.util.HashMap<>();
     private boolean wasOnGround = true;
     /** Wesen im Umkreis von 48 Blöcken, einmal pro Tick gesucht statt in jedem Bild alle geladenen Wesen */
     private List<Entity> near = List.of();
@@ -142,6 +146,8 @@ final class WorldFx {
             return;
         }
         near = client.world.getOtherEntities(null, client.player.getBoundingBox().expand(48), entity -> true);
+        trackPearls(client);
+        UseTracker.tick(client, near);
         if (settings.enabled("stardust")) dustTick(client, System.currentTimeMillis());
         else dust.clear();
         // Partikel im Stand: ab und zu steigen ein paar um dich auf
@@ -201,6 +207,26 @@ final class WorldFx {
             }
         }
         if (dying.size() > 256) dying.clear();
+        // Schadenszahlen: Lebensverlust sichtbarer Wesen in der Nähe
+        if (settings.enabled("damagenumbers")) {
+            java.util.Map<Integer, Float> now2 = new java.util.HashMap<>();
+            for (Entity entity : near) {
+                if (!(entity instanceof LivingEntity living) || living == client.player || living.squaredDistanceTo(client.player) > 24 * 24) continue;
+                float health = living.getHealth();
+                Float before = healths.get(living.getId());
+                boolean heal = before != null && health - before > 0.05f && settings.on("damagenumbers.heal");
+                if (before != null && (before - health > 0.05f || heal) && !living.isInvisible()) {
+                    float lost = Math.abs(before - health);
+                    String text = lost >= 10 || Math.abs(lost - Math.round(lost)) < 0.05f ? String.valueOf(Math.round(lost)) : String.format(java.util.Locale.ROOT, "%.1f", lost);
+                    Vec3d at = living.getEntityPos().add((random.nextDouble() - 0.5) * 0.6, living.getHeight() + 0.45, (random.nextDouble() - 0.5) * 0.6);
+                    damages.add(new Damage(at, text, System.currentTimeMillis(), heal));
+                }
+                now2.put(living.getId(), health);
+            }
+            healths.clear();
+            healths.putAll(now2);
+            if (damages.size() > 40) damages.subList(0, damages.size() - 40).clear();
+        }
         // Welt-Partikel: schwebende Lichtpunkte rund um den Spieler
         long now = System.currentTimeMillis();
         String worldStyle = settings.get("worldparticles.style");
@@ -303,6 +329,7 @@ final class WorldFx {
         }
         placed.removeIf(p -> now - p.born > settings.number("blockanim.duration"));
         boolean onGround = client.player.isOnGround();
+        if (wasOnGround && !onGround && client.player.getVelocity().y > 0.1) Stats.jumped();
         if (wasOnGround && !onGround && client.player.getVelocity().y > 0.1 && settings.enabled("jump")) {
             rings.add(new Ring(client.player.getEntityPos(), System.currentTimeMillis()));
         }
@@ -439,7 +466,7 @@ final class WorldFx {
         this.context = context;
         long now = System.currentTimeMillis();
 
-        if (settings.enabled("sky")) {
+        if (Visuals.skyOn()) {
             skyTint = settings.color("sky.tint");
             skyTintStrength = settings.number("sky.tintstrength") / 100f;
             skySaturation = settings.number("sky.saturation") / 100f;
@@ -486,6 +513,7 @@ final class WorldFx {
         }
         if (settings.enabled("jump")) jumpRings(now);
         if (!kills.isEmpty()) solid(() -> kills(now));
+        if (!damages.isEmpty()) damages(now);
         if (settings.enabled("tnttimer")) tnt(client, tickDelta);
         if (settings.enabled("waypoints") || OnlineClient.grouped()) beacons(client, now);
         if (FtHelper.active()) {
@@ -506,13 +534,15 @@ final class WorldFx {
         if (!placed.isEmpty()) placedBlocks(now);
         if (!pops.isEmpty()) totemPops(now);
         if (!crits.isEmpty()) crits(now, tickDelta);
+        if (settings.enabled("healthbar")) healthBars(client, tickDelta);
         if (!bursts.isEmpty()) blockBursts(now);
+        if (!pearls.isEmpty()) pearls(client, tickDelta);
         if (settings.enabled("flighttrails")) flightTrails(client, tickDelta);
         else if (!flights.isEmpty()) flights.clear();
         if (settings.enabled("aura") && !client.options.getPerspective().isFirstPerson()) aura(client, tickDelta, now);
         if (settings.enabled("breadcrumbs") && crumbs.size() > 1 && (!client.options.getPerspective().isFirstPerson() || settings.on("breadcrumbs.firstperson"))) breadcrumbs();
         if (Visuals.customChunks() && (now - Visuals.chunkFrame < 250 || settings.get("chunkborders.show").equals("always"))) chunkBorders(client, now);
-        if (Visuals.customHitboxes() && now - Visuals.hitboxFrame < 250) hitboxes(client, tickDelta, now);
+        if (Visuals.customHitboxes() && (now - Visuals.hitboxFrame < 250 || settings.get("hitboxes.show").equals("always"))) hitboxes(client, tickDelta, now);
         if (settings.enabled("crystalaura")) {
             fxAlpha = settings.number("crystalaura.opacity") / 100f;
             fxGlow = settings.number("crystalaura.glow") / 100f;
@@ -525,6 +555,8 @@ final class WorldFx {
                 fxLine = 1;
             }
         }
+        Visuals.trajectoryDistance = -1;
+        if (settings.enabled("trajectories")) trajectory(client, tickDelta);
         if (settings.enabled("particles")) particles(now);
         if (settings.enabled("stardust")) dust(now);
         if (settings.enabled("trails")) {
@@ -533,10 +565,10 @@ final class WorldFx {
         }
         if (settings.enabled("hat")) hats(client, tickDelta);
         if (settings.enabled("headwear") && settings.on("headwear.particles") && !client.options.getPerspective().isFirstPerson() && !fallen(client.player)) headset(client, tickDelta, now);
-        if (settings.enabled("blockoverlay") && client.crosshairTarget instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
+        if (settings.enabled("blockoverlay") && PreviewCam.studio() < 0.5f && client.crosshairTarget instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
             block(client, hit.getBlockPos(), now);
         }
-        if (settings.enabled("blockoutline") && client.crosshairTarget instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
+        if (settings.enabled("blockoutline") && PreviewCam.studio() < 0.5f && client.crosshairTarget instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
             outline(client, hit.getBlockPos());
         }
         if (settings.enabled("chestview") && settings.on("chestview.highlight")) chest(client, now);
@@ -560,6 +592,7 @@ final class WorldFx {
         if (!hitFx.isEmpty()) hitEffects(now);
         if (!deathMarks.isEmpty()) deathMarks(now);
         if (settings.enabled("picture")) pictures(client, tickDelta, now);
+        if (settings.enabled("shulker") && (settings.on("shulker.ground") || settings.on("shulker.hands"))) shulkerTags(client, tickDelta);
         RwHelper.Drop drop = RwHelper.active() && settings.on("rwhelper.rwbeacon") ? RwHelper.drop(now) : null;
         if (drop != null && drop.at() != null) // die Höhe nennt der Server nicht: auf Augenhöhe
             beacon(new Vec3d(drop.at()[0] + 0.5, eye.y - 1.6, drop.at()[1] + 0.5), settings.color("rwhelper.color"), Ui.Icon.CHEST, drop.name(), now, 1);
@@ -607,6 +640,7 @@ final class WorldFx {
     /** Diese Gestalt zeichnet gerade ein Kill-Effekt (in Stücken) oder die Vorschau davon: das Spiel lässt sie weg */
     boolean fallen(Entity entity) {
         long now = System.currentTimeMillis();
+        if (PreviewCam.empty && entity == MinecraftClient.getInstance().player) return true;
         if ("killfx".equals(PreviewCam.stage) && entity == MinecraftClient.getInstance().player) return stageAge(now) < stageLoop("killfx") - 1000;
         if (kills.isEmpty() || !(entity instanceof LivingEntity living) || !living.isDead()) return false;
         String style = settings.get("killfx.style");
@@ -2396,6 +2430,54 @@ final class WorldFx {
     /** Schriftgröße der Lebens-Anzeigen in der Welt: groß gerastert, dann klein gezeichnet, damit die Kanten scharf bleiben */
     private static final int HP_FONT = 48;
 
+    /**
+     * Lebensänderung als ruhige Zahl in der WhiteVisuals-Schrift („−3.5“, „+2“): kurz eingeblendet, steigt sanft auf und läuft aus.
+     * Darunter ein feiner Strich, dessen Länge der Menge entspricht. Keine Umrisse, kein Leuchten.
+     */
+    private void damages(long now) {
+        int hurt = settings.color("damagenumbers.color"), healColor = settings.color("damagenumbers.healcolor");
+        damages.removeIf(damage -> now - damage.born > 1300);
+        var font = MinecraftClient.getInstance().textRenderer;
+        org.joml.Quaternionf facing = MinecraftClient.getInstance().gameRenderer.getCamera().getRotation();
+        for (Damage damage : damages) {
+            double age = (now - damage.born) / 1300.0, ease = 1 - Math.pow(1 - age, 3);
+            float alpha = (float) (Math.min(1, age / 0.06) * Math.min(1, (1 - age) / 0.4));
+            double amount = Double.parseDouble(damage.text), grow = 1 + Math.min(0.45, amount / 24);
+            double height = 0.17 * grow * (age < 0.1 ? 1.12 - 0.12 * age / 0.1 : 1); // kurzer Anschlag, dann ruhig
+            // Etwas zur Kamera hin, damit Feuer und Rüstung die Zahl nicht verdecken
+            Vec3d base = damage.at.add(0, ease * 0.45, 0);
+            base = base.add(eye.subtract(base).normalize().multiply(0.6));
+            int color = damage.heal ? healColor : hurt;
+            String label = (damage.heal ? "+" : "\u2013") + damage.text; // Halbgeviertstrich als Minus
+            net.minecraft.text.Text text = Ui.styled(label, true, HP_FONT);
+            float scale = (float) (height / HP_FONT), width = font.getWidth(text);
+            org.joml.Matrix4f matrix = new org.joml.Matrix4f(entry.getPositionMatrix())
+                .translate((float) (base.x - eye.x), (float) (base.y - eye.y), (float) (base.z - eye.z)).rotate(facing).scale(scale, -scale, scale);
+            int a = Math.max(4, Math.round(alpha * 255)) << 24;
+            // Schatten der Schrift (eine Rasterzeile versetzt, dunkel): auch vor hellem Himmel lesbar
+            font.draw(text, -width / 2, -HP_FONT * 0.65f, a | (color & 0xFFFFFF), true, matrix, consumers,
+                net.minecraft.client.font.TextRenderer.TextLayerType.NORMAL, 0, 0xF000F0);
+            // Die Schrift hat den Leucht-Puffer abgeschlossen: neu holen, sonst „Not building!“
+            buffer = consumers.getBuffer(RenderLayers.eyes(GLOW));
+            // Mengenstrich unter der Zahl, wächst mit dem Alter von der Mitte nach außen
+            double bar = Math.min(0.5, 0.06 + amount * 0.02) * Math.min(1, age / 0.25), y = -height * 0.55;
+            Vec3d mid = base.add(up.multiply(y));
+            line(mid.subtract(right.multiply(bar)), mid.add(right.multiply(bar)), 0.012, color, alpha * 0.8f);
+        }
+    }
+
+    private void digit(Vec3d corner, int mask, double size, int color, float alpha) {
+        double w = size * 0.8, h = size * 1.6;
+        Vec3d[] p = {corner.add(up.multiply(h)), corner.add(right.multiply(w)).add(up.multiply(h)), corner.add(up.multiply(h / 2)),
+            corner.add(right.multiply(w)).add(up.multiply(h / 2)), corner, corner.add(right.multiply(w))};
+        int[][] lines = {{0, 1}, {1, 3}, {3, 5}, {4, 5}, {2, 4}, {0, 2}, {2, 3}};
+        for (int i = 0; i < 7; i++) {
+            if ((mask & (1 << (6 - i))) == 0) continue;
+            line(p[lines[i][0]], p[lines[i][1]], size * 0.22, color, alpha * 0.35f);
+            line(p[lines[i][0]], p[lines[i][1]], size * 0.1, 0xFFFFFF, alpha);
+        }
+    }
+
     /** Welt-Partikel nahe beim Spieler: Art (kind 0 und 3…10) mit eigener Höhe, Drift und Größe */
     private Mote ambient(MinecraftClient client, String style, long now) {
         Vec3d feet = client.player.getEntityPos();
@@ -3009,7 +3091,7 @@ final class WorldFx {
     }
 
     private void skyPreset(long now) {
-        String preset = settings.get("sky.preset");
+        String preset = Visuals.skyPreset();
         if (!preset.equals(skyShown)) {
             skyShown = preset;
             skyChanged = now;
@@ -3549,6 +3631,142 @@ final class WorldFx {
             }
         } finally {
             buffer = consumers.getBuffer(RenderLayers.eyes(GLOW));
+        }
+    }
+
+    /* ---------- Flugbahn-Vorschau ---------- */
+
+    private record Throw(double speed, double gravity, double drag, float pitchOffset) {}
+
+    /** Was gerade geworfen oder geschossen würde; null = nichts */
+    private Throw throwOf(MinecraftClient client) {
+        var player = client.player;
+        for (var hand : net.minecraft.util.Hand.values()) {
+            var stack = player.getStackInHand(hand);
+            var item = stack.getItem();
+            boolean using = player.isUsingItem() && player.getActiveHand() == hand;
+            if (item instanceof net.minecraft.item.BowItem) {
+                if (!using || !settings.on("trajectories.bow")) continue;
+                float pull = net.minecraft.item.BowItem.getPullProgress(player.getItemUseTime());
+                if (pull >= 0.1f) return new Throw(pull * 3.0, 0.05, 0.99, 0);
+            } else if (item instanceof net.minecraft.item.CrossbowItem) {
+                if (net.minecraft.item.CrossbowItem.isCharged(stack) && settings.on("trajectories.crossbow")) return new Throw(3.15, 0.05, 0.99, 0);
+            } else if (item instanceof net.minecraft.item.TridentItem) {
+                if (using && player.getItemUseTime() >= 10 && settings.on("trajectories.trident")) return new Throw(2.5, 0.05, 0.99, 0);
+            } else if (item == net.minecraft.item.Items.ENDER_PEARL) {
+                if (settings.on("trajectories.pearl")) return new Throw(1.5, 0.03, 0.99, 0);
+            } else if (item == net.minecraft.item.Items.SNOWBALL || item == net.minecraft.item.Items.EGG
+                || item == net.minecraft.item.Items.BLUE_EGG || item == net.minecraft.item.Items.BROWN_EGG) {
+                if (settings.on("trajectories.throwables")) return new Throw(1.5, 0.03, 0.99, 0);
+            } else if (item == net.minecraft.item.Items.WIND_CHARGE) {
+                if (settings.on("trajectories.windcharge")) return new Throw(1.5, 0.0, 1.0, 0); // fliegt gerade, ohne Schwerkraft
+            } else if (item == net.minecraft.item.Items.SPLASH_POTION || item == net.minecraft.item.Items.LINGERING_POTION) {
+                if (settings.on("trajectories.potions")) return new Throw(0.5, 0.05, 0.99, -20);
+            } else if (item == net.minecraft.item.Items.EXPERIENCE_BOTTLE) {
+                if (settings.on("trajectories.xp")) return new Throw(0.7, 0.07, 0.99, -20);
+            } else if (item == net.minecraft.item.Items.FISHING_ROD && player.fishHook == null) {
+                if (settings.on("trajectories.rod")) return new Throw(0.95, 0.03, 0.92, 0);
+            }
+        }
+        return null;
+    }
+
+    /** Bahn wie im Spiel Schritt für Schritt (Tempo, Luftwiderstand, Schwerkraft); endet an Block oder Wesen */
+    private void trajectory(MinecraftClient client, float tickDelta) {
+        if (client.options.hudHidden) return;
+        Throw shot = throwOf(client);
+        if (shot == null) return;
+        var player = client.player;
+        String key = client.world.getTime() + ":" + Math.round(player.getYaw(tickDelta) * 4) + ":" + Math.round(player.getPitch(tickDelta) * 4) + ":" + shot;
+        if (!key.equals(pathKey)) {
+            pathKey = key;
+            simulate(client, shot, tickDelta);
+        }
+        if (pathLanded != null && pathPoints.size() > 1) {
+            Visuals.trajectoryDistance = player.getEntityPos().distanceTo(pathPoints.get(pathPoints.size() - 1));
+            Visuals.trajectorySeconds = (pathPoints.size() - 1) / 20.0;
+        }
+        drawPath();
+    }
+
+    private String pathKey;
+    private List<Vec3d> pathPoints = List.of();
+    private net.minecraft.util.hit.HitResult pathLanded;
+
+    private void simulate(MinecraftClient client, Throw shot, float tickDelta) {
+        var player = client.player;
+        double yaw = Math.toRadians(player.getYaw(tickDelta)), pitch = Math.toRadians(player.getPitch(tickDelta) + shot.pitchOffset);
+        Vec3d velocity = new Vec3d(-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiply(shot.speed);
+        Vec3d own = player.getVelocity();
+        velocity = velocity.add(own.x, player.isOnGround() ? 0 : own.y, own.z);
+        Vec3d position = player.getLerpedPos(tickDelta).add(0, player.getStandingEyeHeight() - 0.1, 0);
+        List<Vec3d> points = new ArrayList<>();
+        points.add(position);
+        net.minecraft.util.hit.HitResult landed = null;
+        for (int tick = 0; tick < 200 && landed == null; tick++) {
+            Vec3d next = position.add(velocity);
+            var block = client.world.raycast(new net.minecraft.world.RaycastContext(position, next, net.minecraft.world.RaycastContext.ShapeType.COLLIDER,
+                net.minecraft.world.RaycastContext.FluidHandling.NONE, player));
+            if (block.getType() != HitResult.Type.MISS) {
+                next = block.getPos();
+                landed = block;
+            }
+            Box sweep = new Box(position, next).expand(0.3);
+            for (Entity other : client.world.getOtherEntities(player, sweep, e -> e.isAlive() && e.canHit() && !e.isSpectator())) {
+                var crossing = other.getBoundingBox().expand(0.3).raycast(position, next);
+                if (crossing.isPresent()) {
+                    next = crossing.get();
+                    landed = new net.minecraft.util.hit.EntityHitResult(other, next);
+                    break;
+                }
+            }
+            points.add(next);
+            position = next;
+            velocity = velocity.multiply(shot.drag).add(0, -shot.gravity, 0);
+            if (position.y < client.world.getBottomY() - 8) break;
+        }
+        pathPoints = points;
+        pathLanded = landed;
+    }
+
+    private void drawPath() {
+        List<Vec3d> points = pathPoints;
+        var landed = pathLanded;
+        if (points.size() < 2) return;
+        int first = settings.color("trajectories.color"), last = settings.color("trajectories.color2");
+        // Linie: ab etwa 1,2 Blöcken vor dem Auge, damit nichts direkt vor der Kamera liegt
+        double travelled = 0;
+        for (int i = 1; i < points.size(); i++) {
+            Vec3d a = points.get(i - 1), b = points.get(i);
+            travelled += a.distanceTo(b);
+            if (travelled < 2.5) continue;
+            float k = i / (float) points.size();
+            int tone = Ui.mix(first, last, k);
+            // nah an der Kamera dünner, sonst wirkt die Linie wie ein breiter Lichtkegel
+            double near = Math.min(1, a.distanceTo(eye) / 8);
+            float appear = (float) Math.min(1, (travelled - 2.5) / 2);
+            line(a, b, 0.08 * near + 0.01, tone, 0.2f * appear);
+            line(a, b, 0.022 * near + 0.006, Ui.mix(tone, 0xFFFFFF, 0.4f), 0.9f * appear);
+        }
+        if (landed == null || !settings.on("trajectories.marker")) return;
+        Vec3d end = points.get(points.size() - 1);
+        Vec3d normal = landed instanceof net.minecraft.util.hit.BlockHitResult blockHit
+            ? Vec3d.of(blockHit.getSide().getVector()) : eye.subtract(end).normalize();
+        Vec3d u = normal.crossProduct(Math.abs(normal.y) > 0.9 ? new Vec3d(1, 0, 0) : new Vec3d(0, 1, 0)).normalize(), v = normal.crossProduct(u).normalize();
+        Vec3d centre = end.add(normal.multiply(0.02));
+        double pulse = 0.35 + 0.05 * Math.sin(System.currentTimeMillis() / 180.0);
+        for (int i = 0; i < 40; i++) {
+            double a = Math.PI * 2 * i / 40, b = Math.PI * 2 * (i + 1) / 40;
+            line(centre.add(u.multiply(Math.cos(a) * pulse)).add(v.multiply(Math.sin(a) * pulse)),
+                centre.add(u.multiply(Math.cos(b) * pulse)).add(v.multiply(Math.sin(b) * pulse)), 0.035, last, 0.95f);
+        }
+        orb(centre, 0.45, last, 0.35f);
+        orb(centre, 0.1, 0xFFFFFF, 0.95f);
+        if (landed instanceof net.minecraft.util.hit.EntityHitResult entityHit) {
+            Box box = entityHit.getEntity().getBoundingBox().expand(0.05);
+            Vec3d[] c = new Vec3d[8];
+            for (int i = 0; i < 8; i++) c[i] = new Vec3d((i & 1) == 0 ? box.minX : box.maxX, (i & 2) == 0 ? box.minY : box.maxY, (i & 4) == 0 ? box.minZ : box.maxZ);
+            for (int i = 0; i < 8; i++) for (int bit : CUBE_BITS) if ((i & bit) == 0) line(c[i], c[i | bit], 0.025, last, 0.8f);
         }
     }
 
@@ -4444,6 +4662,34 @@ final class WorldFx {
         return java.awt.Color.HSBtoRGB((float) (hue % 1.0), 0.7f, 1f) & 0xFFFFFF;
     }
 
+    /* ---------- Lebensbalken ---------- */
+
+    /** Kompakter Balken über dem Kopf: Ziel oder alle Spieler in der Nähe; Tiefentest wie die Welt, also nie durch Wände */
+    private void healthBars(MinecraftClient client, float tickDelta) {
+        int color = settings.color("healthbar.color");
+        if (settings.get("healthbar.show").equals("players")) {
+            for (Entity entity : near) {
+                if (entity instanceof net.minecraft.entity.player.PlayerEntity player && player != client.player && !player.isInvisible()
+                    && player.squaredDistanceTo(client.player) < 32 * 32) healthBar(player, tickDelta, color);
+            }
+        } else {
+            LivingEntity target = Stats.target();
+            if (target != null && target != client.player && !target.isInvisible()) healthBar(target, tickDelta, color);
+        }
+    }
+
+    private void healthBar(LivingEntity entity, float tickDelta, int color) {
+        Vec3d top = entity.getLerpedPos(tickDelta).add(0, entity.getHeight() + 0.28, 0);
+        double width = 0.8;
+        float share = Math.max(0, Math.min(1, entity.getHealth() / Math.max(1, entity.getMaxHealth())));
+        float extra = Math.min(1, entity.getAbsorptionAmount() / Math.max(1, entity.getMaxHealth()));
+        Vec3d left = top.subtract(right.multiply(width / 2)), end = left.add(right.multiply(width));
+        line(left, end, 0.09, 0x101014, 0.75f);
+        line(left, left.add(right.multiply(width * share)), 0.06, color, 1f);
+        if (extra > 0) line(left, left.add(right.multiply(width * extra)), 0.03, 0xFFD23F, 1f);
+        orb(left.add(right.multiply(width * share)), 0.08, Ui.mix(color, 0xFFFFFF, 0.5f), 0.8f);
+    }
+
     /* ---------- Block abbauen / setzen ---------- */
 
     private record Burst(BlockPos pos, long born, boolean broken) {}
@@ -4558,6 +4804,63 @@ final class WorldFx {
         for (int i = 0; i < 36; i++) {
             double a = Math.PI * 2 * i / 36, b = Math.PI * 2 * (i + 1) / 36;
             line(centre.add(Math.cos(a) * r, 0, Math.sin(a) * r), centre.add(Math.cos(b) * r, 0, Math.sin(b) * r), width, color, alpha);
+        }
+    }
+
+    /* ---------- Eigene Enderperlen im Flug: Landepunkt und Countdown ---------- */
+
+    private record Pearl(Entity entity, Vec3d landing, int ticks) {}
+    private final List<Pearl> pearls = new ArrayList<>();
+
+    /** Pro Tick: eigene Perlen (nur die vom Spieler geworfenen) mit derselben Physik weiterrechnen wie das Spiel */
+    private void trackPearls(MinecraftClient client) {
+        pearls.clear();
+        if (!settings.enabled("trajectories") || !settings.on("trajectories.info")) return;
+        for (Entity entity : near) {
+            if (!(entity instanceof net.minecraft.entity.projectile.thrown.EnderPearlEntity pearl) || pearl.getOwner() != client.player) continue;
+            Vec3d position = pearl.getEntityPos(), velocity = pearl.getVelocity();
+            int ticks = 0;
+            Vec3d landing = null;
+            while (ticks < 200 && landing == null) {
+                Vec3d next = position.add(velocity);
+                var hit = client.world.raycast(new net.minecraft.world.RaycastContext(position, next, net.minecraft.world.RaycastContext.ShapeType.COLLIDER,
+                    net.minecraft.world.RaycastContext.FluidHandling.NONE, pearl));
+                if (hit.getType() != HitResult.Type.MISS) landing = hit.getPos();
+                position = next;
+                velocity = velocity.multiply(0.99).add(0, -0.03, 0);
+                ticks++;
+            }
+            if (landing != null) pearls.add(new Pearl(pearl, landing, ticks));
+        }
+    }
+
+    private void pearls(MinecraftClient client, float tickDelta) {
+        int color = settings.color("trajectories.color2");
+        for (Pearl pearl : pearls) {
+            if (pearl.entity.isRemoved()) continue;
+            double seconds = Math.max(0, (pearl.ticks - tickDelta) / 20.0);
+            String text = String.format(java.util.Locale.ROOT, "%.1f", seconds);
+            Vec3d at = pearl.entity.getLerpedPos(tickDelta).add(0, 0.45, 0);
+            double size = 0.12, total = 0;
+            for (char ch : text.toCharArray()) total += ch == '.' ? 0.35 : 1.25;
+            double cursor = -total * size / 2;
+            for (char ch : text.toCharArray()) {
+                if (ch == '.') {
+                    orb(at.add(right.multiply(cursor + size * 0.15)), size * 0.12, 0xFFFFFF, 1f);
+                    cursor += 0.35 * size;
+                    continue;
+                }
+                digit(at.add(right.multiply(cursor)), DIGITS[ch - '0'], size, color, 1f);
+                cursor += 1.25 * size;
+            }
+            // Landepunkt: pulsierender Ring
+            double r = 0.35 + 0.05 * Math.sin(System.currentTimeMillis() / 150.0);
+            Vec3d ground = pearl.landing.add(0, 0.03, 0);
+            for (int i = 0; i < 32; i++) {
+                double a = Math.PI * 2 * i / 32, b = Math.PI * 2 * (i + 1) / 32;
+                line(ground.add(Math.cos(a) * r, 0, Math.sin(a) * r), ground.add(Math.cos(b) * r, 0, Math.sin(b) * r), 0.035, color, 0.95f);
+            }
+            orb(ground, 0.4, color, 0.3f);
         }
     }
 
@@ -5159,7 +5462,7 @@ final class WorldFx {
             case "jump" -> 500 + Math.max(700, jumpLife());
             case "particles" -> 500 + Math.round(settings.number("particles.life"));
             case "totempop" -> 2700;
-            case "targetfx", "trails", "hitboxes" -> 0;
+            case "targetfx", "trails", "hitboxes", "healthbar" -> 0;
             default -> -1;
         };
     }
@@ -5200,6 +5503,7 @@ final class WorldFx {
                 staged(sparks, stageSparks, () -> particles(now));
             }
             case "targetfx" -> target(player, tickDelta, now);
+            case "healthbar" -> healthBar(player, tickDelta, settings.color("healthbar.color"));
             case "hitboxes" -> {
                 List<Entity> keep = near;
                 near = List.of(player);
@@ -7753,6 +8057,35 @@ final class WorldFx {
             line(top.add(right.multiply(-0.22)), top.add(right.multiply(0.22)), 0.05, Ui.mix(color, 0xFFFFFF, 0.5f), 0.9f * fade);
             orb(top, 0.55, color, 0.2f * fade);
             if (m.player()) tag(top.add(0, 0.45, 0), m.name(), color, 0.22);
+        }
+    }
+
+    /** Shulker-Inhalt in der Welt: über liegenden Shulkerkisten und über Spielern, die eine in der Hand halten */
+    private void shulkerTags(MinecraftClient client, float tickDelta) {
+        for (Entity e : near) {
+            net.minecraft.item.ItemStack stack = null;
+            double lift = 0.6;
+            if (e instanceof net.minecraft.entity.ItemEntity item && settings.on("shulker.ground")) stack = item.getStack();
+            else if (e instanceof net.minecraft.entity.player.PlayerEntity p && p != client.player && settings.on("shulker.hands")) {
+                stack = p.getMainHandStack();
+                lift = p.getHeight() + 0.75;
+            }
+            if (stack == null || e.squaredDistanceTo(client.player) > 24 * 24) continue;
+            var container = stack.get(net.minecraft.component.DataComponentTypes.CONTAINER);
+            if (container == null) continue;
+            java.util.Map<String, Integer> counts = new java.util.LinkedHashMap<>();
+            for (var inside : container.iterateNonEmpty()) counts.merge(inside.getName().getString(), inside.getCount(), Integer::sum);
+            if (counts.isEmpty()) continue;
+            Vec3d at = e.getLerpedPos(tickDelta).add(0, lift, 0);
+            int line = 0;
+            for (var entry : counts.entrySet()) {
+                if (line == 4) {
+                    tag(at.add(0, -line * 0.2, 0), "…", 0xFFFFFF, 0.16);
+                    break;
+                }
+                tag(at.add(0, -line * 0.2, 0), entry.getValue() + "× " + entry.getKey(), 0xFFFFFF, 0.16);
+                line++;
+            }
         }
     }
 

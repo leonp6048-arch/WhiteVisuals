@@ -490,6 +490,18 @@ public final class Settings {
         }
     }
 
+    /** Spielticks als m:ss */
+    static String duration(int ticks) {
+        int seconds = Math.max(0, ticks / 20);
+        return String.format("%d:%02d", seconds / 60, seconds % 60);
+    }
+
+    /** Wirkungsstufe 1 bis 10 als römische Zahl, darüber als Ziffer */
+    static String level(int amplifier) {
+        String[] roman = {"I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"};
+        return amplifier >= 0 && amplifier < roman.length ? roman[amplifier] : String.valueOf(amplifier + 1);
+    }
+
     /** Warnen, wenn höchstens zehn Prozent Haltbarkeit übrig sind */
     static boolean worn(int damage, int max) {
         return max > 0 && (max - damage) * 10 <= max;

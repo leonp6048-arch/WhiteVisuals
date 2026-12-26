@@ -82,6 +82,33 @@ final class PostShader {
         return ((fixed >> 8) << 16) | ((fixed & 255) << 8);
     }
 
+    /** Sekunden für ruhige Bewegungen, beginnt jede Stunde neu */
+    static float seconds() {
+        return FROZEN ? 15 : (System.currentTimeMillis() % 3_600_000L) / 1000f;
+    }
+
+    /** Platz für size Zahlen; die ersten 16 sind die Umkehrung der Blickmatrix (exact.glsl) */
+    static float[] view(int size) {
+        float[] values = new float[size];
+        Tags.unview().get(values);
+        return values;
+    }
+
+    static void color(float[] values, int at, int rgb) {
+        for (int i = 0; i < 3; i++) values[at + i] = ((rgb >> (16 - 8 * i)) & 255) / 255f;
+    }
+
+    /** Kommazahlen bitgenau als Werte der Parametertextur, zwei je Zahl (exact.glsl liest sie) */
+    static int[] exact(float... values) {
+        int[] out = new int[values.length * 2];
+        for (int i = 0; i < values.length; i++) {
+            int bits = Float.floatToIntBits(values[i]);
+            out[i * 2] = (bits >>> 16) << 8;
+            out[i * 2 + 1] = (bits & 0xFFFF) << 8;
+        }
+        return out;
+    }
+
     static int byteOf(float value) {
         return Math.round(Math.max(0, Math.min(1, value)) * 255);
     }

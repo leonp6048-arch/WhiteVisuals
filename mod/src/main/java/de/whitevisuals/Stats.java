@@ -119,6 +119,23 @@ public final class Stats {
         blocks++;
     }
 
+    /** Ganze Tage bis zum nächsten Datum; 0 am Tag selbst */
+    static long daysUntil(java.time.LocalDate today, int month, int day) {
+        java.time.LocalDate next = today.withDayOfMonth(1).withMonth(month).withDayOfMonth(day);
+        return java.time.temporal.ChronoUnit.DAYS.between(today, next.isBefore(today) ? next.plusYears(1) : next);
+    }
+
+    private static int jumps;
+
+    /** Sprünge seit dem Start des Spiels */
+    static int jumps() {
+        return jumps;
+    }
+
+    static void jumped() {
+        jumps++;
+    }
+
     static int hits() {
         return hits;
     }

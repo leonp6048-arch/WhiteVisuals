@@ -16,7 +16,8 @@ abstract class PrecipitationMixin {
     @Inject(method = "getPrecipitationAt", at = @At("RETURN"), cancellable = true)
     private void whitevisuals$kind(World world, BlockPos pos, CallbackInfoReturnable<Biome.Precipitation> info) {
         int mode = Visuals.weather();
-        if (mode == 3 || mode == 4) info.setReturnValue(Biome.Precipitation.SNOW);
+        if (de.whitevisuals.PreviewCam.studio() > 0.5f) info.setReturnValue(Biome.Precipitation.NONE); // kein Regen auf der Bühne
+        else if (mode == 3 || mode == 4) info.setReturnValue(Biome.Precipitation.SNOW);
         else if (mode == 1 || mode == 2) info.setReturnValue(Biome.Precipitation.RAIN);
     }
 }

@@ -197,7 +197,7 @@
   const SLIDES = [
     { id: 'hud', tags: ['Target HUD', 'Keybinds', 'FPS & Ping'], art: () => world(3, 0.25) + spot('tl', previews.watermark()) + spot('tr', previews.fps()) + spot('bl', previews.keys()) + spot('br', previews.targethud()) },
     { id: 'light', tags: ['Custom Fog', 'Sky', 'World Time'], art: () => world(8, 0.85) + spot('bl', rows([[t('pv.fog'), '85 %'], [t('pv.worldtime'), '18:00'], [t('pv.sky'), t('pv.dusk')]])) },
-    { id: 'fx', tags: ['Hit Particles', 'Critical Effects', 'Jump Circles'], art: () => world(5, 0.35) + spot('full', previews.particles()) + spot('tr', previews.crit()) + spot('bl', previews.jump()) },
+    { id: 'fx', tags: ['Hit Particles', 'Damage Numbers', 'Jump Circles'], art: () => world(5, 0.35) + spot('full', previews.particles()) + spot('tr', previews.damage()) + spot('bl', previews.jump()) },
     { id: 'anim', tags: ['ViewModel', 'Swing', 'Aspect Ratio'], art: () => world(11, 0.3) + previews.viewmodel() },
     { id: 'perf', tags: ['No Render', 'FPS', 'Frametime'], art: () => world(2, 0.1) + spot('full', previews.boost()) + spot('tr', previews.fps()) },
   ];

@@ -17,6 +17,8 @@ public final class PreviewCam {
     static String stage;
     static long since;
     private static long arrived;
+    /** Die Figur kommt aus dem Menü (Flug-Vorschau): der Spieler in der Welt bleibt weg */
+    static boolean empty;
     /** Von Hand gedreht (Grad) */
     static float turn;
 
@@ -44,6 +46,20 @@ public final class PreviewCam {
         middle += (centre - middle) * 0.2f;
     }
 
+    /** Bühne statt Welt, 0 bis 1. Mit Shaderpack bleibt die Welt: dort zeichnet Iris in eigene Bilder */
+    public static float studio() {
+        return before == null || HandShader.irisPack() ? 0 : MathHelper.clamp(way * 2.2f - 0.7f, 0, 1);
+    }
+
+    /** Auf der Bühne steht nur der eigene Spieler */
+    public static boolean hides(Entity entity) {
+        return studio() > 0.5f && entity != MinecraftClient.getInstance().player;
+    }
+
+    static float middle() {
+        return middle;
+    }
+
     static void hide() {
         on = false;
         stage = null;
@@ -62,6 +78,7 @@ public final class PreviewCam {
             before = null;
             frame = 0;
             turn = 0;
+            empty = false;
             return false;
         }
         float k = way * way * way * (way * (way * 6 - 15) + 10);
@@ -73,6 +90,10 @@ public final class PreviewCam {
         Vec3d pivot = eye.lerp(player.getLerpedPos(tickProgress).add(0, player.getHeight() * 0.52, 0), k);
         Vec3d right = new Vec3d(-Math.cos(Math.toRadians(yaw)), 0, -Math.sin(Math.toRadians(yaw)));
         Vec3d wanted = pivot.subtract(Vec3d.fromPolar(pitch, yaw).multiply(far)).add(right.multiply(-middle * far * half * ratio * k));
+        if (studio() > 0.5f) { // die Bühne hat keine Wände
+            pos = wanted;
+            return true;
+        }
         // nie durch Wände; auf derselben Geraden bleibt der Spieler an seiner Stelle im Bild
         var hit = player.getEntityWorld().raycast(new net.minecraft.world.RaycastContext(pivot, wanted, net.minecraft.world.RaycastContext.ShapeType.VISUAL,
             net.minecraft.world.RaycastContext.FluidHandling.NONE, player));

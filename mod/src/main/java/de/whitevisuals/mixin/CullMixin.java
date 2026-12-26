@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 abstract class CullMixin {
     @Inject(method = "shouldRender", at = @At("RETURN"), cancellable = true)
     private void whitevisuals$cull(Entity entity, Frustum frustum, double x, double y, double z, CallbackInfoReturnable<Boolean> info) {
-        if (Visuals.fallen(entity)) { // Kill-Effekt zeichnet die Gestalt selbst (in Stücken)
+        if (de.whitevisuals.PreviewCam.hides(entity) || Visuals.fallen(entity)) { // Kill-Effekt zeichnet die Gestalt selbst (in Stücken)
             info.setReturnValue(false);
             return;
         }

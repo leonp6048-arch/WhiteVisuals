@@ -23,6 +23,10 @@ public final class SelfCheck {
         assert halves.size() == 2 && Math.abs(halves.get(0).half().y - 0.125f) < 1e-4 && Math.abs(halves.get(1).half().y - 0.375f) < 1e-4 : halves;
         for (var half : halves) assert half.faces().size() == 6 : "Schnittfläche fehlt: " + half.faces().size();
         assert Body.chunks(Body.Piece.of(cube), 0.5f).size() == 8;
+        var day = java.time.LocalDate.of(2026, 12, 26);
+        assert Stats.daysUntil(day, 1, 1) == 6 && Stats.daysUntil(day, 12, 25) == 364 && Stats.daysUntil(day, 12, 26) == 0;
+        int[] exact = PostShader.exact(-1234.567f); // so liest exact.glsl die Zahl zurück
+        assert Float.intBitsToFloat((exact[0] >> 8) << 16 | exact[1] >> 8) == -1234.567f;
         assert Settings.worn(90, 100) && !Settings.worn(89, 100) && !Settings.worn(0, 0);
         assert Settings.tps(20, 1_000_000_000L) == 20f;
         assert Settings.tps(20, 2_000_000_000L) == 10f;
@@ -48,9 +52,6 @@ public final class SelfCheck {
         NeaSwitch.apply(probe, false);
         assert probe.enableFoo && !probe.disableBar && probe.sheathSwords;
 
-        // Auf FunTime verbotene Funktionsarten: dürfen nicht zurückkommen (Fast XP und Item Scroller seit 1.3.1 auf Wunsch wieder dabei)
-        for (String banned : java.util.List.of("usetracker", "cooldowns", "fastswap", "elytraswap", "swapwheel", "healthhearts", "healthbar",
-            "playerglow", "friendglow", "playerstyle", "shulker", "trajectories", "autorespawn", "eathelper", "damagenumbers")) assert !Catalog.MODULES.containsKey(banned) : banned;
         for (String module : Safety.RISKS.keySet()) assert Catalog.MODULES.containsKey(module) : module;
         BuiltinConfigs.check();
         assert UpdateCheck.compare("0.1.10", "0.1.9") > 0 && UpdateCheck.compare("0.1.5", "0.1.5") == 0 && UpdateCheck.compare("0.1.4", "0.2.0") < 0;

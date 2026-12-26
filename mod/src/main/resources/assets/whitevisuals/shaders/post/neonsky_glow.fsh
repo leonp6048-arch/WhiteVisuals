@@ -13,6 +13,7 @@ void main() {
     float size = skyShare(3), time = skyTime();
     vec3 sky = vec3(0.0);
     if (mode == 4) sky = sunset(d, size);
+    else if (mode == 8) sky = auroraDay(d, size, time);
     else if (mode == 0 || d.y < -0.16) sky = vec3(0.0); // unter dem Horizont ist jeder Himmel schwarz
     else if (mode == 1) sky = aurora(d, size, time);
     else if (mode == 2) sky = nebula(d, time);

@@ -50,14 +50,25 @@ public final class Visuals {
         sunAngle = angle;
     }
 
+    /** Himmel des Moduls „Nordlicht-Tag“; geht vor dem Himmel aus „sky“ */
+    static final String DAY = "auroraday";
+
+    static boolean skyOn() {
+        return on(DAY) || on("sky");
+    }
+
+    static String skyPreset() {
+        return on(DAY) ? DAY : settings.get("sky.preset");
+    }
+
     /** Himmelsfarbe als ARGB */
     public static int sky(int original) {
-        return on("sky") ? 0xFF000000 | skyColor() : original;
+        return skyOn() ? 0xFF000000 | skyColor() : original;
     }
 
     /** Die Glas-Aurora bringt ihren hellen Himmel mit; alle anderen liegen auf der gewählten Farbe */
     private static int skyColor() {
-        if (NeonSky.is(settings.get("sky.preset"))) return 0; // Neon braucht einen schwarzen Grund
+        if (NeonSky.is(skyPreset())) return 0; // Neon braucht einen schwarzen Grund
         return switch (settings.get("sky.preset")) {
             case "skglass" -> settings.on("sky.custom") ? Ui.mix(settings.color("sky.primary"), 0xFFFFFF, 0.2f) : 0xA3B8FA;
             case "frostdawn" -> settings.on("sky.custom") ? settings.color("sky.primary") : 0x8C9AE2; // Nebel wird daraus ein heller Lavendel-Dunst
@@ -67,9 +78,9 @@ public final class Visuals {
 
     /** Färbt den Nebel ein; Helligkeit folgt nicht mehr der Tageszeit, die Farbe ist genau die gewählte. */
     public static void fogColor(Vector4f color) {
-        if (!on("fog") && !on("sky")) return;
+        if (!on("fog") && !skyOn()) return;
         // Nur Himmel an: der Horizont nimmt die etwas hellere Himmelsfarbe, sonst steht ein dunkler Himmel über hellem Nebel (harte Kante)
-        int rgb = on("fog") ? settings.color("fog.fog") : NeonSky.is(settings.get("sky.preset")) ? 0 : Ui.mix(skyColor(), 0xFFFFFF, settings.get("sky.preset").equals("frostdawn") ? 0.42f : 0.14f);
+        int rgb = on("fog") ? settings.color("fog.fog") : on(DAY) ? Ui.mix(settings.color("auroraday.color"), 0xFFFFFF, 0.8f) : NeonSky.is(settings.get("sky.preset")) ? 0 : Ui.mix(skyColor(), 0xFFFFFF, settings.get("sky.preset").equals("frostdawn") ? 0.42f : 0.14f);
         color.set(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, color.w);
     }
 
@@ -96,7 +107,7 @@ public final class Visuals {
     public static float fogDistance() {
         float distance = on("fog") ? Math.min(1f, settings.number("fog.fogdistance") / 100f) : 1f;
         if (!season().equals("off")) distance *= 1 - settings.number("seasons." + season() + "fog") / 100f * 0.75f;
-        if (!on("fog") && on("sky") && settings.get("sky.preset").equals("frostdawn")) distance *= 0.6f; // dichter Dunst: Ferne löst sich im Himmel auf
+        if (!on("fog") && skyOn() && skyPreset().equals("frostdawn")) distance *= 0.6f; // dichter Dunst: Ferne löst sich im Himmel auf
         return distance;
     }
 
@@ -112,6 +123,7 @@ public final class Visuals {
                 default -> 2000; // Vormittag
             };
         }
+        if (on(DAY) && settings.on("auroraday.asday")) return 6000;
         if (!on("sky")) return original;
         return switch (settings.get("sky.time")) {
             case "sunrise" -> 23000;
@@ -131,6 +143,7 @@ public final class Visuals {
      * und folgt dem Licht weich, damit Höhlen nicht flackern.
      */
     public static float gamma(float original) {
+        if (PreviewCam.studio() > 0.5f) return Math.max(original, 8); // Bühne der Vorschau ist immer hell
         if (!on("bright")) return original;
         float strength = settings.number("bright.strength") / 100f * 15f;
         if (!settings.get("bright.mode").equals("adaptive")) return Math.max(original, strength);
@@ -216,6 +229,15 @@ public final class Visuals {
     /** Für den Spieltest: Benachrichtigung wie nach einem Tastendruck, Auswahlrad öffnen */
     public static void testToggle(String module, boolean on) {
         Hud.toggled(module, on);
+    }
+
+    public static void testWheel(String kind) {
+        net.minecraft.client.MinecraftClient.getInstance().setScreen(new SwapWheelScreen(kind, 0));
+    }
+
+    /** Für den Spieltest: diese Sorte wie im Auswahlrad gewählt */
+    public static void testPick(net.minecraft.item.ItemStack stack) {
+        SwapWheelScreen.pick(net.minecraft.client.MinecraftClient.getInstance(), stack);
     }
 
     public static void testWaypoint(net.minecraft.util.math.Vec3d at) {
@@ -355,7 +377,7 @@ public final class Visuals {
 
     /** Modul „nosky“: dieser Teil des Himmels (clouds, sun, moon, stars, sunset) wird nicht gezeichnet */
     public static boolean noSky(String part) {
-        if (part.equals("sunset") && on("sky") && NeonSky.is(settings.get("sky.preset"))) return true;
+        if (part.equals("sunset") && skyOn() && NeonSky.is(skyPreset())) return true;
         return on("nosky") && settings.on("nosky.no" + part)
                 || (part.equals("sun") || part.equals("moon")) && (on("atmosphere") || !season().equals("off"));
     }
@@ -614,6 +636,57 @@ public final class Visuals {
     }
 
 
+    /**
+     * Eat Helper: Farbe für ein Inventarfach oder 0. Kritisch wenig Leben (≤ 3 Herzen): verzauberter Goldapfel,
+     * wenig Leben (≤ 6 Herzen): Goldapfel, Hunger: alles Essbare.
+     */
+    public static int eatHint(net.minecraft.item.ItemStack stack) {
+        var player = net.minecraft.client.MinecraftClient.getInstance().player;
+        if (!on("eathelper") || player == null || stack.isEmpty()) return 0;
+        float health = player.getHealth() + player.getAbsorptionAmount();
+        if (stack.isOf(net.minecraft.item.Items.ENCHANTED_GOLDEN_APPLE)) return health <= settings.number("eathelper.egapplehp") ? settings.color("eathelper.egapple") : 0;
+        if (stack.isOf(net.minecraft.item.Items.GOLDEN_APPLE)) return health <= settings.number("eathelper.gapplehp") ? settings.color("eathelper.gapple") : 0;
+        if (player.getHungerManager().getFoodLevel() > settings.number("eathelper.hunger")) return 0;
+        float value = foodValue(stack);
+        if (value <= 0) return 0;
+        if (settings.on("eathelper.best")) {
+            // bestes Essen einmal je Tick bestimmen, nicht für jedes Fach neu
+            if (bestFoodTick != player.age) {
+                bestFoodTick = player.age;
+                bestFood = 0;
+                for (int slot = 0; slot < 41; slot++) bestFood = Math.max(bestFood, foodValue(player.getInventory().getStack(slot)));
+            }
+            if (value < bestFood) return 0;
+        }
+        return settings.color("eathelper.color");
+    }
+
+    private static int bestFoodTick = -1;
+    private static float bestFood;
+
+    /** Hunger plus Sättigung; 0 = kein Essen oder eines, das schadet */
+    private static float foodValue(net.minecraft.item.ItemStack stack) {
+        var food = stack.get(net.minecraft.component.DataComponentTypes.FOOD);
+        if (food == null || stack.isOf(net.minecraft.item.Items.GOLDEN_APPLE) || stack.isOf(net.minecraft.item.Items.ENCHANTED_GOLDEN_APPLE)
+            || stack.isOf(net.minecraft.item.Items.ROTTEN_FLESH) || stack.isOf(net.minecraft.item.Items.POISONOUS_POTATO)
+            || stack.isOf(net.minecraft.item.Items.SPIDER_EYE) || stack.isOf(net.minecraft.item.Items.PUFFERFISH) || stack.isOf(net.minecraft.item.Items.CHICKEN)) return 0;
+        return food.nutrition() + food.saturation();
+    }
+
+    /** Eat Helper hinter einem Fach zeichnen: Füllung, Rahmen, Schein oder Ecken, auf Wunsch pulsierend */
+    public static void eatMark(net.minecraft.client.gui.DrawContext context, float x, float y, float size, int color) {
+        float pulse = settings.on("eathelper.pulse") ? 0.7f + 0.3f * (float) Math.sin(System.currentTimeMillis() / 260.0) : 1;
+        switch (settings.get("eathelper.style")) {
+            case "ehframe" -> Ui.outline(context, x, y, size, size, 3, Ui.alpha(color, 0.95f * pulse));
+            case "ehglow" -> Hud.glow(context, x + 1, y + 1, size - 2, size - 2, 3, color, 0.75f * pulse);
+            case "ehdot" -> Ui.round(context, x + size - 5, y + 1, 4, 4, 2, Ui.alpha(color, pulse));
+            default -> {
+                Ui.round(context, x, y, size, size, 3, Ui.alpha(color, 0.38f * pulse));
+                Ui.outline(context, x, y, size, size, 3, Ui.alpha(color, 0.9f * pulse));
+            }
+        }
+    }
+
     private static long motionFrame;
 
     /**
@@ -696,11 +769,50 @@ public final class Visuals {
         if (++sightTick % 600 == 0) sight.clear(); // alte Einträge entfernter Wesen loswerden
         boolean firstPerson = client.options.getPerspective().isFirstPerson();
         net.minecraft.entity.LivingEntity target = Stats.target();
+        if (on("playerglow")) {
+            switch (settings.get("playerglow.scope")) {
+                case "self" -> { if (!firstPerson) next.put(client.player.getId(), glowColor(client.player) & 0xFEFFFF); } // gerades Rot
+                case "players" -> {
+                    for (var player : client.world.getPlayers()) {
+                        if (player == client.player ? !firstPerson : player.squaredDistanceTo(client.player) < 48 * 48 && visible(client, player)) next.put(player.getId(), glowColor(player) & 0xFEFFFF);
+                    }
+                }
+                case "plmobs" -> { // Spieler und Mobs in Sichtweite
+                    for (var entity : client.world.getEntities()) {
+                        if (!(entity instanceof net.minecraft.entity.LivingEntity living) || entity instanceof net.minecraft.entity.decoration.ArmorStandEntity || !living.isAlive()) continue;
+                        if (entity == client.player ? !firstPerson : entity.squaredDistanceTo(client.player) < 48 * 48 && visible(client, entity)) next.put(entity.getId(), glowColor(entity) & 0xFEFFFF);
+                    }
+                }
+                default -> { if (target != null && target != client.player) next.put(target.getId(), glowColor(target) & 0xFEFFFF); } // Ziel: Spieler oder Mob
+            }
+        }
+        // Freunde-Leuchten: nur sichtbare Freunde (Sichtlinie), Gruppe auf Wunsch in ihrer Farbe
+        java.util.Set<Integer> glowingFriends = new java.util.HashSet<>();
+        if (on("friendglow")) {
+            for (var player : client.world.getPlayers()) {
+                if (player == client.player || player.squaredDistanceTo(client.player) > 64 * 64) continue;
+                String name = player.getGameProfile().name();
+                boolean member = OnlineClient.online != null && OnlineClient.online.groupMember(name) != null && settings.on("friendglow.group");
+                if (!member && !(friends != null && friends.isFriend(name)) && !OnlineClient.close(player)) continue;
+                if (!visible(client, player)) continue;
+                next.put(player.getId(), friendColor(player, member) & 0xFEFFFF);
+                glowingFriends.add(player.getId());
+            }
+        }
+        // Feuer-Leuchten lässt leuchtende Freunde aus, sonst überdeckt es ihr Freunde-Leuchten
         net.minecraft.entity.Entity burning = null; // die größte brennende Gestalt im Bild
         if (on("fireaura")) {
             int base = settings.color("fireaura.color"), hit = settings.color("fireaura.hit");
-            if (settings.get("fireaura.who").equals("target")) {
-                var shown = target != null && target != client.player ? target : null;
+            if (settings.get("fireaura.who").equals("players")) {
+                for (var player : client.world.getPlayers()) {
+                    if (player != client.player && !glowingFriends.contains(player.getId()) && player.squaredDistanceTo(client.player) < 40 * 40 && visible(client, player)) {
+                        next.put(player.getId(), (player == target ? Ui.mix(base, hit, Stats.hitFade()) : base) | 0x010000);
+                        if (burning == null || apparent(client, player) > apparent(client, burning)) burning = player;
+                    }
+                }
+                fireShow = 1;
+            } else if (settings.get("fireaura.who").equals("target")) {
+                var shown = target != null && target != client.player && !glowingFriends.contains(target.getId()) ? target : null;
                 // weich ein- und ausblenden, beim Zielwechsel erst aus, dann ein
                 long now = System.currentTimeMillis();
                 float dt = fireShowAt == 0 ? 0 : Math.min(0.1f, (now - fireShowAt) / 1000f);
@@ -763,6 +875,34 @@ public final class Visuals {
         return Math.round(Math.clamp((value + 2) / 5, 0f, 1f) * 65535);
     }
 
+    /** Spieler-Leuchten: Basic (weiß), eigene Farbe, Regenbogen (läuft), Teamfarbe (sonst eigene) */
+    private static int glowColor(net.minecraft.entity.Entity entity) {
+        return switch (settings.get("playerglow.colormode")) {
+            case "basic" -> 0xFFFFFF;
+            case "rainbow" -> java.awt.Color.HSBtoRGB((System.currentTimeMillis() % 4000) / 4000f + entity.getId() * 0.13f, 0.75f, 1f) & 0xFFFFFF;
+            case "team" -> entity.getTeamColorValue() != 0xFFFFFF ? entity.getTeamColorValue() : settings.color("playerglow.color");
+            default -> settings.color("playerglow.color");
+        };
+    }
+
+    /** Freunde: eigene Farbe, atmend, Regenbogen; Gruppenmitglieder in der Gruppenfarbe */
+    private static int friendColor(net.minecraft.entity.Entity entity, boolean member) {
+        int color = settings.color("friendglow.color");
+        if (member) {
+            try {
+                color = Integer.parseInt(OnlineClient.online.group.color().substring(1), 16);
+            } catch (RuntimeException keep) {
+                // eigene Farbe
+            }
+        }
+        long now = System.currentTimeMillis();
+        return switch (settings.get("friendglow.style")) {
+            case "breathe" -> Ui.mix(color, 0x000000, 0.45f * (0.5f + 0.5f * (float) Math.sin(now / 300.0)));
+            case "rainbow" -> java.awt.Color.HSBtoRGB((now % 4000) / 4000f + entity.getId() * 0.13f, 0.7f, 1f) & 0xFFFFFF;
+            default -> color;
+        };
+    }
+
     /** 0 = kein eigener Umriss */
     public static int outlineColor(net.minecraft.entity.Entity entity) {
         Integer color = outlines.get(entity.getId());
@@ -786,12 +926,15 @@ public final class Visuals {
         ensureEntityParams(client);
         placeFire(client);
         int x = wide16(fireX), y = wide16(fireY), high = Math.round(fireHeight * 65535);
+        // Leucht-Stil: Spieler-Leuchten bestimmt ihn, sonst Freunde-Leuchten
+        boolean glow = on("playerglow") ? settings.get("playerglow.style").equals("glow") : on("friendglow") && !settings.get("friendglow.style").equals("outline");
         entityParams.set(
-            0,
+            (PostShader.byteOf(settings.number("playerglow.width") / 20f) << 16) | (PostShader.byteOf(settings.number("playerglow.softness") / 100f) << 8)
+                | PostShader.byteOf(settings.number("playerglow.brightness") / 100f),
             (PostShader.byteOf(settings.number("fireaura.size") / 200f) << 16) | (PostShader.byteOf(settings.number("fireaura.intensity") / 100f) << 8)
                 | high >> 8,
             PostShader.clock(),
-            HandShader.fireStyle(settings) << 8 | PostShader.byteOf(far(client)),
+            (glow ? 0xFF0000 : 0) | HandShader.fireStyle(settings) << 8 | PostShader.byteOf(far(client)),
             settings.color("fireaura.color2"),
             rgb(fireShow, settings.number("fireaura.height") / 100f, settings.number("fireaura.speed") / 100f),
             x << 8 | y >> 8,
@@ -873,6 +1016,10 @@ public final class Visuals {
     /** Von der Netzwerk-Meldung „Totem ausgelöst“ (Status 35) für ein Wesen */
     public static void totemPop(net.minecraft.entity.Entity entity) {
         popCounts.merge(entity.getUuid(), 1, Integer::sum);
+        if (on("usetracker") && settings.on("usetracker.totems") && entity != net.minecraft.client.MinecraftClient.getInstance().player
+            && entity instanceof net.minecraft.entity.player.PlayerEntity player) {
+            UseTracker.say("totem", player, popCounts.get(entity.getUuid()));
+        }
         if (effects != null && on("totempop") && settings.on("totempop.burst")) effects.totem(entity);
         if (effects != null && entity != net.minecraft.client.MinecraftClient.getInstance().player && entity instanceof net.minecraft.entity.LivingEntity living) effects.killTotem(living);
         if (effects != null) effects.particleTotem(entity);
@@ -888,6 +1035,9 @@ public final class Visuals {
         Stats.blockBroken();
         if (effects != null && on("blockfx") && settings.on("blockfx.break")) effects.blockBurst(pos, true);
     }
+
+    /* ---------- Trajectory-Details (vom WorldFx berechnet, im HUD angezeigt) ---------- */
+    public static double trajectoryDistance = -1, trajectorySeconds;
 
     // leer statt ItemStack.EMPTY: so lädt Visuals auch ohne Minecraft (SelfCheck)
     private static final net.minecraft.item.ItemStack[] swapItem = new net.minecraft.item.ItemStack[2];
@@ -926,6 +1076,33 @@ public final class Visuals {
     /** Hold My Items geladen, aber nicht gewünscht: seine Hand-Darstellung wird übersprungen (HmiSwitchMixin) */
     public static boolean hmiOff() {
         return settings != null && HoldMyItems.installed() && !HoldMyItems.wanted(settings);
+    }
+
+    /** Shulker-Vorschau: mit Shift über einer Box im Inventar; true = gezeichnet, normaler Tooltip entfällt */
+    public static boolean shulkerPreview(net.minecraft.client.gui.DrawContext context, net.minecraft.item.ItemStack stack, int mouseX, int mouseY) {
+        if (!on("shulker") || stack.isEmpty()) return false;
+        var container = stack.get(net.minecraft.component.DataComponentTypes.CONTAINER);
+        if (container == null) return false;
+        var client = net.minecraft.client.MinecraftClient.getInstance();
+        if (settings.on("shulker.needshift") && !Keys.down(Math.round(settings.number("shulker.hold")))) return false;
+        java.util.List<net.minecraft.item.ItemStack> items = new java.util.ArrayList<>();
+        container.stream().forEach(items::add);
+        int columns = 9, rows = Math.max(3, (items.size() + 8) / 9), cell = 18, pad = 7, head = 14;
+        int w = columns * cell + pad * 2, h = rows * cell + pad * 2 + head;
+        int x = Math.min(mouseX + 12, context.getScaledWindowWidth() - w - 4), y = Math.max(4, Math.min(mouseY - 12, context.getScaledWindowHeight() - h - 4));
+        context.createNewRootLayer(); // über dem Inventar
+        Ui.round(context, x, y, w, h, 8, 0xE60E0E12); // dunkler Grund, damit das Inventar nicht durchscheint
+        Ui.card(context, x, y, w, h, 8, 0xFFFFFF, 0.96f);
+        Ui.bold(context, stack.getName().getString(), x + pad, y + 5, 0xFFFFFFFF);
+        for (int i = 0; i < columns * rows; i++) {
+            int sx = x + pad + (i % columns) * cell, sy = y + pad + head + (i / columns) * cell;
+            Ui.round(context, sx, sy, 16, 16, 3, 0x14FFFFFF);
+            if (i < items.size() && !items.get(i).isEmpty()) {
+                context.drawItem(items.get(i), sx, sy);
+                context.drawStackOverlay(client.textRenderer, items.get(i), sx, sy);
+            }
+        }
+        return true;
     }
 
     public static boolean mainMenu() {
@@ -1240,6 +1417,7 @@ public final class Visuals {
     /** Bildlook über der fertigen Welt (Modul „Shader“) */
     public static void afterWorld(net.minecraft.client.MinecraftClient client, net.minecraft.client.util.memory.ObjectAllocator pool) {
         if (client.world == null) return;
+        ScreenFx.render(settings, client, pool);
         // Himmel: ganze Welt in eine Farbe tönen (sky.worldtint), vor Jahreszeit und Bildlook
         if (on("sky") && settings.number("sky.worldtintstrength") > 0) {
             int tint = Ui.mix(0xFFFFFF, settings.color("sky.worldtint"), settings.number("sky.worldtintstrength") / 100f);
@@ -1556,7 +1734,7 @@ public final class Visuals {
         // Tiefen-Effekte: hier steht die Welt noch im Tiefenpuffer (danach leert das Spiel ihn für die Hand).
         // Ohne Shaderpack kommt die Hand erst danach; mit Iris liegen sie auf dem fertigen Bild des Packs, die Glas-Hand danach obendrauf.
         if (client.world != null) {
-            if (on("sky") && HandShader.irisPack() && NeonSky.is(settings.get("sky.preset"))) NeonSky.render(settings, 1);
+            if (skyOn() && HandShader.irisPack() && NeonSky.is(skyPreset())) NeonSky.render(settings, 1);
             if (on("wetworld") && (!settings.on("wetworld.rainonly") || client.world.getRainGradient(1) > 0.2f)) wetWorld(client, pool);
             if ((on("fog") || on("fogdistance")) && HandShader.irisPack()) packFog(client, pool);
             if (on("fogglow")) fogGlow(client, pool);

@@ -239,6 +239,24 @@ vec3 halloween(vec3 d, float size, float time) {
 }
 
 
+// Heller Tag mit Nordlicht: weißer Horizont, Türkis, tiefes Blau; weiche helle Bänder. raw(10) = Licht, raw(11) = Tiefe
+vec3 auroraDay(vec3 d, float size, float time) {
+    float up = max(d.y, 0.0);
+    vec3 light = raw(10), deep = raw(11), white = mix(light, vec3(1.0), 0.86);
+    vec3 col = mix(white, light, smoothstep(0.02, 0.2, up));
+    col = mix(col, mix(light, deep, 0.7), smoothstep(0.12, 0.42, up));
+    col = mix(col, deep, smoothstep(0.38, 0.95, up));
+    vec2 p = d.xz / (up + 0.3) * 0.62 / size;
+    vec2 warp = vec2(noise(p * 0.8 + time * 0.022), noise(p * 0.8 + vec2(7.3, 2.1) - time * 0.018));
+    p += (warp - 0.5) * 2.4;
+    float n = noise(p * 0.75 + vec2(time * 0.02, 3.0)), m = noise(p * 1.5 + vec2(9.0, time * 0.026));
+    float wide = smoothstep(0.35, 1.0, 1.0 - abs(n * 2.0 - 1.0)) * smoothstep(0.2, 0.75, noise(p * 0.5 + 11.0));
+    float thin = pow(1.0 - abs(m * 2.0 - 1.0), 5.0) * (0.35 + 0.65 * wide);
+    col = mix(col, mix(light, vec3(1.0), 0.25), clamp(wide * 0.62, 0.0, 1.0));
+    col = mix(col, white, clamp(wide * wide * 0.55 + thin * 0.4, 0.0, 1.0));
+    return -log(1.0 - min(col, vec3(0.985))) / 1.35; // develop macht daraus wieder genau diese Farbe
+}
+
 vec3 skyRay(vec2 uv) {
     vec2 ndc = uv * 2.0 - 1.0;
     return normalize(vec3(axis(0), axis(1), axis(2)) + ndc.x * vec3(axis(3), axis(4), axis(5)) + ndc.y * vec3(axis(6), axis(7), axis(8)));

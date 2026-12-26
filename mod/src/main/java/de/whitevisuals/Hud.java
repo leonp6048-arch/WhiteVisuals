@@ -175,6 +175,9 @@ public final class Hud {
         for (int slot = 0; slot < 9; slot++) {
             ItemStack stack = client.player.getInventory().getStack(slot);
             if (stack.isEmpty()) continue;
+            // Eat Helper: passendes Essen leuchtet, in der Form des gewählten Stils
+            int eat = Visuals.eatHint(stack);
+            if (eat != 0) Visuals.eatMark(context, x + 2 + slot * 20, y + 2, 18, eat);
             context.drawItem(stack, x + 3 + slot * 20, y + 3);
             context.drawStackOverlay(client.textRenderer, stack, x + 3 + slot * 20, y + 3);
         }
@@ -256,6 +259,7 @@ public final class Hud {
         // Vor dem Verkleinern: liegt über dem ganzen Bild
         if (settings.enabled("lowhp")) lowHealth(context, client);
         popFlash(context);
+        trajectoryInfo(context);
         if (settings.enabled("crosshair") && client.options.getPerspective().isFirstPerson()) crosshair(context);
         if (client.options.getPerspective().isFirstPerson() && (FtHelper.active() || (settings.enabled("waypoints") || OnlineClient.grouped()) && settings.on("waypoints.arrows"))) waypointArrows(context, client);
         WaypointMarks.draw(context, settings.get("waypoints.style"));
@@ -284,7 +288,9 @@ public final class Hud {
         if (settings.enabled("hotkeys")) element(context, "hotkeys", () -> hotkeys(context, client));
         Tags.draw(context, SCALE);
         if (settings.enabled("notifications")) notifications(context);
+        if (settings.enabled("usetracker")) element(context, "usetracker", () -> UseTracker.draw(context, client, width, height));
         if (settings.enabled("playtime")) element(context, "playtime", () -> playtime(context, client));
+        for (String id : SMALL) if (settings.enabled(id)) element(context, id, () -> small(context, client, id));
         if (settings.enabled("widgets") && settings.on("widgets.gauge")) element(context, "gauge", () -> gauge(context, client));
         if (settings.enabled("widgets")) element(context, "badges", () -> badges(context, client));
         if (settings.enabled("keystrokes")) element(context, "keystrokes", () -> keystrokes(context, client));
@@ -337,9 +343,10 @@ public final class Hud {
         boxes.add(new Box("paperdoll", x1, y1, w, h));
     }
 
-    /** Hinter der Paperdoll: weicher Schein in der Farbe von Feuer-Aura oder Akzent */
+    /** Hinter der Paperdoll: weicher Schein in der Farbe von Player Glow, Feuer-Aura oder Akzent */
     private void paperdollBack(DrawContext context, int x1, int y1, int x2, int y2) {
-        int color = settings.enabled("fireaura") ? Ui.mix(settings.color("fireaura.color"), settings.color("fireaura.hit"), Stats.hitFade()) : settings.color(Catalog.ACCENT.key());
+        int color = settings.enabled("fireaura") ? Ui.mix(settings.color("fireaura.color"), settings.color("fireaura.hit"), Stats.hitFade())
+            : settings.enabled("playerglow") ? settings.color("playerglow.color") : settings.color(Catalog.ACCENT.key());
         float w = x2 - x1, h = y2 - y1, pulse = 0.75f + 0.25f * (float) Math.sin(System.currentTimeMillis() / 520.0);
         glow(context, x1 + w * 0.22f, y1 + h * 0.08f, w * 0.56f, h * 0.86f, w * 0.28f, color, 0.42f * pulse);
         // Boden: flacher Lichtfleck unter den Füßen
@@ -425,6 +432,15 @@ public final class Hud {
             context.fill(inset, inset + 4, inset + 4, hgt - inset - 4, a);
             context.fill(w - inset - 4, inset + 4, w - inset, hgt - inset - 4, a);
         }
+    }
+
+    /** Trajectory-Details: Distanz und Flugzeit bis zum Aufschlag, klein unter dem Fadenkreuz */
+    private void trajectoryInfo(DrawContext context) {
+        if (Visuals.trajectoryDistance < 0 || !settings.enabled("trajectories") || !settings.on("trajectories.info")) return;
+        String text = String.format(Locale.ROOT, "%.1f m  ·  %.1f s", Visuals.trajectoryDistance, Visuals.trajectorySeconds);
+        float w = Ui.width(text) + 12, x = context.getScaledWindowWidth() / 2f - w / 2, y = context.getScaledWindowHeight() / 2f + 12;
+        Ui.round(context, x, y, w, 13, 6.5f, 0x8C0B0B10);
+        Ui.text(context, text, x + 6, y + 2.5f, 0xFFE8E8EE);
     }
 
     /** Kurzes Kreuz am Fadenkreuz bei einem Treffer */
@@ -848,7 +864,9 @@ public final class Hud {
     /** Modul → HUD-Element, das es zeichnet (für die Vorschau im Menü) */
     private Element previewElement(DrawContext context, MinecraftClient client, String module) {
         return switch (module) {
+            case "lookat", "date", "countdown", "jumps", "fpsgraph", "speeddial" -> () -> small(context, client, module);
             case "island" -> () -> island(context, client);
+            case "usetracker" -> () -> UseTracker.draw(context, client, width, height);
             case "speed" -> () -> pill(context, Ui.Icon.WING, 5, 5, settings.color("speed.color"), String.format(Locale.ROOT, "%.2f", Stats.bps()), "BPS");
             case "potions" -> () -> potions(context, client);
             case "inventory" -> () -> inventory(context, client);
@@ -1011,6 +1029,7 @@ public final class Hud {
                 settings.color("totems.color"), 0xFF000000 | warn);
         }
         if (settings.enabled("speed") && !Ui.clean) y = chip(context, 5, y, Ui.Icon.GAUGE, String.format(Locale.ROOT, "%.2f BPS", Stats.bps()), settings.color("speed.color"));
+        if (settings.enabled("cooldowns")) y = cooldowns(context, client, y);
         return new float[] {5, 5, columnWidth, y - 8};
     }
 
@@ -1428,6 +1447,98 @@ public final class Hud {
         return new float[] {x, y, w, 17};
     }
 
+    /** Kleine Anzeigen, jede für sich verschiebbar */
+    private static final List<String> SMALL = List.of("lookat", "date", "countdown", "jumps", "fpsgraph", "speeddial");
+
+    private float[] small(DrawContext context, MinecraftClient client, String id) {
+        int color = settings.color(id + ".color");
+        float y = height * 0.49f;
+        return switch (id) {
+            case "lookat" -> lookAt(context, client, color);
+            case "date" -> {
+                String language = client.options.language;
+                Locale locale = Locale.forLanguageTag((language.contains("_") ? language.substring(0, language.indexOf('_')) : language));
+                yield pill(context, Ui.Icon.CLOCK, 5, y, color, java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("d MMMM", locale)),
+                    java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("EE", locale)));
+            }
+            case "countdown" -> {
+                boolean christmas = settings.get("countdown.event").equals("cdchristmas");
+                yield pill(context, christmas ? Ui.Icon.SNOW : Ui.Icon.STAR, 5, y + 21, color, String.valueOf(Stats.daysUntil(java.time.LocalDate.now(), christmas ? 12 : 1, christmas ? 25 : 1)),
+                    Text.translatable("whitevisuals.hud.until." + settings.get("countdown.event")).getString());
+            }
+            case "jumps" -> pill(context, Ui.Icon.STEPS, 5, y + 42, color, String.valueOf(Stats.jumps()), Text.translatable("whitevisuals.hud.jumps").getString());
+            case "fpsgraph" -> fpsGraph(context, client, color, 5, y + 63);
+            default -> speedDial(context, color, 5, y + 107);
+        };
+    }
+
+    /** Name von Block oder Wesen unter dem Fadenkreuz; Unsichtbares verrät die Anzeige nicht */
+    private float[] lookAt(DrawContext context, MinecraftClient client, int color) {
+        ItemStack stack = ItemStack.EMPTY;
+        String name = null;
+        if (client.crosshairTarget instanceof net.minecraft.util.hit.EntityHitResult hit) {
+            if (!hit.getEntity().isInvisible()) name = hit.getEntity().getName().getString();
+        } else if (client.crosshairTarget instanceof net.minecraft.util.hit.BlockHitResult hit && hit.getType() == net.minecraft.util.hit.HitResult.Type.BLOCK) {
+            var block = client.world.getBlockState(hit.getBlockPos()).getBlock();
+            stack = new ItemStack(block);
+            name = block.getName().getString();
+        }
+        if (name == null) {
+            if (client.currentScreen == null) return null;
+            stack = new ItemStack(net.minecraft.item.Items.GRASS_BLOCK); // Beispiel für Editor und Vorschau
+            name = stack.getName().getString();
+        }
+        float w = 26 + Ui.boldWidth(name), x = (width - w) / 2, y = 46;
+        Ui.card(context, x, y, w, 17, 6, color, 0.86f);
+        if (stack.isEmpty()) Ui.icon(context, Ui.Icon.EYE, x + 6, y + 4, 9, 0xFF000000 | color);
+        else itemAt(context, stack, x + 4, y + 2.5f, 0.75f);
+        Ui.bold(context, name, x + 19, y + 4.5f, WHITE);
+        return new float[] {x, y, w, 17};
+    }
+
+    /** Bilder je Sekunde der letzten Sekunden, alle 0,15 s ein Wert */
+    private final int[] frames = new int[44];
+    private long nextFrames;
+
+    private float[] fpsGraph(DrawContext context, MinecraftClient client, int color, float x, float y) {
+        long now = System.currentTimeMillis();
+        int fps = client.getCurrentFps();
+        if (now >= nextFrames) {
+            nextFrames = now + 150;
+            System.arraycopy(frames, 1, frames, 0, frames.length - 1);
+            frames[frames.length - 1] = fps;
+        }
+        int top = 60;
+        for (int value : frames) top = Math.max(top, value);
+        float w = 104, h = 40;
+        Ui.card(context, x, y, w, h, 7, color, 0.86f);
+        Ui.text(context, "FPS", x + 8, y + 5, SOFT);
+        String text = String.valueOf(fps);
+        Ui.bold(context, text, x + w - 8 - Ui.boldWidth(text), y + 5, WHITE);
+        for (int i = 0; i < frames.length; i++) {
+            float tall = 19f * frames[i] / top;
+            if (tall >= 0.5f) Ui.round(context, x + 8 + i * 2, y + 35 - tall, 1.2f, tall, 0, Ui.alpha(color, 0.35f + 0.6f * i / frames.length));
+        }
+        return new float[] {x, y, w, h};
+    }
+
+    /** Tacho: Punkte im Bogen füllen sich bis 20 Blöcke je Sekunde */
+    private float[] speedDial(DrawContext context, int color, float x, float y) {
+        float size = 54, middle = size / 2, full = Math.min(1, Stats.bps() / 20);
+        Ui.card(context, x, y, size, size, 12, color, 0.86f);
+        final int dots = 25;
+        for (int i = 0; i < dots; i++) {
+            double angle = Math.toRadians(135 + 270.0 * i / (dots - 1));
+            boolean lit = full > 0.01f && i <= full * (dots - 1);
+            float dot = lit ? 2.6f : 1.8f;
+            Ui.round(context, x + middle + (float) Math.cos(angle) * 20.5f - dot / 2, y + middle + (float) Math.sin(angle) * 20.5f - dot / 2, dot, dot, dot / 2, lit ? 0xFF000000 | color : 0x38FFFFFF);
+        }
+        String value = String.format(Locale.ROOT, "%.1f", Stats.bps());
+        Ui.bold(context, value, x + middle - Ui.boldWidth(value) / 2f, y + middle - 6, WHITE);
+        Ui.text(context, "BPS", x + middle - Ui.width("BPS") / 2f, y + middle + 4, SOFT);
+        return new float[] {x, y, size, size};
+    }
+
     private static String position(MinecraftClient client) {
         return "x " + client.player.getBlockX() + "  y " + client.player.getBlockY() + "  z " + client.player.getBlockZ();
     }
@@ -1668,6 +1779,25 @@ public final class Hud {
         Ui.icon(context, Ui.Icon.CLOCK, (width - w) / 2f + 7, 45.5f, 9, Ui.alpha(settings.color("effectnotify.color"), fade));
         Ui.text(context, text, (width - w) / 2f + 20, 46, Ui.alpha(0xFFFFFF, fade));
         matrices.popMatrix();
+    }
+
+    /** Gegenstände mit Abklingzeit (z. B. Enderperle) mit Fortschrittsbalken */
+    private int cooldowns(DrawContext context, MinecraftClient client, int y) {
+        int color = settings.color("cooldowns.color");
+        var manager = client.player.getItemCooldownManager();
+        Set<String> shown = new HashSet<>();
+        for (int slot = 0; slot < 9; slot++) {
+            ItemStack stack = client.player.getInventory().getStack(slot);
+            if (stack.isEmpty() || !manager.isCoolingDown(stack) || !shown.add(stack.getItem().toString())) continue;
+            float left = manager.getCooldownProgress(stack, 0);
+            Ui.card(context, 5, y, 70, 16, 8, color, 0.85f);
+            itemAt(context, stack, 7, y, 0.75f);
+            Ui.round(context, 24, y + 7, 44, 2.5f, 1.25f, 0xFF2A2A30);
+            Ui.round(context, 24, y + 7, 44 * left, 2.5f, 1.25f, 0xFF000000 | color);
+            columnWidth = Math.max(columnWidth, 70);
+            y += 19;
+        }
+        return y;
     }
 
     /** Hauptinventar als kleines Raster rechts */

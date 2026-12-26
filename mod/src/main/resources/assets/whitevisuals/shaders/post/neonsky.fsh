@@ -23,6 +23,7 @@ void main() {
         sky = 0.25 * (texture(GlowSampler, texCoord + o).rgb + texture(GlowSampler, texCoord - o).rgb + texture(GlowSampler, texCoord + vec2(o.x, -o.y)).rgb + texture(GlowSampler, texCoord + vec2(-o.x, o.y)).rgb);
     }
     float cover = max(hidden, clamp(max(sky.r, max(sky.g, sky.b)) * 1.2, 0.0, 1.0));
+    if (skyMode() == 8) cover = smoothstep(0.3, 0.75, sky.r); // Tag: Sterne stehen im Blau, nicht in den weißen Bändern
     sky += stars(d, skyShare(4), skyShare(5), time, length(fwidth(d))) * (1.0 - cover) * smoothstep(0.0, 0.12, d.y) * min(skyShare(1), 1.0);
     sky = mix(vec3(dot(sky, vec3(0.299, 0.587, 0.114))), sky, skyShare(6));
     sky = mix(sky, sky * raw(12) * 1.15, skyShare(7));

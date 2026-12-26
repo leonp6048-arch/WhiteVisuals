@@ -71,7 +71,7 @@ choice.ehfill|Fläche|Fill|Заливка|Заливка
 choice.ehframe|Rahmen|Frame|Рамка|Рамка
 choice.ehglow|Leuchten|Glow|Світіння|Свечение
 choice.ehdot|Punkt|Dot|Крапка|Точка
-desc.nametags|Klare Namensschilder: Privileg und Name. Nur in der Nähe und nie durch Wände.|Clean name tags: rank and name. Only nearby and never through walls.|Чисті таблички: привілей та ім’я. Лише поруч і ніколи крізь стіни.|Чистые таблички: привилегия и имя. Только рядом и никогда сквозь стены.
+desc.nametags|Klare Namensschilder: Privileg, Name, Leben. Nur in der Nähe und nie durch Wände.|Clean name tags: rank, name, health. Only nearby and never through walls.|Чисті таблички: привілей, ім’я, здоров’я. Лише поруч і ніколи крізь стіни.|Чистые таблички: привилегия, имя, здоровье. Только рядом и никогда сквозь стены.
 desc.armorfx|Leuchten, Energie, Glanz, Schimmer oder Wellen auf der Rüstung, dazu eine Tönung. Läuft auch mit Shaderpacks.|Glow, energy, glint, shimmer or waves on armour, plus a tint. Works with shader packs too.|Сяйво, енергія, блиск, мерехтіння або хвилі на броні та відтінок. Працює і з шейдерами.|Свечение, энергия, блеск, мерцание или волны на броне и оттенок. Работает и с шейдерами.
 desc.birds|Vögel verteilt über den ganzen Himmel: Schwärme ziehen vorbei, einzelne segeln, manche landen in der Nähe.|Birds all over the sky: flocks pass by, single ones glide, some fly low near you.|Птахи по всьому небу: зграї пролітають, поодинокі ширяють.|Птицы по всему небу: стаи пролетают, одиночки парят.
 option.stay|Anzeigedauer|Display time|Час показу|Время показа
@@ -284,6 +284,50 @@ desc.waypoints|Mausrad-Klick setzt einen Wegpunkt. Bist du in einer Gruppe, sehe
 desc.friends|Freunde mit eigenem Spitznamen. Seid ihr in einer Gruppe, zeigt das Esc-Menü ihr ganzes Inventar, egal wo sie sind.|Friends with your own nicknames. In a group, the Esc menu shows their full inventory wherever they are.|Друзі з власними прізвиськами. У групі меню Esc показує весь їхній інвентар, де б вони не були.|Друзья со своими прозвищами. В группе меню Esc показывает весь их инвентарь, где бы они ни были.
 online.state.unverified|Nicht angemeldet|Not signed in|Не виконано вхід|Вход не выполнен
 online.state.off|Aus (Modul „Online“)|Off (module “Online”)|Вимкнено (модуль «Онлайн»)|Выключено (модуль «Онлайн»)
+module.silkwater|Seidenwasser|Silk Water|Шовкова вода|Шёлковая вода
+desc.silkwater|Wasser aus fließenden, leuchtenden Seidenfäden, das den Himmel spiegelt. Mit Shaderpack bleibt dessen Wasser.|Water made of flowing, glowing silk strands that mirrors the sky. With a shader pack, the pack's own water stays.|Вода з плинних сяйних шовкових ниток, що віддзеркалює небо. Із шейдерпаком лишається вода пака.|Вода из текучих светящихся шёлковых нитей, отражает небо. С шейдерпаком остаётся вода пака.
+option.swglitter|Glitzern|Glitter|Блиск|Блеск
+module.auroraday|Nordlicht-Tag|Aurora Day|Денне сяйво|Дневное сияние
+desc.auroraday|Heller blauer Himmel mit weißen und türkisen Nordlicht-Bändern und Sternen. Geht vor dem Modul Himmel.|Bright blue sky with white and turquoise aurora bands and stars. Takes priority over the Sky module.|Яскраве синє небо з білими й бірюзовими стрічками сяйва та зорями. Має перевагу над модулем «Небо».|Яркое синее небо с белыми и бирюзовыми лентами сияния и звёздами. Важнее модуля «Небо».
+option.asday|Immer Tag|Always day|Завжди день|Всегда день
+module.screenfx|Bild-Effekte|Screen Effects|Ефекти екрана|Эффекты экрана
+desc.screenfx|Effekte über dem ganzen Bild: nasse Scheibe, Vignette, Kinobalken, leuchtende Kanten, Tempolinien, Herzschlag, alter Fernseher.|Effects over the whole screen: rainy glass, vignette, cinema bars, glowing edges, speed lines, heartbeat, old TV.|Ефекти на весь екран: мокре скло, віньєтка, кіносмуги, сяйні контури, лінії швидкості, серцебиття, старий телевізор.|Эффекты на весь экран: мокрое стекло, виньетка, киношные полосы, светящиеся контуры, линии скорости, сердцебиение, старый телевизор.
+option.sfrain|Nasse Scheibe|Rainy glass|Мокре скло|Мокрое стекло
+option.sfvignette|Vignette|Vignette|Віньєтка|Виньетка
+option.sfbars|Kinobalken|Cinema bars|Кіносмуги|Киношные полосы
+option.sfedges|Leuchtende Kanten|Glowing edges|Сяйні контури|Светящиеся контуры
+option.sfspeed|Tempolinien|Speed lines|Лінії швидкості|Линии скорости
+option.sfheart|Herzschlag|Heartbeat|Серцебиття|Сердцебиение
+option.sftv|Alter Fernseher|Old TV|Старий телевізор|Старый телевизор
+module.lookat|Blickziel|Looking At|Куди дивлюсь|Куда смотрю
+desc.lookat|Zeigt den Namen des Blocks oder Wesens unter dem Fadenkreuz.|Shows the name of the block or creature under the crosshair.|Показує назву блока чи істоти під прицілом.|Показывает название блока или существа под прицелом.
+module.date|Datum|Date|Дата|Дата
+desc.date|Heutiges Datum mit Wochentag.|Today's date and weekday.|Сьогоднішня дата й день тижня.|Сегодняшняя дата и день недели.
+module.countdown|Countdown|Countdown|Зворотний відлік|Обратный отсчёт
+desc.countdown|Tage bis Weihnachten oder Neujahr.|Days until Christmas or New Year.|Дні до Різдва або Нового року.|Дни до Рождества или Нового года.
+option.event|Ereignis|Event|Подія|Событие
+choice.cdchristmas|Weihnachten|Christmas|Різдво|Рождество
+choice.cdnewyear|Neujahr|New Year|Новий рік|Новый год
+hud.until.cdchristmas|Tage bis Weihnachten|days to Christmas|днів до Різдва|дн. до Рождества
+hud.until.cdnewyear|Tage bis Neujahr|days to New Year|днів до Нового року|дн. до Нового года
+module.jumps|Sprünge|Jumps|Стрибки|Прыжки
+desc.jumps|Zählt deine Sprünge seit dem Start.|Counts your jumps since launch.|Рахує твої стрибки від запуску.|Считает твои прыжки с момента запуска.
+hud.jumps|Sprünge|jumps|стрибків|прыжков
+module.fpsgraph|FPS-Verlauf|FPS Graph|Графік FPS|График FPS
+desc.fpsgraph|Bilder pro Sekunde der letzten Sekunden als Balken.|Frames per second of the last seconds as bars.|Кадри за секунду за останні секунди стовпчиками.|Кадры в секунду за последние секунды столбиками.
+module.speeddial|Tacho|Speed Dial|Спідометр|Спидометр
+desc.speeddial|Runder Tacho für dein Tempo in Blöcken pro Sekunde.|Round dial for your speed in blocks per second.|Круглий спідометр: блоки за секунду.|Круглый спидометр: блоки в секунду.
+module.healthhearts|Lebensanzeige|Health Indicators|Індикатори здоров’я|Индикаторы здоровья
+desc.healthhearts|Herzen über Spielern und Mobs, die du gerade siehst. Nie durch Wände.|Hearts above players and mobs you can see. Never through walls.|Серця над гравцями й мобами, яких ти бачиш. Ніколи крізь стіни.|Сердца над игроками и мобами, которых ты видишь. Никогда сквозь стены.
+module.healthbar|Spielerleiste|Player Bar|Панель гравця|Панель игрока
+desc.eathelper|Markiert im Inventar und in der Schnellleiste das Essen, das gerade passt: bei Hunger, wenig Leben und kritisch wenig Leben. Farben und Grenzen einstellbar.|Marks the food that fits right now in inventory and hotbar: when hungry, low and critically low on health. Colours and limits are adjustable.|Позначає в інвентарі й панелі їжу, яка зараз потрібна: голод, мало і критично мало здоров’я. Кольори й межі налаштовуються.|Отмечает в инвентаре и хотбаре еду, которая нужна сейчас: голод, мало и критически мало здоровья. Цвета и пороги настраиваются.
+desc.usetracker|Kleine Karten im HUD, wenn sichtbare Spieler ein Totem verlieren, Goldäpfel essen, Tränke trinken oder Perlen werfen.|Small HUD cards when visible players lose a totem, eat golden apples, drink potions or throw pearls.|Картки в HUD, коли видимі гравці втрачають тотем, їдять яблука, п’ють зілля чи кидають перлини.|Карточки в HUD, когда видимые игроки теряют тотем, едят яблоки, пьют зелья или бросают жемчуг.
+usetracker.totem|Totem verloren|Totem lost|Тотем втрачено|Тотем потерян
+usetracker.gapple|Goldapfel|Golden apple|Золоте яблуко|Золотое яблоко
+usetracker.egapple|Verzauberter Goldapfel|Enchanted golden apple|Зачароване яблуко|Зачарованное яблоко
+usetracker.potion|Trank|Potion|Зілля|Зелье
+usetracker.pearl|Enderperle|Ender pearl|Перлина Енду|Жемчуг Края
+desc.shulker|Zeigt über einer Shulker-Box alle 27 Fächer, solange die Taste gehalten wird.|Shows all 27 slots over a shulker box while the key is held.|Показує всі 27 слотів шалкера, поки тримаєш клавішу.|Показывает все 27 слотов шалкера, пока держишь клавишу.
 """
 
 TEXTS = {}

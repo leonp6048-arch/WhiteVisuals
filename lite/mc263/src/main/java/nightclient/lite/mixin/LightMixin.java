@@ -14,5 +14,6 @@ abstract class LightMixin {
         if (!Lite.INSTANCE.on("fullbright")) return;
         state.ambientColor = net.minecraft.client.renderer.LightmapRenderStateExtractor.WHITE;
         state.brightness = 1;
+        state.darknessEffectScale = 0;
     }
 }

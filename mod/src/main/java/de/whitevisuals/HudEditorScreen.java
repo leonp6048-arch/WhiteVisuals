@@ -93,7 +93,7 @@ public final class HudEditorScreen extends Screen {
     /** Module, die in einem Element stecken: die linke Spalte und die Widgets sammeln mehrere */
     private static java.util.List<String> modules(String id) {
         return switch (id) {
-            case "column" -> java.util.List.of("watermark", "saturation", "hitcounter", "cps", "streak", "totems", "speed");
+            case "column" -> java.util.List.of("watermark", "saturation", "hitcounter", "cps", "streak", "totems", "speed", "cooldowns");
             case "speedpill" -> java.util.List.of("speed");
             case "gauge", "badges" -> java.util.List.of("widgets");
             default -> java.util.List.of(id);
@@ -127,7 +127,7 @@ public final class HudEditorScreen extends Screen {
     private void all(double x, double y) {
         panel = new OptionPanel(settings, OptionPanel.tr("whitevisuals.editor.all"), 140).option("design.hudstyle").option("design.glassmode");
         for (String module : new String[] {"island", "targethud", "watermark", "speed", "cps", "potions", "inventory", "keystrokes", "hotkeys", 
-            "enchants", "itemcounter", "playtime", "compass", "armorhud", "notifications", "widgets"}) if (Catalog.MODULES.containsKey(module)) panel.module(module);
+            "enchants", "itemcounter", "playtime", "compass", "armorhud", "notifications", "widgets", "lookat", "date", "countdown", "jumps", "fpsgraph", "speeddial"}) if (Catalog.MODULES.containsKey(module)) panel.module(module);
         panel.at((float) x, (float) y, width, height);
     }
 

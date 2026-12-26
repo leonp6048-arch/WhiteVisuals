@@ -16,7 +16,7 @@ abstract class InGameHudMixin {
     @Inject(method = "render", at = @At("HEAD"), cancellable = true)
     private void whitevisuals$loading(DrawContext context, net.minecraft.client.render.RenderTickCounter counter, CallbackInfo info) {
         var screen = net.minecraft.client.MinecraftClient.getInstance().currentScreen;
-        if (screen != null && de.whitevisuals.Loading.handles(screen)) info.cancel();
+        if (screen != null && de.whitevisuals.Loading.handles(screen) || de.whitevisuals.PreviewCam.studio() > 0.5f) info.cancel(); // Bühne der Vorschau ohne Hotbar
     }
 
     /** Verzauberungs-Anzeige mit eigenem Namen: der des Spiels stünde mitten darin */

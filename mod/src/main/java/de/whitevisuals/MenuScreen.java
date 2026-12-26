@@ -753,7 +753,7 @@ public final class MenuScreen extends Screen {
     }
 
     /** Breite der Vorschau rechts neben den Einstellungen eines Cosmetics */
-    private static final int PREVIEW = 112, STAGE = 176;
+    private static final int PREVIEW = 112;
     private float previewYaw = 200, dragAnchor;
     private long lastDrag, changedAt;
     private String lastLook = "";
@@ -775,12 +775,7 @@ public final class MenuScreen extends Screen {
 
     /** Cosmetics und Effekte: die Kamera fährt zum echten Spieler, das Fenster weicht nach rechts */
     private boolean inWorld() {
-        return previewing() && !bars() && !flat() && !flies();
-    }
-
-    /** Der Flug braucht mehr Platz als ein HUD-Element */
-    private int previewWidth() {
-        return flies() ? STAGE : PREVIEW;
+        return previewing() && !bars() && !flat();
     }
 
     /** Beginn der laufenden Vorschau: Öffnen des Moduls oder letzte Änderung einer Einstellung */
@@ -809,13 +804,12 @@ public final class MenuScreen extends Screen {
     }
 
     /**
-     * Vorschau neben dem Fenster: HUD-Element, Symbole der Statusleiste oder die fliegende Figur (Ziehen dreht sie).
-     * Alles andere zeigt PreviewCam am echten Spieler in der Welt.
+     * Vorschau neben dem Fenster: HUD-Element oder Symbole der Statusleiste.
+     * Alles andere steht auf der Bühne (PreviewCam, Studio).
      */
     private void preview(DrawContext context, float appear) {
         float x = W + 6;
-        int wide = previewWidth();
-        Ui.black(context, x, 0, wide, H, 14, panel(), 0.95f * glass() * appear);
+        Ui.black(context, x, 0, PREVIEW, H, 14, panel(), 0.95f * glass() * appear);
         Ui.bold(context, tr("whitevisuals.preview"), x + 12, 11, WHITE);
         if (flat()) { // HUD-Element oder Inventar im gewählten Stil, mittig
             if (editing.id().equals("invstyle")) {
@@ -834,11 +828,7 @@ public final class MenuScreen extends Screen {
             matrices.scale(1.2f, 1.2f);
             StatusBars.preview(context, 0, 0);
             matrices.popMatrix();
-            return;
         }
-        String hint = tr("whitevisuals.preview.hint");
-        Ui.text(context, hint, x + wide / 2f - Ui.width(hint) / 2f, H - 16, SOFT);
-        spot(x, 27, wide, H - 27, true, (px, py, button) -> previewYaw += dragged(px) * 2.4f);
     }
 
     /** Waagrechter Weg der Maus seit dem vorigen Bild beim Ziehen */
@@ -863,10 +853,7 @@ public final class MenuScreen extends Screen {
     /** Spieler in die Vorschau (Bildschirm-Koordinaten, nach dem Zurücksetzen der Matrix) */
     private void previewFigure(DrawContext context) {
         var player = client.player;
-        int wide = previewWidth();
-        int x1 = Math.round(originX + (W + 10) * scale), x2 = Math.round(originX + (W + 2 + wide) * scale);
-        int y1 = Math.round(originY + 30 * scale), y2 = Math.round(originY + (H - 26) * scale);
-        restartOnChange();
+        int x1 = 0, x2 = Math.round(originX) - 6, y1 = 0, y2 = height; // der ganze freie Platz links vom Fenster
         double seconds = (System.currentTimeMillis() - stageStart()) / 1000.0, flight = seconds % WorldFx.FLIGHT;
         float view = previewYaw + 12 * (float) Math.sin(seconds / 2.4), tilt = -28; // die Kamera pendelt leicht
         WorldFx.Flight path = WorldFx.flightAt(flight);
@@ -879,7 +866,7 @@ public final class MenuScreen extends Screen {
             living.invisible = false;
         }
         if (state instanceof net.minecraft.client.render.entity.state.PlayerEntityRenderState glider) fly(glider, player, flight, path);
-        float size = (x2 - x1) / 4.6f;
+        float size = Math.min((x2 - x1) / 4.6f, (y2 - y1) / 4.2f);
         // Welt-Cosmetics und Effekte flach dazu: Hinteres vor der Figur zeichnen, Vorderes danach darüber
         float[] quads = Visuals.effects == null ? new float[0]
             : Visuals.effects.previewQuads(client, player.getYaw() - view, tilt, flight);
@@ -897,9 +884,7 @@ public final class MenuScreen extends Screen {
             }
             if (depth > 0) backEnd += 28; else frontEnd += 28;
         }
-        // nur im Vorschaufenster, nie über dessen Rand
-        var clip = new net.minecraft.client.gui.ScreenRect(Math.round(originX + (W + 7) * scale), Math.round(originY + 28 * scale),
-            Math.round((wide - 2) * scale), Math.round((H - 32) * scale));
+        var clip = new net.minecraft.client.gui.ScreenRect(x1, y1, x2 - x1, y2 - y1); // nie über das Fenster
         FlatQuads.add(context, back, 0, backEnd, Ui.fade, clip);
         org.joml.Quaternionf turn = new org.joml.Quaternionf().rotateZ((float) Math.PI).rotateX((float) Math.toRadians(tilt));
         // Füße der Figur, von der Bildmitte aus gesehen
@@ -947,7 +932,7 @@ public final class MenuScreen extends Screen {
     /** Fenster für Einstellungen eines Moduls und für Configs */
     private void detail(DrawContext context, int mouseX, int mouseY, float appear) {
         boolean preview = previewing(), world = inWorld();
-        place(preview && !world ? W + 6 + previewWidth() : W, H, appear, mouseX, mouseY);
+        place(preview && !world ? W + 6 + PREVIEW : W, H, appear, mouseX, mouseY);
         if (world) { // Fenster an den rechten Rand, links steht der Spieler in der Welt
             originX = width - W * scale - Math.max(8, width * 0.025f);
             pointerX = (mouseX - originX) / scale;
@@ -999,9 +984,14 @@ public final class MenuScreen extends Screen {
         }
         if (world) {
             String hint = tr("whitevisuals.preview.hint");
-            Ui.text(context, hint, W / 2f - Ui.width(hint) / 2f, H + 6, SOFT);
-            float free = originX / scale;
-            spot(-free, -originY / scale, free - 4, height / scale, true, (px, py, button) -> PreviewCam.turn += dragged(px) * 1.2f);
+            float free = originX / scale, top = -originY / scale;
+            Ui.wordmark(context, 14 - free, top + 12, 22, WHITE);
+            Ui.text(context, hint, 16 - free, top + 40, WHITE);
+            boolean flying = flies();
+            spot(-free, top, free - 4, height / scale, true, (px, py, button) -> {
+                if (flying) previewYaw += dragged(px) * 2.4f;
+                else PreviewCam.turn += dragged(px) * 1.2f;
+            });
         } else if (preview) preview(context, appear);
         if (live()) { // Hinweis: der Effekt ist hinter dem Menü live zu sehen
             String hint = tr("whitevisuals.preview.live");
@@ -1010,9 +1000,10 @@ public final class MenuScreen extends Screen {
         context.getMatrices().popMatrix();
         // das bearbeitete Cosmetic ist in der Vorschau (und im Bild dahinter) zu sehen, auch wenn es noch aus ist
         settings.preview = preview && !bars() && !flat() ? editing.id() : null;
-        if (preview && flies()) previewFigure(context);
-        if (inWorld()) {
+        if (world) {
             restartOnChange();
+            PreviewCam.empty = flies();
+            if (PreviewCam.empty) previewFigure(context);
             PreviewCam.show(stage(), stageStart(), Math.max(-0.75f, originX / width - 1));
         } else PreviewCam.hide();
     }
@@ -1279,7 +1270,7 @@ public final class MenuScreen extends Screen {
         editedAt = System.currentTimeMillis();
         // Startansicht: Flug schräg von hinten (Flügel und Spur sichtbar), Laufspur von der Seite
         previewYaw = 42;
-        PreviewCam.turn = module.id().equals("trails") ? -75 : 0;
+        PreviewCam.turn = module.id().equals("trails") ? -75 : List.of("wings", "cape", "backpack").contains(module.id()) ? -125 : 0; // was am Rücken sitzt, schräg von hinten
     }
 
     /* ---------- Zweite Ansicht (Design → Menü-Aufbau „Karten“): links Kategorien, rechts Module als Karten mit allen Einstellungen ---------- */

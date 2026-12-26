@@ -21,6 +21,14 @@ public final class WhiteVisualsClient implements ClientModInitializer {
     private final Set<String> held = new java.util.HashSet<>();
     private static long lastError;
 
+    /** Todesbildschirm überspringen: sofort wiederbeleben (nicht im Hardcore-Modus, dort gibt es keine Wiederbelebung) */
+    private static void autoRespawn(MinecraftClient client, Settings settings) {
+        if (!settings.enabled("autorespawn") || !(client.currentScreen instanceof net.minecraft.client.gui.screen.DeathScreen) || client.player == null
+            || client.world == null || client.world.getLevelProperties().isHardcore()) return;
+        client.player.requestRespawn();
+        client.setScreen(null);
+    }
+
     /** Eigene Tasten der Module: einmal drücken schaltet um */
     private void moduleKeys(MinecraftClient client, Settings settings) {
         for (Catalog.Module module : Catalog.MODULES.values()) {
@@ -70,6 +78,11 @@ public final class WhiteVisualsClient implements ClientModInitializer {
         Visuals.effects = effects;
         Visuals.waypoints = waypoints;
         Visuals.friends = new Friends(FabricLoader.getInstance().getGameDir().resolve("whitevisuals").resolve("friends.json"));
+        WorldRenderEvents.BEFORE_ENTITIES.register(context -> Studio.render());
+        WorldRenderEvents.END_MAIN.register(context -> { // Shaderpacks haben eigenes Wasser mit eigenen Wellen
+            var client = net.minecraft.client.MinecraftClient.getInstance();
+            if (!HandShader.irisPack()) SilkWater.render(settings, client, ((de.whitevisuals.mixin.GameRendererAccessor) client.gameRenderer).whitevisuals$pool());
+        });
         WorldRenderEvents.AFTER_ENTITIES.register(context -> {
             // Ein Fehler in einem Effekt darf das Spiel nie beenden: melden und weiterspielen
             try {
@@ -159,6 +172,8 @@ public final class WhiteVisualsClient implements ClientModInitializer {
             Visuals.heat(client);
             Dummy.tick(client, settings);
             FastXp.tick(client, settings);
+            Swaps.tick(client, settings);
+            autoRespawn(client, settings);
             HoldMyItems.tick(client, settings);
             NeaSwitch.tick(settings);
             Voice.tick(client, settings);
