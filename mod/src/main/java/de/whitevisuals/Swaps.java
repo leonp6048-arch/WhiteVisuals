@@ -68,7 +68,11 @@ public final class Swaps {
 
     static void tick(MinecraftClient client, Settings settings) {
         var player = client.player;
-        if (player == null || client.interactionManager == null) return;
+        if (player == null || client.interactionManager == null) {
+            toss = null;
+            return;
+        }
+        if (toss != null) toss.tick(client);
         int selected = player.getInventory().getSelectedSlot();
         if (selected != current) { // zuletzt gewähltes Fach merken (auch per Mausrad oder Zifferntaste)
             previous = current;
@@ -129,23 +133,77 @@ public final class Swaps {
     /** Einmal werfen, aus Zweithand, Schnellleiste oder Inventar; danach liegt alles wieder wie vorher und das alte Fach ist gewählt */
     static void toss(MinecraftClient client, Predicate<ItemStack> wanted) {
         PlayerEntity player = client.player;
+        if (toss != null) return; // der letzte Wurf aus dem Inventar läuft noch
         if (wanted.test(player.getOffHandStack())) {
-            client.interactionManager.interactItem(player, Hand.OFF_HAND);
-            player.swingHand(Hand.OFF_HAND);
+            use(client, Hand.OFF_HAND);
             return;
         }
         var inventory = player.getInventory();
         int before = inventory.getSelectedSlot(), from = -1;
         for (int i = 0; i < 36 && from < 0; i++) if (wanted.test(inventory.getStack(i))) from = i;
         if (from < 0) return;
-        var handler = player.playerScreenHandler;
-        if (from < 9) inventory.setSelectedSlot(from);
-        else if (player.currentScreenHandler != handler || !handler.getCursorStack().isEmpty()) return;
-        else client.interactionManager.clickSlot(handler.syncId, from, before, SlotActionType.SWAP, player);
-        client.interactionManager.interactItem(player, Hand.MAIN_HAND);
-        player.swingHand(Hand.MAIN_HAND);
-        if (from < 9) inventory.setSelectedSlot(before);
-        else client.interactionManager.clickSlot(handler.syncId, from, before, SlotActionType.SWAP, player);
+        if (from < 9) {
+            inventory.setSelectedSlot(from);
+            use(client, Hand.MAIN_HAND);
+            inventory.setSelectedSlot(before);
+            return;
+        }
+        if (!inventoryFree(player)) return;
+        toss = new Toss(player, wanted, from, before, player.getMainHandStack().copy());
+        swap(client, from, before);
+    }
+
+    private static void use(MinecraftClient client, Hand hand) {
+        client.interactionManager.interactItem(client.player, hand);
+        client.player.swingHand(hand);
+    }
+
+    private static boolean inventoryFree(PlayerEntity player) {
+        return player.currentScreenHandler == player.playerScreenHandler && player.playerScreenHandler.getCursorStack().isEmpty();
+    }
+
+    /** Inventarplatz mit Schnellleistenfach tauschen und wie beim Schließen des Inventars abmelden, sonst gilt es für den Server als offen */
+    private static void swap(MinecraftClient client, int slot, int hotbar) {
+        var player = client.player;
+        int id = player.playerScreenHandler.syncId;
+        client.interactionManager.clickSlot(id, slot, hotbar, SlotActionType.SWAP, player);
+        if (!(client.currentScreen instanceof net.minecraft.client.gui.screen.ingame.HandledScreen<?>)) {
+            player.networkHandler.sendPacket(new net.minecraft.network.packet.c2s.play.CloseHandledScreenC2SPacket(id));
+        }
+    }
+
+    private static Toss toss;
+
+    /** Wurf aus dem Inventar in Schritten wie von Hand: tauschen, werfen, zurücktauschen. Alles in einem Tick verwerfen Server wie FunTime. */
+    private static final class Toss {
+        private static final int THROW = 3, BACK = 6; // Ticks nach dem Tausch
+        private final PlayerEntity player;
+        private final Predicate<ItemStack> wanted;
+        private final int from, hotbar;
+        private final ItemStack held;
+        private int age;
+
+        Toss(PlayerEntity player, Predicate<ItemStack> wanted, int from, int hotbar, ItemStack held) {
+            this.player = player;
+            this.wanted = wanted;
+            this.from = from;
+            this.hotbar = hotbar;
+            this.held = held;
+        }
+
+        void tick(MinecraftClient client) {
+            var inventory = client.player.getInventory();
+            // neue Welt, Tod, oder der alte Gegenstand liegt nicht mehr am Tauschplatz (Server lehnte ab, Spieler hat umsortiert)
+            if (client.player != player || !ItemStack.areItemsEqual(inventory.getStack(from), held)) {
+                toss = null;
+                return;
+            }
+            age++;
+            if (age == THROW && inventory.getSelectedSlot() == hotbar && wanted.test(player.getMainHandStack())) use(client, Hand.MAIN_HAND);
+            if (age < BACK || !inventoryFree(player)) return; // Truhe offen: zurücktauschen, sobald sie zu ist
+            swap(client, from, hotbar);
+            toss = null;
+        }
     }
 
     /** Für den Spieltest: Fast-Swap-Taste eines Gegenstands wie per Druck */
