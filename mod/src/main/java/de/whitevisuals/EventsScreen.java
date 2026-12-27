@@ -5,7 +5,6 @@ import java.util.List;
 import java.util.Locale;
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.ChatScreen;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.input.CharInput;
 import net.minecraft.client.input.KeyInput;
@@ -15,13 +14,15 @@ import org.lwjgl.glfw.GLFW;
 
 /**
  * Events-Menü, gebaut wie eine Spalte des Modulmenüs: Kopf mit Linie, darunter eine Zeile je Ereignis.
- * Der Pfeil rechts legt „/an&lt;Nummer&gt;“ in die Chatzeile; abschicken musst du selbst. Nichts geht von allein an den Server.
+ * Doppelklick auf eine Zeile schickt „/an&lt;Nummer&gt;“ und wechselt so auf die Anarchie (nur auf FunTime). Nichts geht von allein an den Server.
  */
 public final class EventsScreen extends PanelScreen {
     private static final String[] TABS = {"whitevisuals.events.tab.current", "whitevisuals.events.tab.upcoming", "whitevisuals.events.tab.mines"};
 
     private int tab = 1, group;
-    private boolean filters, numbersFocused;
+    private boolean filters, numbersFocused, doubled;
+    /** Anarchie des vorigen Klicks: beide Klicks müssen dieselbe Zeile treffen */
+    private String picked = "";
     private String search = "", name = "", minutes = "10";
 
     public EventsScreen(Screen parent) {
@@ -138,7 +139,7 @@ public final class EventsScreen extends PanelScreen {
             });
             if (!e.anarchy().equals("?")) {
                 Ui.text(context, "›", x + w - 10, text, WHITE);
-                hit(x, y, w, ROW, () -> client.setScreen(new ChatScreen("/an" + e.anarchy(), false))); // nur vorbereiten, Enter drückst du
+                hit(x, y, w, ROW, () -> join(e.anarchy()));
             }
         }
         String label = (e.unknown() ? FtFilters.label("soon") : e.name()) + FtFilters.suffix(e), info = FtFilters.label(e.phase(now));
@@ -146,8 +147,10 @@ public final class EventsScreen extends PanelScreen {
             info = e.at()[0] + " " + e.at()[1] + " " + e.at()[2];
             if (here && client.player != null) info += " · " + Math.round(Math.hypot(e.at()[0] - client.player.getX(), e.at()[2] - client.player.getZ())) + " m";
         }
+        boolean hint = hover && !here && !e.anarchy().equals("?");
+        if (hint) info = tr(FtHelper.onFuntime() ? "whitevisuals.events.join" : "whitevisuals.events.onlyft");
         float room = right - 16 - (x + 37), infoW = Ui.width(info) * 0.8f;
-        boolean fits = !e.unknown() && infoW + 60 < room;
+        boolean fits = (hint || !e.unknown()) && infoW + 60 < room;
         label = Ui.fit(label, fits ? room - infoW - 8 : room);
         Ui.text(context, label, x + 37, text, e.unknown() ? SOFT : WHITE);
         if (fits) MenuScreen.sized(context, info, right - 16 - infoW, mid, 0.8f, DIM);
@@ -209,7 +212,19 @@ public final class EventsScreen extends PanelScreen {
     @Override
     public boolean mouseClicked(Click click, boolean doubled) {
         numbersFocused = false;
+        this.doubled = doubled;
         return super.mouseClicked(click, doubled);
+    }
+
+    private void join(String number) {
+        boolean go = doubled && number.equals(picked);
+        picked = number;
+        if (!go) return;
+        boolean ok = number.matches("\\d+") && FtHelper.onFuntime() && client.getNetworkHandler() != null;
+        Sounds.play(ok, volume());
+        if (!ok) return;
+        client.setScreen(null);
+        client.getNetworkHandler().sendChatCommand("an" + number);
     }
 
     private void leaveOptions() {

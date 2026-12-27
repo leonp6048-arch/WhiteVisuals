@@ -134,7 +134,7 @@ public final class FtHelper {
         return Visuals.on("fthelper") && onFuntime();
     }
 
-    private static boolean onFuntime() {
+    static boolean onFuntime() {
         if (testServer) return true;
         var server = MinecraftClient.getInstance().getCurrentServerEntry();
         // jede Adresse mit „funtime“ (funtime.su, mc.funtime.su, play.funtime.me …); sonst erkennt die Seitenleiste/TAB den Server
