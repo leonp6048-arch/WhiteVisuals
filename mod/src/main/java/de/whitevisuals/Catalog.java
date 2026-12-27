@@ -403,7 +403,7 @@ public final class Catalog {
         // Nur auf FunTime (funtime.su): Ereignisse der Anarchien aus dem Chat und eigene Timer, reine Anzeige
         module("fthelper", "hud", color("fthelper.color", "accent"), toggle("fthelper.eventcoords", true), toggle("fthelper.pvplock", true));
         module("rwhelper", "hud", color("rwhelper.color", "accent"), toggle("rwhelper.rwdrop", true), toggle("rwhelper.rwbeacon", true), toggle("rwhelper.rwpvp", true));
-        module("trajectories", "extra", color("trajectories.color", "#ffffff"), color("trajectories.color2", "#8fc4ff"), toggle("trajectories.marker", true), toggle("trajectories.info", true),
+        module("trajectories", "extra", color("trajectories.color", "#ffffff"), color("trajectories.color2", "#8fc4ff"), toggle("trajectories.marker", true), toggle("trajectories.radius", true), toggle("trajectories.info", true),
             toggle("trajectories.pearl", true), toggle("trajectories.bow", true), toggle("trajectories.crossbow", true), toggle("trajectories.trident", true), toggle("trajectories.throwables", true), toggle("trajectories.windcharge", true), toggle("trajectories.potions", true), toggle("trajectories.xp", true), toggle("trajectories.rod", true));
         module("waypoints", "extra", color("waypoints.color", "#4fe3ff"), toggle("waypoints.labels", true), toggle("waypoints.arrows", true), toggle("waypoints.arrowdistance", true),
             slider("waypoints.arrowgap", 34, 12, 120), slider("waypoints.arrowsize", 100, 50, 300), slider("waypoints.arrowopacity", 100, 10, 100), color("waypoints.arrowcolor", "#ffffff"), toggle("waypoints.friends", true), color("waypoints.friendcolor", "#7fb2ff"),

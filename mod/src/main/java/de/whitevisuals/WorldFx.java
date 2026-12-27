@@ -3629,7 +3629,12 @@ final class WorldFx {
 
     /* ---------- Flugbahn-Vorschau ---------- */
 
-    private record Throw(double speed, double gravity, double drag, float pitchOffset) {}
+    /** radius = Wirkung um den Landepunkt in Blöcken, 0 = keine */
+    private record Throw(double speed, double gravity, double drag, float pitchOffset, double radius) {
+        Throw(double speed, double gravity, double drag, float pitchOffset) {
+            this(speed, gravity, drag, pitchOffset, 0);
+        }
+    }
 
     /** Was gerade geworfen oder geschossen würde; null = nichts */
     private Throw throwOf(MinecraftClient client) {
@@ -3652,9 +3657,9 @@ final class WorldFx {
                 || item == net.minecraft.item.Items.BLUE_EGG || item == net.minecraft.item.Items.BROWN_EGG) {
                 if (settings.on("trajectories.throwables")) return new Throw(1.5, 0.03, 0.99, 0);
             } else if (item == net.minecraft.item.Items.WIND_CHARGE) {
-                if (settings.on("trajectories.windcharge")) return new Throw(1.5, 0.0, 1.0, 0); // fliegt gerade, ohne Schwerkraft
+                if (settings.on("trajectories.windcharge")) return new Throw(1.5, 0.0, 1.0, 0, 2.4); // fliegt gerade, ohne Schwerkraft; Stoß bis 2 × Stärke 1,2
             } else if (item == net.minecraft.item.Items.SPLASH_POTION || item == net.minecraft.item.Items.LINGERING_POTION) {
-                if (settings.on("trajectories.potions")) return new Throw(0.5, 0.05, 0.99, -20);
+                if (settings.on("trajectories.potions")) return new Throw(0.5, 0.05, 0.99, -20, item == net.minecraft.item.Items.SPLASH_POTION ? 4 : 3); // Wolke der Verweiltränke startet mit 3
             } else if (item == net.minecraft.item.Items.EXPERIENCE_BOTTLE) {
                 if (settings.on("trajectories.xp")) return new Throw(0.7, 0.07, 0.99, -20);
             } else if (item == net.minecraft.item.Items.FISHING_ROD && player.fishHook == null) {
@@ -3680,6 +3685,13 @@ final class WorldFx {
             Visuals.trajectorySeconds = (pathPoints.size() - 1) / 20.0;
         }
         drawPath();
+        // berührt eine Hitbox den Ring, wirkt der Wurf dort noch
+        if (pathLanded != null && shot.radius > 0 && settings.on("trajectories.radius")) {
+            Vec3d end = pathPoints.get(pathPoints.size() - 1);
+            int color = settings.color("trajectories.color2");
+            groundRing(end, shot.radius, 0.16, color, 0.25f);
+            groundRing(end, shot.radius, 0.05, color, 0.95f);
+        }
     }
 
     private String pathKey;
