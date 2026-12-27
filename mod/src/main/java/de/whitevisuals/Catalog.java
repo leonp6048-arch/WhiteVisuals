@@ -16,16 +16,56 @@ public final class Catalog {
 
     /** Kategorien des Menüs */
     public static final List<String> CATEGORIES = new java.util.concurrent.CopyOnWriteArrayList<>(List.of("hud", "effects", "world", "hand", "cosmetics", "extra"));
-    /** Unterpunkt → Modul, unter dem er im Menü steht */
-    static final Map<String, String> PARENT = Map.ofEntries(
-        Map.entry("fogdistance", "fog"), Map.entry("fogblur", "fog"), Map.entry("fogglow", "fog"), Map.entry("nosky", "sky"), Map.entry("wetworld", "weather"),
-        Map.entry("chunkborders", "chunkanim"), Map.entry("swing", "viewmodel"), Map.entry("miniitems", "viewmodel"), Map.entry("equipsmooth", "viewmodel"),
-        Map.entry("handaura", "outline"), Map.entry("blockoverlay", "blockoutline"), Map.entry("tntwave", "tnttimer"),
-        Map.entry("hitcolor", "hiteffect"), Map.entry("hitwave", "hiteffect"), Map.entry("wardenflash", "hiteffect"), Map.entry("critfx", "hiteffect"),
-        Map.entry("elytraskin", "cape"), Map.entry("armorwarn", "armorhud"),
-        Map.entry("effectnotify", "potions"), Map.entry("chestview", "inventory"),
-        Map.entry("scoreboardhp", "scoreboard"), Map.entry("selfnametag", "nametags"), Map.entry("keysounds", "customsounds"), Map.entry("chathelper", "chattweaks"),
-        Map.entry("group", "friends"));
+    /** Mehrere ähnliche Module als ein Eintrag im Menü: aufgeklappt stehen die Module darunter. Schalter, Werte und Configs bleiben je Modul */
+    record Bundle(String id, String category, List<String> modules) {}
+
+    static final List<Bundle> BUNDLES = List.of(
+        new Bundle("hits", "effects", List.of("targetfx", "particles", "hiteffect", "hitcolor", "hitwave", "wardenflash", "critfx", "damagenumbers")),
+        new Bundle("kills", "effects", List.of("killfx", "deathmark", "totempop")),
+        new Bundle("paths", "effects", List.of("flighttrails", "breadcrumbs", "stardust", "jump")),
+        new Bundle("ambient", "effects", List.of("worldparticles", "cubefield", "fireflies", "butterflies", "birds")),
+        new Bundle("tnt", "effects", List.of("tnttimer", "tntwave", "crystalaura")),
+        new Bundle("players", "effects", List.of("playerglow", "friendglow", "playerstyle", "fireaura")),
+        new Bundle("ranges", "effects", List.of("healthhearts", "healthbar", "hitboxes", "hitrange")),
+        new Bundle("blocks", "effects", List.of("blockoutline", "blockoverlay", "blockfx", "blockanim")),
+        new Bundle("info", "hud", List.of("coords", "compass", "speed", "speeddial", "date", "playtime", "countdown", "jumps", "lookat", "debuginfo", "fpsgraph")),
+        new Bundle("keys", "hud", List.of("keystrokes", "cps", "hotkeys")),
+        new Bundle("armour", "hud", List.of("armorhud", "armorwarn", "enchants")),
+        new Bundle("potion", "hud", List.of("potions", "effectnotify")),
+        new Bundle("items", "hud", List.of("inventory", "chestview", "itemcounter", "cooldowns", "totems", "usetracker")),
+        new Bundle("bars", "hud", List.of("statusbars", "lowhp")),
+        new Bundle("aim", "hud", List.of("crosshair", "hitmarker", "hitcounter", "streak")),
+        new Bundle("names", "hud", List.of("nametags", "selfnametag")),
+        new Bundle("boards", "hud", List.of("scoreboard", "scoreboardhp", "bossbar")),
+        new Bundle("servers", "hud", List.of("fthelper", "rwhelper")),
+        new Bundle("skies", "world", List.of("sky", "auroraday", "nosky", "timechanger")),
+        new Bundle("fogs", "world", List.of("fog", "fogdistance", "fogglow", "fogblur", "heathaze")),
+        new Bundle("water", "world", List.of("weather", "wetworld", "silkwater")),
+        new Bundle("chunks", "world", List.of("chunkanim", "chunkborders")),
+        new Bundle("image", "world", List.of("colorgrade", "bloom", "shader", "atmosphere", "motionblur", "aspect", "bright")),
+        new Bundle("game", "world", List.of("vanillaplus", "betterminecraft", "rendertweaks", "nooverlay", "optimizations")),
+        new Bundle("hands", "hand", List.of("viewmodel", "swing", "miniitems", "equipsmooth", "itemswap", "holdmyitems", "nea", "animations")),
+        new Bundle("handlook", "hand", List.of("outline", "handaura", "swords", "totemskin", "potionfx")),
+        new Bundle("view", "hand", List.of("camera", "deathcam", "nohurtcam", "lowfire")),
+        new Bundle("back", "cosmetics", List.of("wings", "cape", "elytraskin", "backpack")),
+        new Bundle("head", "cosmetics", List.of("hat", "headwear", "picture", "mood")),
+        new Bundle("glow", "cosmetics", List.of("trails", "aura", "armorfx")),
+        new Bundle("look", "extra", List.of("zoom", "freelook")),
+        new Bundle("inv", "extra", List.of("itemscroller", "shulker", "lockslot", "eathelper", "fastxp")),
+        new Bundle("swaps", "extra", List.of("fastswap", "elytraswap", "swapwheel")),
+        new Bundle("social", "extra", List.of("friends", "group", "online", "discord")),
+        new Bundle("chat", "extra", List.of("chattweaks", "chathelper", "nameprotect")),
+        new Bundle("sound", "extra", List.of("customsounds", "keysounds", "sounds")),
+        new Bundle("style", "extra", List.of("customfont", "cursor")));
+    private static final Map<String, Bundle> BUNDLE_OF = new java.util.HashMap<>();
+    static {
+        for (Bundle bundle : BUNDLES) for (String module : bundle.modules()) BUNDLE_OF.put(module, bundle);
+    }
+
+    /** Sammel-Eintrag eines Moduls, null = steht einzeln */
+    static Bundle bundle(String module) {
+        return BUNDLE_OF.get(module);
+    }
 
     /** Ursprüngliche Kategorie je Modul */
     static final Map<String, String> HOME = new java.util.concurrent.ConcurrentHashMap<>();

@@ -126,21 +126,28 @@ public final class MenuScreen extends Screen {
         return grouped() ? List.copyOf(GROUPS.keySet()) : Catalog.CATEGORIES;
     }
 
+    /** Module einer Spalte; gesammelte stehen hintereinander, auch wenn sie aus einer anderen Kategorie kommen */
     private List<Catalog.Module> modulesOf(String column) {
-        List<Catalog.Module> all = new ArrayList<>(), sorted = new ArrayList<>();
-        if (!grouped()) all.addAll(Catalog.inCategory(column));
-        else for (String category : GROUPS.getOrDefault(column, List.of())) all.addAll(Catalog.inCategory(category));
-        for (Catalog.Module module : all) { // Unterpunkte direkt unter ihr Modul
-            if (nested(module, all)) continue;
-            sorted.add(module);
-            for (Catalog.Module child : all) if (module.id().equals(Catalog.PARENT.get(child.id()))) sorted.add(child);
+        List<String> categories = grouped() ? GROUPS.getOrDefault(column, List.of()) : List.of(column);
+        java.util.Set<Catalog.Module> sorted = new java.util.LinkedHashSet<>();
+        for (Catalog.Module module : Catalog.MODULES.values()) {
+            Catalog.Bundle bundle = Catalog.bundle(module.id());
+            if (!categories.contains(bundle == null ? module.category() : bundle.category())) continue;
+            if (bundle == null) sorted.add(module);
+            else for (String id : bundle.modules()) sorted.add(Catalog.MODULES.get(id));
         }
-        return sorted;
+        return List.copyOf(sorted);
     }
 
-    private static boolean nested(Catalog.Module module, List<Catalog.Module> among) {
-        String parent = Catalog.PARENT.get(module.id());
-        return parent != null && among.stream().anyMatch(other -> other.id().equals(parent));
+    /** Aufgeklappte Sammel-Einträge; bleiben offen, bis das Spiel endet */
+    private static final java.util.Set<String> OPEN = new java.util.HashSet<>();
+
+    private static String bundleName(Catalog.Bundle bundle) {
+        return tr("whitevisuals.bundle." + bundle.id());
+    }
+
+    private long active(Catalog.Bundle bundle) {
+        return bundle.modules().stream().filter(settings::chosen).count();
     }
 
     private static Ui.Icon columnIcon(String id) {
@@ -435,11 +442,19 @@ public final class MenuScreen extends Screen {
             float y = paneTop;
             for (Catalog.Module module : modules) {
                 String name = moduleName(module.id());
+                Catalog.Bundle bundle = Catalog.bundle(module.id());
+                if (bundle != null) {
+                    if (bundle.modules().get(0).equals(module.id())) {
+                        bundleRow(context, bundle, paneX, y);
+                        y += ROW;
+                    }
+                    if (!OPEN.contains(bundle.id())) continue;
+                }
                 if (reveals(module)) columnScroll.put(id + "#goal", Math.max(0, y - paneTop - LIST / 3f));
-                float inset = nested(module, modules) ? 7 : 0; // Unterpunkt: eingerückt
+                float inset = bundle != null ? 7 : 0; // gesammelt: eingerückt
                 paneX += inset;
                 paneW -= inset;
-                row(context, module, name, paneX, y);
+                row(context, module, name, paneX, y, bundle != null);
                 y += ROW;
                 if (module.id().equals(expanded)) y = inline(context, module, y);
                 paneX -= inset;
@@ -984,7 +999,37 @@ public final class MenuScreen extends Screen {
         scroll = scrollGoal = 0;
     }
 
-    private void row(DrawContext context, Catalog.Module module, String name, float x, float y) {
+    /** Sammel-Eintrag: Klick klappt seine Module auf und zu; rechts, wie viele davon an sind */
+    private void bundleRow(DrawContext context, Catalog.Bundle bundle, float x, float y) {
+        float w = paneW, mid = y + ROW / 2f, arrowX = x + w - 10.5f;
+        long active = active(bundle);
+        boolean open = OPEN.contains(bundle.id()), hover = over(x, y, w, ROW);
+        float progress = glide("bundle:" + bundle.id(), active > 0);
+        Ui.round(context, x, y + 1, w, ROW - 2, 4.5f, Ui.alpha(0xFFFFFF, 0.018f + 0.092f * progress + (hover ? 0.035f : 0)));
+        String count = active > 0 ? String.valueOf(active) : "";
+        float countX = arrowX - 3 - Ui.width(count) * 0.7f, room = countX - 3 - x - 5, full = Ui.width(bundleName(bundle)) * TEXT;
+        float squeeze = full > room ? Math.max(0.8f, room / full) : 1;
+        sized(context, Ui.fit(bundleName(bundle), room / squeeze / TEXT), x + 5, mid, squeeze * TEXT, Ui.alpha(0xFFFFFF, hover ? 1 : 0.84f + 0.16f * progress));
+        if (active > 0) sized(context, count, countX, mid, 0.7f, 0xFFB4B8C6);
+        chevron(context, arrowX, mid, open, open || hover ? 1 : 0.45f);
+        spot(x, y, w, ROW, false, (px, py, button) -> {
+            if (!OPEN.remove(bundle.id())) OPEN.add(bundle.id());
+            Sounds.ui(open ? "close" : "open", volume());
+        });
+    }
+
+    /** Pfeil am Zeilenende; aufgeklappt zeigt er nach oben (wie auf der Website) */
+    private static void chevron(DrawContext context, float x, float mid, boolean open, float alpha) {
+        var m = context.getMatrices();
+        m.pushMatrix();
+        m.translate(x + 2.75f, mid);
+        if (open) m.rotate((float) Math.PI);
+        Ui.icon(context, Ui.Icon.CHEVRON, -2.75f, -2.75f, 5.5f, Ui.alpha(0xFFFFFF, alpha));
+        m.popMatrix();
+    }
+
+    /** box = Kästchen vor dem Namen (Module in einem Sammel-Eintrag) */
+    private void row(DrawContext context, Catalog.Module module, String name, float x, float y, boolean box) {
         boolean on = settings.chosen(module.id()), hasOptions = !module.options().isEmpty(), arrow = module.options().size() > 1; // nur die Taste: kein Pfeil, Rechtsklick geht trotzdem
         float w = paneW, h = ROW - 2, mid = y + ROW / 2f; // Mittellinie: Text, Punkte und Schalter sitzen darauf
         boolean hover = over(x, y, w, ROW);
@@ -992,9 +1037,14 @@ public final class MenuScreen extends Screen {
         // Kein Schalter: eingeschaltet wird die Zeile zu hellem Glas, sonst ist sie nur angedeutet
         Ui.round(context, x, y + 1, w, h, 4.5f, Ui.alpha(0xFFFFFF, 0.018f + 0.092f * progress + (hover ? 0.035f : 0)));
         float textX = x + 5, arrowX = x + w - 10.5f;
+        if (box) {
+            Ui.check(context, textX, mid - 4.5f, progress, 1);
+            textX += 13;
+        }
         int code = Math.round(settings.number(module.id() + ".key"));
         if (code > 0) textX += keycap(context, textX, mid, Keys.name(code)) + 4;
-        float room = (arrow ? arrowX - 3 : x + w - 5) - textX, full = Ui.width(name) * TEXT;
+        boolean star = cardLayout(); // Karten-Ansicht: Favoriten-Stern vor dem Pfeil
+        float room = (arrow || star ? arrowX - 3 : x + w - 5) - (star ? 11 : 0) - textX, full = Ui.width(name) * TEXT;
         // zu breite Namen erst leicht kleiner setzen (bis 80 %), erst danach mit „…“ kürzen: so bleibt der volle Name lesbar
         float squeeze = full > room ? Math.max(0.8f, room / full) : 1;
         String label = Ui.fit(name, room / squeeze / TEXT);
@@ -1005,18 +1055,15 @@ public final class MenuScreen extends Screen {
         Ui.text(context, label, 0, 0, Ui.alpha(0xFFFFFF, hover ? 1 : 0.84f + 0.16f * progress));
         m.popMatrix();
         spot(x, y, w, ROW, false, (px, py, button) -> {
-            if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && hasOptions) expand(module);
+            if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && star) edit(module); // Karten: großes Fenster mit Vorschau
+            else if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && hasOptions) expand(module);
             else toggle(module.id());
         });
         if (module.id().equals(mark)) sweep(context, x, y + 1, w, h, 4.5f);
+        if (star) star(context, module.id(), arrowX - 11, mid - 3.5f);
         if (arrow) {
             boolean open = module.id().equals(expanded);
-            var m2 = context.getMatrices();
-            m2.pushMatrix();
-            m2.translate(arrowX + 2.75f, mid);
-            if (open) m2.rotate((float) Math.PI / 2); // aufgeklappt: Pfeil zeigt nach unten
-            Ui.icon(context, Ui.Icon.CHEVRON, -2.75f, -2.75f, 5.5f, open || over(arrowX - 4, y, 16, ROW) ? WHITE : Ui.alpha(0xFFFFFF, hover ? 0.75f : 0.45f));
-            m2.popMatrix();
+            chevron(context, arrowX, mid, open, open || over(arrowX - 4, y, 16, ROW) ? 1 : hover ? 0.75f : 0.45f);
             spot(arrowX - 4, y, 16, ROW, false, (px, py, button) -> expand(module));
         }
     }
@@ -1037,7 +1084,9 @@ public final class MenuScreen extends Screen {
         List<List<Found>> ranks = List.of(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
         if (!needle.isEmpty()) for (String column : columns()) for (Catalog.Module module : modulesOf(column)) {
             String name = moduleName(module.id()).toLowerCase(Locale.ROOT);
+            Catalog.Bundle bundle = Catalog.bundle(module.id());
             if (name.contains(needle)) ranks.get(name.startsWith(needle) ? 0 : 1).add(new Found(module, column));
+            else if (bundle != null && bundleName(bundle).toLowerCase(Locale.ROOT).contains(needle)) ranks.get(1).add(new Found(module, column));
             else module.options().stream().flatMap(option -> java.util.stream.Stream.concat(java.util.stream.Stream.of(label(option)),
                 option.choices().stream().map(choice -> tr("whitevisuals.choice." + choice)))).filter(label -> label.toLowerCase(Locale.ROOT).contains(needle)).findFirst()
                 .ifPresent(label -> ranks.get(2).add(new Found(module, column)));
@@ -1117,8 +1166,13 @@ public final class MenuScreen extends Screen {
         searching = false;
         mark = module.id();
         markAt = System.currentTimeMillis();
+        openBundle(mark);
         if (!modulesFor(cardCategory).contains(module)) cardCategory = "all";
         Sounds.ui("select", volume());
+    }
+
+    private static void openBundle(String module) {
+        if (Catalog.bundle(module) != null) OPEN.add(Catalog.bundle(module).id());
     }
 
     /** Kurz nach der Suche: dieses Modul gerade ins Bild holen (mehrere Bilder lang, weil Kartenhöhen erst beim Zeichnen feststehen) */
@@ -1207,6 +1261,7 @@ public final class MenuScreen extends Screen {
         MenuScreen menu = new MenuScreen(Visuals.settings, null);
         net.minecraft.client.MinecraftClient.getInstance().setScreen(menu);
         menu.expanded = id;
+        openBundle(id);
     }
 
     /** Nur für Spieltests: Menü in der Karten-Ansicht mit gewählter Kategorie */
@@ -1447,13 +1502,25 @@ public final class MenuScreen extends Screen {
                 Ui.fade = fade * (panelScreen == null ? 1 : 1 - panelShown.value());
                 wallpapers(context, left, right, paneTop + 2);
             }
+            boolean bundled = cardCategory.equals("all") || !SPECIAL.containsKey(cardCategory);
             for (Catalog.Module module : shown) {
+                Catalog.Bundle bundle = bundled ? Catalog.bundle(module.id()) : null;
+                if (bundle != null && !bundle.modules().get(0).equals(module.id())) continue; // steht schon in der Karte seines Sammel-Eintrags
                 int c = 0;
                 for (int i = 1; i < columns; i++) if (bottoms[i] < bottoms[c] - 0.5f) c = i;
                 float x = left + c * (colW + gap), top = bottoms[c];
+                float glow = appear * fade * (panelScreen == null ? 1 : 1 - panelShown.value());
+                if (bundle != null) {
+                    int at = mark == null ? -1 : bundle.modules().indexOf(mark);
+                    if (at >= 0 && reveals(Catalog.MODULES.get(mark))) cardGoal = Math.max(0, top + at * ROW - paneTop - 40);
+                    float h = cardHeights.getOrDefault("bundle:" + bundle.id(), 25f + bundle.modules().size() * ROW);
+                    if (top + h >= scroll + paneTop - 4 && top <= scroll + paneBottom + 4) h = bundleCard(context, bundle, x, top, colW, glow);
+                    bottoms[c] = top + h + gap;
+                    continue;
+                }
                 if (reveals(module)) cardGoal = Math.max(0, top - paneTop - 40);
                 float h = cardHeights.getOrDefault(module.id(), 24f + module.options().size() * 22f);
-                if (top + h >= scroll + paneTop - 4 && top <= scroll + paneBottom + 4) h = moduleCard(context, module, x, top, colW, appear * fade * (panelScreen == null ? 1 : 1 - panelShown.value()));
+                if (top + h >= scroll + paneTop - 4 && top <= scroll + paneBottom + 4) h = moduleCard(context, module, x, top, colW, glow);
                 bottoms[c] = top + h + gap;
             }
         } finally {
@@ -1484,6 +1551,40 @@ public final class MenuScreen extends Screen {
         }
         Ui.unit = 1;
         m.popMatrix();
+    }
+
+    private void star(DrawContext context, String id, float x, float y) {
+        Ui.icon(context, Ui.Icon.STAR, x, y, 7, settings.favorite(id) ? 0xFF000000 | accent() : over(x - 1, y - 2.5f, 10, 12) ? 0xB0FFFFFF : 0x38FFFFFF);
+        spot(x - 1, y - 2.5f, 10, 12, false, (px, py, b) -> Sounds.play(settings.star(id), volume()));
+    }
+
+    /** Karte eines Sammel-Eintrags: Kopf, darunter je Modul eine Zeile mit Kästchen; Pfeil oder Rechtsklick öffnet dessen Einstellungen darin. Liefert die Höhe. */
+    private float bundleCard(DrawContext context, Catalog.Bundle bundle, float x, float y, float w, float fade) {
+        String key = "bundle:" + bundle.id();
+        long active = active(bundle);
+        float fadeBefore = Ui.fade, progress = glide(key, active > 0), h = cardHeights.getOrDefault(key, 24f);
+        Ui.fade = fade;
+        if (liquid()) plate(context, x, y, w, h, 7);
+        Ui.round(context, x, y, w, h, 7, Ui.alpha(0xFFFFFF, 0.035f + 0.03f * progress));
+        if (!liquid()) Ui.outline(context, x, y, w, h, 7, Ui.alpha(0xFFFFFF, 0.05f + 0.07f * progress));
+        Ui.moduleIcon(context, bundle.modules().get(0), x + 6, y + 6, 9, WHITE);
+        Ui.bold(context, bundleName(bundle), x + 20, y + 6.5f, WHITE);
+        String count = active + "/" + bundle.modules().size();
+        sized(context, count, x + w - 9 - Ui.width(count) * 0.75f, y + 10.8f, 0.75f, 0xFFB4B8C6);
+        context.fill(Math.round(x + 7), Math.round(y + 19), Math.round(x + w - 7), Math.round(y + 19) + 1, 0x10FFFFFF);
+        paneX = x + 4;
+        paneW = w - 8;
+        float end = y + 22;
+        for (String id : bundle.modules()) {
+            Catalog.Module module = Catalog.MODULES.get(id);
+            row(context, module, moduleName(id), paneX, end, true);
+            end += ROW;
+            if (id.equals(expanded)) end = inline(context, module, end);
+        }
+        float height = end - y + 3;
+        cardHeights.put(key, height);
+        Ui.fade = fadeBefore;
+        return height;
     }
 
     /** Eine Modul-Karte: Kopf mit Icon, Name, Taste, Schalter; darunter alle Einstellungen; aus = blasser. Liefert die Höhe. */
@@ -1520,9 +1621,7 @@ public final class MenuScreen extends Screen {
             starX = kx - 11;
         }
         if (!module.category().equals("design")) {
-            boolean starred = settings.favorite(id);
-            Ui.icon(context, Ui.Icon.STAR, starX, y + 6.5f, 7, starred ? 0xFF000000 | accent() : over(starX - 1, y + 4, 10, 12) ? 0xB0FFFFFF : 0x38FFFFFF);
-            spot(starX - 1, y + 4, 10, 12, false, (px, py, b) -> Sounds.play(settings.star(id), volume()));
+            star(context, id, starX, y + 6.5f);
         }
         toggle(context, x + w - 20.5f, y + 5.5f, 1, progress);
         float end = y + 20;
@@ -1654,7 +1753,7 @@ public final class MenuScreen extends Screen {
         var m = context.getMatrices();
         m.pushMatrix();
         m.translate(cx, cy);
-        m.rotate((float) Math.PI / 2 * turn);
+        m.rotate((float) Math.PI * turn);
         Ui.icon(context, Ui.Icon.CHEVRON, -3, -3, 6, hover ? WHITE : 0x90FFFFFF);
         m.popMatrix();
         long changed = options.stream().filter(o -> !settings.get(o.key()).equals(o.fallback())).count();

@@ -60,12 +60,10 @@ for m in re.finditer(r'module\("(\w+)", "(\w+)"(.*?)\);\n', catalog, re.S):
     modules.append({"id": mid, "cat": cat, "options": options, "opts": opts(body),
                     "name": [lang[c].get(f"whitevisuals.module.{mid}", mid) for c in LANGS],
                     "desc": [lang[c].get(f"whitevisuals.desc.{mid}", "") for c in LANGS]})
-# Unterpunkte stehen im Menü direkt unter ihrem Modul
-parent = dict(re.findall(r'Map\.entry\("(\w+)", "(\w+)"\)', re.search(r"PARENT = Map\.ofEntries\((.*?)\);", catalog, re.S).group(1)))
-home = {m["id"]: m["cat"] for m in modules}
-for m in modules:
-    if home.get(parent.get(m["id"])) == m["cat"]:
-        m["parent"] = parent[m["id"]]
+# Sammel-Einträge des Menüs
+bundles = [{"id": i, "cat": c, "name": [lang[l][f"whitevisuals.bundle.{i}"] for l in LANGS], "mods": re.findall(r'"(\w+)"', mods)}
+           for i, c, mods in re.findall(r'new Bundle\("(\w+)", "(\w+)", List\.of\((.*?)\)\)', catalog)]
+assert bundles and {i for b in bundles for i in b["mods"]} <= {m["id"] for m in modules}
 cats = ["hud", "effects", "world", "hand", "cosmetics", "extra"]
 COLUMN = {"hud": "interface", "hand": "player", "extra": "utility"}  # Spaltennamen wie im Spiel (MenuScreen.GROUPS)
 catnames = {c: [lang[l][f"whitevisuals.category.{COLUMN.get(c, c)}"] for l in LANGS] for c in cats}
@@ -99,7 +97,7 @@ for name in themes:
 CONFIG = ("load", "copy", "lock", "lockcopy", "unlock", "open", "lockhint", "key", "locked", "keycopied", "unlocked", "opened", "wrongkey", "count")
 labels["config"] = {k: [lang[c][f"whitevisuals.config.{k}"] for c in LANGS] for k in CONFIG}
 labels["option"]["theme"] = [lang[c]["whitevisuals.option.theme"] for c in LANGS]
-data = {"configs": configs, "themes": themes, "design": design, "cats": cats, "catNames": catnames, "cols": COLS, "size": S, "rows": rows, "modules": modules, "labels": labels}
+data = {"configs": configs, "themes": themes, "design": design, "cats": cats, "catNames": catnames, "cols": COLS, "size": S, "rows": rows, "modules": modules, "bundles": bundles, "labels": labels}
 (ROOT / "js/modules-data.js").write_text(
     "/* Aus dem Mod erzeugt (mod/tools/webmodules.py), nicht von Hand ändern */\nwindow.WV_MODULES = "
     + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n", encoding="utf-8")

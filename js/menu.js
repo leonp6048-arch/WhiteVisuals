@@ -18,6 +18,8 @@
   const state = new Map(); // "modul.option" → Wert
   const SWATCHES = ['#ffffff', '#ff4d5e', '#ff9a3d', '#ffd23f', '#4dff88', '#4fe3ff', '#8f7bff', '#ff74d4'];
   let query = '', page = ''; // page: '' = Spalten, sonst 'configs', 'design', 'waypoints', 'friends'
+  const bundleOf = new Map(DATA.bundles.flatMap((b) => b.mods.map((id) => [id, b])));
+  const unfolded = new Set(['hits']); // aufgeklappte Sammel-Einträge
   const opened = new Set(); // Module mit aufgeklappten Einstellungen
   const keys = new Map(); // Modul → Taste
   let binding = null; // Modul, das gerade auf eine Taste wartet
@@ -53,12 +55,20 @@
   /* Eine Zeile in der Spalte; aufgeklappt mit Beschreibung, Einstellungen, Taste und Zurücksetzen */
   function row(m) {
     const L = lang(), open = opened.has(m.id), name = esc(m.name[L]);
-    return `<li class="gm-row${on.has(m.id) ? ' is-on' : ''}${m.parent ? ' is-kid' : ''}${open ? ' is-open' : ''}" data-mod="${m.id}" data-rc>
+    return `<li class="gm-row${on.has(m.id) ? ' is-on' : ''}${bundleOf.has(m.id) ? ' is-kid' : ''}${open ? ' is-open' : ''}" data-mod="${m.id}" data-rc>
       <button type="button" class="gm-name" data-toggle="${m.id}" aria-pressed="${on.has(m.id)}">${name}</button>
       <button type="button" class="gm-more" data-more="${m.id}" aria-expanded="${open}" aria-label="${name}: ${esc(t('w.settings'))}">${svg('M7 10l5 5 5-5')}</button>
       ${open ? `<div class="gm-opts"><p>${esc(m.desc[L])}</p>${(m.opts ?? []).map((o) => option(m, o)).join('')}
         <div class="am-row"><span>${esc(t('am.bind'))}</span>${keyChip(m)}</div><button type="button" class="am-act" data-reset="${m.id}">${esc(t('w.reset'))}</button></div>` : ''}</li>`;
   }
+
+  /* Sammel-Eintrag: ähnliche Module in einer Zeile, aufgeklappt stehen sie darunter */
+  function setRow(b) {
+    const open = unfolded.has(b.id), active = b.mods.filter((id) => on.has(id)).length;
+    return `<li class="gm-row gm-set${active ? ' is-on' : ''}${open ? ' is-unfolded' : ''}"><button type="button" class="gm-name" data-set="${b.id}" aria-expanded="${open}">
+      <span>${esc(b.name[lang()])}</span>${active ? `<em>${active}</em>` : ''}${svg('M7 10l5 5 5-5')}</button></li>`;
+  }
+  const bundle = (b) => setRow(b) + (unfolded.has(b.id) ? b.mods.map((id) => row(byId.get(id))).join('') : '');
 
   /* Einzelnes Einstellungsblatt und Config-Blatt für die Felder unter dem Menü (js/hud.js) */
   function sheet(id) {
@@ -124,8 +134,8 @@
   }
 
   const columns = () => DATA.cats.map((c) => {
-    const all = DATA.modules.filter((m) => m.cat === c), sorted = all.filter((m) => !m.parent).flatMap((m) => [m, ...all.filter((x) => x.parent === m.id)]);
-    return `<section class="gm-col" aria-label="${esc(DATA.catNames[c][lang()])}"><h3>${svg(CAT_ICON[c])}${esc(DATA.catNames[c][lang()])}</h3><ul tabindex="-1">${sorted.map(row).join('')}</ul></section>`;
+    const list = [...new Set(DATA.modules.map((m) => bundleOf.get(m.id) ?? m))].filter((x) => x.cat === c);
+    return `<section class="gm-col" aria-label="${esc(DATA.catNames[c][lang()])}"><h3>${svg(CAT_ICON[c])}${esc(DATA.catNames[c][lang()])}</h3><ul tabindex="-1">${list.map((x) => (x.mods ? bundle(x) : row(x))).join('')}</ul></section>`;
   }).join('');
 
   function render(root) {
@@ -150,7 +160,7 @@
     if (!q) return;
     const score = (m) => { const n = m.name[L].toLowerCase(); return n.startsWith(q) ? 0 : n.includes(q) ? 1 : `${m.name[1]} ${m.id}`.toLowerCase().includes(q) ? 2 : m.desc[L].toLowerCase().includes(q) ? 3 : 9; };
     const hits = DATA.modules.map((m) => [score(m), m]).filter(([s]) => s < 9).sort((a, b) => a[0] - b[0]).slice(0, 8);
-    list.innerHTML = hits.length ? hits.map(([, m]) => `<button type="button" data-hit="${m.id}"><b>${esc(m.name[L])}</b><span>${esc(DATA.catNames[m.cat][L])}</span></button>`).join('') : `<p>${esc(t('mods.none'))}</p>`;
+    list.innerHTML = hits.length ? hits.map(([, m]) => `<button type="button" data-hit="${m.id}"><b>${esc(m.name[L])}</b><span>${esc(DATA.catNames[(bundleOf.get(m.id) ?? m).cat][L])}</span></button>`).join('') : `<p>${esc(t('mods.none'))}</p>`;
   }
 
   /* Treffer: zur Zeile springen, Einstellungen aufklappen, kurz aufleuchten */
@@ -158,6 +168,7 @@
     query = '';
     page = byId.get(id).cat === 'design' ? 'design' : '';
     opened.add(id);
+    if (bundleOf.has(id)) unfolded.add(bundleOf.get(id).id);
     render(root);
     const el = $(`.gm-row[data-mod="${id}"]`, root), list = el.closest('.gm-col ul, .gm-page > div'), cols = $('.gm-cols', root);
     list.scrollTop += el.getBoundingClientRect().top - list.getBoundingClientRect().top - 40;
@@ -174,6 +185,8 @@
       el.remove();
       if (focus) next.getElementsByClassName(focus)[0]?.focus({ preventScroll: true });
     });
+    const set = bundleOf.get(id); // Zahl der eingeschalteten im Sammel-Eintrag
+    if (set) document.querySelectorAll(`[data-set="${set.id}"]`).forEach((el) => { el.parentElement.outerHTML = setRow(set); });
     document.querySelectorAll(`.am-toggle[data-toggle="${id}"]`).forEach((el) => el.setAttribute('aria-checked', on.has(id)));
   }
   const changed = () => dispatchEvent(new Event('wv-module')); // die HUD-Elemente im Hintergrund ziehen mit
@@ -214,6 +227,14 @@
       if (to) { page = to.dataset.page === page ? '' : to.dataset.page; note = ''; render(root); $(`.gm-rail [data-page="${to.dataset.page}"], .gm-rail button`, root).focus({ preventScroll: true }); return; }
       const hit = e.target.closest('[data-hit]');
       if (hit) { jump(root, hit.dataset.hit); return; }
+      const set = e.target.closest('[data-set]');
+      if (set) {
+        const id = set.dataset.set;
+        unfolded.has(id) ? unfolded.delete(id) : unfolded.add(id);
+        render(root);
+        $(`[data-set="${id}"]`, root).focus({ preventScroll: true });
+        return;
+      }
       const more = e.target.closest('[data-more]');
       if (more) { expand(more.dataset.more); return; }
       const reset = e.target.closest('[data-reset]');

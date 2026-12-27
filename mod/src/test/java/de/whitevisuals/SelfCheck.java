@@ -41,6 +41,11 @@ public final class SelfCheck {
             }
         }
         assert Catalog.MODULES.keySet().containsAll(Settings.DEFAULTS);
+        java.util.Set<String> bundled = new java.util.HashSet<>(); // Sammel-Einträge: jedes Modul gibt es und steht nur in einem
+        for (Catalog.Bundle bundle : Catalog.BUNDLES) {
+            assert Catalog.CATEGORIES.contains(bundle.category()) && bundle.modules().size() > 1 : bundle.id();
+            for (String module : bundle.modules()) assert Catalog.MODULES.containsKey(module) && bundled.add(module) : module;
+        }
         // Maustasten als Taste: eigener Bereich über den Tastatur-Codes, passt in die Grenze der Tasten-Optionen (512)
         assert Keys.isMouse(Keys.mouse(3)) && !Keys.isMouse(348) && !Keys.isMouse(0) && Keys.mouse(7) <= 512;
 

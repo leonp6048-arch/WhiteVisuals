@@ -540,14 +540,16 @@ final class Ui {
     /** Bild index aus einem Streifen je Pixelgröße, auf ganze Bildschirmpixel gesetzt: bei jeder GUI-Skalierung scharf */
     private static void strip(DrawContext context, String folder, int[] sizes, int index, int count, float x, float y, float size, int argb) {
         Matrix3x2fStack matrices = context.getMatrices();
-        float gui = gui(), wanted = size * gui * matrices.m00();
+        float gui = gui(), turn = (float) Math.atan2(matrices.m01(), matrices.m00()), cx = x + size / 2, cy = y + size / 2;
+        float wanted = size * gui * (float) Math.hypot(matrices.m00(), matrices.m01());
         int px = nearest(sizes, wanted);
-        int left = Math.round((matrices.m00() * (x + size / 2) + matrices.m20()) * gui - px / 2f);
-        int top = Math.round((matrices.m11() * (y + size / 2) + matrices.m21()) * gui - px / 2f);
+        int left = Math.round((matrices.m00() * cx + matrices.m10() * cy + matrices.m20()) * gui - px / 2f);
+        int top = Math.round((matrices.m01() * cx + matrices.m11() * cy + matrices.m21()) * gui - px / 2f);
         matrices.pushMatrix();
         matrices.identity();
         matrices.scale(1 / gui, 1 / gui);
         matrices.translate(left, top);
+        if (turn != 0) matrices.rotateAbout(turn, px / 2f, px / 2f);
         context.drawTexture(RenderPipelines.GUI_TEXTURED, id("textures/gui/" + folder + "/" + px + ".png"), 0, 0,
             index * px, 0, px, px, px * count, px, faded(argb));
         matrices.popMatrix();

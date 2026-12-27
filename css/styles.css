@@ -1289,6 +1289,14 @@ html.cos-page :is(.mo-trail, .mo-band), body:has(#cabinet:not([hidden])) .mo-tra
 .gm-col ul { flex: 1; min-height: 0; padding: 6px; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: rgb(232 244 251 / .18) transparent; }
 .gm-row { display: grid; grid-template-columns: minmax(0, 1fr) 26px; margin-bottom: 2px; border-radius: 7px; transition: background-color .18s; }
 .gm-row.is-kid { margin-left: 12px; }
+.gm-row.is-kid > .gm-name::before { content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 7px; border: 1px solid rgb(255 255 255 / .38); border-radius: 3px; vertical-align: -1px; }
+.gm-row.is-kid.is-on > .gm-name::before { border-color: #fff; background: #fff; }
+.gm-set { grid-template-columns: minmax(0, 1fr); }
+.gm-set .gm-name { display: flex; align-items: center; gap: 6px; padding-right: 7px; }
+.gm-set span { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.gm-set em { color: #9094a2; font-size: .7rem; font-style: normal; }
+.gm-set svg { flex: none; width: 11px; height: 11px; opacity: .7; transition: rotate .2s var(--ease); }
+.gm-set.is-unfolded svg { rotate: 180deg; }
 .gm-row:hover { background: rgb(232 244 251 / .05); }
 .gm-row.is-on { background: rgb(232 244 251 / .11); }
 .gm-row.is-open { background: rgb(0 0 0 / .2); }

@@ -334,6 +334,43 @@ option.hrown|Meine Reichweite|My range|Моя дальність|Моя даль
 option.hrenemy|Gegner-Reichweite|Opponent range|Дальність суперника|Дальность противника
 option.hrowncolor|Meine Farbe|My colour|Мій колір|Мой цвет
 option.hrenemycolor|Gegner-Farbe|Opponent colour|Колір суперника|Цвет противника
+bundle.hits|Ziel & Treffer|Target & hits|Ціль і влучання|Цель и попадания
+bundle.kills|Kill & Totem|Kill & totem|Вбивство й тотем|Убийство и тотем
+bundle.paths|Spuren & Sprünge|Trails & jumps|Сліди й стрибки|Следы и прыжки
+bundle.ambient|Partikel & Tiere|Particles & animals|Частинки й тварини|Частицы и животные
+bundle.tnt|TNT & Kristalle|TNT & crystals|TNT і кристали|TNT и кристаллы
+bundle.players|Spieler-Look|Player look|Вигляд гравців|Вид игроков
+bundle.ranges|Leben & Reichweite|Health & range|Здоров’я й дальність|Здоровье и дальность
+bundle.blocks|Blöcke|Blocks|Блоки|Блоки
+bundle.info|Info-Anzeigen|Info displays|Інформація|Информация
+bundle.keys|Tasten & CPS|Keys & CPS|Клавіші й CPS|Клавиши и CPS
+bundle.armour|Rüstung|Armour|Броня|Броня
+bundle.potion|Tränke|Potions|Зілля|Зелья
+bundle.items|Inventar & Items|Inventory & items|Інвентар і предмети|Инвентарь и предметы
+bundle.bars|Lebensleisten|Health bars|Смуги здоров’я|Полосы здоровья
+bundle.aim|Fadenkreuz & Trefferzähler|Crosshair & hit counter|Приціл і лічильник|Прицел и счётчик
+bundle.names|Namensschilder|Name tags|Імена гравців|Имена игроков
+bundle.boards|Scoreboard & Bossleiste|Scoreboard & boss bar|Табло й смуга боса|Табло и полоса босса
+bundle.servers|Server-Events|Server events|Події сервера|События сервера
+bundle.skies|Himmel & Zeit|Sky & time|Небо й час|Небо и время
+bundle.fogs|Nebel & Dunst|Fog & haze|Туман і марево|Туман и марево
+bundle.water|Wetter & Wasser|Weather & water|Погода й вода|Погода и вода
+bundle.chunks|Chunks|Chunks|Чанки|Чанки
+bundle.image|Bild & Licht|Picture & light|Зображення й світло|Картинка и свет
+bundle.game|Spiel & Leistung|Game & performance|Гра й швидкодія|Игра и производительность
+bundle.hands|Hand & Bewegung|Hand & motion|Рука й рух|Рука и движение
+bundle.handlook|Hand- & Item-Look|Hand & item look|Вигляд руки й предметів|Вид руки и предметов
+bundle.view|Kamera & Sicht|Camera & view|Камера й огляд|Камера и обзор
+bundle.back|Flügel & Rücken|Wings & back|Крила й спина|Крылья и спина
+bundle.head|Kopf|Head|Голова|Голова
+bundle.glow|Spur & Aura|Trail & aura|Слід і аура|След и аура
+bundle.look|Zoom & Free Look|Zoom & Free Look|Зум і огляд|Зум и обзор
+bundle.inv|Inventar-Hilfen|Inventory help|Помічники інвентаря|Помощники инвентаря
+bundle.swaps|Swaps|Swaps|Свапи|Свапы
+bundle.social|Freunde & Online|Friends & online|Друзі й онлайн|Друзья и онлайн
+bundle.chat|Chat|Chat|Чат|Чат
+bundle.sound|Sounds|Sounds|Звуки|Звуки
+bundle.style|Schrift & Mauszeiger|Font & cursor|Шрифт і курсор|Шрифт и курсор
 """
 
 TEXTS = {}
