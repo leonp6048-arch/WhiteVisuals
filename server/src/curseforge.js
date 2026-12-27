@@ -38,7 +38,7 @@ module.exports = function curseForge(key, request = fetch) {
   route('/curseforge/mods/:id', (req) => id(req) && `mods/${id(req)}`, ({ data }) => card(data));
   route('/curseforge/mods/:id/files', (req) => id(req) && version(req) && `mods/${id(req)}/files?${new URLSearchParams({ gameVersion: version(req), modLoaderType: FABRIC, pageSize: PAGE })}`,
     ({ data }) => ({ files: data.filter((f) => f.isAvailable).map((f) => ({
-      name: f.fileName, url: f.downloadUrl || '', size: f.fileLength, release: f.releaseType === 1, sha1: hash(f, 1), md5: hash(f, 2),
+      name: f.fileName, title: f.displayName || f.fileName, url: f.downloadUrl || '', size: f.fileLength, release: f.releaseType === 1, sha1: hash(f, 1), md5: hash(f, 2),
       deps: (f.dependencies || []).filter((d) => d.relationType === REQUIRED).map((d) => String(d.modId)),
     })) }));
   return router;

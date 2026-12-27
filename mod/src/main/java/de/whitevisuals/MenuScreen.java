@@ -1199,10 +1199,9 @@ public final class MenuScreen extends Screen {
         return w;
     }
 
-    /** Schalter: Akzentfarbe, etwas gedämpft, mit hellem Knopf; alpha = Sichtbarkeit, progress = 0 aus … 1 an */
+    /** Kästchen rechtsbündig im Platz eines Schalters (14,5 breit); alpha = Sichtbarkeit, progress = 0 aus … 1 an */
     private void toggle(DrawContext context, float x, float y, float alpha, float progress) {
-        Ui.round(context, x, y, 14.5f, 9, 4.5f, Ui.alpha(Ui.mix(0x24242C, Ui.mix(accent(), 0x3C3448, 0.2f), progress), alpha));
-        Ui.round(context, x + 1.4f + 5.5f * progress, y + 1.4f, 6.2f, 6.2f, 3.1f, Ui.alpha(Ui.mix(0x7C7E8A, 0xFFFFFF, progress), alpha));
+        Ui.check(context, x + 5.5f, y, progress, alpha);
     }
 
     /** Nur für Spieltests: Menü öffnen mit offener Einstellung eines Moduls oder dem Design-Fenster */
@@ -1587,6 +1586,7 @@ public final class MenuScreen extends Screen {
         String own = switch (module) {
             case "viewmodel" -> name.startsWith("off") ? "offhand" : "mainhand";
             case "swing" -> name.startsWith("pos") ? "pose" : "";
+            case "hitrange" -> option.kind() == Catalog.Kind.TOGGLE ? "look" : ""; // wessen Ring: gehört ganz nach oben
             case "crosshair" -> name.startsWith("reload") ? "reload" : "";
             case "targetfx" -> name.startsWith("whirl") ? "whirl" : name.startsWith("heat") ? "heat" : name.startsWith("crystal") ? "crystals" : "";
             case "hiteffect" -> name.startsWith("shader") || name.equals("wavestrength") || name.equals("rim") ? "lens" : name.startsWith("slash") ? "slash"
@@ -1762,11 +1762,11 @@ public final class MenuScreen extends Screen {
         return y + 17;
     }
 
-    /** Viele Schalter als Chips in einem gleichmäßigen Raster: gefüllt = an */
+    /** Viele Schalter mit Kästchen in einem gleichmäßigen Raster */
     private float chips(DrawContext context, List<Catalog.Option> options, float y) {
         float inner = paneW - 12, widest = 0;
-        for (Catalog.Option option : options) widest = Math.max(widest, Ui.width(label(option)) + 14);
-        int columns = Math.max(2, Math.min(5, (int) (inner / widest)));
+        for (Catalog.Option option : options) widest = Math.max(widest, Ui.width(label(option)) + 22);
+        int columns = Math.max(1, Math.min(5, (int) (inner / widest)));
         float cell = (inner - (columns - 1) * 3) / columns;
         y += 5;
         for (int i = 0; i < options.size(); i++) {
@@ -1774,10 +1774,9 @@ public final class MenuScreen extends Screen {
             boolean on = settings.on(option.key());
             float cx = paneX + 6 + i % columns * (cell + 3), cy = y + i / columns * 16f, p = glide(option.key(), on);
             boolean hover = over(cx, cy, cell, 13.5f);
-            Ui.round(context, cx, cy, cell, 13.5f, 4.5f, Ui.alpha(Ui.mix(0xFFFFFF, accent(), p), 0.06f + 0.2f * p + (hover ? 0.06f : 0)));
-            Ui.outline(context, cx, cy, cell, 13.5f, 4.5f, Ui.alpha(Ui.mix(0xFFFFFF, accent(), p), 0.08f + 0.5f * p));
-            String name = Ui.fit(label(option), cell - 6);
-            Ui.text(context, name, cx + (cell - Ui.width(name)) / 2f, cy + 3.5f, on ? WHITE : 0xFF9A9EAC);
+            if (hover) Ui.round(context, cx, cy, cell, 13.5f, 4.5f, 0x12FFFFFF);
+            Ui.check(context, cx + 2, cy + 2.25f, p, 1);
+            Ui.text(context, Ui.fit(label(option), cell - 18), cx + 15, cy + 3.5f, on ? WHITE : 0xFF9A9EAC);
             spot(cx, cy, cell, 13.5f, false, (px, py, b) -> {
                 settings.set(option.key(), on ? "off" : "on");
                 Sounds.play(!on, volume());

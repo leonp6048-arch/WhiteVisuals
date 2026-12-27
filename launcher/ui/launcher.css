@@ -36,7 +36,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .window-buttons button:hover { background: var(--lift); color: var(--aurora-text); }
 .window-buttons svg { width: 17px; height: 17px; }
 .rail { position: relative; z-index: 10; display: grid; grid-template-rows: auto 1fr; justify-items: center; gap: 40px; padding: 28px 0 24px; border-right: 1px solid var(--line); background: var(--glass); backdrop-filter: blur(18px); }
-.mark { width: 34px; height: 34px; stroke: none; color: var(--aurora-text); }
+.mark { width: 34px; height: 34px; stroke: none; color: var(--fg); }
 .rail nav { position: relative; display: grid; align-content: start; gap: 6px; }
 .rail nav button { position: relative; display: grid; justify-items: center; gap: 5px; width: 90px; padding: 11px 2px 9px; border-radius: 14px; color: var(--soft); font-size: 11.5px; font-weight: 650; transition: color .2s; }
 .rail nav button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -143,6 +143,7 @@ input[type="range"]::-webkit-slider-thumb { width: 18px; height: 18px; margin-to
 
 /* ---------- Freunde und Anmeldung ---------- */
 .sign { display: grid; gap: 18px; max-width: 440px; padding: 24px; }
+.sign#loginForm { margin-top: 28px; }
 .sign .segment { display: grid; grid-template-columns: 1fr 1fr; }
 .sign .btn { min-height: 48px; font-size: 15px; }
 .check { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px; color: var(--soft); font-size: 12.5px; }
@@ -175,8 +176,8 @@ input[type="range"]::-webkit-slider-thumb { width: 18px; height: 18px; margin-to
 .ws-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; max-width: 860px; margin-bottom: 10px; }
 #wsSearch, .mods { max-width: 860px; }
 #wsSearch { grid-template-columns: minmax(0, 1fr); }
-.mods { margin-top: 14px; }
-.mod { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.mods { position: relative; z-index: 1; margin-top: 14px; }
+.mod { position: relative; display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line); }
 .mod:last-child { border-bottom: 0; }
 .mod-icon { position: relative; display: grid; place-items: center; width: 48px; height: 48px; overflow: hidden; border-radius: var(--radius); background: var(--lift); color: var(--aurora-text); font-size: 20px; font-weight: 750; }
 .mod-icon img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: var(--bg); }
@@ -185,6 +186,13 @@ input[type="range"]::-webkit-slider-thumb { width: 18px; height: 18px; margin-to
 .mod-text .link:hover { color: var(--aurora-text); }
 .mod-text p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .mod > small { color: var(--soft); font-size: 12.5px; }
+/* Versionen eines Mods: kleines Kästchen rechts unter dem Knopf */
+.mod-pick { position: absolute; z-index: 2; top: calc(50% + 24px); right: 0; display: grid; width: 230px; max-height: 236px; overflow-y: auto; padding: 5px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--bg); }
+.mod-pick p { padding: 7px 9px; color: var(--soft); font-size: 12.5px; }
+.mod-pick button { display: flex; align-items: baseline; gap: 10px; padding: 6px 9px; border-radius: 8px; text-align: left; }
+.mod-pick button:hover { background: var(--lift); }
+.mod-pick b { font-size: 13px; font-weight: 750; }
+.mod-pick span { overflow: hidden; margin-left: auto; color: var(--soft); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 #wsMore { margin-top: 14px; }
 
 .toast { position: fixed; z-index: 20; bottom: 26px; left: calc(50% + 53px); translate: -50% 0; max-width: calc(100% - 160px); padding: 13px 22px; border-radius: 14px; background: var(--fg); color: var(--bg); font-size: 13.5px; font-weight: 700; animation: toast .25s var(--ease); }
@@ -198,7 +206,7 @@ body[data-page="home"] .toast { bottom: auto; top: 26px; }
 .wm svg { display: block; height: auto; fill: currentColor; stroke: none; overflow: visible; }
 .wm :is(.wm-swash, [id$="wm-letters"]) { fill: currentColor; }
 .wm .wm-rays { stroke: currentColor; stroke-dasharray: 1; stroke-dashoffset: 1; animation: wm-pen .9s .1s var(--ease) forwards; }
-.wm .wm-star { transform-box: fill-box; transform-origin: center; animation: wm-star .8s var(--ease) both; fill: var(--aurora-text); }
+.wm .wm-star { transform-box: fill-box; transform-origin: center; animation: wm-star .8s var(--ease) both; fill: var(--fg); }
 .wm .wm-pen { stroke-dasharray: 1; stroke-dashoffset: 1; animation: wm-pen 1.5s .35s cubic-bezier(.45, 0, .2, 1) forwards; }
 .wm mask + .wm-swash + mask .wm-pen { animation-delay: .9s; animation-duration: 1.2s; }
 .wm [id$="wm-m2"] .wm-pen { animation-delay: .25s; animation-duration: .6s; }

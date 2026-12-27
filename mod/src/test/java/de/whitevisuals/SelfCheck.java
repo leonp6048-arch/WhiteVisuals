@@ -129,6 +129,17 @@ public final class SelfCheck {
         } finally {
             Files.delete(file);
         }
+        // Freunde: der Launcher schreibt dieselbe Datei, während das Spiel läuft
+        Path friendFile = Files.createTempDirectory("whitevisuals-friends").resolve("whitevisuals").resolve("friends.json");
+        Friends friends = new Friends(friendFile);
+        assert friends.all().isEmpty() && friends.add("Alex_1", "Lexi") && !friends.add("a b", "");
+        Files.writeString(friendFile, "[{\"name\":\"alex_1\",\"nick\":\"Lexi\"},{\"name\":\"Steve\",\"nick\":\"\"}]");
+        Files.setLastModifiedTime(friendFile, java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis() + 5000));
+        assert friends.add("Noor", "") && friends.all().keySet().equals(java.util.Set.of("alex_1", "steve", "noor")) : "Änderung aus dem Launcher ging verloren: " + friends.all();
+        assert "Lexi".equals(friends.nick("ALEX_1")) && Files.readString(friendFile).contains("steve");
+        friends.remove("Steve");
+        assert !friends.all().containsKey("steve");
+
         Path folder = Files.createTempDirectory("whitevisuals-configs");
         try {
             Settings settings = new Settings(folder.resolve("config.json"));

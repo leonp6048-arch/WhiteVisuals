@@ -517,9 +517,7 @@ final class WorldFx {
         if (settings.enabled("tnttimer")) tnt(client, tickDelta);
         if (settings.enabled("waypoints") || OnlineClient.grouped()) beacons(client, now);
         if (FtHelper.active()) {
-            var events = new java.util.ArrayList<Waypoints.Point>();
-            FtFilters.points(client,events);
-            for (var point : events) beacon(point.pos(), point.color(), Ui.Icon.STAR, "FT Event", now, 1);
+            FtFilters.events(client).forEach((point, name) -> beacon("minimal", point.pos(), 0xFFFFFF, Ui.Icon.STAR, name, now, 1)); // Ereignisse immer knapp: nur ein kleines Schild
         }
         if (!motes.isEmpty()) clear(() -> solid(() -> motes(now)));
         if (!Visuals.season().equals("off")) {
@@ -543,6 +541,7 @@ final class WorldFx {
         if (settings.enabled("breadcrumbs") && crumbs.size() > 1 && (!client.options.getPerspective().isFirstPerson() || settings.on("breadcrumbs.firstperson"))) breadcrumbs();
         if (Visuals.customChunks() && (now - Visuals.chunkFrame < 250 || settings.get("chunkborders.show").equals("always"))) chunkBorders(client, now);
         if (Visuals.customHitboxes() && (now - Visuals.hitboxFrame < 250 || settings.get("hitboxes.show").equals("always"))) hitboxes(client, tickDelta, now);
+        if (settings.enabled("hitrange")) hitRange(client, tickDelta);
         if (settings.enabled("crystalaura")) {
             fxAlpha = settings.number("crystalaura.opacity") / 100f;
             fxGlow = settings.number("crystalaura.glow") / 100f;
@@ -595,7 +594,7 @@ final class WorldFx {
         if (settings.enabled("shulker") && (settings.on("shulker.ground") || settings.on("shulker.hands"))) shulkerTags(client, tickDelta);
         RwHelper.Drop drop = RwHelper.active() && settings.on("rwhelper.rwbeacon") ? RwHelper.drop(now) : null;
         if (drop != null && drop.at() != null) // die Höhe nennt der Server nicht: auf Augenhöhe
-            beacon(new Vec3d(drop.at()[0] + 0.5, eye.y - 1.6, drop.at()[1] + 0.5), settings.color("rwhelper.color"), Ui.Icon.CHEST, drop.name(), now, 1);
+            beacon("minimal", new Vec3d(drop.at()[0] + 0.5, eye.y - 1.6, drop.at()[1] + 0.5), 0xFFFFFF, Ui.Icon.CHEST, drop.name(), now, 1);
         if (PreviewCam.stage != null) {
             staging = true;
             try {
@@ -2277,10 +2276,11 @@ final class WorldFx {
         int color = settings.color("waypoints.color");
         boolean labels = settings.on("waypoints.labels");
         String waypoint = net.minecraft.text.Text.translatable("whitevisuals.waypoint").getString();
+        String style = settings.get("waypoints.style");
         boolean own = settings.enabled("waypoints");
         if (own) for (Waypoints.Point point : waypoints.list(client)) {
             String name = net.minecraft.text.Text.translatable("whitevisuals.waypoint." + point.type()).getString();
-            beacon(point.pos(), point.color(), Waypoints.icon(point.type()), labels ? name : null, now, 1);
+            beacon(style, point.pos(), point.color(), Waypoints.icon(point.type()), labels ? name : null, now, 1);
         }
         // schnelle Wegpunkte: eigenes Ping-Design (Wellen am Boden statt Lichtsäule), blenden in der letzten Sekunde aus
         if (own) for (Waypoints.Quick quick : waypoints.quick(client)) {
@@ -2302,7 +2302,7 @@ final class WorldFx {
             }
             boolean typed = java.util.Arrays.asList(Waypoints.TYPES).contains(shared.label());
             String kind = typed ? net.minecraft.text.Text.translatable("whitevisuals.waypoint." + shared.label()).getString() : shared.label();
-            beacon(at, typed ? new Waypoints.Point(0, 0, 0, shared.label()).color() : friends, typed ? Waypoints.icon(shared.label()) : Ui.Icon.PERSON, labels ? (kind.isEmpty() ? shared.name() : age < 6000 ? shared.name() + " · " + kind : kind) : null, now, 1);
+            beacon(style, at, typed ? new Waypoints.Point(0, 0, 0, shared.label()).color() : friends, typed ? Waypoints.icon(shared.label()) : Ui.Icon.PERSON, labels ? (kind.isEmpty() ? shared.name() : age < 6000 ? shared.name() + " · " + kind : kind) : null, now, 1);
         }
     }
 
@@ -2327,17 +2327,17 @@ final class WorldFx {
         line(base, head, 0.03 * scale, Ui.mix(color, 0xFFFFFF, 0.4f), 0.8f * fade);
         orb(head, 0.22 * scale * (1.2 - 0.2 * pop), color, 0.35f * fade);
         orb(head, 0.07 * scale, 0xFFFFFF, 0.8f * fade);
-        WaypointMarks.add(head.add(0, 0.35 * scale, 0), distance, color, Ui.Icon.PIN, label, fade);
+        WaypointMarks.add(settings.get("waypoints.style"), head.add(0, 0.35 * scale, 0), distance, Ui.Icon.PIN, label, fade);
     }
 
     /** Langer Wegpunkt: je Stil ein anderes Zeichen in der Welt, das Schild dazu zeichnet WaypointMarks im HUD */
-    private void beacon(Vec3d base, int color, Ui.Icon icon, String label, long now, float fade) {
+    private void beacon(String style, Vec3d base, int color, Ui.Icon icon, String label, long now, float fade) {
         double distance = base.distanceTo(eye), scale = Math.max(1, distance / 24), t = now % 1_000_000L / 1000.0; // weit weg nicht winzig
         if (distance < 2.5) fade *= (float) Math.max(0, (distance - 1) / 1.5); // steht man darauf, stört nichts im Gesicht
         int light = Ui.mix(color, 0xFFFFFF, 0.6f);
         double lift = 1.4;
         boolean near = distance <= 256; // weiter weg liegt der Punkt hinter der Sichtweite: nur noch das Schild
-        switch (settings.get("waypoints.style")) {
+        switch (style) {
             case "compact", "minimal" -> { }
             case "wppin" -> { // Nadel steckt im Boden: kleiner, pulsierender Fleck
                 lift = 0.2;
@@ -2380,29 +2380,22 @@ final class WorldFx {
                     line(tip, tip.add(up2).subtract(out), 0.06 * scale, light, a);
                 }
             }
-            default -> { // beacon: Lichtsäule mit weichem Mantel, Ring am Boden, aufsteigende Funken
+            default -> { // beacon: eine feine Lichtlinie und ein Ring am Boden
                 lift = 2.2 * scale;
                 if (!near) break;
                 Vec3d previous = base;
                 for (int i = 1; i <= 12; i++) {
                     Vec3d next = base.add(0, i * i * 0.35 * Math.min(2, scale), 0);
                     float a = (float) Math.pow(1 - (i - 1) / 12.0, 1.4) * fade;
-                    line(previous, next, 0.42 * scale, color, 0.10f * a);
-                    line(previous, next, 0.16 * scale, color, 0.28f * a);
-                    line(previous, next, 0.045 * scale, light, 0.95f * a);
+                    line(previous, next, 0.03 * scale, light, 0.8f * a);
                     previous = next;
                 }
-                groundRing(base, 0.5 * scale, 0.035 * scale, light, 0.9f * fade);
-                groundRing(base, (0.5 + 0.35 * (t * 0.6 % 1)) * scale, 0.03 * scale, color, (float) (1 - t * 0.6 % 1) * 0.8f * fade);
-                for (int k = 0; k < 6; k++) {
-                    double p = (t * 0.35 + k / 6.0) % 1, a = k * 2.4 + t;
-                    orb(base.add(Math.cos(a) * 0.3 * scale, p * 4 * scale, Math.sin(a) * 0.3 * scale), 0.05 * scale, light, (float) Math.sin(Math.PI * p) * fade);
-                }
+                groundRing(base, 0.4 * scale, 0.025 * scale, light, 0.8f * fade);
             }
         }
         Vec3d mark = base.add(0, lift, 0);
         if (!near) mark = eye.add(mark.subtract(eye).multiply(200 / distance));
-        WaypointMarks.add(mark, distance, color, icon, label, fade);
+        WaypointMarks.add(style, mark, distance, icon, label, fade);
     }
 
     /** Liegender Ring auf dem Boden */
@@ -4547,6 +4540,27 @@ final class WorldFx {
     }
 
     /**
+     * Reichweite als Ring am Boden: berührt die Hitbox des anderen den Ring, ist sie auf gleicher Höhe in Schlagweite.
+     * Gegner sind sichtbare Spieler ohne Freunde und Gruppe, nie durch Wände.
+     */
+    private void hitRange(MinecraftClient client, float tickDelta) {
+        if (settings.on("hitrange.hrown")) rangeRing(client.player, client.player.getLerpedPos(tickDelta), "hrown");
+        if (!settings.on("hitrange.hrenemy")) return;
+        boolean onlyTarget = settings.get("hitrange.targets").equals("target");
+        for (Entity entity : near) {
+            if (!(entity instanceof net.minecraft.entity.player.PlayerEntity player) || player == client.player || player.isSpectator() || !player.isAlive()) continue;
+            if (onlyTarget && player != Stats.target() || player.squaredDistanceTo(client.player) > 24 * 24) continue;
+            if (player.isInvisibleTo(client.player) || Visuals.friend(player) || Visuals.grouped(player) || !Visuals.visible(client, player)) continue;
+            rangeRing(player, player.getLerpedPos(tickDelta), "hrenemy");
+        }
+    }
+
+    // shortcut: Waffen mit eigener Reichweite (Speer) zählen nicht mit, nachrüsten, wenn sie im PvP wichtig werden
+    private void rangeRing(net.minecraft.entity.player.PlayerEntity player, Vec3d feet, String who) {
+        groundRing(feet, player.getEntityInteractionRange(), 0.01 * settings.number("hitrange.thickness"), settings.color("hitrange." + who + "color"), settings.number("hitrange.opacity") / 100f);
+    }
+
+    /**
      * Chunk-Grenzen (F3 + G) im eigenen Stil: Pfosten an den Ecken des eigenen Chunks und der Nachbarn, dazu je nach Stil
      * ein Raster an den Wänden, durchscheinende Wände, nur Ecken oder leuchtende Linien. Nur um die Augenhöhe, blendet
      * nach oben und unten aus.
@@ -5462,7 +5476,7 @@ final class WorldFx {
             case "jump" -> 500 + Math.max(700, jumpLife());
             case "particles" -> 500 + Math.round(settings.number("particles.life"));
             case "totempop" -> 2700;
-            case "targetfx", "trails", "hitboxes", "healthbar" -> 0;
+            case "targetfx", "trails", "hitboxes", "hitrange", "healthbar" -> 0;
             default -> -1;
         };
     }
@@ -5503,6 +5517,7 @@ final class WorldFx {
                 staged(sparks, stageSparks, () -> particles(now));
             }
             case "targetfx" -> target(player, tickDelta, now);
+            case "hitrange" -> rangeRing(player, feet, "hrown");
             case "healthbar" -> healthBar(player, tickDelta, settings.color("healthbar.color"));
             case "hitboxes" -> {
                 List<Entity> keep = near;

@@ -214,6 +214,7 @@ async function scenario(injectedDb, expectedKind) {
     let list = (await api('POST', '/api/mc/friends/request', { token: a.token, body: { name: 'bob_2' } })).data.friends;
     assert.strictEqual(list[0].state, 'outgoing');
     await wb.next('friends-changed');
+    await wa.next('friends-changed'); // eigene Änderung (Launcher) erreicht das eigene Spiel
     assert.strictEqual((await api('POST', '/api/mc/friends/accept', { token: a.token, body: { uuid: b.uuid } })).status, 404, 'eigene Anfrage nicht selbst annehmbar');
     list = (await api('POST', '/api/mc/friends/accept', { token: b.token, body: { uuid: a.uuid } })).data.friends;
     assert.deepStrictEqual([list[0].state, list[0].online], ['accepted', true]);

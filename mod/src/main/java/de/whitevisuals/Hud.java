@@ -262,7 +262,7 @@ public final class Hud {
         trajectoryInfo(context);
         if (settings.enabled("crosshair") && client.options.getPerspective().isFirstPerson()) crosshair(context);
         if (client.options.getPerspective().isFirstPerson() && (FtHelper.active() || (settings.enabled("waypoints") || OnlineClient.grouped()) && settings.on("waypoints.arrows"))) waypointArrows(context, client);
-        WaypointMarks.draw(context, settings.get("waypoints.style"));
+        WaypointMarks.draw(context);
         WaypointMarks.drawTnt(context);
         if (settings.enabled("group")) speakers(context, client);
 
@@ -929,8 +929,13 @@ public final class Hud {
         if (settings.enabled("waypoints")) {
             for (Waypoints.Point point : waypoints.list(client)) {
                 double distance = point.pos().distanceTo(client.player.getEntityPos());
-                y = chip(context, 5, y, Waypoints.icon(point.type()), String.format(Locale.ROOT, "%s  %.0f %.0f %.0f  ·  %.0f m",
-                    Text.translatable("whitevisuals.waypoint." + point.type()).getString(), Math.floor(point.x()), Math.floor(point.y()), Math.floor(point.z()), distance), point.color());
+                String text = Text.translatable("whitevisuals.waypoint." + point.type()).getString() + "  " + WaypointMarks.distance(distance);
+                float w = chipWidth(text);
+                columnWidth = Math.max(columnWidth, w);
+                if (!Ui.bare) Ui.round(context, 5, y, w, 17, 6, 0xD9000000); // schwarz wie die Schilder in der Welt
+                Ui.icon(context, Waypoints.icon(point.type()), 11, y + 4, 9, WHITE);
+                Ui.text(context, text, Ui.clean ? 24 : 29, y + 4.5f, WHITE);
+                y += 20;
                 if (y > height / 2) break;
             }
         }
@@ -2363,7 +2368,7 @@ public final class Hud {
     private void waypointArrows(DrawContext context, MinecraftClient client) {
         boolean arrows = settings.on("waypoints.arrows"), normal = arrows && settings.enabled("waypoints");
         List<Waypoints.Point> points = normal ? new java.util.ArrayList<>(waypoints.active(client)) : new java.util.ArrayList<>();
-        FtFilters.points(client,points);
+        for (Waypoints.Point event : FtFilters.events(client).keySet()) if (!points.contains(event)) points.add(event);
         Online online = arrows && OnlineClient.grouped() ? OnlineClient.online : null;
         if (online != null && settings.on("waypoints.friends")) {
             String dimension = client.world.getRegistryKey().getValue().toString();
@@ -2386,8 +2391,7 @@ public final class Hud {
             float fade = Math.min(1, (Math.abs(diff) - 6) / 8f); // fast genau vorn: der Punkt selbst ist im Bild
             if (fade <= 0) continue;
             float alpha = fade * (float) Math.max(0.45, 1 - distance / 400);
-            int color = Ui.mix(point.color(), 0xE4E7EE, 0.38f); // fast weiß wie ein Navigationspfeil, leicht getönt
-            used = navArrow(quads, used, cx, cy, diff, 34, 9, color, alpha);
+            used = navArrow(quads, used, cx, cy, diff, 34, 7, 0xFFFFFF, alpha);
             if (settings.on("waypoints.arrowdistance")) labels.add(new float[] {navX(cx, diff, 34), navY(cy, diff, 34) + 7, (float) distance, alpha});
         }
         navDraw(context, quads, used);
@@ -2516,7 +2520,7 @@ public final class Hud {
             number = Math.max(number, Ui.width(e.anarchy()));
         }
         float x = 5, y = height / 2f - h / 2, row = y + 20;
-        Ui.card(context, x, y, w, h, 8, color, 0.87f);
+        if (!Ui.bare) Ui.round(context, x, y, w, h, 8, Ui.alpha(0x000000, 0.82f));
         Ui.bold(context, "FT Events", x + 8, y + 6, 0xFF000000 | color);
         String source = !FtFeed.live(now) ? FtFilters.label("local") : FtHelper.anarchy.equals("?") ? "" : "#" + FtHelper.anarchy;
         Ui.text(context, source, x + w - 8 - Ui.width(source), y + 6, SOFT);
@@ -2532,7 +2536,7 @@ public final class Hud {
             float name = x + 14 + number;
             Ui.text(context, e.anarchy(), x + 8, row, here ? WHITE : SOFT);
             Ui.text(context, Ui.fit(label, x + w - 14 - Ui.boldWidth(right) - name), name, row, WHITE);
-            Ui.bold(context, right, x + w - 8 - Ui.boldWidth(right), row, e.running(now) ? 0xFF000000 | Ui.AURORA : WHITE);
+            Ui.bold(context, right, x + w - 8 - Ui.boldWidth(right), row, WHITE);
             row += 13;
             if (coords && e.at() != null) {
                 int[] at = e.at();

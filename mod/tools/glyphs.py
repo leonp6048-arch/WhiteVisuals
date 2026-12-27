@@ -646,6 +646,7 @@ MODULES = {
     "chunkanim": lambda p: (cube(p.at(4.4, 8, 0.64)), p.l((12, 1.6), (12, 6), w=2.2), p.l((9.2, 3.8), (12, 6.4), (14.8, 3.8), w=2.2)),
     "chunkborders": lambda p: (bracket(p), grid(p, 7.2, 7.2, 2, 2, 4.2, 1.2)),
     "hitboxes": lambda p: (bracket(p), small(person, 12, 12, 0.5, 0)(p)),
+    "hitrange": lambda p: (small(person, 12, 9, 0.62, 0)(p), p.pl("M7 14.6 C4.2 15.2 2.6 16.3 2.6 17.6 C2.6 19.7 6.6 21.2 12 21.2 C17.4 21.2 21.4 19.7 21.4 17.6 C21.4 16.3 19.8 15.2 17 14.6", w=2)),
     "totempop": lambda p: (totem(p.at(5.4, 5.4, 0.55)), rays(p, 12, 12, 9.2, 10.6, 8, 22.5, w=2)),
     "playerstyle": lambda p: p.p("M8.2 3.6 C9 5.6 10.2 6.4 12 6.4 C13.8 6.4 15 5.6 15.8 3.6 L21.4 6.8 L19.4 11.4 L17 10.6 L17 20 L7 20 L7 10.6 L4.6 11.4 L2.6 6.8 Z", r=0.9),
     "damagenumbers": lambda p: (heart(p), p.l((8.4, 10.8), (15.6, 10.8), w=2.2, v=0)),

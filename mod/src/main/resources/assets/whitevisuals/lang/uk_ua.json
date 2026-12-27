@@ -2099,5 +2099,11 @@
   "whitevisuals.module.speeddial": "Спідометр",
   "whitevisuals.desc.speeddial": "Круглий спідометр: блоки за секунду.",
   "whitevisuals.module.healthhearts": "Індикатори здоров’я",
-  "whitevisuals.desc.healthhearts": "Серця над гравцями й мобами, яких ти бачиш. Ніколи крізь стіни."
+  "whitevisuals.desc.healthhearts": "Серця над гравцями й мобами, яких ти бачиш. Ніколи крізь стіни.",
+  "whitevisuals.module.hitrange": "Дальність удару",
+  "whitevisuals.desc.hitrange": "Кільце на землі показує, як далеко дістаєш ти й суперники. Лише показ, ніколи крізь стіни.",
+  "whitevisuals.option.hrown": "Моя дальність",
+  "whitevisuals.option.hrenemy": "Дальність суперника",
+  "whitevisuals.option.hrowncolor": "Мій колір",
+  "whitevisuals.option.hrenemycolor": "Колір суперника"
 }

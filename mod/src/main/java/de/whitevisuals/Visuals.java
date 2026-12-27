@@ -759,6 +759,14 @@ public final class Visuals {
         return (last & 1) == 1;
     }
 
+    static boolean grouped(net.minecraft.entity.player.PlayerEntity player) {
+        return OnlineClient.online != null && OnlineClient.online.groupMember(player.getGameProfile().name()) != null;
+    }
+
+    static boolean friend(net.minecraft.entity.player.PlayerEntity player) {
+        return friends != null && friends.isFriend(player.getGameProfile().name()) || OnlineClient.close(player);
+    }
+
     /** Pro Tick: welche sichtbaren Wesen leuchten oder brennen; nie durch Wände (canSee) */
     static void tickOutlines(net.minecraft.client.MinecraftClient client) {
         if (client.player == null || client.world == null || settings == null) {
@@ -791,9 +799,8 @@ public final class Visuals {
         if (on("friendglow")) {
             for (var player : client.world.getPlayers()) {
                 if (player == client.player || player.squaredDistanceTo(client.player) > 64 * 64) continue;
-                String name = player.getGameProfile().name();
-                boolean member = OnlineClient.online != null && OnlineClient.online.groupMember(name) != null && settings.on("friendglow.group");
-                if (!member && !(friends != null && friends.isFriend(name)) && !OnlineClient.close(player)) continue;
+                boolean member = grouped(player) && settings.on("friendglow.group");
+                if (!member && !friend(player)) continue;
                 if (!visible(client, player)) continue;
                 next.put(player.getId(), friendColor(player, member) & 0xFEFFFF);
                 glowingFriends.add(player.getId());

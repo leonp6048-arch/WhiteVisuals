@@ -328,6 +328,12 @@ usetracker.egapple|Verzauberter Goldapfel|Enchanted golden apple|Зачаров�
 usetracker.potion|Trank|Potion|Зілля|Зелье
 usetracker.pearl|Enderperle|Ender pearl|Перлина Енду|Жемчуг Края
 desc.shulker|Zeigt über einer Shulker-Box alle 27 Fächer, solange die Taste gehalten wird.|Shows all 27 slots over a shulker box while the key is held.|Показує всі 27 слотів шалкера, поки тримаєш клавішу.|Показывает все 27 слотов шалкера, пока держишь клавишу.
+module.hitrange|Schlagreichweite|Hit Range|Дальність удару|Дальность удара
+desc.hitrange|Ring am Boden zeigt, wie weit du und deine Gegner schlagen können. Nur Anzeige, nie durch Wände.|A ring on the ground shows how far you and your opponents can hit. Display only, never through walls.|Кільце на землі показує, як далеко дістаєш ти й суперники. Лише показ, ніколи крізь стіни.|Кольцо на земле показывает, как далеко достаёшь ты и противники. Только показ, никогда сквозь стены.
+option.hrown|Meine Reichweite|My range|Моя дальність|Моя дальность
+option.hrenemy|Gegner-Reichweite|Opponent range|Дальність суперника|Дальность противника
+option.hrowncolor|Meine Farbe|My colour|Мій колір|Мой цвет
+option.hrenemycolor|Gegner-Farbe|Opponent colour|Колір суперника|Цвет противника
 """
 
 TEXTS = {}

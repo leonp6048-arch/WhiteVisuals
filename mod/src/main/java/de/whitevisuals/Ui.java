@@ -302,6 +302,12 @@ final class Ui {
     }
 
     /** Nur der Rand */
+    /** Kästchen zum Ankreuzen, 9 × 9: aus = nur Rand, an = ganz weiß; progress = 0 aus … 1 an */
+    static void check(DrawContext context, float x, float y, float progress, float alpha) {
+        outline(context, x, y, 9, 9, 2.5f, alpha(0xFFFFFF, (0.38f + 0.62f * progress) * alpha));
+        if (progress > 0.02f) round(context, x, y, 9, 9, 2.5f, alpha(0xFFFFFF, progress * alpha));
+    }
+
     static void outline(DrawContext context, float x, float y, float width, float height, float radius, int color) {
         int argb = faded(color);
         snapped(context, x, y, width, height, (w, h, k) -> {

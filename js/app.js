@@ -742,6 +742,7 @@
     buildShop();
     if ($('#showcase')) window.WShowcase.build();
     window.WMenu?.build();
+    window.WHud?.build();
     if ($('#factCosmetics')) $('#factCosmetics').textContent = SHOP.length;
     if ($('#bandCos')) $('#bandCos').textContent = FREE_SHOWN.length + SHOP.length;
     buildAccordion('docs', 'docs', 5);
@@ -1137,7 +1138,7 @@
     const label = t(document.documentElement.dataset.theme === 'light' ? 'theme.toDark' : 'theme.toLight');
     $('#themeBtn').setAttribute('aria-label', label);
     $('#themeBtn').title = label;
-    $('meta[name="theme-color"]').content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+    $('meta[name="theme-color"]').content = document.documentElement.dataset.theme === 'light' ? '#ffffff' : '#000000';
   }
 
   /* ---------- Start ---------- */
@@ -1170,7 +1171,7 @@
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       closeIsland();
-      if ($('#detail').classList.contains('open')) actions.closeDetail();
+      if ($('#detail')?.classList.contains('open')) actions.closeDetail();
     }
     const tab = e.target.closest('[role="tab"]');
     const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
@@ -1230,9 +1231,7 @@
   if ($('#space')) window.WSaturn.start($('#space'));
   story();
   film();
-  const hud = $('#featHud');
-  if (hud) hud.innerHTML = ['watermark', 'fps', 'keys', 'targethud'].map((id) => `<div class="x-hud-i">${previews[id]()}</div>`).join('');
-  window.WVoxel.start();
+  setTimeout(window.WVoxel.start, !$('#intro') || $('#intro').hidden ? 0 : 3300); // 3D erst nach dem Intro, sonst ruckelt es
 
   /* Server suchen; ohne Antwort bleibt alles wie in der Demo */
   const paid = new URLSearchParams(location.search).get('paid');

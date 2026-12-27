@@ -162,7 +162,7 @@ public final class EventsScreen extends PanelScreen {
         });
         toggle(context, left + half + 3, y + 4, half, FtFilters.label("marks"), FtFilters.marks, () -> FtFilters.marks = !FtFilters.marks);
         toggle(context, left, y + 22, half, FtFilters.label("group"), FtFilters.groupSame, () -> FtFilters.groupSame = !FtFilters.groupSame);
-        toggle(context, left + half + 3, y + 22, half, FtFilters.label("sort") + ": " + (FtFilters.byNumber ? "#" : "00:00"), true, () -> FtFilters.byNumber = !FtFilters.byNumber);
+        toggle(context, left + half + 3, y + 22, half, FtFilters.label("sort") + ": " + (FtFilters.byNumber ? "#" : "00:00"), null, () -> FtFilters.byNumber = !FtFilters.byNumber);
         for (int i = 0; i < 4; i++) {
             int index = i;
             float tx = left + i * (quarter + 3);
@@ -193,13 +193,16 @@ public final class EventsScreen extends PanelScreen {
         hit(left, y + h - 19, wide, 15, () -> numbersFocused = true);
     }
 
-    private void toggle(DrawContext context, float x, float y, float w, String label, boolean on, Runnable action) {
-        cell(context, x, y + 1, w, ROW - 2, on);
-        Ui.text(context, Ui.fit(label, w - 10), x + 5, y + ROW / 2f - 4.3f, on ? WHITE : DIM);
+    /** Zeile mit Kästchen; on = null: Umschalter zwischen zwei Werten, ohne Kästchen */
+    private void toggle(DrawContext context, float x, float y, float w, String label, Boolean on, Runnable action) {
+        cell(context, x, y + 1, w, ROW - 2, false);
+        if (on != null) Ui.check(context, x + 4, y + (ROW - 9) / 2f, on ? 1 : 0, 1);
+        float left = on == null ? 5 : 17;
+        Ui.text(context, Ui.fit(label, w - left - 4), x + left, y + ROW / 2f - 4.3f, on == null || on ? WHITE : DIM);
         hit(x, y, w, ROW, () -> {
             action.run();
             FtFilters.save();
-            Sounds.play(!on, volume());
+            Sounds.play(on == null || !on, volume());
         });
     }
 

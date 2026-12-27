@@ -2736,6 +2736,12 @@ public final class HudGameTest implements FabricClientGameTest {
                         p.refreshPositionAndAngles(client.player.getX() + Double.parseDouble(who[2]), client.player.getY(), client.player.getZ() + Double.parseDouble(who[1]), 180, 0);
                         client.world.addEntity(p);
                     });
+                    case "ft" -> context.runOnClient(client -> { // Ansage eines FunTime-Ereignisses im Chat
+                        de.whitevisuals.FtHelper.testServer = true;
+                        if (rest.startsWith("/")) de.whitevisuals.FtHelper.command(rest.substring(1));
+                        else client.inGameHud.getChatHud().addMessage(net.minecraft.text.Text.literal(rest));
+                    });
+                    case "ftoff" -> de.whitevisuals.FtHelper.testServer = false;
                     case "jump" -> context.getInput().holdKeyFor(options -> options.jumpKey, 3);
                     case "scroll" -> context.runOnClient(client -> { // Item Scroller: mit Shift über Inventarfächer ziehen (scroll <von> <bis>)
                         var screen = (net.minecraft.client.gui.screen.ingame.HandledScreen<?>) client.currentScreen;

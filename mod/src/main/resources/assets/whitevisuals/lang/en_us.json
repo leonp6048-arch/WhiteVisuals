@@ -2099,5 +2099,11 @@
   "whitevisuals.module.speeddial": "Speed Dial",
   "whitevisuals.desc.speeddial": "Round dial for your speed in blocks per second.",
   "whitevisuals.module.healthhearts": "Health Indicators",
-  "whitevisuals.desc.healthhearts": "Hearts above players and mobs you can see. Never through walls."
+  "whitevisuals.desc.healthhearts": "Hearts above players and mobs you can see. Never through walls.",
+  "whitevisuals.module.hitrange": "Hit Range",
+  "whitevisuals.desc.hitrange": "A ring on the ground shows how far you and your opponents can hit. Display only, never through walls.",
+  "whitevisuals.option.hrown": "My range",
+  "whitevisuals.option.hrenemy": "Opponent range",
+  "whitevisuals.option.hrowncolor": "My colour",
+  "whitevisuals.option.hrenemycolor": "Opponent colour"
 }

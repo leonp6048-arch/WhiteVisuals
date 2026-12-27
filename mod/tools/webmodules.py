@@ -60,8 +60,15 @@ for m in re.finditer(r'module\("(\w+)", "(\w+)"(.*?)\);\n', catalog, re.S):
     modules.append({"id": mid, "cat": cat, "options": options, "opts": opts(body),
                     "name": [lang[c].get(f"whitevisuals.module.{mid}", mid) for c in LANGS],
                     "desc": [lang[c].get(f"whitevisuals.desc.{mid}", "") for c in LANGS]})
+# Unterpunkte stehen im Menü direkt unter ihrem Modul
+parent = dict(re.findall(r'Map\.entry\("(\w+)", "(\w+)"\)', re.search(r"PARENT = Map\.ofEntries\((.*?)\);", catalog, re.S).group(1)))
+home = {m["id"]: m["cat"] for m in modules}
+for m in modules:
+    if home.get(parent.get(m["id"])) == m["cat"]:
+        m["parent"] = parent[m["id"]]
 cats = ["hud", "effects", "world", "hand", "cosmetics", "extra"]
-catnames = {c: [lang[l].get(f"whitevisuals.category.{c}", c) for l in LANGS] for c in cats}
+COLUMN = {"hud": "interface", "hand": "player", "extra": "utility"}  # Spaltennamen wie im Spiel (MenuScreen.GROUPS)
+catnames = {c: [lang[l][f"whitevisuals.category.{COLUMN.get(c, c)}"] for l in LANGS] for c in cats}
 catnames["design"] = ["Design"] * 4  # steht im Menü auf der Seite „Design“
 
 order = icons.module_order()

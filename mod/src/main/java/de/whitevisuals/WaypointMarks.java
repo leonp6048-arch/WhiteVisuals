@@ -13,13 +13,13 @@ import org.joml.Matrix3x2fStack;
 final class WaypointMarks {
     private WaypointMarks() {}
 
-    private record Mark(float x, float y, double distance, int color, Ui.Icon icon, String label, float fade) {}
+    private record Mark(String style, float x, float y, double distance, Ui.Icon icon, String label, float fade) {}
 
     private static final List<Mark> MARKS = new ArrayList<>();
 
-    static void add(Vec3d at, double distance, int color, Ui.Icon icon, String label, float fade) {
+    static void add(String style, Vec3d at, double distance, Ui.Icon icon, String label, float fade) {
         float[] spot = Tags.project(at);
-        if (spot != null && fade > 0.02f && MARKS.size() < 64) MARKS.add(new Mark(spot[0], spot[1], distance, color, icon, label, fade));
+        if (spot != null && fade > 0.02f && MARKS.size() < 64) MARKS.add(new Mark(style, spot[0], spot[1], distance, icon, label, fade));
     }
 
     private record Tnt(float x, float y, double distance, int color, double seconds, float left) {}
@@ -64,7 +64,7 @@ final class WaypointMarks {
         TNT.clear();
     }
 
-    static void draw(DrawContext context, String style) {
+    static void draw(DrawContext context) {
         MARKS.sort((a, b) -> Double.compare(b.distance(), a.distance())); // nahe zuletzt, also obenauf
         float before = Ui.fade, width = context.getScaledWindowWidth(), height = context.getScaledWindowHeight();
         Matrix3x2fStack m = context.getMatrices();
@@ -76,61 +76,45 @@ final class WaypointMarks {
             float s = (float) Math.max(0.78, Math.min(1, 1.08 - mark.distance() / 500));
             m.scale(s, s);
             Ui.fade = before * mark.fade();
-            one(context, style, mark, aimed);
+            one(context, mark, aimed);
             m.popMatrix();
         }
         Ui.fade = before;
         MARKS.clear();
     }
 
-    private static void one(DrawContext context, String style, Mark mark, boolean aimed) {
-        int color = mark.color(), white = Ui.alpha(0xF4F5F8, 1), soft = Ui.alpha(0xB9BEC9, 1);
-        String meters = distance(mark.distance()), label = mark.label();
-        switch (style) {
+    /** Schwarzes Schild, weiße Schrift; die Farbe des Punkts trägt nur sein Zeichen in der Welt */
+    private static void one(DrawContext context, Mark mark, boolean aimed) {
+        String meters = distance(mark.distance()), label = mark.label(), both = label == null ? meters : label + "  " + meters;
+        switch (mark.style()) {
             case "wppin" -> { // Kartennadel: runder Kopf mit Symbol, Spitze genau auf dem Punkt
-                Ui.round(context, -4, -2.2f, 8, 3, 1.5f, Ui.alpha(0x000000, 0.28f));
-                for (int i = 0; i < 9; i++) { // Spitze, nach unten schmaler
-                    float w = 9.5f * (1 - i / 9f);
-                    Ui.round(context, -w / 2, -10 + i, w, 1.6f, 0.4f, Ui.alpha(color, 1));
+                for (int i = 0; i < 6; i++) { // Spitze, nach unten schmaler
+                    float w = 6 * (1 - i / 6f);
+                    Ui.round(context, -w / 2, -6 + i, w, 1.4f, 0.4f, BLACK);
                 }
-                Ui.round(context, -9, -25, 18, 18, 9, Ui.alpha(color, 1));
-                Ui.round(context, -7, -23, 14, 14, 7, Ui.alpha(0x0D0E12, 0.92f));
-                Ui.icon(context, mark.icon(), -4.5f, -20.5f, 9, Ui.alpha(Ui.mix(color, 0xFFFFFF, 0.55f), 1));
-                centred(context, meters, 5, white, true);
-                if (label != null && aimed) centred(context, label, 14, soft, false);
+                Ui.round(context, -8, -21, 16, 16, 8, BLACK);
+                Ui.icon(context, mark.icon(), -4, -17, 8, WHITE);
+                plate(context, null, aimed ? both : meters, 3);
             }
-            case "compact" -> { // Plakette: nur Symbol im Glasquadrat, Entfernung klein darunter
-                Ui.round(context, -9, -9, 18, 18, 6, Ui.alpha(0x0D0E12, 0.74f));
-                Ui.outline(context, -9, -9, 18, 18, 6, Ui.alpha(color, 0.75f));
-                Ui.icon(context, mark.icon(), -5, -5, 10, Ui.alpha(Ui.mix(color, 0xFFFFFF, 0.35f), 1));
-                centred(context, label != null && aimed ? label + "  " + meters : meters, 11, white, false);
+            case "compact" -> { // nur Symbol im Quadrat, Entfernung klein darunter
+                Ui.round(context, -8, -8, 16, 16, 5, BLACK);
+                Ui.icon(context, mark.icon(), -4, -4, 8, WHITE);
+                plate(context, null, aimed ? both : meters, 10);
             }
-            case "minimal" -> { // ein Punkt mit Ring, daneben die Entfernung
-                Ui.circle(context, -4, -4, 8, 1, Ui.alpha(color, 0.55f));
-                Ui.round(context, -1.8f, -1.8f, 3.6f, 3.6f, 1.8f, Ui.alpha(Ui.mix(color, 0xFFFFFF, 0.3f), 1));
-                Ui.text(context, label != null && aimed ? label + "  " + meters : meters, 7, -4.5f, white);
-            }
-            case "wpcrystal", "wpring" -> { // das Zeichen steht in der Welt, hier nur eine ruhige Zeile
-                if (label != null) centred(context, label, -12, white, true);
-                centred(context, meters, label == null ? -8 : -3, Ui.alpha(Ui.mix(color, 0xFFFFFF, 0.35f), 1), false);
-            }
-            default -> { // beacon: Schild mit Symbol, Name und Entfernung
-                float name = label == null ? 0 : Ui.boldWidth(label) + 6, w = 19 + name + Ui.width(meters) + 6, x = -w / 2;
-                Ui.round(context, x, -8.5f, w, 17, 6, Ui.alpha(0x0D0E12, 0.74f));
-                Ui.outline(context, x, -8.5f, w, 17, 6, Ui.alpha(0xFFFFFF, 0.10f));
-                Ui.round(context, x + 3, -5.5f, 11, 11, 3.5f, Ui.alpha(color, 0.22f));
-                Ui.icon(context, mark.icon(), x + 5, -3.5f, 7, Ui.alpha(Ui.mix(color, 0xFFFFFF, 0.3f), 1));
-                if (label != null) Ui.bold(context, label, x + 18, -4.6f, white);
-                Ui.text(context, meters, x + 18 + name, -4.6f, soft);
-            }
+            case "minimal" -> plate(context, mark.icon(), aimed ? both : meters, -6.5f); // der Name kommt erst beim Hinsehen
+            case "wpcrystal", "wpring" -> plate(context, null, both, -8); // das Zeichen steht in der Welt
+            default -> plate(context, mark.icon(), both, -6.5f); // beacon
         }
     }
 
-    private static void centred(DrawContext context, String value, float y, int argb, boolean bold) {
-        float w = bold ? Ui.boldWidth(value) : Ui.width(value);
-        Ui.round(context, -w / 2 - 3, y - 0.5f, w + 6, 10, 4, Ui.alpha(0x0D0E12, 0.5f));
-        if (bold) Ui.bold(context, value, -w / 2, y, argb);
-        else Ui.text(context, value, -w / 2, y, argb);
+    private static final int BLACK = 0xD9000000, WHITE = 0xFFFFFFFF;
+
+    /** Eine Zeile mittig auf Schwarz, davor auf Wunsch das Symbol */
+    private static void plate(DrawContext context, Ui.Icon icon, String value, float y) {
+        float lead = icon == null ? 5 : 15, w = lead + Ui.width(value) + 5, x = -w / 2;
+        Ui.round(context, x, y, w, 13, 4.5f, BLACK);
+        if (icon != null) Ui.icon(context, icon, x + 5, y + 3, 7, WHITE);
+        Ui.text(context, value, x + lead, y + 2.4f, WHITE);
     }
 
     static String distance(double blocks) {

@@ -1,5 +1,5 @@
-/* Menü wie im Spiel (Design „Karten“): links Kategorien, rechts alle Module als Karten mit ihren echten Einstellungen; Klick auf eine Karte
-   öffnet die Seite des Moduls. Dazu Configs mit Schloss und Design. Daten aus dem Mod (js/modules-data.js). Alles bedienbar, nichts wird gespeichert. Auch einzelne Karten: data-amcard="<modul>". */
+/* Menü wie im Spiel: sechs Spalten mit allen Modulen des Mods, Klick schaltet ein und aus, Rechtsklick oder Pfeil klappt die Einstellungen auf.
+   Unten Configs, Design, Wegpunkte und Freunde, die Suche und die Farbthemen. Daten aus dem Mod (js/modules-data.js). Nichts wird gespeichert. */
 (function () {
   'use strict';
 
@@ -13,23 +13,14 @@
   const word = (kind, name) => DATA.labels?.[kind]?.[name]?.[lang()] ?? name;
   const byId = new Map(DATA.modules.map((m) => [m.id, m]));
   // Eingeschaltet wie in einer typischen Config, damit das Menü nicht leer wirkt
-  const on = new Set(['island', 'targethud', 'armorhud', 'keystrokes', 'hitmarker', 'fireaura', 'sky', 'particles', 'trails', 'wings',
-    'swing', 'zoom', 'freelook', 'waypoints', 'blockoverlay', 'cubefield', 'bowcharge', 'totemskin', 'motionblur', 'invstyle']);
+  const on = new Set(['island', 'targethud', 'armorhud', 'keystrokes', 'potions', 'hotkeys', 'cooldowns', 'coords', 'speed', 'cps', 'compass', 'date', 'itemcounter',
+    'hitmarker', 'fireaura', 'sky', 'particles', 'trails', 'wings', 'swing', 'zoom', 'freelook', 'waypoints', 'friends', 'blockoverlay', 'cubefield', 'invstyle']);
   const state = new Map(); // "modul.option" → Wert
   const SWATCHES = ['#ffffff', '#ff4d5e', '#ff9a3d', '#ffd23f', '#4dff88', '#4fe3ff', '#8f7bff', '#ff74d4'];
-  let cat = 'all', query = '';
-  let page = '', open = null, back = 0; // page: '' = Karten, 'configs', 'design'; open: Modul-Seite; back: Scrollstand der Karten
+  let query = '', page = ''; // page: '' = Spalten, sonst 'configs', 'design', 'waypoints', 'friends'
+  const opened = new Set(); // Module mit aufgeklappten Einstellungen
   const keys = new Map(); // Modul → Taste
   let binding = null; // Modul, das gerade auf eine Taste wartet
-  // Echte Spielbilder, auf denen das Modul zu sehen ist
-  const SHOT = {
-    hitboxes: 'story-1-aim', targetfx: 'story-1-aim', playerglow: 'story-1-aim', targethud: 'story-1-aim', fireaura: 'story-1-aim',
-    particles: 'story-2-hit', critfx: 'story-2-hit', damagenumbers: 'story-2-hit', hitmarker: 'story-2-hit',
-    killfx: 'story-3-kill', hitwave: 'story-3-kill', wings: 'story-4-after', aura: 'story-4-after', hat: 'story-4-after', backpack: 'story-4-after',
-    invstyle: 'film-inventory', blockoutline: 'film-outline', worldparticles: 'film-cubes', sky: 'hero', nosky: 'hero',
-    hotbar: 'compare-wv', statusbars: 'compare-wv', armorhud: 'compare-wv', keystrokes: 'compare-wv', island: 'compare-wv', debuginfo: 'compare-wv',
-    scoreboard: 'compare-wv', potions: 'compare-wv', paperdoll: 'compare-wv', swords: 'compare-wv', outline: 'compare-wv', viewmodel: 'compare-wv',
-  };
   const DESIGN = { id: 'design', opts: DATA.design };
   // Configs: open = offen, known = verschlossen mit bekanntem Schlüssel, shut = Schlüssel fehlt. Nur zum Ausprobieren, ohne Verschlüsselung
   const configs = Object.entries(DATA.configs).map(([name, mods]) => ({ name, mods, lock: 'open', key: '' }));
@@ -58,26 +49,27 @@
   const keyChip = (m) => `<button type="button" class="am-key" data-bind="${m.id}" title="${esc(t('am.bind'))}" aria-label="${esc(t('am.bind'))}: ${esc(keys.get(m.id) ?? t('am.none'))}">${
     esc(binding === m.id ? '…' : keys.get(m.id) ?? t('am.none'))}</button>`;
   const toggle = (m) => `<button type="button" class="am-toggle" role="switch" aria-checked="${on.has(m.id)}" data-toggle="${m.id}" aria-label="${esc(m.name[lang()])}"></button>`;
-  const ROOM = 6; // so viele Einstellungen passen auf eine Karte, alle stehen auf der Seite des Moduls
 
-  function card(m, single) {
-    const L = lang(), more = (m.opts?.length ?? 0) - ROOM, name = `${icon(m)}<b>${esc(m.name[L])}</b>`;
-    return `<article class="am-card${on.has(m.id) ? ' is-on' : ''}" data-mod="${m.id}">
-      <header>${single ? name : `<button type="button" class="am-open" data-open="${m.id}">${name}</button>`}${keyChip(m)}${toggle(m)}</header>
-      ${m.opts?.length ? `<div class="am-opts">${m.opts.slice(0, ROOM).map((o) => option(m, o)).join('')}</div>` : `<p class="am-desc">${esc(m.desc[L])}</p>`}
-      ${more > 0 && !single ? `<button type="button" class="am-moreopts" data-open="${m.id}">${esc(t('am.more', { n: more }))}</button>` : ''}
-    </article>`;
+  /* Eine Zeile in der Spalte; aufgeklappt mit Beschreibung, Einstellungen, Taste und Zurücksetzen */
+  function row(m) {
+    const L = lang(), open = opened.has(m.id), name = esc(m.name[L]);
+    return `<li class="gm-row${on.has(m.id) ? ' is-on' : ''}${m.parent ? ' is-kid' : ''}${open ? ' is-open' : ''}" data-mod="${m.id}" data-rc>
+      <button type="button" class="gm-name" data-toggle="${m.id}" aria-pressed="${on.has(m.id)}">${name}</button>
+      <button type="button" class="gm-more" data-more="${m.id}" aria-expanded="${open}" aria-label="${name}: ${esc(t('w.settings'))}">${svg('M7 10l5 5 5-5')}</button>
+      ${open ? `<div class="gm-opts"><p>${esc(m.desc[L])}</p>${(m.opts ?? []).map((o) => option(m, o)).join('')}
+        <div class="am-row"><span>${esc(t('am.bind'))}</span>${keyChip(m)}</div><button type="button" class="am-act" data-reset="${m.id}">${esc(t('w.reset'))}</button></div>` : ''}</li>`;
   }
 
-  /* Seite eines Moduls: Beschreibung, Bild aus dem Spiel, alle Einstellungen */
-  function detail(m) {
-    const L = lang(), shot = SHOT[m.id];
-    return `<article class="am-detail am-card${on.has(m.id) ? ' is-on' : ''}" data-mod="${m.id}">
-      <header>${icon(m)}<div><small>${esc(DATA.catNames[m.cat][L])}</small><h3 tabindex="-1">${esc(m.name[L])}</h3></div>${keyChip(m)}${toggle(m)}</header>
-      <p class="am-text">${esc(m.desc[L])}</p>
-      ${shot ? `<figure><img src="assets/shots/${shot}-960.jpg" width="960" height="540" loading="lazy" alt="${esc(m.name[L])}"><figcaption>${esc(t('mods.real'))}</figcaption></figure>` : ''}
-      ${m.opts?.length ? `<div class="am-opts">${m.opts.map((o) => option(m, o)).join('')}</div>` : ''}
-    </article>`;
+  /* Einzelnes Einstellungsblatt und Config-Blatt für die Felder unter dem Menü (js/hud.js) */
+  function sheet(id) {
+    const m = byId.get(id);
+    return `<header>${icon(m)}<b>${esc(m.name[lang()])}</b>${toggle(m)}</header><p>${esc(m.desc[lang()])}</p>${m.opts.slice(0, 5).map((o) => option(m, o)).join('')}`;
+  }
+  function config(name, locked) {
+    const mods = DATA.configs[name];
+    return `<header>${svg(PAGE_ICON.configs)}<b>${esc(name)}</b>${locked ? svg(LOCK) : ''}<em>${cfg('count').replace('%s', mods.length)}</em></header>
+      ${locked ? `<h4>${cfg('key')}</h4><code>K7PM-X4QD-9RTB-W2HN</code><p>${esc(t('am.lockinfo'))}</p>` : ''}
+      <ul>${mods.slice(1, locked ? 5 : 4).map((id) => byId.get(id)).filter(Boolean).map((m) => `<li>${icon(m)}${esc(m.name[lang()])}</li>`).join('')}</ul>`;
   }
 
   const cfg = (key) => esc(DATA.labels.config[key][lang()]);
@@ -103,7 +95,7 @@
     return `<div class="am-design"><h3>${esc(word('option', 'theme'))}</h3><div class="am-themes">${Object.entries(DATA.themes).map(([id, [accent, glass]]) =>
       `<button type="button" data-theme-id="${id}" aria-pressed="${id === theme}" style="--c:${accent};--g:${glass}"><i aria-hidden="true"></i>${esc(word('choice', id))}</button>`).join('')}</div>
       <div class="am-opts">${DESIGN.opts.map((o) => option(DESIGN, o)).join('')}</div>
-      <div class="am-pair">${DATA.modules.filter((m) => m.cat === 'design').map((m) => card(m)).join('')}</div></div>`;
+      <ul class="am-pair">${DATA.modules.filter((m) => m.cat === 'design').map(row).join('')}</ul></div>`;
   }
 
   /* Akzent und Glas gelten sofort für das ganze Menü, wie im Spiel */
@@ -115,49 +107,77 @@
     });
   }
 
-  const CAT_ICON = { all: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', hud: 'M3 5h18v14H3zM7 9h6M7 13h10', effects: 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z',
-    world: 'M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c3 3 3 15 0 18', hand: 'M8 12V5a1.5 1.5 0 013 0v6M11 11V4a1.5 1.5 0 013 0v7M14 11V6a1.5 1.5 0 013 0v8a6 6 0 01-12 0v-3a1.5 1.5 0 013 0',
-    cosmetics: 'M12 20s-7-4.5-7-10a4 4 0 017-2.5A4 4 0 0119 10c0 5.5-7 10-7 10z', extra: 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v3M12 19v3M2 12h3M19 12h3' };
-  const PAGE_ICON = { configs: 'M4 6h16M4 12h16M4 18h10', design: 'M12 3a9 9 0 100 18c2 0 2-1.500 1.300-2.500-.8-1.200 0-2.500 1.700-2.500h2a4 4 0 004-4c0-5-4-9-9-9zM7.500 11v.01M11 7.500v.01M15.500 8.500v.01' };
+  const CAT_ICON = { hud: 'M4 4h7v16H4zM14 4h6v7h-6zM14 14h6v6h-6z', effects: 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z', world: 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2',
+    hand: 'M12 4a4 4 0 100 8 4 4 0 000-8zM5 20c.6-4 3-6 7-6s6.400 2 7 6', cosmetics: 'M12 20s-7-4.500-7-10a4 4 0 017-2.500A4 4 0 0119 10c0 5.500-7 10-7 10z', extra: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4' };
+  const PAGE_ICON = { configs: 'M4 6h16M4 12h16M4 18h10', design: 'M12 3a9 9 0 100 18c2 0 2-1.500 1.300-2.500-.8-1.200 0-2.500 1.700-2.500h2a4 4 0 004-4c0-5-4-9-9-9zM7.500 11v.01M11 7.500v.01M15.500 8.500v.01',
+    waypoints: 'M12 21s7-6 7-11.500a7 7 0 00-14 0C5 15 12 21 12 21zM12 7a2.500 2.500 0 100 5 2.500 2.500 0 000-5z', friends: CAT_ICON.hand };
   const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+  const THEMES = ['mono', 'midnight', 'ocean', 'violet', 'sakura', 'ruby', 'sunset', 'emerald']; // Schnellwahl unten, wie im Spiel
+  const lists = { friends: [['Alex', 'online'], ['Steve', 'online'], ['Noor', 'offline']], waypoints: [['Base', '-146 / 80 / 812'], ['Portal', '38 / 64 / -210']] };
 
-  const matches = () => {
-    const L = lang(), q = query.trim().toLowerCase();
-    return DATA.modules.filter((m) => (q ? `${m.name[L]} ${m.name[1]} ${m.id} ${m.desc[L]}`.toLowerCase().includes(q) : cat === 'all' || m.cat === cat));
-  };
+  const pageName = (id) => (id === 'configs' ? 'Configs' : id === 'design' ? 'Design' : byId.get(id).name[lang()]);
+  function listPage(id) {
+    const friends = id === 'friends';
+    return `<div class="gm-list"><form data-add><input name="name" maxlength="16" required autocomplete="off" spellcheck="false"${friends ? ' pattern="[A-Za-z0-9_]{3,16}"' : ''} placeholder="${esc(t('w.name'))}" aria-label="${esc(t('w.name'))}">
+      ${friends ? '' : `<input name="at" maxlength="24" required pattern="-?\\d+[ /]+-?\\d+[ /]+-?\\d+" autocomplete="off" placeholder="X / Y / Z" aria-label="X / Y / Z">`}<button class="am-act is-strong">${esc(t('w.add'))}</button></form>
+      <ul>${lists[id].map(([name, info], i) => `<li><i>${esc(name[0].toUpperCase())}</i><b>${esc(name)}</b><span${info === 'online' ? ' class="is-on"' : ''}>${esc(friends ? t(`more.${info}`) : info)}</span><button type="button" data-drop="${i}" aria-label="${esc(t('w.remove'))}: ${esc(name)}">×</button></li>`).join('')}</ul></div>`;
+  }
+
+  const columns = () => DATA.cats.map((c) => {
+    const all = DATA.modules.filter((m) => m.cat === c), sorted = all.filter((m) => !m.parent).flatMap((m) => [m, ...all.filter((x) => x.parent === m.id)]);
+    return `<section class="gm-col" aria-label="${esc(DATA.catNames[c][lang()])}"><h3>${svg(CAT_ICON[c])}${esc(DATA.catNames[c][lang()])}</h3><ul tabindex="-1">${sorted.map(row).join('')}</ul></section>`;
+  }).join('');
 
   function render(root) {
-    const L = lang(), q = query.trim().toLowerCase();
-    const m = byId.get(open), list = matches();
-    const count = (c) => DATA.modules.filter((m) => (c === 'all' || m.cat === c) && on.has(m.id)).length;
-    const side = ['all', ...DATA.cats].map((c) => `<button type="button" data-cat="${c}" aria-pressed="${c === cat && !q && !page}">${svg(CAT_ICON[c] ?? CAT_ICON.extra)}<span>${
-      esc(c === 'all' ? t('am.all') : DATA.catNames[c][L])}</span>${count(c) ? `<em>${count(c)}</em>` : ''}</button>`).join('');
-    root.innerHTML = `<div class="am-win">
-      <aside class="am-side"><p class="am-brand"><img src="assets/wordmark-script.svg" alt="Aetheris" width="120" height="44"></p>
-        <small>${esc(t('am.cats'))}</small><nav>${side}</nav>
-        <small>${esc(t('am.other'))}</small><nav class="am-more"><button type="button" data-page="configs" aria-pressed="${page === 'configs'}">${svg(PAGE_ICON.configs)}<span>Configs</span></button><button type="button" data-page="design" aria-pressed="${page === 'design'}">${svg(PAGE_ICON.design)}<span>Design</span></button></nav>
-      </aside>
-      <div class="am-main">
-        <div class="am-top">${m ? `<button type="button" class="am-act" data-back>${svg('M15 5l-7 7 7 7')}${esc(t('am.back'))}</button><span class="am-step"><button type="button" class="am-act" data-step="-1" aria-label="${esc(t('am.prev'))}">${svg('M15 5l-7 7 7 7')}</button><button type="button" class="am-act" data-step="1" aria-label="${esc(t('am.next'))}">${svg('M9 5l7 7-7 7')}</button></span>`
-          : `<b>${svg(PAGE_ICON[page] ?? CAT_ICON[cat] ?? CAT_ICON.all)}${esc(q ? t('am.results') : page ? page[0].toUpperCase() + page.slice(1) : cat === 'all' ? t('am.all') : DATA.catNames[cat][L])}${page && !q ? '' : `<em>${list.length}</em>`}</b>`}
-          <label class="am-search">${svg('M11 4a7 7 0 100 14 7 7 0 000-14zM16 16l5 5')}<input type="search" value="${esc(query)}" placeholder="${esc(t('mods.search'))}" aria-label="${esc(t('mods.search'))}"></label></div>
-        <div class="${m || page ? 'am-page' : 'am-grid'}" tabindex="-1">${m ? detail(m) : page === 'configs' ? configPage() : page === 'design' ? designPage()
-          : list.length ? `<div class="am-cols">${list.map((x) => card(x)).join('')}</div>` : `<p class="am-empty">${esc(t('mods.none'))}</p>`}</div>
-      </div></div>`;
+    const theme = state.get('design.theme') ?? 'mono';
+    const scroll = [...root.querySelectorAll('.gm-col ul')].map((el) => el.scrollTop);
+    root.innerHTML = `<div class="gm">
+      ${page ? `<div class="gm-page"><header><button type="button" class="am-act" data-page="">${svg('M15 5l-7 7 7 7')}${esc(t('am.back'))}</button><b>${esc(pageName(page))}</b></header><div>${
+        page === 'configs' ? configPage() : page === 'design' ? designPage() : listPage(page)}</div></div>` : `<div class="gm-cols">${columns()}</div>`}
+      <div class="gm-bar">
+        <div class="gm-rail">${Object.keys(PAGE_ICON).map((id) => `<button type="button" data-page="${id}" aria-pressed="${page === id}" title="${esc(pageName(id))}" aria-label="${esc(pageName(id))}">${svg(PAGE_ICON[id])}</button>`).join('')}</div>
+        <div class="gm-search"><label>${svg('M11 4a7 7 0 100 14 7 7 0 000-14zM16 16l5 5')}<input type="search" value="${esc(query)}" placeholder="${esc(t('mods.search'))}" aria-label="${esc(t('mods.search'))}"></label><div class="gm-find" hidden></div></div>
+        <div class="gm-dots" role="group" aria-label="${esc(word('option', 'theme'))}">${THEMES.map((id) => `<button type="button" data-theme-id="${id}" aria-pressed="${id === theme}" style="--c:${DATA.themes[id][0]}" title="${esc(word('choice', id))}" aria-label="${esc(word('choice', id))}"></button>`).join('')}</div>
+      </div><p class="gm-hint">${esc(t('w.hint'))}</p></div>`;
+    if (!page) root.querySelectorAll('.gm-col ul').forEach((el, i) => { el.scrollTop = scroll[i] ?? 0; });
+    find(root);
   }
 
-  /* Modul-Seite öffnen; id null = zurück zu den Karten an dieselbe Stelle */
-  function go(root, id) {
-    const from = open;
-    if (!open) back = $('.am-grid', root)?.scrollTop ?? 0;
-    open = id;
-    render(root);
-    if (id) $('.am-detail h3', root).focus({ preventScroll: true });
-    else {
-      $('.am-grid', root).scrollTop = back;
-      $(`[data-open="${from}"]`, root)?.focus({ preventScroll: true });
-    }
+  /* Trefferliste über der Suche: Name und Spalte */
+  function find(root) {
+    const L = lang(), q = query.trim().toLowerCase(), list = $('.gm-find', root);
+    list.hidden = !q;
+    if (!q) return;
+    const score = (m) => { const n = m.name[L].toLowerCase(); return n.startsWith(q) ? 0 : n.includes(q) ? 1 : `${m.name[1]} ${m.id}`.toLowerCase().includes(q) ? 2 : m.desc[L].toLowerCase().includes(q) ? 3 : 9; };
+    const hits = DATA.modules.map((m) => [score(m), m]).filter(([s]) => s < 9).sort((a, b) => a[0] - b[0]).slice(0, 8);
+    list.innerHTML = hits.length ? hits.map(([, m]) => `<button type="button" data-hit="${m.id}"><b>${esc(m.name[L])}</b><span>${esc(DATA.catNames[m.cat][L])}</span></button>`).join('') : `<p>${esc(t('mods.none'))}</p>`;
   }
+
+  /* Treffer: zur Zeile springen, Einstellungen aufklappen, kurz aufleuchten */
+  function jump(root, id) {
+    query = '';
+    page = byId.get(id).cat === 'design' ? 'design' : '';
+    opened.add(id);
+    render(root);
+    const el = $(`.gm-row[data-mod="${id}"]`, root), list = el.closest('.gm-col ul, .gm-page > div'), cols = $('.gm-cols', root);
+    list.scrollTop += el.getBoundingClientRect().top - list.getBoundingClientRect().top - 40;
+    if (cols) cols.scrollLeft += el.getBoundingClientRect().left - cols.getBoundingClientRect().left - 8;
+    el.classList.add('is-found');
+    $('.gm-name', el).focus({ preventScroll: true });
+  }
+
+  function redraw(id) {
+    document.querySelectorAll(`.gm-row[data-mod="${id}"]`).forEach((el) => {
+      const focus = el.contains(document.activeElement) ? document.activeElement.className : '';
+      el.insertAdjacentHTML('afterend', row(byId.get(id)));
+      const next = el.nextElementSibling;
+      el.remove();
+      if (focus) next.getElementsByClassName(focus)[0]?.focus({ preventScroll: true });
+    });
+    document.querySelectorAll(`.am-toggle[data-toggle="${id}"]`).forEach((el) => el.setAttribute('aria-checked', on.has(id)));
+  }
+  const changed = () => dispatchEvent(new Event('wv-module')); // die HUD-Elemente im Hintergrund ziehen mit
+  const expand = (id) => { opened.has(id) ? opened.delete(id) : opened.add(id); redraw(id); };
 
   const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const newKey = () => [...crypto.getRandomValues(new Uint8Array(16))].map((n, i) => (i && i % 4 === 0 ? '-' : '') + LETTERS[n % 32]).join('');
@@ -169,6 +189,7 @@
     if (id === 'load') {
       on.clear();
       c.mods.forEach((m) => on.add(m));
+      changed();
       note = `${c.name}: ${text('count').replace('%s', c.mods.length)} ✓`;
     } else if (id === 'lock') {
       c.key = newKey();
@@ -181,22 +202,30 @@
     render(root);
   }
 
-  function wire(root, single) {
+  function wire(root) {
+    root.addEventListener('contextmenu', (e) => {
+      const el = e.target.closest('.gm-row');
+      if (!el || e.target.closest('.gm-opts')) return;
+      e.preventDefault();
+      expand(el.dataset.mod);
+    });
     root.addEventListener('click', (e) => {
-      const c = e.target.closest('[data-cat]');
-      if (c && !single) { cat = c.dataset.cat; query = page = ''; open = null; render(root); $('.am-grid', root).scrollTop = 0; $(`[data-cat="${cat}"]`, root).focus({ preventScroll: true }); return; }
       const to = e.target.closest('[data-page]');
-      if (to) { page = to.dataset.page; query = note = ''; open = null; render(root); $(`[data-page="${page}"]`, root).focus({ preventScroll: true }); return; }
-      const opener = e.target.closest('[data-open]');
-      if (opener) { go(root, opener.dataset.open); return; }
-      if (e.target.closest('[data-back]')) { go(root, null); return; }
-      const step = e.target.closest('[data-step]');
-      if (step) {
-        const list = matches(), at = list.findIndex((m) => m.id === open);
-        go(root, list[(at + Number(step.dataset.step) + list.length) % list.length].id);
-        $(`[data-step="${step.dataset.step}"]`, root).focus({ preventScroll: true });
+      if (to) { page = to.dataset.page === page ? '' : to.dataset.page; note = ''; render(root); $(`.gm-rail [data-page="${to.dataset.page}"], .gm-rail button`, root).focus({ preventScroll: true }); return; }
+      const hit = e.target.closest('[data-hit]');
+      if (hit) { jump(root, hit.dataset.hit); return; }
+      const more = e.target.closest('[data-more]');
+      if (more) { expand(more.dataset.more); return; }
+      const reset = e.target.closest('[data-reset]');
+      if (reset) {
+        const m = byId.get(reset.dataset.reset);
+        m.opts?.forEach((o) => state.delete(`${m.id}.${o[1]}`));
+        keys.delete(m.id);
+        redraw(m.id);
         return;
       }
+      const drop = e.target.closest('[data-drop]');
+      if (drop) { lists[page].splice(Number(drop.dataset.drop), 1); render(root); $('[data-add] input', root).focus({ preventScroll: true }); return; }
       const pick = e.target.closest('[data-pick]');
       if (pick) { picked = Number(pick.dataset.pick); note = ''; render(root); $(`[data-pick="${picked}"]`, root).focus({ preventScroll: true }); return; }
       const act = e.target.closest('[data-cfg]');
@@ -219,11 +248,10 @@
       }
       const sw = e.target.closest('[data-toggle]');
       if (sw) {
-        const id = sw.dataset.toggle, active = !on.has(id);
-        active ? on.add(id) : on.delete(id);
-        sw.setAttribute('aria-checked', active);
-        sw.closest('.am-card').classList.toggle('is-on', active);
-        if (!single) $$counts(root);
+        const id = sw.dataset.toggle;
+        on.has(id) ? on.delete(id) : on.add(id);
+        redraw(id);
+        changed();
         return;
       }
       const color = e.target.closest('[data-color]');
@@ -235,8 +263,15 @@
       }
     });
     root.addEventListener('submit', (e) => {
-      if (!e.target.matches('[data-unlock]')) return;
       e.preventDefault();
+      if (e.target.matches('[data-add]')) {
+        const { name, at } = e.target.elements;
+        lists[page].unshift([name.value.trim(), at ? at.value.trim().split(/[ /]+/).join(' / ') : 'offline']);
+        render(root);
+        $('[data-add] input', root).focus({ preventScroll: true });
+        return;
+      }
+      if (!e.target.matches('[data-unlock]')) return;
       const c = configs[picked], fits = plain(e.target.elements.key.value) === plain(c.key);
       if (fits) c.lock = 'known';
       note = DATA.labels.config[fits ? 'opened' : 'wrongkey'][lang()];
@@ -245,20 +280,16 @@
     });
     root.addEventListener('input', (e) => {
       const el = e.target;
-      if (el.matches('.am-search input')) {
-        query = el.value;
-        open = null;
-        page = '';
-        const at = el.selectionStart;
-        render(root);
-        const input = $('.am-search input', root);
-        input.focus();
-        input.setSelectionRange(at, at);
-        return;
-      }
+      if (el.matches('.gm-search input')) { query = el.value; find(root); return; }
       if (!el.dataset.key) return;
       state.set(el.dataset.key, el.type === 'checkbox' ? el.checked : el.type === 'range' ? Number(el.value) : el.value);
       if (el.type === 'range') el.previousElementSibling.textContent = fmt(Number(el.value));
+    });
+    root.addEventListener('keydown', (e) => {
+      if (!e.target.matches('.gm-search input')) return;
+      const first = $('[data-hit]', root);
+      if (e.key === 'Enter' && query.trim() && first) { e.preventDefault(); jump(root, first.dataset.hit); } // sonst schaltet dasselbe Enter das Modul gleich um
+      else if (e.key === 'Escape') { query = e.target.value = ''; find(root); }
     });
   }
 
@@ -292,30 +323,15 @@
     chip(id);
   }, true);
 
-  // Zähler in der Seitenleiste nach dem Umschalten, ohne die Karten neu zu bauen (Fokus und Scroll bleiben)
-  function $$counts(root) {
-    root.querySelectorAll('.am-side [data-cat]').forEach((b) => {
-      const c = b.dataset.cat, n = DATA.modules.filter((m) => (c === 'all' || m.cat === c) && on.has(m.id)).length;
-      let em = b.querySelector('em');
-      if (!n) { em?.remove(); return; }
-      if (!em) { em = document.createElement('em'); b.append(em); }
-      em.textContent = n;
-    });
-  }
-
   /* Zeichnen (auch nach Sprachwechsel, app.js); Ereignisse nur beim ersten Mal anhängen */
   function build() {
     if ($('#bandMods')) $('#bandMods').textContent = DATA.modules.length;
     document.querySelectorAll('[data-amenu]').forEach((root) => {
       render(root);
-      if (!root.dataset.wired) { wire(root, false); root.dataset.wired = '1'; }
+      if (!root.dataset.wired) { wire(root); root.dataset.wired = '1'; }
     });
-    document.querySelectorAll('[data-amcard]').forEach((root) => {
-      const m = byId.get(root.dataset.amcard);
-      if (!m) return;
-      root.innerHTML = card(m, true);
-      if (!root.dataset.wired) { wire(root, true); root.dataset.wired = '1'; }
-    });
+    // Blätter unter dem Menü: dieselben Schalter und Regler
+    document.querySelectorAll('[data-board="gui"]').forEach((root) => { if (!root.dataset.wired) { wire(root); root.dataset.wired = '1'; } });
   }
-  window.WMenu = { build };
+  window.WMenu = { build, sheet, config, isOn: (id) => on.has(id) };
 })();

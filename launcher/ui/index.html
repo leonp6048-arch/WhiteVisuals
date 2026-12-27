@@ -79,6 +79,14 @@
 
       <section class="page" id="friends" role="tabpanel" hidden>
         <h2 data-i18n="l.friends"></h2>
+        <div id="friendsBody">
+          <form class="friend-add" id="friendForm" novalidate>
+            <input name="name" autocomplete="off" spellcheck="false" maxlength="16" data-i18n-aria="l.fr.search" data-i18n-ph="l.fr.search">
+            <button type="submit" class="btn btn-solid" id="friendSend"></button>
+          </form>
+          <p class="friend-note" id="friendNote" role="status"></p>
+          <div id="friendLists"></div>
+        </div>
         <form class="sign panel" id="loginForm" novalidate hidden>
           <div class="segment" role="group" id="signModes"><button type="button" data-mode="register" data-i18n="l.sign.register"></button><button type="button" data-mode="login" data-i18n="l.sign.login"></button></div>
           <p class="hint" id="signText"></p>
@@ -88,14 +96,6 @@
           <p class="error" id="gateError" role="alert" hidden></p>
           <button type="submit" class="btn btn-solid" id="gateSubmit"></button>
         </form>
-        <div id="friendsBody" hidden>
-          <form class="friend-add" id="friendForm" novalidate>
-            <input name="name" autocomplete="off" spellcheck="false" maxlength="16" data-i18n-aria="l.fr.search" data-i18n-ph="l.fr.search">
-            <button type="submit" class="btn btn-solid" data-i18n="l.fr.send"></button>
-          </form>
-          <p class="friend-note" id="friendNote" role="status"></p>
-          <div id="friendLists"></div>
-        </div>
       </section>
 
       <section class="page" id="account" role="tabpanel" hidden>

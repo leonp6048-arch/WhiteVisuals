@@ -31,7 +31,7 @@ globalThis.fetch = async (url, options) => {
   const names = ['Mod Menu', 'Sodium', 'Zoomify', 'AppleSkin', 'Lithium', 'Ferrite Core'].filter((n) => n.toLowerCase().includes((searchParams.get('query') || '').toLowerCase()));
   if (pathname.endsWith('/search')) return Response.json({ offset: 0, total_hits: names.length, hits: names.map((title) => ({ project_id: title.replace(' ', ''), slug: title.toLowerCase(), title, author: 'Autor', downloads: 12345678, description: 'Beschreibung des Mods, die auch etwas länger sein darf und dann auf zwei Zeilen umbricht, damit man sieht, wie der Rest abgeschnitten wird.' })) });
   const id = pathname.split('/')[3];
-  if (pathname.endsWith('/version')) return Response.json([{ version_type: 'release', dependencies: [], files: [{ primary: true, filename: `${id}.jar`, url: `https://cdn.modrinth.com/${id}.jar`, size: jar.length, hashes: { sha512: require('node:crypto').createHash('sha512').update(jar).digest('hex') } }] }]);
+  if (pathname.endsWith('/version')) return Response.json([{ version_type: 'release', version_number: '3.2.1', dependencies: [], files: [{ primary: true, filename: `${id}.jar`, url: `https://cdn.modrinth.com/${id}.jar`, size: jar.length, hashes: { sha512: require('node:crypto').createHash('sha512').update(jar).digest('hex') } }] }]);
   return Response.json({ id, slug: id, title: id });
 };
 shell.trashItem = async (file) => fs.rmSync(file);
@@ -79,6 +79,17 @@ app.on('browser-window-created', (_, win) => {
       assert.ok(await run('document.querySelector(\'#tabs [data-page="account"]\').hidden'), 'ohne Anmeldung kein Konto-Reiter');
       await click('[data-page="friends"]');
       await shot('register');
+      /* Freunde ohne Konto: Datei des Spiels in beide Richtungen */
+      const list = path.join(require('../lib/minecraft.js').instanceDir(game), 'whitevisuals', 'friends.json');
+      const names = () => run('[...document.querySelectorAll("#friendLists .friend b")].map((b) => b.textContent)');
+      await run(`{ const f = document.querySelector("#friendForm"); f.elements.name.value = "Alex_1"; f.requestSubmit(); }`);
+      await wait(500);
+      assert.deepStrictEqual(JSON.parse(fs.readFileSync(list, 'utf8')), [{ name: 'Alex_1', nick: '' }]);
+      fs.writeFileSync(list, JSON.stringify([{ name: 'alex_1', nick: '' }, { name: 'steve', nick: 'Stevie' }])); // das Spiel fügt einen hinzu
+      assert.deepStrictEqual(await until(names, (n) => n.length === 2), ['alex_1', 'steve'], 'Freund aus dem Spiel erscheint');
+      await shot('friends-local');
+      for (const name of ['alex_1', 'steve']) { await click(`[data-friend="arm"][data-name="${name}"]`); await click(`[data-friend="remove"][data-name="${name}"]`); }
+      assert.deepStrictEqual(JSON.parse(fs.readFileSync(list, 'utf8')), [], 'im Launcher entfernt');
       await run(`{ const f = document.querySelector("#loginForm"); f.elements.login.value = "Neu_1"; f.elements.password.value = "geheim-12345"; f.requestSubmit(); }`);
       await wait(300);
       assert.match(await run('document.querySelector("#gateError").textContent'), /AGB/, 'ohne Häkchen kein Konto');
@@ -97,7 +108,11 @@ app.on('browser-window-created', (_, win) => {
       for (const who of [mia, tom]) await call('POST', '/api/mc/friends/request', who.token, { name: 'smoketest' });
       const ask = async (name) => { await run(`{ const f = document.querySelector("#friendForm"); f.elements.name.value = ${JSON.stringify(name)}; f.requestSubmit(); }`); await wait(700); };
       await ask('Gibt_es_nicht');
-      assert.ok(await run('document.querySelector("#friendNote").classList.contains("bad")'), 'unbekannter Name gemeldet');
+      assert.match(await run('document.querySelector("#friendNote").textContent'), /Aetheris-Konto/, 'ohne Konto nur in der Liste des Spiels');
+      await click('[data-state="local"] [data-friend="arm"]');
+      await click('[data-state="local"] [data-friend="remove"]');
+      await ask('SmokeTest');
+      assert.ok(await run('document.querySelector("#friendNote").classList.contains("bad")'), 'sich selbst hinzufügen geht nicht');
       await ask('leonord');
       assert.strictEqual((await call('GET', '/api/mc/friends', leo.token)).friends[0].state, 'incoming');
       assert.strictEqual(await run('document.querySelector("#friendBadge").textContent'), '2');
@@ -124,13 +139,16 @@ app.on('browser-window-created', (_, win) => {
       // „Spielen“ startet Minecraft seit 0.4.11 direkt mit Java: hier nicht anklicken (lüde das ganze Spiel), nur den Zustand prüfen
       const ready = await run('!document.querySelector("#play").disabled');
       assert.match(await run('document.querySelector("#status").textContent'), ready ? /^Bereit/ : /Java 21|Mod-Datei/);
-      assert.deepStrictEqual(fs.readdirSync(game), [], 'vor dem Spielen wird nichts in den Spielordner geschrieben');
+      assert.deepStrictEqual(fs.readdirSync(game, { recursive: true }).filter((f) => fs.statSync(path.join(game, f)).isFile() && !['friends.json', 'config.json'].includes(path.basename(f))), [], 'vor dem Spielen kommen nur Freunde und Einstellungen in den Spielordner');
       /* Werkstatt: suchen, installieren, unter „Installiert“ finden, entfernen; CurseForge ohne Schlüssel meldet sich verständlich */
       await click('[data-page="workshop"]');
       const rows = () => run('[...document.querySelectorAll("#wsList .mod")].map((m) => m.querySelector(".mod-text > :first-child").textContent)');
       assert.strictEqual((await rows()).length, 6);
       assert.ok(await run('!document.querySelector("#wsList .mod:nth-child(2) > button")'), 'Sodium verwaltet der Launcher');
-      await click('#wsList [data-mod="install"][data-value="Zoomify"]');
+      await click('#wsList [data-mod="versions"][data-value="Zoomify"]');
+      assert.ok((await until(() => run('[...document.querySelectorAll(".mod-pick button")].map((b) => b.textContent)'), (v) => v.length > 0))[0].startsWith('1.21.11'), 'gewählte Minecraft-Version steht oben');
+      await shot('workshop-versions');
+      await click('.mod-pick button');
       const modFile = path.join(game, 'whitevisuals', 'instance-1.21.11', 'mods', 'Zoomify.jar');
       assert.ok(fs.existsSync(modFile), 'Mod liegt in der Instanz');
       await shot('workshop');

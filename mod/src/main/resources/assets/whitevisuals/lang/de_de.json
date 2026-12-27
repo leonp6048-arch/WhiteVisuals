@@ -2099,5 +2099,11 @@
   "whitevisuals.module.speeddial": "Tacho",
   "whitevisuals.desc.speeddial": "Runder Tacho für dein Tempo in Blöcken pro Sekunde.",
   "whitevisuals.module.healthhearts": "Lebensanzeige",
-  "whitevisuals.desc.healthhearts": "Herzen über Spielern und Mobs, die du gerade siehst. Nie durch Wände."
+  "whitevisuals.desc.healthhearts": "Herzen über Spielern und Mobs, die du gerade siehst. Nie durch Wände.",
+  "whitevisuals.module.hitrange": "Schlagreichweite",
+  "whitevisuals.desc.hitrange": "Ring am Boden zeigt, wie weit du und deine Gegner schlagen können. Nur Anzeige, nie durch Wände.",
+  "whitevisuals.option.hrown": "Meine Reichweite",
+  "whitevisuals.option.hrenemy": "Gegner-Reichweite",
+  "whitevisuals.option.hrowncolor": "Meine Farbe",
+  "whitevisuals.option.hrenemycolor": "Gegner-Farbe"
 }

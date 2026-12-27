@@ -121,15 +121,17 @@ final class FtFilters {
         return cached;
     }
 
-    static void points(MinecraftClient client, List<Waypoints.Point> points) {
+    /** Orte der laufenden Ereignisse dieser Anarchie mit ihrem Namen */
+    static java.util.Map<Waypoints.Point, String> events(MinecraftClient client) {
+        java.util.Map<Waypoints.Point, String> points = new java.util.LinkedHashMap<>();
         if (!FtHelper.active() || client.world == null || !client.world.getRegistryKey().equals(World.OVERWORLD)
-            || FtHelper.anarchy.equals("?")) return;
+            || FtHelper.anarchy.equals("?")) return points;
         long now = System.currentTimeMillis();
         for (var e : rows(now)) {
             if (!marks || !e.running(now) || e.expired(now) || e.at() == null || !e.anarchy().equals(FtHelper.anarchy)) continue;
             var at = e.at();
-            var point = new Waypoints.Point(at[0]+0.5,at[1],at[2]+0.5,"loot");
-            if (!points.contains(point)) points.add(point);
+            points.putIfAbsent(new Waypoints.Point(at[0]+0.5,at[1],at[2]+0.5,"loot"), e.name());
         }
+        return points;
     }
 }

@@ -11,6 +11,7 @@ const report = require('./lib/report.js');
 const account = require('./lib/account.js');
 const microsoft = require('./lib/microsoft.js');
 const workshop = require('./lib/workshop.js');
+const gameFriends = require('./lib/friends.js');
 
 if (process.env.WV_USER_DATA) app.setPath('userData', process.env.WV_USER_DATA); // für Tests
 
@@ -213,23 +214,33 @@ handle('logout', async () => {
 });
 handle('refreshAccount', async () => { await refreshAccount(); return snapshot(); });
 handle('website', (hash) => shell.openExternal(`${release.site}/${/^(#[\w-]*|[a-z]+\.html)$/.test(hash) ? hash : ''}`));
-/* Freunde: Liste, Anfrage an einen Aetheris-Namen, annehmen, ablehnen oder entfernen; jede Antwort ist die neue Liste */
+/* Freunde: Liste, hinzufügen (Anfrage an den Aetheris-Namen), annehmen, ablehnen oder entfernen. Jede Antwort enthält die neue Liste vom Server
+   (friends, nur mit Konto) und die des Spiels (local, geht ohne Konto); das laufende Spiel liest seine Datei von selbst neu. */
 const cleanUuid = (uuid) => String(uuid).replace(/[^0-9a-f-]/gi, '');
 const FRIENDS = {
   list: () => ['GET', '/api/mc/friends'],
   add: (name) => ['POST', '/api/mc/friends/request', { name: String(name || '').trim() }],
   accept: (uuid) => ['POST', '/api/mc/friends/accept', { uuid: cleanUuid(uuid) }],
-  remove: (uuid) => ['DELETE', `/api/mc/friends/${cleanUuid(uuid)}`],
+  remove: (friend) => ['DELETE', `/api/mc/friends/${cleanUuid(friend?.uuid)}`],
 };
 handle('friends', async (action, value) => {
   if (!Object.hasOwn(FRIENDS, action)) return { error: 'server' };
-  if (!session.token) return { error: 'signedOut' };
-  try { return await playerApi(...FRIENDS[action](value)); } catch (error) { return { error: error.code || 'offline' }; }
+  const instance = mc.instanceDir(settings.gameDir);
+  let result = {};
+  if (session.token && (action !== 'remove' || value?.uuid)) {
+    try { result = await playerApi(...FRIENDS[action](value)); } catch (error) { result = { error: error.code || 'offline' }; }
+  }
+  try {
+    if (action === 'add' && !['self', 'limit'].includes(result.error)) result.error = gameFriends.add(instance, String(value || '').trim()) ?? result.error;
+    else if (action === 'remove' && !result.error) gameFriends.remove(instance, value?.name);
+  } catch { result.error = 'write'; }
+  return { ...result, local: gameFriends.list(instance) };
 });
 /* Werkstatt: Mods für die gewählte Minecraft-Version suchen, installieren, in den Papierkorb legen */
 const MODS = {
   search: (value, net, instance, version) => workshop.search(net, version, value),
   installed: (value, net, instance, version) => ({ mods: workshop.installed(instance, version) }),
+  versions: async (value, net, instance, version) => ({ files: await workshop.versions(net, [version, ...mc.versionList().filter((v) => v.ready && v.id !== version).map((v) => v.id)], value) }),
   install: async (value, net, instance, version) => ({ titles: await workshop.install(net, instance, version, value, settings) }),
   remove: async (file, net, instance, version) => { await workshop.remove(instance, version, String(file), (target) => shell.trashItem(target)); return { ok: true }; },
   page: async (url) => { if (workshop.isPage(url)) await shell.openExternal(url); return { ok: true }; },
@@ -240,7 +251,7 @@ const MODS = {
 };
 handle('mods', async (action, value) => {
   if (!Object.hasOwn(MODS, action)) return { error: 'server' };
-  const { version } = settings;
+  const version = action === 'install' && Object.hasOwn(mc.VERSIONS, value?.mc) ? value.mc : settings.version;
   try {
     return await MODS[action](value ?? {}, { get: mc.fetchBytes, server: release.server }, mc.instanceDir(settings.gameDir, version), version);
   } catch (error) {

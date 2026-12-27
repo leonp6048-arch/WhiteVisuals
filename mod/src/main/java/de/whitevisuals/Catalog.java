@@ -31,7 +31,7 @@ public final class Catalog {
     static final Map<String, String> HOME = new java.util.concurrent.ConcurrentHashMap<>();
     public static final Map<String, Module> MODULES = new LinkedHashMap<>();
     /** Abschnitt „Neu“ im Menü: was zuletzt dazukam oder neue Stile bekam */
-    static final List<String> FRESH = List.of("silkwater", "auroraday", "screenfx", "fpsgraph", "speeddial", "fogblur", "worldparticles", "outline", "waypoints", "itemswap", "customsounds", "fireaura");
+    static final List<String> FRESH = List.of("hitrange", "silkwater", "auroraday", "screenfx", "fpsgraph", "speeddial", "fogblur", "worldparticles", "outline", "waypoints", "itemswap", "customsounds", "fireaura");
     /** Reihenfolge der Anmeldung: danach liegen die Modul-Icons im Bild */
     static final List<String> ORDER = new ArrayList<>();
     /** Elemente, die der HUD-Editor verschieben kann */
@@ -229,6 +229,9 @@ public final class Catalog {
             choice("hitboxes.show", "f3b", "f3b", "always"), choice("hitboxes.targets", "all", "all", "players", "mobs", "target"), slider("hitboxes.thickness", 4, 1, 12),
             color("hitboxes.color", "#ffffff"), color("hitboxes.color2", "accent"), toggle("hitboxes.fill", true), color("hitboxes.fillcolor", "accent"),
             slider("hitboxes.fillopacity", 18, 0, 80), color("hitboxes.targetcolor", "#ff4d5e"), toggle("hitboxes.eyes", true));
+        // Reichweite nur anzeigen: Ring am Boden, die Reichweite selbst bleibt die des Spiels
+        module("hitrange", "effects", toggle("hitrange.hrown", true), toggle("hitrange.hrenemy", true), choice("hitrange.targets", "players", "players", "target"),
+            color("hitrange.hrowncolor", "#ffffff"), color("hitrange.hrenemycolor", "#ff4d5e"), slider("hitrange.thickness", 4, 1, 12), slider("hitrange.opacity", 85, 10, 100));
         module("totempop", "effects", choice("totempop.style", "tpmatch", "tpmatch", "classic", "tpnova", "tpphoenix", "tpgalaxy", "tpsakura", "tpsigil", "tpfrost", "tpglitch", "tpsoul", "halo", "shards", "spiral", "stars", "wings"), toggle("totempop.small", true), slider("totempop.size", 35, 15, 80), toggle("totempop.burst", true),
             toggle("totempop.anim", true), slider("totempop.tilt", 22, 5, 45), slider("totempop.speed", 100, 50, 200), slider("totempop.stay", 180, 100, 300),
             color("totempop.color", "#ffd23f"), color("totempop.color2", "#4dff88"), sound("totempop.sound", "shimmer"), toggle("totempop.flash", true),

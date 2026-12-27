@@ -6,12 +6,12 @@
   <meta name="theme-color" content="#000000">
   <!-- Adresse des Aetheris-Servers; leer = dieselbe Adresse wie diese Seite -->
   <meta name="wv-api" content="">
-  <meta name="wv-download" content="releases/v1.5.0/AetherisClient-Setup.exe">
+  <meta name="wv-download" content="releases/v1.6.0/AetherisClient-Setup.exe">
   <title>Aetheris Client – Fabric 1.21.11 Visual-Mod für Minecraft</title>
   <meta name="description" content="Aetheris Client ist eine reine Visual-Mod für Minecraft (Fabric 1.21.11): Optik, HUD und Animationen. Keine Cheats.">
   <link rel="icon" href="assets/icon-64.png" type="image/png">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="css/styles.css?v=20261267">
+  <link rel="stylesheet" href="css/styles.css?v=20261268">
   <script>
     try { if (localStorage.getItem('wv-theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
   </script>
@@ -104,36 +104,37 @@
       </div>
     </section>
 
-    <!-- 2 Möglichkeiten: vier Felder -->
+    <!-- 2 Möglichkeiten: vier Felder mit echten Oberflächen (js/hud.js) -->
     <section class="x-sec" id="film" aria-labelledby="filmTitle">
       <div class="wrap">
-        <header class="x-head">
+        <header class="x-head b-head">
           <h2 id="filmTitle" data-i18n="sys.feat">Was Aetheris kann</h2>
           <p data-i18n="film.sub"></p>
         </header>
-        <div class="x-board">
-          <article class="x-cell">
-            <div class="x-view x-ui" data-amcard="island"></div>
-            <p class="x-cap"><b data-i18n="x.f1">Menü im Spiel</b> <span data-i18n="x.f1t">Jedes Modul direkt im Spiel einstellen, ohne es zu verlassen.</span></p>
+        <div class="b-board on-dark w-light" id="board">
+          <div class="b-shade"><button type="button" data-shade="dark" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 14.500A7.500 7.500 0 019.500 5 7.500 7.500 0 1019 14.500z"/></svg></button><button type="button" data-shade="light" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v2.500M12 19.500V22M2 12h2.500M19.500 12H22M5 5l1.700 1.700M17.300 17.300L19 19M5 19l1.700-1.700M17.300 6.700L19 5"/></svg></button></div>
+          <article class="b-cell">
+            <div class="b-view" data-board="gui"></div>
+            <p class="b-cap"><i>01</i><b data-i18n="x.f1"></b><span data-i18n="x.f1t"></span></p>
           </article>
-          <article class="x-cell">
-            <div class="x-view x-hud" id="featHud" aria-hidden="true"></div>
-            <p class="x-cap"><b data-i18n="x.f2">HUD-Elemente</b> <span data-i18n="x.f2t">Ziel, Tasten, FPS, Tränke und mehr: frei verschiebbar und im eigenen Stil.</span></p>
+          <article class="b-cell">
+            <div class="b-view" data-board="hud" aria-hidden="true"></div>
+            <p class="b-cap"><i>02</i><b data-i18n="x.f2"></b><span data-i18n="x.f2t"></span></p>
           </article>
-          <article class="x-cell">
-            <div class="x-view x-ui" data-amcard="invstyle"></div>
-            <p class="x-cap"><b data-i18n="x.f3">Inventar und Oberfläche</b> <span data-i18n="x.f3t">Glas-Inventar, Effekt-Karten und eigene Ladebildschirme.</span></p>
+          <article class="b-cell">
+            <div class="b-view" data-board="configs" aria-hidden="true"></div>
+            <p class="b-cap"><i>03</i><b data-i18n="more.configs"></b><span data-i18n="more.configst"></span></p>
           </article>
-          <article class="x-cell">
-            <div class="x-view x-ui" data-amcard="cubefield"></div>
-            <p class="x-cap"><b data-i18n="x.f4">Welt und Effekte</b> <span data-i18n="x.f4t">Partikel, Auren, Himmel und Trefferbilder, die das Spiel lebendig machen.</span></p>
+          <article class="b-cell">
+            <div class="b-view" data-board="lines" aria-hidden="true"></div>
+            <p class="b-cap"><i>04</i><b data-i18n="x.f5"></b><span data-i18n="x.f5t"></span></p>
           </article>
         </div>
       </div>
     </section>
 
 
-    <!-- Mehr als Optik: vier Kacheln mit Oberflächen aus dem Client, als HTML nachgebaut (keine Spielbilder) -->
+    <!-- Mehr als Optik: drei Kacheln; Elytren aus den Texturen des Mods -->
     <section class="x-sec" id="more" aria-labelledby="moreTitle">
       <div class="wrap">
         <header class="x-head">
@@ -142,41 +143,19 @@
         </header>
         <div class="x-bento">
           <article class="x-tile">
-            <div class="x-mock" aria-hidden="true">
-              <div class="mk-row"><svg viewBox="0 0 24 24"><path d="M11 5v14l-6-1-3-7 4-5zM13 5v14l6-1 3-7-4-5z"/></svg><b>Aetheris</b><em class="mk-on" data-i18n="more.elytraon">gewählt</em></div>
-              <div class="mk-row"><svg viewBox="0 0 24 24"><path d="M11 5v14l-6-1-3-7 4-5zM13 5v14l6-1 3-7-4-5z"/></svg><b>Phoenix</b></div>
-              <div class="mk-row mk-dim"><svg viewBox="0 0 24 24"><path d="M11 5v14l-6-1-3-7 4-5zM13 5v14l6-1 3-7-4-5z"/></svg><b>Galaxy</b></div>
-            </div>
-            <h3 data-i18n="more.elytra">Elytra-Designs</h3>
-            <p data-i18n="more.elytrat">14 eigene Designs mit fliegender Vorschau direkt im Menü.</p>
+            <div class="x-mock b-wings" aria-hidden="true"><i style="--e:url(../assets/cosmetics/elytra/ely_phoenix.png)"><u></u><u></u></i><i style="--e:url(../assets/cosmetics/elytra/ely_aurora.png)"><u></u><u></u></i><i style="--e:url(../assets/cosmetics/elytra/ely_galaxy.png)"><u></u><u></u></i></div>
+            <h3 data-i18n="more.elytra"></h3>
+            <p data-i18n="more.elytrat"></p>
           </article>
           <article class="x-tile">
-            <div class="x-mock" aria-hidden="true">
-              <div class="mk-row mk-sel"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><b>PvP Clean</b><em>●</em></div>
-              <div class="mk-row"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><b>Cinematic</b><em data-i18n="more.load">laden</em></div>
-              <div class="mk-row"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><b>FPS Boost</b><em data-i18n="more.load">laden</em></div>
-              <div class="mk-btns"><span data-i18n="more.import">Importieren</span><span data-i18n="more.export">Exportieren</span></div>
-            </div>
-            <h3 data-i18n="more.configs">Configs</h3>
-            <p data-i18n="more.configst">Fertige Vorlagen oder eigene Sets: speichern, wechseln, als Datei teilen.</p>
+            <div class="x-mock" data-w="waypoints" aria-hidden="true"></div>
+            <h3 data-i18n="more.waypoints"></h3>
+            <p data-i18n="more.waypointst"></p>
           </article>
           <article class="x-tile">
-            <div class="x-mock mk-world" aria-hidden="true">
-              <span class="mk-pin" style="--x:22%;--y:34%"><i></i>Base <small>124 m</small></span>
-              <span class="mk-pin" style="--x:58%;--y:58%"><i></i>Portal <small>38 m</small></span>
-              <span class="mk-pin mk-friend" style="--x:66%;--y:22%"><i></i>Spawn <small>410 m</small></span>
-            </div>
-            <h3 data-i18n="more.waypoints">Wegpunkte</h3>
-            <p data-i18n="more.waypointst">Mit der mittleren Maustaste setzen, mit Freunden teilen, Entfernung immer im Blick.</p>
-          </article>
-          <article class="x-tile">
-            <div class="x-mock" aria-hidden="true">
-              <div class="mk-row"><span class="mk-av">S</span><b>Steve</b><em class="mk-on" data-i18n="more.online">online</em></div>
-              <div class="mk-row"><span class="mk-av">A</span><b>Alex</b><em class="mk-on" data-i18n="more.online">online</em></div>
-              <div class="mk-row mk-dim"><span class="mk-av">N</span><b>Noor</b><em data-i18n="more.offline">offline</em></div>
-            </div>
-            <h3 data-i18n="more.friends">Freunde</h3>
-            <p data-i18n="more.friendst">Freundesliste im Spiel, ihre Cosmetics sehen und gemeinsame Wegpunkte.</p>
+            <div class="x-mock" data-w="friends" aria-hidden="true"></div>
+            <h3 data-i18n="more.friends"></h3>
+            <p data-i18n="more.friendst"></p>
           </article>
         </div>
       </div>
@@ -377,22 +356,23 @@
   <div class="toast" id="toast" role="status" hidden></div>
   <noscript><p class="note wrap">JavaScript required / JavaScript wird benötigt.</p></noscript>
 
-  <script src="js/logic.js?v=20261267"></script>
-  <script src="js/modules-data.js?v=20261267"></script>
-  <script src="js/api.js?v=20261267"></script>
-  <script src="js/i18n.js?v=20261267"></script>
-  <script src="js/saturn.js?v=20261267"></script>
-  <script src="js/cosmetics.js?v=20261267"></script>
-  <script src="js/models.js?v=20261267"></script>
-  <script src="js/rigs.js?v=20261267"></script>
-  <script src="js/voxel.js?v=20261267"></script>
-  <script src="js/scene.js?v=20261267"></script>
-  <script src="js/visuals.js?v=20261267"></script>
-  <script src="js/showcase.js?v=20261267"></script>
-  <script src="js/menu.js?v=20261267"></script>
-  <script src="js/aurora.js?v=20261267"></script>
-  <script src="js/footer-scene.js?v=20261267"></script>
-  <script src="js/motion.js?v=20261267"></script>
-  <script src="js/app.js?v=20261267"></script>
+  <script src="js/logic.js?v=20261268"></script>
+  <script src="js/modules-data.js?v=20261268"></script>
+  <script src="js/api.js?v=20261268"></script>
+  <script src="js/i18n.js?v=20261268"></script>
+  <script src="js/saturn.js?v=20261268"></script>
+  <script src="js/cosmetics.js?v=20261268"></script>
+  <script src="js/models.js?v=20261268"></script>
+  <script src="js/rigs.js?v=20261268"></script>
+  <script src="js/voxel.js?v=20261268"></script>
+  <script src="js/scene.js?v=20261268"></script>
+  <script src="js/visuals.js?v=20261268"></script>
+  <script src="js/showcase.js?v=20261268"></script>
+  <script src="js/menu.js?v=20261268"></script>
+  <script src="js/hud.js?v=20261268"></script>
+  <script src="js/aurora.js?v=20261268"></script>
+  <script src="js/footer-scene.js?v=20261268"></script>
+  <script src="js/motion.js?v=20261268"></script>
+  <script src="js/app.js?v=20261268"></script>
 </body>
 </html>

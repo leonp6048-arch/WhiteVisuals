@@ -1,5 +1,5 @@
 /* Bewegung der Startseite, nur Schmuck (alles aria-hidden): fließende Nordlicht-Seide hinter der ganzen Seite (WebGL, folgt der Maus),
-   schwebende Modulnamen, eine Linie mit dem Aetheris-Stern, die mit dem Scrollen gezeichnet wird, große Laufschriften zwischen den
+   eine Linie mit dem Aetheris-Stern, die mit dem Scrollen gezeichnet wird, große Laufschriften zwischen den
    Abschnitten, Überschriften und Karten, die räumlich auftauchen. Bei „Bewegung reduzieren“ bleibt die Seite, wie sie ist. */
 (function () {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -63,7 +63,7 @@
     gl.bindAttribLocation(program, 0, 'a');
     gl.vertexAttribPointer(gl.getAttribLocation(program, 'a'), 2, gl.FLOAT, false, 0, 0);
     const u = Object.fromEntries(['res', 'mouse', 'time', 'scroll', 'power'].map((n) => [n, gl.getUniformLocation(program, n)]));
-    let share = 0.5, slow = 0, lost = false;
+    let share = 0.36, slow = 0, lost = false, drawn = 0, late = 0; // weiche Formen: gröber gezeichnet sieht man nicht
     const size = () => {
       canvas.width = Math.max(1, Math.round(innerWidth * share));
       canvas.height = Math.max(1, Math.round(innerHeight * share));
@@ -74,10 +74,14 @@
     canvas.addEventListener('webglcontextlost', () => { lost = true; canvas.remove(); root.classList.remove('mo-gl'); });
     root.classList.add('mo-gl'); // ersetzt die Bänder im Kopf (js/aurora.js)
     return (now, dt) => {
-      if (lost) return;
+      late += dt;
+      if (lost || now - drawn < 30) return; // 30 Bilder je Sekunde reichen für den langsamen Stoff
+      const gap = late;
+      drawn = now;
+      late = 0;
       // schwache Grafik: gröber zeichnen statt ruckeln
-      slow = dt > 34 ? slow + 1 : Math.max(0, slow - 1);
-      if (slow > 45 && share > 0.2) { share *= 0.7; slow = 0; size(); }
+      slow = gap > 60 ? slow + 1 : Math.max(0, slow - 1);
+      if (slow > 25 && share > 0.2) { share *= 0.7; slow = 0; size(); }
       const down = Math.min(1, scrollY / innerHeight);
       gl.uniform2f(u.res, canvas.width, canvas.height);
       gl.uniform2f(u.mouse, mouse.seen ? mouse.sx * share : -9999, (innerHeight - mouse.sy) * share);
@@ -87,20 +91,6 @@
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
   })();
-
-  /* ---------- Schwebende Modulnamen: nah = groß und schnell, die Maus drückt sie weg ---------- */
-  const layer = make('div', 'mo-names', document.body);
-  const modules = (window.WV_MODULES?.modules || []).map((m) => m.name[1]).filter((n) => n.length < 18);
-  let seed = 7;
-  const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
-  const total = Math.min(modules.length, innerWidth < 760 ? 9 : 20);
-  const names = Array.from({ length: total }, (_, i) => {
-    const el = make('span', `mo-name mo-name-${i % 3}`, layer), depth = 0.35 + random() * 0.65;
-    el.textContent = modules[Math.floor((i + random()) * modules.length / total)]; // jedes höchstens einmal
-    el.style.fontSize = `${0.8 + depth * 1.1}rem`;
-    el.style.opacity = 0.07 + depth * 0.15;
-    return { el, depth, x: (i * 0.618) % 1, y: (i + random() * 0.6) / total, turn: random() * 16 - 8, phase: random() * 6.3, px: 0, py: 0 };
-  });
 
   /* ---------- Linie mit Stern: so weit gezeichnet, wie die Seite gescrollt ist ---------- */
   const trail = make('div', 'mo-trail', document.body);
@@ -117,7 +107,7 @@
   addEventListener('resize', lay, { passive: true });
 
   /* ---------- Laufschriften: schneller und schräger, je schneller gescrollt wird ---------- */
-  const bands = [['film', 'nav.film', 1], ['more', 'more.title', -1], ['tarife', 'nav.pricing', 1], ['support', 'nav.support', -1]].map(([id, key, dir]) => {
+  const bands = [['more', 'more.title', -1], ['tarife', 'nav.pricing', 1], ['support', 'nav.support', -1]].map(([id, key, dir]) => {
     const section = document.getElementById(id);
     if (!section) return null;
     const link = document.querySelector(`.island-link[href="#${id}"] [data-i18n]`);
@@ -133,7 +123,7 @@
     }
     section.before(box);
     const band = { row, dir, x: 0, visible: false, half: 0 };
-    new IntersectionObserver(([e]) => { band.visible = e.isIntersecting; band.half = row.scrollWidth / 6; }).observe(box);
+    new IntersectionObserver(([e]) => { band.visible = e.isIntersecting; box.classList.toggle('is-seen', band.visible); band.half = row.scrollWidth / 6; }).observe(box);
     return band;
   }).filter(Boolean);
 
@@ -159,14 +149,14 @@
   }, { rootMargin: '0px 0px -10% 0px' });
   $$('.x-head h2, .x-band-title, .x-final h2').forEach((el) => { el.classList.add('mo-head'); enter.observe(el); });
   $$('.x-stats dd').forEach((el) => enter.observe(el));
-  for (const group of ['.x-board > *', '.x-bento > *', '.x-ways > *', '.x-stats > *']) {
+  for (const group of ['.b-board > .b-cell', '.x-bento > *', '.x-ways > *', '.x-stats > *']) {
     $$(group).forEach((el, i) => { el.classList.add('mo-card'); el.style.setProperty('--n', i % 4); enter.observe(el); });
   }
 
   /* ---------- Karten neigen sich zur Maus und tragen ihr Licht, große Knöpfe ziehen sie an ---------- */
   if (fine) {
     home.addEventListener('pointermove', (e) => {
-      const card = e.target.closest('.x-view, .x-mock, .plan');
+      const card = e.target.closest('.x-mock, .plan');
       if (card) {
         const r = card.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
         card.classList.add('mo-tilt');
@@ -197,32 +187,26 @@
 
   /* ---------- Ein gemeinsamer Takt ---------- */
   const gui = home.querySelector('.x-gui > .am');
-  let last = performance.now(), lastY = scrollY, speed = 0;
+  let last = performance.now(), lastY = scrollY, speed = 0, placed = -1, tilted = -1;
   const frame = (now) => {
     requestAnimationFrame(frame);
     const dt = Math.min(100, now - last), k = dt / 16.7;
     last = now;
-    if (document.hidden) return;
+    if (document.hidden || !root.classList.contains('mo-go')) return; // während des Intros gehört die Zeit dem Intro
     speed += ((scrollY - lastY) / k - speed) * 0.12;
     lastY = scrollY;
     mouse.sx += (mouse.x - mouse.sx) * 0.07 * k;
     mouse.sy += (mouse.y - mouse.sy) * 0.07 * k;
     silk?.(now, dt);
     if (home.hidden || root.classList.contains('cos-page')) return;
-    const w = innerWidth, h = innerHeight, room = h + 160;
-    for (const n of names) {
-      const y = (((n.y * room - scrollY * n.depth * 0.35 - now * 0.006 * n.depth) % room) + room) % room - 80;
-      const x = n.x * w - 60 + Math.sin(now / 5200 + n.phase) * 26 * n.depth;
-      const dx = x + n.px + 50 - mouse.sx, dy = y + n.py + 12 - mouse.sy, far = Math.hypot(dx, dy) || 1;
-      const push = mouse.seen ? Math.max(0, 1 - far / 230) * 90 * n.depth : 0;
-      n.px += (dx / far * push - n.px) * 0.08 * k;
-      n.py += (dy / far * push - n.py) * 0.08 * k;
-      n.el.style.transform = `translate3d(${x + n.px}px,${y + n.py}px,0) rotate(${n.turn + n.px * 0.12}deg)`;
-    }
+    const h = innerHeight;
     const at = Math.min(1, Math.max(0, scrollY / Math.max(1, root.scrollHeight - h))), drawn = 0.12 + 0.88 * at;
-    path.style.strokeDashoffset = length * (1 - drawn);
-    const point = path.getPointAtLength(length * drawn);
-    comet.style.transform = `translate3d(${point.x}px,${point.y}px,0) rotate(${at * 720}deg) scale(${1 + Math.min(0.8, Math.abs(speed) / 40)})`;
+    if (Math.abs(speed) > 0.05 || at !== placed) { // steht die Seite, bleibt auch die Linie stehen
+      placed = at;
+      path.style.strokeDashoffset = length * (1 - drawn);
+      const point = path.getPointAtLength(length * drawn);
+      comet.style.transform = `translate3d(${point.x}px,${point.y}px,0) rotate(${at * 720}deg) scale(${1 + Math.min(0.8, Math.abs(speed) / 40)})`;
+    }
     for (const band of bands) {
       if (!band.visible || !band.half) continue;
       band.x = (band.x + (1.1 + Math.abs(speed) * 0.55) * k) % band.half;
@@ -230,7 +214,8 @@
     }
     if (gui) { // das Menü liegt erst schräg im Raum und richtet sich beim Scrollen auf
       const lean = Math.max(0, Math.min(1, (gui.parentElement.getBoundingClientRect().top - h * 0.18) / (h * 0.6)));
-      gui.style.transform = lean > 0.001 ? `rotateX(${lean * 24}deg) scale(${1 - lean * 0.06})` : '';
+      if (lean !== tilted) gui.style.transform = lean > 0.001 ? `rotateX(${lean * 24}deg) scale(${1 - lean * 0.06})` : 'none';
+      tilted = lean;
     }
   };
   requestAnimationFrame(frame);

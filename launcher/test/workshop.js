@@ -14,7 +14,7 @@ module.exports = async function check(root) {
   const names = () => (fs.existsSync(mods) ? fs.readdirSync(mods).sort() : []);
   const jar = (name) => Buffer.from(`jar ${name}`);
   let broken = '';
-  const version = (name, deps = [], type = 'release') => ({ version_type: type, dependencies: deps.map((d) => ({ dependency_type: 'required', project_id: d })),
+  const version = (name, deps = [], type = 'release') => ({ version_type: type, version_number: name.slice(0, -4), dependencies: deps.map((d) => ({ dependency_type: 'required', project_id: d })),
     files: [{ primary: true, filename: name, url: `https://cdn.modrinth.com/data/${encodeURIComponent(name)}`, size: jar(name).length, hashes: { sha512: sum('sha512', name === broken ? 'x' : jar(name)) } }] });
   let main = 'main-1.jar';
   const versions = { main: () => [version('main-beta.jar', [], 'beta'), version(main, ['lib', 'fapi'])], lib: () => [version('lib.jar', ['main'])], fapi: () => [version('fabric-api-9.jar')],
@@ -45,6 +45,16 @@ module.exports = async function check(root) {
   assert.deepStrictEqual(names(), ['lib.jar', 'main-1.jar']);
   main = 'main-2.jar';
   assert.deepStrictEqual(await install('main'), ['MAIN'], 'neue Fassung ersetzt die alte, die Bibliothek bleibt');
+  assert.deepStrictEqual(names(), ['lib.jar', 'main-2.jar']);
+  // Auswahl: gewählte Version zuerst; genau die gewählte Datei wird geladen, auch eine Beta
+  assert.deepStrictEqual((await workshop.versions(net, [V, '1.16.5'], { source: 'modrinth', id: 'main' })).map((f) => [f.mc, f.name, f.label]),
+    [[V, 'main-beta.jar', 'main-beta'], [V, 'main-2.jar', 'main-2'], ['1.16.5', 'main-beta.jar', 'main-beta'], ['1.16.5', 'main-2.jar', 'main-2']]);
+  await assert.rejects(workshop.versions(net, [V], { source: 'modrinth', id: '../x' }), { code: 'noModFile' });
+  const pick = (file) => workshop.install(net, instance, V, { source: 'modrinth', id: 'main', file });
+  await assert.rejects(pick('other.jar'), { code: 'noModFile' });
+  await pick('main-beta.jar');
+  assert.deepStrictEqual(names(), ['lib.jar', 'main-beta.jar']);
+  await pick('main-2.jar');
   assert.deepStrictEqual(names(), ['lib.jar', 'main-2.jar']);
   for (const [id, code] of [['evil', 'modCheck'], ['fake', 'modCheck'], ['none', 'noModFile'], ['../x', 'noModFile']]) await assert.rejects(install(id), { code }, id);
   await assert.rejects(install('needsod', { variant: 'noshaders' }), { code: 'needsShaders' });

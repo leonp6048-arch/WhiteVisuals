@@ -62,8 +62,7 @@ public final class WaypointScreen extends Screen {
         List<Waypoints.Point> points = points();
         float h = 92 + Math.max(1, points.size()) * ROW;
         if (!MenuScreen.embeddedNow(this)) { // im Menü liegt schon dessen Glas darunter: keine zweite Karte
-            Hud.glow(context, x, y, W, h, 12, 0x9CC8FF, 0.35f * appear);
-            Ui.card(context, x, y, W, h, 12, 0xFFFFFF, 0.95f * appear);
+            Ui.round(context, x, y, W, h, 12, Ui.alpha(0x000000, 0.92f * appear));
         }
         Ui.icon(context, Ui.Icon.PIN, x + 12, y + 11, 9, WHITE);
         Ui.bold(context, Text.translatable("whitevisuals.module.waypoints").getString(), x + 25, y + 12, WHITE);
@@ -84,7 +83,7 @@ public final class WaypointScreen extends Screen {
         // Art des neuen Punkts: Symbol in seiner Farbe, Klick schaltet weiter
         boolean overType = over(mouseX, mouseY, fx, fy, 16, 16);
         Ui.round(context, fx, fy, 16, 16, 6, overType ? 0x26FFFFFF : 0x12FFFFFF);
-        Ui.icon(context, Waypoints.icon(type), fx + 4, fy + 4, 8, 0xFF000000 | Waypoints.color(type));
+        Ui.icon(context, Waypoints.icon(type), fx + 4, fy + 4, 8, WHITE);
         fx += 20;
         float bx = fx, bw = x + W - 12 - bx;
         boolean overAdd = over(mouseX, mouseY, bx, fy, bw, 16);
@@ -99,8 +98,8 @@ public final class WaypointScreen extends Screen {
         if (points.isEmpty()) Ui.text(context, Text.translatable("whitevisuals.waypoint.empty").getString(), x + 12, ly + 4, 0xFF6C6C76);
         for (Waypoints.Point p : points) {
             boolean over = over(mouseX, mouseY, x + 8, ly, W - 16, ROW - 2);
-            Ui.round(context, x + 8, ly, W - 16, ROW - 2, 6, over ? 0x1AFFFFFF : 0x0DFFFFFF);
-            Ui.icon(context, Waypoints.icon(p.type()), x + 14, ly + 4, 8, 0xFF000000 | p.color());
+            Ui.round(context, x + 8, ly, W - 16, ROW - 2, 6, over ? 0x1AFFFFFF : 0);
+            Ui.icon(context, Waypoints.icon(p.type()), x + 14, ly + 4, 8, WHITE);
             String text = Text.translatable("whitevisuals.waypoint." + p.type()).getString() + "  " + number(p.x()) + "  " + number(p.y()) + "  " + number(p.z());
             Ui.text(context, Ui.fit(text, W - 100), x + 27, ly + 4.5f, WHITE);
             if (client.player != null) {

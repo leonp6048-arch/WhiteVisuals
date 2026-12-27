@@ -21,9 +21,9 @@ test('CurseForge: key stays on the server, only Fabric mods, only known fields',
   assert.equal(seen.key, 'fixture');
   assert.deepEqual(['gameId', 'modLoaderType', 'gameVersion', 'searchFilter', 'index'].map((k) => seen.url.searchParams.get(k)), ['432', '4', '1.21.11', 'a&gameId=1', '20']);
   assert.deepEqual(await ask('fixture', upstream({ data: mod }), 'mods/7'), [200, card]);
-  const file = { isAvailable: true, fileName: 'a.jar', downloadUrl: null, fileLength: 3, releaseType: 2, hashes: [{ algo: 1, value: 'AB' }], dependencies: [{ modId: 9, relationType: 3 }, { modId: 8, relationType: 2 }] };
+  const file = { isAvailable: true, fileName: 'a.jar', displayName: 'A 1.0', downloadUrl: null, fileLength: 3, releaseType: 2, hashes: [{ algo: 1, value: 'AB' }], dependencies: [{ modId: 9, relationType: 3 }, { modId: 8, relationType: 2 }] };
   assert.deepEqual(await ask('fixture', upstream({ data: [file, { ...file, isAvailable: false }] }), 'mods/7/files?version=1.21.11'),
-    [200, { files: [{ name: 'a.jar', url: '', size: 3, release: false, sha1: 'ab', md5: '', deps: ['9'] }] }]);
+    [200, { files: [{ name: 'a.jar', title: 'A 1.0', url: '', size: 3, release: false, sha1: 'ab', md5: '', deps: ['9'] }] }]);
   assert.equal((await ask('fixture', upstream({}), 'mods/7x'))[0], 400);
   assert.equal((await ask('fixture', upstream({}), 'search?version=x'))[0], 400);
   assert.deepEqual(await ask('fixture', async () => new Response('key fixture', { status: 403 }), 'mods/7'), [502, { error: 'unavailable' }]);

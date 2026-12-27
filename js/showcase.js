@@ -186,6 +186,6 @@
     update();
   }
 
-  setInterval(update, 100);
+  if ($('#showcase')) setInterval(update, 100);
   window.WShowcase = { build };
 })();

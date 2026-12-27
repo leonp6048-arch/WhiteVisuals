@@ -37,10 +37,15 @@ const modrinth = {
     const p = await json(get, `${API}/project/${id}`);
     return { id: p.id, title: p.title, icon: p.icon_url || '', page: `https://modrinth.com/mod/${p.slug}` };
   },
-  async file({ get }, version, id) {
-    const versions = await json(get, `${API}/project/${id}/version?${query({ loaders: list('fabric'), game_versions: list(version) })}`);
-    const chosen = versions.find((v) => v.version_type === 'release') || versions[0];
-    const file = chosen?.files.find((f) => f.primary) || chosen?.files[0];
+  versions: ({ get }, version, id) => json(get, `${API}/project/${id}/version?${query({ loaders: list('fabric'), game_versions: list(version) })}`),
+  jar: (v) => v?.files.find((f) => f.primary) || v?.files[0],
+  async files(net, version, id) {
+    return (await this.versions(net, version, id)).filter((v) => this.jar(v)).map((v) => ({ name: this.jar(v).filename, label: v.version_number, release: v.version_type === 'release' }));
+  },
+  async file(net, version, id, name) {
+    const { get } = net, versions = await this.versions(net, version, id);
+    const chosen = name ? versions.find((v) => this.jar(v)?.filename === name) : versions.find((v) => v.version_type === 'release') || versions[0];
+    const file = this.jar(chosen);
     if (!file) return null;
     const deps = [];
     for (const d of chosen.dependencies.filter((d) => d.dependency_type === 'required')) {
@@ -59,9 +64,10 @@ const curseforge = {
   id: /^\d{1,10}$/, host: /^https:\/\/[\w-]+\.forgecdn\.net\//,
   search: (net, version, text, offset) => viaServer(net, `search?${query({ q: text, version, offset })}`),
   card: (net, id) => viaServer(net, `mods/${id}`),
-  async file(net, version, id) {
-    const { files } = await viaServer(net, `mods/${id}/files?${query({ version })}`);
-    const file = files.find((f) => f.release) || files[0];
+  files: async (net, version, id) => (await viaServer(net, `mods/${id}/files?${query({ version })}`)).files.map((f) => ({ ...f, label: f.title || f.name })),
+  async file(net, version, id, name) {
+    const files = await this.files(net, version, id);
+    const file = name ? files.find((f) => f.name === name) : files.find((f) => f.release) || files[0];
     return file ? { ...file, sum: file.sha1 ? ['sha1', file.sha1] : ['md5', file.md5] } : null;
   },
 };
@@ -87,8 +93,16 @@ async function search(net, version, { source, text = '', offset = 0 }) {
   return { ...result, hits: result.hits.map((hit) => ({ ...hit, managed: version === mc.MOD_MC && MANAGED_SLUGS.includes(hit.slug) })) };
 }
 
+/* Fassungen eines Mods zum Auswählen, die gewählte Minecraft-Version zuerst; je Version die neuesten paar */
+async function versions(net, all, { source, id }) {
+  const from = sourceOf(source);
+  if (!from.id.test(String(id))) throw failure('noModFile');
+  const found = await Promise.all(all.map(async (mc, i) => (await from.files(net, mc, String(id))).slice(0, i ? 2 : 6).map(({ name, label }) => ({ mc, name, label }))));
+  return found.flat();
+}
+
 /* Mod samt benötigten Bibliotheken: erst alles suchen, laden und prüfen, dann schreiben. Fehlt etwas, bleibt der Ordner, wie er war. */
-async function install(net, instance, version, { source, id }, { variant = 'full' } = {}) {
+async function install(net, instance, version, { source, id, file: name }, { variant = 'full' } = {}) {
   const from = sourceOf(source);
   const present = new Set(installed(instance, version).filter((m) => m.source === source).map((m) => m.id));
   const seen = new Set(), wanted = [], open = [String(id)];
@@ -98,7 +112,7 @@ async function install(net, instance, version, { source, id }, { variant = 'full
     if (seen.has(next) || (present.has(next) && next !== String(id))) continue;
     seen.add(next);
     if (seen.size > 40) throw failure('noModFile');
-    const file = await from.file(net, version, next);
+    const file = await from.file(net, version, next, next === String(id) && name);
     if (!file) throw failure('noModFile');
     if (managed(version, file.name)) {
       if (variant === 'noshaders' && mc.SHADER_MODS.test(file.name)) throw failure('needsShaders');
@@ -144,4 +158,4 @@ async function remove(instance, version, file, erase) {
 
 const isPage = (url) => /^https:\/\/(www\.)?(modrinth|curseforge)\.com\//.test(url);
 
-module.exports = { search, installed, install, remove, isPage };
+module.exports = { search, versions, installed, install, remove, isPage };

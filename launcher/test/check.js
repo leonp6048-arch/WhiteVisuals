@@ -128,6 +128,7 @@ try {
   pending.push(require('./modrinth.js')(dir));
   pending.push(require('./workshop.js')(dir));
   for (const key of ['modOffline', 'cfSetup', 'noModFile', 'needsShaders', 'modBlocked', 'modCheck']) need(`l.err.${key}`);
+  require('./friends.js')(dir);
   pending.push(require('./account.js')(dir));
   for (const [, file] of html.matchAll(/(?:src|href)="([^"#]+\.(?:js|css))"/g)) assert.ok(fs.existsSync(path.join(__dirname, '..', 'ui', file)), `Datei fehlt: ${file}`);
 

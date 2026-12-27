@@ -174,6 +174,8 @@ module.exports = function mcRoutes(db, config, hub) {
   /* ---------- Freunde ---------- */
 
   const friendList = (uuid) => P.friendList(db, hub, uuid);
+  // auch an sich selbst: im Launcher geändert, das eigene laufende Spiel zieht nach
+  const changed = (...uuids) => uuids.forEach((uuid) => hub.notify(uuid, { type: 'friends-changed' }));
 
   router.get('/mc/friends', auth, byPlayer(120, 60e3), async (req, res) => res.json({ friends: await friendList(req.subject) }));
 
@@ -193,7 +195,7 @@ module.exports = function mcRoutes(db, config, hub) {
       if (mine.length >= MAX_FRIENDS) return res.status(409).json({ error: 'limit' });
       await db.query('INSERT INTO friends (a, b, state, created) VALUES ($1, $2, $3, $4) ON CONFLICT (a, b) DO NOTHING', [req.subject, other.uuid, 'pending', Date.now()]);
     }
-    hub.notify(other.uuid, { type: 'friends-changed' });
+    changed(req.subject, other.uuid);
     res.json({ friends: await friendList(req.subject) });
   });
 
@@ -201,7 +203,7 @@ module.exports = function mcRoutes(db, config, hub) {
     const other = S.uuid(req.body?.uuid);
     const done = other ? await db.query("UPDATE friends SET state = 'accepted' WHERE a = $1 AND b = $2 AND state = 'pending' RETURNING a", [other, req.subject]) : [];
     if (!done.length) return res.status(404).json({ error: 'no_request' });
-    hub.notify(other, { type: 'friends-changed' });
+    changed(req.subject, other);
     res.json({ friends: await friendList(req.subject) });
   });
 
@@ -211,7 +213,7 @@ module.exports = function mcRoutes(db, config, hub) {
     if (other) {
       await db.query('DELETE FROM friends WHERE (a = $1 AND b = $2) OR (a = $3 AND b = $4)', [req.subject, other, other, req.subject]);
       await db.query('DELETE FROM waypoints WHERE (from_uuid = $1 AND to_uuid = $2) OR (from_uuid = $3 AND to_uuid = $4)', [req.subject, other, other, req.subject]);
-      hub.notify(other, { type: 'friends-changed' });
+      changed(req.subject, other);
     }
     res.json({ friends: await friendList(req.subject) });
   });

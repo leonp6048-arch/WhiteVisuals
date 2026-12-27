@@ -136,6 +136,7 @@
 
   /* ---------- Freunde ---------- */
   let friends = null; // Liste vom Server, null = noch nicht geladen
+  let local = []; // Liste des Spiels, geht auch ohne Konto
   let friendsError = null;
   let signMode = 'register';
   let armed = null; // „Entfernen“ fragt mit dem zweiten Klick nach
@@ -153,26 +154,28 @@
   }
 
   const friendRow = (f, detail, actions) => `<li class="friend" data-state="${f.state}"><span class="who${f.online ? ' on' : ''}"><b>${esc(f.name)}</b><small>${detail}</small></span><span class="acts">${actions}</span></li>`;
-  const friendAct = (f, act, kind, icon, label) => `<button type="button" class="btn ${kind}" data-friend="${act}" data-uuid="${esc(f.uuid)}" aria-label="${esc(`${label}: ${f.name}`)}">${icon}${label}</button>`;
+  const friendAct = (f, act, kind, icon, label) => `<button type="button" class="btn ${kind}" data-friend="${act}" data-uuid="${esc(f.uuid)}" data-name="${esc(f.name)}" aria-label="${esc(`${label}: ${f.name}`)}">${icon}${label}</button>`;
 
   function renderFriends() {
     const inside = signedIn();
     $('#loginForm').hidden = inside;
-    $('#friendsBody').hidden = !inside;
+    $('#friendSend').textContent = t(inside ? 'l.fr.send' : 'l.fr.add');
     const waiting = inside ? (friends || []).filter((f) => f.state === 'incoming') : [];
     $('#friendBadge').hidden = !waiting.length;
     $('#friendBadge').textContent = waiting.length;
-    if (!inside) return renderSign();
+    if (!inside) renderSign();
     const mine = (friends || []).filter((f) => f.state === 'accepted').sort((a, b) => b.online - a.online || a.name.localeCompare(b.name));
+    const own = local.filter((l) => !(inside && friends || []).some((f) => f.name.toLowerCase() === l.name.toLowerCase())).map((l) => ({ ...l, uuid: `local:${l.name}`, state: 'local' }));
     const sent = (friends || []).filter((f) => f.state === 'outgoing');
     const block = (key, list, row) => (list.length ? `<section><h3>${t(key)}<i>${list.length}</i></h3><ul>${list.map(row).join('')}</ul></section>` : '');
-    const empty = !friends ? `<p class="friend-empty">${t(friendsError ? `l.err.${friendsError}` : 'l.acc.friendsLoading')}</p>`
-      : !friends.length ? `<p class="friend-empty"><b>${t('l.fr.empty')}</b>${t('l.fr.emptyText', { name: esc(data.account.me?.name || '') })}</p>` : '';
+    const removal = (f) => friendAct(f, armed === f.uuid ? 'remove' : 'arm', armed === f.uuid ? 'btn-no' : 'btn-quiet', '', t(armed === f.uuid ? 'l.fr.sure' : 'l.fr.remove'));
+    const empty = !inside ? (own.length ? '' : `<p class="friend-empty"><b>${t('l.fr.empty')}</b>${t('l.fr.emptyLocal')}</p>`) : !friends ? `<p class="friend-empty">${t(friendsError ? `l.err.${friendsError}` : 'l.acc.friendsLoading')}</p>`
+      : !friends.length && !own.length ? `<p class="friend-empty"><b>${t('l.fr.empty')}</b>${t('l.fr.emptyText', { name: esc(data.account.me?.name || '') })}</p>` : '';
     const html = empty
       + block('l.fr.incoming', waiting, (f) => friendRow(f, t('l.fr.wants'), friendAct(f, 'accept', 'btn-yes', ICON.yes, t('l.fr.accept')) + friendAct(f, 'remove', 'btn-no', ICON.no, t('l.fr.decline'))))
-      + block('l.fr.mine', mine, (f) => friendRow(f, !f.online ? t('l.acc.offline') : f.server ? t('l.acc.onServer', { server: esc(f.server) }) : t('l.fr.inGame'),
-        friendAct(f, armed === f.uuid ? 'remove' : 'arm', armed === f.uuid ? 'btn-no' : 'btn-quiet', '', t(armed === f.uuid ? 'l.fr.sure' : 'l.fr.remove'))))
-      + block('l.fr.sent', sent, (f) => friendRow(f, t('l.fr.waiting'), friendAct(f, 'remove', 'btn-quiet', '', t('l.fr.withdraw'))));
+      + block('l.fr.mine', mine, (f) => friendRow(f, !f.online ? t('l.acc.offline') : f.server ? t('l.acc.onServer', { server: esc(f.server) }) : t('l.fr.inGame'), removal(f)))
+      + block('l.fr.sent', sent, (f) => friendRow(f, t('l.fr.waiting'), friendAct(f, 'remove', 'btn-quiet', '', t('l.fr.withdraw'))))
+      + block('l.fr.local', own, (f) => friendRow(f, f.nick ? esc(f.nick) : t('l.fr.localText'), removal(f)));
     if ($('#friendLists').innerHTML !== html) {
       const { friend, uuid } = document.activeElement?.dataset || {};
       $('#friendLists').innerHTML = html;
@@ -182,8 +185,9 @@
 
   async function loadFriends(action = 'list', value) {
     const result = await api.friends(action, value);
-    if (!signedIn()) return result;
-    friendsError = result.error || null;
+    if (result.local) local = result.local;
+    if (!signedIn()) { renderFriends(); return result; }
+    friendsError = result.friends ? null : result.error || null;
     if (result.friends) {
       // Neue Anfrage auch melden, wenn gerade eine andere Seite offen ist
       const known = friends;
@@ -196,19 +200,20 @@
   }
 
   /* ---------- Werkstatt ---------- */
-  const shop = { source: 'modrinth', key: null, hits: null, more: false, error: null, mods: [] };
+  const shop = { source: 'modrinth', key: null, hits: null, more: false, error: null, mods: [], pick: null }; // pick: offene Versionsauswahl { id, files }
   const loading = new Set(); // laufende Installationen „Version:Quelle:id“
   const shopKey = () => [shop.source, data.modMc, $('#wsText').value.trim()].join('|');
   const modJob = (id) => `${data.modMc}:${shop.source}:${id}`;
 
   function modRow(mod) {
     const here = mod.file ? mod : shop.mods.find((m) => m.source === shop.source && m.id === mod.id);
-    const name = esc(mod.title), wait = loading.has(modJob(mod.id));
+    const name = esc(mod.title), wait = loading.has(modJob(mod.id)), open = !mod.file && shop.pick?.id === mod.id;
     const title = mod.page ? `<button type="button" class="link" data-mod="page" data-value="${esc(mod.page)}">${name}</button>` : `<b>${name}</b>`;
     const facts = mod.file ? esc(mod.file) : `${mod.author ? `${esc(mod.author)} · ` : ''}${t('l.ws.downloads', { n: new Intl.NumberFormat(I18N.lang, { notation: 'compact' }).format(mod.downloads) })}`;
-    const act = (kind, value, look, label) => `<button type="button" class="btn ${look}" data-mod="${kind}" data-value="${esc(value)}" aria-label="${esc(`${label}: ${mod.title}`)}"${wait ? ' disabled' : ''}>${label}</button>`;
-    const action = mod.managed ? `<small>${t('l.ws.managed')}</small>` : here ? act('remove', here.file, 'btn-quiet', t('l.ws.remove')) : act('install', mod.id, 'btn-solid', t(wait ? 'l.ws.installing' : 'l.ws.install'));
-    return `<li class="mod"><span class="mod-icon" aria-hidden="true">${esc([...mod.title][0] || '?')}${mod.icon ? `<img src="${esc(mod.icon)}" alt="" loading="lazy">` : ''}</span><div class="mod-text">${title}<span>${facts}</span>${mod.text ? `<p>${esc(mod.text)}</p>` : ''}</div>${action}</li>`;
+    const act = (kind, value, look, label) => `<button type="button" class="btn ${look}" data-mod="${kind}"${kind === 'versions' ? ` aria-expanded="${open}"` : ''} data-value="${esc(value)}" aria-label="${esc(`${label}: ${mod.title}`)}"${wait ? ' disabled' : ''}>${label}</button>`;
+    const pick = !open ? '' : `<div class="mod-pick" role="group" aria-label="${t('l.ws.versions')}">${!shop.pick.files ? `<p>${t('l.acc.friendsLoading')}</p>` : shop.pick.files.map((f, i) => `<button type="button" data-mod="install" data-value="${i}" title="${esc(f.name)}"><b>${f.mc}</b><span>${esc(f.label)}</span></button>`).join('')}</div>`;
+    const action = mod.managed ? `<small>${t('l.ws.managed')}</small>` : here ? act('remove', here.file, 'btn-quiet', t('l.ws.remove')) : act('versions', mod.id, 'btn-solid', t(wait ? 'l.ws.installing' : 'l.ws.install'));
+    return `<li class="mod"><span class="mod-icon" aria-hidden="true">${esc([...mod.title][0] || '?')}${mod.icon ? `<img src="${esc(mod.icon)}" alt="" loading="lazy">` : ''}</span><div class="mod-text">${title}<span>${facts}</span>${mod.text ? `<p>${esc(mod.text)}</p>` : ''}</div>${action}${pick}</li>`;
   }
 
   function renderShop() {
@@ -243,7 +248,7 @@
   /* Neue Quelle, Version oder Suche: von vorn; append hängt die nächste Seite an. Veraltete Antworten zählen nicht. */
   async function loadShop(append = false) {
     const key = shopKey();
-    if (!append) Object.assign(shop, { key, hits: null, more: false, error: null });
+    if (!append) Object.assign(shop, { key, hits: null, more: false, error: null, pick: null });
     renderShop();
     const [local, found] = await Promise.all([api.mods('installed'),
       shop.source === 'installed' ? {} : api.mods('search', { source: shop.source, text: $('#wsText').value, offset: append ? shop.hits.length : 0 })]);
@@ -258,13 +263,28 @@
     renderShop();
   }
 
+  /* Auswahl der Fassung: jede Zeile = Minecraft-Version und Mod-Version; nochmal klicken schließt */
+  async function pickVersion(id) {
+    if (shop.pick?.id === id) { shop.pick = null; renderShop(); return; }
+    const pick = shop.pick = { id, files: null };
+    renderShop();
+    const result = await api.mods('versions', { source: shop.source, id });
+    if (shop.pick !== pick) return;
+    if (result.files?.length) pick.files = result.files;
+    else { shop.pick = null; toast(t(`l.err.${result.error || 'noModFile'}`)); }
+    renderShop();
+    $('.mod-pick')?.scrollIntoView({ block: 'nearest' });
+  }
+
   async function modAction(action, value) {
-    const job = modJob(value);
-    if (action === 'install') { loading.add(job); renderShop(); }
-    const result = await api.mods(action, action === 'install' ? { source: shop.source, id: value } : value);
+    if (action === 'versions') { await pickVersion(value); return; }
+    const chosen = action === 'install' ? { source: shop.source, id: shop.pick.id, mc: shop.pick.files[value].mc, file: shop.pick.files[value].name } : value;
+    const job = modJob(chosen?.id);
+    if (action === 'install') { shop.pick = null; loading.add(job); renderShop(); }
+    const result = await api.mods(action, chosen);
     loading.delete(job);
     if (result.error) toast(t(`l.err.${result.error}`));
-    else if (action === 'install') toast(t('l.ws.done', { names: result.titles.join(', ') }));
+    else if (action === 'install') toast(t('l.ws.done', { names: `${result.titles.join(', ')} (${chosen.mc})` }));
     else if (action === 'remove') toast(t('l.ws.removed'));
     if (action === 'install' || action === 'remove') shop.mods = (await api.mods('installed')).mods || [];
     renderShop();
@@ -273,11 +293,12 @@
   let typing;
   $('#wsText').addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(renderShop, 350); });
 
-  /* Geöffnet alle 15 s, sonst jede Minute; im Hintergrund (Spiel läuft) gar nicht */
+  /* Geöffnet alle 5 s (Änderungen aus dem Spiel), sonst jede Minute; im Hintergrund (Spiel läuft) gar nicht */
   let lastPoll = 0;
   setInterval(() => {
-    if (document.hidden || !data || !signedIn()) return;
-    if (Date.now() - lastPoll < (document.body.dataset.page === 'friends' ? 15e3 : 60e3)) return;
+    const open = document.body.dataset.page === 'friends';
+    if (document.hidden || !data || !open && !signedIn()) return;
+    if (Date.now() - lastPoll < (open ? 5e3 : 60e3)) return;
     lastPoll = Date.now();
     loadFriends();
   }, 1000);
@@ -330,6 +351,7 @@
 
   document.addEventListener('click', async (e) => {
     const button = e.target.closest('button');
+    if (shop.pick && !e.target.closest('.mod-pick, [data-mod="versions"]')) { shop.pick = null; renderShop(); }
     if (!button || button.disabled) return;
     const { page, window: action, folder, slot, cat: chosen, id, version, site, mode, friend, uuid, source, mod, value } = button.dataset;
     if (friend !== 'arm' && armed) { armed = null; renderFriends(); }
@@ -341,7 +363,7 @@
     else if (site) api.website(site);
     else if (mode) { signMode = mode; $('#gateError').hidden = true; renderSign(); }
     else if (friend === 'arm') { armed = uuid; renderFriends(); }
-    else if (friend) { button.disabled = true; const r = await loadFriends(friend, uuid); if (r.error) { button.disabled = false; toast(t(`l.err.${r.error}`)); } }
+    else if (friend) { button.disabled = true; const r = await loadFriends(friend, friend === 'remove' ? { uuid: uuid.startsWith('local:') ? '' : uuid, name: button.dataset.name } : uuid); if (r.error) { button.disabled = false; toast(t(`l.err.${r.error}`)); } }
     else if (action) api.window(action);
     else if (chosen) { cat = chosen; turnTo(cat); renderCosmetics(); $('#slots').scrollTop = 0; $(`[data-cat="${cat}"]`).focus({ preventScroll: true }); }
     else if (version) { message = null; await save({ version }); }
@@ -403,8 +425,10 @@
     const tell = (key, bad) => { note.textContent = t(key, { name }); note.classList.toggle('bad', bad); };
     if (!/^[A-Za-z0-9_]{3,16}$/.test(name)) return tell('l.err.badName', true);
     const result = await loadFriends('add', name);
-    if (result.error) return tell(`l.err.${result.error === 'limit' ? 'friendLimit' : result.error}`, true);
+    const kept = result.local?.some((f) => f.name.toLowerCase() === name.toLowerCase()); // in der Liste des Spiels
+    if (result.error && !(kept && ['unknown_player', 'offline'].includes(result.error))) return tell(`l.err.${result.error === 'limit' ? 'friendLimit' : result.error}`, true);
     input.value = '';
+    if (!result.friends) return tell(result.error === 'unknown_player' ? 'l.fr.noAccount' : 'l.fr.added', false);
     tell(result.friends.find((f) => f.name.toLowerCase() === name.toLowerCase())?.state === 'accepted' ? 'l.fr.already' : 'l.fr.sentTo', false);
   });
 
