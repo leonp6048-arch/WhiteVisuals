@@ -613,7 +613,6 @@ public final class MenuScreen extends Screen {
     private List<RailItem> railItems() {
         List<RailItem> items = new java.util.ArrayList<>(List.of(new RailItem("configs", Ui.Icon.SLIDERS, "Configs"),
             new RailItem("design", Ui.Icon.PALETTE, "Design")));
-        if (client.world != null) items.add(new RailItem("hands", Ui.Icon.HAND, tr("whitevisuals.hands.title")));
         if (client.world != null) items.add(new RailItem("waypoints", Ui.Icon.PIN, tr("whitevisuals.module.waypoints")));
         items.add(new RailItem("friends", Ui.Icon.PERSON, tr("whitevisuals.module.friends")));
         items.add(new RailItem("group", Ui.Icon.GROUP, tr("whitevisuals.group.title")));
@@ -621,13 +620,9 @@ public final class MenuScreen extends Screen {
         return items;
     }
 
-    /** Eintrag öffnen: Hand-Editor als ganzer Bildschirm, alles andere als Fenster rechts vom Knopf; erneuter Klick schließt */
+    /** Eintrag öffnen: als Fenster rechts vom Knopf; erneuter Klick schließt */
     private void openPanel(String id, float anchor) {
         Sounds.ui("open", volume());
-        if (id.equals("hands")) {
-            client.setScreen(new HandEditorScreen(settings, this));
-            return;
-        }
         if (id.equals(panelId) && panelScreen != null) {
             closePanel();
             return;
@@ -765,9 +760,9 @@ public final class MenuScreen extends Screen {
     /** Skin der Figur im Vorschau-Flug (vom Nutzer gewählt) */
     private static final net.minecraft.util.AssetInfo.TextureAsset FLYER = new net.minecraft.util.AssetInfo.TextureAssetInfo(net.minecraft.util.Identifier.of("whitevisuals", "preview/flyer"));
 
-    /** Vorschau ohne Figur: ein HUD-Element oder das Inventar im gewählten Stil */
+    /** Vorschau ohne Figur: ein HUD-Element */
     private boolean flat() {
-        return editing != null && (editing.id().equals("invstyle") || Visuals.hud != null && Visuals.hud.hasPreview(editing.id()));
+        return editing != null && Visuals.hud != null && Visuals.hud.hasPreview(editing.id());
     }
 
     /** Effekte in der Welt (Rahmen, Hitboxen, Partikel, Himmel …): solange ihre Einstellungen offen sind, bleibt die Welt dahinter klar */
@@ -789,14 +784,8 @@ public final class MenuScreen extends Screen {
         float x = W + 6;
         Ui.round(context, x, 0, PREVIEW, H, CORNER, Ui.alpha(Ui.matte(), Math.min(1, 0.82f * glass()) * appear));
         Ui.bold(context, tr("whitevisuals.preview"), x + 12, 11, WHITE);
-        if (flat()) { // HUD-Element oder Inventar im gewählten Stil, mittig
-            if (editing.id().equals("invstyle")) {
-                var matrices = context.getMatrices();
-                matrices.pushMatrix();
-                matrices.translate(x + (PREVIEW - 96) / 2f, H / 2f - 31);
-                InvStyle.preview(context, 0, 0);
-                matrices.popMatrix();
-            } else Visuals.hud.preview(context, client, editing.id(), x + 8, 32, PREVIEW - 16, H - 52);
+        if (flat()) { // HUD-Element, mittig
+            Visuals.hud.preview(context, client, editing.id(), x + 8, 32, PREVIEW - 16, H - 52);
             return;
         }
         if (bars()) { // Beispielwerte im gewählten Stil, zweifach vergrößert

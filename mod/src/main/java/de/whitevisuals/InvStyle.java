@@ -3,45 +3,24 @@ package de.whitevisuals;
 import de.whitevisuals.mixin.HandledScreenAccessor;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
 import net.minecraft.screen.slot.Slot;
 
 /**
- * Eigenes Inventar-Aussehen (Modul „invstyle“): Fläche und Fächer statt der Spiel-Textur.
+ * Aussehen der Kistenansicht (Modul „chestview“): Fläche und Fächer statt der Spiel-Textur.
  * Fächer liegen genau dort, wo das Spiel sie hat (slot.x, slot.y), Bedienung bleibt gleich.
  */
 public final class InvStyle {
     private InvStyle() {}
 
-    /** Stil „chest“: wie die Kistenansicht (Stil und Farbe von dort), damit Inventar, Schnellleiste und Kisten zusammenpassen */
-    static String style() {
-        String style = Visuals.settings.get("invstyle.style");
-        return style.equals("chest") ? ChestView.style() : style;
-    }
-
-    static int accent() {
-        return Visuals.settings.get("invstyle.style").equals("chest") ? Visuals.settings.color("chestview.color") : Visuals.settings.color("invstyle.color");
-    }
-
-    static boolean on() {
-        return Visuals.settings != null && Visuals.settings.enabled("invstyle");
-    }
-
-    /** Titelfarbe: auf dunklen Stilen hell; „light“ behält das Grau des Spiels */
+    /** Titelfarbe: auf dunklen Stilen hell; helle behalten das Grau des Spiels */
     public static int titleColor(int color) {
-        if (ChestView.active(net.minecraft.client.MinecraftClient.getInstance().currentScreen)) return ChestView.lightPanel() ? color : 0xFFE8E8EE;
-        if (!on() || light(style())) return color; // helle Flächen: dunkle Schrift des Spiels
-        return 0xFFE8E8EE;
+        return ChestView.active(net.minecraft.client.MinecraftClient.getInstance().currentScreen) && !ChestView.lightPanel() ? 0xFFE8E8EE : color;
     }
 
     /** true = gezeichnet, Spiel-Textur weglassen */
     public static boolean draw(DrawContext context, HandledScreen<?> screen) {
-        if (ChestView.active(screen)) {
-            ChestView.panel(context, screen);
-            return true;
-        }
-        if (!on()) return false; // ohne Kistenansicht bekommen auch Kisten den Inventar-Stil
-        paint(context, screen, style(), accent(), 1);
+        if (!ChestView.active(screen)) return false;
+        ChestView.panel(context, screen);
         return true;
     }
 
@@ -57,7 +36,7 @@ public final class InvStyle {
         return Math.round((argb >>> 24) * fade) << 24 | (argb & 0xFFFFFF);
     }
 
-    /** Fläche und Fächer im Stil; gemeinsam für Inventar, Kisten und Kistenansicht */
+    /** Fläche und Fächer im Stil */
     static void paint(DrawContext context, HandledScreen<?> screen, String style, int accent, float opacity) {
         fade = opacity;
         HandledScreenAccessor at = (HandledScreenAccessor) screen;
@@ -72,34 +51,10 @@ public final class InvStyle {
             if (!slot.isEnabled()) continue;
             slot(context, style, accent, x + slot.x - 0.5f, y + slot.y - 0.5f); // 17 px mit 1 px Abstand
         }
-        if (screen instanceof InventoryScreen) {
-            // Fenster für die Spielerfigur und Pfeil zum Ergebnis der Werkbank
-            int window = style.equals("light") ? 0xFF1C1C22 : 0xB0000000;
-            Ui.round(context, x + 26, y + 8, 49, 70, 6, f(window));
-            int arrow = style.equals("light") ? 0xFF8A8A94 : Ui.alpha(accent, 0.8f);
-            context.fill(x + 135, y + 34, x + 145, y + 37, f(arrow));
-            for (int i = 0; i < 5; i++) context.fill(x + 145 + i, y + 31 + i, x + 146 + i, y + 40 - i, f(arrow));
-        }
         fade = 1;
     }
 
-    /** Vorschau im Menü: Fläche mit 5 × 3 Fächern im gewählten Stil, einige Gegenstände darin; oben links bei x, y */
-    static void preview(DrawContext context, int x, int y) {
-        String style = style();
-        int accent = accent();
-        fade = 1;
-        back(context, style, accent, x, y, 96, 62);
-        net.minecraft.item.Item[] items = {net.minecraft.item.Items.DIAMOND_SWORD, net.minecraft.item.Items.GOLDEN_APPLE, net.minecraft.item.Items.ENDER_PEARL,
-            net.minecraft.item.Items.TOTEM_OF_UNDYING, net.minecraft.item.Items.OAK_LOG, net.minecraft.item.Items.BOW, net.minecraft.item.Items.COOKED_BEEF};
-        for (int row = 0; row < 3; row++) for (int col = 0; col < 5; col++) {
-            float sx = x + 4 + col * 18, sy = y + 4 + row * 18;
-            slot(context, style, accent, sx, sy);
-            int i = row * 5 + col;
-            if (i < items.length && (row + col) % 2 == 0) context.drawItem(new net.minecraft.item.ItemStack(items[i]), Math.round(sx + 0.5f), Math.round(sy + 0.5f));
-        }
-    }
-
-    /** Fläche hinter dem Inventar je Stil */
+    /** Fläche hinter den Fächern je Stil */
     private static void back(DrawContext context, String style, int accent, int x, int y, int w, int h) {
         Ui.ownStyle = style.equals("carbon");
         switch (style) {
@@ -130,46 +85,6 @@ public final class InvStyle {
             default -> Ui.card(context, x, y, w, h, 10, accent, 0.92f * fade); // glass
         }
         Ui.ownStyle = false;
-    }
-
-    /** Kreativ: Suchfeld, Fenster der Figur (Inventar-Reiter) und Schiene des Scrollbalkens */
-    public static void creative(DrawContext context, int x, int y, boolean search, boolean inventory, boolean scrollbar) {
-        String style = style();
-        boolean light = style.equals("light");
-        if (search) {
-            Ui.round(context, x + 80, y + 4, 91, 12, 4, light ? 0xFFDDDDE3 : 0xA0000000);
-            Ui.outline(context, x + 80, y + 4, 91, 12, 4, light ? 0xFFC6C6CE : 0x33FFFFFF);
-        }
-        if (inventory) Ui.round(context, x + 73, y + 6, 32, 43, 5, light ? 0xFF1C1C22 : 0xB0000000);
-        if (scrollbar) Ui.round(context, x + 175, y + 18, 12, 112, 4, light ? 0xFFDDDDE3 : 0x60000000);
-    }
-
-    /** Griff des Scrollbalkens; false = Spiel zeichnet seinen eigenen */
-    public static boolean scroller(DrawContext context, int x, int y, int w, int h, boolean disabled) {
-        if (!on()) return false;
-        int accent = accent();
-        boolean light = style().equals("light");
-        int color = disabled ? (light ? 0xFFB8B8C0 : 0x40FFFFFF) : light ? 0xFF8A8A94 : Ui.alpha(accent, 0.85f);
-        Ui.round(context, x + 1, y, w - 2, h, (w - 2) / 2f, color);
-        return true;
-    }
-
-    /** Reiter oben und unten; der gewählte hell und mit der Fläche verbunden */
-    public static boolean tab(DrawContext context, int x, int y, int w, int h, boolean selected) {
-        if (!on()) return false;
-        String style = style();
-        int accent = accent();
-        boolean light = style.equals("light");
-        float tx = x + 1, ty = y + 2, tw = w - 2, th = h - 4;
-        if (selected) {
-            if (style.equals("neon")) Hud.glow(context, tx, ty, tw, th, 6, accent, 0.5f);
-            Ui.round(context, tx, ty, tw, th, 6, light ? 0xFFF2F2F6 : style.equals("glass") ? Ui.alpha(accent, 0.35f) : 0xF21E1E25);
-            Ui.outline(context, tx, ty, tw, th, 6, light ? 0xFFFFFFFF : Ui.alpha(accent, 0.9f));
-        } else {
-            Ui.round(context, tx, ty, tw, th, 6, light ? 0xE6DDDDE3 : 0xC0101014);
-            Ui.outline(context, tx, ty, tw, th, 6, light ? 0xFFC6C6CE : 0x22FFFFFF);
-        }
-        return true;
     }
 
     private static void slot(DrawContext context, String style, int accent, float x, float y) {

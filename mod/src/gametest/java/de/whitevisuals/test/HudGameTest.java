@@ -446,7 +446,7 @@ public final class HudGameTest implements FabricClientGameTest {
             context.waitTicks(40);
             context.takeScreenshot("hd-new-modules");
             // Hotbar, Wegpunkt, TNT-Timer, Seitenverhältnis
-            config(HUD + ",\"hotbar\",\"waypoints\",\"tnttimer\",\"aspect\",\"chathelper\"", "");
+            config(HUD + ",\"waypoints\",\"tnttimer\",\"aspect\",\"chathelper\"", "");
             world.getServer().runCommand("tp @a ~ ~ ~ 0 20");
             context.waitTicks(30);
             context.getInput().pressKey(GLFW.GLFW_KEY_B);
@@ -625,29 +625,15 @@ public final class HudGameTest implements FabricClientGameTest {
                 context.takeScreenshot("crit-" + style);
             }
             world.getServer().runCommand("kill @e[tag=crit]");
-            // Schnellleiste in allen Stilen, Scoreboard verkleinert
-            world.getServer().runCommand("give @a minecraft:diamond_sword");
-            world.getServer().runCommand("give @a minecraft:cooked_beef 16");
+            // Scoreboard verkleinert
             world.getServer().runCommand("scoreboard objectives add wvtest dummy \"Test board\"");
             world.getServer().runCommand("scoreboard objectives setdisplay sidebar wvtest");
             world.getServer().runCommand("scoreboard players set Balance wvtest 25");
             world.getServer().runCommand("scoreboard players set Ping wvtest 193");
-            for (String style : new String[] {"glass", "slots", "minimal", "solid", "pill"}) {
-                config("\"hotbar\",\"scoreboard\"", "\"hotbar.style\":\"" + style + "\",\"scoreboard.size\":\"70\"");
-                context.waitTicks(30);
-                context.takeScreenshot("hotbar-" + style);
-            }
+            config("\"scoreboard\"", "\"scoreboard.size\":\"70\"");
+            context.waitTicks(30);
+            context.takeScreenshot("scoreboard-small");
             world.getServer().runCommand("scoreboard objectives remove wvtest");
-            // Inventar in allen Stilen
-            for (String style : new String[] {"glass", "dark", "light", "neon", "minimal"}) {
-                config("\"invstyle\",\"hotbar\"", "\"invstyle.style\":\"" + style + "\"");
-                context.waitTicks(10);
-                context.getInput().pressKey(options -> options.inventoryKey);
-                context.waitTicks(10);
-                context.takeScreenshot("inventory-" + style);
-                context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
-                context.waitTicks(5);
-            }
             // Echte Hände mit Gegenstand in beiden Händen
             world.getServer().runCommand("item replace entity @a weapon.offhand with minecraft:totem_of_undying");
             config("\"holdmyitems\"", "");
@@ -698,16 +684,16 @@ public final class HudGameTest implements FabricClientGameTest {
                 home[2] = (int) Math.floor(client.player.getZ());
             });
             String at = home[0] + ".5 " + home[1] + " " + home[2] + ".5";
-            // v0.3.6: Kiste im Inventar-Stil (mit und ohne Kistenansicht)
+            // v0.3.6: Kistenansicht in drei Stilen
             String chestAt = home[0] + " " + home[1] + " " + (home[2] + 2);
             world.getServer().runCommand("setblock " + chestAt + " minecraft:chest{Items:[{Slot:0b,id:\"minecraft:diamond\",count:12},{Slot:4b,id:\"minecraft:ender_pearl\",count:16}]}");
             world.getServer().runCommand("tp @a " + at + " 0 30");
-            for (String[] look : new String[][] {{"dark", "\"chestview\","}, {"light", "\"chestview\","}, {"carbon", ""}}) {
-                config(look[1] + "\"invstyle\"", "\"invstyle.style\":\"" + look[0] + "\",\"chestview.sideview\":false");
+            for (String look : new String[] {"dark", "light", "carbon"}) {
+                config("\"chestview\"", "\"chestview.style\":\"" + look + "\",\"chestview.sideview\":\"off\"");
                 context.waitTicks(20);
                 context.getInput().pressKey(options -> options.useKey);
                 context.waitTicks(15);
-                context.takeScreenshot("v36-chest-" + look[0]);
+                context.takeScreenshot("v36-chest-" + look);
                 context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
                 context.waitTicks(5);
             }
@@ -849,14 +835,14 @@ public final class HudGameTest implements FabricClientGameTest {
             context.waitTicks(25);
             context.takeScreenshot("v26-preview-full");
             context.runOnClient(client -> client.setScreen(null));
-            // Statusleisten, Verzauberungen, Netherite-Schwert im Design, Hotbar-Stile
+            // Statusleisten, Verzauberungen, Netherite-Schwert im Design
             world.getServer().runCommand("gamemode survival @a");
             world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:netherite_sword[enchantments={sharpness:5,unbreaking:2,fire_aspect:2}]");
             world.getServer().runCommand("effect give @a minecraft:absorption 60 0");
-            String[] bars = {"bar", "pill", "segments", "numeric", "icons"}, hotbars = {"neon", "dock", "split", "glass", "slots"};
+            String[] bars = {"bar", "pill", "segments", "numeric", "icons"};
             for (int i = 0; i < bars.length; i++) {
-                config("\"statusbars\",\"enchants\",\"swords\",\"hotbar\"", "\"statusbars.health\":\"" + bars[i] + "\",\"statusbars.food\":\"" + bars[i]
-                    + "\",\"statusbars.armor\":\"" + bars[i] + "\",\"swords.design\":\"storm\",\"hotbar.style\":\"" + hotbars[i] + "\"");
+                config("\"statusbars\",\"enchants\",\"swords\"", "\"statusbars.health\":\"" + bars[i] + "\",\"statusbars.food\":\"" + bars[i]
+                    + "\",\"statusbars.armor\":\"" + bars[i] + "\",\"swords.design\":\"storm\"");
                 context.waitTicks(30);
                 context.takeScreenshot("v26-bars-" + bars[i]);
             }
@@ -995,13 +981,6 @@ public final class HudGameTest implements FabricClientGameTest {
                 if (!client.player.getMainHandStack().isOf(net.minecraft.item.Items.MACE)) throw new AssertionError("Fast Swap: Streitkolben nicht in der Hand");
                 if (!client.player.getOffHandStack().isOf(net.minecraft.item.Items.TOTEM_OF_UNDYING)) throw new AssertionError("Fast Swap: Totem nicht in der Zweithand");
             });
-            // Hotbar und Inventar wie die Kistenansicht (frost)
-            config("\"hotbar\",\"invstyle\",\"chestview\"", "\"hotbar.style\":\"chest\",\"invstyle.style\":\"chest\",\"chestview.style\":\"frost\"");
-            context.waitTicks(30);
-            context.getInput().pressKey(options -> options.inventoryKey);
-            context.waitTicks(10);
-            context.takeScreenshot("v29-chest-style");
-            context.runOnClient(client -> client.setScreen(null));
             world.getServer().runCommand("gamemode creative @a");
             world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:air");
             world.getServer().runCommand("item replace entity @a armor.head with minecraft:air");
@@ -2021,15 +2000,6 @@ public final class HudGameTest implements FabricClientGameTest {
             context.takeScreenshot("s-world-" + style);
         }
         world.getServer().runCommand("gamemode creative @a");
-        for (String style : new String[] {"glass", "light"}) {
-            config("\"invstyle\"", "\"invstyle.style\":\"" + style + "\"");
-            context.waitTicks(25);
-            context.getInput().pressKey(options -> options.inventoryKey);
-            context.waitTicks(15);
-            context.takeScreenshot("s-creative-" + style);
-            context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
-            context.waitTicks(5);
-        }
     }
 
     /** Leistung: echte Konfiguration, ein paar Wesen, 40 s laufen lassen und Bilder pro Sekunde ausgeben */
@@ -2694,7 +2664,7 @@ public final class HudGameTest implements FabricClientGameTest {
                     case "friend" -> context.runOnClient(client -> de.whitevisuals.Visuals.testFriend(client.player.getGameProfile().name()));
                     case "hold" -> context.getInput().holdKey(options -> rest.equals("use") ? options.useKey : rest.equals("left") ? options.leftKey : rest.equals("right") ? options.rightKey : options.attackKey);
                     case "release" -> context.getInput().releaseKey(options -> rest.equals("use") ? options.useKey : rest.equals("left") ? options.leftKey : rest.equals("right") ? options.rightKey : options.attackKey);
-                    case "press" -> context.getInput().pressKey(options -> rest.equals("use") ? options.useKey : options.attackKey);
+                    case "press" -> context.getInput().pressKey(options -> rest.equals("use") ? options.useKey : rest.equals("inventory") ? options.inventoryKey : options.attackKey);
                     case "waypoint" -> context.runOnClient(client -> de.whitevisuals.Visuals.testWaypoint(client.player.getBlockPos().add(0, 0, Integer.parseInt(rest))));
                     case "menu" -> context.runOnClient(client -> de.whitevisuals.MenuScreen.testShow(rest));
                     case "wheel" -> context.runOnClient(client -> de.whitevisuals.Visuals.testWheel(rest));
@@ -2741,6 +2711,15 @@ public final class HudGameTest implements FabricClientGameTest {
                         if (rest.startsWith("/")) de.whitevisuals.FtHelper.command(rest.substring(1));
                         else client.inGameHud.getChatHud().addMessage(net.minecraft.text.Text.literal(rest));
                     });
+                    case "popup" -> { // Chat offen, Rechtsklick auf ein HUD-Element
+                        context.runOnClient(client -> client.setScreen(new net.minecraft.client.gui.screen.ChatScreen("", false)));
+                        context.waitTicks(5);
+                        double[] at = context.computeOnClient(client -> de.whitevisuals.Visuals.testBox(rest));
+                        double gui = context.computeOnClient(client -> (double) client.getWindow().getScaleFactor());
+                        context.getInput().setCursorPos(at[0] * gui, at[1] * gui);
+                        context.waitTick();
+                        context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+                    }
                     case "ftoff" -> de.whitevisuals.FtHelper.testServer = false;
                     case "jump" -> context.getInput().holdKeyFor(options -> options.jumpKey, 3);
                     case "scroll" -> context.runOnClient(client -> { // Item Scroller: mit Shift über Inventarfächer ziehen (scroll <von> <bis>)
@@ -2872,7 +2851,7 @@ public final class HudGameTest implements FabricClientGameTest {
                 "item replace entity @a weapon.mainhand with netherite_sword", "give @a totem_of_undying 3",
                 "summon husk 0.5 -60 4.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b}", "setblock 2 -60 3 poppy", "setblock -1 -60 3 short_grass"}) world.getServer().runCommand(command);
             context.waitTicks(30);
-            for (String what : Boolean.getBoolean("wv.v32") ? new String[] {"blockoverlay", "fireaura", "events"} : new String[] {"", "armorhud", "design", "invstyle", "keystrokes", "blockoverlay"}) {
+            for (String what : Boolean.getBoolean("wv.v32") ? new String[] {"blockoverlay", "fireaura", "events"} : new String[] {"", "armorhud", "design", "keystrokes", "blockoverlay"}) {
                 context.runOnClient(client -> de.whitevisuals.MenuScreen.testShow(what));
                 context.waitTicks(30);
                 context.takeScreenshot("v31-menu-" + (what.isEmpty() ? "main" : what));
@@ -3049,26 +3028,6 @@ public final class HudGameTest implements FabricClientGameTest {
                 "effect give @a speed 900 1", "tp @a 0.5 -60 0.5 0 0"}) world.getServer().runCommand(command);
             config("\"island\",\"watermark\",\"targethud\",\"potions\",\"keystrokes\",\"outline\"", "\"design.accent\":\"#8fc4ff\",\"design.menufps\":\"60\"");
             context.waitTicks(40);
-            context.runOnClient(client -> client.setScreen(new de.whitevisuals.HandEditorScreen(null)));
-            context.waitTicks(15);
-            context.takeScreenshot("v26-hands");
-            // rechte Hand nach links oben ziehen, dann drehen, dann größer
-            drag(context, 1500, 700, 1300, 560);
-            context.getInput().scroll(3);
-            context.waitTicks(5);
-            context.takeScreenshot("v26-hands-moved");
-            context.getInput().holdKey(GLFW.GLFW_KEY_LEFT_SHIFT);
-            drag(context, 400, 700, 520, 640);
-            context.getInput().releaseKey(GLFW.GLFW_KEY_LEFT_SHIFT);
-            context.getInput().setCursorPos(1500, 700);
-            context.waitTick();
-            context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
-            context.waitTicks(15);
-            context.takeScreenshot("v26-hands-panel");
-            float turned = context.computeOnClient(client -> de.whitevisuals.Visuals.value("viewmodel.roty"));
-            if (Math.abs(turned) < 5) throw new AssertionError("Umschalt + Ziehen dreht nicht: " + turned);
-            context.runOnClient(client -> client.currentScreen.close());
-            context.waitTicks(5);
             // aus dem Chat: Rechtsklick auf die linke Spalte
             context.runOnClient(client -> client.setScreen(new net.minecraft.client.gui.screen.ChatScreen("", false)));
             context.waitTicks(5);
@@ -3943,8 +3902,8 @@ public final class HudGameTest implements FabricClientGameTest {
                 "give @a minecraft:totem_of_undying 5", "time set 11800"}) world.getServer().runCommand(command);
             context.getInput().resizeWindow(1920, 1080);
             context.waitTicks(200);
-            String hud = "\"hotbar\",\"statusbars\",\"crosshair\",\"hitboxes\",\"swords\",\"totemskin\",\"blockoutline\"";
-            String hudSet = "\"hotbar.style\":\"dark\",\"statusbars.health\":\"pixel\",\"statusbars.food\":\"pixel\",\"statusbars.foodicon\":\"mushroom\",\"statusbars.foodcolor\":\"#e8283a\","
+            String hud = "\"statusbars\",\"crosshair\",\"hitboxes\",\"swords\",\"totemskin\",\"blockoutline\"";
+            String hudSet = "\"statusbars.health\":\"pixel\",\"statusbars.food\":\"pixel\",\"statusbars.foodicon\":\"mushroom\",\"statusbars.foodcolor\":\"#e8283a\","
                 + "\"statusbars.armor\":\"pixel\",\"statusbars.xp\":\"gradient\",\"hitboxes.style\":\"neon\",\"hitboxes.show\":\"always\",\"swords.design\":\"amethyst\",\"totemskin.design\":\"shades\"";
             // 1 Zielen: Gegner vor dir, Rahmen und Ziel-Effekt
             world.getServer().runCommand("execute as @p at @p run tp @p ~ ~ ~ 0 8");
@@ -3976,12 +3935,12 @@ public final class HudGameTest implements FabricClientGameTest {
             context.takeScreenshot("web-film-butterflies");
             world.getServer().runCommand("time set 4000");
             world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:air");
-            config("\"handskin\",\"totemskin\",\"hotbar\",\"statusbars\"", "\"handskin.style\":\"candy\",\"totemskin.design\":\"shades\",\"hotbar.style\":\"pixel\",\"hotbar.frame\":\"#e8c8d8\",\"hotbar.color\":\"#ffffff\",\"hotbar.head\":\"on\","
+            config("\"handskin\",\"totemskin\",\"statusbars\"", "\"handskin.style\":\"candy\",\"totemskin.design\":\"shades\","
                 + "\"statusbars.health\":\"pixel\",\"statusbars.food\":\"pixel\",\"statusbars.foodicon\":\"moon\",\"statusbars.foodcolor\":\"#ffd23f\",\"statusbars.xp\":\"vine\"");
             context.waitTicks(60);
             context.takeScreenshot("web-film-hand");
             world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:netherite_sword");
-            config("\"outline\",\"swords\",\"hotbar\",\"armorhud\",\"widgets\",\"statusbars\"", "\"outline.mode\":\"aura\",\"swords.design\":\"laser\",\"hotbar.style\":\"dark\",\"hotbar.color\":\"#b58cff\",\"armorhud.layout\":\"split\","
+            config("\"outline\",\"swords\",\"armorhud\",\"widgets\",\"statusbars\"", "\"outline.mode\":\"aura\",\"swords.design\":\"laser\",\"armorhud.layout\":\"split\","
                 + "\"statusbars.health\":\"pixel\",\"statusbars.healthcolor\":\"#6ad8ff\",\"statusbars.xp\":\"rainbow\",\"widgets.source\":\"durability\"");
             context.waitTicks(60);
             context.takeScreenshot("web-film-hud");
@@ -4055,16 +4014,16 @@ public final class HudGameTest implements FabricClientGameTest {
                 "item replace entity @a hotbar.4 with minecraft:golden_carrot 25", "item replace entity @a hotbar.5 with minecraft:cobblestone 52", "item replace entity @a hotbar.6 with minecraft:firework_rocket 27",
                 "give @a minecraft:totem_of_undying 3", "effect give @a minecraft:hunger 4 40 true"}) world.getServer().runCommand(command);
             context.waitTicks(80);
-            String hud = "\"hotbar\",\"statusbars\",\"armorhud\",\"widgets\"";
-            config(hud, "\"hotbar.style\":\"dark\",\"hotbar.color\":\"#b58cff\",\"statusbars.health\":\"pixel\",\"statusbars.healthcolor\":\"#6ad8ff\",\"statusbars.food\":\"pixel\",\"statusbars.foodicon\":\"mushroom\",\"statusbars.foodcolor\":\"#e8283a\","
+            String hud = "\"statusbars\",\"armorhud\",\"widgets\"";
+            config(hud, "\"statusbars.health\":\"pixel\",\"statusbars.healthcolor\":\"#6ad8ff\",\"statusbars.food\":\"pixel\",\"statusbars.foodicon\":\"mushroom\",\"statusbars.foodcolor\":\"#e8283a\","
                 + "\"statusbars.armor\":\"pixel\",\"statusbars.xp\":\"rainbow\",\"armorhud.layout\":\"split\",\"widgets.source\":\"durability\"");
             context.waitTicks(40);
             context.takeScreenshot("refs-dark-pixel");
-            config(hud, "\"hotbar.style\":\"pixel\",\"hotbar.frame\":\"#d8b48a\",\"hotbar.color\":\"#8ce06a\",\"hotbar.head\":\"on\",\"statusbars.health\":\"pixel\",\"statusbars.food\":\"pixel\",\"statusbars.foodicon\":\"moon\","
+            config(hud, "\"statusbars.health\":\"pixel\",\"statusbars.food\":\"pixel\",\"statusbars.foodicon\":\"moon\","
                 + "\"statusbars.foodcolor\":\"#ffd23f\",\"statusbars.xp\":\"vine\",\"statusbars.level\":\"outline\",\"armorhud.layout\":\"column\",\"armorhud.value\":\"number\"");
             context.waitTicks(40);
             context.takeScreenshot("refs-pixel-vine");
-            config(hud, "\"hotbar.style\":\"vine\",\"hotbar.frame\":\"#ff9ad6\",\"statusbars.health\":\"minimal\",\"statusbars.food\":\"minimal\",\"statusbars.xp\":\"striped\",\"statusbars.xpcolor\":\"#ff7ac8\","
+            config(hud, "\"statusbars.health\":\"minimal\",\"statusbars.food\":\"minimal\",\"statusbars.xp\":\"striped\",\"statusbars.xpcolor\":\"#ff7ac8\","
                 + "\"armorhud.layout\":\"row\",\"armorhud.value\":\"bar\",\"widgets.source\":\"day\"");
             context.waitTicks(40);
             context.takeScreenshot("refs-vine-minimal");
@@ -4121,7 +4080,7 @@ public final class HudGameTest implements FabricClientGameTest {
             context.takeScreenshot("video-hit-bloom");
             // No Sky mit Shaderpack: Complementary-Wolken vorher und nachher (Blick nach oben)
             world.getServer().runCommand("kill @e[type=minecraft:husk]");
-            config("\"hotbar\"", "");
+            config("", "");
             irisShaders(context, true);
             world.getServer().runCommand("time set 6000");
             world.getServer().runCommand("tp @a ~ ~ ~ 30 -40");
@@ -4130,7 +4089,7 @@ public final class HudGameTest implements FabricClientGameTest {
             config("\"nosky\"", "");
             context.waitTicks(200);
             context.takeScreenshot("shader-clouds-off");
-            config("\"hotbar\"", "");
+            config("", "");
             context.waitTicks(200);
             context.takeScreenshot("shader-clouds-back");
         }

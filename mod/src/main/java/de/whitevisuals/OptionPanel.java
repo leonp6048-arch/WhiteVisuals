@@ -17,14 +17,11 @@ final class OptionPanel {
 
     private final Settings settings;
     private final String title;
+    private static final int TOP = 20; // Titelzeile
     private final List<Row> rows = new ArrayList<>();
     private final float width;
     private float x, y;
     private Row sliding;
-    /** Seiten unter dem Titel (leer = keine), die offene und was beim Wechsel passiert */
-    private List<String> tabs = List.of();
-    private int tab;
-    private java.util.function.IntConsumer pick;
 
     OptionPanel(Settings settings, String title, float width) {
         this.settings = settings;
@@ -52,19 +49,8 @@ final class OptionPanel {
         return this;
     }
 
-    OptionPanel tabs(List<String> names, int open, java.util.function.IntConsumer chosen) {
-        tabs = names;
-        tab = open;
-        pick = chosen;
-        return this;
-    }
-
-    private float top() {
-        return tabs.isEmpty() ? 20 : 37;
-    }
-
     float height() {
-        return top() + rows.size() * ROW + 4;
+        return TOP + rows.size() * ROW + 4;
     }
 
     /** Neben den Punkt legen, aber ganz im Bild */
@@ -87,14 +73,7 @@ final class OptionPanel {
         int accent = settings.color(Catalog.ACCENT.key());
         Ui.round(context, x, y, width, height(), 8, Ui.alpha(Ui.matte(), 0.95f));
         Ui.bold(context, Ui.fit(title, width - 16), x + 8, y + 6, 0xFFFFFFFF);
-        for (int i = 0; i < tabs.size(); i++) {
-            float w = (width - 12) / tabs.size(), tx = x + 6 + i * w;
-            boolean open = i == tab, hover = mouseX >= tx && mouseX < tx + w && mouseY >= y + 19 && mouseY < y + 33;
-            Ui.round(context, tx + 1, y + 19, w - 2, 14, 5, open ? Ui.alpha(accent, 0.35f) : hover ? 0x26FFFFFF : 0x12FFFFFF);
-            String name = Ui.fit(tabs.get(i), w - 6);
-            Ui.text(context, name, tx + w / 2 - Ui.width(name) / 2f, y + 22, open ? 0xFFFFFFFF : 0xFFB4B4BE);
-        }
-        float ry = y + top();
+        float ry = y + TOP;
         for (Row row : rows) {
             boolean hover = mouseX >= x && mouseX < x + width && mouseY >= ry && mouseY < ry + ROW;
             if (hover || row == sliding) Ui.round(context, x + 3, ry, width - 6, ROW - 1, 4, 0x14FFFFFF);
@@ -103,8 +82,7 @@ final class OptionPanel {
             boolean toggle = option == null ? row.on() != null : option.kind() == Catalog.Kind.TOGGLE;
             if (toggle) {
                 boolean on = option == null ? row.on().getAsBoolean() : settings.on(option.key());
-                Ui.round(context, x + width - 24, ry + 3, 15, 8, 4, on ? 0xFF000000 | accent : 0x33FFFFFF);
-                Ui.round(context, x + width - 24 + (on ? 8 : 1), ry + 4, 6, 6, 3, on && Ui.luminance(accent) > 0.8f ? 0xFF101015 : 0xFFFFFFFF);
+                Ui.check(context, x + width - 18, ry + 2, on ? 1 : 0, 1);
             } else if (option != null && option.kind() == Catalog.Kind.SLIDER) {
                 value = String.valueOf(Math.round(settings.number(option.key())));
                 float track = width - 16, share = (settings.number(option.key()) - option.min()) / (option.max() - option.min());
@@ -125,11 +103,7 @@ final class OptionPanel {
     /** true = der Klick galt dem Fenster */
     boolean click(double px, double py, int button) {
         if (!contains(px, py)) return false;
-        if (!tabs.isEmpty() && py >= y + 19 && py < y + 33) {
-            pick.accept(Math.max(0, Math.min(tabs.size() - 1, (int) ((px - x - 6) / ((width - 12) / tabs.size())))));
-            return true;
-        }
-        int index = (int) Math.floor((py - y - top()) / ROW);
+        int index = (int) Math.floor((py - y - TOP) / ROW);
         if (index < 0 || index >= rows.size()) return true;
         Row row = rows.get(index);
         Catalog.Option option = row.option();

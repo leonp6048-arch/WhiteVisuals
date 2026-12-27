@@ -59,7 +59,7 @@
       [say('potions', '1:24'), BUILD.ping(), say('keystrokes', on), BUILD.speed(), say('totems', '× 3')],
       [say('armorhud', '92 %'), BUILD.tps(), say('blockoverlay', off), BUILD.date(), say('hotkeys', 'V')],
       [BUILD.fps(), say('wings', on), say('cooldowns', '0:05'), BUILD.coords(), say('swing', on)],
-      [say('compass', 'S'), BUILD.speed(), say('invstyle', on), BUILD.ping(), say('particles', on)],
+      [say('compass', 'S'), BUILD.speed(), say('chestview', on), BUILD.ping(), say('particles', on)],
     ];
     root.querySelector('[data-board="lines"]').innerHTML = LINES.map((items, i) => loop('b-line', items, i)).join('');
     root.querySelector('[data-board="gui"]').innerHTML = `<div class="b-sheet b-back">${window.WMenu.sheet('sky')}</div><div class="b-sheet b-front">${window.WMenu.sheet('targethud')}</div>`;

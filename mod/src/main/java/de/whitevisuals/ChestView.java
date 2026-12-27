@@ -160,19 +160,12 @@ public final class ChestView {
         return new float[] {(float) Math.max(6, Math.min(screen.width - w - 6, x)), (float) Math.max(6, Math.min(screen.height - h - 6, sy - h / 2.0))};
     }
 
-    /**
-     * Stil der Kistenansicht; „inventory“ (Standard) folgt dem Inventar-Stil, damit Kiste und Inventar gleich aussehen.
-     * Auch Inventar- und Schnellleisten-Stil „chest“ lesen ihn, darum hier nie zurück auf „chest“.
-     */
     static String style() {
-        String style = Visuals.settings.get("chestview.style");
-        if (!style.equals("inventory")) return style;
-        String inventory = Visuals.settings.get("invstyle.style");
-        return InvStyle.on() && !inventory.equals("chest") ? inventory : "frost";
+        return Visuals.settings.get("chestview.style");
     }
 
     static int accent() {
-        return Visuals.settings.get("chestview.style").equals("inventory") && InvStyle.on() ? InvStyle.accent() : Visuals.settings.color("chestview.color");
+        return Visuals.settings.color("chestview.color");
     }
 
     /** Titel: dunkel auf hellen Stilen, sonst hell */

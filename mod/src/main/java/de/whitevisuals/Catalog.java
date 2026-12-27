@@ -23,7 +23,7 @@ public final class Catalog {
         Map.entry("handaura", "outline"), Map.entry("blockoverlay", "blockoutline"), Map.entry("tntwave", "tnttimer"),
         Map.entry("hitcolor", "hiteffect"), Map.entry("hitwave", "hiteffect"), Map.entry("wardenflash", "hiteffect"), Map.entry("critfx", "hiteffect"),
         Map.entry("elytraskin", "cape"), Map.entry("armorwarn", "armorhud"),
-        Map.entry("effectnotify", "potions"), Map.entry("statusbars", "hotbar"), Map.entry("invstyle", "inventory"), Map.entry("chestview", "inventory"),
+        Map.entry("effectnotify", "potions"), Map.entry("chestview", "inventory"),
         Map.entry("scoreboardhp", "scoreboard"), Map.entry("selfnametag", "nametags"), Map.entry("keysounds", "customsounds"), Map.entry("chathelper", "chattweaks"),
         Map.entry("group", "friends"));
 
@@ -90,13 +90,9 @@ public final class Catalog {
         module("effectnotify", "hud", color("effectnotify.color", "accent"));
         module("lowhp", "hud", color("lowhp.color", "#ff3b50"), slider("lowhp.threshold", 6, 2, 14),
             toggle("lowhp.tint", true));
-        module("hotbar", "hud", choice("hotbar.style", "glass", "glass", "slots", "minimal", "solid", "pill", "neon", "dock", "split", "frost", "smoke", "outline", "chest", "dark", "pixel", "vine"), color("hotbar.color", "accent"),
-            color("hotbar.frame", "#e8c8d8"), toggle("hotbar.head", false));
-        // Eigenes Aussehen für Inventar, Truhen und Shulker-Kisten
         // Truhen, Fässer, Shulker: Welt bleibt sichtbar, Fenster seitlich, eigener Look, die geöffnete Truhe leuchtet
-        module("chestview", "hud", choice("chestview.style", "inventory", "inventory", "frost", "glass", "smoke", "outline", "dark", "light", "neon", "minimal", "carbon"), choice("chestview.side", "right", "center", "right", "left"),
+        module("chestview", "hud", choice("chestview.style", "frost", "frost", "glass", "smoke", "outline", "dark", "light", "neon", "minimal", "carbon"), choice("chestview.side", "right", "center", "right", "left"),
             toggle("chestview.sideview", true), toggle("chestview.highlight", true), color("chestview.color", "accent"));
-        module("invstyle", "hud", choice("invstyle.style", "glass", "glass", "dark", "light", "neon", "minimal", "frost", "outline", "carbon", "smoke", "chest"), color("invstyle.color", "accent"));
         module("cps", "hud", color("cps.color", "accent"));
         module("streak", "hud", color("streak.color", "accent"));
         module("totems", "hud", color("totems.color", "#ffd23f"));

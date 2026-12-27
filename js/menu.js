@@ -14,7 +14,7 @@
   const byId = new Map(DATA.modules.map((m) => [m.id, m]));
   // Eingeschaltet wie in einer typischen Config, damit das Menü nicht leer wirkt
   const on = new Set(['island', 'targethud', 'armorhud', 'keystrokes', 'potions', 'hotkeys', 'cooldowns', 'coords', 'speed', 'cps', 'compass', 'date', 'itemcounter',
-    'hitmarker', 'fireaura', 'sky', 'particles', 'trails', 'wings', 'swing', 'zoom', 'freelook', 'waypoints', 'friends', 'blockoverlay', 'cubefield', 'invstyle']);
+    'hitmarker', 'fireaura', 'sky', 'particles', 'trails', 'wings', 'swing', 'zoom', 'freelook', 'waypoints', 'friends', 'blockoverlay', 'cubefield']);
   const state = new Map(); // "modul.option" → Wert
   const SWATCHES = ['#ffffff', '#ff4d5e', '#ff9a3d', '#ffd23f', '#4dff88', '#4fe3ff', '#8f7bff', '#ff74d4'];
   let query = '', page = ''; // page: '' = Spalten, sonst 'configs', 'design', 'waypoints', 'friends'

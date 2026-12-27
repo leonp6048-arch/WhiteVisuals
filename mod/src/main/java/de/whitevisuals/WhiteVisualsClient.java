@@ -70,9 +70,6 @@ public final class WhiteVisualsClient implements ClientModInitializer {
         HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, vanilla -> (context, tickCounter) -> {
             if (!Visuals.replaceCrosshair()) vanilla.render(context, tickCounter);
         });
-        HudElementRegistry.replaceElement(VanillaHudElements.HOTBAR, vanilla -> (context, tickCounter) -> {
-            if (!hud.hotbar(context)) vanilla.render(context, tickCounter);
-        });
 
         WorldFx effects = new WorldFx(settings, waypoints);
         Visuals.effects = effects;

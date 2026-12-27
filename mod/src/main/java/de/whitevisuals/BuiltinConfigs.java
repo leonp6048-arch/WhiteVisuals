@@ -22,7 +22,7 @@ final class BuiltinConfigs {
 
     private record Config(List<String> modules, Map<String, String> settings) {}
 
-    private static final List<String> BASE = List.of("island", "crosshair", "hotbar", "potions", "armorhud", "effectnotify", "hitmarker", "critfx", "particles");
+    private static final List<String> BASE = List.of("island", "crosshair", "potions", "armorhud", "effectnotify", "hitmarker", "critfx", "particles");
 
     static final Map<String, Config> CONFIGS = new LinkedHashMap<>();
 

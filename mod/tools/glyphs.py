@@ -5,7 +5,7 @@ mit 2 Einheiten Rand. Nur Weiß mit Alpha, die Farbe kommt zur Laufzeit. Vorscha
 """
 import math
 import sys
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 from fontTools.pens.recordingPen import RecordingPen
 from fontTools.svgLib.path import parse_path
 
@@ -592,9 +592,7 @@ MODULES = {
     "hitcounter": crossed,
     "effectnotify": lambda p: (bell(p), p.o(17.8, 6, 5, 0), p.o(17.8, 6, 3.4)),
     "lowhp": lambda p: (heart(p), p.l((12.6, 4), (9.8, 9.4), (13.8, 12), (11.2, 21.6), w=1.6, v=0)),
-    "hotbar": lambda p: (p.b(8, 6, 8, 12, 2.2), p.b(1.4, 8, 5.2, 8, 1.6), p.b(17.4, 8, 5.2, 8, 1.6), p.b(10, 8.6, 4, 6.8, 1, 0)),
     "chestview": chest,
-    "invstyle": lambda p: (p.b(2.6, 2.6, 18.8, 18.8, 3.6), p.l((6.6, 7), (13, 7), w=1.7, v=0), grid(p, 5.4, 11, 3, 2, 3.6, 1.2, 0, 0.8)),
     "cps": mouse,
     "streak": flame,
     "totems": totem,
@@ -746,37 +744,88 @@ def wing_left(p):
     p.img.paste(ImageChops.lighter(p.img, ImageOps.mirror(part.img)), (0, 0))
 
 
-# ---------- Island: Schleife aus f = 0 … 1, Bewegungen klein, damit es neben Text ruhig bleibt ----------
+# ---------- Island: Schleife aus f = 0 … 1, eigene Handschrift mit Linien und halb durchsichtigen Flächen, Raster 256 ----------
+
+GLAS = 80  # Deckkraft der Füllungen
+
+
+class Glass:
+    def __init__(self):
+        self.img = Image.new("L", (256, 256), 0)
+        self.d = ImageDraw.Draw(self.img)
+
+    def line(self, *pts, w=20):
+        self.d.line(list(pts), fill=255, width=w, joint="curve")
+        for x, y in (pts[0], pts[-1]):
+            self.dot(x, y, w / 2)
+
+    def circle(self, x, y, r, glass=False):
+        if glass:
+            self.dot(x, y, r, GLAS)
+        self.d.ellipse([x - r, y - r, x + r, y + r], outline=255, width=20)
+
+    def dot(self, x, y, r, a=255):
+        self.d.ellipse([x - r, y - r, x + r, y + r], fill=a)
+
+    def arc(self, x, y, r, a0, a1):
+        self.d.arc([x - r, y - r, x + r, y + r], a0, a1, fill=255, width=20)
+
 
 def island(name, f):
-    p, t = Pen(), math.tau * f
-    if name == "person":
-        person(p.at(0, 0.25 * math.sin(t), 1))
-    elif name == "fps":  # Puls schlägt aus
-        k = 0.72 + 0.28 * math.sin(t)
-        p.l((2.2, 12.4), (6.6, 12.4), (9.8, 12.4 - 7.8 * k), (14.2, 12.4 + 7.2 * k), (17.2, 12.4), (21.8, 12.4), w=2.5)
-    elif name == "cloud":  # Ping: Funkwellen laufen nach außen
-        p.o(12, 18.6, 2.5)
-        lit = int(f * 4) % 4
-        for i, r in enumerate((6.6, 11, 15.4)):
-            if lit == 0 or i < lit:
-                p.arc(12, 19.2, r, -132, -48, w=2.4)
-    elif name == "clock":
-        p.o(12, 12, 10)
-        p.l((12, 12), polar(12, 12, 6.2, 360 * f - 90), w=1.8, v=0)
-        p.l((12, 12), polar(12, 12, 4, 30 * f - 60), w=1.9, v=0)
-    elif name == "pin":
-        pin(p.at(0, -0.7 * abs(math.sin(t)) + 0.3, 1))
-    elif name == "signal":  # TPS: Balken füllen sich
+    """f = 0…1 durch die Schleife; Bewegungen sind klein, damit es neben Text ruhig bleibt"""
+    p = Glass()
+    t = 2 * math.pi * f
+    if name == "person":  # Kopf nickt kaum merklich, Körper als Glas
+        bob = 5 * math.sin(t)
+        p.circle(128, 78 + bob, 40, glass=True)
+        p.d.chord([52, 130, 204, 290], 180, 360, fill=GLAS, outline=255, width=20)
+    elif name == "fps":  # vier Balken wie ein Pegel, wippen versetzt
+        for i in range(4):
+            h = 60 + 90 * (0.5 + 0.5 * math.sin(t + i * 1.3))
+            x = 44 + i * 48
+            p.d.rounded_rectangle([x, 212 - h, x + 28, 212], 14, fill=GLAS * 2 if i % 2 else 255)
+    elif name == "cloud":  # Wolke mit einem Punkt, der nach oben und unten pendelt (Ping)
+        # eine Silhouette aus drei Formen, Umriss als Rand der Fläche (keine Linien innen)
+        shape = Image.new("L", (256, 256), 0)
+        sd = ImageDraw.Draw(shape)
+        sd.ellipse([40, 80, 140, 180], fill=255)
+        sd.ellipse([96, 44, 212, 160], fill=255)
+        sd.rounded_rectangle([30, 124, 226, 186], 31, fill=255)
+        inner = shape.filter(ImageFilter.MinFilter(21))
+        p.img.paste(GLAS, (0, 0), inner)
+        p.img.paste(255, (0, 0), ImageChops.subtract(shape, inner))
+        y = 214 + 14 * math.sin(t)
+        p.dot(98, y, 12)
+        p.dot(158, 228 - 14 * math.sin(t), 12, 160)
+    elif name == "clock":  # Minutenzeiger läuft einmal herum, Stundenzeiger ein Stück
+        a, b = t - math.pi / 2, t / 12 - math.pi / 3
+        p.circle(128, 128, 100, glass=True)
+        p.line((128, 128), (128 + math.cos(a) * 72, 128 + math.sin(a) * 72), w=16)
+        p.line((128, 128), (128 + math.cos(b) * 46, 128 + math.sin(b) * 46))
+        p.dot(128, 128, 14)
+    elif name == "pin":  # Nadel hüpft leicht, der Ring am Boden atmet
+        hop = 10 * abs(math.sin(t))
+        p.d.chord([64, 24 - hop, 192, 152 - hop], 150, 390, fill=GLAS, outline=255, width=20)
+        p.line((74, 116 - hop), (128, 200 - hop), (182, 116 - hop))
+        p.dot(128, 86 - hop, 20)
+        r = 46 + 10 * (1 - abs(math.sin(t)))
+        p.d.ellipse([128 - r, 222 - r * 0.25, 128 + r, 222 + r * 0.25], outline=255, width=12)
+    elif name == "signal":  # vier Balken füllen sich nacheinander (TPS)
         lit = int(f * 5) % 5
         for i in range(4):
-            h = 5 + 4.4 * i
-            p.b(2.6 + 5 * i, 21 - h, 3.8, h, 1.4)
-            if lit and i >= lit:
-                p.b(3.8 + 5 * i, 22.2 - h, 1.4, h - 2.4, 0.5, 0)
-    elif name == "gauge":
-        gauge(p, -90 + 48 * math.sin(t))
-    return p.done()
+            h = 50 + i * 46
+            x = 40 + i * 50
+            p.d.rounded_rectangle([x, 220 - h, x + 32, 220], 10, fill=255 if i < lit or lit == 0 else GLAS, outline=255, width=8)
+    elif name == "gauge":  # Nadel schwingt weich hin und her (BPS)
+        p.arc(128, 160, 100, 180, 360)
+        for k in range(5):
+            a = math.pi + k * math.pi / 4
+            p.line((128 + math.cos(a) * 80, 160 + math.sin(a) * 80), (128 + math.cos(a) * 96, 160 + math.sin(a) * 96), w=10)
+        a = math.pi + math.pi * (0.5 + 0.35 * math.sin(t))
+        p.d.pieslice([28, 60, 228, 260], 180, math.degrees(a), fill=GLAS)
+        p.line((128, 160), (128 + math.cos(a) * 82, 160 + math.sin(a) * 82))
+        p.dot(128, 160, 18)
+    return p.img
 
 
 def ui(name):
