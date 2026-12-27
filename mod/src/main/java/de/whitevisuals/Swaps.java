@@ -82,13 +82,8 @@ public final class Swaps {
             }
         }
         if (free && settings.enabled("elytraswap") && pressed(client, settings, "elytraswap.swap")) elytraSwap(client);
-        // Auswahlrad für Tränke, Pfeile und Totems
-        if (free && settings.enabled("swapwheel")) {
-            for (String kind : new String[] {"potions", "arrows", "totems"}) {
-                if (!pressed(client, settings, "swapwheel." + kind)) continue;
-                client.setScreen(new SwapWheelScreen(kind, Math.round(settings.number("swapwheel." + kind))));
-                break; // zwei Tasten im selben Tick: nur ein Rad
-            }
+        if (free && settings.enabled("swapwheel") && pressed(client, settings, "swapwheel.potions")) {
+            client.setScreen(new SwapWheelScreen(Math.round(settings.number("swapwheel.potions"))));
         }
     }
 

@@ -10,12 +10,11 @@ import net.minecraft.client.input.KeyInput;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.text.Text;
 
 /**
- * Auswahlrad: Taste halten, mit der Maus eine Sorte wählen, loslassen. Wurftränke fliegen sofort (ein Wurf je Auswahl),
- * trinkbare Tränke kommen in die Hand, Pfeile und Totems in die Zweithand. Nur Inventar-Klicks wie beim normalen Umsortieren.
+ * Auswahlrad nur für Wurf- und Verweiltränke, aus Schnellleiste und Inventar: Taste halten, mit der Maus eine Sorte wählen,
+ * loslassen, sie fliegt sofort (ein Wurf je Auswahl). Nur Inventar-Klicks wie beim normalen Umsortieren.
  */
 final class SwapWheelScreen extends Screen {
     private static final float INNER = 48, OUTER = 98;
@@ -36,16 +35,13 @@ final class SwapWheelScreen extends Screen {
         }
     }
 
-    private final String kind;
     private final int key;
     private final List<Sort> sorts = new ArrayList<>();
     private final long opened = System.currentTimeMillis();
     private int hovered = -1;
 
-    /** kind: potions, arrows oder totems (wie die Einstellung swapwheel.<kind>) */
-    SwapWheelScreen(String kind, int key) {
+    SwapWheelScreen(int key) {
         super(Text.empty());
-        this.kind = kind;
         this.key = key;
         var inventory = MinecraftClient.getInstance().player.getInventory();
         for (int i = 0; i < inventory.size(); i++) {
@@ -54,19 +50,15 @@ final class SwapWheelScreen extends Screen {
             String id = sortKey(stack);
             Sort sort = sorts.stream().filter(s -> s.key.equals(id)).findFirst().orElse(null);
             if (sort == null) {
-                if (sorts.size() >= 12) continue;
+                if (sorts.size() >= 18) continue;
                 sorts.add(sort = new Sort(stack, id));
             }
             sort.count += stack.getCount();
         }
     }
 
-    private boolean fits(ItemStack stack) {
-        return switch (kind) {
-            case "arrows" -> stack.isIn(ItemTags.ARROWS);
-            case "totems" -> stack.isOf(Items.TOTEM_OF_UNDYING);
-            default -> stack.isOf(Items.POTION) || stack.isOf(Items.SPLASH_POTION) || stack.isOf(Items.LINGERING_POTION);
-        };
+    private static boolean fits(ItemStack stack) {
+        return stack.isOf(Items.SPLASH_POTION) || stack.isOf(Items.LINGERING_POTION);
     }
 
     /** Gleiche Wirkung = gleiche Sorte: Server hängen unsichtbare Daten an, darum zählen nicht alle Eigenschaften, nur die sichtbare Wirkung */
@@ -77,10 +69,10 @@ final class SwapWheelScreen extends Screen {
         effects.sort(null);
         String item = stack.getItem().toString();
         if (!effects.isEmpty()) return item + effects;
-        return item + stack.getName().getString() + (stack.isOf(Items.TOTEM_OF_UNDYING) ? buffs(stack) : "");
+        return item + stack.getName().getString();
     }
 
-    /** Was die Sorte bewirkt: Trank-Effekte, sonst Werte (Totems mit Buffs), sonst die Beschreibung des Servers */
+    /** Was die Sorte bewirkt: Trank-Effekte und Werte, sonst die Beschreibung des Servers */
     static List<String> buffs(ItemStack stack) {
         List<String> lines = new ArrayList<>();
         var potion = stack.get(DataComponentTypes.POTION_CONTENTS);
@@ -129,7 +121,7 @@ final class SwapWheelScreen extends Screen {
             Ui.bold(context, count, x + 11 - Ui.boldWidth(count) / 2f, y + 6, Ui.alpha(sort.glow > 0.5f ? DARK : 0xFFFFFF, k));
         }
         List<String> lines = hovered < 0 ? List.of() : sorts.get(hovered).buffs;
-        String title = hovered >= 0 ? sorts.get(hovered).stack.getName().getString() : Text.translatable("whitevisuals.swapwheel." + (n == 0 ? "none" : kind)).getString();
+        String title = hovered >= 0 ? sorts.get(hovered).stack.getName().getString() : Text.translatable("whitevisuals.swapwheel." + (n == 0 ? "none" : "potions")).getString();
         // „Wurftrank der …“ passt nicht in den Kreis: dann steht die Wirkung selbst oben
         if (Ui.boldWidth(title) > 80 && !lines.isEmpty() && sorts.get(hovered).stack.contains(DataComponentTypes.POTION_CONTENTS)) {
             title = lines.get(0);
@@ -196,12 +188,10 @@ final class SwapWheelScreen extends Screen {
         if (sort != null) pick(client, sort.stack);
     }
 
-    /** Gewählte Sorte benutzen: Wurftrank werfen, sonst in die Hand oder Zweithand */
+    /** Gewählte Sorte werfen */
     static void pick(MinecraftClient client, ItemStack stack) {
         String wanted = sortKey(stack);
-        java.util.function.Predicate<ItemStack> same = s -> sortKey(s).equals(wanted);
-        if (stack.isOf(Items.SPLASH_POTION) || stack.isOf(Items.LINGERING_POTION)) Swaps.toss(client, same);
-        else Swaps.bring(client, same, !stack.isOf(Items.POTION));
+        Swaps.toss(client, s -> fits(s) && sortKey(s).equals(wanted));
     }
 
     /** Hält der Spieler die Taste nicht mehr (z. B. losgelassen, bevor das Menü offen war): wählen und schließen */

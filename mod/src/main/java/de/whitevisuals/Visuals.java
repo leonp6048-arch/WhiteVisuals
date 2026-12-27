@@ -231,8 +231,8 @@ public final class Visuals {
         Hud.toggled(module, on);
     }
 
-    public static void testWheel(String kind) {
-        net.minecraft.client.MinecraftClient.getInstance().setScreen(new SwapWheelScreen(kind, 0));
+    public static void testWheel() {
+        net.minecraft.client.MinecraftClient.getInstance().setScreen(new SwapWheelScreen(0));
     }
 
     /** Für den Spieltest: diese Sorte wie im Auswahlrad gewählt */

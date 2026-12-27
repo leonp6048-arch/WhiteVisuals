@@ -2363,7 +2363,7 @@ public final class HudGameTest implements FabricClientGameTest {
             world.getServer().runCommand("give @a minecraft:splash_potion[minecraft:potion_contents={potion:\"minecraft:healing\"}] 3");
             world.getServer().runCommand("give @a minecraft:potion[minecraft:potion_contents={potion:\"minecraft:swiftness\"}] 2");
             context.waitTicks(5);
-            context.runOnClient(client -> de.whitevisuals.Visuals.testWheel("potions"));
+            context.runOnClient(client -> de.whitevisuals.Visuals.testWheel());
             context.waitTicks(5);
             context.takeScreenshot("swapwheel");
             context.runOnClient(client -> client.setScreen(null));
@@ -2667,7 +2667,7 @@ public final class HudGameTest implements FabricClientGameTest {
                     case "press" -> context.getInput().pressKey(options -> rest.equals("use") ? options.useKey : rest.equals("inventory") ? options.inventoryKey : options.attackKey);
                     case "waypoint" -> context.runOnClient(client -> de.whitevisuals.Visuals.testWaypoint(client.player.getBlockPos().add(0, 0, Integer.parseInt(rest))));
                     case "menu" -> context.runOnClient(client -> de.whitevisuals.MenuScreen.testShow(rest));
-                    case "wheel" -> context.runOnClient(client -> de.whitevisuals.Visuals.testWheel(rest));
+                    case "wheel" -> context.runOnClient(client -> de.whitevisuals.Visuals.testWheel());
                     case "expand" -> context.runOnClient(client -> de.whitevisuals.MenuScreen.testExpand(rest)); // Spalten, Modul aufgeklappt
                     case "cards" -> context.runOnClient(client -> de.whitevisuals.MenuScreen.testCards(rest)); // Karten-Ansicht mit Abschnitt
                     case "mouse" -> context.getInput().setCursorPos(Double.parseDouble(rest.split(" ")[0]), Double.parseDouble(rest.split(" ")[1]));

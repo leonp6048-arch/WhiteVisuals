@@ -432,7 +432,7 @@ public final class Catalog {
         module("fastswap", "extra", Stream.of("back", "sword", "axe", "mace", "spear", "trident", "pickaxe", "pearl", "gapple", "egapple", "chorus", "potion", "drink", "xpbottle", "windcharge", "bow", "crossbow", "snowball", "rod", "cobweb", "waterbucket", "lavabucket", "flint", "obsidian", "crystal", "anchor", "glowstone", "blocks", "firework", "totem", "shield")
             .map(item -> key("fastswap." + item, 0)).toArray(Option[]::new));
         module("elytraswap", "extra", key("elytraswap.swap", 71));
-        module("swapwheel", "extra", key("swapwheel.potions", 0), key("swapwheel.arrows", 0), key("swapwheel.totems", 0));
+        module("swapwheel", "extra", key("swapwheel.potions", 0));
         module("autorespawn", "extra");
         // Übungs-Puppe: nur bei dir, eine Kopie deines Skins vor dir; Schläge gehen nie an den Server
         module("dummy", "extra", choice("dummy.motion", "still", "still", "turn", "walk"), toggle("dummy.armor", false));
