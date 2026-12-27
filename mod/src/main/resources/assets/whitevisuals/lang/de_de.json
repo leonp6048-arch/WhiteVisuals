@@ -2108,6 +2108,12 @@
   "whitevisuals.bundle.social": "Freunde & Gruppe",
   "whitevisuals.bundle.chat": "Chat",
   "whitevisuals.bundle.sound": "Eigene Sounds",
+  "whitevisuals.option.arrowgap": "Abstand zum Fadenkreuz",
+  "whitevisuals.option.arrowsize": "Größe der Pfeile",
+  "whitevisuals.option.arrowopacity": "Deckkraft der Pfeile",
+  "whitevisuals.option.arrowcolor": "Farbe der Pfeile",
   "whitevisuals.events.join": "Doppelklick: beitreten",
+  "whitevisuals.events.pvp": "PvP: Wechsel noch %s s gesperrt",
+  "whitevisuals.option.pvplock": "Anarchie-Wechsel im PvP sperren",
   "whitevisuals.events.onlyft": "Beitreten geht nur auf FunTime"
 }

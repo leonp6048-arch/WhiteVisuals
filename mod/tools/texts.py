@@ -357,7 +357,13 @@ bundle.back|Umhang & Elytra|Cape & elytra|Плащ і елітри|Плащ и �
 bundle.social|Freunde & Gruppe|Friends & group|Друзі й група|Друзья и группа
 bundle.chat|Chat|Chat|Чат|Чат
 bundle.sound|Eigene Sounds|Custom sounds|Власні звуки|Свои звуки
+option.arrowgap|Abstand zum Fadenkreuz|Distance from crosshair|Відстань від прицілу|Расстояние от прицела
+option.arrowsize|Größe der Pfeile|Arrow size|Розмір стрілок|Размер стрелок
+option.arrowopacity|Deckkraft der Pfeile|Arrow opacity|Непрозорість стрілок|Непрозрачность стрелок
+option.arrowcolor|Farbe der Pfeile|Arrow colour|Колір стрілок|Цвет стрелок
 events.join|Doppelklick: beitreten|Double-click to join|Подвійний клік: зайти|Двойной клик: зайти
+events.pvp|PvP: Wechsel noch %s s gesperrt|PvP: switching locked for %s s|PvP: перехід закрито ще %s с|PvP: переход закрыт ещё %s с
+option.pvplock|Anarchie-Wechsel im PvP sperren|Block switching anarchy in PvP|Блокувати зміну анархії в PvP|Блокировать смену анархии в PvP
 events.onlyft|Beitreten geht nur auf FunTime|Joining works on FunTime only|Зайти можна лише на FunTime|Зайти можно только на FunTime
 """
 

@@ -2108,6 +2108,12 @@
   "whitevisuals.bundle.social": "Друзі й група",
   "whitevisuals.bundle.chat": "Чат",
   "whitevisuals.bundle.sound": "Власні звуки",
+  "whitevisuals.option.arrowgap": "Відстань від прицілу",
+  "whitevisuals.option.arrowsize": "Розмір стрілок",
+  "whitevisuals.option.arrowopacity": "Непрозорість стрілок",
+  "whitevisuals.option.arrowcolor": "Колір стрілок",
   "whitevisuals.events.join": "Подвійний клік: зайти",
+  "whitevisuals.events.pvp": "PvP: перехід закрито ще %s с",
+  "whitevisuals.option.pvplock": "Блокувати зміну анархії в PvP",
   "whitevisuals.events.onlyft": "Зайти можна лише на FunTime"
 }

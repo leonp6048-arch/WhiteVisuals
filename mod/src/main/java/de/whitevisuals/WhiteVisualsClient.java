@@ -101,6 +101,7 @@ public final class WhiteVisualsClient implements ClientModInitializer {
             // Nur beobachten: Der Angriff läuft unverändert weiter
             if (world.isClient() && !player.isSpectator()) {
                 Stats.attacked(entity);
+                PvpGuard.hit(entity);
                 // Nur Klang: dieselben Bedingungen, unter denen das Spiel selbst einen Krit zeigt
                 boolean crit = entity instanceof net.minecraft.entity.LivingEntity && player.getAttackCooldownProgress(0.5f) > 0.9f
                     && player.fallDistance > 0 && !player.isOnGround() && !player.isClimbing() && !player.isTouchingWater()
@@ -134,7 +135,7 @@ public final class WhiteVisualsClient implements ClientModInitializer {
         // Gruppen-Chat: Nachrichten mit # vorne gehen nur an die eigene Gruppe, nie an den Server
         ClientSendMessageEvents.ALLOW_CHAT.register(message -> !OnlineClient.sendGroupChat(net.minecraft.client.MinecraftClient.getInstance(), message));
         ClientSendMessageEvents.ALLOW_COMMAND.register(command -> {
-            return !FtHelper.command(command); // /fth bleibt im Spiel, /an<Nummer> merkt sich die Anarchie
+            return !PvpGuard.blocks(command) && !FtHelper.command(command); // /fth bleibt im Spiel, /an<Nummer> merkt sich die Anarchie
         });
 
         HudEditor.register();
@@ -191,6 +192,7 @@ public final class WhiteVisualsClient implements ClientModInitializer {
             moduleKeys(client, settings);
             OnlineClient.tick(client);
             RwHelper.tick(client);
+            PvpGuard.tick(client);
             FtHelper.tick(client); // eigene Anarchie aus der Seitenleiste, einmal je Sekunde
             while (menu.wasPressed()) {
                 if (client.currentScreen == null) {

@@ -148,7 +148,7 @@ public final class EventsScreen extends PanelScreen {
             if (here && client.player != null) info += " · " + Math.round(Math.hypot(e.at()[0] - client.player.getX(), e.at()[2] - client.player.getZ())) + " m";
         }
         boolean hint = hover && !here && !e.anarchy().equals("?");
-        if (hint) info = tr(FtHelper.onFuntime() ? "whitevisuals.events.join" : "whitevisuals.events.onlyft");
+        if (hint) info = !FtHelper.onFuntime() ? tr("whitevisuals.events.onlyft") : PvpGuard.left() > 0 ? PvpGuard.message(PvpGuard.left()).getString() : tr("whitevisuals.events.join");
         float room = right - 16 - (x + 37), infoW = Ui.width(info) * 0.8f;
         boolean fits = (hint || !e.unknown()) && infoW + 60 < room;
         label = Ui.fit(label, fits ? room - infoW - 8 : room);
@@ -220,6 +220,7 @@ public final class EventsScreen extends PanelScreen {
         boolean go = doubled && number.equals(picked);
         picked = number;
         if (!go) return;
+        if (PvpGuard.stop()) return; // Fenster bleibt offen, die Zeile zeigt die Restzeit
         boolean ok = number.matches("\\d+") && FtHelper.onFuntime() && client.getNetworkHandler() != null;
         Sounds.play(ok, volume());
         if (!ok) return;

@@ -2207,7 +2207,8 @@ public final class Hud {
         var player = client.player;
         float cx = context.getScaledWindowWidth() / 2f, cy = context.getScaledWindowHeight() / 2f;
         float[] quads = new float[points.size() * 28];
-        int used = 0;
+        int used = 0, color = settings.color("waypoints.arrowcolor");
+        float gap = settings.number("waypoints.arrowgap"), size = settings.number("waypoints.arrowsize") / 100, opacity = settings.number("waypoints.arrowopacity") / 100;
         List<float[]> labels = new java.util.ArrayList<>(); // x, y, Entfernung, Deckkraft
         for (Waypoints.Point point : points) {
             double dx = point.x() - player.getX(), dz = point.z() - player.getZ();
@@ -2217,13 +2218,13 @@ public final class Hud {
             float diff = net.minecraft.util.math.MathHelper.wrapDegrees(yaw - player.getYaw());
             float fade = Math.min(1, (Math.abs(diff) - 6) / 8f); // fast genau vorn: der Punkt selbst ist im Bild
             if (fade <= 0) continue;
-            float alpha = fade * (float) Math.max(0.45, 1 - distance / 400);
-            used = navArrow(quads, used, cx, cy, diff, 34, 7, 0xFFFFFF, alpha);
-            if (settings.on("waypoints.arrowdistance")) labels.add(new float[] {navX(cx, diff, 34), navY(cy, diff, 34) + 7, (float) distance, alpha});
+            float alpha = opacity * fade * (float) Math.max(0.45, 1 - distance / 400);
+            used = navArrow(quads, used, cx, cy, diff, gap, 7 * size, color, alpha);
+            if (settings.on("waypoints.arrowdistance")) labels.add(new float[] {navX(cx, diff, gap), navY(cy, diff, gap) + 7 * size, (float) distance, alpha});
         }
         navDraw(context, quads, used);
         // Entfernung klein unter jedem Pfeil, waagrecht (wie die Beschriftung unter einem Navigationspfeil)
-        for (float[] label : labels) navLabel(context, label[0], label[1], navDistance(label[2]), label[3]);
+        for (float[] label : labels) navLabel(context, label[0], label[1], navDistance(label[2]), label[3], size);
     }
 
     static float navX(float cx, double diff, float radius) {
@@ -2264,10 +2265,10 @@ public final class Hud {
     }
 
     /** Kleine Beschriftung mittig unter einem Pfeil */
-    static void navLabel(DrawContext context, float x, float y, String text, float alpha) {
+    static void navLabel(DrawContext context, float x, float y, String text, float alpha, float size) {
         context.getMatrices().pushMatrix();
         context.getMatrices().translate(x, y);
-        context.getMatrices().scale(0.62f, 0.62f);
+        context.getMatrices().scale(0.62f * size, 0.62f * size);
         Ui.bold(context, text, -Ui.boldWidth(text) / 2, 0, Ui.alpha(0xFFFFFF, alpha * 0.9f));
         context.getMatrices().popMatrix();
     }

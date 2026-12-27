@@ -2682,6 +2682,7 @@ public final class HudGameTest implements FabricClientGameTest {
                         context.getInput().pressMouse(0);
                         context.getInput().pressMouse(0);
                     }
+                    case "send" -> context.runOnClient(client -> client.getNetworkHandler().sendChatCommand(rest));
                     case "write" -> { // Datei im Ordner whitevisuals ablegen: write <Pfad> <Inhalt>
                         try {
                             java.nio.file.Files.writeString(net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("whitevisuals").resolve(rest.split(" ", 2)[0]), rest.split(" ", 2)[1]);

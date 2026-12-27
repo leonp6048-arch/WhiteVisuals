@@ -2108,6 +2108,12 @@
   "whitevisuals.bundle.social": "Friends & group",
   "whitevisuals.bundle.chat": "Chat",
   "whitevisuals.bundle.sound": "Custom sounds",
+  "whitevisuals.option.arrowgap": "Distance from crosshair",
+  "whitevisuals.option.arrowsize": "Arrow size",
+  "whitevisuals.option.arrowopacity": "Arrow opacity",
+  "whitevisuals.option.arrowcolor": "Arrow colour",
   "whitevisuals.events.join": "Double-click to join",
+  "whitevisuals.events.pvp": "PvP: switching locked for %s s",
+  "whitevisuals.option.pvplock": "Block switching anarchy in PvP",
   "whitevisuals.events.onlyft": "Joining works on FunTime only"
 }
