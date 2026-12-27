@@ -70,9 +70,14 @@ public final class Swaps {
         var player = client.player;
         if (player == null || client.interactionManager == null) {
             toss = null;
+            next = null;
             return;
         }
-        if (toss != null) toss.tick(client);
+        if (toss != null && toss.tick(client)) {
+            toss = null;
+            if (next != null) toss(client, next);
+            next = null;
+        }
         int selected = player.getInventory().getSelectedSlot();
         if (selected != current) { // zuletzt gewähltes Fach merken (auch per Mausrad oder Zifferntaste)
             previous = current;
@@ -133,7 +138,10 @@ public final class Swaps {
     /** Einmal werfen, aus Zweithand, Schnellleiste oder Inventar; danach liegt alles wieder wie vorher und das alte Fach ist gewählt */
     static void toss(MinecraftClient client, Predicate<ItemStack> wanted) {
         PlayerEntity player = client.player;
-        if (toss != null) return; // der letzte Wurf aus dem Inventar läuft noch
+        if (toss != null) { // der letzte Wurf aus dem Inventar läuft noch: danach werfen
+            next = wanted;
+            return;
+        }
         if (wanted.test(player.getOffHandStack())) {
             use(client, Hand.OFF_HAND);
             return;
@@ -173,10 +181,11 @@ public final class Swaps {
     }
 
     private static Toss toss;
+    private static Predicate<ItemStack> next;
 
     /** Wurf aus dem Inventar in Schritten wie von Hand: tauschen, werfen, zurücktauschen. Alles in einem Tick verwerfen Server wie FunTime. */
     private static final class Toss {
-        private static final int THROW = 3, BACK = 6; // Ticks nach dem Tausch
+        private static final int THROW = 3, BACK = 6, CHECK = 10, END = BACK + 5 * CHECK; // Ticks nach dem Tausch
         private final PlayerEntity player;
         private final Predicate<ItemStack> wanted;
         private final int from, hotbar;
@@ -191,18 +200,23 @@ public final class Swaps {
             this.held = held;
         }
 
-        void tick(MinecraftClient client) {
-            var inventory = client.player.getInventory();
-            // neue Welt, Tod, oder der alte Gegenstand liegt nicht mehr am Tauschplatz (Server lehnte ab, Spieler hat umsortiert)
-            if (client.player != player || !ItemStack.areItemsEqual(inventory.getStack(from), held)) {
-                toss = null;
-                return;
-            }
+        /** true = fertig */
+        boolean tick(MinecraftClient client) {
+            if (client.player != player) return true; // neue Welt oder Tod
+            var inventory = player.getInventory();
+            if (age >= BACK - 1 && !inventoryFree(player)) return false; // Truhe offen: zurücktauschen, sobald sie zu ist
             age++;
-            if (age == THROW && inventory.getSelectedSlot() == hotbar && wanted.test(player.getMainHandStack())) use(client, Hand.MAIN_HAND);
-            if (age < BACK || !inventoryFree(player)) return; // Truhe offen: zurücktauschen, sobald sie zu ist
-            swap(client, from, hotbar);
-            toss = null;
+            ItemStack hand = inventory.getStack(hotbar);
+            if (age == THROW && inventory.getSelectedSlot() == hotbar && wanted.test(hand)) use(client, Hand.MAIN_HAND);
+            if (age < BACK || (age - BACK) % CHECK != 0) return false;
+            // Server lehnen den Rücktausch manchmal ab und legen alles zurück: darum nachsehen und wiederholen
+            boolean potion = wanted.test(hand);
+            if (age >= END || !potion && ItemStack.areItemsEqual(hand, held)) return true;
+            if (!potion && !hand.isEmpty()) return true; // Spieler hat selbst etwas ins Fach gelegt
+            int at = ItemStack.areItemsEqual(inventory.getStack(from), held) ? from : -1;
+            for (int i = 9; i < 36 && at < 0; i++) if (ItemStack.areItemsAndComponentsEqual(inventory.getStack(i), held)) at = i; // vom Server woanders abgelegt
+            if (at >= 0) swap(client, at, hotbar);
+            return false;
         }
     }
 
