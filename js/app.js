@@ -1138,7 +1138,7 @@
     const label = t(document.documentElement.dataset.theme === 'light' ? 'theme.toDark' : 'theme.toLight');
     $('#themeBtn').setAttribute('aria-label', label);
     $('#themeBtn').title = label;
-    $('meta[name="theme-color"]').content = document.documentElement.dataset.theme === 'light' ? '#ffffff' : '#000000';
+    $('meta[name="theme-color"]').content = document.documentElement.dataset.theme === 'light' ? '#fdf0f5' : '#000000';
   }
 
   /* ---------- Start ---------- */

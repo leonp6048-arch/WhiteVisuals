@@ -95,9 +95,9 @@
     top: [u + d, v, w, d], bottom: [u + d + w, v, w, d],
   });
 
-  /* Eigener Standard-Skin im 64×64-Format: violetter Hoodie, blaue Hose; tone 'black' oder 'ice' (Launcher) kleidet ihn einfarbig */
+  /* Eigener Standard-Skin im 64×64-Format: violetter Hoodie, blaue Hose; tone 'sakura' oder 'ice' (Launcher) kleidet ihn einfarbig */
   function paintSkin(tone) {
-    const plain = { black: { base: '#17191c', light: '#2a2d31', dark: '#0c0d0f', trim: '#e8f4fb' }, ice: { base: '#dbe7ee', light: '#f4fafd', dark: '#b4c3cd', trim: '#101214' } }[tone];
+    const plain = { sakura: { base: '#dd9ab2', light: '#f3c6d5', dark: '#c27c97', trim: '#fff5f9' }, ice: { base: '#dbe7ee', light: '#f4fafd', dark: '#b4c3cd', trim: '#101214' } }[tone];
     const c = (own, kind) => (plain ? plain[kind] : own);
     const rnd = random(23);
     return paint(64, 64, (px, ctx) => {

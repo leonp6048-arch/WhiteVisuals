@@ -17,9 +17,9 @@
   color-scheme: dark;
 }
 [data-theme="light"] {
-  --bg: #ffffff;
-  --text: #000000;
-  --dim: #666666;
+  --bg: #fdf0f5;
+  --text: #6d2b45;
+  --dim: #8a5069;
   --mark-gap: var(--bg);
   color-scheme: light;
 }
@@ -683,7 +683,7 @@ input[aria-invalid="true"] { border-width: 3px; border-style: dashed; }
 
 /* ============ Winter-Hero: echtes Spielbild, Schnee, das echte Menü schwebt darüber ============ */
 html { scrollbar-color: #5a5a5a #000; }
-[data-theme="light"] { scrollbar-color: #9a9a9a #fff; }
+[data-theme="light"] { scrollbar-color: #d99bb1 #fdf0f5; }
 
 /* ============ Module und Cosmetics: wie das Spielmenü, Schwarz-Weiß ============ */
 #cosmetics { --ice: #ffffff; --ice-soft: rgb(255 255 255 / .12); --glass: #0b0b0b; background: #000; color: #fff;
@@ -1027,14 +1027,7 @@ h2 { font-size: clamp(1.7rem, 3.4vw, 2.6rem); font-weight: 700; letter-spacing: 
   .island-link { padding: 0 12px; }
 }
 
-/* Heller Modus: weiße Seite und schwarzer Text; Spielansichten (Menü, HUD, Vorschau) bleiben dunkel wie Bildschirmfotos */
-[data-theme="light"] body { background: #fff; }
-[data-theme="light"] :is(#start, #film, #more, #tarife, #support, #los, .x-band) {
-  --bg: #fff; --text: #000; --dim: #666; --soft: rgba(0, 0, 0, .62); --line: rgba(0, 0, 0, .12); --ice: #000; --ice-soft: rgba(0, 0, 0, .1); --glass: #f4f4f4;
-  background-color: transparent; background-image: none; color: #000; }
-[data-theme="light"] :is(#cosmetics, .am, .x-mock, .x-view, .footer) {
-  --bg: #000; --text: #fff; --dim: #8c8c8c; --soft: rgba(255, 255, 255, .62); --line: rgba(255, 255, 255, .1); color: #fff; }
-[data-theme="light"] #cosmetics { background: #000; }
+/* Heller Modus: siehe „Sakura“ am Ende der Datei */
 
 /* Cosmetics als eigene Seite (#cosmetics): die Startseite bleibt kurz, die Garderobe hat den ganzen Platz */
 html:not(.cos-page) #cosmetics { display: none; }
@@ -1063,15 +1056,13 @@ html.cos-page #cosmetics > .wrap > .section-head h2 { font-size: clamp(2.2rem, 5
 
 /* ============ Aurora (2026-12-19): Schwarz, Eisweiß und ein Hauch Nordlicht-Grün als einziger Akzent ============ */
 :root, .on-dark { --aurora: #4dffb5; --aurora-2: #38e8dc; --aurora-glow: rgb(77 255 181 / .38); }
-[data-theme="light"] { --aurora: #00805a; --aurora-2: #00797a; --aurora-glow: rgb(0 128 90 / .22); }
-[data-theme="light"] :is(#start, #film, #more, #tarife, #support, #los, .x-band) { --aurora: #00805a; --aurora-2: #00797a; --aurora-glow: rgb(0 128 90 / .22); }
+[data-theme="light"] { --aurora: #a03e63; --aurora-2: #b9557a; --aurora-glow: rgb(185 85 122 / .3); }
 :root:not([data-theme="light"]) body, .x-hero { color: var(--text); }
 ::selection { background: var(--aurora); color: #000; }
 :focus-visible { outline-color: var(--aurora); }
 /* Hintergrund wie im Aurora-Vorbild: Schwarz, darüber Nordlicht-Wellen aus feinen Fäden (js/aurora.js), fest hinter der ganzen Seite */
 .x-aur { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; filter: blur(.8px) saturate(1.1); }
 :is(.x-hero, .x-band, .x-sec, .x-final) { position: relative; isolation: isolate; }
-[data-theme="light"] .x-aur { filter: invert(1) hue-rotate(180deg) brightness(.85); opacity: .5; }
 .btn-solid { background: var(--text); border-color: var(--text); }
 .btn-solid:hover { background: var(--aurora); border-color: var(--aurora); color: #000; box-shadow: 0 10px 40px -12px var(--aurora-glow); }
 .island-link:hover, .island-btn:hover { border-color: var(--aurora); }
@@ -1104,7 +1095,6 @@ main a:not(.btn):hover { color: var(--aurora); }
 /* Schreibschrift-Logo: Buchstaben neben dem Stern in der Leiste, ganze Wortmarke im Fuß */
 .brand-name img { display: block; width: auto; height: 28px; }
 .brand-wm { display: block; width: auto; height: 96px; margin: -18px 0 -14px -12px; }
-[data-theme="light"] .island .brand-name img { filter: invert(1); }
 
 /* Fuß mit Bild: Text oben auf Nachthimmel, darunter Eiswüste mit Aurora (js/footer-scene.js), wie ein Foto bis zum Rand */
 .footer { position: relative; isolation: isolate; padding-bottom: 0; background: linear-gradient(#000 0%, #01110c 70%, #032016 100%); }
@@ -1113,7 +1103,6 @@ main a:not(.btn):hover { color: var(--aurora); }
 .x-scene .x-aur { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; filter: blur(1px) saturate(1.1);
   -webkit-mask: linear-gradient(#000 35%, transparent 78%); mask: linear-gradient(#000 35%, transparent 78%); }
 .x-scene-fg { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; display: block; }
-[data-theme="light"] .footer { color: #e8f4fb; }
 
 /* ============ Ruhiger Auftritt (2026-12-21): Schwarz, Eisweiß. Nordlicht nur als Licht im Kopf und Fuß, für Zustände und Hover ============ */
 .btn { border-radius: 10px; }
@@ -1178,7 +1167,6 @@ main a:not(.btn):hover { color: var(--aurora); }
 .x-tile { background: none; }
 .x-tile h3, .x-tile p { padding: 0; }
 
-[data-theme="light"] .plan { border-color: rgb(0 0 0 / .14); background: none; }
 .x-tile h3 { margin-top: 8px; }
 
 /* Modul-Liste wie die Zeilen im Spielmenü: heller = an */
@@ -1235,12 +1223,10 @@ main a:not(.btn):hover { color: var(--aurora); }
    Die Klasse .mo setzt das Skript, ohne es (oder bei „Bewegung reduzieren“) bleibt alles sichtbar und ruhig ============ */
 .mo-silk, .mo-trail { position: fixed; inset: 0; z-index: -2; width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
 .mo-gl .x-hero > .x-aur { display: none; }
-[data-theme="light"] .mo-silk { filter: invert(1) hue-rotate(180deg); opacity: .5; }
 .mo-trail > svg { width: 100%; height: 100%; }
 .mo-trail path { fill: none; stroke: var(--aurora); stroke-width: 1.5; opacity: .35; }
 .mo-trail i { position: absolute; top: -17px; left: -17px; width: 34px; height: 34px; color: #e8f4fb; filter: drop-shadow(0 0 10px var(--aurora)); }
 .mo-trail i svg { width: 100%; height: 100%; }
-[data-theme="light"] .mo-trail i { color: #00805a; }
 html.cos-page :is(.mo-trail, .mo-band), body:has(#cabinet:not([hidden])) .mo-trail { display: none; }
 
 .mo-band { position: relative; padding: clamp(40px, 6vw, 84px) 0 0; overflow: hidden; pointer-events: none; user-select: none; }
@@ -1332,7 +1318,6 @@ html.cos-page :is(.mo-trail, .mo-band), body:has(#cabinet:not([hidden])) .mo-tra
 .gm-find span { color: #9094a2; font-size: .72rem; }
 .gm-find p { padding: 8px 10px; color: #9094a2; font-size: .8rem; }
 .gm-hint { color: var(--soft); font-size: .8rem; text-align: center; }
-[data-theme="light"] .gm-hint { color: rgb(0 0 0 / .62); }
 .gm-page { width: 100%; height: min(560px, 74vh); }
 .gm-page > header { display: flex; align-items: center; gap: 14px; padding: 10px 12px; border-bottom: 1px solid rgb(232 244 251 / .1); }
 .gm-page > div { flex: 1; min-height: 0; padding: 18px; overflow: auto; scrollbar-width: thin; }
@@ -1394,7 +1379,6 @@ html.cos-page :is(.mo-trail, .mo-band), body:has(#cabinet:not([hidden])) .mo-tra
 .w-r { left: calc(50% + 590px + var(--gap)); }
 .w-drag, .w-drag * { cursor: grabbing !important; }
 .w-item.no-card { --w-bg: transparent; }
-[data-theme="light"] .w-item { --w-bg: rgb(255 255 255 / .92); --w-fg: #16181c; --w-dim: #6b707c; --w-ic: rgb(0 0 0 / .07); --w-in: var(--w-c, #00805a); }
 @media not all and (min-width: 1340px) and (pointer: fine) { .w-item { display: none; } }
 /* Rahmen beim Anfassen: Hilfslinien über das ganze Bild, Ecken, Schraffur, Position */
 .w-box { position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0; color: var(--text); transition: opacity .15s; }
@@ -1508,3 +1492,107 @@ html.cos-page :is(.mo-trail, .mo-band), body:has(#cabinet:not([hidden])) .mo-tra
 .b-wings u + u { transform: translateX(40px) scaleX(-1); rotate: -12deg; transform-origin: 0 0; }
 .b-wings > i:nth-child(2) { scale: 1.35; margin-inline: 14px; }
 @media (max-width: 760px) { .x-bento { grid-template-columns: 1fr; } .b-wings { zoom: .72; } }
+
+/* ============ Sakura (2026-12-28): der helle Modus der ganzen Seite, dieselben Farben wie im Spiel und im Launcher ============ */
+[data-theme="light"] body { background: #fdf0f5; } /* nur body: mit eigenem Grund auf html läge er über Seide und Blüten */
+[data-theme="light"] {
+  --soft: #8a5069; --line: rgb(175 82 113 / .2); --muted: #8a5069; --rose: #b9557a; --petal: #fff8fb; --card: rgb(255 248 251 / .78);
+  --plum: brightness(0) invert(20%) sepia(28%) saturate(2200%) hue-rotate(292deg);
+  --blossom: brightness(0) invert(54%) sepia(1) saturate(140%) hue-rotate(288deg); /* ein Rosa für alle Nordlicht-Bänder */
+}
+[data-theme="light"] :is(.on-dark, #start, #film, #more, #tarife, #support, #los, .x-band, #cosmetics, .am, .x-mock, .x-view, .footer) {
+  --bg: #fdf0f5; --text: #6d2b45; --dim: #8a5069; --soft: #8a5069; --line: rgb(175 82 113 / .2); --ice: #6d2b45; --ice-soft: rgb(185 85 122 / .12); --glass: #fff8fb;
+  --aurora: #a03e63; --aurora-2: #b9557a; --aurora-glow: rgb(185 85 122 / .3); color: var(--text); color-scheme: light; }
+[data-theme="light"] :is(#start, #film, #more, #tarife, #support, #los, .x-band, #cosmetics) { background-color: transparent; background-image: none; }
+[data-theme="light"] ::selection { background: var(--rose); color: #fff; }
+/* Nordlicht umgefärbt: die Seide malt der Shader selbst rosa (js/motion.js), die Bänder bekommen ein Rosa */
+[data-theme="light"] .mo-silk { mix-blend-mode: multiply; }
+[data-theme="light"] :is(.x-aur, .x-scene .x-aur) { filter: var(--blossom); opacity: .6; }
+[data-theme="light"] .mo-trail i { color: var(--rose); }
+[data-theme="light"] .x-intro { background: radial-gradient(ellipse 80% 55% at 50% 100%, rgb(185 85 122 / .3), transparent 70%), #fdf0f5; }
+[data-theme="light"] :is(.x-intro svg, .brand-name img, .brand-wm) { filter: var(--plum); }
+[data-theme="light"] .x-intro .wm-star { filter: none; }
+
+[data-theme="light"] .island { border-color: var(--line); background: rgb(255 248 251 / .86); }
+[data-theme="light"] :is(.island-link:hover, .island-btn:hover, .lang button[aria-pressed="true"]) { background: rgb(185 85 122 / .13); }
+[data-theme="light"] :is(.btn, #cosmetics .btn) { border-color: rgb(175 82 113 / .42); background: var(--petal); color: var(--text); }
+[data-theme="light"] :is(.btn, #cosmetics .btn):not(.btn-solid):hover { border-color: var(--rose); background: #f9dfe8; color: var(--text); }
+[data-theme="light"] :is(.btn-solid, #cosmetics .btn-solid, .island-cab) { border-color: var(--rose); background: var(--rose); color: #fff; }
+[data-theme="light"] :is(.btn-solid, #cosmetics .btn-solid, .island-cab):hover { border-color: #a84469; background: #a84469; color: #fff; box-shadow: none; }
+[data-theme="light"] :is(.panel, .plan, .x-sec .plan, .x-sec .panel, #cosmetics .item.panel, #cosmetics .slots.panel) { border-color: var(--line); background: var(--card); color: var(--text); }
+
+/* Cosmetics */
+[data-theme="light"] #cosmetics .viewer { border-color: var(--line); background: radial-gradient(ellipse at 50% 38%, #fff8fb, #f6d5e0 75%); }
+[data-theme="light"] .item-view { background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--c) 22%, #fff8fb), #f9e3eb 70%); }
+[data-theme="light"] #cosmetics :is(.section-head p, .item-meta, .hint, .note) { color: var(--soft); }
+[data-theme="light"] #cosmetics :is(.slots legend, .item-meta b) { color: var(--text); }
+[data-theme="light"] #cosmetics .item:hover { border-color: var(--rose); }
+[data-theme="light"] #cosmetics .skin-tools { border-top-color: var(--line); }
+[data-theme="light"] #cosmetics .tabs button { background: none; color: var(--soft); }
+[data-theme="light"] #cosmetics .tabs button:hover { background: rgb(185 85 122 / .1); color: var(--text); }
+[data-theme="light"] #cosmetics :is(.tabs, .options) button[aria-pressed="true"] { border-color: var(--rose); background: var(--rose); color: #fff; }
+
+[data-theme="light"] .viewer .hud { border-color: var(--line); background: #fff3f8; color: var(--text); }
+[data-theme="light"] .viewer .hud .bar { border-color: var(--rose); }
+[data-theme="light"] .viewer .hud .bar i { background: var(--rose); }
+[data-theme="light"] dialog::backdrop { background: rgb(109 43 69 / .45); }
+[data-theme="light"] .segment button[aria-pressed="true"] { background: var(--rose); color: #fff; }
+
+/* Spielmenü */
+[data-theme="light"] .am { --gm: #fff3f8; --am: #a03e63 !important; }
+[data-theme="light"] .gm-col { box-shadow: inset 0 0 0 1px var(--line); }
+[data-theme="light"] :is(.gm-rail, .gm-search label, .gm-dots, .gm-page) { box-shadow: inset 0 0 0 1px var(--line); }
+[data-theme="light"] :is(.gm-col h3, .gm-page > header) { border-color: var(--line); }
+[data-theme="light"] .gm-col ul { scrollbar-color: #dfa9bc transparent; }
+[data-theme="light"] :is(.gm-name, .gm-more, .gm-rail button, .gm-search label, .gm-set em, .gm-opts p, .gm-find span, .gm-find p, .gm-list li span, .gm-list li button, .am-row > span) { color: #8a5069; }
+[data-theme="light"] .gm-row:hover { background: rgb(185 85 122 / .07); }
+[data-theme="light"] :is(.gm-row.is-on, .gm-rail button:hover, .gm-rail button[aria-pressed="true"], .gm-find button:hover, .gm-find button:focus-visible, .gm-list li button:hover, .am-cfg li button:hover, .am-cfg li button[aria-pressed="true"]) { background: rgb(185 85 122 / .16); }
+[data-theme="light"] .gm-row.is-open { background: rgb(185 85 122 / .09); }
+[data-theme="light"] :is(.gm-row.is-on > .gm-name, .gm-rail button:hover, .gm-rail button[aria-pressed="true"], .gm-list li .is-on) { color: #a03e63; }
+[data-theme="light"] :is(.gm-search input, .gm-find button) { color: var(--text); }
+[data-theme="light"] .gm-row.is-kid > .gm-name::before { border-color: #c98ba2; }
+[data-theme="light"] .gm-row.is-kid.is-on > .gm-name::before { border-color: var(--rose); background: var(--rose); }
+[data-theme="light"] .gm-dots button[aria-pressed="true"] { box-shadow: 0 0 0 2px #fff3f8, 0 0 0 3.5px var(--rose); }
+[data-theme="light"] :is(.gm-dots, .am-sw) button { outline: 1px solid var(--line); }
+[data-theme="light"] .gm-find { background: #fff3f8; box-shadow: 0 18px 50px rgb(109 43 69 / .25); }
+[data-theme="light"] :is(.gm-list input, .gm-list li, .gm-list li i, .am-act, .am-cfg form input, .am-slide output, .am-pick select) { border-color: var(--line); background: rgb(185 85 122 / .08); }
+[data-theme="light"] .am-act.is-strong { background: var(--rose); color: #fff; }
+[data-theme="light"] .am-pick select option { background: #fff3f8; }
+[data-theme="light"] .am-toggle { background: #e3b4c4; }
+[data-theme="light"] .am-toggle[aria-checked="true"] { background: var(--rose); }
+[data-theme="light"] .am-toggle[aria-checked="true"]::after { background: #fff; }
+[data-theme="light"] .am-check i { border-color: #c98ba2; }
+[data-theme="light"] .am-check input:checked + i { box-shadow: inset 0 0 0 3px #fff3f8; }
+[data-theme="light"] .am-sw button[aria-pressed="true"] { box-shadow: 0 0 0 2px #fff3f8, 0 0 0 3.5px var(--rose); }
+
+/* HUD-Elemente und Felder */
+[data-theme="light"] :is(.w-item, .b-view, .x-mock, .w-menu, .w-light .b-view) { --w-bg: #fff8fb; --w-fg: #6d2b45; --w-dim: #8a5069; --w-ic: rgb(185 85 122 / .14); --w-in: var(--w-c, #a03e63); }
+[data-theme="light"] .w-item.no-card { --w-bg: transparent; }
+[data-theme="light"] .w-keys kbd.is-down { background: var(--rose); color: #fff; }
+[data-theme="light"] :is(.w-tip, .w-menu) { border-color: var(--line); background: #fff3f8; color: var(--text); box-shadow: 0 18px 50px rgb(109 43 69 / .2); }
+[data-theme="light"] :is(.w-tip span, .w-menu output, .w-menu header button) { color: var(--soft); }
+[data-theme="light"] :is(.w-check i, .w-reset) { background: rgb(185 85 122 / .2); }
+[data-theme="light"] .w-check input:checked + i { background: var(--rose); }
+[data-theme="light"] .w-check input:checked + i::after { background: #fff; }
+[data-theme="light"] .w-menu input[type="range"] { accent-color: var(--rose); }
+[data-theme="light"] .b-cell { border-color: var(--line); background: #f9e0e9; }
+[data-theme="light"] .b-view { background-image: radial-gradient(rgb(175 82 113 / .22) 1px, transparent 1.2px); }
+[data-theme="light"] .b-cell::after { background: linear-gradient(rgb(249 224 233 / 0), rgb(249 224 233 / .1) 38%, #f9e0e9 74%); }
+[data-theme="light"] :is(.b-cap, .b-cap i) { color: var(--soft); }
+[data-theme="light"] .b-cap b { color: var(--text); }
+[data-theme="light"] .b-sheet { background: linear-gradient(#fff8fb 30%, #f0c9d6); color: #6d2b45; --s: #8a5069; --e: rgb(175 82 113 / .18); --am: #b9557a; box-shadow: 0 20px 50px rgb(109 43 69 / .2); }
+[data-theme="light"] .b-sheet:is(.b-back, .b-side) { filter: brightness(.93); }
+[data-theme="light"] .b-sheet .am-toggle { background: #e3b4c4; }
+[data-theme="light"] .b-sheet .am-toggle[aria-checked="true"] { background: var(--rose); }
+[data-theme="light"] .b-shade { display: none; } /* dunkle Elemente gibt es hier nicht */
+[data-theme="light"] .x-mock { background: radial-gradient(rgb(175 82 113 / .2) 1px, transparent 1.2px) 0 0 / 7px 7px, #f9e0e9; }
+
+/* Fuß: rosa Dämmerung statt Polarnacht */
+[data-theme="light"] .footer { background: linear-gradient(rgb(249 223 232 / 0), #f9dfe8 30%, #f2c3d2); }
+[data-theme="light"] .x-scene-fg { filter: grayscale(1) invert(1) brightness(.35) invert(1) sepia(.6) hue-rotate(295deg) saturate(1.3); } /* Dünen: Helligkeit in die obere Hälfte gedrückt, dann rosa */
+
+/* Blütenblätter (js/motion.js), fallen hinter dem Inhalt */
+.petals { display: none; }
+[data-theme="light"] .petals { position: fixed; z-index: -1; inset: 0; display: block; overflow: hidden; pointer-events: none; }
+.petals i { position: absolute; top: -30px; width: 14px; height: 11px; border-radius: 90% 10% 80% 20%; background: linear-gradient(130deg, #ffdce8, #e79bb6); opacity: .8; animation: petal 14s linear infinite; }
+@keyframes petal { 50% { translate: 60px 52vh; rotate: 200deg; } to { translate: -20px 106vh; rotate: 420deg; } }

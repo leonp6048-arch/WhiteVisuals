@@ -154,7 +154,7 @@
     'l.choose': ['Ordner wählen', 'Choose folder', 'Вибрати теку', 'Выбрать папку'],
     'l.theme': ['Design', 'Theme', 'Тема', 'Тема'],
     'l.dark': ['Schwarz', 'Black', 'Чорна', 'Чёрная'],
-    'l.light': ['Eisweiß', 'Ice White', 'Крижана біла', 'Ледяная белая'],
+    'l.light': ['Sakura', 'Sakura', 'Сакура', 'Сакура'],
     'l.shaders': ['Shader', 'Shaders', 'Шейдери', 'Шейдеры'],
     'l.on': ['An', 'On', 'Увімк.', 'Вкл.'],
     'l.off': ['Aus', 'Off', 'Вимк.', 'Выкл.'],

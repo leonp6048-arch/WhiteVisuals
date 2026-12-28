@@ -17,6 +17,8 @@
     return el;
   };
   root.classList.add('mo');
+  // Blütenblätter, nur im hellen Modus sichtbar: Platz, Größe und Zeit je Blatt verschieden
+  make('div', 'petals', document.body).innerHTML = Array.from({ length: 16 }, (_, i) => `<i style="left:${(i * 37 + 5) % 100}%;scale:${0.7 + (i * 7 % 10) / 14};animation-duration:${12 + i * 5 % 11}s;animation-delay:-${i * 1.9}s"></i>`).join('');
 
   /* ---------- Seide: dieselbe Formel wie im Menü des Mods (panelglass.fsh) ---------- */
   const silk = (() => {
@@ -32,7 +34,7 @@
     const program = gl.createProgram();
     gl.attachShader(program, shader(gl.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'));
     gl.attachShader(program, shader(gl.FRAGMENT_SHADER, `precision highp float;
-      uniform vec2 res, mouse; uniform float time, scroll, power;
+      uniform vec2 res, mouse; uniform float time, scroll, power, light;
       void main() {
         vec2 p = (gl_FragCoord.xy - res * .5) / res.y, m = (mouse - res * .5) / res.y, d = p - m;
         float near = exp(-dot(d, d) * 7.);
@@ -52,7 +54,7 @@
         c += aurora * near * .05;
         float edge = smoothstep(1.25, .25, length((gl_FragCoord.xy / res - .5) * vec2(1.3, 1.1)));
         float grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5;
-        gl_FragColor = vec4(c * power * edge + grain * .012, 1.);
+        gl_FragColor = vec4(light > .5 ? 1. - v * power * edge * vec3(.1, .4, .25) : c * power * edge + grain * .012, 1.); // hell: Sakura auf Weiß
       }`));
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) { canvas.remove(); return null; }
@@ -62,7 +64,7 @@
     gl.enableVertexAttribArray(0);
     gl.bindAttribLocation(program, 0, 'a');
     gl.vertexAttribPointer(gl.getAttribLocation(program, 'a'), 2, gl.FLOAT, false, 0, 0);
-    const u = Object.fromEntries(['res', 'mouse', 'time', 'scroll', 'power'].map((n) => [n, gl.getUniformLocation(program, n)]));
+    const u = Object.fromEntries(['res', 'mouse', 'time', 'scroll', 'power', 'light'].map((n) => [n, gl.getUniformLocation(program, n)]));
     let share = 0.36, slow = 0, lost = false, drawn = 0, late = 0; // weiche Formen: gröber gezeichnet sieht man nicht
     const size = () => {
       canvas.width = Math.max(1, Math.round(innerWidth * share));
@@ -87,6 +89,7 @@
       gl.uniform2f(u.mouse, mouse.seen ? mouse.sx * share : -9999, (innerHeight - mouse.sy) * share);
       gl.uniform1f(u.time, now / 1000);
       gl.uniform1f(u.scroll, scrollY / innerHeight);
+      gl.uniform1f(u.light, root.dataset.theme === 'light' ? 1 : 0);
       gl.uniform1f(u.power, 0.72 - 0.4 * down); // im Kopf kräftig, hinter Text ruhiger
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };

@@ -8,6 +8,11 @@
   const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
   const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+  // Startbild gleich in der zuletzt gewählten Farbe; die Einstellungen kommen erst danach aus dem Hauptprozess
+  document.documentElement.dataset.theme = localStorage.getItem('theme') === 'light' ? 'light' : 'dark';
+  // Blütenblätter (nur im hellen Modus sichtbar): Platz, Größe und Zeit je Blatt verschieden
+  $('#petals').innerHTML = Array.from({ length: 16 }, (_, i) => `<i style="left:${(i * 37 + 5) % 100}%;scale:${0.7 + (i * 7 % 10) / 14};animation-duration:${12 + i * 5 % 11}s;animation-delay:-${i * 1.9}s"></i>`).join('');
+
   let data; // Stand aus dem Hauptprozess
   let trial = {}; // angeprobte Shop-Stücke, werden nicht gespeichert
   let message = null; // letzte Meldung unter dem Start-Knopf
@@ -15,12 +20,12 @@
 
   const figure = $('#viewer canvas'), FRONT = 0.45;
   figure.angle = FRONT;
-  /* Die Figur trägt die Gegenfarbe des Hintergrunds */
+  /* Die Figur trägt die Farben des Designs */
   let dressed = null;
   function dress(theme) {
     if (theme === dressed) return;
     dressed = theme;
-    window.WVoxel.setSkin(window.WVoxel.core.paintSkin(theme === 'light' ? 'black' : 'ice'));
+    window.WVoxel.setSkin(window.WVoxel.core.paintSkin(theme === 'light' ? 'sakura' : 'ice'));
   }
 
   // Dieselbe Grafik wie im Startbild, mit eigenen ids; das Schreiben beginnt mit jedem Öffnen des Start-Reiters neu
@@ -307,6 +312,7 @@
     const { settings } = data;
     document.documentElement.lang = I18N.set(settings.lang);
     document.documentElement.dataset.theme = settings.theme;
+    localStorage.setItem('theme', settings.theme);
     dress(settings.theme);
     $$('[data-i18n]').forEach((el) => (el.textContent = t(el.dataset.i18n)));
     $$('[data-i18n-ph]').forEach((el) => (el.placeholder = t(el.dataset.i18nPh)));
