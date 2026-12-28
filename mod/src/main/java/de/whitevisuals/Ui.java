@@ -169,6 +169,7 @@ final class Ui {
 
     // Preserve the label slot and use Inter for unsupported scripts.
     static void signature(DrawContext context, String value, float x, float y, int argb) {
+        argb = ink(argb);
         int tint = faded(argb);
         if ((tint >>> 24) < 4 || value.isEmpty()) return;
         int advance = 0;
@@ -206,6 +207,7 @@ final class Ui {
 
     /* y ist die Oberkante einer 9 Einheiten hohen Zeile, die Grundlinie liegt 7 darunter. */
     private static void write(DrawContext context, String value, float x, float y, int argb, boolean bold) {
+        argb = ink(argb);
         if ((faded(argb) >>> 24) < 4) return; // fast unsichtbar: das Spiel würde so blassen Text sonst deckend zeichnen
         Matrix3x2fStack matrices = context.getMatrices();
         // Waagrecht gestauchter Text (lange Namen) bekommt die nächstkleinere Schrift: gestauchte Bilder wären unscharf
@@ -247,6 +249,14 @@ final class Ui {
         float out = l < 0.3f ? 0.98f - 0.2f * l : l < 0.5f ? 0.92f - 2.3f * (l - 0.3f) : 0.46f - 0.7f * (l - 0.5f);
         int grey = Math.round(out * 255);
         return argb & 0xFF000000 | grey << 16 | grey << 8 | Math.min(255, grey + 4);
+    }
+
+    /** Schrift im hellen Modus: helle Grautöne werden rosa (blasser = matter); dunkle Schrift auf Knöpfen und bunte bleiben wie bei tone */
+    static int ink(int argb) {
+        int r = argb >> 16 & 255, g = argb >> 8 & 255, b = argb & 255;
+        float l = luminance(argb);
+        if (!light || l < 0.3f || Math.max(r, Math.max(g, b)) - Math.min(r, Math.min(g, b)) >= 40) return argb;
+        return argb & 0xFF000000 | mix(0xAE4F7C, 0xDB2777, Math.min(1, (l - 0.3f) / 0.6f));
     }
 
     /** Farbfeld zum Auswählen: zeigt immer die echte Farbe, auch im hellen Modus */

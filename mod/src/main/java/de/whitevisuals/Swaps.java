@@ -70,14 +70,9 @@ public final class Swaps {
         var player = client.player;
         if (player == null || client.interactionManager == null) {
             toss = null;
-            next = null;
             return;
         }
-        if (toss != null && toss.tick(client)) {
-            toss = null;
-            if (next != null) toss(client, next);
-            next = null;
-        }
+        if (toss != null && toss.tick(client)) toss = null;
         int selected = player.getInventory().getSelectedSlot();
         if (selected != current) { // zuletzt gewähltes Fach merken (auch per Mausrad oder Zifferntaste)
             previous = current;
@@ -91,9 +86,16 @@ public final class Swaps {
             }
         }
         if (free && settings.enabled("elytraswap") && pressed(client, settings, "elytraswap.swap")) elytraSwap(client);
-        if (free && settings.enabled("swapwheel") && pressed(client, settings, "swapwheel.potions")) {
-            client.setScreen(new SwapWheelScreen(Math.round(settings.number("swapwheel.potions"))));
-        }
+    }
+
+    /** Taste gedrückt (Code wie in Keys): öffnet das Auswahlrad sofort statt erst im nächsten Tick; true = Druck verbraucht */
+    public static boolean openWheel(int code) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        Settings settings = Visuals.settings;
+        if (client.currentScreen != null || client.player == null || settings == null || !settings.enabled("swapwheel")
+            || code <= 0 || code != Math.round(settings.number("swapwheel.potions"))) return false;
+        client.setScreen(new SwapWheelScreen(code));
+        return true;
     }
 
     /** Taste gerade gedrückt (Flanke): einmal je Druck */
@@ -138,27 +140,35 @@ public final class Swaps {
     /** Einmal werfen, aus Zweithand, Schnellleiste oder Inventar; danach liegt alles wieder wie vorher und das alte Fach ist gewählt */
     static void toss(MinecraftClient client, Predicate<ItemStack> wanted) {
         PlayerEntity player = client.player;
-        if (toss != null) { // der letzte Wurf aus dem Inventar läuft noch: danach werfen
-            next = wanted;
-            return;
-        }
+        if (player == null) return;
         if (wanted.test(player.getOffHandStack())) {
             use(client, Hand.OFF_HAND);
             return;
         }
-        var inventory = player.getInventory();
-        int before = inventory.getSelectedSlot(), from = -1;
-        for (int i = 0; i < 36 && from < 0; i++) if (wanted.test(inventory.getStack(i))) from = i;
-        if (from < 0) return;
-        if (from < 9) {
-            inventory.setSelectedSlot(from);
-            use(client, Hand.MAIN_HAND);
-            inventory.setSelectedSlot(before);
+        for (int i = 0; i < 9; i++) {
+            if (toss != null && toss.now != null && i == toss.hotbar) continue; // gehört schon dem laufenden Wurf
+            if (!wanted.test(player.getInventory().getStack(i))) continue;
+            throwFrom(client, i);
             return;
         }
-        if (!inventoryFree(player)) return;
-        toss = new Toss(player, wanted, from, before, player.getMainHandStack().copy());
-        swap(client, from, before);
+        if (find(player, wanted) < 0 || !inventoryFree(player)) return;
+        if (toss == null) toss = new Toss(player);
+        toss.queue.add(wanted);
+        if (toss.now == null) toss.start(client);
+    }
+
+    private static void throwFrom(MinecraftClient client, int slot) {
+        var inventory = client.player.getInventory();
+        int before = inventory.getSelectedSlot();
+        inventory.setSelectedSlot(slot);
+        use(client, Hand.MAIN_HAND);
+        inventory.setSelectedSlot(before);
+    }
+
+    /** Platz im Inventar (9–35) mit diesem Gegenstand, sonst -1 */
+    private static int find(PlayerEntity player, Predicate<ItemStack> wanted) {
+        for (int i = 9; i < 36; i++) if (wanted.test(player.getInventory().getStack(i))) return i;
+        return -1;
     }
 
     private static void use(MinecraftClient client, Hand hand) {
@@ -181,40 +191,122 @@ public final class Swaps {
     }
 
     private static Toss toss;
-    private static Predicate<ItemStack> next;
+    /** Ticks zwischen Tausch, Wurf und Rücktausch; steigt auf 3, sobald ein Server einen schnellen Wurf zurücknimmt */
+    private static int delay = 1;
 
-    /** Wurf aus dem Inventar in Schritten wie von Hand: tauschen, werfen, zurücktauschen. Alles in einem Tick verwerfen Server wie FunTime. */
+    /**
+     * Würfe aus dem Inventar in Schritten wie von Hand: tauschen, werfen, nächster Trank oder zurücktauschen. Alles in einem Tick
+     * verwerfen Server wie FunTime. Danach wird nachgesehen, ob der Server alles angenommen hat; das hält neue Würfe nicht auf.
+     */
     private static final class Toss {
-        private static final int THROW = 3, BACK = 6, CHECK = 10, END = BACK + 5 * CHECK; // Ticks nach dem Tausch
+        private static final int CHECK = 10, END = 50; // Ticks
         private final PlayerEntity player;
-        private final Predicate<ItemStack> wanted;
-        private final int from, hotbar;
-        private final ItemStack held;
-        private int age;
+        private final int hotbar;
+        private final java.util.ArrayDeque<Predicate<ItemStack>> queue = new java.util.ArrayDeque<>();
+        private ItemStack held; // lag vor dem Wurf in der Hand
+        private int home = 9; // dort liegt es solange
+        private Predicate<ItemStack> now, last; // unterwegs in die Hand; zuletzt geworfen und noch nicht bestätigt
+        private boolean retry;
+        private int age, left;
 
-        Toss(PlayerEntity player, Predicate<ItemStack> wanted, int from, int hotbar, ItemStack held) {
+        Toss(PlayerEntity player) {
             this.player = player;
-            this.wanted = wanted;
-            this.from = from;
-            this.hotbar = hotbar;
-            this.held = held;
+            this.hotbar = player.getInventory().getSelectedSlot();
+            this.held = player.getMainHandStack().copy();
+        }
+
+        private ItemStack hand() {
+            return player.getInventory().getStack(hotbar);
+        }
+
+        private int count(Predicate<ItemStack> wanted) {
+            int count = 0;
+            for (int i = 0; i < 36; i++) if (wanted.test(player.getInventory().getStack(i))) count += player.getInventory().getStack(i).getCount();
+            return count;
+        }
+
+        /** Nächsten Trank aus der Reihe in die Hand holen */
+        void start(MinecraftClient client) {
+            Predicate<ItemStack> wanted = queue.poll();
+            int from = wanted.test(hand()) ? hotbar : find(player, wanted);
+            if (from < 0) return;
+            if (from != hotbar) {
+                if (!hand().isEmpty() && !SwapWheelScreen.fits(hand())) held = hand().copy();
+                if (ItemStack.areItemsAndComponentsEqual(hand(), held)) home = from;
+                swap(client, from, hotbar);
+            }
+            now = wanted;
+            age = 0;
         }
 
         /** true = fertig */
         boolean tick(MinecraftClient client) {
             if (client.player != player) return true; // neue Welt oder Tod
-            var inventory = player.getInventory();
-            if (age >= BACK - 1 && !inventoryFree(player)) return false; // Truhe offen: zurücktauschen, sobald sie zu ist
+            if (!inventoryFree(player)) { // Truhe offen: nichts mehr werfen, zurücktauschen, sobald sie zu ist
+                now = null;
+                queue.clear();
+                age = 0;
+                return false;
+            }
             age++;
-            ItemStack hand = inventory.getStack(hotbar);
-            if (age == THROW && inventory.getSelectedSlot() == hotbar && wanted.test(hand)) use(client, Hand.MAIN_HAND);
-            if (age < BACK || (age - BACK) % CHECK != 0) return false;
-            // Server lehnen den Rücktausch manchmal ab und legen alles zurück: darum nachsehen und wiederholen
-            boolean potion = wanted.test(hand);
-            if (age >= END || !potion && ItemStack.areItemsEqual(hand, held)) return true;
-            if (!potion && !hand.isEmpty()) return true; // Spieler hat selbst etwas ins Fach gelegt
-            int at = ItemStack.areItemsEqual(inventory.getStack(from), held) ? from : -1;
-            for (int i = 9; i < 36 && at < 0; i++) if (ItemStack.areItemsAndComponentsEqual(inventory.getStack(i), held)) at = i; // vom Server woanders abgelegt
+            if (now != null) {
+                if (age < delay) return false;
+                last = null;
+                if (!now.test(hand())) { // verspätete Antwort des Servers auf den Wurf davor hat die Hand kurz geleert: warten, dann einmal neu holen
+                    if (age < CHECK + ping(client)) return false;
+                    if (!retry) queue.addFirst(now);
+                    retry = !retry;
+                    now = null;
+                    delay = 3;
+                    age = 0;
+                    return false;
+                }
+                int before = count(now);
+                throwFrom(client, hotbar);
+                left = count(now);
+                if (left < before && !retry) last = now;
+                retry = false;
+                now = null;
+                age = 0;
+                return false;
+            }
+            if (age < delay) return false;
+            if (!queue.isEmpty()) {
+                start(client);
+                return false;
+            }
+            // Trank nach Antwort des Servers wieder da: Wurf kam nicht an, einmal langsamer wiederholen
+            // shortcut: ein in dieser halben Sekunde aufgehobener gleicher Trank zählt auch als „wieder da“
+            if (last != null && age >= CHECK + ping(client)) {
+                boolean lost = count(last) > left;
+                if (lost) {
+                    delay = 3;
+                    retry = true;
+                    queue.add(last);
+                }
+                last = null;
+                if (lost) {
+                    start(client);
+                    return false;
+                }
+            }
+            if ((age - delay) % CHECK != 0) return false;
+            return restore(client) && age > delay && last == null || age >= END;
+        }
+
+        private int ping(MinecraftClient client) {
+            var entry = client.getNetworkHandler() == null ? null : client.getNetworkHandler().getPlayerListEntry(player.getUuid());
+            return entry == null ? 0 : Math.max(0, Math.min(20, entry.getLatency() / 50));
+        }
+
+        /** Alten Gegenstand zurück in die Hand; true = liegt schon dort. Server lehnen den Rücktausch manchmal ab, darum mehrmals aufgerufen */
+        private boolean restore(MinecraftClient client) {
+            ItemStack hand = hand();
+            if (ItemStack.areItemsAndComponentsEqual(hand, held)) return true;
+            if (!hand.isEmpty() && !SwapWheelScreen.fits(hand)) return true; // Spieler hat selbst etwas ins Fach gelegt
+            var inventory = player.getInventory();
+            int at = ItemStack.areItemsAndComponentsEqual(inventory.getStack(home), held) ? home : find(player, s -> ItemStack.areItemsAndComponentsEqual(s, held));
+            if (at < 0 && ItemStack.areItemsEqual(inventory.getStack(home), held)) at = home; // Server hat ihn dabei verändert
             if (at >= 0) swap(client, at, hotbar);
             return false;
         }

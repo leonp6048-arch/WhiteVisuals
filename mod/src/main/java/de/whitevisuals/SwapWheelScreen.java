@@ -62,7 +62,7 @@ final class SwapWheelScreen extends Screen {
         }
     }
 
-    private static boolean fits(ItemStack stack) {
+    static boolean fits(ItemStack stack) {
         return stack.isOf(Items.SPLASH_POTION) || stack.isOf(Items.LINGERING_POTION);
     }
 
@@ -107,39 +107,43 @@ final class SwapWheelScreen extends Screen {
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         int n = sorts.size();
         long now = System.currentTimeMillis();
-        float open = 1 - Math.min(1, (now - opened) / 170f), k = 1 - open * open * open, size = 0.86f + 0.14f * k;
-        float follow = 1 - (float) Math.exp(-(now - last) / 45f); // gleich schnell bei jeder Bildrate
+        float open = 1 - Math.min(1, (now - opened) / 70f), k = 1 - open * open * open, size = 0.86f + 0.14f * k;
+        float follow = 1 - (float) Math.exp(-(now - last) / 25f); // gleich schnell bei jeder Bildrate
         last = now;
         float cx = width / 2f, cy = height / 2f;
-        double dx = mouseX - cx, dy = mouseY - cy, part = Math.PI * 2 / Math.max(1, n);
+        double part = Math.PI * 2 / Math.max(1, n);
         int before = hovered;
-        hovered = n == 0 || Math.hypot(dx, dy) < 18 ? -1 : (int) Math.floor((Math.atan2(dy, dx) + Math.PI / 2 + Math.PI * 2 + part / 2) % (Math.PI * 2) / part) % n;
+        hovered = aimed(mouseX, mouseY);
+        boolean light = Ui.lightOn(), wasLight = Ui.light;
+        Ui.light = light;
+        int base = light ? 0xFBF7FA : DARK, rim = light ? 0xF3ECF1 : 0x1B1C22, chosen = light ? 0xFFC9DF : MILK, chosenRim = light ? 0xFFDCEA : 0xFFFFFF;
         if (hovered >= 0 && hovered != before) Sounds.ui("step", client.options.getSoundVolume(net.minecraft.sound.SoundCategory.MASTER));
-        // Rauchglas-Felder, außen je ein Streifen in der Farbe des Tranks; das gewählte Feld wird milchig weiß und rückt heraus
+        // Rauchglas-Felder (heller Modus: Papier, gewählt rosa), außen je ein Streifen in der Farbe des Tranks; das gewählte Feld wird milchig weiß und rückt heraus
         sector(context, cx, cy, OUTER * size, (OUTER + 16) * size, 0, Math.PI * 2, 0, 0.32f * k, 0, 0);
-        if (n == 0) sector(context, cx, cy, INNER * size, OUTER * size, 0, Math.PI * 2, DARK, 0.86f * k, 0x1B1C22, 0.8f * k);
+        if (n == 0) sector(context, cx, cy, INNER * size, OUTER * size, 0, Math.PI * 2, base, 0.9f * k, rim, 0.86f * k);
         for (int i = 0; i < n; i++) {
             Sort sort = sorts.get(i);
             sort.glow += ((i == hovered ? 1 : 0) - sort.glow) * follow;
             double a = -Math.PI / 2 + i * part;
             float push = 5 * sort.glow, inner = INNER * size + push, outer = OUTER * size + push;
-            sector(context, cx, cy, inner, outer - 3.5f, a - part / 2, a + part / 2, Ui.mix(DARK, MILK, sort.glow), (0.86f - 0.06f * sort.glow) * k, Ui.mix(0x1B1C22, 0xFFFFFF, sort.glow), (0.8f + 0.1f * sort.glow) * k);
+            sector(context, cx, cy, inner, outer - 3.5f, a - part / 2, a + part / 2, Ui.mix(base, chosen, sort.glow), (light ? 0.92f : 0.86f - 0.06f * sort.glow) * k, Ui.mix(rim, chosenRim, sort.glow), (light ? 0.92f : 0.8f + 0.1f * sort.glow) * k);
             sector(context, cx, cy, outer - 2, outer, a - part / 2, a + part / 2, sort.color, (0.6f + 0.4f * sort.glow) * k, sort.color, (0.6f + 0.4f * sort.glow) * k);
             float middle = (inner + outer - 3.5f) / 2 + (sort.count > 1 ? 4 : 0), x = cx + (float) Math.cos(a) * middle, y = cy + (float) Math.sin(a) * middle;
             item(context, sort.stack, x, y, 1 + 0.15f * sort.glow);
             if (sort.count < 2) continue;
             String count = String.valueOf(sort.count);
             // Anzahl zur Mitte hin: bleibt auch in schmalen Feldern im eigenen Feld
-            Ui.bold(context, count, x - (float) Math.cos(a) * 16 - Ui.boldWidth(count) / 2f, y - (float) Math.sin(a) * 16 - 4, Ui.alpha(sort.glow > 0.5f ? DARK : 0xFFFFFF, k));
+            Ui.bold(context, count, x - (float) Math.cos(a) * 16 - Ui.boldWidth(count) / 2f, y - (float) Math.sin(a) * 16 - 4, Ui.alpha(!light && sort.glow > 0.5f ? DARK : 0xFFFFFF, k));
         }
         // Mitte: gewählter Trank groß, Name, Wirkung; am Rand läuft ein kurzer Bogen in seiner Farbe zur Auswahl mit
         float disc = (INNER - 5) * size;
-        sector(context, cx, cy, 0, disc, 0, Math.PI * 2, DARK, 0.9f * k, DARK, 0.86f * k);
-        sector(context, cx, cy, disc - 1, disc, 0, Math.PI * 2, 0xFFFFFF, 0.14f * k, 0xFFFFFF, 0.14f * k);
+        sector(context, cx, cy, 0, disc, 0, Math.PI * 2, base, 0.94f * k, base, 0.9f * k);
+        sector(context, cx, cy, disc - 1, disc, 0, Math.PI * 2, light ? 0 : 0xFFFFFF, 0.14f * k, light ? 0 : 0xFFFFFF, 0.14f * k);
         if (hovered < 0) {
             needle = Double.NaN;
             String title = Ui.fit(Text.translatable("whitevisuals.swapwheel." + (n == 0 ? "none" : "potions")).getString(), 86);
             Ui.bold(context, title, cx - Ui.boldWidth(title) / 2f, cy - 4, Ui.alpha(0xFFFFFF, 0.8f * k));
+            Ui.light = wasLight;
             return;
         }
         Sort sort = sorts.get(hovered);
@@ -163,6 +167,14 @@ final class SwapWheelScreen extends Screen {
             String line = Ui.fit(lines.get(i), 88 - i * 9); // unten wird der Kreis schmaler
             MenuScreen.sized(context, line, cx - Ui.width(line) * 0.4f, top + 36 + i * 10, 0.8f, Ui.alpha(0xFFFFFF, 0.62f * k));
         }
+        Ui.light = wasLight;
+    }
+
+    /** Feld unter dem Zeiger, in der Mitte keins (-1) */
+    private int aimed(double mouseX, double mouseY) {
+        int n = sorts.size();
+        double dx = mouseX - width / 2f, dy = mouseY - height / 2f, part = Math.PI * 2 / Math.max(1, n);
+        return n == 0 || Math.hypot(dx, dy) < 18 ? -1 : (int) Math.floor((Math.atan2(dy, dx) + Math.PI / 2 + Math.PI * 2 + part / 2) % (Math.PI * 2) / part) % n;
     }
 
     /** Gegenstand mittig um (x, y) */
@@ -214,6 +226,12 @@ final class SwapWheelScreen extends Screen {
     }
 
     @Override
+    public boolean mouseReleased(net.minecraft.client.gui.Click click) {
+        if (Keys.mouse(click.button()) == key) choose();
+        return true;
+    }
+
+    @Override
     public boolean mouseClicked(net.minecraft.client.gui.Click click, boolean doubled) {
         choose();
         return true;
@@ -221,7 +239,9 @@ final class SwapWheelScreen extends Screen {
 
     private void choose() {
         MinecraftClient client = MinecraftClient.getInstance();
-        Sort sort = hovered >= 0 && hovered < sorts.size() ? sorts.get(hovered) : null;
+        // Zeiger von jetzt, nicht vom letzten Bild: schnelle Bewegung und sofort loslassen trifft trotzdem
+        int at = aimed(client.mouse.getScaledX(client.getWindow()), client.mouse.getScaledY(client.getWindow()));
+        Sort sort = at < 0 ? null : sorts.get(at);
         close();
         if (sort != null) pick(client, sort.stack);
     }

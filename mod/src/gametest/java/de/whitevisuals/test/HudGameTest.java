@@ -2665,6 +2665,8 @@ public final class HudGameTest implements FabricClientGameTest {
                     case "hold" -> context.getInput().holdKey(options -> rest.equals("use") ? options.useKey : rest.equals("left") ? options.leftKey : rest.equals("right") ? options.rightKey : options.attackKey);
                     case "release" -> context.getInput().releaseKey(options -> rest.equals("use") ? options.useKey : rest.equals("left") ? options.leftKey : rest.equals("right") ? options.rightKey : options.attackKey);
                     case "key" -> context.getInput().holdKeyFor(Integer.parseInt(rest), 3); // GLFW-Code
+                    case "keydown" -> context.getInput().holdKey(Integer.parseInt(rest)); // GLFW-Code
+                    case "keyup" -> context.getInput().releaseKey(Integer.parseInt(rest));
                     case "press" -> context.getInput().pressKey(options -> rest.equals("use") ? options.useKey : rest.equals("inventory") ? options.inventoryKey : options.attackKey);
                     case "waypoint" -> context.runOnClient(client -> de.whitevisuals.Visuals.testWaypoint(client.player.getBlockPos().add(0, 0, Integer.parseInt(rest))));
                     case "menu" -> context.runOnClient(client -> de.whitevisuals.MenuScreen.testShow(rest));
