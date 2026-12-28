@@ -2661,9 +2661,10 @@ public final class HudGameTest implements FabricClientGameTest {
                     case "totem" -> context.runOnClient(client -> client.gameRenderer.showFloatingItem(new net.minecraft.item.ItemStack(net.minecraft.item.Items.TOTEM_OF_UNDYING)));
                     case "status" -> context.runOnClient(client -> de.whitevisuals.Visuals.totemPop(client.player));
                     case "online" -> context.runOnClient(client -> de.whitevisuals.Visuals.testOnline()); // nach write backend.txt und session.json
-                    case "friend" -> context.runOnClient(client -> de.whitevisuals.Visuals.testFriend(client.player.getGameProfile().name()));
+                    case "friend" -> context.runOnClient(client -> de.whitevisuals.Visuals.testFriend(rest.isEmpty() ? client.player.getGameProfile().name() : rest));
                     case "hold" -> context.getInput().holdKey(options -> rest.equals("use") ? options.useKey : rest.equals("left") ? options.leftKey : rest.equals("right") ? options.rightKey : options.attackKey);
                     case "release" -> context.getInput().releaseKey(options -> rest.equals("use") ? options.useKey : rest.equals("left") ? options.leftKey : rest.equals("right") ? options.rightKey : options.attackKey);
+                    case "key" -> context.getInput().holdKeyFor(Integer.parseInt(rest), 3); // GLFW-Code
                     case "press" -> context.getInput().pressKey(options -> rest.equals("use") ? options.useKey : rest.equals("inventory") ? options.inventoryKey : options.attackKey);
                     case "waypoint" -> context.runOnClient(client -> de.whitevisuals.Visuals.testWaypoint(client.player.getBlockPos().add(0, 0, Integer.parseInt(rest))));
                     case "menu" -> context.runOnClient(client -> de.whitevisuals.MenuScreen.testShow(rest));
@@ -2681,6 +2682,11 @@ public final class HudGameTest implements FabricClientGameTest {
                         context.waitTicks(3);
                         context.getInput().pressMouse(0);
                         context.getInput().pressMouse(0);
+                    }
+                    case "notice" -> context.runOnClient(client -> de.whitevisuals.Visuals.testNotice(rest.split(" ")[0], rest.contains(" ") ? rest.split(" ")[1] : ""));
+                    case "shared" -> { // Wegpunkt der Gruppe: x y z [Server]
+                        String[] p = rest.split(" ");
+                        context.runOnClient(client -> de.whitevisuals.Visuals.testShared(new net.minecraft.util.math.BlockPos(Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2])), p.length > 3 ? p[3] : ""));
                     }
                     case "send" -> context.runOnClient(client -> client.getNetworkHandler().sendChatCommand(rest));
                     case "write" -> { // Datei im Ordner whitevisuals ablegen: write <Pfad> <Inhalt>

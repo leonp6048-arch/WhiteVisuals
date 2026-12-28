@@ -1,9 +1,9 @@
 {
-  "name": "whitevisuals-launcher",
-  "productName": "WhiteVisuals Launcher",
-  "version": "1.6.8",
-  "description": "WhiteVisuals Launcher",
-  "author": "WhiteVisuals",
+  "name": "aetheris-client",
+  "productName": "AetherisClient",
+  "version": "1.6.9",
+  "description": "AetherisClient",
+  "author": "Aetheris",
   "private": true,
   "main": "main.js",
   "scripts": {
@@ -16,7 +16,7 @@
   },
   "build": {
     "appId": "de.whitevisuals.launcher",
-    "productName": "WhiteVisuals Launcher",
+    "productName": "AetherisClient",
     "executableName": "AetherisClient",
     "asar": false,
     "files": [

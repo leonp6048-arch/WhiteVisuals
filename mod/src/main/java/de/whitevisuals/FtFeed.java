@@ -96,6 +96,12 @@ final class FtFeed {
         return list;
     }
 
+    /** Nur für die Selbstprüfung */
+    static void testSnapshot(List<Entry> rows, long now) {
+        snapshot = rows;
+        taken = now;
+    }
+
     static void merge(List<Entry> local, long now, boolean every) {
         if (now - taken >= KEPT) return;
         var visible = new ArrayList<Entry>();
@@ -103,13 +109,19 @@ final class FtFeed {
             if ((!every && !e.anarchy().equals(FtHelper.anarchy)) || e.expired(now)) continue;
             if (e.start() > 0 && e.start() <= now && e.unknown()) continue;
             Entry best = e;
-            for (var it = local.iterator(); it.hasNext();) {
+            for (var it = local.listIterator(); it.hasNext();) {
                 var other = it.next();
                 if (other.own() || !other.anarchy().equals(e.anarchy())) continue;
                 if (!other.kind().equals(e.kind()) && !other.unknown() && !e.unknown()) continue;
                 if (other.unknown() != e.unknown() && (other.running(now) || e.running(now))) continue;
-                if (other.seen() > e.seen() || e.unknown() && !other.unknown()) { best = null; break; }
-                if (e.at() == null && other.at() != null && other.running(now) == e.running(now))
+                boolean same = other.kind().equals(e.kind()); // „läuft“ aus dem Chat nennt oft keinen Ort, der Dienst schon (und umgekehrt)
+                if (other.seen() > e.seen() || e.unknown() && !other.unknown()) {
+                    if (same && other.at() == null && e.at() != null)
+                        it.set(new Entry(other.anarchy(),other.name(),other.start(),other.seen(),e.at(),false,other.end(),other.ready()));
+                    best = null;
+                    break;
+                }
+                if (e.at() == null && other.at() != null && (same || other.running(now) == e.running(now)))
                     best = new Entry(e.anarchy(),e.name(),e.start(),e.seen(),other.at(),false,e.end(),e.ready());
                 it.remove();
             }

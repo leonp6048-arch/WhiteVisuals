@@ -362,6 +362,16 @@ option.arrowsize|Größe der Pfeile|Arrow size|Розмір стрілок|Ра�
 option.arrowopacity|Deckkraft der Pfeile|Arrow opacity|Непрозорість стрілок|Непрозрачность стрелок
 option.arrowcolor|Farbe der Pfeile|Arrow colour|Колір стрілок|Цвет стрелок
 events.join|Doppelklick: beitreten|Double-click to join|Подвійний клік: зайти|Двойной клик: зайти
+module.cmdbinds|Command Binds|Command Binds|Command Binds|Command Binds
+desc.cmdbinds|Eigene Befehle und Texte auf Tasten: Ein Druck öffnet den Chat mit dem fertigen Text, abschicken tust du selbst mit Enter.|Your own commands and texts on keys: a press opens the chat with the text filled in, you send it yourself with Enter.|Власні команди й тексти на клавішах: натиск відкриває чат із готовим текстом, надсилаєш ти сам клавішею Enter.|Свои команды и тексты на клавишах: нажатие открывает чат с готовым текстом, отправляешь ты сам клавишей Enter.
+binds.on|An|On|Увімкнено|Включено
+binds.off|Aus|Off|Вимкнено|Выключено
+binds.hint|/ah sell 3 oder !spec|/ah sell 3 or !spec|/ah sell 3 або !spec|/ah sell 3 или !spec
+binds.key|Taste|Bind|Бінд|Бинд
+binds.press|Taste oder Maustaste drücken, Esc entfernt sie|Press a key or mouse button, Esc clears it|Натисни клавішу або кнопку миші, Esc прибирає|Нажми клавишу или кнопку мыши, Esc убирает
+binds.help|Text eingeben, daneben auf „Taste“ klicken. Im Spiel öffnet die Taste den Chat damit.|Type a text, click “Bind” next to it. In game the key opens the chat with it.|Введи текст і натисни «Бінд» поруч. У грі клавіша відкриє з ним чат.|Введи текст и нажми «Бинд» рядом. В игре клавиша откроет с ним чат.
+pvp.title|PvP-Modus|PvP mode|Режим PvP|Режим PvP
+pvp.text|Anarchie-Wechsel gesperrt|Switching anarchy is locked|Перехід на анархію закрито|Переход на анархию закрыт
 events.pvp|PvP: Wechsel noch %s s gesperrt|PvP: switching locked for %s s|PvP: перехід закрито ще %s с|PvP: переход закрыт ещё %s с
 option.pvplock|Anarchie-Wechsel im PvP sperren|Block switching anarchy in PvP|Блокувати зміну анархії в PvP|Блокировать смену анархии в PvP
 events.onlyft|Beitreten geht nur auf FunTime|Joining works on FunTime only|Зайти можна лише на FunTime|Зайти можно только на FunTime

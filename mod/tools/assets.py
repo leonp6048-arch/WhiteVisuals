@@ -2389,8 +2389,8 @@ print("ok", len(T), "Texte,", len(needed), "geprüft")
 import runpy
 runpy.run_path(str(Path(__file__).resolve().parent / "logo.py"), run_name="__main__")
 
-# Modul-Icons, Island-Icons, Startbildschirm-Wortmarke und Schreibschrift fürs HUD liegen ebenfalls unter textures/gui (oben geleert): neu erzeugen
-for _tool in ("icons.py", "splash.py", "hud_script.py"):
+# Modul-Icons, Island-Icons, Startbildschirm-Wortmarke und Schreibschrift fürs HUD und Pfeil-Schein liegen ebenfalls unter textures/gui (oben geleert): neu erzeugen
+for _tool in ("icons.py", "sprites.py", "splash.py", "hud_script.py"):
     runpy.run_path(str(Path(__file__).resolve().parent / _tool), run_name="__main__")
 
 # Jedes fest genannte Bild im Code muss es geben: dieses Skript leert textures/gui, fremde Dateien darin gingen in 1.0.9 verloren

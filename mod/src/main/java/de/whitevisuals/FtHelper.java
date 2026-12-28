@@ -551,6 +551,13 @@ public final class FtHelper {
             || drop201.start() != now + 360_000 || find(list, "Аирдроп • Элитный", "202").start() != now + 240_000
             || !find(list, "Шахта", "305").mine()) throw new IllegalStateException("FT Helper Zeiten");
         entries.clear();
+        // Chat meldet den Start ohne Ort, der Dienst kennt den Ort noch von der Ankündigung: Ort bleibt
+        FtFeed.testSnapshot(List.of(new Entry("212", "Вулкан • Богатый", now + 60_000, now, new int[] {5, 70, 9}, false)), now);
+        put(new Entry("212", "Вулкан", 0, now + 1000, null, false));
+        var merged = all(true, now + 1000);
+        if (merged.size() != 1 || merged.get(0).at() == null || !merged.get(0).running(now + 1000)) throw new IllegalStateException("FT Ort " + merged);
+        FtFeed.testSnapshot(List.of(), 0);
+        entries.clear();
         anarchy = "?";
     }
 

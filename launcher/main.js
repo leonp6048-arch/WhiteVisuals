@@ -13,7 +13,9 @@ const microsoft = require('./lib/microsoft.js');
 const workshop = require('./lib/workshop.js');
 const gameFriends = require('./lib/friends.js');
 
-if (process.env.WV_USER_DATA) app.setPath('userData', process.env.WV_USER_DATA); // für Tests
+// Bis 1.6.8 hieß die App „WhiteVisuals Launcher“: wer den Ordner schon hat, behält ihn (Anmeldung, Einstellungen, Minecraft)
+const oldData = path.join(app.getPath('appData'), 'WhiteVisuals Launcher');
+app.setPath('userData', process.env.WV_USER_DATA || (fs.existsSync(oldData) ? oldData : path.join(app.getPath('appData'), 'AetherisClient'))); // WV_USER_DATA für Tests
 
 const PAGE = path.join(__dirname, 'ui', 'index.html');
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');

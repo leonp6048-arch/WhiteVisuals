@@ -242,9 +242,14 @@ module.exports = function mcRoutes(db, config, hub) {
     const sender = await playerOf(req.subject);
     let id = null;
     for (const target of targets) {
-      const inbox = await db.query('SELECT id FROM waypoints WHERE to_uuid = $1', [target]);
-      if (inbox.length >= MAX_INBOX) continue;
       id = S.randomId(8);
+      if (point.label === 'quick') { // lebt nur Sekunden: nicht speichern
+        hub.notify(target, { type: 'waypoint', id, from: req.subject, name: sender.name, ...point });
+        continue;
+      }
+      // voll: der älteste Punkt weicht, sonst käme kein neuer mehr an
+      const inbox = await db.query('SELECT id FROM waypoints WHERE to_uuid = $1 ORDER BY created', [target]);
+      for (const old of inbox.slice(0, Math.max(0, inbox.length - MAX_INBOX + 1))) await db.query('DELETE FROM waypoints WHERE id = $1', [old.id]);
       await db.query('INSERT INTO waypoints (id, from_uuid, to_uuid, data, created) VALUES ($1, $2, $3, $4, $5)', [id, req.subject, target, JSON.stringify(point), Date.now()]);
       hub.notify(target, { type: 'waypoint', id, from: req.subject, name: sender.name, ...point });
     }

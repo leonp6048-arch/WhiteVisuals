@@ -631,6 +631,7 @@ public final class MenuScreen extends Screen {
         if (client.world != null) items.add(new RailItem("waypoints", Ui.Icon.PIN, tr("whitevisuals.module.waypoints")));
         items.add(new RailItem("friends", Ui.Icon.PERSON, tr("whitevisuals.module.friends")));
         items.add(new RailItem("group", Ui.Icon.GROUP, tr("whitevisuals.group.title")));
+        items.add(new RailItem("cmdbinds", Ui.Icon.KEYBOARD, tr("whitevisuals.module.cmdbinds")));
         items.add(new RailItem("events", Ui.Icon.CLOCK, tr("whitevisuals.events.title")));
         return items;
     }
@@ -647,6 +648,7 @@ public final class MenuScreen extends Screen {
             case "friends" -> new FriendsScreen(this);
             case "group" -> new GroupScreen(this);
             case "events" -> new EventsScreen(this);
+            case "cmdbinds" -> new BindsScreen(this);
             default -> { // Configs und Design: dieselbe Ansicht wie bisher, nur eingebettet
                 MenuScreen inner = new MenuScreen(settings, this);
                 inner.embedded = true;
@@ -1030,7 +1032,7 @@ public final class MenuScreen extends Screen {
 
     /** box = Kästchen vor dem Namen (Module in einem Sammel-Eintrag) */
     private void row(DrawContext context, Catalog.Module module, String name, float x, float y, boolean box) {
-        boolean on = settings.chosen(module.id()), hasOptions = !module.options().isEmpty(), arrow = module.options().size() > 1; // nur die Taste: kein Pfeil, Rechtsklick geht trotzdem
+        boolean on = settings.chosen(module.id()), hasOptions = !module.options().isEmpty(), arrow = module.options().size() > 1 || module.id().equals("cmdbinds"); // nur die Taste: kein Pfeil, Rechtsklick geht trotzdem
         float w = paneW, h = ROW - 2, mid = y + ROW / 2f; // Mittellinie: Text, Punkte und Schalter sitzen darauf
         boolean hover = over(x, y, w, ROW);
         float progress = glide(module.id(), on);
@@ -1193,6 +1195,10 @@ public final class MenuScreen extends Screen {
     }
 
     private void expand(Catalog.Module module) {
+        if (module.id().equals("cmdbinds")) { // hat statt Einstellungen eine eigene Liste
+            openPanel("cmdbinds", 24);
+            return;
+        }
         expanded = module.id().equals(expanded) ? null : module.id();
         openColor = null;
         Sounds.ui(expanded != null ? "open" : "close", volume());
@@ -1252,7 +1258,7 @@ public final class MenuScreen extends Screen {
         net.minecraft.client.MinecraftClient client = net.minecraft.client.MinecraftClient.getInstance();
         MenuScreen menu = new MenuScreen(Visuals.settings, null);
         client.setScreen(menu);
-        if (List.of("design", "events", "configs", "friends", "group").contains(what)) menu.openPanel(what, 24);
+        if (List.of("design", "events", "configs", "friends", "group", "cmdbinds").contains(what)) menu.openPanel(what, 24);
         else if (!what.isEmpty()) menu.edit(Catalog.MODULES.get(what));
     }
 
@@ -1272,6 +1278,10 @@ public final class MenuScreen extends Screen {
     }
 
     private void edit(Catalog.Module module) {
+        if (module.id().equals("cmdbinds")) {
+            openPanel("cmdbinds", 24);
+            return;
+        }
         back();
         editing = module;
         editedAt = System.currentTimeMillis();
@@ -2538,7 +2548,7 @@ public final class MenuScreen extends Screen {
         }
         // offenes Fenster der Seitenleiste bekommt die Tasten; Esc schließt es (eingebettete Configs/Design entscheiden selbst)
         if (panelScreen != null && panelShown.value() > 0.5f) {
-            if (key == GLFW.GLFW_KEY_ESCAPE && !(panelScreen instanceof MenuScreen)) closePanel();
+            if (key == GLFW.GLFW_KEY_ESCAPE && !(panelScreen instanceof MenuScreen) && !(panelScreen instanceof BindsScreen binds && binds.waiting())) closePanel();
             else panelScreen.keyPressed(input);
             return true;
         }

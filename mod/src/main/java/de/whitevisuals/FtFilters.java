@@ -84,7 +84,11 @@ final class FtFilters {
         if (e.own()) return true;
         if (!numbers.isEmpty() && !numbers.contains(e.anarchy())) return false;
         if (!selected(1,seriesOf(e.anarchy())) || !selected(3,e.phase(now))) return false;
-        if (e.unknown()) return true;
+        return e.unknown() || wanted(e);
+    }
+
+    /** Art und Lootstufe sind im Fenster „Events“ nicht abgewählt */
+    private static boolean wanted(FtHelper.Entry e) {
         String kind = e.kind();
         if (kind.startsWith("Метеорит")) kind = "Метеорит";
         if (!selected(0,kinds.contains(kind) ? kind : "other")) return false;
@@ -121,17 +125,30 @@ final class FtFilters {
         return cached;
     }
 
-    /** Orte der laufenden Ereignisse dieser Anarchie mit ihrem Namen */
-    static java.util.Map<Waypoints.Point, String> events(MinecraftClient client) {
-        java.util.Map<Waypoints.Point, String> points = new java.util.LinkedHashMap<>();
-        if (!FtHelper.active() || client.world == null || !client.world.getRegistryKey().equals(World.OVERWORLD)
-            || FtHelper.anarchy.equals("?")) return points;
+    private static Map<Waypoints.Point, String> places = Map.of();
+    private static int placesVersion = -1;
+    private static long placesTime;
+
+    /**
+     * Orte der Ereignisse dieser Anarchie mit ihrem Namen, bei kommenden mit Countdown. Nummern-, Serien- und Stufenfilter der
+     * Liste gelten hier nicht: Sonst fehlt der Weg zum Ereignis auf der eigenen Anarchie.
+     */
+    static Map<Waypoints.Point, String> events(MinecraftClient client) {
+        load();
+        if (!marks || !FtHelper.active() || client.world == null || client.world.getRegistryKey().equals(World.NETHER)
+            || client.world.getRegistryKey().equals(World.END) || FtHelper.anarchy.equals("?")) return Map.of();
         long now = System.currentTimeMillis();
-        for (var e : rows(now)) {
-            if (!marks || !e.running(now) || e.expired(now) || e.at() == null || !e.anarchy().equals(FtHelper.anarchy)) continue;
+        if (placesVersion == FtHelper.version && placesTime == now/1000) return places;
+        placesVersion = FtHelper.version;
+        placesTime = now/1000;
+        Map<Waypoints.Point, String> points = new LinkedHashMap<>();
+        var list = FtHelper.all(false,now);
+        list.sort(Comparator.comparing(e -> !e.running(now))); // laufende zuerst
+        for (var e : list) {
             var at = e.at();
-            points.putIfAbsent(new Waypoints.Point(at[0]+0.5,at[1],at[2]+0.5,"loot"), e.name());
+            if (at != null && wanted(e)) points.putIfAbsent(new Waypoints.Point(at[0]+0.5,at[1],at[2]+0.5,"loot"),
+                e.running(now) || e.start() == Long.MAX_VALUE ? e.name() : e.name()+"  "+e.timer(now));
         }
-        return points;
+        return places = points;
     }
 }

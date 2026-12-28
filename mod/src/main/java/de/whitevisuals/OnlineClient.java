@@ -12,7 +12,6 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.GameMenuScreen;
 import net.minecraft.client.texture.NativeImage;
 import net.minecraft.client.texture.NativeImageBackedTexture;
-import net.minecraft.client.toast.SystemToast;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.PlayerSkinType;
 import net.minecraft.item.ItemStack;
@@ -53,8 +52,7 @@ public final class OnlineClient {
         var folder = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("whitevisuals");
         online.session = Online.readSession(folder.resolve("session.json"));
         if (online.session != null) welcome(folder.resolve("account.txt"), online.session.uuid());
-        online.notices = notice -> client.execute(() -> SystemToast.add(client.getToastManager(), SystemToast.Type.PERIODIC_NOTIFICATION,
-            Text.literal("Aetheris"), Text.translatable(notice[0], notice[1])));
+        online.notices = notice -> client.execute(() -> Notices.online(notice[0], notice[1]));
         online.voice = Voice::receive;
         online.groupChat = message -> client.execute(() -> showGroupChat(client, message));
     }
@@ -211,6 +209,48 @@ public final class OnlineClient {
     /** In einer Gruppe: deren Wegpunkte erscheinen auch ohne das Wegpunkte-Modul */
     static boolean grouped() {
         return online != null && online.group != null;
+    }
+
+    /** Wegpunkte der Gruppe, die hier gelten: gleiche Dimension und gleicher Server (für Zeichen in der Welt und Pfeile) */
+    static List<Online.Waypoint> groupPoints(MinecraftClient client) {
+        if (online == null || online.waypoints.isEmpty() || client.world == null || !settings.on("waypoints.friends")) return List.of();
+        String dimension = client.world.getRegistryKey().getValue().toString();
+        var server = client.getCurrentServerEntry();
+        long now = System.currentTimeMillis();
+        List<Online.Waypoint> here = new ArrayList<>();
+        for (Online.Waypoint point : online.waypoints) {
+            if (!point.dimension().equals(dimension) || point.quick() && now - point.at() > Waypoints.QUICK_MS) continue;
+            if (sameServer(server == null ? "" : server.address, point.server()) || server != null && inTab(client, point.from())) here.add(point);
+        }
+        return here;
+    }
+
+    /** Steht das Gruppenmitglied in der Spielerliste, ist es derselbe Server, egal über welche Adresse */
+    private static boolean inTab(MinecraftClient client, String uuid) {
+        Online.Group group = online.group;
+        if (group == null || client.getNetworkHandler() == null) return false;
+        for (Online.Member member : group.members())
+            if (member.uuid().equals(uuid)) return client.getNetworkHandler().getPlayerListEntry(member.game().isEmpty() ? member.name() : member.game()) != null;
+        return false;
+    }
+
+    /** Leere Adresse = nicht mitgeschickt, gilt überall. mc.funtime.su, funtime.su:25565 und play.funtime.me sind derselbe Server */
+    static boolean sameServer(String here, String shared) {
+        return shared.isEmpty() || !here.isEmpty() && site(here).equals(site(shared));
+    }
+
+    // shortcut: Hoster mit vielen Servern unter einem Namen (a.aternos.me, b.aternos.me) gelten als einer, trennen, wenn das stört
+    private static String site(String address) {
+        String host = address.toLowerCase(java.util.Locale.ROOT).strip().replaceFirst(":\\d+$", "").replaceFirst("\\.$", "");
+        String[] parts = host.split("\\.");
+        return parts.length < 2 || host.matches("[\\d.]+") ? host : parts[parts.length - 2];
+    }
+
+    /** Selbsttest (SelfCheck) */
+    static void check() {
+        if (!sameServer("funtime.su", "mc.funtime.su:25565") || !sameServer("play.FunTime.me.", "funtime.su") || !sameServer("", "") || !sameServer("a.b", "")
+            || sameServer("funtime.su", "reallyworld.ru") || sameServer("", "funtime.su") || sameServer("1.2.3.4", "9.2.3.5") || !sameServer("1.2.3.4:25565", "1.2.3.4"))
+            throw new IllegalStateException("Gruppen-Wegpunkte: Server");
     }
 
     private static final java.util.Set<String> watching = new java.util.HashSet<>();

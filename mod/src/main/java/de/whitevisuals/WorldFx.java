@@ -3,7 +3,6 @@ package de.whitevisuals;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Random;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
@@ -376,7 +375,7 @@ final class WorldFx {
         }
         if (!settings.enabled("particles") || !settings.on("particles.onhit")) return;
         float boost = crit && settings.enabled("critfx") && settings.on("critfx.particles") ? 1.2f : 1f; // Krit-Effekt: +20 %
-        burst(entity.getEntityPos().add(0, entity.getHeight() * 0.62, 0), Math.round(settings.number("particles.amount") * (crit ? 1.8f : 0.6f) * boost), 1); // Krit sprüht kräftiger
+        burst(entity.getEntityPos().add(0, entity.getHeight() * 0.62, 0), Math.round(settings.number("particles.amount") * (crit ? 2.2f : 1f) * boost), 1); // Krit sprüht kräftiger
     }
 
     private static int shapeKind(String shape, int i) {
@@ -435,9 +434,11 @@ final class WorldFx {
                 case "cards" -> 17;
                 default -> i % 10;
             };
-            sparks.add(new Spark(centre, velocity, System.currentTimeMillis(), kind, size * (0.7 + random.nextDouble() * 0.6), random.nextDouble() * Math.PI * 2, random.nextFloat()));
+            sparks.add(new Spark(centre, velocity, System.currentTimeMillis(), kind, size * (0.5 + Math.pow(random.nextDouble(), 1.6)), random.nextDouble() * Math.PI * 2, random.nextFloat())); // viele kleine, wenige große
+            if (kind != 17 && i % 2 == 0) sparks.add(new Spark(centre, velocity.multiply(0.5 + random.nextDouble() * 0.8).add(random.nextGaussian() * 0.5, random.nextGaussian() * 0.5, random.nextGaussian() * 0.5),
+                System.currentTimeMillis(), 18, size * (0.12 + random.nextDouble() * 0.16), 0, random.nextFloat())); // leuchtender Staub dazwischen
         }
-        if (sparks.size() > 300) sparks.subList(0, sparks.size() - 300).clear();
+        if (sparks.size() > 450) sparks.subList(0, sparks.size() - 450).clear();
     }
 
     void render(WorldRenderContext context) {
@@ -604,6 +605,7 @@ final class WorldFx {
             }
         }
         if (!cards.isEmpty()) drawCards();
+        if (!sprites.isEmpty()) drawSprites();
         if (!runes.isEmpty()) drawRunes();
     }
 
@@ -681,6 +683,42 @@ final class WorldFx {
             }
         }
         cards.clear();
+        buffer = consumers.getBuffer(RenderLayers.eyes(GLOW));
+    }
+
+    /* ---------- Partikel-Bilder: milchige Formen mit weichem Schein, wie die Karten gesammelt gezeichnet (8 x 4 Felder, je Form Körper und darunter Schein) ---------- */
+
+    private record Sprite(int cell, Vec3d at, Vec3d a, Vec3d b, int color, float alpha, float glow) {}
+    private final List<Sprite> sprites = new ArrayList<>();
+    private static final net.minecraft.util.Identifier SPRITES = net.minecraft.util.Identifier.of("whitevisuals", "textures/effect/particles.png");
+
+    /** size = Radius der Form; turn dreht sie in der Bildebene */
+    private void sprite(int cell, Vec3d at, double size, double turn, int color, float alpha, float glow) {
+        alpha *= fxAlpha;
+        double half = size / 0.52; // die Form füllt 52 % ihres Felds (FILL in sprites.py)
+        if (alpha < 0.02f || size < 0.001 || sprites.size() >= 1500 || outside(at.x, at.y, at.z, half * 1.42)) return;
+        double c = Math.cos(turn) * half, s = Math.sin(turn) * half;
+        sprites.add(new Sprite(cell, at, right.multiply(c).add(up.multiply(s)), up.multiply(c).subtract(right.multiply(s)), color, Math.min(1, alpha), Math.min(1, glow)));
+    }
+
+    private void drawSprites() {
+        for (int pass = 0; pass < 3; pass++) { // fester Körper mit Tiefe, Schein, leuchtender Körper
+            VertexConsumer out = consumers.getBuffer(pass == 0 ? RenderLayers.entityTranslucent(SPRITES) : RenderLayers.eyes(SPRITES));
+            for (Sprite sprite : sprites) {
+                float alpha = sprite.alpha * (pass == 1 ? sprite.glow : 1);
+                if (alpha < 0.01f) continue;
+                int rgb = pass == 1 ? sprite.color : Ui.mix(sprite.color, 0xFFFFFF, 0.6f), row = sprite.cell / 8 * 2 + (pass == 1 ? 1 : 0);
+                float u = sprite.cell % 8 / 8f, v = row / 4f;
+                for (int i = 0; i < 4; i++) {
+                    int sx = i == 0 || i == 3 ? -1 : 1, sy = i < 2 ? -1 : 1;
+                    out.vertex(entry, (float) (sprite.at.x + sprite.a.x * sx + sprite.b.x * sy - eye.x), (float) (sprite.at.y + sprite.a.y * sx + sprite.b.y * sy - eye.y),
+                            (float) (sprite.at.z + sprite.a.z * sx + sprite.b.z * sy - eye.z))
+                        .color(rgb >> 16 & 255, rgb >> 8 & 255, rgb & 255, Math.round(alpha * 255)).texture(sx < 0 ? u : u + 0.125f, sy < 0 ? v + 0.25f : v)
+                        .overlay(net.minecraft.client.render.OverlayTexture.DEFAULT_UV).light(0xF000F0).normal(entry, 0, 1, 0);
+                }
+            }
+        }
+        sprites.clear();
         buffer = consumers.getBuffer(RenderLayers.eyes(GLOW));
     }
 
@@ -1359,7 +1397,7 @@ final class WorldFx {
     private void orb(double x, double y, double z, double radius, int rgb, float alpha) {
         alpha *= fxAlpha * fxGlow;
         if (alpha <= 0.002f || outside(x, y, z, radius * 1.42)) return;
-        depthOk = alpha > 0.25f;
+        depthOk = alpha > 0.25f && !halo;
         double ax = right.x * radius, ay = right.y * radius, az = right.z * radius, bx = up.x * radius, by = up.y * radius, bz = up.z * radius;
         textured(x - ax - bx, y - ay - by, z - az - bz, x + ax - bx, y + ay - by, z + az - bz,
             x + ax + bx, y + ay + by, z + az + bz, x - ax + bx, y - ay + by, z - az + bz, rgb, alpha, 0f, 0f, 0.5f, 1f);
@@ -1369,8 +1407,8 @@ final class WorldFx {
      * Die letzten Linienstücke: Ende (3), Seitenvektor (3), Richtung (3), Breite. Setzt ein Stück genau am Ende eines vorigen an, übernimmt es
      * dessen Kante. Kurven werden so ein durchgehendes Band; sonst überlappen sich die Stücke und durchscheinende Ringe wirken gezackt.
      */
-    private final double[][] joints = new double[4][10];
-    private int joint;
+    private final double[][] joints = new double[24][11];
+    private int joint; // nächster Platz im Kreis
 
     private boolean joined(Vec3d from, Vec3d to, double width, double lx, double ly, double lz, double sx, double sy, double sz, int rgb, float alpha) {
         double length = Math.sqrt(lx * lx + ly * ly + lz * lz);
@@ -1381,15 +1419,28 @@ final class WorldFx {
         if (found != null) {
             double ax = found[3], ay = found[4], az = found[5];
             if (ax * sx + ay * sy + az * sz < 0) found = null;
-            else textured(from.x + ax, from.y + ay, from.z + az, to.x + sx, to.y + sy, to.z + sz, to.x - sx, to.y - sy, to.z - sz,
-                from.x - ax, from.y - ay, from.z - az, rgb, alpha, 0.656f, 0f, 0.656f, 1f);
+            else ribbon(from.x + ax, from.y + ay, from.z + az, to.x + sx, to.y + sy, to.z + sz, to.x - sx, to.y - sy, to.z - sz,
+                from.x - ax, from.y - ay, from.z - az, rgb, (float) found[10], alpha);
         }
-        double[] next = found != null ? found : joints[joint++ & 3];
+        double[] next = found != null ? found : joints[joint++ % joints.length];
         next[0] = to.x; next[1] = to.y; next[2] = to.z;
         next[3] = sx; next[4] = sy; next[5] = sz;
         next[6] = lx / length; next[7] = ly / length; next[8] = lz / length;
         next[9] = width;
+        next[10] = alpha;
         return found != null;
+    }
+
+    /** Linienstück, dessen Deckkraft von a–d (first) nach b–c (second) gleitet: Schweife ohne sichtbare Stufen */
+    private void ribbon(double ax, double ay, double az, double bx, double by, double bz, double cx, double cy, double cz,
+                        double dx, double dy, double dz, int rgb, float first, float second) {
+        double ux = cx - ax, uy = cy - ay, uz = cz - az, vx = dx - bx, vy = dy - by, vz = dz - bz;
+        double nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+        if (nx * (eye.x - ax) + ny * (eye.y - ay) + nz * (eye.z - az) >= 0) {
+            vertex(ax, ay, az, rgb, first, lineU, 1); vertex(bx, by, bz, rgb, second, lineU, 1); vertex(cx, cy, cz, rgb, second, lineU, 0); vertex(dx, dy, dz, rgb, first, lineU, 0);
+        } else {
+            vertex(dx, dy, dz, rgb, first, lineU, 0); vertex(cx, cy, cz, rgb, second, lineU, 0); vertex(bx, by, bz, rgb, second, lineU, 1); vertex(ax, ay, az, rgb, first, lineU, 1);
+        }
     }
 
     /** Zieleffekte als Neonröhre: jede Linie bekommt farbigen Schein, milchigen Mantel und einen fast weißen Kern */
@@ -1397,18 +1448,34 @@ final class WorldFx {
     /** Gerade läuft der Schein einer Neonlinie: nicht in den Tiefendurchgang, sonst stanzt er Löcher in Wolken */
     private boolean halo;
 
+    /** Grundweite des Scheins einer Neonlinie (Blöcke) */
+    private double neonWide = 0.13;
+    /** Spalte der Textur für den Querschnitt einer Linie */
+    private float lineU = 0.656f;
+
+    /** Milchiger Dunst entlang einer Strecke: dicht gesetzte runde Leuchtpunkte. Anders als breite Bänder ohne eckige Enden und ohne Zacken in engen Kurven. */
+    private void mist(Vec3d from, Vec3d to, double radius, int rgb, float alpha) {
+        double length = from.distanceTo(to);
+        int count = (int) Math.max(1, Math.min(80, Math.round(length / (radius * 0.4))));
+        float each = (float) Math.min(alpha, 1.5 * alpha * length / count / radius); // zusammen etwa alpha, egal wie dicht
+        for (int i = 0; i < count; i++) {
+            double k = (i + 0.5) / count;
+            orb(from.x + (to.x - from.x) * k, from.y + (to.y - from.y) * k, from.z + (to.z - from.z) * k, radius, rgb, each);
+        }
+    }
+
     /** Linie mit glatten Kanten: quer zur Linie blendet die Textur weich aus (wirkt wie Kantenglättung) */
     private void line(Vec3d from, Vec3d to, double width, int rgb, float alpha) {
         if (neon) {
             neon = false;
-            if (alpha > 0.3f) { // schwache Linien sind schon selbst der Schein einer kräftigen
-                halo = true;
-                if (!bloomByShader) line(from, to, width * 1.8 + 0.12, rgb, 0.16f * alpha); // Shaderpacks legen selbst einen weiten Schein darum
-                line(from, to, width * 1.4 + 0.035, rgb, (bloomByShader ? 0.28f : 0.42f) * alpha);
-                halo = false;
-                rgb = Ui.mix(rgb, 0xFFFFFF, bloomByShader ? 0.15f : 0.55f);
-            }
-            line(from, to, width, rgb, alpha);
+            halo = true;
+            if (!bloomByShader) mist(from, to, width * 1.9 + neonWide, rgb, 0.3f * alpha); // Shaderpacks legen selbst einen weiten Schein darum
+            mist(from, to, width * 1.1 + neonWide * 0.4, Ui.mix(rgb, 0xFFFFFF, bloomByShader ? 0 : 0.35f), (bloomByShader ? 0.35f : 0.55f) * alpha);
+            halo = false;
+            rgb = Ui.mix(rgb, 0xFFFFFF, bloomByShader ? 0.15f : 0.75f);
+            lineU = 0.25f; // Querschnitt des runden Leuchtpunkts: weich statt mit klarer Kante
+            line(from, to, width * 1.5, rgb, alpha);
+            lineU = 0.656f;
             neon = true;
             return;
         }
@@ -1435,7 +1502,7 @@ final class WorldFx {
         depthOk = !halo;
         if (recording == null && joined(from, to, width, lx, ly, lz, sx, sy, sz, rgb, alpha)) return;
         textured(from.x + sx, from.y + sy, from.z + sz, to.x + sx, to.y + sy, to.z + sz, to.x - sx, to.y - sy, to.z - sz,
-            from.x - sx, from.y - sy, from.z - sz, rgb, alpha, 0.656f, 0f, 0.656f, 1f);
+            from.x - sx, from.y - sy, from.z - sz, rgb, alpha, lineU, 0f, lineU, 1f);
     }
 
     /** Umriss einer Gestalt als Kapsel in der Ebene durch ihre Mitte, zur Kamera gedreht; Punkte und Außenrichtungen */
@@ -1593,11 +1660,13 @@ final class WorldFx {
     private double targetClock;
     private long targetClockAt;
     private LivingEntity fxTarget;
-    private float fxFade;
+    private float fxFade, fxHeat;
     private long fxFadeAt;
 
     private void target(LivingEntity target, float tickDelta, long now) {
-        float heat = Stats.hitFade(); // Treffer-Farbe und Tempo klingen weich ab statt hart umzuschalten
+        double passed = targetClockAt == 0 ? 0 : Math.min(0.1, (now - targetClockAt) / 1000.0);
+        fxHeat += (Stats.hitFade() - fxHeat) * (1 - (float) Math.exp(-passed / 0.07)); // Farbe, Tempo und Größe gleiten beim Treffer, statt zu springen
+        float heat = fxHeat;
         int color = Ui.mix(settings.color("targetfx.color"), settings.color("targetfx.hit"), heat);
         int second = Ui.mix(settings.color("targetfx.color2"), Ui.mix(color, 0xFFFFFF, 0.45f), heat);
         double speed = settings.number("targetfx.speed") / 100.0 * (1 + 1.6 * heat);
@@ -1605,7 +1674,7 @@ final class WorldFx {
         Vec3d base = target.getLerpedPos(tickDelta);
         double height = target.getHeight(), radius = Math.max(0.45, target.getWidth() * 0.95) * size;
         // eigene Uhr, die mit dem Tempo weiterläuft: Regler und Treffer ändern nur die Geschwindigkeit, ohne Sprung
-        if (targetClockAt != 0) targetClock += Math.min(0.25, (now - targetClockAt) / 1000.0) * speed;
+        targetClock += passed * speed;
         targetClockAt = now;
         double time = targetClock;
         Vec3d chest = base.add(0, height * 0.55, 0);
@@ -1642,7 +1711,7 @@ final class WorldFx {
                         double angle = phase - s * 0.06;
                         Vec3d p = chest.add(new Vec3d(Math.cos(angle) * radius * 1.55, 0, Math.sin(angle) * radius * 1.55).rotateX((float) tilt).rotateY((float) turn));
                         float fade = 1 - s / 30f;
-                        if (previous != null) line(previous, p, (0.16 * fade + 0.03) * size, Ui.mix(color, second, 1 - fade), fade);
+                        if (previous != null) line(previous, p, (0.16 * fade + 0.03) * size * Math.sqrt(Math.min(1, (s + 1) / 8.0)), Ui.mix(color, second, 1 - fade), fade); // vorn rund statt abgeschnitten
                         if (s == 0) {
                             orb(p, 0.26 * size, color, 0.55f);
                             orb(p, 0.08 * size, 0xFFFFFF, 0.95f);
@@ -1673,7 +1742,7 @@ final class WorldFx {
                 for (int ring = 0; ring < 3; ring++) {
                     double phase = (time * 0.55 + ring / 3.0) % 1.0;
                     double offset = (0.03 + phase * 0.34) * size;
-                    float alpha = (float) (1 - phase) * 0.9f;
+                    float alpha = (float) ((1 - phase) * smooth(Math.min(1, phase / 0.22))) * 0.9f; // taucht weich auf, sonst springt jede Runde
                     List<Vec3d[]> path = capsule(base.add(0, height / 2, 0), half + offset, height + offset * 2);
                     for (int i = 0; i < path.size() - 1; i++) {
                         line(path.get(i)[0], path.get(i + 1)[0], 0.035 * size, Ui.mix(color, second, (float) phase), alpha);
@@ -1693,7 +1762,7 @@ final class WorldFx {
                     Vec3d axis = new Vec3d(Math.sin(turn) * 0.35, 1, Math.cos(turn) * 0.35).normalize();
                     int tone = Ui.mix(color, second, (float) lane);
                     shard(centre, axis, turn, (0.2 + 0.12 * ((i * 0.37) % 1)) * size, tone, glow);
-                    if (glow && (now / 90 + i * 7) % 23 == 0) orb(centre.add(axis.multiply(0.25 * size)), 0.12 * size, 0xFFFFFF, 0.9f); // Funkeln
+                    if (glow) orb(centre.add(axis.multiply(0.25 * size)), 0.12 * size, 0xFFFFFF, 0.9f * (float) Math.pow(Math.max(0, Math.sin(time * 2.1 + i * 1.9)), 16)); // Funkeln
                 }
             }
             case "cards" -> { // Spielkarten kreisen auf mehreren Höhen um den Körper und taumeln dabei
@@ -1722,9 +1791,9 @@ final class WorldFx {
                     double life = (i * 0.618034 + time * 0.72) % 1;
                     double lift = rain ? height * (0.55 - life) : Math.sin(phase * 2) * height * 0.19;
                     Vec3d axis = new Vec3d(Math.cos(phase), 0, Math.sin(phase));
-                    Vec3d at = chest.add(axis.multiply(radius * (1.2 + Stats.hitFade() * 0.35))).add(0, lift, 0);
+                    Vec3d at = chest.add(axis.multiply(radius * (1.2 + heat * 0.35))).add(0, lift, 0);
                     double scale = size * (rain ? Math.sin(Math.PI * life) : 0.8 + 0.2 * Math.cos(phase * 3));
-                    int tone = Ui.mix(color, second, (float) life);
+                    int tone = Ui.mix(color, second, (float) (rain ? life : 0.5 + 0.5 * Math.cos(Math.PI * 2 * life)));
                     crystal(at, rain ? new Vec3d(0, 1, 0) : axis, 0.16 * scale, tone);
                     if (settings.on("targetfx.glow")) orb(at, 0.36 * scale, tone, 0.22f);
                 }
@@ -1769,9 +1838,9 @@ final class WorldFx {
                     Vec3d alongX = p.add(right.multiply(-sx * arm)), alongY = p.add(up.multiply(-sy * arm));
                     int tone = Ui.mix(color, second, corner / 3f);
                     for (Vec3d end : new Vec3d[] {alongX, alongY}) {
-                        line(p, end, 0.2 * size, tone, 0.25f);
-                        line(p, end, 0.075 * size, Ui.mix(tone, 0xFFFFFF, 0.5f), 1f);
+                        line(p, end, 0.05 * size, Ui.mix(tone, 0xFFFFFF, 0.3f), 1f);
                     }
+                    orb(p, 0.08 * size, Ui.mix(tone, 0xFFFFFF, 0.3f), 0.9f); // runde Ecke
                     // kleiner Pfeil innen an der Ecke, zur Mitte gerichtet
                     Vec3d inward = right.multiply(-sx).add(up.multiply(-sy)).normalize();
                     Vec3d tip = p.add(inward.multiply(arm * 1.15)), back = p.add(inward.multiply(arm * 0.6));
@@ -1800,9 +1869,9 @@ final class WorldFx {
                     Vec3d previous = null;
                     for (int i = 0; i <= 60; i++) {
                         double u = i / 60.0, a = u * Math.PI * 4.5 + time * 2.4 + strand * Math.PI;
-                        double twistRadius = radius * (0.86 + 0.16 * Math.sin(u * Math.PI) + Stats.hitFade() * 0.28);
+                        double twistRadius = radius * (0.86 + 0.16 * Math.sin(u * Math.PI) + heat * 0.28);
                         Vec3d point = base.add(Math.cos(a) * twistRadius, u * height, Math.sin(a) * twistRadius);
-                        if (previous != null) line(previous, point, 0.022 * size, Ui.mix(color, second, (float) (strand == 0 ? u : 1 - u)), (float) (0.35 + 0.65 * Math.sin(Math.PI * u)));
+                        if (previous != null) line(previous, point, 0.022 * size, Ui.mix(color, second, (float) (strand == 0 ? u : 1 - u)), (float) Math.pow(Math.sin(Math.PI * u), 0.7)); // Enden laufen aus
                         previous = point;
                     }
                 }
@@ -1830,23 +1899,22 @@ final class WorldFx {
                 for (int i = 0; i < 8; i++) {
                     for (int bit = 1; bit < 8; bit <<= 1) {
                         if ((i & bit) != 0) continue; // jede Kante einmal: von der Ecke ohne dieses Bit zur Ecke mit
-                        line(corners[i], corners[i | bit], 0.16 * size, Ui.mix(color, second, i / 7f), 0.22f);
-                        line(corners[i], corners[i | bit], 0.045 * size, 0xFFFFFF, 0.9f);
+                        line(corners[i], corners[i | bit], 0.045 * size, Ui.mix(color, second, i / 7f), 0.95f);
                     }
                     orb(corners[i], 0.12 * size, color, 0.75f);
                 }
             }
             default -> { // „ghosts“: drei milchige Neon-Lichter mit dickem Schweif auf gekippten Bahnen
                 for (int ghost = 0; ghost < 3; ghost++) {
-                    for (int step = 0; step < 34; step++) {
-                        double t = time * 3.1 - step * 0.062 + ghost * Math.PI * 2 / 3;
+                    for (int step = 0; step < 72; step++) { // dicht genug, dass der Schweif keine Perlen zeigt
+                        double t = time * 3.1 - step * 0.031 + ghost * Math.PI * 2 / 3;
                         double y = chest.y + Math.sin(t * 0.8 + ghost * 2.1) * height * 0.36;
                         Vec3d p = new Vec3d(base.x + Math.cos(t) * radius * 1.1, y, base.z + Math.sin(t) * radius * 1.1);
-                        float fade = 1 - step / 34f;
+                        float fade = 1 - step / 72f;
                         double fat = size * (0.3 + 0.7 * fade);
-                        orb(p, 0.4 * fat, color, 0.2f * fade); // farbiger Saum
-                        orb(p, 0.23 * fat, Ui.mix(Ui.mix(color, second, 1 - fade), 0xFFFFFF, 0.45f), 0.42f * fade); // milchiger Körper
-                        if (step < 24) orb(p, 0.12 * fat, 0xFFFFFF, 0.55f * fade); // weißer Kern
+                        orb(p, 0.42 * fat, color, 0.11f * fade); // farbiger Saum
+                        orb(p, 0.23 * fat, Ui.mix(Ui.mix(color, second, 1 - fade), 0xFFFFFF, 0.5f), 0.25f * fade); // milchiger Körper
+                        orb(p, 0.13 * fat, 0xFFFFFF, 0.36f * fade * fade); // weißer Kern
                     }
                 }
             }
@@ -2287,13 +2355,8 @@ final class WorldFx {
             float left = Math.min(1, (Waypoints.QUICK_MS - (now - quick.at())) / 1000f);
             ping(quick.point().pos(), color, labels ? waypoint : null, now, now - quick.at(), left);
         }
-        Online online = OnlineClient.online;
-        if (!settings.on("waypoints.friends") || online == null || online.waypoints.isEmpty()) return;
         int friends = settings.color("waypoints.friendcolor");
-        String dimension = client.world.getRegistryKey().getValue().toString();
-        var server = client.getCurrentServerEntry();
-        for (Online.Waypoint shared : online.waypoints) {
-            if (!shared.dimension().equals(dimension) || !shared.server().isEmpty() && (server == null || !server.address.equalsIgnoreCase(shared.server()))) continue;
+        for (Online.Waypoint shared : OnlineClient.groupPoints(client)) {
             Vec3d at = Vec3d.ofBottomCenter(new net.minecraft.util.math.BlockPos(shared.x(), shared.y(), shared.z()));
             long age = now - shared.at();
             if (shared.quick()) {
@@ -2840,26 +2903,20 @@ final class WorldFx {
             }
             return;
         }
-        if (mote.kind == 29 || mote.kind == 30) { // Stern (fünf Zacken) und Stern 2 (vierstrahliges Funkeln)
-            int points = mote.kind == 29 ? 5 : 4;
-            Vec3d previous = null;
-            for (int i = 0; i <= points * 2; i++) {
-                double an = Math.PI * i / points + turn, r = i % 2 == 0 ? s : s * (mote.kind == 29 ? 0.42 : 0.18);
-                Vec3d point = p.add(a.multiply(Math.sin(an) * r)).add(b.multiply(Math.cos(an) * r));
-                if (previous != null) line(previous, point, 0.03 * s / 0.12, light, fade);
-                previous = point;
-            }
-            return;
-        }
-        if (mote.kind == 32) { // Funkeln: gefüllter Vierstrahl-Stern mit weißem Kern und weitem farbigen Schein
-            orb(p, s * 2.6, color, 0.22f * fade);
-            for (int arm = 0; arm < 2; arm++) {
-                Vec3d along = arm == 0 ? b : a, across = arm == 0 ? a : b;
-                double len = s * (arm == 0 ? 1.25 : 0.95), w = s * 0.16;
-                quad(p.add(along.multiply(len)), p.add(across.multiply(w)), p.subtract(along.multiply(len)), p.subtract(across.multiply(w)), color, 0.9f * fade, 0.9f * fade);
-                quad(p.add(along.multiply(len * 0.7)), p.add(across.multiply(w * 0.45)), p.subtract(along.multiply(len * 0.7)), p.subtract(across.multiply(w * 0.45)), 0xFFFFFF, fade, fade);
-            }
-            orb(p, s * 0.35, 0xFFFFFF, fade);
+        int cell = switch (mote.kind) { // Feld in particles.png
+            case 20 -> 1; // Herz
+            case 21 -> 7; // Krone
+            case 22 -> 8; // Dollar
+            case 23 -> 9; // Blitz
+            case 24 -> 2; // Raute
+            case 25 -> 5; // Dreieck
+            case 26 -> 10; // Schneeflocke
+            case 29 -> 0; // Stern
+            case 30, 32 -> 11; // vierstrahliges Funkeln
+            default -> -1;
+        };
+        if (cell >= 0) {
+            sprite(cell, p, s * (mote.kind == 32 ? 1.25 : 1), turn, color, fade, (float) glow);
             return;
         }
         if (mote.kind == 33) { // Schwert: dunkle Klinge mit hellem Leuchtrand, schräg wie ein Symbol
@@ -2879,41 +2936,7 @@ final class WorldFx {
             orb(p, s * 1.6, color, 0.4f * fade);
             return;
         }
-        double[] pts = switch (mote.kind) {
-            case 20 -> heartPoints();
-            case 21 -> new double[] {-1, -0.6, -1, 0.5, -0.5, 0, 0, 0.7, 0.5, 0, 1, 0.5, 1, -0.6, -1, -0.6};
-            case 22 -> new double[] {0.6, 0.6, 0, 0.75, -0.6, 0.45, -0.5, 0.1, 0.5, -0.1, 0.6, -0.45, 0, -0.75, -0.6, -0.6};
-            case 23 -> new double[] {0.15, 1, -0.35, 0.05, 0.2, 0.05, -0.15, -1};
-            case 24 -> new double[] {0, 1, 0.7, 0, 0, -1, -0.7, 0, 0, 1};
-            case 25 -> new double[] {0, 0.9, 0.8, -0.6, -0.8, -0.6, 0, 0.9};
-            case 27 -> new double[] {-1, 0, 1, 0};
-            default -> new double[] {};
-        };
-        for (int i = 0; i + 3 < pts.length; i += 2) {
-            Vec3d from = p.add(a.multiply(pts[i] * s)).add(b.multiply(pts[i + 1] * s)), to = p.add(a.multiply(pts[i + 2] * s)).add(b.multiply(pts[i + 3] * s));
-            line(from, to, 0.035 * s / 0.12, light, fade);
-        }
-        if (mote.kind == 22) line(p.add(b.multiply(s)), p.add(b.multiply(-s)), 0.03 * s / 0.12, light, fade);
-        if (mote.kind == 26) for (int arm = 0; arm < 3; arm++) { // Flocke: drei Achsen mit Ästchen
-            double an = arm * Math.PI / 3;
-            Vec3d dir = a.multiply(Math.cos(an)).add(b.multiply(Math.sin(an))).multiply(s);
-            line(p.subtract(dir), p.add(dir), 0.03 * s / 0.12, light, fade);
-            for (int side = -1; side <= 1; side += 2) {
-                Vec3d twig = a.multiply(Math.cos(an + side * 0.9)).add(b.multiply(Math.sin(an + side * 0.9))).multiply(s * 0.35);
-                line(p.add(dir.multiply(0.55)), p.add(dir.multiply(0.55)).add(twig), 0.022 * s / 0.12, light, fade);
-                line(p.subtract(dir.multiply(0.55)), p.subtract(dir.multiply(0.55)).subtract(twig), 0.022 * s / 0.12, light, fade);
-            }
-        }
-    }
-
-    private static double[] heartPoints() {
-        double[] pts = new double[42];
-        for (int i = 0; i <= 20; i++) {
-            double t = Math.PI * 2 * i / 20;
-            pts[i * 2] = 16 * Math.pow(Math.sin(t), 3) / 17;
-            pts[i * 2 + 1] = (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 17;
-        }
-        return pts;
+        if (mote.kind == 27) line(p.subtract(a.multiply(s)), p.add(a.multiply(s)), 0.035 * s / 0.12, light, fade);
     }
 
     /** Durchscheinender Würfel: zarte Flächen, helle Kanten und ein weicher Schein */
@@ -3946,6 +3969,11 @@ final class WorldFx {
      * innen ein Kern; dreht sich um die eigene Achse (turn)
      */
     private void shard(Vec3d centre, Vec3d axis, double turn, double size, int color, boolean glow) {
+        neon = false; // feine Kanten statt Röhren, die Milch kommt aus den runden Lichtern
+        if (glow) {
+            for (int i = -1; i <= 3; i++) orb(centre.add(axis.multiply(size * i * 0.42)), size * (0.75 - 0.09 * Math.abs(i - 0.5)), Ui.mix(color, 0xFFFFFF, 0.4f), bloomByShader ? 0.08f : 0.2f);
+            color = Ui.mix(color, 0xFFFFFF, 0.3f);
+        }
         Vec3d side = axis.crossProduct(new Vec3d(0, 0, 1));
         if (side.lengthSquared() < 1e-6) side = new Vec3d(1, 0, 0);
         side = side.normalize();
@@ -3967,7 +3995,8 @@ final class WorldFx {
             line(a, b, size * 0.025, Ui.mix(color, 0xFFFFFF, 0.5f), 0.6f);
         }
         orb(centre.add(axis.multiply(size * 0.3)), size * 0.35, 0xFFFFFF, 0.45f); // heller Kern
-        if (glow) orb(centre, size * 2.2, color, 0.16f);
+        if (glow) orb(centre.add(axis.multiply(size * 0.3)), size * 2.4, color, 0.2f);
+        neon = glow;
     }
 
     /**
@@ -3978,15 +4007,16 @@ final class WorldFx {
         int count = Math.round(settings.number("targetfx.crystals"));
         String style = settings.get("targetfx.crystalstyle");
         boolean glow = settings.on("targetfx.glow");
-        double burst = 1 + 0.35 * Stats.hitFade(); // beim Treffer springen die Kristalle kurz nach außen
+        double burst = 1 + 0.35 * fxHeat; // beim Treffer springen die Kristalle kurz nach außen
         double spin = settings.number("targetfx.spin") / 100.0;
         Vec3d toEye = eye.subtract(chest).normalize();
         for (int i = 0; i < count; i++) {
             // gleichmäßig auf der Kugel (Fibonacci), dann langsam um die Hochachse gedreht
-            double y = 1 - 2 * (i + 0.5) / count, ring = Math.sqrt(1 - y * y), a = i * 2.39996 + time * 0.6 * spin;
+            double y = 1 - 2 * (i + 0.5) / count, ring = Math.sqrt(1 - y * y), a = i * 2.39996 + time * 0.6 * spin, grow = 1;
             if (style.equals("prismhelix")) {
                 y = 2 * ((i / (double) count + time * 0.16 * spin) % 1) - 1;
                 ring = 1;
+                grow = smooth(Math.min(1, (1 - Math.abs(y)) * 4)); // wächst unten heraus und schrumpft oben weg
                 a = y * 4.7 + (i % 2) * Math.PI + time * spin;
             } else if (style.equals("corona")) {
                 a = i * Math.PI * 2 / count + time * spin;
@@ -3996,7 +4026,7 @@ final class WorldFx {
             double far = radius * 1.45 * burst * (1 + 0.06 * Math.sin(time * 2 + i));
             Vec3d out = new Vec3d(Math.cos(a) * ring, y * Math.max(0.9, height * 0.55 / Math.max(0.3, radius)), Math.sin(a) * ring).normalize();
             Vec3d centre = chest.add(out.x * far, out.y * height * 0.6 * burst, out.z * far);
-            double length = (0.16 + 0.07 * ((i * 0.618) % 1)) * size;
+            double length = (0.16 + 0.07 * ((i * 0.618) % 1)) * size * grow;
             int tone = Ui.mix(color, second, (float) ((i * 0.37) % 1) * 0.6f);
             if (style.equals("shards") || style.equals("prismhelix") || style.equals("corona")) {
                 crystal(centre, out, length * 1.3, tone);
@@ -4017,8 +4047,7 @@ final class WorldFx {
                 }
                 case "solid" -> quad(tip, centre.add(side), tail, centre.subtract(side), tone, 0.95f, 0.85f);
                 default -> { // Neon: farbiger Schein, darin ein fast weißer Kern
-                    Vec3d wide = side.multiply(1.7);
-                    quad(tip.add(out.multiply(length * 0.4)), centre.add(wide), tail.subtract(out.multiply(length * 0.3)), centre.subtract(wide), tone, 0.35f, 0.18f);
+                    orb(centre, length * 1.25, Ui.mix(tone, 0xFFFFFF, 0.3f), 0.5f);
                     quad(tip, centre.add(side), tail, centre.subtract(side), Ui.mix(tone, 0xFFFFFF, 0.75f), 1f, 0.9f);
                 }
             }
@@ -4029,7 +4058,7 @@ final class WorldFx {
             float show = 1;
             if (whirlMode.equals("onhit")) { // nur nach einem Schlag, dann weich aus
                 float k = (now - Stats.lastHitTime()) / Math.max(1f, settings.number("targetfx.whirlduration"));
-                show = k >= 1 ? 0 : 1 - k * k;
+                show = k >= 1 ? 0 : (1 - k * k) * Math.min(1, (now - Stats.lastHitTime()) / 120f);
             }
             if (show > 0.01f) whirl(chest.add(toEye.multiply(Math.max(0.3, target.getWidth() * 0.6))), toEye, radius * settings.number("targetfx.whirlsize") / 100.0 * (0.6 + 0.4 * show),
                 time * settings.number("targetfx.whirlspeed") / 100.0, size, settings.color("targetfx.whirlcolor"), color, Math.round(settings.number("targetfx.whirlarms")), show);
@@ -4066,12 +4095,15 @@ final class WorldFx {
         Vec3d other = axis.crossProduct(side).normalize().multiply(size * 0.34);
         Vec3d tip = centre.add(axis.multiply(size)), tail = centre.subtract(axis.multiply(size * 0.7));
         Vec3d[] ring = {centre.add(side), centre.add(other), centre.subtract(side), centre.subtract(other)};
+        if (neon) { // milchiges Glas: heller Körper, weicher Kern
+            orb(centre, size * 0.95, Ui.mix(color, 0xFFFFFF, 0.55f), bloomByShader ? 0.15f : 0.4f);
+            color = Ui.mix(color, 0xFFFFFF, 0.32f);
+        }
         for (int i = 0; i < 4; i++) {
             Vec3d a = ring[i], b = ring[(i + 1) % 4];
             float shade = 0.5f + 0.12f * i;
             quad(tip, tip, a, b, color, shade, shade * 0.75f);
             quad(tail, tail, b, a, color, shade * 0.7f, shade * 0.6f);
-            if (neon) line(a, tip, size * 0.05, Ui.mix(color, 0xFFFFFF, 0.4f), 0.28f);
         }
         if (neon) orb(centre, size * 1.7, color, bloomByShader ? 0.12f : 0.3f);
     }
@@ -6176,154 +6208,79 @@ final class WorldFx {
         boolean ash = sparkMode.equals("ash");
         float glow = settings.number("particles.glow") / 100f;
         Paint paint = paint("particles", now);
-        for (Iterator<Spark> iterator = sparks.iterator(); iterator.hasNext();) {
-            Spark spark = iterator.next();
-            double age = (now - spark.born) / 1000.0;
-            if (age > life) {
-                iterator.remove();
-                continue;
-            }
-            double t = age / life;
-            int color = paint.of(Ui.mix(first, last, spark.tone), spark.tone);
-            if (ash) color = Ui.mix(color, 0x6A6A70, 0.55f + 0.3f * (float) (age / life)); // Asche: ergraut beim Fallen
-            Vec3d p = sparkAt(spark, age, life, gravity);
-            float fade = (float) Math.min(1, (1 - t) * 1.8) * (float) Math.min(1, t * 12 + 0.3);
-            double s = 0.075 * spark.size * (0.55 + 0.45 * (1 - t));
-            double turn = age * 5 + spark.spin;
-            if (spark.kind == 17) { // Spielkarte, taumelt im Flug
-                card(p, new org.joml.Quaternionf().rotateY((float) (turn * 0.8)).rotateX((float) (turn * 1.1 + spark.tone * 6)), 0.13 * spark.size, (int) (spark.tone * 7), fade);
-                if (glow > 0) orb(p, 0.2 * spark.size, color, 0.22f * fade * glow);
-                continue;
-            }
-            if (spark.kind >= 12) { // Umriss-Formen, zur Kamera gedreht
-                Vec3d a = right.multiply(Math.cos(turn * 0.3)).add(up.multiply(Math.sin(turn * 0.3))), b = up.multiply(Math.cos(turn * 0.3)).subtract(right.multiply(Math.sin(turn * 0.3)));
-                double k = s * 1.4;
-                double[] pts = switch (spark.kind) {
-                    case 12 -> new double[] {-1, -0.6, -1, 0.5, -0.5, 0, 0, 0.7, 0.5, 0, 1, 0.5, 1, -0.6, -1, -0.6}; // Krone
-                    case 13 -> new double[] {0.6, 0.6, 0, 0.75, -0.6, 0.45, -0.5, 0.1, 0.5, -0.1, 0.6, -0.45, 0, -0.75, -0.6, -0.6}; // S des Dollars
-                    case 14 -> new double[] {0.15, 1, -0.35, 0.05, 0.2, 0.05, -0.15, -1}; // Blitz
-                    case 15 -> new double[] {}; // Schneeflocke unten
-                    default -> new double[] {-1, 0, 1, 0}; // Linie
-                };
-                for (int i = 0; i + 3 < pts.length; i += 2) {
-                    Vec3d from = p.add(a.multiply(pts[i] * k)).add(b.multiply(pts[i + 1] * k)), to = p.add(a.multiply(pts[i + 2] * k)).add(b.multiply(pts[i + 3] * k));
-                    line(from, to, 0.05 * spark.size, color, 0.25f * fade * glow);
-                    line(from, to, 0.016 * spark.size, Ui.mix(color, 0xFFFFFF, 0.4f), fade);
-                }
-                if (spark.kind == 13) line(p.add(b.multiply(k)), p.add(b.multiply(-k)), 0.014 * spark.size, Ui.mix(color, 0xFFFFFF, 0.4f), fade);
-                if (spark.kind == 15) for (int arm = 0; arm < 3; arm++) {
-                    double an = arm * Math.PI / 3;
-                    Vec3d dir = a.multiply(Math.cos(an)).add(b.multiply(Math.sin(an))).multiply(k);
-                    line(p.subtract(dir), p.add(dir), 0.016 * spark.size, Ui.mix(color, 0xFFFFFF, 0.5f), fade);
-                    Vec3d side = a.multiply(Math.cos(an + 1.2)).add(b.multiply(Math.sin(an + 1.2))).multiply(k * 0.3);
-                    line(p.add(dir.multiply(0.6)), p.add(dir.multiply(0.6)).add(side), 0.012 * spark.size, color, fade);
-                }
-                continue;
-            }
-            switch (spark.kind) {
-                case 0 -> { // Drahtgitter-Würfel
-                    Vec3d x = new Vec3d(Math.cos(turn), 0, Math.sin(turn)).multiply(s), z = new Vec3d(-Math.sin(turn), 0, Math.cos(turn)).multiply(s), y = new Vec3d(0, s, 0);
-                    Vec3d[] c = new Vec3d[8];
-                    for (int i = 0; i < 8; i++) c[i] = p.add(x.multiply((i & 1) == 0 ? -1 : 1)).add(y.multiply((i & 2) == 0 ? -1 : 1)).add(z.multiply((i & 4) == 0 ? -1 : 1));
-                    for (int i = 0; i < 8; i++) for (int bit : CUBE_BITS) if ((i & bit) == 0) line(c[i], c[i | bit], 0.016, color, fade);
-                }
-                case 1 -> { // Raute
-                    Vec3d x = new Vec3d(Math.cos(turn), 0, Math.sin(turn)).multiply(s), z = new Vec3d(-Math.sin(turn), 0, Math.cos(turn)).multiply(s);
-                    Vec3d[] ring = {p.add(x), p.add(z), p.subtract(x), p.subtract(z)};
-                    Vec3d top = p.add(0, s * 1.7, 0), bottom = p.subtract(0, s * 1.7, 0);
-                    for (int i = 0; i < 4; i++) {
-                        quad(top, top, ring[i], ring[(i + 1) % 4], color, 0.35f * fade, 0.2f * fade);
-                        line(ring[i], top, 0.014, color, fade);
-                        line(ring[i], bottom, 0.014, color, fade);
-                    }
-                }
-                case 2 -> { // fünfzackiger Stern, zur Kamera gedreht
-                    Vec3d previous = null;
-                    for (int i = 0; i <= 10; i++) {
-                        double a = turn + Math.PI * i / 5, r = (i % 2 == 0 ? 1.6 : 0.65) * s;
-                        Vec3d point = p.add(right.multiply(Math.cos(a) * r)).add(up.multiply(Math.sin(a) * r));
-                        if (previous != null) {
-                            quad(p, p, point, previous, color, 0.3f * fade, 0.12f * fade);
-                            line(previous, point, 0.016, Ui.mix(color, 0xFFFFFF, 0.35f), fade);
-                        }
-                        previous = point;
-                    }
-                }
-                case 3 -> { // Kreis
-                    for (int i = 0; i < 20; i++) {
-                        double a = Math.PI * 2 * i / 20, b = Math.PI * 2 * (i + 1) / 20, r = s * 1.3;
-                        line(p.add(right.multiply(Math.cos(a) * r)).add(up.multiply(Math.sin(a) * r)), p.add(right.multiply(Math.cos(b) * r)).add(up.multiply(Math.sin(b) * r)), 0.016, color, fade);
-                    }
-                }
-                case 4 -> { // Splitter: scharfes, drehendes Dreieck mit hellen Kanten
-                    Vec3d along = new Vec3d(Math.cos(turn), 0.5 * Math.sin(turn * 1.3), Math.sin(turn)).normalize();
-                    Vec3d across = along.crossProduct(new Vec3d(Math.sin(turn * 0.7), 1, 0)).normalize();
-                    Vec3d tip = p.add(along.multiply(s * 2.2)), left = p.subtract(along.multiply(s * 0.8)).add(across.multiply(s * 0.75)),
-                        rightPoint = p.subtract(along.multiply(s * 0.8)).subtract(across.multiply(s * 0.75));
-                    quad(tip, left, rightPoint, rightPoint, color, 0.65f * fade, 0.35f * fade);
-                    int edge = Ui.mix(color, 0xFFFFFF, 0.55f);
-                    line(tip, left, 0.014, edge, fade);
-                    line(left, rightPoint, 0.014, edge, 0.7f * fade);
-                    line(rightPoint, tip, 0.014, edge, fade);
-                }
-                case 6 -> { // Herz, zur Kamera gedreht, gefüllt mit heller Kante
-                    Vec3d previous = null;
-                    for (int i = 0; i <= 24; i++) {
-                        double h = Math.PI * 2 * i / 24;
-                        double hx = 16 * Math.pow(Math.sin(h), 3) / 16, hy = (13 * Math.cos(h) - 5 * Math.cos(2 * h) - 2 * Math.cos(3 * h) - Math.cos(4 * h)) / 16;
-                        Vec3d point = p.add(right.multiply(hx * s * 1.4)).add(up.multiply(hy * s * 1.4));
-                        if (previous != null) {
-                            quad(p, p, point, previous, color, 0.45f * fade, 0.3f * fade);
-                            line(previous, point, 0.014, Ui.mix(color, 0xFFFFFF, 0.4f), fade);
-                        }
-                        previous = point;
-                    }
-                }
-                case 7 -> { // Funkenstrich: kurzer, sehr heller Strich in Flugrichtung
-                    Vec3d back = sparkAt(spark, Math.max(0, age - 0.05), life, gravity);
-                    line(back, p, 0.02 + s * 0.2, Ui.mix(color, 0xFFFFFF, 0.6f), fade);
-                    line(back, p, s * 0.8, color, 0.3f * fade);
-                }
-                case 8 -> { // kleiner Ring, der sich im Raum dreht
-                    Vec3d axisA = new Vec3d(Math.cos(turn), Math.sin(turn * 0.7) * 0.5, Math.sin(turn)).normalize();
-                    Vec3d axisB = axisA.crossProduct(new Vec3d(0, 1, 0.3)).normalize();
-                    Vec3d previous = null;
-                    for (int i = 0; i <= 18; i++) {
-                        double h = Math.PI * 2 * i / 18;
-                        Vec3d point = p.add(axisA.multiply(Math.cos(h) * s * 1.4)).add(axisB.multiply(Math.sin(h) * s * 1.4));
-                        if (previous != null) line(previous, point, 0.016, color, fade);
-                        previous = point;
-                    }
-                }
-                case 10, 11 -> { // Musiknote oder Schriftzeichen: schwebt, pendelt sanft, ohne Leuchtpunkt in der Mitte
-                    symbol(spark.kind == 10, (int) (spark.spin * 1000), p, s * 4.2, Math.sin(age * 3 + spark.spin) * 0.35, color, fade);
-                    if (glow > 0) orb(p, s * 3.2, color, 0.22f * glow * fade);
-                    continue;
-                }
-                case 9 -> { // gefülltes Dreieck, das sich zur Kamera dreht
-                    Vec3d[] corner = new Vec3d[3];
-                    for (int i = 0; i < 3; i++) {
-                        double h = turn + i * 2.094;
-                        corner[i] = p.add(right.multiply(Math.cos(h) * s * 1.5)).add(up.multiply(Math.sin(h) * s * 1.5));
-                    }
-                    quad(corner[0], corner[1], corner[2], corner[2], color, 0.55f * fade, 0.35f * fade);
-                    for (int i = 0; i < 3; i++) line(corner[i], corner[(i + 1) % 3], 0.014, Ui.mix(color, 0xFFFFFF, 0.5f), fade);
-                }
-                default -> { // Lichtbogen: leuchtender Schweif entlang der Flugbahn
-                    Vec3d previous = p;
-                    for (int j = 1; j <= 12; j++) {
-                        double back = age - j * 0.016;
-                        if (back < 0) break;
-                        Vec3d point = sparkAt(spark, back, life, gravity);
-                        float k = 1 - j / 12f;
-                        line(previous, point, s * 0.55 * k + 0.008, Ui.mix(color, 0xFFFFFF, 0.3f * k), fade * k);
-                        previous = point;
-                    }
-                }
-            }
-            if (glow > 0) orb(p, s * 2.6, color, 0.28f * glow * fade);
-            orb(p, s * 0.45, 0xFFFFFF, 0.75f * fade);
+        neonWide = 0.045;
+        try {
+            sparks.removeIf(spark -> (now - spark.born) / 1000.0 > life);
+            for (Spark spark : sparks) spark(spark, (now - spark.born) / 1000.0, life, gravity, first, last, ash, glow, paint);
+        } finally {
+            neon = false;
+            neonWide = 0.13;
         }
+    }
+
+    private void spark(Spark spark, double age, double life, double gravity, int first, int last, boolean ash, float glow, Paint paint) {
+        double t = age / life;
+        neon = glow > 0 && (spark.kind == 5 || spark.kind == 7 || spark.kind == 16); // Striche als milchige Neonröhre
+        int color = paint.of(Ui.mix(first, last, spark.tone), spark.tone);
+        if (ash) color = Ui.mix(color, 0x6A6A70, 0.55f + 0.3f * (float) (age / life)); // Asche: ergraut beim Fallen
+        Vec3d p = sparkAt(spark, age, life, gravity);
+        float fade = (float) Math.min(1, (1 - t) * 1.8) * (float) Math.min(1, t * 12 + 0.3);
+        double s = 0.075 * spark.size * (0.55 + 0.45 * (1 - t));
+        double turn = age * 5 + spark.spin;
+        if (spark.kind == 17) { // Spielkarte, taumelt im Flug
+            card(p, new org.joml.Quaternionf().rotateY((float) (turn * 0.8)).rotateX((float) (turn * 1.1 + spark.tone * 6)), 0.13 * spark.size, (int) (spark.tone * 7), fade);
+            if (glow > 0) orb(p, 0.2 * spark.size, color, 0.22f * fade * glow);
+            return;
+        }
+        int sprite = switch (spark.kind) { // Feld in particles.png (mod/tools/sprites.py)
+            case 1 -> 2; // Raute
+            case 2 -> 0; // Stern
+            case 3, 18 -> 3; // Kreis, Staub
+            case 4 -> 4; // Splitter
+            case 6 -> 1; // Herz
+            case 8 -> 6; // Ring
+            case 9 -> 5; // Dreieck
+            case 12 -> 7; // Krone
+            case 13 -> 8; // Dollar
+            case 14 -> 9; // Blitz
+            case 15 -> 10; // Schneeflocke
+            default -> -1;
+        };
+        if (sprite >= 0) {
+            boolean round = spark.kind == 3 || spark.kind == 18;
+            double sway = spark.kind == 6 || spark.kind == 12 || spark.kind == 13 || spark.kind == 14 ? Math.sin(age * 2.4 + spark.spin) * 0.45 : round ? 0 : spark.spin + age * (spark.tone < 0.5f ? 1.5 : -1.5);
+            double pop = 1 - Math.pow(1 - Math.min(1, age / 0.14), 3); // ploppt weich auf
+            sprite(sprite, p, 0.115 * spark.size * pop * (0.45 + 0.55 * Math.min(1, (1 - t) * 1.7)), sway, color, fade, glow);
+            return;
+        }
+        switch (spark.kind) {
+            case 0 -> glassCube(p, s * 0.95, turn * 0.5, 0.5 + turn * 0.3, color, fade);
+            case 7 -> { // Funkenstrich: kurzer, sehr heller Strich in Flugrichtung
+                Vec3d back = sparkAt(spark, Math.max(0, age - 0.09), life, gravity);
+                line(back, p, 0.02 + s * 0.35, color, fade);
+            }
+            case 16 -> { // Linie: kurze Neonröhre
+                Vec3d along = right.multiply(Math.cos(turn * 0.3)).add(up.multiply(Math.sin(turn * 0.3))).multiply(s * 1.5);
+                line(p.subtract(along), p.add(along), 0.03 * spark.size, color, fade);
+            }
+            case 10, 11 -> { // Musiknote oder Schriftzeichen: schwebt, pendelt sanft, ohne Leuchtpunkt in der Mitte
+                symbol(spark.kind == 10, (int) (spark.spin * 1000), p, s * 4.2, Math.sin(age * 3 + spark.spin) * 0.35, color, fade);
+                if (glow > 0) orb(p, s * 3.2, color, 0.22f * glow * fade);
+                return;
+            }
+            default -> { // Lichtbogen: leuchtender Schweif entlang der Flugbahn
+                Vec3d previous = p;
+                for (int j = 1; j <= 12; j++) {
+                    double back = age - j * 0.016;
+                    if (back < 0) break;
+                    Vec3d point = sparkAt(spark, back, life, gravity);
+                    float k = 1 - j / 12f;
+                    line(previous, point, s * 0.55 * k + 0.008, Ui.mix(color, 0xFFFFFF, 0.3f * k), fade * k);
+                    previous = point;
+                }
+            }
+        }
+        if (glow > 0) orb(p, s * 2.6, color, 0.28f * glow * fade);
     }
 
     /** Gesamtweg (Blöcke) bis zum neuesten Trail-Punkt: Elemente haften damit an der Welt, statt mit dem Spieler mitzuwandern */

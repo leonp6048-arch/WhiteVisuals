@@ -274,6 +274,16 @@ public final class Visuals {
         if (friends != null) friends.add(name, "");
     }
 
+    /** Für den Spieltest: Meldung, wie sie der Online-Teil schickt */
+    public static void testNotice(String key, String name) {
+        Notices.online(key, name);
+    }
+
+    /** Für den Spieltest: Wegpunkt, wie ihn die Gruppe schickt */
+    public static void testShared(net.minecraft.util.math.BlockPos at, String server) {
+        OnlineClient.online.waypoints.add(new Online.Waypoint("t" + at.asLong(), "test", "Steve", at.getX(), at.getY(), at.getZ(), "minecraft:overworld", server, "loot", System.currentTimeMillis()));
+    }
+
     /** Für den Spieltest: schnellen Wegpunkt frei im Raum setzen */
     public static void testQuick(net.minecraft.util.math.Vec3d at) {
         if (waypoints != null) waypoints.addQuick(net.minecraft.client.MinecraftClient.getInstance(), at);

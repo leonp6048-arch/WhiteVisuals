@@ -233,7 +233,9 @@ public final class SelfCheck {
         // FT Helper: Ankündigungen aus dem Chat (Zeit „через 5 минут“, „2:30“, Koordinaten, Anarchie-Nummer)
         FtHelper.check();
         RwHelper.check();
+        Binds.check();
         PvpGuard.check();
+        OnlineClient.check();
         System.out.println("Mod: alle Prüfungen bestanden.");
     }
 }

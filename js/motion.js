@@ -94,7 +94,7 @@
 
   /* ---------- Linie mit Stern: so weit gezeichnet, wie die Seite gescrollt ist ---------- */
   const trail = make('div', 'mo-trail', document.body);
-  trail.innerHTML = '<svg><path/></svg><i><svg viewBox="0 0 48 48"><use href="#mark"/></svg></i>';
+  trail.innerHTML = '<svg><path/></svg><i><svg viewBox="0 0 48 48"><path style="fill:currentColor;stroke:none;opacity:1" d="M24 1C25.5 17 31 22.5 47 24 31 25.5 25.5 31 24 47 22.5 31 17 25.5 1 24 17 22.5 22.5 17 24 1Z"/></svg></i>';
   const path = trail.querySelector('path'), comet = trail.querySelector('i');
   let length = 0;
   const lay = () => { // in Bildpunkten, damit Stern und Linienende zusammenbleiben

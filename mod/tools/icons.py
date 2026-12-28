@@ -33,6 +33,16 @@ def fin():
     return shape.filter(ImageFilter.GaussianBlur(5)).resize((128, 128), Image.LANCZOS)
 
 
+def heading():
+    """Richtungspfeil im Ereignis-Kästchen: glatte, breite Navigationsspitze mit klaren Kanten; klein gespeichert, damit er scharf bleibt"""
+    from PIL import ImageFilter
+    S = 1024
+    shape = Image.new("L", (S, S), 0)
+    ImageDraw.Draw(shape).polygon([(512, 90), (905, 905), (512, 735), (119, 905)], fill=255)
+    shape = shape.filter(ImageFilter.GaussianBlur(26)).point(lambda v: 255 if v > 124 else 0)
+    return shape.resize((48, 48), Image.LANCZOS)
+
+
 def module_order():
     catalog = (ROOT / "src/main/java/de/whitevisuals/Catalog.java").read_text(encoding="utf-8")
     return re.findall(r'module\("([a-z]+)"', catalog)
@@ -70,6 +80,8 @@ def main():
         white(strip).save(out / f"{size}.png", optimize=True)
     white(fin()).save(ASSETS / "fin.png")
     (ASSETS / "fin.png.mcmeta").write_text('{"texture": {"blur": true}}\n', encoding="utf-8")  # weich gefiltert, auch gedreht glatt
+    white(heading()).save(ASSETS / "heading.png")
+    (ASSETS / "heading.png.mcmeta").write_text('{"texture": {"blur": true, "clamp": true}}\n', encoding="utf-8")
     print("ok", len(masters), "Modul-Icons,", len(SIZES), "Größen")
 
 

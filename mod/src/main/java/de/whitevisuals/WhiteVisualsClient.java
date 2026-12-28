@@ -65,7 +65,10 @@ public final class WhiteVisualsClient implements ClientModInitializer {
         OnlineClient.init(settings);
         UpdateCheck.start();
         Visuals.hud = hud;
-        HudElementRegistry.addLast(Identifier.of("whitevisuals", "hud"), (context, tickCounter) -> hud.render(context));
+        HudElementRegistry.addLast(Identifier.of("whitevisuals", "hud"), (context, tickCounter) -> {
+            hud.render(context);
+            if (MinecraftClient.getInstance().currentScreen == null) Notices.draw(context);
+        });
         // Eigenes Fadenkreuz und eigene Schnellleiste ersetzen die normalen
         HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, vanilla -> (context, tickCounter) -> {
             if (!Visuals.replaceCrosshair()) vanilla.render(context, tickCounter);
@@ -141,7 +144,10 @@ public final class WhiteVisualsClient implements ClientModInitializer {
         HudEditor.register();
         // Eigener Mauszeiger über jedem Menü (nach dem HUD-Editor, damit er oben liegt)
         net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register((client, screen, w, h) ->
-            net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.afterRender(screen).register((shown, context, mouseX, mouseY, delta) -> Cursor.draw(context, mouseX, mouseY)));
+            net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.afterRender(screen).register((shown, context, mouseX, mouseY, delta) -> {
+                Notices.draw(context);
+                Cursor.draw(context, mouseX, mouseY);
+            }));
 
         Discord discord = new Discord(settings);
         KeyBinding.Category keys =KeyBinding.Category.create(Identifier.of("whitevisuals", "main"));
@@ -161,6 +167,7 @@ public final class WhiteVisualsClient implements ClientModInitializer {
             Dummy.tick(client, settings);
             FastXp.tick(client, settings);
             Swaps.tick(client, settings);
+            Binds.tick(client, settings);
             autoRespawn(client, settings);
             HoldMyItems.tick(client, settings);
             NeaSwitch.tick(settings);

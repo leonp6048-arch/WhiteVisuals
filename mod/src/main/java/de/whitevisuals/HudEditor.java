@@ -75,6 +75,7 @@ final class HudEditor {
         return switch (id) {
             case "column" -> java.util.List.of("watermark", "hitcounter", "cps", "streak", "totems", "speed", "cooldowns");
             case "speedpill" -> java.util.List.of("speed");
+            case "eventarrow" -> java.util.List.of("fthelper");
             case "gauge", "badges" -> java.util.List.of("widgets");
             default -> java.util.List.of(id);
         };

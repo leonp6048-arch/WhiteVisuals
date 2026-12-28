@@ -126,6 +126,12 @@ final class Online {
             thread.setDaemon(true);
             return thread;
         });
+        // Gruppe und Wegpunkte jede Minute abgleichen, falls eine Meldung verloren ging
+        worker.scheduleWithFixedDelay(() -> {
+            if (!online() || group == null) return;
+            safely(this::refreshGroup);
+            safely(this::refreshWaypoints);
+        }, 60, 60, TimeUnit.SECONDS);
         // Cloudflare meldet stille Verbindungen nicht: regelmäßig ein Lebenszeichen, sonst trennt der Server nach 150 s
         worker.scheduleWithFixedDelay(() -> message(object("type", "ping")), 45, 45, TimeUnit.SECONDS);
         // HTTP/1.1: ohne den „Upgrade: h2c“-Kopf, den Java sonst bei http mitschickt (der Server hält ihn für WebSocket)
@@ -233,7 +239,7 @@ final class Online {
                     joiner.join(serverId);
                 } catch (Exception error) {
                     // Konto lässt sich bei Mojang nicht prüfen (z. B. ohne Microsoft-Konto): nicht dauernd wiederholen
-                    state = State.UNVERIFIED;
+                    disconnect(State.UNVERIFIED);
                     return;
                 }
                 JsonObject verified = send("POST", "/api/mc/verify", object("name", name, "serverId", serverId), false);
@@ -271,9 +277,12 @@ final class Online {
         inventories.clear();
         selectedSlots.clear();
         friends.clear();
-        group = null;
         invites.clear();
-        waypoints.clear();
+        // kurzer Abbruch: Gruppe und Wegpunkte bleiben sichtbar, nach dem Verbinden gleicht refreshWaypoints ab
+        if (next != State.OFFLINE) {
+            group = null;
+            waypoints.clear();
+        }
         inventoryWanted = 0;
         if (old != null) old.abort();
     }
@@ -350,9 +359,10 @@ final class Online {
                     Map<String, String> look = map(me.getAsJsonObject("look"));
                     game.accept(() -> webLook.accept(look));
                 }
-                refreshFriends();
-                refreshGroup();
-                refreshWaypoints();
+                // einzeln: scheitert eins, kommen die anderen trotzdem
+                run(this::refreshFriends);
+                run(this::refreshGroup);
+                run(this::refreshWaypoints);
             }
             case "group-changed" -> refreshGroup();
             case "group-invite" -> {
@@ -540,11 +550,17 @@ final class Online {
             text(w, "dimension"), text(w, "server"), text(w, "label"), w.has("created") ? w.get("created").getAsLong() : System.currentTimeMillis());
     }
 
-    private void refreshWaypoints() throws IOException, InterruptedException {
+    /** Verworfene Punkte: ein Abgleich, der gerade läuft, bringt sie nicht zurück */
+    private final java.util.Set<String> dismissed = ConcurrentHashMap.newKeySet();
+
+    void refreshWaypoints() throws IOException, InterruptedException {
         List<Waypoint> next = new ArrayList<>();
         for (JsonElement e : send("GET", "/api/mc/waypoints", null, true).getAsJsonArray("waypoints")) next.add(waypoint(e.getAsJsonObject()));
-        waypoints.clear();
+        next.removeIf(w -> dismissed.contains(w.id()));
+        waypoints.removeIf(w -> !w.quick() && next.stream().noneMatch(n -> n.id().equals(w.id()))); // schnelle laufen von selbst ab
+        next.removeIf(n -> waypoints.stream().anyMatch(w -> w.id().equals(n.id())));
         waypoints.addAll(next);
+        next.removeIf(Waypoint::quick);
         if (!next.isEmpty()) notices.accept(new String[] {"whitevisuals.online.waypoint", next.get(next.size() - 1).name()});
     }
 
@@ -562,6 +578,7 @@ final class Online {
 
     /** Aus dem Posteingang entfernen (angenommen oder verworfen) */
     void dismiss(Waypoint point) {
+        dismissed.add(point.id());
         waypoints.remove(point);
         action(() -> send("DELETE", "/api/mc/waypoints/" + point.id().replaceAll("[^0-9a-f]", ""), null, true));
     }

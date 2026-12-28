@@ -276,6 +276,16 @@ async function scenario(injectedDb, expectedKind) {
     assert.strictEqual((await api('GET', '/api/mc/waypoints', { token: b.token })).data.waypoints.length, 1, 'nur der Empfänger löscht');
     await api('DELETE', `/api/mc/waypoints/${sent.data.id}`, { token: b.token });
     assert.strictEqual((await api('GET', '/api/mc/waypoints', { token: b.token })).data.waypoints.length, 0);
+    /* Voller Posteingang: der älteste Punkt weicht dem neuen; schnelle Punkte werden gemeldet, aber nicht gespeichert */
+    const oldPoint = JSON.stringify({ x: 0, y: 0, z: 0, dimension: 'minecraft:overworld', server: '', label: 'old' });
+    for (let i = 0; i < 50; i++) await server.db.query('INSERT INTO waypoints (id, from_uuid, to_uuid, data, created) VALUES ($1, $2, $3, $4, $5)', [`f${i}`, a.uuid, b.uuid, oldPoint, Date.now() - 60e3 + i]);
+    for (const label of ['quick', 'Neu']) {
+      await api('POST', '/api/mc/waypoints', { token: a.token, body: { to: 'group', x: 1, y: 2, z: 3, dimension: 'minecraft:overworld', label } });
+      assert.strictEqual((await wb.next('waypoint')).label, label);
+    }
+    const full = (await api('GET', '/api/mc/waypoints', { token: b.token })).data.waypoints;
+    assert.deepStrictEqual([full.length, full[0].id, full.at(-1).label], [50, 'f1', 'Neu']);
+    await server.db.query('DELETE FROM waypoints WHERE to_uuid = $1', [b.uuid]);
     /* Inventar: erst wenn ein Gruppenmitglied zuschaut */
     wa.send({ type: 'inventory', items: [{ slot: 0, id: 'minecraft:stone', count: 3 }] });
     await settle();

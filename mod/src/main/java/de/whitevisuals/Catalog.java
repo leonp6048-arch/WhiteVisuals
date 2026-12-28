@@ -57,11 +57,11 @@ public final class Catalog {
     static final Map<String, String> HOME = new java.util.concurrent.ConcurrentHashMap<>();
     public static final Map<String, Module> MODULES = new LinkedHashMap<>();
     /** Abschnitt „Neu“ im Menü: was zuletzt dazukam oder neue Stile bekam */
-    static final List<String> FRESH = List.of("hitrange", "silkwater", "auroraday", "screenfx", "fpsgraph", "speeddial", "fogblur", "worldparticles", "outline", "waypoints", "itemswap", "customsounds", "fireaura");
+    static final List<String> FRESH = List.of("cmdbinds", "hitrange", "silkwater", "auroraday", "screenfx", "fpsgraph", "speeddial", "fogblur", "worldparticles", "outline", "waypoints", "itemswap", "customsounds", "fireaura");
     /** Reihenfolge der Anmeldung: danach liegen die Modul-Icons im Bild */
     static final List<String> ORDER = new ArrayList<>();
     /** Elemente, die der HUD-Editor verschieben kann */
-    public static final List<String> LAYOUT = List.of("island", "column", "speedpill", "potions", "keystrokes", "inventory", "targethud", "compass", "bossbar", "scoreboard", "paperdoll", "fthelper", "rwhelper", "enchants", "itemcounter", "debuginfo", "hotkeys", "playtime", "usetracker", "gauge", "badges", "armorhud", "coords", "lookat", "date", "countdown", "jumps", "fpsgraph", "speeddial");
+    public static final List<String> LAYOUT = List.of("island", "column", "speedpill", "potions", "keystrokes", "inventory", "targethud", "compass", "bossbar", "scoreboard", "paperdoll", "fthelper", "rwhelper", "enchants", "itemcounter", "debuginfo", "hotkeys", "playtime", "usetracker", "gauge", "badges", "armorhud", "coords", "lookat", "date", "countdown", "jumps", "fpsgraph", "speeddial", "eventarrow");
     /** Gilt für alles, was keine eigene Farbe hat. */
     public static final Option ACCENT = color("design.accent", "#ffffff");
     /** ClickGUI-Thema: Akzent, Tönung und Deckkraft der Glasflächen, Modul-Icons */
@@ -415,6 +415,7 @@ public final class Catalog {
             slider("eathelper.gapplehp", 14, 1, 20), slider("eathelper.egapplehp", 8, 1, 20), toggle("eathelper.best", true), toggle("eathelper.pulse", true));
         module("friends", "extra", color("friends.color", "#7fb2ff"), toggle("friends.panel", true));
         module("chattweaks", "extra", toggle("chattweaks.stack", true), toggle("chattweaks.history", true));
+        module("cmdbinds", "extra");
         module("nameprotect", "extra", toggle("nameprotect.chat", false), toggle("nameprotect.island", false),
             toggle("nameprotect.links", false));
         module("usetracker", "hud", color("usetracker.color", "#ffffff"), slider("usetracker.stay", 5, 2, 15), toggle("usetracker.totems", true), toggle("usetracker.gapples", true), toggle("usetracker.potions", false), toggle("usetracker.pearls", false));

@@ -88,7 +88,7 @@ public final class Hud {
         popFlash(context);
         trajectoryInfo(context);
         if (settings.enabled("crosshair") && client.options.getPerspective().isFirstPerson()) crosshair(context);
-        if (client.options.getPerspective().isFirstPerson() && (FtHelper.active() || (settings.enabled("waypoints") || OnlineClient.grouped()) && settings.on("waypoints.arrows"))) waypointArrows(context, client);
+        if (client.options.getPerspective().isFirstPerson() && (settings.enabled("waypoints") || OnlineClient.grouped()) && settings.on("waypoints.arrows")) waypointArrows(context, client);
         WaypointMarks.draw(context);
         WaypointMarks.drawTnt(context);
         if (settings.enabled("group")) speakers(context, client);
@@ -142,6 +142,7 @@ public final class Hud {
         if (settings.enabled("bossbar") && !Visuals.removed("bossbar")) element(context, "bossbar", () -> bossbars(context, client));
         if (settings.enabled("scoreboard") && !Visuals.removed("scoreboard")) element(context, "scoreboard", () -> scoreboard(context, client));
         if (Visuals.on("fthelper")) element(context, "fthelper", () -> ftHelper(context, client));
+        if (Visuals.on("fthelper")) element(context, "eventarrow", () -> eventArrows(context, client));
         if (RwHelper.active() || settings.enabled("rwhelper") && HudEditor.active()) element(context, "rwhelper", () -> rwHelper(context, client));
         matrices.popMatrix();
         if (settings.enabled("paperdoll") && !client.player.isInvisible()) paperdoll(context, client);
@@ -415,7 +416,7 @@ public final class Hud {
     }
 
     private static final float PITCH = 14.5f;
-    private static final net.minecraft.util.Identifier FIN = net.minecraft.util.Identifier.of("whitevisuals", "textures/gui/fin.png");
+    private static final net.minecraft.util.Identifier FIN = net.minecraft.util.Identifier.of("whitevisuals", "textures/gui/fin.png"), FIN_GLOW = net.minecraft.util.Identifier.of("whitevisuals", "textures/gui/finglow.png"), HEADING = net.minecraft.util.Identifier.of("whitevisuals", "textures/gui/heading.png");
 
     private static float memberHeight(Online online, Online.Member member) {
         return !member.online() ? 18 : online.inventories.get(member.uuid()) == null ? 29 : 27 + 5 * PITCH;
@@ -1332,6 +1333,11 @@ public final class Hud {
     /** Unterkante der Island-Leiste (je nach Zeilen und Musik), damit Kompass und Co. darunter rutschen */
     private static float islandEnd = 37;
 
+    /** Obere Kante für Meldungen unter der Insel, in GUI-Einheiten */
+    static float noticeTop() {
+        return Visuals.settings.enabled("island") ? islandBottom() * SCALE + 6 : 8;
+    }
+
     private static float islandBottom() {
         return islandEnd;
     }
@@ -2189,24 +2195,16 @@ public final class Hud {
     }
 
     /**
-     * Kleine Pfeile im Kreis um das Fadenkreuz, je Wegpunkt einer, in seine Richtung (oben = geradeaus). Liegt er fast genau
-     * vorn, verschwindet der Pfeil; nah = deutlicher. Eigene, schnelle und von Freunden geteilte Wegpunkte.
+     * Kleine Pfeile im Kreis um das Fadenkreuz, je Wegpunkt einer, in seine Richtung (oben = geradeaus). Er bleibt
+     * auch geradeaus stehen, bis man am Punkt ist; nah = deutlicher. Eigene, schnelle und von Freunden geteilte Wegpunkte.
      */
     private void waypointArrows(DrawContext context, MinecraftClient client) {
-        boolean arrows = settings.on("waypoints.arrows"), normal = arrows && settings.enabled("waypoints");
-        List<Waypoints.Point> points = normal ? new java.util.ArrayList<>(waypoints.active(client)) : new java.util.ArrayList<>();
-        for (Waypoints.Point event : FtFilters.events(client).keySet()) if (!points.contains(event)) points.add(event);
-        Online online = arrows && OnlineClient.grouped() ? OnlineClient.online : null;
-        if (online != null && settings.on("waypoints.friends")) {
-            String dimension = client.world.getRegistryKey().getValue().toString();
-            for (Online.Waypoint shared : online.waypoints) {
-                if (shared.dimension().equals(dimension)) points.add(new Waypoints.Point(shared.x() + 0.5, shared.y(), shared.z() + 0.5, "meet"));
-            }
-        }
+        List<Waypoints.Point> points = settings.enabled("waypoints") ? new java.util.ArrayList<>(waypoints.active(client)) : new java.util.ArrayList<>();
+        for (Online.Waypoint shared : OnlineClient.groupPoints(client)) points.add(new Waypoints.Point(shared.x() + 0.5, shared.y(), shared.z() + 0.5, "meet"));
         if (points.isEmpty()) return;
         var player = client.player;
         float cx = context.getScaledWindowWidth() / 2f, cy = context.getScaledWindowHeight() / 2f;
-        float[] quads = new float[points.size() * 28];
+        float[] quads = new float[points.size() * 56]; // je Pfeil Schein und Körper
         int used = 0, color = settings.color("waypoints.arrowcolor");
         float gap = settings.number("waypoints.arrowgap"), size = settings.number("waypoints.arrowsize") / 100, opacity = settings.number("waypoints.arrowopacity") / 100;
         List<float[]> labels = new java.util.ArrayList<>(); // x, y, Entfernung, Deckkraft
@@ -2216,10 +2214,9 @@ public final class Hud {
             if (distance < 1.5) continue;
             float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
             float diff = net.minecraft.util.math.MathHelper.wrapDegrees(yaw - player.getYaw());
-            float fade = Math.min(1, (Math.abs(diff) - 6) / 8f); // fast genau vorn: der Punkt selbst ist im Bild
-            if (fade <= 0) continue;
-            float alpha = opacity * fade * (float) Math.max(0.45, 1 - distance / 400);
-            used = navArrow(quads, used, cx, cy, diff, gap, 7 * size, color, alpha);
+            float alpha = opacity * (float) Math.max(0.45, 1 - distance / 400);
+            used = navArrow(quads, used, cx, cy, diff, gap, 14 * size, color, alpha); // Schein: doppelt so großes Bild, der Pfeil sitzt darin in der Mitte
+            used = navArrow(quads, used, cx, cy, diff, gap, 7 * size, Ui.mix(color, 0xFFFFFF, 0.6f), alpha * 0.92f);
             if (settings.on("waypoints.arrowdistance")) labels.add(new float[] {navX(cx, diff, gap), navY(cy, diff, gap) + 7 * size, (float) distance, alpha});
         }
         navDraw(context, quads, used);
@@ -2256,8 +2253,46 @@ public final class Hud {
         return used;
     }
 
+    /** quads: abwechselnd Schein und Körper eines Pfeils; milchiges Neon wie die Ziel-Effekte */
     static void navDraw(DrawContext context, float[] quads, int used) {
-        FlatQuads.add(context, quads, 0, used, 1, new net.minecraft.client.gui.ScreenRect(0, 0, context.getScaledWindowWidth(), context.getScaledWindowHeight()), FIN);
+        var screen = new net.minecraft.client.gui.ScreenRect(0, 0, context.getScaledWindowWidth(), context.getScaledWindowHeight());
+        for (int i = 0; i < used; i += 28) FlatQuads.add(context, quads, i, i + 28, 1, screen, i % 56 == 0 ? FIN_GLOW : FIN);
+    }
+
+    /**
+     * Wege zu den Ereignissen der eigenen Anarchie: je Ereignis ein milchiges Kästchen, das stehen bleibt. Darin dreht sich nur
+     * der Pfeil um sich selbst (oben = geradeaus), daneben die Entfernung.
+     */
+    private float[] eventArrows(DrawContext context, MinecraftClient client) {
+        var events = FtFilters.events(client);
+        if (events.isEmpty() && HudEditor.active()) events = java.util.Map.of(new Waypoints.Point(client.player.getX() + 1400, 70, client.player.getZ() + 1860, "loot"), "Вулкан");
+        if (events.isEmpty()) return null;
+        String unit = client.options.language.matches("(ru|uk).*") ? " м" : " m";
+        float top = 64, y = top, widest = 0;
+        int shown = 0;
+        for (var point : events.keySet()) {
+            if (shown++ == 4) break;
+            double dx = point.x() - client.player.getX(), dz = point.z() - client.player.getZ();
+            String distance = Math.round(Math.hypot(dx, dz)) + unit;
+            float w = 32 + Ui.boldWidth(distance), h = 17, x = (width - w) / 2;
+            if (!Ui.bare) {
+                Ui.round(context, x - 1, y - 0.5f, w + 2, h + 2, 6, Ui.alpha(0x000000, 0.12f));
+                Ui.round(context, x, y, w, h, 5, Ui.alpha(0xE8EAF4, 0.34f));
+                Ui.round(context, x + 0.7f, y + 0.7f, w - 1.4f, h * 0.45f, 4.4f, Ui.alpha(0xFFFFFF, 0.12f));
+                Ui.outline(context, x, y, w, h, 5, Ui.alpha(0xFFFFFF, 0.4f));
+            }
+            var m = context.getMatrices();
+            m.pushMatrix();
+            m.translate(x + 12, y + h / 2);
+            m.rotate((float) (Math.atan2(-dx, dz) - Math.toRadians(client.player.getYaw())));
+            m.scale(11 / 48f, 11 / 48f);
+            context.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, HEADING, -24, -24, 0, 0, 48, 48, 48, 48, WHITE);
+            m.popMatrix();
+            Ui.bold(context, distance, x + 23, y + 4.5f, WHITE);
+            widest = Math.max(widest, w);
+            y += h + 4;
+        }
+        return new float[] {(width - widest) / 2, top, widest, y - top - 4};
     }
 
     static String navDistance(double distance) {

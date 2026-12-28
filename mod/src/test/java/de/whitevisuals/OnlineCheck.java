@@ -150,8 +150,14 @@ public final class OnlineCheck {
             await("beide in der Gruppe", () -> bob.group != null && alice.group.has(bob.uuid()) && alice.groupMember("Bob") != null);
             alice.share("group", 12, 64, -7, "minecraft:overworld", "", "Base");
             await("Wegpunkt empfangen", () -> bob.waypoints.size() == 1 && bob.waypoints.get(0).label().equals("Base") && bob.waypoints.get(0).z() == -7);
+            bob.refreshWaypoints();
+            check(bob.waypoints.size() == 1, "Abgleich verdoppelt nichts");
+            bob.waypoints.clear();
+            bob.refreshWaypoints();
+            check(bob.waypoints.size() == 1, "Abgleich holt verlorenen Wegpunkt nach");
             bob.dismiss(bob.waypoints.get(0));
-            check(bob.waypoints.isEmpty(), "Wegpunkt verworfen");
+            bob.refreshWaypoints();
+            check(bob.waypoints.isEmpty(), "Wegpunkt verworfen, auch nach einem Abgleich");
 
             bob.watchInventory(alice.uuid(), true);
             await("Alice weiß, dass jemand zuschaut", () -> alice.inventoryWanted == 1);

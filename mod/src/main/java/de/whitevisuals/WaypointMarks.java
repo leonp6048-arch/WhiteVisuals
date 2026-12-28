@@ -19,7 +19,7 @@ final class WaypointMarks {
 
     static void add(String style, Vec3d at, double distance, Ui.Icon icon, String label, float fade) {
         float[] spot = Tags.project(at);
-        if (spot != null && fade > 0.02f && MARKS.size() < 64) MARKS.add(new Mark(style, spot[0], spot[1], distance, icon, label, fade));
+        if (spot != null && fade > 0.02f && MARKS.size() < 128) MARKS.add(new Mark(style, spot[0], spot[1], distance, icon, label, fade));
     }
 
     private record Tnt(float x, float y, double distance, int color, double seconds, float left) {}

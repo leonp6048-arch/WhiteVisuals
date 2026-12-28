@@ -28,9 +28,9 @@ public final class PvpGuard {
 
     private PvpGuard() {}
 
-    /** Treffer zwischen Spielern, egal in welche Richtung */
+    /** Treffer zwischen Spielern, egal in welche Richtung. Freunde und Gruppe zählen nicht: Spaßkämpfe, der Server startet dort keinen PvP-Modus */
     static void hit(Entity other) {
-        if (other instanceof PlayerEntity && !Dummy.is(other) && other != MinecraftClient.getInstance().player) until = Math.max(until, System.currentTimeMillis() + HIT_MS);
+        if (other instanceof PlayerEntity player && !Dummy.is(other) && other != MinecraftClient.getInstance().player && !Visuals.friend(player) && !Visuals.grouped(player)) until = Math.max(until, System.currentTimeMillis() + HIT_MS);
     }
 
     /** Jeder Tick */
@@ -108,15 +108,11 @@ public final class PvpGuard {
         return MENU.matcher(FtHelper.plain(text.toString(), false)).find() && stop();
     }
 
-    /** true = gesperrt, mit Hinweis über der Hotbar */
+    /** true = gesperrt, mit Hinweis oben in der Mitte */
     static boolean stop() {
-        long left = left();
-        if (left == 0) return false;
-        MinecraftClient client = MinecraftClient.getInstance();
-        Text message = message(left);
-        said = message.getString();
-        client.inGameHud.setOverlayMessage(message, false);
-        Sounds.play(false, client.options.getSoundVolume(net.minecraft.sound.SoundCategory.MASTER));
+        if (left() == 0) return false;
+        Notices.locked();
+        Sounds.play(false, MinecraftClient.getInstance().options.getSoundVolume(net.minecraft.sound.SoundCategory.MASTER));
         return true;
     }
 
