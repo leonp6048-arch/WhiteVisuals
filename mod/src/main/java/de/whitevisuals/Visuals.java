@@ -1072,6 +1072,7 @@ public final class Visuals {
         int w = columns * cell + pad * 2, h = rows * cell + pad * 2 + head;
         int x = Math.min(mouseX + 12, context.getScaledWindowWidth() - w - 4), y = Math.max(4, Math.min(mouseY - 12, context.getScaledWindowHeight() - h - 4));
         context.createNewRootLayer(); // über dem Inventar
+        Ui.light = Ui.lightOn();
         Ui.round(context, x, y, w, h, 8, 0xE60E0E12); // dunkler Grund, damit das Inventar nicht durchscheint
         Ui.card(context, x, y, w, h, 8, 0xFFFFFF, 0.96f);
         Ui.bold(context, stack.getName().getString(), x + pad, y + 5, 0xFFFFFFFF);
@@ -1083,6 +1084,7 @@ public final class Visuals {
                 context.drawStackOverlay(client.textRenderer, items.get(i), sx, sy);
             }
         }
+        Ui.light = false;
         return true;
     }
 

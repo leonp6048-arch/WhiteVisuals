@@ -72,6 +72,16 @@ public final class Hud {
         }
     }
 
+    /** Anzeigen außerhalb von element(): auch sie folgen dem hellen Modus */
+    private static void lit(Runnable part) {
+        Ui.light = Ui.lightOn();
+        try {
+            part.run();
+        } finally {
+            Ui.light = false;
+        }
+    }
+
     private void draw(DrawContext context) {
         MinecraftClient client = MinecraftClient.getInstance();
         long now = System.currentTimeMillis();
@@ -86,12 +96,12 @@ public final class Hud {
         // Vor dem Verkleinern: liegt über dem ganzen Bild
         if (settings.enabled("lowhp")) lowHealth(context, client);
         popFlash(context);
-        trajectoryInfo(context);
+        lit(() -> trajectoryInfo(context));
         if (settings.enabled("crosshair") && client.options.getPerspective().isFirstPerson()) crosshair(context);
         if (client.options.getPerspective().isFirstPerson() && (settings.enabled("waypoints") || OnlineClient.grouped()) && settings.on("waypoints.arrows")) waypointArrows(context, client);
         WaypointMarks.draw(context);
         WaypointMarks.drawTnt(context);
-        if (settings.enabled("group")) speakers(context, client);
+        if (settings.enabled("group")) lit(() -> speakers(context, client));
 
         boxes.clear();
         Matrix3x2fStack matrices = context.getMatrices();
@@ -111,10 +121,10 @@ public final class Hud {
         if (settings.enabled("enchants")) element(context, "enchants", () -> enchants(context, client));
         if (settings.enabled("itemcounter")) element(context, "itemcounter", () -> itemCounter(context, client));
         if (settings.enabled("debuginfo")) element(context, "debuginfo", () -> debugInfo(context, client));
-        if (settings.enabled("deathcam") && settings.on("deathcam.banner") && Visuals.deathSeconds() >= 0) deathBanner(context, client);
+        if (settings.enabled("deathcam") && settings.on("deathcam.banner") && Visuals.deathSeconds() >= 0) lit(() -> deathBanner(context, client));
         if (settings.enabled("hotkeys")) element(context, "hotkeys", () -> hotkeys(context, client));
-        Tags.draw(context, SCALE);
-        if (settings.enabled("notifications")) notifications(context);
+        lit(() -> Tags.draw(context, SCALE));
+        if (settings.enabled("notifications")) lit(() -> notifications(context));
         if (settings.enabled("playtime")) element(context, "playtime", () -> playtime(context, client));
         for (String id : SMALL) if (settings.enabled(id)) element(context, id, () -> small(context, client, id));
         if (settings.enabled("keystrokes")) element(context, "keystrokes", () -> keystrokes(context, client));
@@ -132,8 +142,8 @@ public final class Hud {
                 inner.popMatrix();
             }
         });
-        if (settings.enabled("armorwarn")) armorWarning(context, client);
-        effectNotify(context, client);
+        if (settings.enabled("armorwarn")) lit(() -> armorWarning(context, client));
+        lit(() -> effectNotify(context, client));
         if (settings.enabled("targethud")) element(context, "targethud", () -> targetHud(context, client));
         if (settings.enabled("compass")) element(context, "compass", () -> compass(context, client));
         if (settings.enabled("bossbar") && !Visuals.removed("bossbar")) element(context, "bossbar", () -> bossbars(context, client));
@@ -388,6 +398,7 @@ public final class Hud {
         matrices.pushMatrix();
         matrices.translate(context.getScaledWindowWidth() - 8 - w * fit, 32); // unter dem Knopf „Deine Konten“
         matrices.scale(fit, fit);
+        Ui.light = Ui.lightOn();
         try {
             Ui.glass(context, 0, 0, w, h, 5, 1);
             Ui.bold(context, Ui.fit(group == null ? Text.translatable("whitevisuals.module.group").getString() : group.name(), w - 40), 7, 6, WHITE);
@@ -406,6 +417,7 @@ public final class Hud {
                 y += memberHeight(online, member);
             }
         } finally {
+            Ui.light = false;
             matrices.popMatrix();
         }
     }
@@ -502,12 +514,12 @@ public final class Hud {
         matrices.translate(x, y);
         matrices.scale(k, k);
         Ui.card(context, 0, 0, w, boardH, 8, settings.color("scoreboard.color"), 0.85f);
-        context.drawText(font, title, (w - font.getWidth(title)) / 2, 6, 0xFFFFFFFF, false);
-        context.fill(8, 17, w - 8, 18, 0x22FFFFFF);
+        context.drawText(font, Ui.legible(title), (w - font.getWidth(title)) / 2, 6, 0xFFFFFFFF, false);
+        context.fill(8, 17, w - 8, 18, Ui.tone(0x22FFFFFF));
         for (int i = 0; i < names.size(); i++) {
             int ly = 21 + i * lineH;
-            context.drawText(font, names.get(i), 8, ly, 0xFFFFFFFF, false);
-            if (numbers) context.drawText(font, values.get(i), w - 8 - font.getWidth(values.get(i)), ly, 0xFFFFFFFF, false);
+            context.drawText(font, Ui.legible(names.get(i)), 8, ly, 0xFFFFFFFF, false);
+            if (numbers) context.drawText(font, Ui.legible(values.get(i)), w - 8 - font.getWidth(values.get(i)), ly, 0xFFFFFFFF, false);
         }
         matrices.popMatrix();
         return new float[] {x, y, w * k, boardH * k};
@@ -544,7 +556,7 @@ public final class Hud {
             int w = Math.max(110, font.getWidth(names.get(i)) + 18);
             widest = Math.max(widest, w);
             Ui.card(context, -w / 2f, y, w, 19, 8, color, 0.85f);
-            context.drawText(font, names.get(i), -font.getWidth(names.get(i)) / 2, Math.round(y + 3), 0xFFFFFFFF, false);
+            context.drawText(font, Ui.legible(names.get(i)), -font.getWidth(names.get(i)) / 2, Math.round(y + 3), 0xFFFFFFFF, false);
             Ui.round(context, -w / 2f + 8, y + 14, w - 16, 1.5f, 0.75f, 0xFF24242A);
             Ui.round(context, -w / 2f + 8, y + 14, Math.max(1.5f, (w - 16) * shares.get(i)), 1.5f, 0.75f, 0xFF000000 | color);
             y += 22;

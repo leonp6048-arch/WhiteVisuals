@@ -161,11 +161,11 @@ public final class ChestView {
     }
 
     static String style() {
-        return Visuals.settings.get("chestview.style");
+        return Ui.lightOn() ? "sakura" : Visuals.settings.get("chestview.style"); // heller Modus: Blütenpapier statt des gewählten Stils
     }
 
     static int accent() {
-        return Visuals.settings.color("chestview.color");
+        return Ui.lightOn() ? 0xC56A88 : Visuals.settings.color("chestview.color");
     }
 
     /** Titel: dunkel auf hellen Stilen, sonst hell */

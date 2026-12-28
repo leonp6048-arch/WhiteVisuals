@@ -2736,6 +2736,14 @@ public final class HudGameTest implements FabricClientGameTest {
                         context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
                     }
                     case "say" -> context.runOnClient(client -> client.getNetworkHandler().sendChatMessage(rest));
+                    case "hit" -> context.runOnClient(client -> { // Name und hurtTime: Schlag auf einen „player“, 0 = kein Schaden wie in der Safe Zone
+                        String[] who = rest.split(" ");
+                        for (var p : client.world.getPlayers()) if (p.getGameProfile().name().equals(who[0])) {
+                            client.interactionManager.attackEntity(client.player, p);
+                            p.hurtTime = Integer.parseInt(who[1]);
+                        }
+                    });
+                    case "command" -> context.runOnClient(client -> client.getNetworkHandler().sendChatCommand(rest));
                     case "ftoff" -> de.whitevisuals.FtHelper.testServer = false;
                     case "jump" -> context.getInput().holdKeyFor(options -> options.jumpKey, 3);
                     case "scroll" -> context.runOnClient(client -> { // Item Scroller: mit Shift über Inventarfächer ziehen (scroll <von> <bis>)

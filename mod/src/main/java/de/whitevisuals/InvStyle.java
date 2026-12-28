@@ -14,7 +14,8 @@ public final class InvStyle {
 
     /** Titelfarbe: auf dunklen Stilen hell; helle behalten das Grau des Spiels */
     public static int titleColor(int color) {
-        return ChestView.active(net.minecraft.client.MinecraftClient.getInstance().currentScreen) && !ChestView.lightPanel() ? 0xFFE8E8EE : color;
+        if (!ChestView.active(net.minecraft.client.MinecraftClient.getInstance().currentScreen)) return color;
+        return Ui.lightOn() ? 0xFFAF5271 : ChestView.lightPanel() ? color : 0xFFE8E8EE;
     }
 
     /** true = gezeichnet, Spiel-Textur weglassen */
@@ -63,6 +64,10 @@ public final class InvStyle {
                 Ui.round(context, x, y, w, h, 8, f(0xF5F2F2F6));
                 Ui.outline(context, x, y, w, h, 8, f(0xFFFFFFFF));
             }
+            case "sakura" -> {
+                Ui.round(context, x, y, w, h, 8, f(0xF5FCEDF3));
+                Ui.outline(context, x, y, w, h, 8, f(0xFFF3CBD9));
+            }
             case "neon" -> {
                 Hud.glow(context, x, y, w, h, 10, accent, 0.24f * fade);
                 Ui.round(context, x, y, w, h, 10, f(0xF4050507));
@@ -93,6 +98,10 @@ public final class InvStyle {
             case "light" -> {
                 Ui.round(context, x, y, 17, 17, 2, f(0xFFB4B4BE)); // dunkel genug für die weißen Stapelzahlen
                 Ui.outline(context, x, y, 17, 17, 2, f(0xFF9C9CA6));
+            }
+            case "sakura" -> {
+                Ui.round(context, x, y, 17, 17, 2, f(0xFFE3B4C4)); // dunkel genug für die weißen Stapelzahlen
+                Ui.outline(context, x, y, 17, 17, 2, f(0xFFD59BB0));
             }
             case "neon" -> {
                 Ui.round(context, x, y, 17, 17, 2, f(0xFF0C0C10));

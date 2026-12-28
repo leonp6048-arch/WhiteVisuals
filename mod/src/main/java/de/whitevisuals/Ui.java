@@ -261,6 +261,18 @@ final class Ui {
         return argb & 0xFF000000 | mix(INK_SOFT, INK, Math.min(1, (l - 0.3f) / 0.6f));
     }
 
+    /** Server-Text (Scoreboard, Bossleiste) im hellen Modus: ohne eigene Farbe rosa, helle Farben dunkler; sonst unverändert */
+    static net.minecraft.text.Text legible(net.minecraft.text.Text text) {
+        if (!light) return text;
+        var out = net.minecraft.text.Text.empty();
+        text.visit((style, part) -> {
+            int rgb = style.getColor() == null ? 0xFFFFFF : style.getColor().getRgb();
+            out.append(net.minecraft.text.Text.literal(part).setStyle(style.withColor(tone(ink(0xFF000000 | rgb)) & 0xFFFFFF)));
+            return java.util.Optional.empty();
+        }, net.minecraft.text.Style.EMPTY);
+        return out;
+    }
+
     /** Farbfeld zum Auswählen: zeigt immer die echte Farbe, auch im hellen Modus */
     static void swatch(DrawContext context, float x, float y, float width, float height, float radius, int argb) {
         boolean before = light;

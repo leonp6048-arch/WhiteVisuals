@@ -219,6 +219,8 @@ public final class StatusBars {
     private static void draw(DrawContext context, String style, Ui.Icon icon, int x, int y, float value, float max, float extra, int color, boolean mirror) {
         float part = Math.max(0, Math.min(1, value / max)), plus = Math.max(0, Math.min(1, extra / max));
         int c = 0xFF000000 | color;
+        boolean light = Ui.light;
+        Ui.light = light || Ui.lightOn() && !style.equals("numeric"); // Zahlen ohne Fläche stehen direkt vor der Welt
         switch (style) {
             case "bar" -> {
                 Ui.round(context, x, y + 2, W, 5, 1, empty(0.55f));
@@ -267,6 +269,7 @@ public final class StatusBars {
                 }
             }
         }
+        Ui.light = light;
     }
 
     private static String number(float v) {

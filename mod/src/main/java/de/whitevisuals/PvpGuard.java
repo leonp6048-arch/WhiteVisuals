@@ -11,7 +11,7 @@ import net.minecraft.text.Text;
 /**
  * Kein Anarchie-Wechsel im PvP-Modus: FunTime tötet beim Verlassen, die Sachen sind weg. Gesperrt sind /an<Nummer>, der Doppelklick
  * im Events-Fenster und Klicks auf eine Anarchie in Server-Menüs. Die Restzeit nennt der Server (Bossleiste, Zeile über der
- * Hotbar, Chat); nennt er keine, gelten 30 Sekunden ab dem letzten Treffer zwischen Spielern. Abschaltbar im FT Helper.
+ * Hotbar, Chat); nennt er keine, gelten 30 Sekunden ab dem letzten Treffer mit Schaden zwischen Spielern. Abschaltbar im FT Helper.
  */
 public final class PvpGuard {
     private static final long HIT_MS = 30_000;
@@ -25,11 +25,21 @@ public final class PvpGuard {
     /** Beim letzten Tick war die PvP-Leiste des Servers da: verschwindet sie, ist der Modus vorbei */
     private static boolean bar;
     private static String said = "";
+    /** Zuletzt geschlagener Spieler: zählt erst, wenn der Server Schaden meldet (in Safe Zones kommt keiner) */
+    private static PlayerEntity struck;
+    private static long struckAt;
 
     private PvpGuard() {}
 
-    /** Treffer zwischen Spielern, egal in welche Richtung. Freunde und Gruppe zählen nicht: Spaßkämpfe, der Server startet dort keinen PvP-Modus */
-    static void hit(Entity other) {
+    /** Eigener Schlag auf jemanden */
+    static void attacked(Entity other) {
+        if (!(other instanceof PlayerEntity player)) return;
+        struck = player;
+        struckAt = System.currentTimeMillis();
+    }
+
+    /** Treffer mit Schaden zwischen Spielern, egal in welche Richtung. Freunde und Gruppe zählen nicht: Spaßkämpfe, der Server startet dort keinen PvP-Modus */
+    private static void hit(Entity other) {
         if (other instanceof PlayerEntity player && !Dummy.is(other) && other != MinecraftClient.getInstance().player && !Visuals.friend(player) && !Visuals.grouped(player)) until = Math.max(until, System.currentTimeMillis() + HIT_MS);
     }
 
@@ -39,10 +49,16 @@ public final class PvpGuard {
         if (client.world == null || player == null || player.isDead()) {
             until = 0;
             bar = false;
+            struck = null;
             return;
         }
         if (player.hurtTime > 0 && player.hurtTime == player.maxHurtTime && player.getRecentDamageSource() != null) hit(player.getRecentDamageSource().getAttacker());
         long now = System.currentTimeMillis();
+        if (struck != null && now - struckAt > 1000) struck = null; // so lange darf die Antwort des Servers dauern
+        if (struck != null && struck.hurtTime > 0) {
+            hit(struck);
+            struck = null;
+        }
         boolean shown = false;
         for (var boss : ((de.whitevisuals.mixin.BossBarHudAccessor) client.inGameHud.getBossBarHud()).whitevisuals$bars().values()) {
             int seconds = seconds(boss.getName().getString());

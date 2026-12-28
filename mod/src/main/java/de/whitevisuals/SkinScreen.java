@@ -42,6 +42,16 @@ public final class SkinScreen extends Screen {
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         super.render(context, mouseX, mouseY, delta);
+        boolean light = Ui.light;
+        Ui.light = Ui.lightOn();
+        try {
+            card(context, mouseX, mouseY);
+        } finally {
+            Ui.light = light;
+        }
+    }
+
+    private void card(DrawContext context, int mouseX, int mouseY) {
         float appear = Math.min(1, (System.currentTimeMillis() - opened) / 220f);
         float x = left(), y = top() + (1 - appear) * 8;
         int accent = Visuals.settings.color(Catalog.ACCENT.key());
@@ -49,7 +59,7 @@ public final class SkinScreen extends Screen {
         Ui.card(context, x, y, W, H, 12, 0xFFFFFF, 0.95f * appear);
         Ui.icon(context, Ui.Icon.PERSON, x + 12, y + 11, 9, WHITE);
         Ui.bold(context, Text.translatable("whitevisuals.skin.title").getString(), x + 25, y + 12, WHITE);
-        context.fill(Math.round(x + 12), Math.round(y + 27), Math.round(x + W - 12), Math.round(y + 28), 0x14FFFFFF);
+        context.fill(Math.round(x + 12), Math.round(y + 27), Math.round(x + W - 12), Math.round(y + 28), Ui.tone(0x14FFFFFF));
         // Vorschau: die eigene Figur in 3D, dreht sich ruhig; beim Modellwechsel eine weiche Drehung mit kurzem Einfedern
         float px = x + 12, py = y + 34;
         Ui.round(context, px, py, 64, 64, 8, 0x40000000);
@@ -120,7 +130,7 @@ public final class SkinScreen extends Screen {
         String[] labels = {tr("whitevisuals.skin.classic"), tr("whitevisuals.skin.slim")};
         for (int i = 0; i < 2; i++) {
             float lit = 1 - Math.abs(knob - i); // Schrift wechselt mit der Markierung von Weiß zu Schwarz
-            int c = Ui.mix(0xFFFFFF, 0x000000, lit);
+            int c = Ui.mix(Ui.light ? 0xAF5271 : 0xFFFFFF, 0x000000, lit);
             Ui.text(context, labels[i], x + 2 + half * i + (half - Ui.width(labels[i])) / 2f, y + 4, 0xFF000000 | c);
         }
     }

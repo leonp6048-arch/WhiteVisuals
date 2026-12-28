@@ -62,11 +62,13 @@ final class HudEditor {
 
     private void draw(DrawContext context, int mouseX, int mouseY) {
         Hud.Box over = dragging == null ? panel == null ? at(mouseX, mouseY) : null : hud().boxes().stream().filter(box -> box.id().equals(dragging.id())).findFirst().orElse(null);
+        Ui.light = Ui.lightOn();
         if (over != null) {
             Ui.round(context, over.x() - 2, over.y() - 2, over.width() + 4, over.height() + 4, 5, 0x14FFFFFF);
             Ui.outline(context, over.x() - 2, over.y() - 2, over.width() + 4, over.height() + 4, 5, 0xB0FFFFFF);
-            if (dragging != null && Math.abs(over.x() + over.width() / 2 - chat.width / 2f) < 1) context.fill(chat.width / 2, 0, chat.width / 2 + 1, chat.height, 0x50FFFFFF);
+            if (dragging != null && Math.abs(over.x() + over.width() / 2 - chat.width / 2f) < 1) context.fill(chat.width / 2, 0, chat.width / 2 + 1, chat.height, Ui.tone(0x50FFFFFF));
         }
+        Ui.light = false;
         if (panel != null) panel.draw(context, mouseX, mouseY);
     }
 

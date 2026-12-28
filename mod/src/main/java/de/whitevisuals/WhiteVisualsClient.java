@@ -96,7 +96,7 @@ public final class WhiteVisualsClient implements ClientModInitializer {
             // Nur beobachten: Der Angriff läuft unverändert weiter
             if (world.isClient() && !player.isSpectator()) {
                 Stats.attacked(entity);
-                PvpGuard.hit(entity);
+                PvpGuard.attacked(entity);
                 // Nur Klang: dieselben Bedingungen, unter denen das Spiel selbst einen Krit zeigt
                 boolean crit = entity instanceof net.minecraft.entity.LivingEntity && player.getAttackCooldownProgress(0.5f) > 0.9f
                     && player.fallDistance > 0 && !player.isOnGround() && !player.isClimbing() && !player.isTouchingWater()
