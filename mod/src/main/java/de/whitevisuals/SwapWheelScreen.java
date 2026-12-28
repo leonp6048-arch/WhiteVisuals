@@ -116,10 +116,10 @@ final class SwapWheelScreen extends Screen {
         hovered = aimed(mouseX, mouseY);
         boolean light = Ui.lightOn(), wasLight = Ui.light;
         Ui.light = light;
-        int base = light ? 0xFBF7FA : DARK, rim = light ? 0xF3ECF1 : 0x1B1C22, chosen = light ? 0xFFC9DF : MILK, chosenRim = light ? 0xFFDCEA : 0xFFFFFF;
+        int base = light ? 0xFDF3F7 : DARK, rim = light ? 0xF8E6ED : 0x1B1C22, chosen = light ? 0xF6C3D3 : MILK, chosenRim = light ? 0xFAD6E1 : 0xFFFFFF;
         if (hovered >= 0 && hovered != before) Sounds.ui("step", client.options.getSoundVolume(net.minecraft.sound.SoundCategory.MASTER));
         // Rauchglas-Felder (heller Modus: Papier, gewählt rosa), außen je ein Streifen in der Farbe des Tranks; das gewählte Feld wird milchig weiß und rückt heraus
-        sector(context, cx, cy, OUTER * size, (OUTER + 16) * size, 0, Math.PI * 2, 0, 0.32f * k, 0, 0);
+        sector(context, cx, cy, OUTER * size, (OUTER + 16) * size, 0, Math.PI * 2, light ? 0xF8CCDE : 0, 0.32f * k, light ? 0xF8CCDE : 0, 0);
         if (n == 0) sector(context, cx, cy, INNER * size, OUTER * size, 0, Math.PI * 2, base, 0.9f * k, rim, 0.86f * k);
         for (int i = 0; i < n; i++) {
             Sort sort = sorts.get(i);
@@ -138,7 +138,7 @@ final class SwapWheelScreen extends Screen {
         // Mitte: gewählter Trank groß, Name, Wirkung; am Rand läuft ein kurzer Bogen in seiner Farbe zur Auswahl mit
         float disc = (INNER - 5) * size;
         sector(context, cx, cy, 0, disc, 0, Math.PI * 2, base, 0.94f * k, base, 0.9f * k);
-        sector(context, cx, cy, disc - 1, disc, 0, Math.PI * 2, light ? 0 : 0xFFFFFF, 0.14f * k, light ? 0 : 0xFFFFFF, 0.14f * k);
+        sector(context, cx, cy, disc - 1, disc, 0, Math.PI * 2, light ? 0xC56A88 : 0xFFFFFF, (light ? 0.35f : 0.14f) * k, light ? 0xC56A88 : 0xFFFFFF, (light ? 0.35f : 0.14f) * k);
         if (hovered < 0) {
             needle = Double.NaN;
             String title = Ui.fit(Text.translatable("whitevisuals.swapwheel." + (n == 0 ? "none" : "potions")).getString(), 86);

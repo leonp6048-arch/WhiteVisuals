@@ -239,16 +239,18 @@ final class Ui {
         return Visuals.settings != null && Visuals.settings.on("design.light");
     }
 
-    /** Farbe im hellen Modus: Weiß wird Tinte, Schwarz wird Papier, helle bunte Farben werden dunkler, damit sie auf Weiß lesbar sind */
+    /** Heller Modus: Blütenpapier, Sakura-Rosa für Knöpfe und Symbole, dunkleres Altrosa für Schrift (matt und voll) */
+    private static final int PETAL = 0xFFF8FB, SAKURA = 0xC56A88, INK_SOFT = 0xB56F89, INK = 0xAF5271;
+
+    /** Farbe im hellen Modus: Weiß wird Sakura-Rosa, Schwarz wird Papier, helle bunte Farben werden dunkler, damit sie auf Weiß lesbar sind */
     static int tone(int argb) {
         if (!light) return argb;
         int r = argb >> 16 & 255, g = argb >> 8 & 255, b = argb & 255;
         float l = luminance(argb);
         if (Math.max(r, Math.max(g, b)) - Math.min(r, Math.min(g, b)) >= 40)
-            return l <= 0.45f ? argb : argb & 0xFF000000 | mix(0, argb & 0xFFFFFF, 0.45f / l);
+            return l <= 0.53f ? argb : argb & 0xFF000000 | mix(0, argb & 0xFFFFFF, 0.53f / l);
         float out = l < 0.3f ? 0.98f - 0.2f * l : l < 0.5f ? 0.92f - 2.3f * (l - 0.3f) : 0.46f - 0.7f * (l - 0.5f);
-        int grey = Math.round(out * 255);
-        return argb & 0xFF000000 | grey << 16 | grey << 8 | Math.min(255, grey + 4);
+        return argb & 0xFF000000 | mix(SAKURA, PETAL, Math.max(0, Math.min(1, (out - 0.11f) / 0.87f)));
     }
 
     /** Schrift im hellen Modus: helle Grautöne werden rosa (blasser = matter); dunkle Schrift auf Knöpfen und bunte bleiben wie bei tone */
@@ -256,7 +258,7 @@ final class Ui {
         int r = argb >> 16 & 255, g = argb >> 8 & 255, b = argb & 255;
         float l = luminance(argb);
         if (!light || l < 0.3f || Math.max(r, Math.max(g, b)) - Math.min(r, Math.min(g, b)) >= 40) return argb;
-        return argb & 0xFF000000 | mix(0xAE4F7C, 0xDB2777, Math.min(1, (l - 0.3f) / 0.6f));
+        return argb & 0xFF000000 | mix(INK_SOFT, INK, Math.min(1, (l - 0.3f) / 0.6f));
     }
 
     /** Farbfeld zum Auswählen: zeigt immer die echte Farbe, auch im hellen Modus */
@@ -264,7 +266,7 @@ final class Ui {
         boolean before = light;
         light = false;
         round(context, x, y, width, height, radius, argb);
-        if (before && luminance(argb) > 0.8f) outline(context, x, y, width, height, radius, 0x40000000); // Weiß auf Weiß
+        if (before && luminance(argb) > 0.8f) outline(context, x, y, width, height, radius, 0x60C56A88); // Weiß auf Weiß
         light = before;
     }
 
@@ -417,8 +419,8 @@ final class Ui {
         float strength = Visuals.settings == null ? 1 : Visuals.settings.number("design.opacity") / 92f, r = Math.min(radius, Math.min(height, width) / 2);
         if (light) {
             light = false;
-            round(context, x - 1, y - 0.2f, width + 2, height + 2, r + 1, alpha(0x2A2030, 0.10f * opacity));
-            round(context, x, y, width, height, r, alpha(paper(), Math.min(1, 0.92f * strength * opacity)));
+            round(context, x - 1, y - 0.2f, width + 2, height + 2, r + 1, alpha(0x9A5E74, 0.14f * opacity));
+            round(context, x, y, width, height, r, alpha(paper(), Math.min(1, 0.95f * strength * opacity)));
             light = true;
             return;
         }
@@ -433,7 +435,7 @@ final class Ui {
 
     /** Grund aller Flächen im hellen Modus: Weiß mit einem Hauch der Akzentfarbe */
     static int paper() {
-        return mix(0xF7F6F9, Visuals.settings.color(Catalog.ACCENT.key()), 0.07f);
+        return mix(0xFCEDF3, Visuals.settings.color(Catalog.ACCENT.key()), 0.05f);
     }
 
     /** Hauch der Elementfarbe, der zur rechten Kante hin kräftiger wird */

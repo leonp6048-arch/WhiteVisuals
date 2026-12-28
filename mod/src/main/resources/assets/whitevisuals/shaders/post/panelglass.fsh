@@ -52,7 +52,10 @@ void main() {
     }
     float appear = last.b / 255.0;
     vec3 base = texture(InSampler, texCoord).rgb;
-    base *= 1.0 - 0.38 * appear * exp(-max(d, 0.0) / (radius * 0.7));
+    bool bright = texelFetch(ParamsSampler, ivec2(1, 0), 0).b > 0.5;
+    float shadow = appear * exp(-max(d, 0.0) / (radius * 0.7));
+    // Heller Modus: rosa Schein statt dunklem Schatten
+    base = bright ? mix(base, vec3(0.97, 0.80, 0.87), 0.45 * shadow) : base * (1.0 - 0.38 * shadow);
     // Mattes Glas: entsättigt, kaum milchig, feines Korn
     vec3 glass = texture(BlurSampler, texCoord).rgb;
     glass = mix(vec3(dot(glass, vec3(0.299, 0.587, 0.114))), glass, 0.82);
@@ -60,7 +63,7 @@ void main() {
     if (texelFetch(ParamsSampler, ivec2(0, 0), 0).b > 0.5) { // Aufbau „Flüssig“: Seide in der gewählten Farbe statt der Welt
         vec3 tone = texelFetch(ParamsSampler, ivec2(9, 0), 0).rgb;
         float light = silk((p - corner - size * 0.5) / size.y, read16(8) * 6.2831853);
-        glass = mix(glass * 0.10 + vec3(0.012, 0.013, 0.017), tone, clamp(light, 0.0, 1.0) * 0.86);
+        glass = mix(bright ? glass * 0.06 + vec3(0.93, 0.86, 0.89) : glass * 0.10 + vec3(0.012, 0.013, 0.017), tone, clamp(light, 0.0, 1.0) * 0.86);
     }
     float grain = hash(floor(p)) * 0.6 + hash(floor(p / 2.0) + 71.0) * 0.4 - 0.5;
     glass += grain * 0.05;

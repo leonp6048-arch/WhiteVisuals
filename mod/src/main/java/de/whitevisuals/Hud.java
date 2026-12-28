@@ -2230,7 +2230,7 @@ public final class Hud {
             if (!Ui.bare) {
                 Ui.light = false; // Milchglas ist schon hell, im hellen Modus nur deckender
                 Ui.round(context, x - 1, y - 0.5f, w + 2, h + 2, 6, Ui.alpha(0x000000, 0.12f));
-                Ui.round(context, x, y, w, h, 5, Ui.alpha(light ? 0xFBF7FA : 0xE8EAF4, light ? 0.92f : 0.34f));
+                Ui.round(context, x, y, w, h, 5, Ui.alpha(light ? 0xFDF3F7 : 0xE8EAF4, light ? 0.92f : 0.34f));
                 Ui.round(context, x + 0.7f, y + 0.7f, w - 1.4f, h * 0.45f, 4.4f, Ui.alpha(0xFFFFFF, 0.12f));
                 Ui.outline(context, x, y, w, h, 5, Ui.alpha(0xFFFFFF, 0.4f));
                 Ui.light = light;

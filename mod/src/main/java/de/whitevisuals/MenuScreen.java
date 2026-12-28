@@ -210,7 +210,7 @@ public final class MenuScreen extends Screen {
         if (cards[5] == 0) return true; // erstes Bild: noch keine Karten
         float gui = (float) client.getWindow().getScaleFactor();
         boolean silk = liquid() && editing == null && !presetsOpen;
-        if (!GLASS.params(client, PostShader.share((cards[0] / width + 1) / 3) | (silk ? 255 : 0), PostShader.share(cards[1] / height), PostShader.share(cards[2] / width), PostShader.share(cards[3] / height),
+        if (!GLASS.params(client, PostShader.share((cards[0] / width + 1) / 3) | (silk ? 255 : 0), PostShader.share(cards[1] / height) | (Ui.lightOn() ? 255 : 0), PostShader.share(cards[2] / width), PostShader.share(cards[3] / height),
             PostShader.share(cards[4] / width), PostShader.share(cards[6] / width) | Math.min(255, Math.round(BAR_H * scale * gui)), PostShader.share(cards[7] / height),
             (Math.round(cards[5]) << 16) | (Math.min(255, Math.round(CORNER * scale * gui)) << 8) | PostShader.byteOf(shown.value()),
             PostShader.share(System.currentTimeMillis() % 600_000L / 600_000.0), wallpaper(settings.get("design.wallpaper")))) return false;
@@ -360,7 +360,7 @@ public final class MenuScreen extends Screen {
         }
         Ui.fade = appear;
         boolean light = Ui.light;
-        Ui.light = Ui.lightOn() && !liquid(); // „Flüssig“ hat einen dunklen Hintergrund
+        Ui.light = Ui.lightOn();
         try {
             if (presetsOpen || editing != null) detail(context, mouseX, mouseY, appear);
             else {
@@ -497,7 +497,7 @@ public final class MenuScreen extends Screen {
         boolean frosted = settings.on("design.blur") && client.world != null;
         if (Ui.light) {
             Ui.light = false;
-            Ui.round(context, x, y, w, h, Math.min(CORNER, h / 2), Ui.alpha(Ui.paper(), Math.min(1, (frosted ? 0.8f : 0.92f) * glass()) * appear));
+            Ui.round(context, x, y, w, h, Math.min(CORNER, h / 2), Ui.alpha(Ui.paper(), Math.min(1, (frosted ? 0.9f : 0.95f) * glass()) * appear));
             Ui.light = true;
             return;
         }
@@ -1328,11 +1328,11 @@ public final class MenuScreen extends Screen {
             case "wpice" -> 0xB4DCFF;
             case "wpaurora" -> Ui.AURORA;
             case "wpaccent" -> accent();
-            default -> 0xF0F0F2;
+            default -> Ui.lightOn() ? 0xEBA9BF : 0xF0F0F2; // helle Seide: Sakura-Falten
         };
     }
 
-    /** Dunkle, durchscheinende Fläche auf dem flüssigen Hintergrund: hält die Schrift auch über hellen Falten lesbar */
+    /** Dunkle (heller Modus: Blütenpapier), durchscheinende Fläche auf dem flüssigen Hintergrund: hält die Schrift auch über hellen Falten lesbar */
     private static void plate(DrawContext context, float x, float y, float w, float h, float radius) {
         Ui.round(context, x, y, w, h, radius, 0xD4060709);
         Ui.outline(context, x, y, w, h, radius, 0x38FFFFFF);

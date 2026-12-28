@@ -235,8 +235,8 @@ public final class SelfCheck {
         Zones.check();
         if (Gps.parse("100 -200")[2] != -200 || Gps.parse("[x=889.00 y=64.00 z=1083.00]")[2] != 1083 || Gps.parse("1, 70, -3")[1] != 70 || Gps.parse("5") != null) throw new IllegalStateException("GPS");
         Ui.light = true; // heller Modus: Schrift dunkel, Flächen hell, bunt bleibt bunt
-        if (Ui.luminance(Ui.tone(0xFFFFFFFF)) > 0.2f || Ui.luminance(Ui.tone(0xFF9C9CA6)) > 0.45f || Ui.luminance(Ui.tone(0xFF0E0F12)) < 0.9f || Ui.tone(0x80FF0000) != 0x80FF0000) throw new IllegalStateException("Heller Modus");
-        if (Ui.ink(0xFFFFFFFF) != 0xFFDB2777 || Ui.tone(Ui.ink(0xFFFFFFFF)) != 0xFFDB2777 || Ui.ink(0xFF000000) != 0xFF000000) throw new IllegalStateException("Rosa Schrift");
+        if (Ui.tone(0xFFFFFFFF) != 0xFFC56A88 || Ui.luminance(Ui.tone(0xFF0E0F12)) < 0.9f || Ui.tone(0x80FF0000) != 0x80FF0000) throw new IllegalStateException("Heller Modus");
+        if (Ui.ink(0xFFFFFFFF) != 0xFFAF5271 || Ui.tone(Ui.ink(0xFFFFFFFF)) != 0xFFAF5271 || Ui.ink(0xFF000000) != 0xFF000000) throw new IllegalStateException("Rosa Schrift");
         Ui.light = false;
         Binds.check();
         PvpGuard.check();
