@@ -23,10 +23,12 @@ public final class FtHelper {
     static {
         event("Мистический сундук", "мистическ\\S*\\s+сундук|mystic\\S*\\s+chest");
         event("Сундук смерти", "сундук\\S*\\s+смерти");
+        event("Загадочный маяк", "загадочн\\S*\\s+маяк");
+        event("Алтарь нежити", "алтар\\S*\\s+нежити");
         event("Маяк-убийца", "маяк|beacon");
         event("Вулкан", "вулкан|volcano");
         event("Метеорит", "метеорит|meteor");
-        event("Аирдроп", "а[иэ]рдроп|airdrop");
+        event("Аирдроп", "а[иэ]р-?дроп|airdrop");
         event("Воздушный корабль", "воздушн\\S*\\s+корабл|airship");
         event("Шахта", "шахт|\\bmine\\b");
         event("Босс", "босс|boss");
@@ -494,6 +496,14 @@ public final class FtHelper {
             || !feed.get(2).name().equals("Алтарь нежити • Элитный") || feed.get(2).at()[0] != -360
             || feed.size() != 4 || feed.get(3).running(now) || !feed.get(3).timer(now).equals("00:18"))
             throw new IllegalStateException("FT snapshot");
+        var alias = FtFeed.decode(com.google.gson.JsonParser.parseString("""
+            [{"server":"101","name":"Аир-дроп","type":"AIR_DROP","phase":"LOOTING","loot":"","seconds":60,"xyz":[1,70,-34]}]
+            """).getAsJsonArray(),now);
+        if (!alias.get(0).kind().equals("Аирдроп") || !FtFilters.kinds.contains(feed.get(2).kind())) throw new IllegalStateException("FT Namen");
+        anarchy = "101";
+        block("╔═════« Загадочный маяк »═════╗\n ║ Призван игроком Name \n ║ на координатах [-1517 121 -2488]\n ╚═════╝", now);
+        var called = find(all(false, now), "Загадочный маяк", "101");
+        if (!called.running(now) || called.at() == null || called.at()[0] != -1517 || called.at()[2] != -2488) throw new IllegalStateException("FT gerufenes Event " + called);
         entries.clear();
         pruned = 0;
         parse("вы подключились к анархии 212", now);

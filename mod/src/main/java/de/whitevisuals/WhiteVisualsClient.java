@@ -128,7 +128,7 @@ public final class WhiteVisualsClient implements ClientModInitializer {
         });
 
         // Gruppen-Chat: Nachrichten mit # vorne gehen nur an die eigene Gruppe, nie an den Server
-        ClientSendMessageEvents.ALLOW_CHAT.register(message -> !OnlineClient.sendGroupChat(net.minecraft.client.MinecraftClient.getInstance(), message));
+        ClientSendMessageEvents.ALLOW_CHAT.register(message -> !Gps.command(net.minecraft.client.MinecraftClient.getInstance(), message) && !OnlineClient.sendGroupChat(net.minecraft.client.MinecraftClient.getInstance(), message));
         ClientSendMessageEvents.ALLOW_COMMAND.register(command -> {
             return !PvpGuard.blocks(command) && !FtHelper.command(command); // /fth bleibt im Spiel, /an<Nummer> merkt sich die Anarchie
         });

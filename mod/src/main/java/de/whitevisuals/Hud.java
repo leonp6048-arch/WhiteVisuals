@@ -138,7 +138,7 @@ public final class Hud {
         if (settings.enabled("compass")) element(context, "compass", () -> compass(context, client));
         if (settings.enabled("bossbar") && !Visuals.removed("bossbar")) element(context, "bossbar", () -> bossbars(context, client));
         if (settings.enabled("scoreboard") && !Visuals.removed("scoreboard")) element(context, "scoreboard", () -> scoreboard(context, client));
-        if (Visuals.on("events")) element(context, "eventarrow", () -> eventArrows(context, client));
+        if (Visuals.on("events") || Gps.target != null) element(context, "eventarrow", () -> eventArrows(context, client));
         matrices.popMatrix();
         if (settings.enabled("paperdoll") && !client.player.isInvisible()) paperdoll(context, client);
         if (settings.enabled("hitmarker")) hitmarker(context);
@@ -2215,7 +2215,7 @@ public final class Hud {
      * der Pfeil um sich selbst (oben = geradeaus), daneben die Entfernung.
      */
     private float[] eventArrows(DrawContext context, MinecraftClient client) {
-        var events = FtFilters.events(client);
+        var events = FtFilters.targets(client);
         if (events.isEmpty() && HudEditor.active()) events = java.util.Map.of(new Waypoints.Point(client.player.getX() + 1400, 70, client.player.getZ() + 1860, "loot"), "Вулкан");
         if (events.isEmpty()) return null;
         String unit = client.options.language.matches("(ru|uk).*") ? " м" : " m";
@@ -2226,18 +2226,21 @@ public final class Hud {
             double dx = point.x() - client.player.getX(), dz = point.z() - client.player.getZ();
             String distance = Math.round(Math.hypot(dx, dz)) + unit;
             float w = 32 + Ui.boldWidth(distance), h = 17, x = (width - w) / 2;
+            boolean light = Ui.light;
             if (!Ui.bare) {
+                Ui.light = false; // Milchglas ist schon hell, im hellen Modus nur deckender
                 Ui.round(context, x - 1, y - 0.5f, w + 2, h + 2, 6, Ui.alpha(0x000000, 0.12f));
-                Ui.round(context, x, y, w, h, 5, Ui.alpha(0xE8EAF4, 0.34f));
+                Ui.round(context, x, y, w, h, 5, Ui.alpha(light ? 0xFBF7FA : 0xE8EAF4, light ? 0.92f : 0.34f));
                 Ui.round(context, x + 0.7f, y + 0.7f, w - 1.4f, h * 0.45f, 4.4f, Ui.alpha(0xFFFFFF, 0.12f));
                 Ui.outline(context, x, y, w, h, 5, Ui.alpha(0xFFFFFF, 0.4f));
+                Ui.light = light;
             }
             var m = context.getMatrices();
             m.pushMatrix();
             m.translate(x + 12, y + h / 2);
             m.rotate((float) (Math.atan2(-dx, dz) - Math.toRadians(client.player.getYaw())));
             m.scale(11 / 48f, 11 / 48f);
-            context.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, HEADING, -24, -24, 0, 0, 48, 48, 48, 48, WHITE);
+            context.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, HEADING, -24, -24, 0, 0, 48, 48, 48, 48, Ui.ink(WHITE));
             m.popMatrix();
             Ui.bold(context, distance, x + 23, y + 4.5f, WHITE);
             widest = Math.max(widest, w);

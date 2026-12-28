@@ -190,6 +190,8 @@ public final class Settings {
             // Einmalig: Not Enough Animations an (die Mod lädt der Launcher dazu; Hold My Items schaltet das Modul im Spiel)
             if (!root.has("anim2")) nextModules.add("nea");
             if (!root.has("hands2") || nextModules.remove("realhands")) nextModules.add("holdmyitems"); // „Echte Hände“ ging in Hold My Items auf
+            // Einmalig: Event-Pfeil an; er war in älteren Dateien und Configs aus, ohne dass man es sah
+            if (!root.has("events2")) nextModules.add("events");
             Map<String, String> nextValues = new TreeMap<>();
             if (root.has("settings")) {
                 for (Map.Entry<String, JsonElement> entry : root.getAsJsonObject("settings").entrySet()) {
@@ -347,7 +349,7 @@ public final class Settings {
         }
     }
 
-    private static final List<String> FLAGS = List.of("plus", "sounds2", "anim2", "hands2", "fog2");
+    private static final List<String> FLAGS = List.of("plus", "sounds2", "anim2", "hands2", "fog2", "events2");
 
     /** Config aus fremder Hand: nur bekannte Module und gültige Werte; null, wenn es keine Config ist */
     private static String clean(String json) {

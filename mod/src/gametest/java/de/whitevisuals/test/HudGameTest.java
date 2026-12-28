@@ -2735,6 +2735,7 @@ public final class HudGameTest implements FabricClientGameTest {
                         context.waitTick();
                         context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
                     }
+                    case "say" -> context.runOnClient(client -> client.getNetworkHandler().sendChatMessage(rest));
                     case "ftoff" -> de.whitevisuals.FtHelper.testServer = false;
                     case "jump" -> context.getInput().holdKeyFor(options -> options.jumpKey, 3);
                     case "scroll" -> context.runOnClient(client -> { // Item Scroller: mit Shift über Inventarfächer ziehen (scroll <von> <bis>)

@@ -516,8 +516,8 @@ final class WorldFx {
         if (!damages.isEmpty()) damages(now);
         if (settings.enabled("tnttimer")) tnt(client, tickDelta);
         if (settings.enabled("waypoints") || OnlineClient.grouped()) beacons(client, now);
-        if (FtHelper.active()) {
-            FtFilters.events(client).forEach((point, name) -> beacon("minimal", point.pos(), 0xFFFFFF, Ui.Icon.STAR, name, now, 1)); // Ereignisse immer knapp: nur ein kleines Schild
+        if (Gps.target != null || FtHelper.active()) {
+            FtFilters.targets(client).forEach((point, name) -> beacon("minimal", point.pos(), 0xFFFFFF, Ui.Icon.STAR, name, now, 1)); // Ereignisse immer knapp: nur ein kleines Schild
         }
         if (!motes.isEmpty()) clear(() -> solid(() -> motes(now)));
         if (!Visuals.season().equals("off")) {

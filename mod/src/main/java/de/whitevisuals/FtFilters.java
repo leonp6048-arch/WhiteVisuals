@@ -8,7 +8,7 @@ import net.minecraft.text.Text;
 import net.minecraft.world.World;
 
 final class FtFilters {
-    static final List<String> kinds = List.of("Вулкан","Мистический сундук","Сундук смерти","Маяк-убийца","Метеорит",
+    static final List<String> kinds = List.of("Вулкан","Мистический сундук","Сундук смерти","Загадочный маяк","Маяк-убийца","Алтарь нежити","Метеорит",
         "Аирдроп","Воздушный корабль","Шахта","Босс","Адская резня","Проклятое кладбище","Санта","Голосование","Портал","other");
     static final List<String> series = List.of("1xx","2xx","3xx","5xx","9xx","10xx","other");
     static final List<String> loot = List.of("Обычный","Солидный","Богатый","Элитный","Легендарный","Особый","other","none");
@@ -125,6 +125,15 @@ final class FtFilters {
         return cached;
     }
 
+    /** Alles, wohin Pfeil und Schild zeigen: eigenes Ziel aus .gps (überall), dann die Events */
+    static Map<Waypoints.Point, String> targets(MinecraftClient client) {
+        if (Gps.target == null) return events(client);
+        Map<Waypoints.Point, String> all = new LinkedHashMap<>();
+        all.put(Gps.target, "GPS");
+        all.putAll(events(client));
+        return all;
+    }
+
     private static Map<Waypoints.Point, String> places = Map.of();
     private static int placesVersion = -1;
     private static long placesTime;
@@ -143,7 +152,10 @@ final class FtFilters {
         placesTime = now/1000;
         Map<Waypoints.Point, String> points = new LinkedHashMap<>();
         var list = FtHelper.all(false,now);
-        list.sort(Comparator.comparing(e -> !e.running(now))); // laufende zuerst
+        // laufende zuerst, davon die nächsten: das HUD zeigt nur vier
+        var me = client.player;
+        list.sort(Comparator.<FtHelper.Entry, Boolean>comparing(e -> !e.running(now))
+            .thenComparingDouble(e -> e.at() == null || me == null ? Double.MAX_VALUE : Math.hypot(e.at()[0]-me.getX(),e.at()[2]-me.getZ())));
         for (var e : list) {
             var at = e.at();
             if (at != null && wanted(e)) points.putIfAbsent(new Waypoints.Point(at[0]+0.5,at[1],at[2]+0.5,"loot"),

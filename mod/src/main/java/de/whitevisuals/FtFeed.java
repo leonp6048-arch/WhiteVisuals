@@ -18,7 +18,10 @@ final class FtFeed {
     private static final Map<String,String> TYPES = Map.ofEntries(
         Map.entry("VOLCANO","Вулкан"), Map.entry("DEATH_CHEST","Сундук смерти"),
         Map.entry("MYSTIC_CHEST","Мистический сундук"), Map.entry("METEOR_RAIN","Метеоритный дождь"),
-        Map.entry("KILLER_BEACON","Маяк-убийца"), Map.entry("AIRDROP","Аирдроп"));
+        Map.entry("KILLER_BEACON","Маяк-убийца"), Map.entry("AIRDROP","Аирдроп"),
+        Map.entry("MYSTIC_BEACON","Загадочный маяк"), Map.entry("ALTAR_UNDEAD","Алтарь нежити"));
+    /** Schreibweisen des Dienstes → Namen aus FtHelper; sonst zählen sie im Filter als „Weitere“ und passen nicht zum Chat */
+    private static final Map<String,String> NAMES = Map.of("Аир-дроп","Аирдроп","Маяк убийца","Маяк-убийца");
     private static final Map<String,String> LOOT = Map.of("COMMON","Обычный","SOLID","Солидный","RICH","Богатый",
         "ELITE","Элитный","LEGENDARY","Легендарный","SPECIAL","Особый","NONE","");
 
@@ -76,6 +79,7 @@ final class FtFeed {
             String type = row.get("type").getAsString();
             if (name.isBlank()) name = TYPES.getOrDefault(type, type);
             if (name.isBlank() || name.equals("UNKNOWN") || name.equals("SOON")) name = "Скоро событие";
+            name = NAMES.getOrDefault(name,name);
             String loot = row.get("loot").getAsString();
             loot = LOOT.getOrDefault(loot,loot);
             String phase = row.get("phase").getAsString().toUpperCase(Locale.ROOT);

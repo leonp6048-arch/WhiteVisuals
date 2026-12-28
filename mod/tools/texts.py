@@ -335,6 +335,9 @@ desc.funtime|Nur auf FunTime: Ring am Boden zeigt, wie weit Trapka, Desorientier
 option.invest|Automatisch in den Clan einzahlen|Auto clan invest|Автовнесок у клан|Автовзнос в клан
 option.investamount|Betrag (Tausend)|Amount (thousands)|Сума (тисяч)|Сумма (тысяч)
 option.investevery|Alle … Minuten|Every … minutes|Кожні … хвилин|Каждые … минут
+gps.set|GPS: %s. Beenden: .gps off|GPS: %s. Stop: .gps off|GPS: %s. Вимкнути: .gps off|GPS: %s. Выключить: .gps off
+gps.off|GPS aus|GPS off|GPS вимкнено|GPS выключен
+gps.help|Nutzung: .gps x z oder .gps x y z, aus: .gps off|Usage: .gps x z or .gps x y z, stop: .gps off|Використання: .gps x z або .gps x y z, вимкнути: .gps off|Использование: .gps x z или .gps x y z, выключить: .gps off
 option.light|Heller Modus|Light mode|Світлий режим|Светлый режим
 module.holyworld|HolyWorld Helper|HolyWorld Helper|HolyWorld Helper|HolyWorld Helper
 desc.holyworld|Nur auf HolyWorld: Ring am Boden zeigt, wie weit die Trapka in deiner Hand wirkt.|HolyWorld only: a ring on the ground shows how far the trap in your hand reaches.|Лише на HolyWorld: кільце на землі показує, як далеко діє трапка у твоїй руці.|Только на HolyWorld: кольцо на земле показывает, как далеко действует трапка в твоей руке.
