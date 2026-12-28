@@ -233,6 +233,9 @@ public final class SelfCheck {
         // FT Helper: Ankündigungen aus dem Chat (Zeit „через 5 минут“, „2:30“, Koordinaten, Anarchie-Nummer)
         FtHelper.check();
         Zones.check();
+        Ui.light = true; // heller Modus: Schrift dunkel, Flächen hell, bunt bleibt bunt
+        if (Ui.luminance(Ui.tone(0xFFFFFFFF)) > 0.2f || Ui.luminance(Ui.tone(0xFF9C9CA6)) > 0.45f || Ui.luminance(Ui.tone(0xFF0E0F12)) < 0.9f || Ui.tone(0x80FF0000) != 0x80FF0000) throw new IllegalStateException("Heller Modus");
+        Ui.light = false;
         Binds.check();
         PvpGuard.check();
         OnlineClient.check();

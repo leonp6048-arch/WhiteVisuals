@@ -57,6 +57,8 @@ public final class WaypointScreen extends Screen {
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         super.render(context, mouseX, mouseY, delta);
+        boolean light = Ui.light;
+        Ui.light = Ui.lightOn();
         float appear = Math.min(1, (System.currentTimeMillis() - opened) / 220f);
         float x = left(), y = top() + (1 - appear) * 8;
         List<Waypoints.Point> points = points();
@@ -66,7 +68,7 @@ public final class WaypointScreen extends Screen {
         }
         Ui.icon(context, Ui.Icon.PIN, x + 12, y + 11, 9, WHITE);
         Ui.bold(context, Text.translatable("whitevisuals.module.waypoints").getString(), x + 25, y + 12, WHITE);
-        context.fill(Math.round(x + 12), Math.round(y + 27), Math.round(x + W - 12), Math.round(y + 28), 0x14FFFFFF);
+        context.fill(Math.round(x + 12), Math.round(y + 27), Math.round(x + W - 12), Math.round(y + 28), Ui.tone(0x14FFFFFF));
 
         // Eingabe: drei Felder X Y Z und „Hinzufügen“
         String[] labels = {"X", "Y", "Z"};
@@ -111,6 +113,7 @@ public final class WaypointScreen extends Screen {
             ly += ROW;
         }
         if (System.currentTimeMillis() - noticeAt < 2500) Ui.text(context, notice, x + 12, y + h - 13, WHITE);
+        Ui.light = light;
     }
 
     /** Ganze Zahl ohne Komma, sonst eine Stelle */

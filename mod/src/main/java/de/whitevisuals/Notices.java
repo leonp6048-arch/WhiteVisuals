@@ -63,6 +63,7 @@ final class Notices {
         float before = Ui.fade;
         Ui.clean = Visuals.settings.get("design.hudstyle").equals("hudclean");
         Ui.hudText(true);
+        Ui.light = Ui.lightOn();
         try {
             float y = 8;
             for (Notice notice : LIST) {
@@ -72,7 +73,7 @@ final class Notices {
             lock(context, now, before);
         } finally {
             Ui.fade = before;
-            Ui.clean = false;
+            Ui.clean = Ui.light = false;
             Ui.hudText(false);
         }
     }

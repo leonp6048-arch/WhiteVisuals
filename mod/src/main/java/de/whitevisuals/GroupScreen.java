@@ -60,7 +60,7 @@ public final class GroupScreen extends PanelScreen {
         for (int i = 0; i < COLORS.length; i++) {
             String c = COLORS[i];
             float cx = dots + i * 12;
-            Ui.round(context, cx + 2, y + 7.5f, 8, 8, 4, 0xFF000000 | rgb(c));
+            Ui.swatch(context, cx + 2, y + 7.5f, 8, 8, 4, 0xFF000000 | rgb(c));
             if (c.equals(color)) Ui.outline(context, cx, y + 5.5f, 12, 12, 6, WHITE);
             hit(cx, y + 4, 12, 15, () -> color = c);
         }

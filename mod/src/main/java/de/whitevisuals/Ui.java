@@ -230,7 +230,36 @@ final class Ui {
     /** Deckkraft für alles, was Ui zeichnet (Ein- und Ausblenden ganzer Menüs); 1 = unverändert */
     static float fade = 1;
 
+    /** Heller Modus: an, solange HUD oder Menü zeichnen; die Welt, Kisten und das Hauptmenü bleiben, wie sie sind */
+    static boolean light;
+
+    static boolean lightOn() {
+        return Visuals.settings != null && Visuals.settings.on("design.light");
+    }
+
+    /** Farbe im hellen Modus: Weiß wird Tinte, Schwarz wird Papier, helle bunte Farben werden dunkler, damit sie auf Weiß lesbar sind */
+    static int tone(int argb) {
+        if (!light) return argb;
+        int r = argb >> 16 & 255, g = argb >> 8 & 255, b = argb & 255;
+        float l = luminance(argb);
+        if (Math.max(r, Math.max(g, b)) - Math.min(r, Math.min(g, b)) >= 40)
+            return l <= 0.45f ? argb : argb & 0xFF000000 | mix(0, argb & 0xFFFFFF, 0.45f / l);
+        float out = l < 0.3f ? 0.98f - 0.2f * l : l < 0.5f ? 0.92f - 2.3f * (l - 0.3f) : 0.46f - 0.7f * (l - 0.5f);
+        int grey = Math.round(out * 255);
+        return argb & 0xFF000000 | grey << 16 | grey << 8 | Math.min(255, grey + 4);
+    }
+
+    /** Farbfeld zum Auswählen: zeigt immer die echte Farbe, auch im hellen Modus */
+    static void swatch(DrawContext context, float x, float y, float width, float height, float radius, int argb) {
+        boolean before = light;
+        light = false;
+        round(context, x, y, width, height, radius, argb);
+        if (before && luminance(argb) > 0.8f) outline(context, x, y, width, height, radius, 0x40000000); // Weiß auf Weiß
+        light = before;
+    }
+
     private static int faded(int argb) {
+        argb = tone(argb);
         if (fade >= 1) return argb;
         return (Math.round((argb >>> 24) * Math.max(0, fade)) << 24) | (argb & 0xFFFFFF);
     }
@@ -376,6 +405,13 @@ final class Ui {
     static void glass(DrawContext context, float x, float y, float width, float height, float radius, float opacity) {
         int tone = Visuals.settings == null ? 0 : Visuals.settings.color("design.glasscolor");
         float strength = Visuals.settings == null ? 1 : Visuals.settings.number("design.opacity") / 92f, r = Math.min(radius, Math.min(height, width) / 2);
+        if (light) {
+            light = false;
+            round(context, x - 1, y - 0.2f, width + 2, height + 2, r + 1, alpha(0x2A2030, 0.10f * opacity));
+            round(context, x, y, width, height, r, alpha(paper(), Math.min(1, 0.92f * strength * opacity)));
+            light = true;
+            return;
+        }
         if (clean) { // HUD: hat keine Unschärfe dahinter, darum gleich in dem matten Grau, das beim Menü aus Unschärfe und Tönung entsteht
             round(context, x - 1, y - 0.3f, width + 2, height + 2, r + 1, alpha(0x000000, 0.07f * opacity));
             round(context, x, y, width, height, r, alpha(matte(), Math.min(1, 0.82f * strength * opacity)));
@@ -383,6 +419,26 @@ final class Ui {
         }
         round(context, x - 0.5f, y + 0.4f, width + 1, height + 0.8f, r + 0.5f, alpha(0x000000, 0.16f * opacity));
         round(context, x, y, width, height, r, alpha(mix(0x0E0F12, tone, tone == 0 ? 0 : 0.35f), Math.min(1, 0.76f * strength * opacity)));
+    }
+
+    /** Grund aller Flächen im hellen Modus: Weiß mit einem Hauch der Akzentfarbe */
+    static int paper() {
+        return mix(0xF7F6F9, Visuals.settings.color(Catalog.ACCENT.key()), 0.07f);
+    }
+
+    /** Hauch der Elementfarbe, der zur rechten Kante hin kräftiger wird */
+    private static void sheen(DrawContext context, float x, float y, float width, float height, float radius, int color, float opacity) {
+        int argb = faded(alpha(color, 0.13f * opacity));
+        snapped(context, x, y, width, height, (w, h, k) -> {
+            int r = Math.min(Math.min(Math.round(radius * k), 64), Math.min(w, h) / 2), from = w * 9 / 20;
+            if (r <= 0) return;
+            context.drawTexture(RenderPipelines.GUI_TEXTURED, RAMP, from, 0, 0, 0, w - r - from, h, 256, 1, 256, 1, argb);
+            // rechte Ecken und die Kante dazwischen in voller Stärke
+            int u = (r - 1) % 8 * 128, v = (r - 1) / 8 * 128;
+            context.drawTexture(RenderPipelines.GUI_TEXTURED, DISC, w - r, 0, u + r, v, r, r, 1024, 1024, argb);
+            context.drawTexture(RenderPipelines.GUI_TEXTURED, DISC, w - r, h - r, u + r, v + r, r, r, 1024, 1024, argb);
+            context.fill(w - r, r, w, h - r, argb);
+        });
     }
 
     /** Mattes Grau aller Flächen ohne Unschärfe dahinter (HUD, Suchfenster, kleine Einstellfenster), getönt wie im Design-Menü */
@@ -399,7 +455,7 @@ final class Ui {
     }
 
     /** Alle Anzeigen haben dieselbe knappe Ecke, egal wie hoch sie sind: keine Pillen neben Karten */
-    private static final float HUD_RADIUS = 5;
+    private static final float HUD_RADIUS = 7;
 
     /** HUD-Element ohne Hintergrund (HUD-Editor): card und black zeichnen dann nichts */
     static boolean bare;
@@ -408,6 +464,7 @@ final class Ui {
         if (bare) return;
         if (menuGlass()) {
             glass(context, x, y, width, height, Math.min(radius, HUD_RADIUS), opacity);
+            if (clean) sheen(context, x, y, width, height, Math.min(radius, HUD_RADIUS), accent, opacity);
             return;
         }
         round(context, x - 0.5f, y + 1, width + 1, height + 0.5f, radius, alpha(0x000000, 0.22f * opacity));        // Schatten

@@ -66,6 +66,7 @@ final class WaypointMarks {
 
     static void draw(DrawContext context) {
         MARKS.sort((a, b) -> Double.compare(b.distance(), a.distance())); // nahe zuletzt, also obenauf
+        Ui.light = Ui.lightOn();
         float before = Ui.fade, width = context.getScaledWindowWidth(), height = context.getScaledWindowHeight();
         Matrix3x2fStack m = context.getMatrices();
         for (Mark mark : MARKS) {
@@ -80,6 +81,7 @@ final class WaypointMarks {
             m.popMatrix();
         }
         Ui.fade = before;
+        Ui.light = false;
         MARKS.clear();
     }
 

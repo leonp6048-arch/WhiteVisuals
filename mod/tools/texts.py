@@ -335,6 +335,7 @@ desc.funtime|Nur auf FunTime: Ring am Boden zeigt, wie weit Trapka, Desorientier
 option.invest|Automatisch in den Clan einzahlen|Auto clan invest|Автовнесок у клан|Автовзнос в клан
 option.investamount|Betrag (Tausend)|Amount (thousands)|Сума (тисяч)|Сумма (тысяч)
 option.investevery|Alle … Minuten|Every … minutes|Кожні … хвилин|Каждые … минут
+option.light|Heller Modus|Light mode|Світлий режим|Светлый режим
 module.holyworld|HolyWorld Helper|HolyWorld Helper|HolyWorld Helper|HolyWorld Helper
 desc.holyworld|Nur auf HolyWorld: Ring am Boden zeigt, wie weit die Trapka in deiner Hand wirkt.|HolyWorld only: a ring on the ground shows how far the trap in your hand reaches.|Лише на HolyWorld: кільце на землі показує, як далеко діє трапка у твоїй руці.|Только на HolyWorld: кольцо на земле показывает, как далеко действует трапка в твоей руке.
 option.trapradius|Radius der Trapka|Trap radius|Радіус трапки|Радиус трапки

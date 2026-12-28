@@ -359,6 +359,8 @@ public final class MenuScreen extends Screen {
             return;
         }
         Ui.fade = appear;
+        boolean light = Ui.light;
+        Ui.light = Ui.lightOn() && !liquid(); // „Flüssig“ hat einen dunklen Hintergrund
         try {
             if (presetsOpen || editing != null) detail(context, mouseX, mouseY, appear);
             else {
@@ -373,6 +375,7 @@ public final class MenuScreen extends Screen {
                 renderPanel(context, mouseX, mouseY, delta);
             }
         } finally {
+            Ui.light = light;
             Ui.fade = 1;
         }
     }
@@ -492,6 +495,12 @@ public final class MenuScreen extends Screen {
     /** Mattes Glas: die Milchigkeit und das feine Korn kommen aus dem Shader (panelglass), hier nur die Tönung; kein Rand, die Karte hebt sich durch ihren Schatten ab */
     private void slab(DrawContext context, float x, float y, float w, float h, float appear) {
         boolean frosted = settings.on("design.blur") && client.world != null;
+        if (Ui.light) {
+            Ui.light = false;
+            Ui.round(context, x, y, w, h, Math.min(CORNER, h / 2), Ui.alpha(Ui.paper(), Math.min(1, (frosted ? 0.8f : 0.92f) * glass()) * appear));
+            Ui.light = true;
+            return;
+        }
         Ui.round(context, x, y, w, h, Math.min(CORNER, h / 2), Ui.alpha(Ui.mix(0x0E0F12, panel(), panel() == 0 ? 0 : 0.35f), Math.min(1, (frosted ? 0.58f : 0.82f) * glass()) * appear));
     }
 
@@ -541,7 +550,7 @@ public final class MenuScreen extends Screen {
             float cx = colors + i * 11;
             boolean hover = over(cx, y, 11, BAR_H), active = accent() == rgb;
             float grow = glide("color:" + id, hover || active), size = 6 + 1.4f * grow;
-            Ui.round(context, cx + 5.5f - size / 2, y + BAR_H / 2f - size / 2, size, size, size / 2, 0xFF000000 | rgb);
+            Ui.swatch(context, cx + 5.5f - size / 2, y + BAR_H / 2f - size / 2, size, size, size / 2, 0xFF000000 | rgb);
             if (active) Ui.outline(context, cx + 0.4f, y + BAR_H / 2f - 5.1f, 10.2f, 10.2f, 5.1f, 0xE0FFFFFF);
             if (hover) tip(context, tr("whitevisuals.choice." + id), cx + 5.5f, y);
             spot(cx, y, 11, BAR_H, false, (px, py, b) -> {
@@ -562,7 +571,7 @@ public final class MenuScreen extends Screen {
 
     /** Kleine Karte über dem Zahnrad: das Aussehen des Menüs selbst, jede Zeile ein Schalter */
     private void dockPanel(DrawContext context, float full, float bottom, float appear) {
-        String[][] rows = {{"mlcards", tr("whitevisuals.option.menulayout") + ": " + tr("whitevisuals.choice.mlcards")}, {"mlliquid", tr("whitevisuals.option.menulayout") + ": " + tr("whitevisuals.choice.mlliquid")}, {"design.blur", tr("whitevisuals.option.blur")}, {"menuwaves", moduleName("menuwaves")}, {"design.glassmode", tr("whitevisuals.option.glassmode")},
+        String[][] rows = {{"design.light", tr("whitevisuals.option.light")}, {"mlcards", tr("whitevisuals.option.menulayout") + ": " + tr("whitevisuals.choice.mlcards")}, {"mlliquid", tr("whitevisuals.option.menulayout") + ": " + tr("whitevisuals.choice.mlliquid")}, {"design.blur", tr("whitevisuals.option.blur")}, {"menuwaves", moduleName("menuwaves")}, {"design.glassmode", tr("whitevisuals.option.glassmode")},
             {"design.stars", tr("whitevisuals.option.stars")}, {"design.glare", tr("whitevisuals.option.glare")}};
         float w = 128, h = rows.length * 16 + 43, x = full - w, y = bottom - h - 4;
         Ui.round(context, x, y, w, h, 10, Ui.alpha(0x0B0B0F, 0.99f * appear)); // liegt über den Spalten: kräftiger Grund
@@ -947,7 +956,7 @@ public final class MenuScreen extends Screen {
             toggle(context, W - 80, 10.5f, 1, glide("module:" + id, on));
             spot(W - 86, 6, 24, 17, false, (px, py, b) -> toggle(id));
         }
-        context.fill(12, 27, W - 12, 28, FAINT);
+        context.fill(12, 27, W - 12, 28, Ui.tone(FAINT));
 
         context.enableScissor(Math.round(paneX - 4), Math.round(paneTop), Math.round(paneX + paneW + 4), Math.round(paneBottom));
         context.getMatrices().pushMatrix();
@@ -1375,7 +1384,7 @@ public final class MenuScreen extends Screen {
     /** Unten in der Seitenleiste: Kopf des Skins, Name und wo man gerade spielt */
     private void profile(DrawContext context) {
         float y = CARD_H - 27;
-        context.fill(10, (int) y - 4, CARD_SIDE - 10, (int) y - 3, FAINT);
+        context.fill(10, (int) y - 4, CARD_SIDE - 10, (int) y - 3, Ui.tone(FAINT));
         var skin = client.player != null ? client.player.getSkin() : client.getSkinProvider().supplySkinTextures(client.getGameProfile(), false).get();
         net.minecraft.client.gui.PlayerSkinDrawer.draw(context, skin, 10, Math.round(y + 2), 14);
         var server = client.getCurrentServerEntry();
@@ -1446,7 +1455,7 @@ public final class MenuScreen extends Screen {
             plate(context, CARD_SIDE + 5, 3, CARD_W - CARD_SIDE - 8, CARD_TOP - 6, CORNER - 1);
         } else {
             slab(context, 0, 0, CARD_W, CARD_H, appear);
-            context.fill(CARD_SIDE, 10, CARD_SIDE + 1, CARD_H - 10, FAINT);
+            context.fill(CARD_SIDE, 10, CARD_SIDE + 1, CARD_H - 10, Ui.tone(FAINT));
         }
 
         // Seitenleiste: Name, eigene Abschnitte und Kategorien mit Zahl der eingeschalteten Module, darunter alles rund um den Client
@@ -1488,7 +1497,7 @@ public final class MenuScreen extends Screen {
         spot(sx, 6, sw, 15, false, (px, py, b) -> openSearch());
         String hint = tr("whitevisuals.cards.hint");
         sized(context, Ui.fit(hint, (right - sx - sw - 17) / 0.62f), right - 9 - Math.min(Ui.width(hint) * 0.62f, right - sx - sw - 17), 13.5f, 0.62f, 0xA8FFFFFF);
-        if (!liquid) context.fill((int) left, CARD_TOP - 2, (int) right, CARD_TOP - 1, FAINT);
+        if (!liquid) context.fill((int) left, CARD_TOP - 2, (int) right, CARD_TOP - 1, Ui.tone(FAINT));
 
         // Inhalt: Karten in Spalten, jede neue Karte kommt in die gerade kürzeste Spalte
         List<Catalog.Module> shown = modulesFor(cardCategory);
@@ -1581,7 +1590,7 @@ public final class MenuScreen extends Screen {
         Ui.bold(context, bundleName(bundle), x + 20, y + 6.5f, WHITE);
         String count = active + "/" + bundle.modules().size();
         sized(context, count, x + w - 9 - Ui.width(count) * 0.75f, y + 10.8f, 0.75f, 0xFFB4B8C6);
-        context.fill(Math.round(x + 7), Math.round(y + 19), Math.round(x + w - 7), Math.round(y + 19) + 1, 0x10FFFFFF);
+        context.fill(Math.round(x + 7), Math.round(y + 19), Math.round(x + w - 7), Math.round(y + 19) + 1, Ui.tone(0x10FFFFFF));
         paneX = x + 4;
         paneW = w - 8;
         float end = y + 22;
@@ -1637,7 +1646,7 @@ public final class MenuScreen extends Screen {
         float end = y + 20;
         List<Catalog.Option> rest = module.options().stream().filter(o -> !o.key().equals(keyId)).toList();
         if (!rest.isEmpty()) {
-            context.fill(Math.round(x + 7), Math.round(y + 19), Math.round(x + w - 7), Math.round(y + 19) + 1, 0x10FFFFFF);
+            context.fill(Math.round(x + 7), Math.round(y + 19), Math.round(x + w - 7), Math.round(y + 19) + 1, Ui.tone(0x10FFFFFF));
             Ui.fade = fade * (on ? 1 : 0.55f); // ausgeschaltete Module: Einstellungen gedämpft, aber bedienbar
             editing = new Catalog.Module(id, module.category(), rest);
             paneX = x + 3;
@@ -1998,7 +2007,7 @@ public final class MenuScreen extends Screen {
         float bx = paneX + paneW - 20;
         Ui.round(context, bx, y + 1.5f, 14, 14, 4.5f, open ? 0x2CFFFFFF : 0x14FFFFFF);
         Ui.icon(context, Ui.Icon.PENCIL, bx + 3, y + 4, 7.5f, 0xFF000000 | Ui.mix(current, 0xFFFFFF, 0.25f));
-        Ui.round(context, bx + 8.5f, y + 10, 5, 5, 2.5f, 0xFF000000 | current);
+        Ui.swatch(context, bx + 8.5f, y + 10, 5, 5, 2.5f, 0xFF000000 | current);
         Ui.outline(context, bx + 8.5f, y + 10, 5, 5, 2.5f, 0x70FFFFFF);
         spot(paneX, y, paneW, 17, false, (px, py, b) -> {
             openColor = open ? null : option.key();
@@ -2018,7 +2027,7 @@ public final class MenuScreen extends Screen {
             float cx = fx + i * cell + cell / 2;
             boolean chosen = settings.get(option.key()).equalsIgnoreCase(swatch), hover = over(cx - cell / 2, y, cell, 15);
             float d = hover ? 11 : 9.5f;
-            Ui.round(context, cx - d / 2, y + 7.5f - d / 2, d, d, d / 2, 0xFF000000 | rgb);
+            Ui.swatch(context, cx - d / 2, y + 7.5f - d / 2, d, d, d / 2, 0xFF000000 | rgb);
             if (follow) Ui.bold(context, "A", cx - Ui.boldWidth("A") / 2f, y + 4, Ui.luminance(rgb) > 0.55f ? 0xFF000000 : WHITE); // folgt der Akzentfarbe des Menüs
             if (chosen) Ui.outline(context, cx - 7, y + 0.5f, 14, 14, 7, WHITE);
             spot(cx - cell / 2, y, cell, 15, false, (px, py, b) -> {
@@ -2030,23 +2039,28 @@ public final class MenuScreen extends Screen {
         // Farbfeld (Sättigung nach rechts, Helligkeit nach oben), darunter der Farbton über die ganze Breite
         float[] hsb = Color.RGBtoHSB((current >> 16) & 255, (current >> 8) & 255, current & 255, null);
         float fh = 54, top = y, base = scroll;
+        boolean light = Ui.light;
+        Ui.light = false; // echte Farben
         Ui.round(context, fx, y, fw, fh, 0, WHITE);
         Ui.gradient(context, Ui.RAMP, fx, y, fw, fh, 0xFF000000 | Color.HSBtoRGB(hsb[0], 1, 1) & 0xFFFFFF);
         context.fillGradient(Math.round(fx), Math.round(y), Math.round(fx + fw), Math.round(y + fh), 0x00000000, Ui.alpha(0, Ui.fade));
+        Ui.light = light;
         float kx = fx + hsb[1] * fw, ky = y + (1 - hsb[2]) * fh;
         Ui.outline(context, kx - 5, ky - 5, 10, 10, 5, 0x80000000);
         Ui.round(context, kx - 4.2f, ky - 4.2f, 8.4f, 8.4f, 4.2f, WHITE);
-        Ui.round(context, kx - 3, ky - 3, 6, 6, 3, 0xFF000000 | current);
+        Ui.swatch(context, kx - 3, ky - 3, 6, 6, 3, 0xFF000000 | current);
         spot(fx, y, fw, fh, true, (px, py, b) -> {
             float s = Math.max(0, Math.min(1, (px - fx) / fw)), v = 1 - Math.max(0, Math.min(1, (py + base - top) / fh));
             settings.set(option.key(), String.format("#%06x", Color.HSBtoRGB(hsb[0], s, v) & 0xFFFFFF));
         });
         y += fh + 6;
+        Ui.light = false;
         Ui.gradient(context, Ui.HUE, fx, y, fw, 5, WHITE);
+        Ui.light = light;
         float hx = fx + hsb[0] * fw;
         Ui.outline(context, hx - 5, y - 2.5f, 10, 10, 5, 0x80000000);
         Ui.round(context, hx - 4.2f, y - 1.7f, 8.4f, 8.4f, 4.2f, WHITE);
-        Ui.round(context, hx - 3, y - 0.5f, 6, 6, 3, 0xFF000000 | Color.HSBtoRGB(hsb[0], 1, 1));
+        Ui.swatch(context, hx - 3, y - 0.5f, 6, 6, 3, 0xFF000000 | Color.HSBtoRGB(hsb[0], 1, 1));
         spot(fx - 3, y - 3, fw + 6, 11, true, (px, py, b) -> {
             float t = Math.max(0, Math.min(0.999f, (px - fx) / fw));
             float s = hsb[1] < 0.15f ? 0.75f : hsb[1], v = hsb[2] < 0.3f ? 1f : hsb[2];
@@ -2146,7 +2160,7 @@ public final class MenuScreen extends Screen {
 
         // Rechte Seite bleibt beim Scrollen der Liste stehen
         float x = paneX + LIST_W + 14, w = paneW - LIST_W - 14, top = paneTop + scroll, bottom = paneBottom + scroll;
-        context.fill(Math.round(x - 8), Math.round(top + 4), Math.round(x - 8) + 1, Math.round(bottom - 2), FAINT);
+        context.fill(Math.round(x - 8), Math.round(top + 4), Math.round(x - 8) + 1, Math.round(bottom - 2), Ui.tone(FAINT));
         // Unten: aktuelle Einstellungen unter einem Namen sichern (einfach tippen, Eingabetaste speichert)
         float save = Ui.width(tr("whitevisuals.config.save")) + 16, field = bottom - 20;
         boolean shut = picked != null && presets.contains(picked) && lockOf(picked) == Lock.SHUT;

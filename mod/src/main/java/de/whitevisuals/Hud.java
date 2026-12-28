@@ -580,6 +580,7 @@ public final class Hud {
             matrices.translate(-last[0], -last[1]);
         }
         float fade = Ui.fade, unit = Ui.unit;
+        Ui.light = Ui.lightOn() && !(id.equals("enchants") && settings.get("enchants.mode").equals("enicons")); // Verzauberungen stehen sonst ohne Fläche vor der Welt
         if (last != null) Ui.unit = unit * k;
         Ui.fade = fade * Math.min(1, shown(id) * 1.6f);
         Ui.bare = !settings.on("layout." + id + ".backdrop");
@@ -589,7 +590,7 @@ public final class Hud {
         } finally {
             Ui.unit = unit;
             Ui.fade = fade;
-            Ui.bare = false;
+            Ui.bare = Ui.light = false;
         }
         matrices.popMatrix();
         if (box == null || box[2] <= 0 || box[3] <= 0) return;
@@ -661,6 +662,8 @@ public final class Hud {
         matrices.pushMatrix();
         float fade = Ui.fade;
         Ui.clean = settings.get("design.hudstyle").equals("hudclean");
+        boolean light = Ui.light;
+        Ui.light = Ui.lightOn();
         if (last == null) Ui.fade = 0;
         else {
             float k = Math.min(1.6f, Math.min(w / last[2], h / last[3]));
@@ -674,6 +677,7 @@ public final class Hud {
         } finally {
             Ui.fade = fade;
             Ui.clean = false;
+            Ui.light = light;
             matrices.popMatrix();
         }
     }
@@ -1019,12 +1023,12 @@ public final class Hud {
             label = Math.max(label, Ui.width(row[0]));
             value = Math.max(value, Ui.width(row[1]));
         }
-        float w = Math.max(78, label + value + 22), h = rows.size() * 11 + 18, x = 5, y = height - h - 60 / SCALE;
-        head(context, x, y, w, Ui.Icon.GAUGE, "info", color);
+        float w = Math.max(84, label + value + 26), h = rows.size() * 11 + 23, x = 5, y = height - h - 60 / SCALE;
+        head(context, x, y, w, h, Ui.Icon.GAUGE, "Info", color);
         float ry = y + 20;
         for (String[] row : rows) {
-            loose(context, row[0], x + 6, ry, 0xFFC4C4CC);
-            loose(context, row[1], x + w - 6 - Ui.measure(row[1], false), ry, WHITE);
+            Ui.text(context, row[0], x + 7, ry, 0xFFB4B4BE);
+            Ui.text(context, row[1], x + w - 7 - Ui.measure(row[1], false), ry, WHITE);
             ry += 11;
         }
         return new float[] {x, y, w, h};
@@ -1096,35 +1100,38 @@ public final class Hud {
         if (rows.isEmpty() && HudEditor.active()) rows.add(new String[] {"Zoom", "C", "1"});
         if (rows.isEmpty()) return null;
         int color = settings.color("hotkeys.color");
-        float w = 78;
-        for (String[] r : rows) w = Math.max(w, Ui.width(r[0]) + Ui.width(r[1]) + 34);
-        float h = rows.size() * 12 + 18, x = 5, y = height / 2f - h / 2;
-        head(context, x, y, w, Ui.Icon.KEYBOARD, "hot keys", color);
+        float w = 84;
+        for (String[] r : rows) w = Math.max(w, Ui.width(r[0]) + Ui.width(r[1]) + 40);
+        float h = rows.size() * 13 + 23, x = 5, y = height / 2f - h / 2;
+        head(context, x, y, w, h, Ui.Icon.KEYBOARD, "Keybinds", color);
         float ry = y + 20;
         for (String[] r : rows) {
             boolean on = r[2].equals("1");
-            int ink = on ? 0xFFE6E6EA : 0xFFA4A4AC;
-            Ui.outline(context, x + 5.5f, ry + 1, 8, 5, 2.5f, ink); // kleiner Schalter: Punkt rechts = an
-            Ui.round(context, x + (on ? 9.5f : 7), ry + 2.5f, 2.5f, 2, 1, ink);
-            loose(context, r[0], x + 17, ry, ink);
-            loose(context, r[1], x + w - 6 - Ui.measure(r[1], false), ry, on ? 0xFFC4C4CC : 0xFF94949C);
-            ry += 12;
+            Ui.round(context, x + 8, ry + 2.5f, 3, 3, 1.5f, on ? 0xFF000000 | color : 0x50FFFFFF); // Punkt in der Farbe = an
+            Ui.text(context, r[0], x + 15, ry, on ? 0xFFE6E6EA : 0xFFA4A4AC);
+            float kw = Ui.measure(r[1], false) + 7;
+            Ui.round(context, x + w - 6 - kw, ry - 1.5f, kw, 11, 3.5f, on ? Ui.alpha(color, 0.2f) : 0x14FFFFFF);
+            Ui.text(context, r[1], x + w - 2.5f - kw, ry, on ? 0xFFE6E6EA : 0xFF94949C);
+            ry += 13;
         }
         return new float[] {x, y, w, h};
     }
 
-    /** Kopf einer Liste: dunkle Leiste mit Symbol, feinem Trennstrich und Titel; die Zeilen darunter stehen frei (loose) */
-    private static void head(DrawContext context, float x, float y, float w, Ui.Icon icon, String title, int color) {
-        Ui.card(context, x, y, w, 15, 4, color, 0.95f);
-        Ui.icon(context, icon, x + 5, y + 3.5f, 8, 0xFF000000 | color);
-        Ui.round(context, x + 15, y + 5, 0.5f, 5, 0, 0x2EFFFFFF);
-        Ui.text(context, title, x + 17.5f, y + 3.5f, WHITE);
+    /** Karte einer Liste: Titel links, Symbol rechts, feine Linie; die Zeilen liegen auf derselben Fläche */
+    private static void head(DrawContext context, float x, float y, float w, float h, Ui.Icon icon, String title, int color) {
+        Ui.card(context, x, y, w, h, 7, color, 0.95f);
+        Ui.bold(context, title, x + 7, y + 4.5f, WHITE);
+        Ui.icon(context, icon, x + w - 15, y + 4.5f, 8, 0xFF000000 | color);
+        Ui.round(context, x + 7, y + 16, w - 14, 0.5f, 0, 0x24FFFFFF);
     }
 
     /** Text ohne Fläche darunter: ein weicher Schatten hält ihn auch vor hellem Himmel lesbar */
     private static void loose(DrawContext context, String text, float x, float y, int argb) {
+        boolean light = Ui.light;
+        Ui.light = false; // steht direkt vor der Welt
         Ui.text(context, text, x + 0.5f, y + 0.5f, 0x8C000000);
         Ui.text(context, text, x, y, argb);
+        Ui.light = light;
     }
 
     private static final long SESSION_START = System.currentTimeMillis();
@@ -1450,32 +1457,33 @@ public final class Hud {
         boolean split = settings.on("potions.split");
         // Buffs zuerst, dann Debuffs in Rot, dazwischen etwas Abstand
         if (split) effects.sort(java.util.Comparator.comparingInt(e -> harmful(e) ? 1 : 0));
-        float w = 0, h = -4, y = 5;
+        float w = 84, h = 22, x, y = 5;
         Set<String> now = new HashSet<>();
         for (int i = 0; i < effects.size(); i++) {
             StatusEffectInstance effect = effects.get(i);
             now.add(effectKey(effect));
             effectLongest.merge(effectKey(effect), effect.getDuration(), Math::max);
             w = Math.max(w, effectWidth(effect));
-            h += 20;
+            h += 14;
             if (split && i > 0 && harmful(effect) != harmful(effects.get(i - 1))) h += 4;
         }
         effectLongest.keySet().retainAll(now);
-        float x = width - w - 5, row = y, saved = settings.number("layout.potions.x");
-        boolean right = saved < 0 || saved / 1000f * width + w / 2 > width / 2f; // Kärtchen sind verschieden breit: bündig zur näheren Bildschirmkante
+        x = width - w - 5;
+        head(context, x, y, w, h, Ui.Icon.DROP, Text.translatable("whitevisuals.module.potions").getString(), color);
+        float row = y + 20;
         for (int i = 0; i < effects.size(); i++) {
             StatusEffectInstance effect = effects.get(i);
             boolean bad = split && harmful(effect), ending = !effect.isInfinite() && effect.getDuration() < 200;
             if (split && i > 0 && harmful(effect) != harmful(effects.get(i - 1))) row += 4;
-            float pw = effectWidth(effect), px = right ? x + w - pw : x;
-            Ui.card(context, px, row, pw, 16, 4, color, 0.85f);
-            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, net.minecraft.client.gui.hud.InGameHud.getEffectTexture(effect.getEffectType()), Math.round(px + 4), Math.round(row + 3), 9, 9);
-            Ui.text(context, effectTitle(effect), px + 17, row + 3.5f, bad ? 0xFFFF8088 : WHITE);
-            Ui.text(context, effectShort(effect), px + 21 + Ui.width(effectTitle(effect)), row + 3.5f, ending ? 0xFFFF5A66 : 0xFF9A9AA4); // die letzten 10 Sekunden rot
-            // Restzeit als Linie an der Unterkante, gemessen an der längsten Dauer seit Beginn des Effekts
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, net.minecraft.client.gui.hud.InGameHud.getEffectTexture(effect.getEffectType()), Math.round(x + 7), Math.round(row - 0.5f), 9, 9);
+            String time = effectShort(effect);
+            Ui.text(context, effectTitle(effect), x + 20, row, bad ? 0xFFFF8088 : WHITE);
+            Ui.text(context, time, x + w - 7 - Ui.width(time), row, ending ? 0xFFFF5A66 : 0xFF9A9AA4); // die letzten 10 Sekunden rot
+            // Restzeit als feine Linie unter der Zeile, gemessen an der längsten Dauer seit Beginn des Effekts
             float share = effect.isInfinite() ? 1 : Math.min(1, effect.getDuration() / (float) Math.max(1, effectLongest.get(effectKey(effect))));
-            Ui.round(context, px + 2, row + 15, (pw - 4) * share, 1, 0.5f, bad || ending ? 0xFFFF5A66 : 0xFF000000 | color);
-            row += 20;
+            Ui.round(context, x + 20, row + 10.5f, w - 27, 0.8f, 0.4f, 0x18FFFFFF);
+            Ui.round(context, x + 20, row + 10.5f, (w - 27) * share, 0.8f, 0.4f, Ui.alpha(bad || ending ? 0xFF5A66 : color, 0.7f));
+            row += 14;
         }
         return new float[] {x, y, w, h};
     }
@@ -1504,7 +1512,7 @@ public final class Hud {
     }
 
     private static float effectWidth(StatusEffectInstance effect) {
-        return 27 + Ui.width(effectTitle(effect)) + Ui.width(effectShort(effect));
+        return 35 + Ui.width(effectTitle(effect)) + Ui.width(effectShort(effect));
     }
 
     /** Hinweis, wenn ein Effekt abläuft */
@@ -1543,7 +1551,7 @@ public final class Hud {
             float left = manager.getCooldownProgress(stack, 0);
             Ui.card(context, 5, y, 70, 16, 8, color, 0.85f);
             itemAt(context, stack, 7, y, 0.75f);
-            Ui.round(context, 24, y + 7, 44, 2.5f, 1.25f, 0xFF2A2A30);
+            Ui.round(context, 24, y + 7, 44, 2.5f, 1.25f, 0x24FFFFFF);
             Ui.round(context, 24, y + 7, 44 * left, 2.5f, 1.25f, 0xFF000000 | color);
             columnWidth = Math.max(columnWidth, 70);
             y += 19;
@@ -1574,8 +1582,11 @@ public final class Hud {
         matrices.translate(right, bottom);
         matrices.scale(0.72f, 0.72f);
         float w = Ui.boldWidth(value);
+        boolean light = Ui.light;
+        Ui.light = false; // steht auf dem Gegenstand
         Ui.bold(context, value, -w + 0.8f, -8.2f, 0xD0000000);
         Ui.bold(context, value, -w, -9, WHITE);
+        Ui.light = light;
         matrices.popMatrix();
     }
 

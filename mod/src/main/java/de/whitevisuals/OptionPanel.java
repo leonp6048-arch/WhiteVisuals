@@ -71,6 +71,7 @@ final class OptionPanel {
 
     void draw(DrawContext context, int mouseX, int mouseY) {
         int accent = settings.color(Catalog.ACCENT.key());
+        Ui.light = Ui.lightOn();
         Ui.round(context, x, y, width, height(), 8, Ui.alpha(Ui.matte(), 0.95f));
         Ui.bold(context, Ui.fit(title, width - 16), x + 8, y + 6, 0xFFFFFFFF);
         float ry = y + TOP;
@@ -90,7 +91,7 @@ final class OptionPanel {
                 Ui.round(context, x + 8, ry + ROW - 3, Math.max(1.5f, track * share), 1.5f, 0.7f, 0xFF000000 | accent);
                 Ui.round(context, x + 8 + track * share - 2, ry + ROW - 4.2f, 4, 4, 2, 0xFFFFFFFF);
             } else if (option != null && option.kind() == Catalog.Kind.COLOR) {
-                Ui.round(context, x + width - 20, ry + 2.5f, 12, 9, 3, 0xFF000000 | settings.color(option.key()));
+                Ui.swatch(context, x + width - 20, ry + 2.5f, 12, 9, 3, 0xFF000000 | settings.color(option.key()));
             } else if (option != null) value = tr("whitevisuals.choice." + settings.get(option.key()));
             value = Ui.fit(value, width / 2);
             if (!value.isEmpty()) Ui.text(context, value, x + width - 8 - Ui.width(value), ry + 3, 0xFF000000 | Ui.mix(accent, 0xFFFFFF, 0.3f));
@@ -98,6 +99,7 @@ final class OptionPanel {
             Ui.text(context, Ui.fit(row.label(), room), x + 8, ry + 3, row.action() != null && row.on() == null ? 0xFFFFFFFF : 0xFFD6D6DC);
             ry += ROW;
         }
+        Ui.light = false;
     }
 
     /** true = der Klick galt dem Fenster */

@@ -2086,6 +2086,7 @@
   "whitevisuals.option.invest": "Автовзнос в клан",
   "whitevisuals.option.investamount": "Сумма (тысяч)",
   "whitevisuals.option.investevery": "Каждые … минут",
+  "whitevisuals.option.light": "Светлый режим",
   "whitevisuals.module.holyworld": "HolyWorld Helper",
   "whitevisuals.desc.holyworld": "Только на HolyWorld: кольцо на земле показывает, как далеко действует трапка в твоей руке.",
   "whitevisuals.option.trapradius": "Радиус трапки",

@@ -39,6 +39,8 @@ abstract class PanelScreen extends Screen {
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         super.render(context, mouseX, mouseY, delta);
         shown.target(1);
+        boolean light = Ui.light;
+        Ui.light = Ui.lightOn();
         float outer = Ui.fade, size = Ui.em, appear = shown.value();
         Ui.em = 6; // Schriftgrad der Modulzeilen
         Ui.fade = outer * appear; // im Menü blendet schon dessen Fenster
@@ -54,6 +56,7 @@ abstract class PanelScreen extends Screen {
         } finally {
             Ui.fade = outer;
             Ui.em = size;
+            Ui.light = light;
         }
     }
 
