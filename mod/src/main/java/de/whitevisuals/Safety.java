@@ -18,9 +18,9 @@ final class Safety {
     static final Map<String, Risk> RISKS = Map.ofEntries(
         block("hitboxes", "info"), warn("hitrange", "info"), block("trajectories", "aim"), block("healthbar", "info"), block("damagenumbers", "info"), block("nametags", "info"),
         block("freelook", "camera"), block("bright", "sight"), block("nooverlay", "sight"),
-        block("rendertweaks", "sight"), block("playerglow", "highlight"), block("friendglow", "highlight"), block("fireaura", "highlight"),
+        block("rendertweaks", "sight"), block("playerglow", "highlight"), block("fireaura", "highlight"),
         warn("targethud", "info"), warn("tnttimer", "info"), warn("zoom", "camera"), 
-        warn("autorespawn", "automation"), warn("shulker", "info"), warn("playerstyle", "sight"), warn("usetracker", "info"), warn("breadcrumbs", "info"), warn("waypoints", "info"),
+        warn("shulker", "info"), warn("playerstyle", "sight"), warn("breadcrumbs", "info"), warn("waypoints", "info"),
         warn("fogdistance", "sight"), warn("friends", "info"), warn("online", "info"),
         warn("scoreboardhp", "info"), warn("deathmark", "info"), warn("camera", "camera"));
 

@@ -28,7 +28,6 @@ abstract class ChatMixin {
     private Text whitevisuals$line(Text message) {
         String raw = message.getString();
         de.whitevisuals.FtHelper.chat(raw);
-        de.whitevisuals.RwHelper.chat(raw);
         de.whitevisuals.PvpGuard.chat(raw);
         if (Visuals.chatStack() && raw.equals(whitevisuals$last) && !messages.isEmpty()) {
             whitevisuals$count++;

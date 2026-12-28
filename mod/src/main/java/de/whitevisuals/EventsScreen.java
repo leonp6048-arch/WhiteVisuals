@@ -159,8 +159,8 @@ public final class EventsScreen extends PanelScreen {
     /** Filter: oben vier Schalter, dann die Gruppe wählen, darunter ihre Werte; helle Zeile = an, wie im Modulmenü */
     private void options(DrawContext context, float x, float y, float w, float h, long now) {
         float left = x + PAD, wide = w - 2 * PAD, half = (wide - 3) / 2, quarter = (wide - 9) / 4;
-        toggle(context, left, y + 4, half, "FT Events HUD", Visuals.settings.chosen("fthelper"), () -> {
-            Visuals.settings.toggle("fthelper");
+        toggle(context, left, y + 4, half, "FT Events HUD", Visuals.settings.chosen("events"), () -> {
+            Visuals.settings.toggle("events");
             Visuals.settings.save();
         });
         toggle(context, left + half + 3, y + 4, half, FtFilters.label("marks"), FtFilters.marks, () -> FtFilters.marks = !FtFilters.marks);

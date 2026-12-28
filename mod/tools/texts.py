@@ -328,6 +328,16 @@ usetracker.egapple|Verzauberter Goldapfel|Enchanted golden apple|Зачаров�
 usetracker.potion|Trank|Potion|Зілля|Зелье
 usetracker.pearl|Enderperle|Ender pearl|Перлина Енду|Жемчуг Края
 desc.shulker|Zeigt über einer Shulker-Box alle 27 Fächer, solange die Taste gehalten wird.|Shows all 27 slots over a shulker box while the key is held.|Показує всі 27 слотів шалкера, поки тримаєш клавішу.|Показывает все 27 слотов шалкера, пока держишь клавишу.
+module.events|FT Events HUD|FT Events HUD|FT Events HUD|FT Events HUD
+desc.events|FunTime-Events mit Live-Daten und lokalen Meldungen. Filter im Events-Menü.|FunTime events from live data and local messages. Filters in Events.|Події FunTime з API та локальних повідомлень. Фільтри в меню подій.|События FunTime из API и локальных сообщений. Фильтры в разделе событий.
+module.funtime|FunTime Helper|FunTime Helper|FunTime Helper|FunTime Helper
+desc.funtime|Nur auf FunTime: Ring am Boden zeigt, wie weit Trapka, Desorientierung und Leuchtstaub in deiner Hand wirken. Beim Frost-Schneeball mit Flugbahnen am Landepunkt. Auf Wunsch zahlt er regelmäßig mit /clan invest ein.|FunTime only: a ring on the ground shows how far the trap, disorientation and glow dust in your hand reach. Freeze snowballs show it at the landing point with Trajectories on. Can also pay in regularly with /clan invest.|Лише на FunTime: кільце на землі показує, як далеко діють трапка, дезорієнтація та явний пил у твоїй руці. Для сніжка заморозки — у точці падіння з увімкненими траєкторіями. За бажанням регулярно вносить гроші через /clan invest.|Только на FunTime: кольцо на земле показывает, как далеко действуют трапка, дезориентация и явная пыль в твоей руке. Для снежка заморозки — в точке падения при включённых траекториях. По желанию регулярно вносит деньги через /clan invest.
+option.invest|Automatisch in den Clan einzahlen|Auto clan invest|Автовнесок у клан|Автовзнос в клан
+option.investamount|Betrag (Tausend)|Amount (thousands)|Сума (тисяч)|Сумма (тысяч)
+option.investevery|Alle … Minuten|Every … minutes|Кожні … хвилин|Каждые … минут
+module.holyworld|HolyWorld Helper|HolyWorld Helper|HolyWorld Helper|HolyWorld Helper
+desc.holyworld|Nur auf HolyWorld: Ring am Boden zeigt, wie weit die Trapka in deiner Hand wirkt.|HolyWorld only: a ring on the ground shows how far the trap in your hand reaches.|Лише на HolyWorld: кільце на землі показує, як далеко діє трапка у твоїй руці.|Только на HolyWorld: кольцо на земле показывает, как далеко действует трапка в твоей руке.
+option.trapradius|Radius der Trapka|Trap radius|Радіус трапки|Радиус трапки
 module.hitrange|Schlagreichweite|Hit Range|Дальність удару|Дальность удара
 desc.hitrange|Ring am Boden zeigt, wie weit du und deine Gegner schlagen können. Nur Anzeige, nie durch Wände.|A ring on the ground shows how far you and your opponents can hit. Display only, never through walls.|Кільце на землі показує, як далеко дістаєш ти й суперники. Лише показ, ніколи крізь стіни.|Кольцо на земле показывает, как далеко достаёшь ты и противники. Только показ, никогда сквозь стены.
 option.hrown|Meine Reichweite|My range|Моя дальність|Моя дальность

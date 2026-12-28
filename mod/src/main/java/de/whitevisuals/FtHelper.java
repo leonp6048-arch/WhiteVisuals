@@ -131,7 +131,7 @@ public final class FtHelper {
 
     /** Zeichen in der Welt: nur mit eingeschaltetem Modul und auf FunTime. Menü und Chat brauchen das Modul nicht */
     static boolean active() {
-        return Visuals.on("fthelper") && onFuntime();
+        return Visuals.on("events") && onFuntime();
     }
 
     static boolean onFuntime() {
@@ -161,7 +161,7 @@ public final class FtHelper {
      */
     static void tick(MinecraftClient client) {
         long now = System.currentTimeMillis();
-        if (Visuals.on("fthelper")) FtFeed.tick(client, now); // für das HUD; das Menü lädt selbst
+        if (Visuals.on("events")) FtFeed.tick(client, now); // für das HUD; das Menü lädt selbst
         if (client.world == null) {
             // auch beim Anarchie-Wechsel kurz so: Ereignisse laufen von selbst ab, /an<Nummer> gilt weiter
             if (world != null) {

@@ -232,7 +232,7 @@ public final class SelfCheck {
         assert Voice.decode(Voice.encode(0)) == 0;
         // FT Helper: Ankündigungen aus dem Chat (Zeit „через 5 минут“, „2:30“, Koordinaten, Anarchie-Nummer)
         FtHelper.check();
-        RwHelper.check();
+        Zones.check();
         Binds.check();
         PvpGuard.check();
         OnlineClient.check();

@@ -3339,17 +3339,6 @@ public final class HudGameTest implements FabricClientGameTest {
                 context.waitTicks(35);
                 context.takeScreenshot("v23-aura-" + style);
             }
-            // RW Helper mit echten Chat-Zeilen
-            config("\"rwhelper\"", "");
-            context.waitTicks(25);
-            context.runOnClient(client -> {
-                de.whitevisuals.RwHelper.testServer = true;
-                for (String line : new String[] {"22:59  Аирдроп » Появился Обычный аирдроп!", "22:59  Аирдроп » Координаты: [40; 70]", "23:03  Аирдроп » Босса убил игрок Kai_1135",
-                    "АнтиРелог » Вы вошли в PVP режим. За выход с сервера - смерть", "ReallyWorld » У вас осталось 15 сек. чтобы подобрать ресурсы."}) de.whitevisuals.RwHelper.chat(line);
-            });
-            context.waitTicks(25);
-            context.takeScreenshot("v23-rw");
-            context.runOnClient(client -> de.whitevisuals.RwHelper.testServer = false);
             // Elytra: seitlich hinter dem Flieger
             for (String command : new String[] {"gamemode survival @a", "effect give @a minecraft:resistance 600 4 true", "item replace entity @a armor.chest with minecraft:elytra"}) world.getServer().runCommand(command);
             context.runOnClient(client -> client.options.setPerspective(Perspective.THIRD_PERSON_BACK));

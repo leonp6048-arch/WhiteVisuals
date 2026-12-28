@@ -21,14 +21,6 @@ public final class WhiteVisualsClient implements ClientModInitializer {
     private final Set<String> held = new java.util.HashSet<>();
     private static long lastError;
 
-    /** Todesbildschirm überspringen: sofort wiederbeleben (nicht im Hardcore-Modus, dort gibt es keine Wiederbelebung) */
-    private static void autoRespawn(MinecraftClient client, Settings settings) {
-        if (!settings.enabled("autorespawn") || !(client.currentScreen instanceof net.minecraft.client.gui.screen.DeathScreen) || client.player == null
-            || client.world == null || client.world.getLevelProperties().isHardcore()) return;
-        client.player.requestRespawn();
-        client.setScreen(null);
-    }
-
     /** Eigene Tasten der Module: einmal drücken schaltet um */
     private void moduleKeys(MinecraftClient client, Settings settings) {
         for (Catalog.Module module : Catalog.MODULES.values()) {
@@ -165,10 +157,10 @@ public final class WhiteVisualsClient implements ClientModInitializer {
             Visuals.hitColor(client);
             Visuals.heat(client);
             Dummy.tick(client, settings);
+            ClanInvest.tick(client, settings);
             FastXp.tick(client, settings);
             Swaps.tick(client, settings);
             Binds.tick(client, settings);
-            autoRespawn(client, settings);
             HoldMyItems.tick(client, settings);
             NeaSwitch.tick(settings);
             Voice.tick(client, settings);
@@ -198,7 +190,6 @@ public final class WhiteVisualsClient implements ClientModInitializer {
             }
             moduleKeys(client, settings);
             OnlineClient.tick(client);
-            RwHelper.tick(client);
             PvpGuard.tick(client);
             FtHelper.tick(client); // eigene Anarchie aus der Seitenleiste, einmal je Sekunde
             while (menu.wasPressed()) {

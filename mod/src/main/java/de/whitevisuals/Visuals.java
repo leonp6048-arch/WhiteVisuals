@@ -804,32 +804,19 @@ public final class Visuals {
                 default -> { if (target != null && target != client.player) next.put(target.getId(), glowColor(target) & 0xFEFFFF); } // Ziel: Spieler oder Mob
             }
         }
-        // Freunde-Leuchten: nur sichtbare Freunde (Sichtlinie), Gruppe auf Wunsch in ihrer Farbe
-        java.util.Set<Integer> glowingFriends = new java.util.HashSet<>();
-        if (on("friendglow")) {
-            for (var player : client.world.getPlayers()) {
-                if (player == client.player || player.squaredDistanceTo(client.player) > 64 * 64) continue;
-                boolean member = grouped(player) && settings.on("friendglow.group");
-                if (!member && !friend(player)) continue;
-                if (!visible(client, player)) continue;
-                next.put(player.getId(), friendColor(player, member) & 0xFEFFFF);
-                glowingFriends.add(player.getId());
-            }
-        }
-        // Feuer-Leuchten lässt leuchtende Freunde aus, sonst überdeckt es ihr Freunde-Leuchten
         net.minecraft.entity.Entity burning = null; // die größte brennende Gestalt im Bild
         if (on("fireaura")) {
             int base = settings.color("fireaura.color"), hit = settings.color("fireaura.hit");
             if (settings.get("fireaura.who").equals("players")) {
                 for (var player : client.world.getPlayers()) {
-                    if (player != client.player && !glowingFriends.contains(player.getId()) && player.squaredDistanceTo(client.player) < 40 * 40 && visible(client, player)) {
+                    if (player != client.player && player.squaredDistanceTo(client.player) < 40 * 40 && visible(client, player)) {
                         next.put(player.getId(), (player == target ? Ui.mix(base, hit, Stats.hitFade()) : base) | 0x010000);
                         if (burning == null || apparent(client, player) > apparent(client, burning)) burning = player;
                     }
                 }
                 fireShow = 1;
             } else if (settings.get("fireaura.who").equals("target")) {
-                var shown = target != null && target != client.player && !glowingFriends.contains(target.getId()) ? target : null;
+                var shown = target != null && target != client.player ? target : null;
                 // weich ein- und ausblenden, beim Zielwechsel erst aus, dann ein
                 long now = System.currentTimeMillis();
                 float dt = fireShowAt == 0 ? 0 : Math.min(0.1f, (now - fireShowAt) / 1000f);
@@ -902,24 +889,6 @@ public final class Visuals {
         };
     }
 
-    /** Freunde: eigene Farbe, atmend, Regenbogen; Gruppenmitglieder in der Gruppenfarbe */
-    private static int friendColor(net.minecraft.entity.Entity entity, boolean member) {
-        int color = settings.color("friendglow.color");
-        if (member) {
-            try {
-                color = Integer.parseInt(OnlineClient.online.group.color().substring(1), 16);
-            } catch (RuntimeException keep) {
-                // eigene Farbe
-            }
-        }
-        long now = System.currentTimeMillis();
-        return switch (settings.get("friendglow.style")) {
-            case "breathe" -> Ui.mix(color, 0x000000, 0.45f * (0.5f + 0.5f * (float) Math.sin(now / 300.0)));
-            case "rainbow" -> java.awt.Color.HSBtoRGB((now % 4000) / 4000f + entity.getId() * 0.13f, 0.7f, 1f) & 0xFFFFFF;
-            default -> color;
-        };
-    }
-
     /** 0 = kein eigener Umriss */
     public static int outlineColor(net.minecraft.entity.Entity entity) {
         Integer color = outlines.get(entity.getId());
@@ -943,8 +912,7 @@ public final class Visuals {
         ensureEntityParams(client);
         placeFire(client);
         int x = wide16(fireX), y = wide16(fireY), high = Math.round(fireHeight * 65535);
-        // Leucht-Stil: Spieler-Leuchten bestimmt ihn, sonst Freunde-Leuchten
-        boolean glow = on("playerglow") ? settings.get("playerglow.style").equals("glow") : on("friendglow") && !settings.get("friendglow.style").equals("outline");
+        boolean glow = on("playerglow") && settings.get("playerglow.style").equals("glow");
         entityParams.set(
             (PostShader.byteOf(settings.number("playerglow.width") / 20f) << 16) | (PostShader.byteOf(settings.number("playerglow.softness") / 100f) << 8)
                 | PostShader.byteOf(settings.number("playerglow.brightness") / 100f),
@@ -1033,10 +1001,6 @@ public final class Visuals {
     /** Von der Netzwerk-Meldung „Totem ausgelöst“ (Status 35) für ein Wesen */
     public static void totemPop(net.minecraft.entity.Entity entity) {
         popCounts.merge(entity.getUuid(), 1, Integer::sum);
-        if (on("usetracker") && settings.on("usetracker.totems") && entity != net.minecraft.client.MinecraftClient.getInstance().player
-            && entity instanceof net.minecraft.entity.player.PlayerEntity player) {
-            UseTracker.say("totem", player, popCounts.get(entity.getUuid()));
-        }
         if (effects != null && on("totempop") && settings.on("totempop.burst")) effects.totem(entity);
         if (effects != null && entity != net.minecraft.client.MinecraftClient.getInstance().player && entity instanceof net.minecraft.entity.LivingEntity living) effects.killTotem(living);
         if (effects != null) effects.particleTotem(entity);
@@ -1161,11 +1125,6 @@ public final class Visuals {
         }
         if (!held || !on("zoom")) scrolled = -1; // Mausrad-Stufe gilt nur bis zum Loslassen
         zoomGoal = held && on("zoom") ? (scrolled > 0 ? scrolled : settings.number("zoom.level")) : 1;
-    }
-
-    /** Item Scroller: Pause zwischen zwei Fächern in ms */
-    public static long scrollerDelay() {
-        return Math.round(settings.number("itemscroller.delay"));
     }
 
     /** Mausrad während des Zooms: Stufe ändern statt Schnellleiste wechseln */

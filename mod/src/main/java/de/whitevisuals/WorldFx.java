@@ -146,7 +146,6 @@ final class WorldFx {
         }
         near = client.world.getOtherEntities(null, client.player.getBoundingBox().expand(48), entity -> true);
         trackPearls(client);
-        UseTracker.tick(client, near);
         if (settings.enabled("stardust")) dustTick(client, System.currentTimeMillis());
         else dust.clear();
         // Partikel im Stand: ab und zu steigen ein paar um dich auf
@@ -555,6 +554,7 @@ final class WorldFx {
                 fxLine = 1;
             }
         }
+        itemZone(client, tickDelta);
         Visuals.trajectoryDistance = -1;
         if (settings.enabled("trajectories")) trajectory(client, tickDelta);
         if (settings.enabled("particles")) particles(now);
@@ -593,9 +593,6 @@ final class WorldFx {
         if (!deathMarks.isEmpty()) deathMarks(now);
         if (settings.enabled("picture")) pictures(client, tickDelta, now);
         if (settings.enabled("shulker") && (settings.on("shulker.ground") || settings.on("shulker.hands"))) shulkerTags(client, tickDelta);
-        RwHelper.Drop drop = RwHelper.active() && settings.on("rwhelper.rwbeacon") ? RwHelper.drop(now) : null;
-        if (drop != null && drop.at() != null) // die Höhe nennt der Server nicht: auf Augenhöhe
-            beacon("minimal", new Vec3d(drop.at()[0] + 0.5, eye.y - 1.6, drop.at()[1] + 0.5), 0xFFFFFF, Ui.Icon.CHEST, drop.name(), now, 1);
         if (PreviewCam.stage != null) {
             staging = true;
             try {
@@ -3678,7 +3675,7 @@ final class WorldFx {
                 if (settings.on("trajectories.pearl")) return new Throw(1.5, 0.03, 0.99, 0);
             } else if (item == net.minecraft.item.Items.SNOWBALL || item == net.minecraft.item.Items.EGG
                 || item == net.minecraft.item.Items.BLUE_EGG || item == net.minecraft.item.Items.BROWN_EGG) {
-                if (settings.on("trajectories.throwables")) return new Throw(1.5, 0.03, 0.99, 0);
+                if (settings.on("trajectories.throwables")) return new Throw(1.5, 0.03, 0.99, 0, Zones.radius(Zones.module(), stack));
             } else if (item == net.minecraft.item.Items.WIND_CHARGE) {
                 if (settings.on("trajectories.windcharge")) return new Throw(1.5, 0.0, 1.0, 0, 2.4); // fliegt gerade, ohne Schwerkraft; Stoß bis 2 × Stärke 1,2
             } else if (item == net.minecraft.item.Items.SPLASH_POTION || item == net.minecraft.item.Items.LINGERING_POTION) {
@@ -4596,6 +4593,21 @@ final class WorldFx {
             if (onlyTarget && player != Stats.target() || player.squaredDistanceTo(client.player) > 24 * 24) continue;
             if (player.isInvisibleTo(client.player) || Visuals.friend(player) || Visuals.grouped(player) || !Visuals.visible(client, player)) continue;
             rangeRing(player, player.getLerpedPos(tickDelta), "hrenemy");
+        }
+    }
+
+    /** Wirkungsbereich der Falle oder des Spezialgegenstands in deiner Hand (Zones); Geworfenes zeigt ihn am Landepunkt der Flugbahn */
+    private void itemZone(MinecraftClient client, float tickDelta) {
+        String module = Zones.module();
+        if (module == null || client.options.hudHidden) return;
+        for (var hand : net.minecraft.util.Hand.values()) {
+            var stack = client.player.getStackInHand(hand);
+            double radius = stack.isOf(net.minecraft.item.Items.SNOWBALL) ? 0 : Zones.radius(module, stack);
+            if (radius <= 0) continue;
+            int color = settings.color(module + ".color");
+            groundRing(client.player.getLerpedPos(tickDelta), radius, 0.16, color, 0.25f);
+            groundRing(client.player.getLerpedPos(tickDelta), radius, 0.05, color, 0.95f);
+            return;
         }
     }
 

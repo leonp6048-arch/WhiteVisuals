@@ -115,11 +115,8 @@ public final class Hud {
         if (settings.enabled("hotkeys")) element(context, "hotkeys", () -> hotkeys(context, client));
         Tags.draw(context, SCALE);
         if (settings.enabled("notifications")) notifications(context);
-        if (settings.enabled("usetracker")) element(context, "usetracker", () -> UseTracker.draw(context, client, width, height));
         if (settings.enabled("playtime")) element(context, "playtime", () -> playtime(context, client));
         for (String id : SMALL) if (settings.enabled(id)) element(context, id, () -> small(context, client, id));
-        if (settings.enabled("widgets") && settings.on("widgets.gauge")) element(context, "gauge", () -> gauge(context, client));
-        if (settings.enabled("widgets")) element(context, "badges", () -> badges(context, client));
         if (settings.enabled("keystrokes")) element(context, "keystrokes", () -> keystrokes(context, client));
         if (settings.enabled("armorhud")) element(context, "armorhud", () -> { // gezeichnet in GUI-Einheiten wie bisher, Fläche in HUD-Einheiten
             Matrix3x2fStack inner = context.getMatrices();
@@ -141,9 +138,7 @@ public final class Hud {
         if (settings.enabled("compass")) element(context, "compass", () -> compass(context, client));
         if (settings.enabled("bossbar") && !Visuals.removed("bossbar")) element(context, "bossbar", () -> bossbars(context, client));
         if (settings.enabled("scoreboard") && !Visuals.removed("scoreboard")) element(context, "scoreboard", () -> scoreboard(context, client));
-        if (Visuals.on("fthelper")) element(context, "fthelper", () -> ftHelper(context, client));
-        if (Visuals.on("fthelper")) element(context, "eventarrow", () -> eventArrows(context, client));
-        if (RwHelper.active() || settings.enabled("rwhelper") && HudEditor.active()) element(context, "rwhelper", () -> rwHelper(context, client));
+        if (Visuals.on("events")) element(context, "eventarrow", () -> eventArrows(context, client));
         matrices.popMatrix();
         if (settings.enabled("paperdoll") && !client.player.isInvisible()) paperdoll(context, client);
         if (settings.enabled("hitmarker")) hitmarker(context);
@@ -616,7 +611,6 @@ public final class Hud {
         return switch (module) {
             case "coords", "lookat", "date", "countdown", "jumps", "fpsgraph", "speeddial" -> () -> small(context, client, module);
             case "island" -> () -> island(context, client);
-            case "usetracker" -> () -> UseTracker.draw(context, client, width, height);
             case "speed" -> () -> pill(context, Ui.Icon.WING, 5, 5, settings.color("speed.color"), String.format(Locale.ROOT, "%.2f", Stats.bps()), "BPS");
             case "potions" -> () -> potions(context, client);
             case "inventory" -> () -> inventory(context, client);
@@ -625,7 +619,6 @@ public final class Hud {
             case "debuginfo" -> () -> debugInfo(context, client);
             case "hotkeys" -> () -> hotkeys(context, client);
             case "playtime" -> () -> playtime(context, client);
-            case "widgets" -> () -> settings.on("widgets.gauge") ? gauge(context, client) : badges(context, client);
             case "keystrokes" -> () -> keystrokes(context, client);
             case "targethud" -> () -> targetHud(context, client);
             case "compass" -> () -> compass(context, client);
@@ -1744,59 +1737,6 @@ public final class Hud {
         count(context, String.valueOf(totems), x + 17, y + 17);
     }
 
-    /** Ziel: Name links, Wert und Ziel rechts, darunter der Fortschritt */
-    private float[] gauge(DrawContext context, MinecraftClient client) {
-        String source = settings.get("widgets.source");
-        float goal = settings.number("widgets.goal"), value;
-        switch (source) {
-            case "durability" -> {
-                ItemStack held = client.player.getMainHandStack();
-                goal = held.isDamageable() ? held.getMaxDamage() : 1;
-                value = held.isDamageable() ? goal - held.getDamage() : 0;
-            }
-            case "day" -> value = client.world.getTimeOfDay() / 24000L;
-            case "blocks" -> value = Stats.blocks();
-            case "hits" -> value = Stats.hits();
-            case "health" -> {
-                value = client.player.getHealth();
-                goal = client.player.getMaxHealth();
-            }
-            default -> value = client.player.totalExperience;
-        }
-        float part = Math.max(0, Math.min(1, value / Math.max(1, goal)));
-        int color = settings.color("widgets.color");
-        String label = Text.translatable("whitevisuals.widgets." + source).getString(), count = (int) value + " / " + (int) goal;
-        float w = Math.max(96, Ui.width(label) + Ui.boldWidth(count) + 24), h = 21, x = width - w - 6, y = 4;
-        Ui.card(context, x, y, w, h, 8, color, 0.85f);
-        Ui.text(context, label, x + 7, y + 4, SOFT);
-        Ui.bold(context, count, x + w - 7 - Ui.boldWidth(count), y + 4, WHITE);
-        Ui.round(context, x + 7, y + 15.5f, w - 14, 1.5f, 0, 0x24FFFFFF);
-        Ui.round(context, x + 7, y + 15.5f, (w - 14) * part, 1.5f, 0, 0xFF000000 | color);
-        return new float[] {x, y, w, h};
-    }
-
-    /** Tag der Welt, Sitzungszeit, FPS nebeneinander in einem Feld */
-    private float[] badges(DrawContext context, MinecraftClient client) {
-        List<String> parts = new ArrayList<>();
-        if (settings.on("widgets.days")) parts.add(Text.translatable("whitevisuals.widgets.daycount", client.world.getTimeOfDay() / 24000L).getString());
-        if (settings.on("widgets.session")) {
-            long seconds = (System.currentTimeMillis() - SESSION_START) / 1000;
-            parts.add(String.format(Locale.ROOT, "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60));
-        }
-        if (settings.on("widgets.fps")) parts.add(client.getCurrentFps() + " FPS");
-        if (parts.isEmpty()) return null;
-        int color = settings.color("widgets.color");
-        float total = 14 + (parts.size() - 1) * 10;
-        for (String part : parts) total += Ui.width(part);
-        float x = width - total - 6, y = 27, at = x + 7; // zwischen Ziel und Trank-Effekten
-        Ui.black(context, x, y, total, 15, 4, color, 0.85f);
-        for (String part : parts) {
-            Ui.text(context, part, at, y + 3.5f, WHITE);
-            at += Ui.width(part) + 10;
-        }
-        return new float[] {x, y, total, 15};
-    }
-
     /* Ein Gegenstand in Bildschirm-Einheiten bei (x, y), size = Anteil von 16 */
     private static void itemAt(DrawContext context, ItemStack stack, float x, float y, float size) {
         Matrix3x2fStack matrices = context.getMatrices();
@@ -2306,110 +2246,6 @@ public final class Hud {
         context.getMatrices().scale(0.62f * size, 0.62f * size);
         Ui.bold(context, text, -Ui.boldWidth(text) / 2, 0, Ui.alpha(0xFFFFFF, alpha * 0.9f));
         context.getMatrices().popMatrix();
-    }
-
-    /** RW Helper: PvP-Modus, vom Server genannte Frist und der letzte Airdrop mit Richtung und Entfernung; nichts los = nichts zu sehen */
-    private float[] rwHelper(DrawContext context, MinecraftClient client) {
-        long now = System.currentTimeMillis(), pvp = settings.on("rwhelper.rwpvp") ? RwHelper.pvpSeconds(now) : -1, left = settings.on("rwhelper.rwpvp") ? RwHelper.left(now) : -1;
-        RwHelper.Drop drop = settings.on("rwhelper.rwdrop") ? RwHelper.drop(now) : null;
-        if (pvp < 0 && left < 0 && drop == null) {
-            if (!(HudEditor.active())) return null;
-            drop = new RwHelper.Drop("Аирдроп", new int[] {-2276, -564}, now, null);
-        }
-        int color = settings.color("rwhelper.color");
-        List<String[]> rows = new ArrayList<>(); // links, rechts
-        List<Integer> tones = new ArrayList<>();
-        if (pvp >= 0) {
-            rows.add(new String[] {Text.translatable("whitevisuals.rw.pvp").getString(), String.format(Locale.ROOT, "%d:%02d", pvp / 60, pvp % 60)});
-            tones.add(0xFF4D5E);
-        }
-        if (left >= 0) {
-            rows.add(new String[] {Text.translatable(RwHelper.pickup() ? "whitevisuals.rw.loot" : "whitevisuals.rw.round").getString(), String.format(Locale.ROOT, "%d:%02d", left / 60, left % 60)});
-            tones.add(0xFFC34D);
-        }
-        double dx = 0, dz = 0;
-        if (drop != null) {
-            String right = "";
-            if (drop.at() != null) {
-                dx = drop.at()[0] + 0.5 - client.player.getX();
-                dz = drop.at()[1] + 0.5 - client.player.getZ();
-                right = navDistance(Math.sqrt(dx * dx + dz * dz));
-            }
-            rows.add(new String[] {drop.name(), right});
-            tones.add(color);
-        }
-        String detail = drop == null ? "" : (drop.at() == null ? "" : drop.at()[0] + " ; " + drop.at()[1]) + (drop.boss() == null ? "" : "  ·  " + Text.translatable("whitevisuals.rw.boss", drop.boss()).getString());
-        float w = Math.max(130, Ui.width(detail) + 38);
-        for (String[] row : rows) w = Math.max(w, Ui.width(row[0]) + Ui.boldWidth(row[1]) + 46);
-        float h = 20 + rows.size() * 14 + (detail.isEmpty() ? 2 : 13), x = 5, y = height / 2f - h / 2;
-        Ui.card(context, x, y, w, h, 8, color, 0.85f);
-        Ui.icon(context, Ui.Icon.CHEST, x + 7, y + 5.5f, 9, 0xFF000000 | color);
-        Ui.signature(context, "RW Helper", x + 20, y + 6, WHITE);
-        float ry = y + 20;
-        for (int i = 0; i < rows.size(); i++) {
-            String[] row = rows.get(i);
-            boolean last = drop != null && i == rows.size() - 1;
-            if (last && drop.at() != null) { // kleiner Pfeil zeigt zum Airdrop, oben = geradeaus
-                double diff = Math.toRadians(Math.toDegrees(Math.atan2(-dx, dz)) - client.player.getYaw());
-                var m = context.getMatrices();
-                m.pushMatrix();
-                m.translate(x + 12, ry + 4.5f);
-                m.rotate((float) diff);
-                for (int s = 0; s < 9; s++) Ui.round(context, -s * 0.36f - 0.2f, -4.5f + s * 0.9f, s * 0.72f + 0.4f, 1, 0, 0xFF000000 | color); // schlankes Dreieck
-                m.popMatrix();
-            }
-            Ui.text(context, row[0], x + 20, ry, WHITE);
-            Ui.bold(context, row[1], x + w - 8 - Ui.boldWidth(row[1]), ry, 0xFF000000 | tones.get(i));
-            ry += 14;
-        }
-        if (!detail.isEmpty()) Ui.text(context, detail, x + 20, ry - 2, SOFT);
-        return new float[] {x, y, w, h};
-    }
-
-    /** FT Helper: Ereignisse der Anarchie mit Countdown oder „läuft“, darunter die vom Server genannten Koordinaten und Entfernung */
-    private float[] ftHelper(DrawContext context, MinecraftClient client) {
-        int color = settings.color("fthelper.color");
-        long now = System.currentTimeMillis();
-        boolean coords = settings.on("fthelper.eventcoords");
-        var list = FtFilters.rows(now);
-        int limit = Math.max(1, Math.min(3, (height - 68) / (coords ? 50 : 30)));
-        List<FtHelper.Entry> shown = new ArrayList<>(); // erst laufende, dann kommende
-        for (boolean running : new boolean[] {true, false}) list.stream().filter(e -> e.running(now) == running).limit(limit).forEach(shown::add);
-        long active = shown.stream().filter(e -> e.running(now)).count();
-        boolean gap = active > 0 && active < shown.size();
-        float w = 186, h = 24 + (shown.isEmpty() ? 13 : 0) + (gap ? 7 : 0), number = 0;
-        for (var e : shown) {
-            h += coords && e.at() != null ? 24 : 13;
-            number = Math.max(number, Ui.width(e.anarchy()));
-        }
-        float x = 5, y = height / 2f - h / 2, row = y + 20;
-        if (!Ui.bare) Ui.round(context, x, y, w, h, 8, Ui.alpha(0x000000, 0.82f));
-        Ui.bold(context, "FT Events", x + 8, y + 6, 0xFF000000 | color);
-        String source = !FtFeed.live(now) ? FtFilters.label("local") : FtHelper.anarchy.equals("?") ? "" : "#" + FtHelper.anarchy;
-        Ui.text(context, source, x + w - 8 - Ui.width(source), y + 6, SOFT);
-        if (shown.isEmpty()) Ui.text(context, FtFilters.label("emptylist"), x + 8, row, SOFT);
-        for (int i = 0; i < shown.size(); i++) {
-            var e = shown.get(i);
-            if (gap && i == active) {
-                Ui.round(context, x + 8, row, w - 16, 0.5f, 0, 0x24FFFFFF);
-                row += 7;
-            }
-            boolean here = e.anarchy().equals(FtHelper.anarchy);
-            String right = e.timer(now), label = (e.unknown() ? FtFilters.label("soon") : e.name()) + FtFilters.suffix(e);
-            float name = x + 14 + number;
-            Ui.text(context, e.anarchy(), x + 8, row, here ? WHITE : SOFT);
-            Ui.text(context, Ui.fit(label, x + w - 14 - Ui.boldWidth(right) - name), name, row, WHITE);
-            Ui.bold(context, right, x + w - 8 - Ui.boldWidth(right), row, WHITE);
-            row += 13;
-            if (coords && e.at() != null) {
-                int[] at = e.at();
-                String place = at[0] + " " + at[1] + " " + at[2];
-                if (here) place += "   " + Math.round(Math.hypot(at[0] - client.player.getX(), at[2] - client.player.getZ())) + " m";
-                Ui.text(context, place, name, row - 2, SOFT);
-                row += 11;
-            }
-        }
-        return new float[] {x, y, w, h};
     }
 
     /** Gruppen-Sprache: wer gerade spricht (und das eigene Mikrofon), rechts oben untereinander */

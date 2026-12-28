@@ -86,7 +86,7 @@ public final class PvpGuard {
 
     /** Sekunden, die der Wechsel noch gesperrt ist, 0 = frei */
     static long left() {
-        if (Visuals.settings == null || !Visuals.settings.on("fthelper.pvplock")) return 0;
+        if (Visuals.settings == null) return 0;
         return Math.max(0, (until - System.currentTimeMillis() + 999) / 1000);
     }
 

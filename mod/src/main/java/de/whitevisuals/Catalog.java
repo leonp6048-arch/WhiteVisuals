@@ -23,7 +23,6 @@ public final class Catalog {
         new Bundle("hits", "effects", List.of("targetfx", "particles")),
         new Bundle("hitfx", "effects", List.of("hiteffect", "hitcolor", "hitwave", "wardenflash", "critfx")),
         new Bundle("tnt", "effects", List.of("tnttimer", "tntwave")),
-        new Bundle("glows", "effects", List.of("playerglow", "friendglow")),
         new Bundle("health", "effects", List.of("healthhearts", "healthbar")),
         new Bundle("blocks", "effects", List.of("blockoutline", "blockoverlay")),
         new Bundle("potion", "hud", List.of("potions", "effectnotify")),
@@ -61,7 +60,7 @@ public final class Catalog {
     /** Reihenfolge der Anmeldung: danach liegen die Modul-Icons im Bild */
     static final List<String> ORDER = new ArrayList<>();
     /** Elemente, die der HUD-Editor verschieben kann */
-    public static final List<String> LAYOUT = List.of("island", "column", "speedpill", "potions", "keystrokes", "inventory", "targethud", "compass", "bossbar", "scoreboard", "paperdoll", "fthelper", "rwhelper", "enchants", "itemcounter", "debuginfo", "hotkeys", "playtime", "usetracker", "gauge", "badges", "armorhud", "coords", "lookat", "date", "countdown", "jumps", "fpsgraph", "speeddial", "eventarrow");
+    public static final List<String> LAYOUT = List.of("island", "column", "speedpill", "potions", "keystrokes", "inventory", "targethud", "compass", "bossbar", "scoreboard", "paperdoll", "enchants", "itemcounter", "debuginfo", "hotkeys", "playtime", "armorhud", "coords", "lookat", "date", "countdown", "jumps", "fpsgraph", "speeddial", "eventarrow");
     /** Gilt für alles, was keine eigene Farbe hat. */
     public static final Option ACCENT = color("design.accent", "#ffffff");
     /** ClickGUI-Thema: Akzent, Tönung und Deckkraft der Glasflächen, Modul-Icons */
@@ -89,8 +88,6 @@ public final class Catalog {
         module("armorhud", "hud", color("armorhud.color", "accent"), choice("armorhud.layout", "row", "row", "column", "split", "islandbar", "islandsplit", "ahclean"), toggle("armorhud.armorsplit", false), choice("armorhud.value", "percent", "none", "bar", "percent", "number"),
             toggle("armorhud.held", true), toggle("armorhud.totems", true));
         // kleine Anzeigen: Ziel-Bogen und Plaketten für Tage, Sitzung und FPS
-        module("widgets", "hud", color("widgets.color", "accent"), toggle("widgets.gauge", true), choice("widgets.source", "xp", "xp", "durability", "day", "blocks", "hits", "health"),
-            slider("widgets.goal", 1000, 10, 10000), toggle("widgets.days", true), toggle("widgets.session", true), toggle("widgets.fps", true));
         module("inventory", "hud", color("inventory.color", "accent"));
         module("cooldowns", "hud", color("cooldowns.color", "accent"));
         module("flighttrails", "effects", choice("flighttrails.style", "glimmer", "glimmer", "ribbon", "sparks", "stars", "smoke", "spiral", "pixels", "rainbow", "comet", "fairy", "flames", "electric", "blizzard", "cosmos", "hearts", "fxrunes", "fxpetals", "fxfeathers", "fxbubbles", "fxnebula"),
@@ -201,7 +198,6 @@ public final class Catalog {
             choice("playerglow.colormode", "custom", "basic", "custom", "rainbow", "team"), color("playerglow.color", "accent"),
             slider("playerglow.width", 8, 2, 20), slider("playerglow.softness", 60, 0, 100), slider("playerglow.brightness", 70, 10, 100));
         // Freunde (und Gruppe) leuchten, nur wenn sichtbar
-        module("friendglow", "effects", color("friendglow.color", "#4dff88"), choice("friendglow.style", "shine", "outline", "shine", "breathe", "rainbow"), toggle("friendglow.group", true));
         module("fireaura", "effects", choice("fireaura.style", "opalflow", "opalflow", "flames", "glow", "faclean", "fireveil", "fasilk"), color("fireaura.color", "#b9c8ff"), color("fireaura.hit", "#ff3b50"), color("fireaura.color2", "#ffffff"), toggle("fireaura.hand", true),
             choice("fireaura.who", "target", "off", "target", "players"), slider("fireaura.size", 100, 50, 200), slider("fireaura.intensity", 80, 10, 100),
             slider("fireaura.height", 55, 0, 100), slider("fireaura.speed", 40, 0, 100), slider("fireaura.sway", 60, 0, 100));
@@ -254,6 +250,10 @@ public final class Catalog {
         // Reichweite nur anzeigen: Ring am Boden, die Reichweite selbst bleibt die des Spiels
         module("hitrange", "effects", toggle("hitrange.hrown", true), toggle("hitrange.hrenemy", true), choice("hitrange.targets", "players", "players", "target"),
             color("hitrange.hrowncolor", "#ffffff"), color("hitrange.hrenemycolor", "#ff4d5e"), slider("hitrange.thickness", 4, 1, 12), slider("hitrange.opacity", 85, 10, 100));
+        // Wirkungsbereiche der Fallen und Spezialgegenstände in der eigenen Hand (Zones), nur auf dem jeweiligen Server
+        module("funtime", "effects", color("funtime.color", "#8fc4ff"), toggle("funtime.invest", false),
+            slider("funtime.investamount", 100, 1, 5000), slider("funtime.investevery", 10, 1, 120));
+        module("holyworld", "effects", color("holyworld.color", "#ffd27a"), slider("holyworld.trapradius", 3, 1, 15));
         module("totempop", "effects", choice("totempop.style", "tpmatch", "tpmatch", "classic", "tpnova", "tpphoenix", "tpgalaxy", "tpsakura", "tpsigil", "tpfrost", "tpglitch", "tpsoul", "halo", "shards", "spiral", "stars", "wings"), toggle("totempop.small", true), slider("totempop.size", 35, 15, 80), toggle("totempop.burst", true),
             toggle("totempop.anim", true), slider("totempop.tilt", 22, 5, 45), slider("totempop.speed", 100, 50, 200), slider("totempop.stay", 180, 100, 300),
             color("totempop.color", "#ffd23f"), color("totempop.color2", "#4dff88"), sound("totempop.sound", "shimmer"), toggle("totempop.flash", true),
@@ -398,11 +398,9 @@ public final class Catalog {
         module("freelook", "extra", key("freelook.hold", 342), slider("freelook.return", 100, 30, 300));
         module("shulker", "extra", key("shulker.hold", 340), toggle("shulker.needshift", true), toggle("shulker.ground", true), toggle("shulker.hands", false));
         // Shift + linke Maustaste gedrückt über Fächer ziehen: jedes Fach einmal wie Shift-Klick
-        module("itemscroller", "extra", slider("itemscroller.delay", 0, 0, 200));
         module("fastxp", "extra", slider("fastxp.rate", 2, 1, 4), key("fastxp.hold", 0));
         // Nur auf FunTime (funtime.su): Ereignisse der Anarchien aus dem Chat und eigene Timer, reine Anzeige
-        module("fthelper", "hud", color("fthelper.color", "accent"), toggle("fthelper.eventcoords", true), toggle("fthelper.pvplock", true));
-        module("rwhelper", "hud", color("rwhelper.color", "accent"), toggle("rwhelper.rwdrop", true), toggle("rwhelper.rwbeacon", true), toggle("rwhelper.rwpvp", true));
+        module("events", "hud");
         module("trajectories", "extra", color("trajectories.color", "#ffffff"), color("trajectories.color2", "#8fc4ff"), toggle("trajectories.marker", true), toggle("trajectories.radius", true), toggle("trajectories.info", true),
             toggle("trajectories.pearl", true), toggle("trajectories.bow", true), toggle("trajectories.crossbow", true), toggle("trajectories.trident", true), toggle("trajectories.throwables", true), toggle("trajectories.windcharge", true), toggle("trajectories.potions", true), toggle("trajectories.xp", true), toggle("trajectories.rod", true));
         module("waypoints", "extra", color("waypoints.color", "#4fe3ff"), toggle("waypoints.labels", true), toggle("waypoints.arrows", true), toggle("waypoints.arrowdistance", true),
@@ -418,7 +416,6 @@ public final class Catalog {
         module("cmdbinds", "extra");
         module("nameprotect", "extra", toggle("nameprotect.chat", false), toggle("nameprotect.island", false),
             toggle("nameprotect.links", false));
-        module("usetracker", "hud", color("usetracker.color", "#ffffff"), slider("usetracker.stay", 5, 2, 15), toggle("usetracker.totems", true), toggle("usetracker.gapples", true), toggle("usetracker.potions", false), toggle("usetracker.pearls", false));
         module("lockslot", "extra", toggle("lockslot.slot1", true), toggle("lockslot.slot2", false), toggle("lockslot.slot3", false), toggle("lockslot.slot4", false),
             toggle("lockslot.slot5", false), toggle("lockslot.slot6", false), toggle("lockslot.slot7", false), toggle("lockslot.slot8", false), toggle("lockslot.slot9", false));
         module("scoreboardhp", "extra", toggle("scoreboardhp.fixmax", true));
@@ -435,7 +432,6 @@ public final class Catalog {
             .map(item -> key("fastswap." + item, 0)).toArray(Option[]::new));
         module("elytraswap", "extra", key("elytraswap.swap", 71));
         module("swapwheel", "extra", key("swapwheel.potions", 0));
-        module("autorespawn", "extra");
         // Übungs-Puppe: nur bei dir, eine Kopie deines Skins vor dir; Schläge gehen nie an den Server
         module("dummy", "extra", choice("dummy.motion", "still", "still", "turn", "walk"), toggle("dummy.armor", false));
         // WhiteVisuals-Server: Looks, Freunde, Emotes, Wegpunkte. Aus, bis man es einschaltet (Daten gehen an den Server)

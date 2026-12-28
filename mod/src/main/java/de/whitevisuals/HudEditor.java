@@ -75,8 +75,7 @@ final class HudEditor {
         return switch (id) {
             case "column" -> java.util.List.of("watermark", "hitcounter", "cps", "streak", "totems", "speed", "cooldowns");
             case "speedpill" -> java.util.List.of("speed");
-            case "eventarrow" -> java.util.List.of("fthelper");
-            case "gauge", "badges" -> java.util.List.of("widgets");
+            case "eventarrow" -> java.util.List.of("events");
             default -> java.util.List.of(id);
         };
     }
@@ -108,7 +107,7 @@ final class HudEditor {
     private void all(double x, double y) {
         panel = new OptionPanel(settings, OptionPanel.tr("whitevisuals.editor.all"), 140).option("design.hudstyle").option("design.glassmode");
         for (String module : new String[] {"island", "targethud", "watermark", "speed", "cps", "potions", "inventory", "keystrokes", "hotkeys", 
-            "enchants", "itemcounter", "playtime", "compass", "armorhud", "notifications", "widgets", "coords", "lookat", "date", "countdown", "jumps", "fpsgraph", "speeddial"}) if (Catalog.MODULES.containsKey(module)) panel.module(module);
+            "enchants", "itemcounter", "playtime", "compass", "armorhud", "notifications", "coords", "lookat", "date", "countdown", "jumps", "fpsgraph", "speeddial"}) if (Catalog.MODULES.containsKey(module)) panel.module(module);
         panel.button(OptionPanel.tr("whitevisuals.editor.reset"), () -> settings.reset(Catalog.MODULES.get("layout")));
         panel.at((float) x, (float) y, chat.width, chat.height);
     }

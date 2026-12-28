@@ -47,7 +47,6 @@
     "KeySoundMixin",
     "CustomFontMixin",
     "PrecipitationMixin",
-    "ItemScrollerMixin",
     "ParticleCapMixin",
     "CloudOffMixin",
     "ShadowOffMixin",
