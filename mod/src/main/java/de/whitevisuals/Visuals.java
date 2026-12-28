@@ -684,6 +684,21 @@ public final class Visuals {
     }
 
     /** Eat Helper hinter einem Fach zeichnen: Füllung, Rahmen, Schein oder Ecken, auf Wunsch pulsierend */
+    /** Hinter dem Gegenstand eines Fachs: Eat Helper, sonst Auction Helper (slot, null in der Schnellleiste), sonst Item Color */
+    public static void slotMark(net.minecraft.client.gui.DrawContext context, net.minecraft.item.ItemStack stack, net.minecraft.screen.slot.Slot slot, int x, int y) {
+        if (stack.isEmpty()) return;
+        int eat = eatHint(stack);
+        if (eat != 0) {
+            eatMark(context, x - 0.5f, y - 0.5f, 17, eat);
+            return;
+        }
+        int lot = slot == null ? 0 : Auction.color(slot), color = lot != 0 ? lot : slot != null && Auction.lots(slot) ? 0 : FtItems.color(stack); // Angebote tragen nur die Auktions-Farben
+        if (color == 0) return;
+        float pulse = settings.get(lot != 0 ? "auctionhelper.mark" : "itemcolor.mark").equals("mkblink") ? 0.55f + 0.45f * (float) Math.sin(System.currentTimeMillis() / 200.0) : 1;
+        Ui.round(context, x - 0.5f, y - 0.5f, 17, 17, 3, Ui.alpha(color, 0.4f * pulse));
+        Ui.outline(context, x - 0.5f, y - 0.5f, 17, 17, 3, Ui.alpha(color, 0.9f * pulse));
+    }
+
     public static void eatMark(net.minecraft.client.gui.DrawContext context, float x, float y, float size, int color) {
         float pulse = settings.on("eathelper.pulse") ? 0.7f + 0.3f * (float) Math.sin(System.currentTimeMillis() / 260.0) : 1;
         switch (settings.get("eathelper.style")) {

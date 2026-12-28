@@ -1712,6 +1712,7 @@ public final class MenuScreen extends Screen {
             case "seasons" -> "season";
             case "nea" -> option.kind() == Catalog.Kind.SLIDER ? "values" : name.matches("neladder|necrawl|nerow|nehorse|neelytra|nefalling|nenaruto") ? "motion" : name.matches("nemap|neeat|neswap|nebow|nelantern|nesheath") ? "handling" : "mood";
             case "chathelper" -> name.startsWith("stamp") || name.equals("seconds") ? "clock" : name.startsWith("mention") || name.equals("ping") ? "mention" : "";
+            case "auctionhelper" -> name.startsWith("aharmor") ? "aharmor" : name.startsWith("ahsword") ? "ahsword" : name.startsWith("ahmace") ? "ahmace" : "";
             case "optimizations", "lockslot", "nooverlay" -> "";
             default -> "";
         };
@@ -1750,6 +1751,13 @@ public final class MenuScreen extends Screen {
             all = all.stream().filter(o -> o.key().startsWith("seasons.")
                 ? !off && (o.key().startsWith("seasons." + season) || o.key().equals("seasons.quality"))
                 : off || !List.of("atmosphere.palette", "atmosphere.hazecolor", "atmosphere.raycolor", "atmosphere.density").contains(o.key())).toList();
+        }
+        if (editing.id().equals("itemcolor")) { // Liste: je Gegenstand eine Zeile
+            for (Catalog.Option option : all) {
+                if (option.kind() == Catalog.Kind.CHOICE) y = choiceRow(context, option, label(option), y);
+                else if (option.kind() == Catalog.Kind.TOGGLE) y = itemRow(context, option, y);
+            }
+            return y + 4;
         }
         Map<String, List<Catalog.Option>> parts = sections(all);
         boolean titled = parts.size() > 1 && all.size() > 4, large = all.size() > LONG;
@@ -1898,6 +1906,7 @@ public final class MenuScreen extends Screen {
     }
 
     private static String label(Catalog.Option option) {
+        if (option.key().equals("swapwheel.potions")) return tr("whitevisuals.swapwheel.key"); // Name der Einstellung stammt noch vom reinen Trankrad
         return tr("whitevisuals.option." + option.key().substring(option.key().indexOf('.') + 1));
     }
 
@@ -1906,10 +1915,7 @@ public final class MenuScreen extends Screen {
         if (over(x, y, w, 17)) Ui.round(context, x, y, w, 17, 5, 0x0AFFFFFF);
         Ui.text(context, Ui.fit(label(option), w - 34), x + 8, y + 5, on ? WHITE : 0xFFB4B8C4);
         toggle(context, x + w - 21, y + 4, 1, glide(option.key(), on));
-        spot(x, y, w, 17, false, (px, py, b) -> {
-            settings.set(option.key(), on ? "off" : "on");
-            Sounds.play(!on, volume());
-        });
+        spot(x, y, w, 17, false, (px, py, b) -> flip(option, on));
     }
 
     /** Beschreibung in einer Karte; Warnungen darunter in Gelb */
@@ -2013,9 +2019,54 @@ public final class MenuScreen extends Screen {
             openColor = open ? null : option.key();
             Sounds.ui(open ? "close" : "open", volume());
         });
-        y += 17;
-        if (!open) return y;
+        return open ? colorPicker(context, option, y + 17) : y + 17;
+    }
 
+    /** Item Color: Bild, Name, Farbe auf getöntem Grund, Stift und Schalter in einer Zeile; der Stift klappt die Farbwahl auf */
+    private float itemRow(DrawContext context, Catalog.Option option, float y) {
+        String id = option.key().substring(option.key().indexOf('.') + 1);
+        Catalog.Option color = Catalog.option(option.key() + "color");
+        boolean on = settings.on(option.key()), open = color.key().equals(openColor);
+        int rgb = settings.color(color.key());
+        hover(context, y, 17);
+        var m = context.getMatrices();
+        m.pushMatrix();
+        m.translate(paneX + 5, y + 2);
+        m.scale(0.8f, 0.8f);
+        context.drawItem(itemIcons.computeIfAbsent(id, FtItems::icon), 0, 0);
+        m.popMatrix();
+        String hex = String.format("#%06X", rgb);
+        float right = paneX + paneW - 24, edit = right - 15, pill = Ui.width(hex) + 8, px0 = edit - 3 - pill;
+        boolean wide = px0 - paneX > 74; // schmale Spalten: statt der Zahl nur ein Farbfeld
+        if (!wide) px0 = edit - 14;
+        if (wide) {
+            Ui.round(context, px0, y + 2.5f, pill, 12, 4, Ui.alpha(rgb, on ? 0.3f : 0.12f));
+            Ui.text(context, hex, px0 + 4, y + 5, on ? WHITE : 0xFF8E93A2);
+        } else Ui.swatch(context, px0, y + 3.5f, 11, 10, 3.5f, 0xFF000000 | rgb);
+        Ui.round(context, edit, y + 2, 13, 13, 4, open || over(edit, y, 13, 17) ? 0x2CFFFFFF : 0x14FFFFFF);
+        Ui.icon(context, Ui.Icon.PENCIL, edit + 2.8f, y + 4.8f, 7.5f, SOFT);
+        Ui.text(context, Ui.fit(label(option), px0 - paneX - 24), paneX + 21, y + 5, on ? WHITE : 0xFFB4B8C4);
+        toggle(context, paneX + paneW - 21, y + 4, 1, glide(option.key(), on));
+        spot(paneX, y, px0 - paneX, 17, false, (px, py, b) -> flip(option, on));
+        spot(right, y, 24, 17, false, (px, py, b) -> flip(option, on));
+        spot(px0, y, right - px0, 17, false, (px, py, b) -> {
+            openColor = open ? null : color.key();
+            Sounds.ui(open ? "close" : "open", volume());
+        });
+        return open ? colorPicker(context, color, y + 17) : y + 17;
+    }
+
+    private final Map<String, net.minecraft.item.ItemStack> itemIcons = new HashMap<>();
+
+    private void flip(Catalog.Option option, boolean on) {
+        settings.set(option.key(), on ? "off" : "on");
+        Sounds.play(!on, volume());
+    }
+
+    /** Vorlagen, Farbfeld, Farbton und HEX unter einer Farbzeile; liefert das Ende */
+    private float colorPicker(DrawContext context, Catalog.Option option, float y) {
+        int current = settings.color(option.key());
+        String hex = String.format("#%06X", current);
         float fx = paneX + 8, fw = paneW - 16;
         // Vorlagen: gleichmäßig über die Breite, die gewählte mit Ring; „Akzent“ zuerst
         List<String> swatches = java.util.Arrays.stream(SWATCHES).filter(sw -> !sw.equals("accent") || option != Catalog.ACCENT).toList();

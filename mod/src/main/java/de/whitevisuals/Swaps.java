@@ -203,6 +203,7 @@ public final class Swaps {
         private final PlayerEntity player;
         private final int hotbar;
         private final java.util.ArrayDeque<Predicate<ItemStack>> queue = new java.util.ArrayDeque<>();
+        private final java.util.List<Predicate<ItemStack>> tossed = new java.util.ArrayList<>();
         private ItemStack held; // lag vor dem Wurf in der Hand
         private int home = 9; // dort liegt es solange
         private Predicate<ItemStack> now, last; // unterwegs in die Hand; zuletzt geworfen und noch nicht bestätigt
@@ -219,6 +220,11 @@ public final class Swaps {
             return player.getInventory().getStack(hotbar);
         }
 
+        /** Von diesen Würfen in die Hand geholt, nicht vom Spieler selbst */
+        private boolean mine(ItemStack stack) {
+            return tossed.stream().anyMatch(wanted -> wanted.test(stack));
+        }
+
         private int count(Predicate<ItemStack> wanted) {
             int count = 0;
             for (int i = 0; i < 36; i++) if (wanted.test(player.getInventory().getStack(i))) count += player.getInventory().getStack(i).getCount();
@@ -230,8 +236,9 @@ public final class Swaps {
             Predicate<ItemStack> wanted = queue.poll();
             int from = wanted.test(hand()) ? hotbar : find(player, wanted);
             if (from < 0) return;
+            tossed.add(wanted);
             if (from != hotbar) {
-                if (!hand().isEmpty() && !SwapWheelScreen.fits(hand())) held = hand().copy();
+                if (!hand().isEmpty() && !mine(hand())) held = hand().copy();
                 if (ItemStack.areItemsAndComponentsEqual(hand(), held)) home = from;
                 swap(client, from, hotbar);
             }
@@ -303,7 +310,7 @@ public final class Swaps {
         private boolean restore(MinecraftClient client) {
             ItemStack hand = hand();
             if (ItemStack.areItemsAndComponentsEqual(hand, held)) return true;
-            if (!hand.isEmpty() && !SwapWheelScreen.fits(hand)) return true; // Spieler hat selbst etwas ins Fach gelegt
+            if (!hand.isEmpty() && !mine(hand)) return true; // Spieler hat selbst etwas ins Fach gelegt
             var inventory = player.getInventory();
             int at = ItemStack.areItemsAndComponentsEqual(inventory.getStack(home), held) ? home : find(player, s -> ItemStack.areItemsAndComponentsEqual(s, held));
             if (at < 0 && ItemStack.areItemsEqual(inventory.getStack(home), held)) at = home; // Server hat ihn dabei verändert

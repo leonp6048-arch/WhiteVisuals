@@ -707,6 +707,8 @@ MODULES = {
     "waypoints": pin,
     "chathelper": lambda p: (chat(p), p.pl("M9.6 8.4 C9.7 6.9 10.6 6.2 12 6.2 C13.4 6.2 14.3 7 14.3 8.1 C14.3 9.8 12 9.8 12 11.4", w=1.6, v=0), p.o(12, 14, 1.1, 0)),
     "eathelper": lambda p: (p.p("M12 7.6 C13.4 6.4 15 6 16.4 6.2 C19 6.6 20.4 9 20.4 12 C20.4 16.6 17.6 21.4 14.8 21.4 C13.6 21.4 13 20.8 12 20.8 C11 20.8 10.4 21.4 9.2 21.4 C6.4 21.4 3.6 16.6 3.6 12 C3.6 9 5 6.6 7.6 6.2 C9 6 10.6 6.4 12 7.6 Z", r=0.2), p.p("M12.6 5.4 C12.6 3 14.4 1.6 16.8 1.6 C16.8 4 15 5.4 12.6 5.4 Z", r=0.2), p.arc(9, 12.6, 3, 160, 260, w=1.4, v=0)),
+    "itemcolor": with_badge(cube, UI["palette"], 0.52),
+    "auctionhelper": with_badge(chest, star, 0.54),
     "friends": with_badge(person, plus_sign, 0.42),
     "chattweaks": lambda p: (chat(p), p.l((6.8, 8), (17.2, 8), w=1.7, v=0), p.l((6.8, 12.4), (13, 12.4), w=1.7, v=0)),
     "cmdbinds": with_badge(chat, keyboard, 0.56),

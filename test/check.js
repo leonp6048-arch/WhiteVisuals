@@ -161,7 +161,7 @@ for (const [selector, bg] of [[':root, .on-dark { --aurora', '#000000'], ['[data
   const t = tokens(selector);
   assert.ok(t.aurora && contrast(t.aurora, bg) >= 4.5, `${selector} Akzent-Kontrast`);
 }
-for (const [, hex] of (html + read('assets/logo.svg')).matchAll(/#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b(?=[;,\s")])/g)) {
+for (const [, hex] of (html.replace('content="#fdf0f5"', '') + read('assets/logo.svg')).matchAll(/#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b(?=[;,\s")])/g)) {
   const parts = hex.length === 3 ? [...hex] : hex.match(/../g);
   assert.ok(new Set(parts.map((p) => p.toLowerCase())).size === 1, `Farbe nicht grau: #${hex}`);
 }

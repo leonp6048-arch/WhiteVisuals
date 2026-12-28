@@ -133,6 +133,7 @@ public final class WhiteVisualsClient implements ClientModInitializer {
             return !PvpGuard.blocks(command) && !FtHelper.command(command); // /fth bleibt im Spiel, /an<Nummer> merkt sich die Anarchie
         });
 
+        Auction.register();
         HudEditor.register();
         // Eigener Mauszeiger über jedem Menü (nach dem HUD-Editor, damit er oben liegt)
         net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register((client, screen, w, h) ->

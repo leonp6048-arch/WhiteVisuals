@@ -45,7 +45,9 @@ function cleanSettings(raw, totalBytes = os.totalmem()) {
     ram: Number.isInteger(input.ram) ? Math.min(limit, Math.max(1, input.ram)) : Math.min(4, limit),
     offlineUsername: typeof input.offlineUsername === 'string' && /^[A-Za-z0-9_]{3,16}$/.test(input.offlineUsername.trim()) ? input.offlineUsername.trim() : '',
     lang: LANGS.includes(input.lang) ? input.lang : 'en',
-    theme: input.theme === 'light' ? 'light' : 'dark',
+    // Hell ist die Vorgabe; bis 1.6.16 stand „dark“ ungefragt in jeder Datei, darum zählt es erst mit dem Merker
+    theme: input.theme === 'dark' && input.themeChosen ? 'dark' : 'light',
+    themeChosen: true,
     shaders: input.shaders !== false,
     variant: input.variant === 'noshaders' ? 'noshaders' : 'full',
     version: Object.hasOwn(VERSIONS, input.version) ? input.version : MOD_MC,

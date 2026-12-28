@@ -13,8 +13,9 @@ import net.minecraft.item.Items;
 import net.minecraft.text.Text;
 
 /**
- * Auswahlrad nur für Wurf- und Verweiltränke, aus Schnellleiste und Inventar: Taste halten, mit der Maus eine Sorte wählen,
- * loslassen, sie fliegt sofort (ein Wurf je Auswahl). Nur Inventar-Klicks wie beim normalen Umsortieren.
+ * Auswahlrad: Wurf- und Verweiltränke aus Schnellleiste und Inventar kommen von selbst hinein, weitere Gegenstände legt man über das
+ * Feld „+“ aus dem Inventar dazu (WheelItems). Taste halten, mit der Maus wählen, loslassen: Wurfgegenstände werden sofort einmal
+ * benutzt, alles andere kommt in die Hand. Nur Inventar-Klicks wie beim normalen Umsortieren.
  */
 final class SwapWheelScreen extends Screen {
     private static final float INNER = 54, OUTER = 100;
@@ -26,15 +27,19 @@ final class SwapWheelScreen extends Screen {
         final String key;
         final List<String> buffs;
         final int color;
+        final boolean bound;
         int count;
         float glow;
 
-        Sort(ItemStack stack, String key) {
+        Sort(ItemStack stack, String key, boolean bound) {
+            this.bound = bound;
             this.stack = stack.copyWithCount(1);
             this.key = key;
             this.buffs = buffs(stack);
             var potion = stack.get(DataComponentTypes.POTION_CONTENTS);
-            this.color = Ui.mix(potion == null ? MILK : potion.getColor() & 0xFFFFFF, 0xFFFFFF, 0.25f); // dunkle Tränke bleiben sichtbar
+            String known = FtItems.key(stack);
+            this.color = !known.isEmpty() ? Visuals.settings.color("itemcolor." + known + "color")
+                : potion == null ? Ui.lightOn() ? 0xC56A88 : MILK : Ui.mix(potion.getColor() & 0xFFFFFF, 0xFFFFFF, 0.25f); // dunkle Tränke bleiben sichtbar
         }
     }
 
@@ -44,22 +49,40 @@ final class SwapWheelScreen extends Screen {
     private int hovered = -1;
     private long last = opened;
     private double needle = Double.NaN;
+    private float plus; // Aufleuchten des freien Felds
 
     SwapWheelScreen(int key) {
         super(Text.empty());
         this.key = key;
+        fill();
+    }
+
+    /** Erst die selbst gelegten (auch wenn gerade keiner da ist, sonst rutschen die Plätze), dann die Tränke */
+    private void fill() {
+        sorts.clear();
+        for (String line : WheelItems.all()) {
+            ItemStack stack = WheelItems.stack(line);
+            if (!stack.isEmpty()) sorts.add(new Sort(stack, line, true));
+        }
         var inventory = MinecraftClient.getInstance().player.getInventory();
         for (int i = 0; i < inventory.size(); i++) {
             ItemStack stack = inventory.getStack(i);
-            if (!fits(stack)) continue;
-            String id = sortKey(stack);
-            Sort sort = sorts.stream().filter(s -> s.key.equals(id)).findFirst().orElse(null);
-            if (sort == null) {
-                if (sorts.size() >= 18) continue;
-                sorts.add(sort = new Sort(stack, id));
-            }
-            sort.count += stack.getCount();
+            if (stack.isEmpty()) continue;
+            String id = fits(stack) ? sortKey(stack) : WheelItems.line(stack);
+            int at = -1;
+            for (int s = 0; s < sorts.size(); s++) if (sorts.get(s).key.equals(id)) at = s;
+            if (at < 0) {
+                if (!fits(stack) || sorts.size() >= 18) continue;
+                sorts.add(new Sort(stack, id, false));
+                at = sorts.size() - 1;
+            } else if (sorts.get(at).count == 0) sorts.set(at, new Sort(stack, id, true)); // echter Stapel statt Vorbild: mit Beschreibung des Servers
+            sorts.get(at).count += stack.getCount();
         }
+    }
+
+    /** Felder im Rad: die Sorten und, solange Platz ist, am Ende das freie Feld „+“ */
+    private int fields() {
+        return sorts.size() + (WheelItems.all().size() < WheelItems.LIMIT || sorts.isEmpty() ? 1 : 0);
     }
 
     static boolean fits(ItemStack stack) {
@@ -103,15 +126,67 @@ final class SwapWheelScreen extends Screen {
         return false;
     }
 
+    /** Rechts das Inventar zum Belegen: 9 × 4 Fächer wie im Spiel, unten die Schnellleiste */
+    private static final int CELL = 20, PANEL_W = 9 * CELL + 14, PANEL_H = 4 * CELL + 50;
+    private boolean edit;
+    private float slide; // 0 = Rad in der Mitte, 1 = Rad links, Inventar rechts
+
+    private float centerX() {
+        float left = Math.max(OUTER + 12, (width - PANEL_W) / 2f - 12);
+        return width / 2f + (left - width / 2f) * slide;
+    }
+
+    private float panelX() {
+        return Math.min(width - PANEL_W - 6, centerX() + OUTER + 24);
+    }
+
+    private float panelY() {
+        return height / 2f - PANEL_H / 2f;
+    }
+
+    /** Inventarplatz unter der Maus, -1 = keiner */
+    private int slotAt(double x, double y) {
+        double dx = x - panelX() - 7, dy = y - panelY() - 32;
+        if (dy >= 3 * CELL) dy -= 5; // Abstand über der Schnellleiste
+        int col = (int) Math.floor(dx / CELL), row = (int) Math.floor(dy / CELL);
+        return col < 0 || col > 8 || row < 0 || row > 3 ? -1 : row == 3 ? col : 9 + row * 9 + col;
+    }
+
+    private void panel(DrawContext context, int mouseX, int mouseY) {
+        float x = panelX() + 16 * (1 - slide), y = panelY();
+        Ui.fade = slide;
+        Ui.round(context, x, y, PANEL_W, PANEL_H, 10, Ui.alpha(Ui.matte(), 0.95f));
+        Ui.bold(context, Text.translatable("whitevisuals.swapwheel.inventory").getString(), x + 9, y + 7, 0xFFFFFFFF);
+        Ui.text(context, Ui.fit(Text.translatable("whitevisuals.swapwheel.hint").getString(), PANEL_W - 18), x + 9, y + 18, 0xFF8E93A2);
+        int over = slotAt(mouseX, mouseY);
+        var inventory = client.player.getInventory();
+        for (int i = 0; i < 36; i++) {
+            float sx = x + 7 + i % 9 * CELL, sy = y + 32 + (i < 9 ? 3 * CELL + 5 : (i / 9 - 1) * CELL);
+            ItemStack stack = inventory.getStack(i);
+            boolean bound = !stack.isEmpty() && WheelItems.all().contains(WheelItems.line(stack)), auto = fits(stack);
+            Ui.round(context, sx + 1, sy + 1, CELL - 2, CELL - 2, 4, i == over && !auto && !stack.isEmpty() ? 0x38FFFFFF : 0x14FFFFFF);
+            if (bound) Ui.outline(context, sx + 1, sy + 1, CELL - 2, CELL - 2, 4, 0xFFFFFFFF);
+            if (stack.isEmpty() || slide < 0.6f) continue;
+            context.drawItem(stack, Math.round(sx + 2), Math.round(sy + 2));
+            context.drawStackOverlay(client.textRenderer, stack, Math.round(sx + 2), Math.round(sy + 2));
+            if (auto) Ui.round(context, sx + 1, sy + 1, CELL - 2, CELL - 2, 4, Ui.alpha(Ui.matte(), 0.55f)); // Tränke sind schon von selbst im Rad
+        }
+        Ui.fade = 1;
+        if (over >= 0 && !inventory.getStack(over).isEmpty()) context.drawItemTooltip(client.textRenderer, inventory.getStack(over), mouseX, mouseY);
+    }
+
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        int n = sorts.size();
+        int n = fields();
         long now = System.currentTimeMillis();
         float open = 1 - Math.min(1, (now - opened) / 70f), k = 1 - open * open * open, size = 0.86f + 0.14f * k;
+        long shownAt = last;
         float follow = 1 - (float) Math.exp(-(now - last) / 25f); // gleich schnell bei jeder Bildrate
+        slide = edit ? slide + (1 - slide) * (1 - (float) Math.exp(-(now - shownAt) / 55f)) : 0;
+        if (slide > 0.995f) slide = 1;
         last = now;
-        float cx = width / 2f, cy = height / 2f;
-        double part = Math.PI * 2 / Math.max(1, n);
+        float cx = centerX(), cy = height / 2f;
+        double part = Math.PI * 2 / n;
         int before = hovered;
         hovered = aimed(mouseX, mouseY);
         boolean light = Ui.lightOn(), wasLight = Ui.light;
@@ -120,8 +195,16 @@ final class SwapWheelScreen extends Screen {
         if (hovered >= 0 && hovered != before) Sounds.ui("step", client.options.getSoundVolume(net.minecraft.sound.SoundCategory.MASTER));
         // Rauchglas-Felder (heller Modus: Papier, gewählt rosa), außen je ein Streifen in der Farbe des Tranks; das gewählte Feld wird milchig weiß und rückt heraus
         sector(context, cx, cy, OUTER * size, (OUTER + 16) * size, 0, Math.PI * 2, light ? 0xF8CCDE : 0, 0.32f * k, light ? 0xF8CCDE : 0, 0);
-        if (n == 0) sector(context, cx, cy, INNER * size, OUTER * size, 0, Math.PI * 2, base, 0.9f * k, rim, 0.86f * k);
-        for (int i = 0; i < n; i++) {
+        if (n > sorts.size()) {
+            plus += ((hovered == n - 1 || edit ? 1 : 0) - plus) * follow;
+            double a = -Math.PI / 2 + (n - 1) * part;
+            sector(context, cx, cy, INNER * size, OUTER * size - 3.5f, a - part / 2, a + part / 2, Ui.mix(base, chosen, plus), (0.5f + 0.4f * plus) * k, Ui.mix(rim, chosenRim, plus), (0.5f + 0.4f * plus) * k);
+            float x = cx + (float) Math.cos(a) * (INNER + OUTER - 3.5f) / 2 * size, y = cy + (float) Math.sin(a) * (INNER + OUTER - 3.5f) / 2 * size;
+            int ink = Ui.alpha(!light && plus > 0.5f ? DARK : 0xFFFFFF, (0.6f + 0.4f * plus) * k);
+            Ui.round(context, x - 6, y - 0.9f, 12, 1.8f, 0.9f, ink);
+            Ui.round(context, x - 0.9f, y - 6, 1.8f, 12, 0.9f, ink);
+        }
+        for (int i = 0; i < sorts.size(); i++) {
             Sort sort = sorts.get(i);
             sort.glow += ((i == hovered ? 1 : 0) - sort.glow) * follow;
             double a = -Math.PI / 2 + i * part;
@@ -130,6 +213,7 @@ final class SwapWheelScreen extends Screen {
             sector(context, cx, cy, outer - 2, outer, a - part / 2, a + part / 2, sort.color, (0.6f + 0.4f * sort.glow) * k, sort.color, (0.6f + 0.4f * sort.glow) * k);
             float middle = (inner + outer - 3.5f) / 2 + (sort.count > 1 ? 4 : 0), x = cx + (float) Math.cos(a) * middle, y = cy + (float) Math.sin(a) * middle;
             item(context, sort.stack, x, y, 1 + 0.15f * sort.glow);
+            if (sort.count == 0) sector(context, cx, cy, inner, outer, a - part / 2, a + part / 2, base, 0.6f * k, base, 0.6f * k); // gerade keiner da
             if (sort.count < 2) continue;
             String count = String.valueOf(sort.count);
             // Anzahl zur Mitte hin: bleibt auch in schmalen Feldern im eigenen Feld
@@ -139,9 +223,10 @@ final class SwapWheelScreen extends Screen {
         float disc = (INNER - 5) * size;
         sector(context, cx, cy, 0, disc, 0, Math.PI * 2, base, 0.94f * k, base, 0.9f * k);
         sector(context, cx, cy, disc - 1, disc, 0, Math.PI * 2, light ? 0xC56A88 : 0xFFFFFF, (light ? 0.35f : 0.14f) * k, light ? 0xC56A88 : 0xFFFFFF, (light ? 0.35f : 0.14f) * k);
-        if (hovered < 0) {
+        if (edit) panel(context, mouseX, mouseY);
+        if (hovered < 0 || hovered == sorts.size()) {
             needle = Double.NaN;
-            String title = Ui.fit(Text.translatable("whitevisuals.swapwheel." + (n == 0 ? "none" : "potions")).getString(), 86);
+            String title = Ui.fit(Text.translatable("whitevisuals.swapwheel." + (hovered < 0 && !edit ? "pick" : "add")).getString(), 86);
             Ui.bold(context, title, cx - Ui.boldWidth(title) / 2f, cy - 4, Ui.alpha(0xFFFFFF, 0.8f * k));
             Ui.light = wasLight;
             return;
@@ -152,6 +237,7 @@ final class SwapWheelScreen extends Screen {
         double half = Math.min(part / 2, 0.42);
         sector(context, cx, cy, disc - 2, disc, needle - half, needle + half, sort.color, k, sort.color, k);
         List<String> lines = sort.buffs;
+        if (edit && sort.bound) lines = List.of(Text.translatable("whitevisuals.swapwheel.remove").getString());
         String title = sort.stack.getName().getString();
         // „Wurftrank der …“ passt nicht in den Kreis: dann steht die Wirkung selbst oben
         if (Ui.boldWidth(title) > 84 && !lines.isEmpty() && sort.stack.contains(DataComponentTypes.POTION_CONTENTS)) {
@@ -172,9 +258,9 @@ final class SwapWheelScreen extends Screen {
 
     /** Feld unter dem Zeiger, in der Mitte keins (-1) */
     private int aimed(double mouseX, double mouseY) {
-        int n = sorts.size();
-        double dx = mouseX - width / 2f, dy = mouseY - height / 2f, part = Math.PI * 2 / Math.max(1, n);
-        return n == 0 || Math.hypot(dx, dy) < 18 ? -1 : (int) Math.floor((Math.atan2(dy, dx) + Math.PI / 2 + Math.PI * 2 + part / 2) % (Math.PI * 2) / part) % n;
+        int n = fields();
+        double dx = mouseX - centerX(), dy = mouseY - height / 2f, part = Math.PI * 2 / n, far = Math.hypot(dx, dy);
+        return far < 18 || edit && far > OUTER + 8 ? -1 : (int) Math.floor((Math.atan2(dy, dx) + Math.PI / 2 + Math.PI * 2 + part / 2) % (Math.PI * 2) / part) % n;
     }
 
     /** Gegenstand mittig um (x, y) */
@@ -218,43 +304,66 @@ final class SwapWheelScreen extends Screen {
     /** Taste losgelassen: gewählte Sorte nehmen */
     @Override
     public boolean keyReleased(KeyInput input) {
-        if (input.key() == key) {
-            choose();
-            return true;
-        }
-        return super.keyReleased(input);
+        if (input.key() != key || edit) return super.keyReleased(input);
+        choose();
+        return true;
     }
 
     @Override
     public boolean mouseReleased(net.minecraft.client.gui.Click click) {
-        if (Keys.mouse(click.button()) == key) choose();
+        if (!edit && Keys.mouse(click.button()) == key) choose();
         return true;
     }
 
     @Override
     public boolean mouseClicked(net.minecraft.client.gui.Click click, boolean doubled) {
-        choose();
+        if (edit) bind(click.x(), click.y());
+        else choose();
         return true;
+    }
+
+    /** Belegen: Gegenstand im Inventar hinein oder wieder heraus, belegtes Feld im Rad heraus, daneben schließt */
+    private void bind(double x, double y) {
+        int slot = slotAt(x, y), at = aimed(x, y);
+        ItemStack stack = slot < 0 ? ItemStack.EMPTY : client.player.getInventory().getStack(slot);
+        String line = !stack.isEmpty() && !fits(stack) ? WheelItems.line(stack) : at >= 0 && at < sorts.size() && sorts.get(at).bound ? sorts.get(at).key : null;
+        if (line != null) {
+            if (WheelItems.toggle(line)) Sounds.ui("select", client.options.getSoundVolume(net.minecraft.sound.SoundCategory.MASTER));
+            fill();
+        } else if (at < 0 && !(x >= panelX() && x < panelX() + PANEL_W && y >= panelY() && y < panelY() + PANEL_H)
+            && Math.hypot(x - centerX(), y - height / 2f) > OUTER + 8) close();
     }
 
     private void choose() {
         MinecraftClient client = MinecraftClient.getInstance();
         // Zeiger von jetzt, nicht vom letzten Bild: schnelle Bewegung und sofort loslassen trifft trotzdem
         int at = aimed(client.mouse.getScaledX(client.getWindow()), client.mouse.getScaledY(client.getWindow()));
+        if (at == sorts.size()) { // freies Feld: Rad bleibt offen, rechts kommt das Inventar dazu
+            edit = true;
+            Sounds.ui("open", client.options.getSoundVolume(net.minecraft.sound.SoundCategory.MASTER));
+            return;
+        }
         Sort sort = at < 0 ? null : sorts.get(at);
         close();
-        if (sort != null) pick(client, sort.stack);
+        if (sort != null && sort.count > 0) pick(client, sort.stack);
     }
 
-    /** Gewählte Sorte werfen */
+    /** Gewählte Sorte werfen oder benutzen; was sich nicht werfen lässt, kommt in die Hand (Totem und Schild in die Zweithand) */
     static void pick(MinecraftClient client, ItemStack stack) {
-        String wanted = sortKey(stack);
-        Swaps.toss(client, s -> fits(s) && sortKey(s).equals(wanted));
+        if (fits(stack)) {
+            String wanted = sortKey(stack);
+            Swaps.toss(client, s -> fits(s) && sortKey(s).equals(wanted));
+            return;
+        }
+        String wanted = WheelItems.line(stack);
+        java.util.function.Predicate<ItemStack> same = s -> !s.isEmpty() && WheelItems.line(s).equals(wanted);
+        if (FtItems.used(stack) || stack.isOf(Items.EGG)) Swaps.toss(client, same);
+        else Swaps.bring(client, same, stack.isOf(Items.TOTEM_OF_UNDYING) || stack.isOf(Items.SHIELD));
     }
 
     /** Hält der Spieler die Taste nicht mehr (z. B. losgelassen, bevor das Menü offen war): wählen und schließen */
     @Override
     public void tick() {
-        if (key > 0 && !Keys.down(key)) choose();
+        if (!edit && key > 0 && !Keys.down(key)) choose();
     }
 }

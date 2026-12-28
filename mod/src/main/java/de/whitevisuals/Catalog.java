@@ -56,7 +56,7 @@ public final class Catalog {
     static final Map<String, String> HOME = new java.util.concurrent.ConcurrentHashMap<>();
     public static final Map<String, Module> MODULES = new LinkedHashMap<>();
     /** Abschnitt „Neu“ im Menü: was zuletzt dazukam oder neue Stile bekam */
-    static final List<String> FRESH = List.of("cmdbinds", "hitrange", "silkwater", "auroraday", "screenfx", "fpsgraph", "speeddial", "fogblur", "worldparticles", "outline", "waypoints", "itemswap", "customsounds", "fireaura");
+    static final List<String> FRESH = List.of("itemcolor", "auctionhelper", "swapwheel", "cmdbinds", "hitrange", "silkwater", "auroraday", "screenfx", "fpsgraph", "speeddial", "fogblur", "worldparticles", "outline", "waypoints", "itemswap", "customsounds", "fireaura");
     /** Reihenfolge der Anmeldung: danach liegen die Modul-Icons im Bild */
     static final List<String> ORDER = new ArrayList<>();
     /** Elemente, die der HUD-Editor verschieben kann */
@@ -65,10 +65,22 @@ public final class Catalog {
     public static final Option ACCENT = color("design.accent", "#ffffff");
     /** ClickGUI-Thema: Akzent, Tönung und Deckkraft der Glasflächen, Modul-Icons */
     public static final List<Option> THEME = List.of(choice("design.menulayout", "mlcolumns", "mlcolumns", "mlcards", "mlliquid"), choice("design.wallpaper", "wpsilver", "wpsilver", "wpice", "wpaurora", "wpaccent"), choice("design.theme", "midnight", "midnight", "ocean", "sakura", "emerald", "sunset", "violet", "ruby", "mono", "thcoral", "thamber", "thlime", "thteal", "custom"),
-        toggle("design.light", false), toggle("design.glassmode", false), toggle("design.blur", true), slider("design.dim", 50, 0, 100), choice("design.hudstyle", "hudclean", "hudclean", "hudclassic"), slider("design.menusize", 100, 60, 160), slider("design.menufps", 0, 0, 240), ACCENT, color("design.glasscolor", "#000000"), slider("design.opacity", 92, 40, 100), toggle("design.stars", true), color("design.starcolor", "#ffffff"), toggle("design.glare", true));
+        toggle("design.light", true), toggle("design.glassmode", false), toggle("design.blur", true), slider("design.dim", 50, 0, 100), choice("design.hudstyle", "hudclean", "hudclean", "hudclassic"), slider("design.menusize", 100, 60, 160), slider("design.menufps", 0, 0, 240), ACCENT, color("design.glasscolor", "#000000"), slider("design.opacity", 92, 40, 100), toggle("design.stars", true), color("design.starcolor", "#ffffff"), toggle("design.glare", true));
     /** Namen der eingebauten Klänge, in Sounds.java erzeugt (vor dem static-Block, der sie braucht) */
     /** Zuerst die aufgenommenen Klänge aus dem Spiel (Sounds.RECORDED), dann die im Code erzeugten */
     public static final List<String> SOUNDS = List.of("tick", "punch", "smack", "slice", "ding", "xp", "crystal", "crack", "heavy", "metal", "glass", "bubble", "pop", "chime", "kalimba", "marimba", "coin", "boop", "sparkle", "drop", "duck", "strike", "slash", "shimmer", "thud");
+
+    /** Item Color: Gegenstand (FtItems) → Farbe, in der Reihenfolge der Liste */
+    static final Map<String, String> ITEM_COLORS = new LinkedHashMap<>();
+    static final List<String> TALISMANS = List.of("itdark", "itwhirl", "itdemon", "itdiscord", "itfury", "itcrusher", "itpunisher", "ittyrant");
+    static {
+        String[] items = {"itdisorient", "#ff2626", "itfireball", "#ff4a26", "itcleardust", "#ff6f26", "ittrap", "#ff9326", "itplast", "#ffb726", "itfreezeball", "#ffdb26", "itgodaura", "#ffff26",
+            "ittotem", "#dbff26", "itgapple", "#b7ff26", "itegapple", "#93ff26", "itsnowball", "#6eff26", "ittraptwo", "#4aff26", "itstun", "#26ff26", "itlamp", "#26ff4a", "itblasttrap", "#26ff6f",
+            "itcrossbow", "#26ff93", "itshulker", "#26ffb7", "itassassin", "#26ffdb", "itpaladin", "#26ffff", "itholywater", "#26dbff", "itradiation", "#26b7ff", "itsleep", "#2693ff", "itwrath", "#266fff",
+            "itcracker", "#264aff", "itdark", "#2626ff", "itwhirl", "#4a26ff", "itdemon", "#6e26ff", "itdiscord", "#9326ff", "itfury", "#b726ff", "itcrusher", "#db26ff", "itpunisher", "#ff26ff", "ittyrant", "#ff26db",
+            "itpearl", "#ff26b7", "itchorus", "#ff2693", "itwindcharge", "#ff266f", "itxp", "#ff264a", "itmending", "#55ff55"};
+        for (int i = 0; i < items.length; i += 2) ITEM_COLORS.put(items[i], items[i + 1]);
+    }
 
     static {
         module("island", "hud", color("island.color", "accent"), slider("island.opacity", 82, 20, 100), toggle("island.music", false),
@@ -411,6 +423,14 @@ public final class Catalog {
         module("eathelper", "extra", choice("eathelper.style", "ehfill", "ehfill", "ehframe", "ehglow", "ehdot"), color("eathelper.color", "#7be08a"),
             color("eathelper.gapple", "#ffc83d"), color("eathelper.egapple", "#d98bff"), slider("eathelper.hunger", 19, 1, 20),
             slider("eathelper.gapplehp", 14, 1, 20), slider("eathelper.egapplehp", 8, 1, 20), toggle("eathelper.best", true), toggle("eathelper.pulse", true));
+        module("itemcolor", "extra", Stream.concat(Stream.of(choice("itemcolor.mark", "mkstatic", "mkstatic", "mkblink")), ITEM_COLORS.entrySet().stream()
+            .flatMap(item -> Stream.of(toggle("itemcolor." + item.getKey(), true), color("itemcolor." + item.getKey() + "color", item.getValue())))).toArray(Option[]::new));
+        module("auctionhelper", "extra", choice("auctionhelper.mark", "mkstatic", "mkstatic", "mkblink"), color("auctionhelper.ahcheap", "#4bff4b"), color("auctionhelper.ahbest", "#4b7bff"),
+            slider("auctionhelper.ahsize", 100, 60, 160), slider("auctionhelper.ahdurability", 0, 0, 100), toggle("auctionhelper.ahpanel", true), toggle("auctionhelper.ahbuy", true),
+            toggle("auctionhelper.ahunit", true), toggle("auctionhelper.ahnoshulker", false),
+            toggle("auctionhelper.aharmor", false), slider("auctionhelper.aharmorprot", 5, 0, 10), toggle("auctionhelper.aharmorthorns", true), slider("auctionhelper.aharmormax", 5, 1, 100),
+            toggle("auctionhelper.ahsword", false), slider("auctionhelper.ahswordsharp", 7, 0, 10), toggle("auctionhelper.ahswordknock", true), slider("auctionhelper.ahswordmax", 10, 1, 100),
+            toggle("auctionhelper.ahmace", false), slider("auctionhelper.ahmacemax", 10, 1, 100));
         module("friends", "extra", color("friends.color", "#7fb2ff"), toggle("friends.panel", true));
         module("chattweaks", "extra", toggle("chattweaks.stack", true), toggle("chattweaks.history", true));
         module("cmdbinds", "extra");

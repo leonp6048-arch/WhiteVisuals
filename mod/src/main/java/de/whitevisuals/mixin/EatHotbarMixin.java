@@ -11,12 +11,11 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Eat Helper in der Schnellleiste des Spiels (die eigene Leiste zeichnet ihn selbst) */
+/** Eat Helper und Item Color in der Schnellleiste des Spiels (die eigene Leiste zeichnet ihn selbst) */
 @Mixin(InGameHud.class)
 abstract class EatHotbarMixin {
     @Inject(method = "renderHotbarItem", at = @At("HEAD"))
     private void whitevisuals$eat(DrawContext context, int x, int y, RenderTickCounter counter, PlayerEntity player, ItemStack stack, int seed, CallbackInfo info) {
-        int color = Visuals.eatHint(stack);
-        if (color != 0) Visuals.eatMark(context, x - 0.5f, y - 0.5f, 17, color);
+        Visuals.slotMark(context, stack, null, x, y);
     }
 }

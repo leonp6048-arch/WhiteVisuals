@@ -9,7 +9,7 @@
   const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
   // Startbild gleich in der zuletzt gewählten Farbe; die Einstellungen kommen erst danach aus dem Hauptprozess
-  document.documentElement.dataset.theme = localStorage.getItem('theme') === 'light' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = localStorage.getItem('theme') === 'dark' ? 'dark' : 'light';
   // Blütenblätter (nur im hellen Modus sichtbar): Platz, Größe und Zeit je Blatt verschieden
   $('#petals').innerHTML = Array.from({ length: 16 }, (_, i) => `<i style="left:${(i * 37 + 5) % 100}%;scale:${0.7 + (i * 7 % 10) / 14};animation-duration:${12 + i * 5 % 11}s;animation-delay:-${i * 1.9}s"></i>`).join('');
 

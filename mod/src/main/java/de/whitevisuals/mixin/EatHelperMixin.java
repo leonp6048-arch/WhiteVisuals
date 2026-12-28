@@ -9,12 +9,11 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Eat Helper: passendes Essen im Inventar leuchtet farbig hinter dem Gegenstand */
+/** Eat Helper, Auction Helper und Item Color: Farbe hinter dem Gegenstand im Inventar */
 @Mixin(HandledScreen.class)
 abstract class EatHelperMixin {
     @Inject(method = "drawSlot", at = @At("HEAD"))
     private void whitevisuals$eat(DrawContext context, Slot slot, int mouseX, int mouseY, CallbackInfo info) {
-        int color = Visuals.eatHint(slot.getStack());
-        if (color != 0) Visuals.eatMark(context, slot.x - 0.5f, slot.y - 0.5f, 17, color);
+        Visuals.slotMark(context, slot.getStack(), slot, slot.x, slot.y);
     }
 }

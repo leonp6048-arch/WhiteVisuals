@@ -389,6 +389,80 @@ pvp.text|Anarchie-Wechsel gesperrt|Switching anarchy is locked|Перехід н
 events.pvp|PvP: Wechsel noch %s s gesperrt|PvP: switching locked for %s s|PvP: перехід закрито ще %s с|PvP: переход закрыт ещё %s с
 option.pvplock|Anarchie-Wechsel im PvP sperren|Block switching anarchy in PvP|Блокувати зміну анархії в PvP|Блокировать смену анархии в PvP
 events.onlyft|Beitreten geht nur auf FunTime|Joining works on FunTime only|Зайти можна лише на FunTime|Зайти можно только на FunTime
+module.itemcolor|Item Color|Item Color|Item Color|Item Color
+desc.itemcolor|Färbt PvP- und FunTime-Gegenstände in Inventar, Kisten und Schnellleiste. Farbe und Schalter je Gegenstand.|Colours PvP and FunTime items in inventory, chests and hotbar. Colour and switch per item.|Підсвічує PvP-предмети й предмети FunTime в інвентарі, скринях і панелі. Колір і перемикач для кожного.|Подсвечивает PvP-предметы и предметы FunTime в инвентаре, сундуках и хотбаре. Цвет и переключатель у каждого.
+option.mark|Markierung|Highlight|Підсвітка|Подсветка
+choice.mkstatic|Ruhig|Static|Статична|Статик
+choice.mkblink|Blinkend|Blink|Блимання|Мигать
+option.itdisorient|Desorientierung|Disorientation|Дезорієнтація|Дезориентация
+option.itfireball|Feuerball|Fireball|Вогняна куля|Огненный шар
+option.itcleardust|Sichtstaub|Clear dust|Явний пил|Явная пыль
+option.ittrap|Falle|Trap|Трапка|Трапка
+option.itplast|Plast|Plast|Пласт|Пласт
+option.itfreezeball|Frost-Schneeball|Freeze snowball|Сніжок заморозка|Снежок заморозка
+option.itgodaura|Göttliche Aura|God aura|Божа аура|Божья аура
+option.ittotem|Totem|Totem|Тотем безсмертя|Тотем бессмертия
+option.itgapple|Goldener Apfel|Golden apple|Золоте яблуко|Золотое яблоко
+option.itegapple|Verzauberter Apfel|Enchanted apple|Зачароване яблуко|Чарка
+option.itsnowball|Schneeball|Snowball|Сніжок|Снежок
+option.ittraptwo|Falle 2|Trap 2|Трапка 2|Трапка 2
+option.itstun|Stun|Stun|Стан|Стан
+option.itlamp|Laterne|Lamp|Світильник|Светильник
+option.itblasttrap|Sprengfalle|Blast trap|Вибухова трапка|Взрывная трапка
+option.itcrossbow|Armbrust|Crossbow|Арбалет|Арбалет
+option.itshulker|Shulker-Kiste|Shulker box|Шалкер|Шалкер
+option.itassassin|Assassinen-Trank|Assassin potion|Зілля Асасина|Зелье Ассасина
+option.itpaladin|Paladin-Trank|Paladin potion|Зілля Паладина|Зелье Палладина
+option.itholywater|Weihwasser|Holy water|Свята вода|Святая вода
+option.itradiation|Strahlungs-Trank|Radiation potion|Зілля Радіації|Зелье Радиации
+option.itsleep|Schlaftrunk|Sleeping potion|Снодійне|Снотворное
+option.itwrath|Zorn-Trank|Wrath potion|Зілля Гніву|Зелье Гнева
+option.itcracker|Knallbonbon|Cracker|Хлопавка|Хлопушка
+option.itdark|Talisman: Finsternis|Talisman: darkness|Талісман Мороку|Талисман Мрака
+option.itwhirl|Talisman: Wirbel|Talisman: whirl|Талісман Вихору|Талисман Вихря
+option.itdemon|Talisman: Dämon|Talisman: demon|Талісман Демона|Талисман Демона
+option.itdiscord|Talisman: Zwietracht|Talisman: discord|Талісман Розбрату|Талисман Раздора
+option.itfury|Talisman: Raserei|Talisman: fury|Талісман Люті|Талисман Ярости
+option.itcrusher|Talisman: Zermalmer|Talisman: crusher|Талісман Крушителя|Талисман Крушителя
+option.itpunisher|Talisman: Bestrafer|Talisman: punisher|Талісман Карателя|Талисман Карателя
+option.ittyrant|Talisman: Tyrann|Talisman: tyrant|Талісман Тирана|Талисман Тирана
+option.itpearl|Enderperle|Ender pearl|Перлина Енду|Эндер-жемчуг
+option.itchorus|Chorusfrucht|Chorus fruit|Плід хоруса|Хорус
+option.itwindcharge|Windkugel|Wind charge|Заряд вітру|Заряд вихря
+option.itxp|Erfahrungsfläschchen|XP bottle|Пляшка досвіду|Бутылка опыта
+option.itmending|Rüstung mit Reparatur|Armour with Mending|Броня з лагодженням|Броня с починкой
+module.auctionhelper|Auction Helper|Auction Helper|Auction Helper|Auction Helper
+desc.auctionhelper|Markiert auf der offenen Auktionsseite das billigste und das günstigste Angebot je Stück und listet alle daneben auf. Kauft nie von selbst.|Marks the cheapest lot and the best price per item on the open auction page and lists all lots beside it. Never buys by itself.|Позначає на відкритій сторінці аукціону найдешевший і найвигідніший за штуку лот і показує всі поруч. Сам нічого не купує.|Отмечает на открытой странице аукциона самый дешёвый и самый выгодный за штуку лот и показывает все рядом. Сам ничего не покупает.
+option.ahcheap|Billigstes|Cheapest|Найдешевший|Дешёвый
+option.ahbest|Günstigstes je Stück|Best per item|Найвигідніший|Выгодный
+option.ahsize|Größe der Liste|List size|Розмір списку|Размер списка
+option.ahdurability|Haltbarkeit ab (%)|Durability from (%)|Міцність від (%)|Прочность от (%)
+option.ahpanel|Liste neben dem Fenster|List beside the window|Список поруч із вікном|Список рядом с окном
+option.ahbuy|Klick auf Karte klickt das Angebot|Clicking a card clicks the lot|Клік по картці клікає лот|Клик по карточке кликает лот
+option.ahunit|Preis je Stück im Tooltip|Price per item in tooltip|Ціна за штуку в підказці|Цена за штуку в подсказке
+option.ahnoshulker|Shulker-Kisten ignorieren|Ignore shulker boxes|Ігнорувати шалкери|Игнорировать шалкеры
+section.aharmor|Filter: Rüstung|Filter: armour|Фільтр: броня|Фильтр: броня
+option.aharmor|Rüstung filtern|Filter armour|Фільтрувати броню|Фильтровать броню
+option.aharmorprot|Schutz ab Stufe|Protection from level|Захист від рівня|Защита от уровня
+option.aharmorthorns|Ohne Dornen|Without Thorns|Без Шипів|Без Шипов
+option.aharmormax|Höchstpreis (Mio.)|Max price (millions)|Макс. ціна (кк)|Макс. цена (кк)
+section.ahsword|Filter: Schwert|Filter: sword|Фільтр: меч|Фильтр: меч
+option.ahsword|Schwerter filtern|Filter swords|Фільтрувати мечі|Фильтровать мечи
+option.ahswordsharp|Schärfe ab Stufe|Sharpness from level|Гострота від рівня|Острота от уровня
+option.ahswordknock|Ohne Rückstoß|Without Knockback|Без Відкидання|Без Отдачи
+option.ahswordmax|Höchstpreis (Mio.)|Max price (millions)|Макс. ціна (кк)|Макс. цена (кк)
+section.ahmace|Filter: Streitkolben|Filter: mace|Фільтр: булава|Фильтр: булава
+option.ahmace|Streitkolben filtern|Filter maces|Фільтрувати булави|Фильтровать булавы
+option.ahmacemax|Höchstpreis (Mio.)|Max price (millions)|Макс. ціна (кк)|Макс. цена (кк)
+auction.title|Angebote|Lots|Лоти|Лоты
+auction.unit|Je Stück: %s|Per item: %s|За штуку: %s|За штуку: %s
+auction.each|%s/St.|%s each|%s/шт|%s/шт
+swapwheel.key|Taste für das Rad|Wheel key|Клавіша колеса|Клавиша колеса
+swapwheel.pick|Auswählen|Pick an item|Обери предмет|Выбери предмет
+swapwheel.add|Gegenstand hinzufügen|Add an item|Додати предмет|Добавить предмет
+swapwheel.remove|Klick: entfernen|Click: remove|Клік: прибрати|Клик: убрать
+swapwheel.inventory|Inventar|Inventory|Інвентар|Инвентарь
+swapwheel.hint|Gegenstand anklicken, Esc schließt|Click an item, Esc closes|Клікни предмет, Esc закриває|Нажми на предмет, Esc закроет
 """
 
 TEXTS = {}

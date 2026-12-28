@@ -28,7 +28,8 @@ try {
   assert.strictEqual(mc.maxRam(2 * GB), 1);
   const clean = mc.cleanSettings({ ram: 999, lang: 'xx', theme: 'pink', gameDir: '../x', modules: ['fps'], look: { hat: 'halo', cape: 'mono' } }, 8 * GB);
   assert.strictEqual(clean.ram, 6);
-  assert.deepStrictEqual([clean.lang, clean.theme, clean.modules], ['en', 'dark', undefined], 'Module gehören dem Spiel');
+  assert.deepStrictEqual([clean.lang, clean.theme, clean.modules], ['en', 'light', undefined], 'Module gehören dem Spiel');
+  assert.deepStrictEqual([mc.cleanSettings({ theme: 'dark' }).theme, mc.cleanSettings({ ...clean, theme: 'dark' }).theme], ['light', 'dark'], 'altes „dark“ war nur die Vorgabe');
   assert.ok(path.isAbsolute(clean.gameDir) && !clean.gameDir.includes('..'));
   assert.deepStrictEqual([clean.look.hat, clean.look.cape], ['halo', 'mono'], 'Look wird gespeichert, den Besitz prüfen Server und Mod');
   assert.strictEqual(mc.cleanSettings({ look: { hat: 'erfunden' } }).look.hat, 'none');
