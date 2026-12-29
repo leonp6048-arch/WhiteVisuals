@@ -44,6 +44,29 @@ public final class Sounds {
         "metal", new Layer[] {new Layer(net.minecraft.sound.SoundEvents.ENTITY_ZOMBIE_ATTACK_IRON_DOOR, 1.7f, 0.22f), new Layer(net.minecraft.sound.SoundEvents.ENTITY_PLAYER_ATTACK_CRIT, 1.0f, 0.7f)});
     }
 
+    /** Klänge der Kill-Effekte: nur Aufnahmen aus dem Spiel, Eis aus Schnee und Glas, Karten aus Papier und Klinge */
+    private static final class KillLayers {
+        static final java.util.Map<String, Layer[]> LAYERS = java.util.Map.of(
+        "flick", new Layer[] {new Layer(net.minecraft.sound.SoundEvents.ITEM_BOOK_PAGE_TURN, 1.75f, 0.5f)},
+        "cut", new Layer[] {new Layer(net.minecraft.sound.SoundEvents.ENTITY_PLAYER_ATTACK_SWEEP, 0.95f, 0.6f), new Layer(net.minecraft.sound.SoundEvents.ITEM_TRIDENT_HIT, 1.25f, 0.3f)},
+        "fall", new Layer[] {new Layer(net.minecraft.sound.SoundEvents.ENTITY_GENERIC_SMALL_FALL, 0.8f, 0.7f), new Layer(net.minecraft.sound.SoundEvents.BLOCK_ROOTED_DIRT_FALL, 0.8f, 0.6f)},
+        "fade", new Layer[] {new Layer(net.minecraft.sound.SoundEvents.PARTICLE_SOUL_ESCAPE.value(), 0.9f, 0.6f)},
+        "freeze", new Layer[] {new Layer(net.minecraft.sound.SoundEvents.ENTITY_PLAYER_HURT_FREEZE, 0.7f, 0.5f), new Layer(net.minecraft.sound.SoundEvents.BLOCK_POWDER_SNOW_PLACE, 0.75f, 0.9f)},
+        "creak", new Layer[] {new Layer(net.minecraft.sound.SoundEvents.ENTITY_PLAYER_HURT_FREEZE, 1.2f, 0.4f), new Layer(net.minecraft.sound.SoundEvents.BLOCK_AMETHYST_CLUSTER_HIT, 0.6f, 0.4f)},
+        "shatter", new Layer[] {new Layer(net.minecraft.sound.SoundEvents.BLOCK_GLASS_BREAK, 0.85f, 0.75f), new Layer(net.minecraft.sound.SoundEvents.BLOCK_POWDER_SNOW_BREAK, 0.8f, 0.7f)});
+    }
+
+    /** Ein Kill-Klang am Ort des Geschehens: Richtung und Entfernung macht das Spiel */
+    static void kill(String name, net.minecraft.util.math.Vec3d at, float volume, float pitch) {
+        played++;
+        Settings settings = Visuals.settings;
+        float own = volume * settings.number("customsounds.volume") / 100f, vary = pitch * (1 + (VARY.nextFloat() - 0.5f) * 0.1f);
+        for (Layer layer : KillLayers.LAYERS.get(name)) {
+            net.minecraft.client.MinecraftClient.getInstance().getSoundManager().play(new net.minecraft.client.sound.PositionedSoundInstance(layer.sound(), net.minecraft.sound.SoundCategory.PLAYERS,
+                Math.min(1f, layer.volume() * own), Math.max(0.5f, Math.min(2f, layer.pitch() * vary)), net.minecraft.util.math.random.Random.create(), at.x, at.y, at.z));
+        }
+    }
+
     private static final java.util.Random VARY = new java.util.Random();
 
     /** Aufgenommenen Klang abspielen; volume 0..1 (eigener Regler), pitch 0.5..2. Leicht variiert, damit Treffer nicht gleich klingen. */

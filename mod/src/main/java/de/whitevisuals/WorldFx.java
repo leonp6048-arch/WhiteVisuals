@@ -771,10 +771,10 @@ final class WorldFx {
     }
 
     /** Klang eines Kill-Effekts, je Moment einmal; in der Vorschau nur in der ersten Runde */
-    private void killSound(Kill kill, Remains remains, int moment, String name, float volume) {
+    private void killSound(Kill kill, Remains remains, int moment, String name, float volume, float pitch) {
         if ((remains.heard >> moment & 1) != 0) return;
         remains.heard |= 1 << moment;
-        if (settings.on("killfx.sound") && (!staging || kill.born == PreviewCam.since)) Sounds.preview(name, volume * (float) Math.max(0, 1 - Math.sqrt(kill.base.squaredDistanceTo(eye)) / 32));
+        if (settings.on("killfx.sound") && (!staging || kill.born == PreviewCam.since)) Sounds.kill(name, kill.base.add(0, kill.height * 0.5, 0), volume, pitch);
     }
 
     private static Vec3d turned(org.joml.Quaternionf turn, org.joml.Vector3f v, double scale) {
@@ -819,6 +819,7 @@ final class WorldFx {
             double start = 0.5 * i / count, since = t - start, angle = seed.nextDouble() * Math.PI * 2, slope = (seed.nextDouble() - 0.5) * 0.5, spin = 14 + seed.nextDouble() * 10;
             Vec3d through = kill.base.add(0, height * (0.95 - 0.85 * i / count), 0), way = new Vec3d(Math.cos(angle), slope, Math.sin(angle)).normalize();
             if (since < 0) continue;
+            if (i % 2 == 0) killSound(kill, remains, 3 + i, "flick", 1, 0.85f + 0.3f * i / count);
             double fly = Math.min(1, since / 0.34), beyond = 1 + seed.nextDouble() * 0.9, fall = Math.max(0, since - 0.34);
             Vec3d at = through.add(way.multiply(-3.4 + (3.4 + beyond) * fly));
             double low = remains.ground + 0.02 + 0.004 * i, y = Math.max(low, at.y - 0.9 * fall - 1.6 * fall * fall);
@@ -836,9 +837,9 @@ final class WorldFx {
                 }
             }
         }
-        if (t > 0.3) killSound(kill, remains, 0, "slice", 0.7f);
-        if (t > 0.55) killSound(kill, remains, 1, "slash", 0.6f);
-        if (t > 0.9) killSound(kill, remains, 2, "thud", 0.5f);
+        if (t > 0.26) killSound(kill, remains, 0, "cut", 1, 1);
+        if (t > 1.0) killSound(kill, remains, 1, "fall", 1, 1);
+        if (t > 3.9) killSound(kill, remains, 2, "fade", 1, 1);
     }
 
     /** Eisstatue: Frost kriecht von den Füßen hoch, die Gestalt erstarrt, bekommt Risse und zerspringt von oben nach unten: Kopf, Arme, Rumpf, Beine */
@@ -859,7 +860,7 @@ final class WorldFx {
             }
             Random seed = new Random(kill.born + i);
             for (Body.Piece shard : remains.shards.get(i)) broken.add(drop(shard, kill, remains.ground, facing, size, since + 0.001, 2.3, left, seed));
-            killSound(kill, remains, 2 + Math.min(i, 20), i % 2 == 0 ? "crack" : "crystal", i == 0 ? 0.9f : 0.6f);
+            killSound(kill, remains, 2 + Math.min(i, 20), "shatter", i == 0 || i == parts - 1 ? 1 : 0.6f, 1.15f - 0.35f * i / Math.max(1, parts - 1)); // Kopf hell, Beine tief
             if (since < 0.5) { // Blitz und Eissplitter im Moment des Bruchs
                 float flash = (float) (1 - since / 0.5);
                 buffer = consumers.getBuffer(RenderLayers.eyes(GLOW));
@@ -897,8 +898,8 @@ final class WorldFx {
             if (t > 0.6 && t < last && Math.floorMod((int) (t * 9) + i * 5, 16) == 0) // Funkeln auf dem Eis
                 orb(kill.base.add(Math.cos(a) * kill.width * 0.5 * size, height * ((i * 0.618) % 1), Math.sin(a) * kill.width * 0.5 * size), 0.1 * size, 0xFFFFFF, 0.9f);
         }
-        if (t > 0.05) killSound(kill, remains, 0, "shimmer", 0.6f);
-        if (t > 1.35) killSound(kill, remains, 1, "crystal", 0.7f);
+        if (t > 0.05) killSound(kill, remains, 0, "freeze", 1, 1);
+        if (t > 1.35) killSound(kill, remains, 1, "creak", 1, 1);
     }
 
     /* ---------- Zaubertisch-Zeichen: schwebende Schrift des Spiels (minecraft:alt), gesammelt und am Ende gezeichnet ---------- */
@@ -1669,7 +1670,7 @@ final class WorldFx {
         double speed = settings.number("targetfx.speed") / 100.0 * (1 + 1.6 * heat);
         double size = settings.number("targetfx.size") / 100.0 * (0.82 + 0.18 * fxAlpha); // wächst beim Einblenden
         Vec3d base = target.getLerpedPos(tickDelta);
-        double height = target.getHeight(), radius = Math.max(0.45, target.getWidth() * 0.95) * size;
+        double height = target.getHeight(), wide = bodyWidth(target), radius = Math.max(0.45, wide * 0.95) * size;
         // eigene Uhr, die mit dem Tempo weiterläuft: Regler und Treffer ändern nur die Geschwindigkeit, ohne Sprung
         targetClock += passed * speed;
         targetClockAt = now;
@@ -1678,13 +1679,29 @@ final class WorldFx {
         String mode = settings.get("targetfx.mode");
         neon = settings.on("targetfx.glow") && !mode.equals("ghosts") && !mode.equals("cards"); // die beiden bringen ihr Leuchten selbst mit
         try {
-            targetShape(target, mode, base, chest, height, radius, time, size, color, second, heat, now);
+            targetShape(target, mode, base, chest, height, wide, radius, time, size * Math.sqrt(Math.max(1, Math.max(wide / 0.9, height / 2.1))), color, second, heat, now); // Lichter wachsen mit großen Wesen
         } finally {
             neon = false;
         }
     }
 
-    private void targetShape(LivingEntity target, String mode, Vec3d base, Vec3d chest, double height, double radius, double time, double size, int color, int second, float heat, long now) {
+    /** Breite der sichtbaren Gestalt: Große Wesen (Warden, Verwüster) ragen weit über ihre Hitbox hinaus, sonst steckt der Effekt im Körper */
+    private double bodyWidth(LivingEntity target) {
+        double box = target.getWidth();
+        if (target instanceof net.minecraft.entity.player.PlayerEntity || box <= 1 && target.getHeight() <= 2.1) return box;
+        if (!target.getUuid().equals(measured)) {
+            measured = target.getUuid();
+            measuredReach = 0;
+            for (Body.Piece piece : Body.capture(target, context.worldState().cameraRenderState))
+                measuredReach = Math.max(measuredReach, Math.hypot(Math.abs(piece.centre().x) + piece.half().x, Math.abs(piece.centre().z) + piece.half().z));
+        }
+        return Math.max(box, measuredReach * 1.1);
+    }
+
+    private java.util.UUID measured;
+    private double measuredReach;
+
+    private void targetShape(LivingEntity target, String mode, Vec3d base, Vec3d chest, double height, double wide, double radius, double time, double size, int color, int second, float heat, long now) {
         switch (mode) {
             case "ring" -> { // 3D-Zylinder: gläsernes Band um den Körper, gleitet auf und ab
                 double wave = (Math.sin(time * 1.8) + 1) / 2;
@@ -1735,7 +1752,7 @@ final class WorldFx {
                 }
             }
             case "contour" -> { // Kontur-Ringe: Umrisse um die Gestalt, die nach außen wandern und verblassen
-                double half = target.getWidth() * 0.6;
+                double half = wide * 0.6;
                 for (int ring = 0; ring < 3; ring++) {
                     double phase = (time * 0.55 + ring / 3.0) % 1.0;
                     double offset = (0.03 + phase * 0.34) * size;
@@ -1795,7 +1812,7 @@ final class WorldFx {
                     if (settings.on("targetfx.glow")) orb(at, 0.36 * scale, tone, 0.22f);
                 }
             }
-            case "nova" -> nova(target, base, chest, height, radius, time, size, color, second, now);
+            case "nova" -> nova(wide, base, chest, height, radius, time, size, color, second, now);
             case "crystalrelay" -> {
                 int count = Math.round(settings.number("targetfx.count"));
                 double orbit = radius * 1.65;
@@ -1825,9 +1842,9 @@ final class WorldFx {
                 }
             }
             case "marker" -> { // Eck-Klammern um den Körper, Spitzen zeigen zur Mitte, ziehen sich beim Treffer zusammen
-                Vec3d centre = chest.add(eye.subtract(chest).normalize().multiply(target.getWidth() * 0.6));
-                double pulse = 1 - 0.06 * Math.sin(time * 3) - 0.12 * heat;
-                double halfX = Math.max(0.6, target.getWidth() * 1.05) * size * pulse, halfY = Math.max(0.7, height * 0.62) * size * pulse;
+                Vec3d centre = chest.add(eye.subtract(chest).normalize().multiply(wide * 0.6));
+                double pulse = 1 - 0.06 * Math.sin(time * 3) - 0.12 * heat, plain = radius / Math.max(0.45, wide * 0.95); // Größe ohne Zuschlag für große Wesen
+                double halfX = Math.max(0.6, wide * 1.05) * plain * pulse, halfY = Math.max(0.7, height * 0.62) * plain * pulse;
                 double arm = Math.min(halfX, halfY) * 0.5;
                 for (int corner = 0; corner < 4; corner++) {
                     double sx = (corner & 1) == 0 ? -1 : 1, sy = (corner & 2) == 0 ? -1 : 1;
@@ -3999,7 +4016,7 @@ final class WorldFx {
      * Nova: Schwarm flacher Kristall-Rauten auf einer Kugel um das Ziel (zeigen nach außen, drehen langsam mit),
      * in der Mitte ein drehender Wirbel, dazu Lava-Flimmern rund um das Ziel (Bildschirm-Shader in Visuals).
      */
-    private void nova(LivingEntity target, Vec3d base, Vec3d chest, double height, double radius, double time, double size, int color, int second, long now) {
+    private void nova(double wide, Vec3d base, Vec3d chest, double height, double radius, double time, double size, int color, int second, long now) {
         int count = Math.round(settings.number("targetfx.crystals"));
         String style = settings.get("targetfx.crystalstyle");
         boolean glow = settings.on("targetfx.glow");
@@ -4056,7 +4073,7 @@ final class WorldFx {
                 float k = (now - Stats.lastHitTime()) / Math.max(1f, settings.number("targetfx.whirlduration"));
                 show = k >= 1 ? 0 : (1 - k * k) * Math.min(1, (now - Stats.lastHitTime()) / 120f);
             }
-            if (show > 0.01f) whirl(chest.add(toEye.multiply(Math.max(0.3, target.getWidth() * 0.6))), toEye, radius * settings.number("targetfx.whirlsize") / 100.0 * (0.6 + 0.4 * show),
+            if (show > 0.01f) whirl(chest.add(toEye.multiply(Math.max(0.3, wide * 0.6))), toEye, radius * settings.number("targetfx.whirlsize") / 100.0 * (0.6 + 0.4 * show),
                 time * settings.number("targetfx.whirlspeed") / 100.0, size, settings.color("targetfx.whirlcolor"), color, Math.round(settings.number("targetfx.whirlarms")), show);
         }
         if (settings.on("targetfx.heat")) Visuals.heatAt(chest, radius * 2.4 * size, settings.number("targetfx.heatstrength") / 100f);

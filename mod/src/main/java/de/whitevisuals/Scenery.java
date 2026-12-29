@@ -12,20 +12,20 @@ import net.minecraft.client.texture.NativeImageBackedTexture;
 import net.minecraft.util.Identifier;
 
 /**
- * Hintergründe des Hauptmenüs: eigene Aufnahmen aus dem Spiel mit Shadern (scenes/&lt;name&gt;.jpg, HudGameTest -Pscenes), die der Shader
+ * Hintergründe des Hauptmenüs: eigene Aufnahmen aus dem Spiel mit Shadern (scenes/&lt;name&gt;.jpg, HudGameTest -Pscenes) und das gerechnete Weltall (tools/space.py), die der Shader
  * post/scenery belebt (Kamera, Schnee, Blätter, Blüten, Nordlicht). Geladen wird nur das gewählte Bild, neben dem Zeichnen.
  */
 final class Scenery {
     /** Auswahl in mainmenu.background; mbsaturn ist der gezeichnete Planet */
-    static final List<String> NAMES = List.of("mbsaturn", "mbspring", "mbsummer", "mbautumn", "mbwinter", "mbaurora");
-    static final Map<String, Ui.Icon> ICONS = Map.of("mbsaturn", Ui.Icon.SATURN, "mbspring", Ui.Icon.BLOSSOM, "mbsummer", Ui.Icon.SUN, "mbautumn", Ui.Icon.LEAF, "mbwinter", Ui.Icon.SNOW, "mbaurora", Ui.Icon.AURORA);
+    static final List<String> NAMES = List.of("mbsaturn", "mbspring", "mbsummer", "mbautumn", "mbwinter", "mbaurora", "mbspace");
+    static final Map<String, Ui.Icon> ICONS = Map.of("mbsaturn", Ui.Icon.SATURN, "mbspring", Ui.Icon.BLOSSOM, "mbsummer", Ui.Icon.SUN, "mbautumn", Ui.Icon.LEAF, "mbwinter", Ui.Icon.SNOW, "mbaurora", Ui.Icon.AURORA, "mbspace", Ui.Icon.MOON);
     /** Ton der Ladeleisten, passend zum Bild */
-    private static final Map<String, Integer> TINTS = Map.of("mbspring", 0xFFB7CF, "mbsummer", 0xFFD98A, "mbautumn", 0xFFB070, "mbwinter", 0xCFEAFF, "mbaurora", 0x7DFFCB);
+    private static final Map<String, Integer> TINTS = Map.of("mbspring", 0xFFB7CF, "mbsummer", 0xFFD98A, "mbautumn", 0xFFB070, "mbwinter", 0xCFEAFF, "mbaurora", 0x7DFFCB, "mbspace", 0xA9C8FF);
     private static final PostShader SHADER = new PostShader("scenery");
     private static final int W = 1920, H = 1080;
     private static final Identifier PICTURE = Identifier.of("whitevisuals", "textures/effect/scenery_picture.png");
     private static NativeImageBackedTexture picture;
-    private static String shown = "", loading = "";
+    private static String shown = "", loading = "", held = ""; // held = Bild, das gerade in der Textur liegt
     private static CompletableFuture<NativeImage> job;
     private static long since;
 
@@ -45,7 +45,7 @@ final class Scenery {
         load(client, wanted);
         if (shown.isEmpty()) return false;
         // neues Bild blendet weich ein; beim Wechsel bleibt das alte stehen, bis das neue geladen ist
-        float fresh = Math.min(1, (System.currentTimeMillis() - since) / 900f);
+        float fresh = Math.min(1, (System.currentTimeMillis() - since) / 500f);
         if (!SHADER.params(client, PostShader.share(seconds % 600 / 600), PostShader.share(mouseX), PostShader.share(mouseY), NAMES.indexOf(shown) << 16, PostShader.share(fresh))) return false;
         return SHADER.run(client, pool);
     }
@@ -74,6 +74,10 @@ final class Scenery {
             loading = wanted;
             job = CompletableFuture.supplyAsync(() -> read(wanted));
         }
+        if (job == null && held.equals(wanted) && !shown.equals(wanted)) { // zurück von Saturn: Bild liegt noch da
+            shown = wanted;
+            since = System.currentTimeMillis();
+        }
         if (job == null || !job.isDone()) return;
         NativeImage image = job.isCompletedExceptionally() ? null : job.join();
         job = null;
@@ -81,7 +85,7 @@ final class Scenery {
         RenderSystem.assertOnRenderThread();
         picture.setImage(image); // schließt das vorige
         picture.upload();
-        shown = wanted;
+        shown = held = wanted;
         since = System.currentTimeMillis();
     }
 

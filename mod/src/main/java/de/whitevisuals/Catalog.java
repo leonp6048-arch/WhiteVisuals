@@ -88,7 +88,7 @@ public final class Catalog {
             toggle("island.isclock", true), toggle("island.iscoords", true), toggle("island.istps", true), toggle("island.isbps", true));
         module("targethud", "hud", color("targethud.color", "accent"), color("targethud.bar", "#ff4d5e"), slider("targethud.size", 100, 60, 160), toggle("targethud.extra", true));
         // Hauptmenü und Knopf-Wellen stehen in den Menü-Einstellungen (Design), nicht in den Spalten
-        module("mainmenu", "design", choice("mainmenu.background", "mbsaturn", "mbsaturn", "mbspring", "mbsummer", "mbautumn", "mbwinter", "mbaurora"));
+        module("mainmenu", "design", choice("mainmenu.background", "mbsaturn", "mbsaturn", "mbspring", "mbsummer", "mbautumn", "mbwinter", "mbaurora", "mbspace"));
         module("menuwaves", "design", choice("menuwaves.wavestyle", "mwarcs", "mwarcs", "mwsilk", "mwboth"), slider("menuwaves.opacity", 60, 5, 100), slider("menuwaves.speed", 100, 0, 250), slider("menuwaves.motion", 100, 0, 250),
             slider("menuwaves.thickness", 100, 30, 300), slider("menuwaves.glow", 100, 0, 250), slider("menuwaves.count", 5, 1, 5), color("menuwaves.color", "accent"));
         module("watermark", "hud", color("watermark.color", "accent"));

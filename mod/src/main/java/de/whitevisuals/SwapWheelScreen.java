@@ -13,8 +13,8 @@ import net.minecraft.item.Items;
 import net.minecraft.text.Text;
 
 /**
- * Auswahlrad: Wurf- und Verweiltränke aus Schnellleiste und Inventar kommen von selbst hinein, weitere Gegenstände legt man über das
- * Feld „+“ aus dem Inventar dazu (WheelItems; Modus „Nur Tränke“: keine). Rechtsklick nimmt eine Sorte aus dem Rad. Taste halten, mit der Maus wählen, loslassen: Wurfgegenstände werden sofort einmal
+ * Auswahlrad: Wurf- und Verweiltränke aus Schnellleiste und Inventar kommen von selbst hinein, weitere Gegenstände legt man über den
+ * Knopf „+“ über dem Rad aus dem Inventar dazu (WheelItems; Modus „Nur Tränke“: keine). Rechtsklick nimmt eine Sorte aus dem Rad. Taste halten, mit der Maus wählen, loslassen: Wurfgegenstände werden sofort einmal
  * benutzt, alles andere kommt in die Hand. Nur Inventar-Klicks wie beim normalen Umsortieren.
  */
 final class SwapWheelScreen extends Screen {
@@ -47,7 +47,7 @@ final class SwapWheelScreen extends Screen {
     private int hovered = -1;
     private long last = opened;
     private double needle = Double.NaN;
-    private float plus; // Aufleuchten des freien Felds
+    private float plus; // Aufleuchten des Knopfs „+“
 
     SwapWheelScreen(int key) {
         super(Text.empty());
@@ -76,11 +76,6 @@ final class SwapWheelScreen extends Screen {
             } else if (sorts.get(at).count == 0) sorts.set(at, new Sort(stack, id)); // echter Stapel statt Vorbild: mit Beschreibung des Servers
             sorts.get(at).count += stack.getCount();
         }
-    }
-
-    /** Felder im Rad: die Sorten und, solange Platz ist, am Ende das freie Feld „+“ */
-    private int fields() {
-        return sorts.size() + ((own() ? WheelItems.all().size() < WheelItems.LIMIT : !WheelItems.hidden().isEmpty()) || sorts.isEmpty() ? 1 : 0);
     }
 
     /** Eigene Gegenstände erlaubt; sonst liegen nur Tränke im Rad */
@@ -151,6 +146,17 @@ final class SwapWheelScreen extends Screen {
         return height / 2f - PANEL_H / 2f;
     }
 
+    /** Knopf „+“ über dem Rad: außerhalb der Felder und nur per Klick, damit ihn beim Wählen niemand aus Versehen trifft */
+    private static final float PLUS_W = 34, PLUS_H = 18;
+
+    private float plusY() {
+        return Math.max(4, height / 2f - OUTER - 24 - PLUS_H);
+    }
+
+    private boolean overPlus(double x, double y) {
+        return Math.abs(x - centerX()) <= PLUS_W / 2 && y >= plusY() && y <= plusY() + PLUS_H;
+    }
+
     /** Inventarplatz unter der Maus, -1 = keiner */
     private int slotAt(double x, double y) {
         double dx = x - panelX() - 7, dy = y - panelY() - 32;
@@ -184,7 +190,7 @@ final class SwapWheelScreen extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        int n = fields();
+        int n = sorts.size();
         long now = System.currentTimeMillis();
         float open = 1 - Math.min(1, (now - opened) / 70f), k = 1 - open * open * open, size = 0.86f + 0.14f * k;
         long shownAt = last;
@@ -202,15 +208,9 @@ final class SwapWheelScreen extends Screen {
         if (hovered >= 0 && hovered != before) Sounds.ui("step", client.options.getSoundVolume(net.minecraft.sound.SoundCategory.MASTER));
         // Rauchglas-Felder (heller Modus: Papier, gewählt rosa), außen je ein Streifen in der Farbe des Tranks; das gewählte Feld wird milchig weiß und rückt heraus
         sector(context, cx, cy, OUTER * size, (OUTER + 16) * size, 0, Math.PI * 2, light ? 0xF8CCDE : 0, 0.32f * k, light ? 0xF8CCDE : 0, 0);
-        if (n > sorts.size()) {
-            plus += ((hovered == n - 1 || edit ? 1 : 0) - plus) * follow;
-            double a = -Math.PI / 2 + (n - 1) * part;
-            sector(context, cx, cy, INNER * size, OUTER * size - 3.5f, a - part / 2, a + part / 2, Ui.mix(base, chosen, plus), (0.5f + 0.4f * plus) * k, Ui.mix(rim, chosenRim, plus), (0.5f + 0.4f * plus) * k);
-            float x = cx + (float) Math.cos(a) * (INNER + OUTER - 3.5f) / 2 * size, y = cy + (float) Math.sin(a) * (INNER + OUTER - 3.5f) / 2 * size;
-            int ink = Ui.alpha(!light && plus > 0.5f ? DARK : 0xFFFFFF, (0.6f + 0.4f * plus) * k);
-            Ui.round(context, x - 6, y - 0.9f, 12, 1.8f, 0.9f, ink);
-            Ui.round(context, x - 0.9f, y - 6, 1.8f, 12, 0.9f, ink);
-        }
+        if (n == 0) sector(context, cx, cy, INNER * size, OUTER * size, 0, Math.PI * 2, base, 0.6f * k, rim, 0.6f * k); // leeres Rad
+        boolean over = overPlus(mouseX, mouseY);
+        plus(context, cx, over, light, follow, k);
         for (int i = 0; i < sorts.size(); i++) {
             Sort sort = sorts.get(i);
             sort.glow += ((i == hovered ? 1 : 0) - sort.glow) * follow;
@@ -237,9 +237,9 @@ final class SwapWheelScreen extends Screen {
             Ui.round(context, cx - w / 2 - 8, y, w + 16, 17, 8, Ui.alpha(Ui.matte(), 0.85f * k));
             Ui.text(context, hint, cx - w / 2, y + 5, Ui.alpha(0xFFFFFF, 0.8f * k));
         }
-        if (hovered < 0 || hovered == sorts.size()) {
+        if (hovered < 0) {
             needle = Double.NaN;
-            String title = Ui.fit(Text.translatable("whitevisuals.swapwheel." + (hovered < 0 && !edit ? "pick" : "add")).getString(), 86);
+            String title = Ui.fit(Text.translatable("whitevisuals.swapwheel." + (over || edit || n == 0 ? "add" : "pick")).getString(), 86);
             Ui.bold(context, title, cx - Ui.boldWidth(title) / 2f, cy - 4, Ui.alpha(0xFFFFFF, 0.8f * k));
             Ui.light = wasLight;
             return;
@@ -269,9 +269,27 @@ final class SwapWheelScreen extends Screen {
         Ui.light = wasLight;
     }
 
-    /** Feld unter dem Zeiger, in der Mitte keins (-1) */
+    /** Rauchglas-Knopf wie die Felder: unter dem Zeiger hell; beim Belegen wird das Plus zum Kreuz und schließt */
+    private void plus(DrawContext context, float cx, boolean over, boolean light, float follow, float k) {
+        plus += ((over ? 1 : 0) - plus) * follow;
+        Ui.light = false; // eigene Töne für hell, nicht noch einmal umfärben
+        float w = PLUS_W + 2 * plus, h = PLUS_H + plus, x = cx - w / 2, y = plusY() - plus / 2;
+        Ui.round(context, x - 1, y + 1, w + 2, h + 1, 7, Ui.alpha(light ? 0xF8CCDE : 0, 0.3f * k));
+        Ui.round(context, x, y, w, h, 6, Ui.alpha(Ui.mix(light ? 0xFDF3F7 : DARK, light ? 0xF6C3D3 : MILK, plus), 0.9f * k));
+        Ui.outline(context, x, y, w, h, 6, Ui.alpha(light ? 0xC56A88 : 0xFFFFFF, (0.2f + 0.3f * plus) * k));
+        int ink = Ui.alpha(light ? 0xB0486C : plus > 0.5f ? DARK : 0xFFFFFF, (0.8f + 0.2f * plus) * k);
+        if (edit) Ui.icon(context, Ui.Icon.CLOSE, cx - 4, y + h / 2 - 4, 8, ink);
+        else {
+            Ui.round(context, cx - 4.5f, y + h / 2 - 0.75f, 9, 1.5f, 0.75f, ink);
+            Ui.round(context, cx - 0.75f, y + h / 2 - 4.5f, 1.5f, 9, 0.75f, ink);
+        }
+        Ui.light = light;
+    }
+
+    /** Feld unter dem Zeiger, in der Mitte und auf dem Knopf „+“ keins (-1) */
     private int aimed(double mouseX, double mouseY) {
-        int n = fields();
+        int n = sorts.size();
+        if (n == 0 || overPlus(mouseX, mouseY)) return -1;
         double dx = mouseX - centerX(), dy = mouseY - height / 2f, part = Math.PI * 2 / n, far = Math.hypot(dx, dy);
         return far < 18 || edit && far > OUTER + 8 ? -1 : (int) Math.floor((Math.atan2(dy, dx) + Math.PI / 2 + Math.PI * 2 + part / 2) % (Math.PI * 2) / part) % n;
     }
@@ -330,6 +348,12 @@ final class SwapWheelScreen extends Screen {
 
     @Override
     public boolean mouseClicked(net.minecraft.client.gui.Click click, boolean doubled) {
+        if (click.button() == 0 && overPlus(click.x(), click.y())) {
+            Sounds.ui(edit ? "close" : "open", client.options.getSoundVolume(net.minecraft.sound.SoundCategory.MASTER));
+            if (edit) close();
+            else edit = true; // Rad bleibt offen, rechts kommt das Inventar dazu
+            return true;
+        }
         int at = click.button() == 1 && key != Keys.mouse(1) ? aimed(click.x(), click.y()) : -1;
         if (at >= 0 && at < sorts.size()) {
             edit = true; // Rad bleibt offen: sonst träfe das Loslassen die nachgerückte Sorte, und im Inventar lässt es sich zurückholen
@@ -360,11 +384,6 @@ final class SwapWheelScreen extends Screen {
         MinecraftClient client = MinecraftClient.getInstance();
         // Zeiger von jetzt, nicht vom letzten Bild: schnelle Bewegung und sofort loslassen trifft trotzdem
         int at = aimed(client.mouse.getScaledX(client.getWindow()), client.mouse.getScaledY(client.getWindow()));
-        if (at == sorts.size()) { // freies Feld: Rad bleibt offen, rechts kommt das Inventar dazu
-            edit = true;
-            Sounds.ui("open", client.options.getSoundVolume(net.minecraft.sound.SoundCategory.MASTER));
-            return;
-        }
         Sort sort = at < 0 ? null : sorts.get(at);
         close();
         if (sort != null && sort.count > 0) pick(client, sort.stack);

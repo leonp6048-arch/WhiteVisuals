@@ -28,7 +28,7 @@ public final class MainMenu {
     }
 
     private static int rowHeight(int screenHeight) {
-        return screenHeight < 195 ? 14 : screenHeight < 240 ? 17 : 20;
+        return screenHeight < 195 ? 14 : screenHeight < 256 ? 17 : 20;
     }
 
     private static int rowStep(int screenHeight) {
@@ -39,7 +39,7 @@ public final class MainMenu {
 
     /** Akzent passend zum Menü-Hintergrund, dieselben Farben wie im Launcher (launcher/ui/launcher.js, SCENE_ACCENT) */
     private static final java.util.Map<String, Integer> SCENE_ACCENT = java.util.Map.of("mbsaturn", Ui.ICE, "mbspring", 0xFF9CCF,
-        "mbsummer", 0xFFC46B, "mbautumn", 0xFF8A6B, "mbwinter", 0xBFE3F7, "mbaurora", Ui.AURORA);
+        "mbsummer", 0xFFC46B, "mbautumn", 0xFF8A6B, "mbwinter", 0xBFE3F7, "mbaurora", Ui.AURORA, "mbspace", 0x8FB8FF);
 
     static int accent() {
         return Visuals.settings == null ? 0x8FC4FF : SCENE_ACCENT.getOrDefault(Visuals.settings.get("mainmenu.background"), 0x8FC4FF);
@@ -73,11 +73,11 @@ public final class MainMenu {
 
     /** Kopf bleibt oberhalb der Knöpfe; bei kleinen Fenstern wandert er nach oben. */
     private static int top(int height) {
-        return Math.max(36, Math.min(Math.round(height * 0.3f), height - 212)); // 36: unter der Sprachleiste
+        return Math.max(36, Math.min(Math.round(height * 0.3f), height - 236)); // 36: unter der Sprachleiste
     }
 
     private static int buttonTop(int height) {
-        int stackHeight = 4 * rowStep(height) + rowHeight(height);
+        int stackHeight = 5 * rowStep(height) + rowHeight(height);
         return Math.max(28, Math.min(top(height) + 78, height - 8 - stackHeight));
     }
 
@@ -112,17 +112,55 @@ public final class MainMenu {
         if (MinecraftClient.getInstance().getOverlay() != null) Wordmark.write(); // erst nach dem Ladebild schreiben
         else if (logo >= 34) Wordmark.draw(context, Math.max(side + 12 + logo * Wordmark.ASPECT / 2, Math.min(width * 0.66f, width - 12 - logo * Wordmark.ASPECT / 2)), 28 + Math.max(0, (height * 0.3f - 28 - logo) / 2), logo, accentLight());
         else if (available >= 18) Ui.wordmark(context, x - 2 - (1 - head) * 12, y - 7, 21, Ui.alpha(0xFFFFFF, head));
-        if (available >= 51) {
-            matrices.pushMatrix();
-            matrices.translate(x - (1 - name) * 14, y + 17);
-            float heading = Math.min(1.75f, (width - x - 18f) / Math.max(1, Ui.boldWidth(MinecraftClient.getInstance().getSession().getUsername())));
-            matrices.scale(heading, heading);
-            Ui.bold(context, Text.translatable("whitevisuals.menu.welcome").getString(), 0, 0, Ui.alpha(0xFFFFFF, name));
-            Ui.bold(context, MinecraftClient.getInstance().getSession().getUsername(), 0, 10, Ui.alpha(0xFFFFFF, name));
-            matrices.popMatrix();
-            if (available >= 72) Ui.text(context, Text.translatable("whitevisuals.menu.tagline").getString(), x - (1 - under) * 14, y + 58, Ui.alpha(0xC4CBDA, 0.85f * under));
-        }
+        if (available >= 62) greeting(context, x, y + 14, buttonWidth(width), name, under);
         version(context, width, height);
+    }
+
+    /** Begrüßung: das Bild des Kontos, um das zwei Lichter wie Monde kreisen, daneben Name, Tageszeit und Uhr */
+    private static void greeting(DrawContext context, float x, float y, float width, float name, float under) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        Matrix3x2fStack matrices = context.getMatrices();
+        float size = 42, middle = x + size / 2, centre = y + size / 2;
+        orbit(context, middle, centre, name, false);
+        matrices.pushMatrix();
+        matrices.translate(middle, centre);
+        matrices.scale(0.7f + 0.3f * name, 0.7f + 0.3f * name);
+        float fade = Ui.fade;
+        Ui.fade = fade * name;
+        Ui.circle(context, -size / 2 - 1.5f, -size / 2 - 1.5f, size + 3, 0, Ui.alpha(accentLight(), 0.9f));
+        Avatar.draw(context, client, -size / 2, -size / 2, size);
+        Ui.fade = fade;
+        matrices.popMatrix();
+        orbit(context, middle, centre, name, true);
+
+        float tx = x + size + 16 + (1 - name) * 14, room = width - size - 16;
+        Ui.text(context, Ui.fit(Text.translatable("whitevisuals.menu.welcome").getString(), room), tx, y + 1, Ui.alpha(accentLight(), name));
+        String user = client.getSession().getUsername();
+        float scale = Math.min(1.75f, room / Math.max(1, Ui.boldWidth(user)));
+        matrices.pushMatrix();
+        matrices.translate(tx, y + 20 - 4.5f * scale);
+        matrices.scale(scale, scale);
+        Ui.bold(context, user, 0, 0, Ui.alpha(0xFFFFFF, name));
+        matrices.popMatrix();
+        var now = java.time.LocalTime.now();
+        int hour = now.getHour();
+        String part = hour < 5 || hour >= 22 ? "night" : hour < 11 ? "morning" : hour < 17 ? "day" : "evening";
+        float ux = x + size + 16 + (1 - under) * 14;
+        Ui.icon(context, part.equals("night") || part.equals("evening") ? Ui.Icon.MOON : Ui.Icon.SUN, ux, y + 32.5f, 8, Ui.alpha(accentLight(), under));
+        Ui.text(context, Ui.fit(Text.translatable("whitevisuals.menu." + part).getString(), room - 40) + "  " + now.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")),
+            ux + 12, y + 32, Ui.alpha(0xD5DBE8, 0.9f * under));
+    }
+
+    /** Zwei Lichter mit Schweif auf einer gekippten Bahn; front = die Hälfte vor dem Bild */
+    private static void orbit(DrawContext context, float x, float y, float alpha, boolean front) {
+        double time = (System.currentTimeMillis() - STARTED) / 1000.0;
+        for (int moon = 0; moon < 2; moon++) for (int i = 69; i >= 0; i--) {
+            double a = time * 0.9 + moon * Math.PI - i * 0.045, along = Math.cos(a) * 31, across = Math.sin(a) * 10;
+            if (across > 0 != front) continue;
+            float left = Math.max(0, 1 - i / 45f), dot = 0.5f + 2.3f * left * left;
+            Ui.circle(context, (float) (x + along * 0.94 + across * 0.34) - dot / 2, (float) (y - along * 0.34 + across * 0.94) - dot / 2, dot, 0,
+                Ui.alpha(Ui.mix(accentLight(), 0xFFFFFF, left), (0.22f + 0.78f * left * left) * alpha)); // hinter dem Schweif bleibt die Bahn fein sichtbar
+        }
     }
 
     /** Unten rechts: Name, Version mit Ausgabe und Spielversion in einer ruhigen Zeile; darüber der Hinweis auf eine neuere Fassung */
@@ -140,12 +178,6 @@ public final class MainMenu {
         cx += Ui.width(EDITION) + 7;
         Ui.round(context, cx, y + 5, 0.7f, 8, 0, Ui.alpha(0xFFFFFF, 0.2f * in));
         Ui.text(context, game, cx + 7, y + 4.8f, Ui.alpha(0xFFFFFF, 0.6f * in));
-        String hint = Text.translatable("whitevisuals.menu.hint").getString();
-        float hw = Ui.width(hint) + 18;
-        if (x - 6 - hw > left(width) + buttonWidth(width) + 6) { // sonst läge der Hinweis auf „Spiel beenden“
-            glass(context, x - 6 - hw, y, hw, h, 7, 0, in);
-            Ui.text(context, hint, x + 3 - hw, y + 4.8f, Ui.alpha(0xFFFFFF, 0.7f * in));
-        }
         String newer = UpdateCheck.newer;
         if (newer != null) { // signierte neuere Version gefunden
             String note = Text.translatable("whitevisuals.update.available", newer).getString();
@@ -182,9 +214,10 @@ public final class MainMenu {
                 () -> client.setScreen(new MenuScreen(Visuals.settings, parent))),
             new Button(x, y + 3 * step, buttonWidth, height, Ui.Icon.KEY, Text.translatable("whitevisuals.accounts.title"), false,
                 () -> client.setScreen(new OfflineAccountsScreen(parent))),
-            new Button(x, y + 4 * step, half, height, Ui.Icon.GEAR, Text.translatable("menu.options"), false, () -> client.setScreen(new OptionsScreen(parent, client.options))),
-            new Button(x + half + 4, y + 4 * step, buttonWidth - half - 4, height, Ui.Icon.POWER, Text.translatable("menu.quit"), false, client::scheduleStop)));
-        for (int i = 0; i < all.size(); i++) ((Button) all.get(i)).order = 3 + Math.min(i, 5);
+            new Button(x, y + 4 * step, buttonWidth, height, Ui.Icon.PENCIL, Text.translatable("whitevisuals.skin.title"), false, () -> client.setScreen(new SkinScreen(parent))),
+            new Button(x, y + 5 * step, half, height, Ui.Icon.GEAR, Text.translatable("menu.options"), false, () -> client.setScreen(new OptionsScreen(parent, client.options))),
+            new Button(x + half + 4, y + 5 * step, buttonWidth - half - 4, height, Ui.Icon.POWER, Text.translatable("menu.quit"), false, client::scheduleStop)));
+        for (int i = 0; i < all.size(); i++) ((Button) all.get(i)).order = 3 + Math.min(i, 6);
         // Oben rechts: Hintergrund, oben links: Sprache
         int count = Scenery.NAMES.size();
         for (int i = 0; i < count; i++) all.add(new Scene(parent.width - 10 - (count - i) * 20 - 3, 10, Scenery.NAMES.get(i), i == 0, i == count - 1));
@@ -195,7 +228,12 @@ public final class MainMenu {
     /** Spielsprache und Kürzel wie auf der Website */
     private static final String[][] LANGUAGES = {{"en_us", "EN"}, {"de_de", "DE"}, {"uk_ua", "UA"}, {"ru_ru", "RU"}};
 
-    /** Ein Hintergrund in der Leiste oben rechts: Symbol, der gewählte hell unterlegt; beim Überfahren steht der Name darunter */
+    /** Gemeinsames Namensschild unter der Leiste: nur eins, damit sich zwei Namen nie überlagern; es gleitet zum Symbol unter dem Zeiger */
+    private static String sceneName = "";
+    private static float nameX, nameAlpha;
+    private static boolean named;
+
+    /** Ein Hintergrund in der Leiste oben rechts: Symbol, der gewählte hell unterlegt; beim Überfahren steht der Name im Schild darunter */
     private static final class Scene extends PressableWidget {
         private final String scene;
         private final boolean first, last;
@@ -228,11 +266,19 @@ public final class MainMenu {
             if (lit > 0.02f) Ui.round(context, x + 1, y + 2.5f, 18, 13, 5, Ui.alpha(0xFFFFFF, 0.94f * lit * in));
             else if (glow > 0.02f) Ui.round(context, x + 1, y + 2.5f, 18, 13, 5, Ui.alpha(0xFFFFFF, 0.12f * glow * in));
             Ui.icon(context, Scenery.ICONS.get(scene), x + 5.5f, y + 4.5f, 9, Ui.alpha(Ui.mix(0xFFFFFF, 0x0B0E16, lit), (0.65f + 0.35f * Math.max(glow, lit)) * in));
-            if (glow > 0.05f) {
-                String name = getMessage().getString();
-                float right = getX() + 10 + Ui.width(name) / 2f, limit = MinecraftClient.getInstance().getWindow().getScaledWidth() - 10;
-                Ui.text(context, name, Math.min(right, limit) - Ui.width(name), y + 22, Ui.alpha(0xFFFFFF, glow));
+            if (isHovered()) {
+                sceneName = getMessage().getString();
+                float middle = Math.min(x + 10, MinecraftClient.getInstance().getWindow().getScaledWidth() - 18 - Ui.width(sceneName) / 2f);
+                nameX = nameAlpha < 0.05f ? middle : nameX + (middle - nameX) * 0.3f;
+                named = true;
             }
+            if (!last) return;
+            nameAlpha += ((named ? 1 : 0) - nameAlpha) * 0.25f;
+            named = false;
+            if (nameAlpha < 0.02f) return;
+            float w = Ui.width(sceneName) + 16;
+            glass(context, nameX - w / 2, y + 22, w, 16, 6, 0, nameAlpha * in);
+            Ui.text(context, sceneName, nameX - w / 2 + 8, y + 25.8f, Ui.alpha(0xFFFFFF, nameAlpha * in));
         }
 
         @Override

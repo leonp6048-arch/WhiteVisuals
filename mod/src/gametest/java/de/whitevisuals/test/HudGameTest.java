@@ -2793,6 +2793,7 @@ public final class HudGameTest implements FabricClientGameTest {
                     case "chat" -> context.runOnClient(client -> client.setScreen(new net.minecraft.client.gui.screen.ChatScreen("", false)));
                     case "rightclick" -> context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
                     case "pause" -> context.runOnClient(client -> client.setScreen(new net.minecraft.client.gui.screen.GameMenuScreen(true)));
+                    case "title" -> context.runOnClient(client -> client.setScreen(new TitleScreen()));
                     case "close" -> context.runOnClient(client -> client.setScreen(null));
                     default -> throw new IllegalArgumentException(line);
                 }

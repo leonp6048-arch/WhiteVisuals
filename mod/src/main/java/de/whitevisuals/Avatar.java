@@ -34,9 +34,9 @@ final class Avatar {
             stamp = Files.isRegularFile(file()) ? file().toFile().lastModified() : -1;
         }
         var skin = client.player != null ? client.player.getSkin() : client.getSkinProvider().supplySkinTextures(client.getGameProfile(), false).get();
-        Identifier texture = skin.body().texturePath();
+        Identifier texture = client.player == null && Skins.asset() != null ? Skins.ID : skin.body().texturePath();
         int px = Math.max(8, Math.min(256, Ui.pixels(context, size)));
-        String wanted = px + "|" + stamp + "|" + texture;
+        String wanted = px + "|" + stamp + "|" + texture + "|" + Skins.stamp();
         if (!wanted.equals(shown)) {
             shown = wanted;
             Source source = stamp < 0 ? null : picture();

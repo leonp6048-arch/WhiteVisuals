@@ -43,7 +43,7 @@ void main() {
     vec2 size = vec2(textureSize(InSampler, 0));
     float time = read16(0) * 600.0, aspect = size.x / size.y, fresh = read16(4);
     vec2 pointer = vec2(read16(1), read16(2)) - 0.5;
-    int scene = int(texelFetch(ParamsSampler, ivec2(3, 0), 0).r * 255.0 + 0.5); // 1 Frühling, 2 Sommer, 3 Herbst, 4 Winter, 5 Nordlicht
+    int scene = int(texelFetch(ParamsSampler, ivec2(3, 0), 0).r * 255.0 + 0.5); // 1 Frühling, 2 Sommer, 3 Herbst, 4 Winter, 5 Nordlicht, 6 Weltall
     vec2 uv = vec2(texCoord.x, 1.0 - texCoord.y); // y nach unten
 
     // Bild füllt den Schirm, beschnitten statt verzerrt
@@ -56,6 +56,7 @@ void main() {
     float gust = noise(vec2(uv.x * 3.0 - time * 0.25, uv.y * 2.0)) - 0.5;
     vec2 sway = vec2(sin(uv.y * 38.0 + uv.x * 21.0 + time * 1.5) * 0.0005 * near, 0.0) * (1.0 + 2.0 * gust);
     sway += (vec2(noise(uv * vec2(4.0, 7.0) + vec2(time * 0.06, 0.0)), noise(uv * vec2(5.0, 6.0) + vec2(3.0 - time * 0.05, 9.0))) - 0.5) * 0.004 * (1.0 - near);
+    if (scene == 6) sway = vec2(0.0); // im All weht nichts
     vec2 at = (uv - 0.5) * fit * zoom + 0.5 + pan + sway;
     vec3 color = texture(PictureSampler, at).rgb;
     float light = dot(color, vec3(0.299, 0.587, 0.114));
@@ -79,7 +80,29 @@ void main() {
         color += vec3(1.0, 0.9, 0.7) * shafts * (1.0 - uv.y) * (scene == 2 ? 0.17 : 0.11);
     }
 
-    for (int i = 0; i < 6; i++) {
+    if (scene == 6) { // funkelnde Sterne in zwei Tiefen, die Sonne atmet, ab und zu eine Sternschnuppe; Maße wie in tools/space.py
+        vec2 px = at * vec2(1920.0, 1080.0);
+        color = 1.0 - pow(1.0 - clamp(color, 0.0, 1.0), vec3(1.4)); // heller, ohne dass Blau abreißt: die Menüfläche darüber dunkelt ab
+        float open = smoothstep(4.0, 60.0, distance(px, vec2(1340.0, 1790.0)) - 1180.0); // hinter dem Planeten keine Sterne
+        for (int i = 0; i < 2; i++) {
+            float fi = float(i), cell = 74.0 - 30.0 * fi;
+            vec2 q = px + pointer * (26.0 - 14.0 * fi) + vec2(time * (0.9 - 0.4 * fi), 0.0), id = floor(q / cell);
+            float h = hash(id + fi * 31.0);
+            if (h > 0.4) continue;
+            float d = distance(q, (id + 0.2 + 0.6 * vec2(hash(id + 1.7), hash(id + 4.3))) * cell);
+            float twinkle = pow(0.5 + 0.5 * sin(time * (0.7 + h * 4.0) + h * 90.0), 2.0);
+            vec3 tone = mix(vec3(0.72, 0.85, 1.0), vec3(1.0, 0.88, 0.74), hash(id + 7.9));
+            color += tone * open * (0.25 + 0.75 * twinkle) * (exp(-d * d * 0.9) + (h < 0.06 ? 0.35 * exp(-d * 0.32) : 0.0)) * (0.9 - 0.35 * fi);
+        }
+        float far = distance(px, vec2(1656.7, 650.0));
+        color += vec3(0.55, 0.68, 1.0) * (0.5 + 0.5 * sin(time * 0.4)) * 0.16 / (1.0 + pow(far / 130.0, 2.0)) + vec3(1.0, 0.95, 0.88) * (0.6 * exp(-far / 16.0) + 0.3 * exp(-far / 50.0));
+        float turn = floor(time / 9.0), age = fract(time / 9.0) * 9.0;
+        vec2 way = normalize(vec2(-1.0, 0.34 + 0.2 * hash(vec2(turn, 2.0)))), rel = px - vec2(900.0 + 900.0 * hash(vec2(turn, 5.0)), 60.0 + 220.0 * hash(vec2(turn, 8.0))) - way * age * 900.0;
+        float behind = -dot(rel, way), side = abs(dot(rel, vec2(-way.y, way.x)));
+        color += vec3(0.8, 0.9, 1.0) * open * step(0.0, behind) * exp(-behind / 70.0) * exp(-side * side * 0.8) * smoothstep(0.0, 0.12, age) * smoothstep(0.9, 0.4, age);
+    }
+
+    for (int i = 0; i < 6 && scene != 6; i++) {
         float fi = float(i), depth = fi / 5.0, spin;
         vec2 local;
         if (scene == 1 || scene == 3) { // Blüten und Blätter: kleine Ellipsen, die sich drehen und taumeln
