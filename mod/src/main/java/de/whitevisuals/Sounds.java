@@ -102,16 +102,9 @@ final class Sounds {
         return a * a * Math.exp(-t * decay);
     }
 
-    /** Fingertipp auf Glas: klarer Ton, dessen einziger Oberton sofort verklingt */
-    private static double tap(double t, double freq, double decay) {
-        double p = 2 * Math.PI * freq * t;
-        return env(t, 0.0016, decay) * (Math.sin(p) + 0.22 * Math.sin(2.76 * p) * Math.exp(-Math.max(0, t) * 260));
-    }
-
-    /** Runder Klang ohne Anschlag, für Akkorde */
-    private static double pad(double t, double freq, double attack, double decay) {
-        double p = 2 * Math.PI * freq * t;
-        return env(t, attack, decay) * (0.6 * Math.sin(p) + 0.4 * Math.sin(p * 1.006) + 0.14 * Math.sin(2 * p));
+    /** Eine Resonanz (Mode) mit hartem Anschlag: Sinus, der mit decay je Sekunde abklingt; t < 0 ist still */
+    private static double mode(double t, double freq, double decay) {
+        return t < 0 ? 0 : Math.min(1, t / 0.0004) * Math.exp(-t * decay) * Math.sin(2 * Math.PI * freq * t);
     }
 
     /** Rohsignal −1..1; pitch verschiebt alle Frequenzen und die Länge */
@@ -120,17 +113,17 @@ final class Sounds {
             case "shimmer" -> 0.9;
             case "slash" -> 0.45;
             case "clicky", "tactile", "linear", "thock", "mouse" -> 0.14; // Tasten: kurz
-            case "tick", "tick_off" -> 0.16;
-            case "ui_select", "ui_step" -> 0.07;
-            case "ui_open" -> 0.2;
-            case "ui_close" -> 0.16;
+            case "tick", "tick_off" -> 0.09;
+            case "ui_select" -> 0.05;
+            case "ui_step" -> 0.035;
+            case "ui_open", "ui_close" -> 0.2;
             default -> 0.6;
         } / pitch;
         seconds = Math.min(0.95, seconds); // tiefe Tonhöhe: nie länger als eine Sekunde
         int length = (int) (RATE * seconds);
         double[] out = new double[length];
         java.util.Random noise = new java.util.Random(name.hashCode());
-        Filter a = new Filter(), b = new Filter();
+        Filter a = new Filter(), b = new Filter(), c = new Filter();
         double phase1 = 0, phase2 = 0, phase3 = 0, phase4 = 0;
         for (int i = 0; i < length; i++) {
             double t = i / (double) RATE * pitch, n = noise.nextDouble() * 2 - 1, v = 0;
@@ -160,19 +153,41 @@ final class Sounds {
                     v += env(t - 0.045, 0.002, 6.5) * (0.36 * Math.sin(phase3) + 0.12 * Math.sin(phase4) * Math.exp(-t * 6));
                     v += 0.12 * env(t, 0.004, 22) * a.step(n, 7000 * pitch, 0.7)[2];
                 }
-                // Menü: kurze, trockene Glasklicks. Ein klarer Ton (kein Rauschteppich, kein Hall), darunter ein leiser tiefer Körper
-                case "tick" -> // an: zwei Tipper aufwärts (Quarte)
-                    v += 0.55 * tap(t, 1318.5, 95) + 0.9 * tap(t - 0.034, 1760, 62) + 0.4 * env(t, 0.0015, 90) * Math.sin(2 * Math.PI * 175 * t);
-                case "tick_off" -> // aus: dieselben Tipper abwärts, eine Quinte tiefer
-                    v += 0.6 * tap(t, 1174.7, 95) + 0.8 * tap(t - 0.032, 880, 70) + 0.45 * env(t, 0.0015, 85) * Math.sin(2 * Math.PI * 130.8 * t);
-                case "ui_select" -> // Auswahl: ein einzelner Tipper mit weichem Aufsetzen
-                    v += 0.8 * tap(t, 2637, 120) + 0.6 * env(t, 0.0012, 115) * Math.sin(2 * Math.PI * 110 * t);
-                case "ui_step" -> // Regler: winzige Rastung
-                    v += 0.7 * tap(t, 3136, 330) + 0.25 * env(t, 0.0008, 260) * Math.sin(2 * Math.PI * 520 * t);
-                case "ui_open" -> // drei weiche Töne auf, dicht hintereinander
-                    v += 0.8 * pad(t, 523.3, 0.004, 38) + 0.7 * pad(t - 0.028, 784, 0.004, 36) + 0.5 * pad(t - 0.056, 1046.5, 0.004, 34);
-                case "ui_close" -> // dieselben abwärts
-                    v += 0.5 * pad(t, 784, 0.004, 46) + 0.85 * pad(t - 0.028, 523.3, 0.004, 40);
+                // Menü wie ein gutes Gerät: kurze mechanische Klicks (5–40 ms) aus einem Rauschanschlag, zwei, drei hohen
+                // Resonanzen, die sofort verklingen, und einem leisen tiefen Körper. Keine Melodie, kein Hall.
+                case "tick" -> { // Schalter an: satter Druck unten, heller Doppelklang 2,6 + 6,8 kHz, oben etwas Luft
+                    phase1 += 2 * Math.PI * (82 + 60 * Math.exp(-t * 160)) * pitch / RATE;
+                    v += 0.7 * env(t, 0.0012, 115) * Math.sin(phase1);
+                    v += 0.55 * mode(t, 2640, 190) + 0.3 * mode(t, 1140, 120) + 0.22 * mode(t - 0.004, 6800, 260);
+                    v += 0.45 * env(t, 0.0002, 420) * a.step(n, 12000 * pitch, 0.7)[2];
+                }
+                case "tick_off" -> { // Schalter aus: gleicher Druck, Klang eine Spur tiefer und dunkler
+                    phase1 += 2 * Math.PI * (74 + 50 * Math.exp(-t * 160)) * pitch / RATE;
+                    v += 0.7 * env(t, 0.0012, 120) * Math.sin(phase1);
+                    v += 0.55 * mode(t, 2240, 200) + 0.3 * mode(t, 1020, 130) + 0.18 * mode(t - 0.004, 3650, 230);
+                    v += 0.35 * env(t, 0.0002, 480) * a.step(n, 10000 * pitch, 0.7)[2];
+                }
+                case "ui_select" -> { // Auswahl: knackiger Klick um 4,3 kHz mit feinem 8-kHz-Glanz und winzigem Körper
+                    v += 0.6 * env(t, 0.0002, 900) * a.step(n, 4300 * pitch, 2.2)[1];
+                    v += 0.55 * mode(t, 4300, 190) + 0.35 * mode(t, 4150, 230) + 0.16 * mode(t, 8050, 320);
+                    v += 0.3 * env(t, 0.0006, 260) * Math.sin(2 * Math.PI * 480 * t);
+                }
+                case "ui_step" -> // Regler und Scrollen: trockene Rastung um 1,5–2,5 kHz, 20 ms
+                    v += 0.5 * env(t, 0.0002, 700) * a.step(n, 2000 * pitch, 2.0)[1] + 0.4 * env(t, 0.0001, 900) * b.step(n, 6000 * pitch, 0.8)[2]
+                        + 0.5 * mode(t, 1523, 170) + 0.32 * mode(t, 1980, 210) + 0.22 * mode(t, 2320, 250) + 0.14 * mode(t, 2500, 280);
+                case "ui_open" -> { // Öffnen: weicher tiefer Zupfer (830 → 650 Hz), darüber ein heller Schimmer bei 7,3 kHz
+                    phase1 += 2 * Math.PI * (650 + 180 * Math.exp(-t * 60)) * pitch / RATE;
+                    v += 0.55 * env(t, 0.0025, 42) * Math.sin(phase1);
+                    v += 0.3 * env(t, 0.003, 24) * (Math.sin(2 * Math.PI * 7313 * t) + 0.6 * Math.sin(2 * Math.PI * 7340 * t));
+                    v += 0.2 * env(t, 0.0004, 300) * b.step(n, 5000 * pitch, 1.5)[1];
+                }
+                case "ui_close" -> { // Schließen: kurzer Glanz (5,5 + 1,4 + 7,6 kHz), darunter ein dunklerer Zupfer
+                    v += 0.3 * env(t, 0.002, 26) * (Math.sin(2 * Math.PI * 5496 * t) + 0.5 * Math.sin(2 * Math.PI * 7582 * t))
+                        + 0.25 * mode(t, 1406, 30);
+                    phase1 += 2 * Math.PI * (492 + 130 * Math.exp(-t * 70)) * pitch / RATE;
+                    v += 0.55 * env(t - 0.012, 0.0025, 48) * Math.sin(phase1);
+                    v += 0.15 * env(t, 0.0004, 320) * c.step(n, 4500 * pitch, 1.5)[1];
+                }
                 case "clicky" -> { // klickender Schalter: heller Klick, dann das Aufsetzen der Taste
                     v += 0.9 * env(t, 0.0003, 260) * a.step(n, 5200 * pitch, 1.2)[2];
                     phase1 += 2 * Math.PI * 3100 * pitch / RATE;
