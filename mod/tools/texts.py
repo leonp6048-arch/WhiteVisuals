@@ -349,12 +349,20 @@ bundle.tnt|TNT|TNT|TNT|TNT
 bundle.glows|Spieler-Leuchten|Player glow|Світіння гравців|Свечение игроков
 bundle.health|Leben der Spieler|Player health|Здоров’я гравців|Здоровье игроков
 bundle.blocks|Block-Umriss|Block outline|Контур блока|Контур блока
-bundle.potion|Tränke|Potions|Зілля|Зелья
-bundle.armour|Rüstung|Armour|Броня|Броня
-bundle.speeds|Tempo|Speed|Швидкість|Скорость
+bundle.widgets|Widgets|Widgets|Віджети|Виджеты
+choice.skthunder|Gewitterstrom|Thunderstorm|Гроза|Гроза
+choice.skcrimson|Blutsturm|Crimson storm|Багряна буря|Багровая буря
+choice.sksakura|Sakura-Strom|Sakura flow|Потік сакури|Поток сакуры
+choice.skjade|Jadestrom|Jade flow|Нефритовий потік|Нефритовый поток
+option.sklightning|Blitze|Lightning|Блискавки|Молнии
+option.flmode|Taste|Key mode|Режим клавіші|Режим клавиши
+choice.flhold|Halten|Hold|Утримувати|Удерживать
+choice.fltoggle|Umschalten|Toggle|Перемикати|Переключать
+option.fldistance|Kamera-Entfernung|Camera distance|Відстань камери|Расстояние камеры
+option.flsmooth|Weiche Maus|Mouse smoothing|Плавність миші|Плавность мыши
+option.flscroll|Mausrad ändert Entfernung|Scroll changes distance|Коліщатко змінює відстань|Колесо меняет расстояние
 bundle.inv|Inventar & Leiste|Inventory & hotbar|Інвентар і панель|Инвентарь и хотбар
 bundle.names|Namensschilder|Name tags|Імена гравців|Имена игроков
-bundle.boards|Scoreboard|Scoreboard|Табло|Табло
 bundle.skies|Himmel|Sky|Небо|Небо
 bundle.fogs|Nebel|Fog|Туман|Туман
 bundle.wet|Wetter|Weather|Погода|Погода

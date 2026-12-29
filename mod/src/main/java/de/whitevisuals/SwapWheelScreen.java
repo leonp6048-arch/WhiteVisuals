@@ -18,26 +18,32 @@ import net.minecraft.text.Text;
  * benutzt, alles andere kommt in die Hand. Nur Inventar-Klicks wie beim normalen Umsortieren.
  */
 final class SwapWheelScreen extends Screen {
-    private static final float INNER = 54, OUTER = 100;
+    /** Auf kleinen Bildschirmen kleiner: darüber braucht der Knopf Platz, darunter der Name */
+    private float outer() {
+        return Math.min(100, height / 2f - 38);
+    }
+
+    private float inner() {
+        return outer() * 0.54f;
+    }
+
     private static final int DARK = 0x0B0B0D, MILK = 0xE8EAF4;
+    /** So viele Felder hat das Rad mindestens; freie zeigen ein „+“ */
+    private static final int LEAST = 3;
+    private static final PostShader GLASS = new PostShader("wheelglass");
+    private static boolean plain; // Shader läuft nicht: Felder ohne Glas zeichnen
 
     /** Eine Sorte: ein Stapel als Vorbild, die Gesamtzahl und was sie bewirkt */
     private static final class Sort {
         final ItemStack stack;
         final String key;
         final List<String> buffs;
-        final int color;
         int count;
-        float glow;
 
         Sort(ItemStack stack, String key) {
             this.stack = stack.copyWithCount(1);
             this.key = key;
             this.buffs = buffs(stack);
-            var potion = stack.get(DataComponentTypes.POTION_CONTENTS);
-            String known = FtItems.key(stack);
-            this.color = !known.isEmpty() ? Visuals.settings.color("itemcolor." + known + "color")
-                : potion == null ? Ui.lightOn() ? 0xC56A88 : MILK : Ui.mix(potion.getColor() & 0xFFFFFF, 0xFFFFFF, 0.25f); // dunkle Tränke bleiben sichtbar
         }
     }
 
@@ -46,7 +52,8 @@ final class SwapWheelScreen extends Screen {
     private final long opened = System.currentTimeMillis();
     private int hovered = -1;
     private long last = opened;
-    private double needle = Double.NaN;
+    private final float[] glow = new float[32]; // Aufleuchten je Feld
+    private float shown; // Öffnen 0 … 1
     private float plus; // Aufleuchten des Knopfs „+“
 
     SwapWheelScreen(int key) {
@@ -134,12 +141,12 @@ final class SwapWheelScreen extends Screen {
     private float slide; // 0 = Rad in der Mitte, 1 = Rad links, Inventar rechts
 
     private float centerX() {
-        float left = Math.max(OUTER + 12, (width - PANEL_W) / 2f - 12);
+        float left = Math.max(outer() + 12, (width - PANEL_W) / 2f - 12);
         return width / 2f + (left - width / 2f) * slide;
     }
 
     private float panelX() {
-        return Math.min(width - PANEL_W - 6, centerX() + OUTER + 24);
+        return Math.min(width - PANEL_W - 6, centerX() + outer() + 24);
     }
 
     private float panelY() {
@@ -150,7 +157,7 @@ final class SwapWheelScreen extends Screen {
     private static final float PLUS_W = 34, PLUS_H = 18;
 
     private float plusY() {
-        return Math.max(4, height / 2f - OUTER - 24 - PLUS_H);
+        return Math.max(4, height / 2f - outer() - 24 - PLUS_H);
     }
 
     private boolean overPlus(double x, double y) {
@@ -188,85 +195,83 @@ final class SwapWheelScreen extends Screen {
         if (over >= 0 && !inventory.getStack(over).isEmpty()) context.drawItemTooltip(client.textRenderer, inventory.getStack(over), mouseX, mouseY);
     }
 
+    /** Die Welt bleibt klar, unscharf ist sie nur hinter den Feldern (glass) */
+    @Override
+    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
+        applyBlur(context);
+    }
+
+    private int fields() {
+        return Math.max(LEAST, sorts.size());
+    }
+
+    boolean glass(net.minecraft.client.util.memory.ObjectAllocator pool) {
+        int n = fields();
+        float size = (0.9f + 0.1f * shown) / height;
+        int[] values = new int[36];
+        values[0] = PostShader.share(centerX() / width) | (Ui.lightOn() ? 255 : 0);
+        values[1] = PostShader.share(0.5) | n;
+        values[2] = PostShader.share(outer() * size) | PostShader.byteOf(shown);
+        values[3] = PostShader.share(inner() * size);
+        for (int i = 0; i < glow.length; i++) values[4 + i] = PostShader.byteOf(glow[i]) << 16;
+        plain = !GLASS.params(client, values) || !GLASS.run(client, pool);
+        return !plain;
+    }
+
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        int n = sorts.size();
         long now = System.currentTimeMillis();
-        float open = 1 - Math.min(1, (now - opened) / 70f), k = 1 - open * open * open, size = 0.86f + 0.14f * k;
-        long shownAt = last;
-        float follow = 1 - (float) Math.exp(-(now - last) / 25f); // gleich schnell bei jeder Bildrate
-        slide = edit ? slide + (1 - slide) * (1 - (float) Math.exp(-(now - shownAt) / 55f)) : 0;
+        float open = 1 - Math.min(1, (now - opened) / 110f), k = shown = 1 - open * open * open, size = 0.9f + 0.1f * k;
+        float follow = 1 - (float) Math.exp(-(now - last) / 45f); // gleich schnell bei jeder Bildrate
+        slide = edit ? slide + (1 - slide) * (1 - (float) Math.exp(-(now - last) / 55f)) : 0;
         if (slide > 0.995f) slide = 1;
         last = now;
+        int n = fields(), before = hovered;
         float cx = centerX(), cy = height / 2f;
         double part = Math.PI * 2 / n;
-        int before = hovered;
         hovered = aimed(mouseX, mouseY);
-        boolean light = Ui.lightOn(), wasLight = Ui.light;
-        Ui.light = light;
-        int base = light ? 0xFDF3F7 : DARK, rim = light ? 0xF8E6ED : 0x1B1C22, chosen = light ? 0xF6C3D3 : MILK, chosenRim = light ? 0xFAD6E1 : 0xFFFFFF;
+        boolean light = Ui.lightOn(), wasLight = Ui.light, over = overPlus(mouseX, mouseY);
         if (hovered >= 0 && hovered != before) Sounds.ui("step", client.options.getSoundVolume(net.minecraft.sound.SoundCategory.MASTER));
-        // Rauchglas-Felder (heller Modus: Papier, gewählt rosa), außen je ein Streifen in der Farbe des Tranks; das gewählte Feld wird milchig weiß und rückt heraus
-        sector(context, cx, cy, OUTER * size, (OUTER + 16) * size, 0, Math.PI * 2, light ? 0xF8CCDE : 0, 0.32f * k, light ? 0xF8CCDE : 0, 0);
-        if (n == 0) sector(context, cx, cy, INNER * size, OUTER * size, 0, Math.PI * 2, base, 0.6f * k, rim, 0.6f * k); // leeres Rad
-        boolean over = overPlus(mouseX, mouseY);
+        Ui.light = light;
         plus(context, cx, over, light, follow, k);
-        for (int i = 0; i < sorts.size(); i++) {
+        Ui.light = false; // eigene Töne für hell, nicht noch einmal umfärben
+        int base = light ? 0xFDF3F7 : 0x17171A, ink = light ? 0xB0486C : 0xFFFFFF;
+        for (int i = 0; i < n; i++) {
+            int at = Math.min(i, glow.length - 1);
+            glow[at] += ((i == hovered ? 1 : 0) - glow[at]) * follow;
+            double a = -Math.PI / 2 + (i + 0.5) * part;
+            float push = 0.05f * outer() * glow[at], middle = (inner() + outer()) / 2 * size + push, x = cx + (float) Math.cos(a) * middle, y = cy + (float) Math.sin(a) * middle;
+            if (plain) sector(context, cx, cy, inner() * size + push, outer() * size + push, a - part / 2, a + part / 2, base, 0.85f * k);
+            if (i >= sorts.size()) { // frei
+                Ui.round(context, x - 4.5f, y - 0.6f, 9, 1.2f, 0.6f, Ui.alpha(ink, k));
+                Ui.round(context, x - 0.6f, y - 4.5f, 1.2f, 9, 0.6f, Ui.alpha(ink, k));
+                continue;
+            }
             Sort sort = sorts.get(i);
-            sort.glow += ((i == hovered ? 1 : 0) - sort.glow) * follow;
-            double a = -Math.PI / 2 + i * part;
-            float push = 5 * sort.glow, inner = INNER * size + push, outer = OUTER * size + push;
-            sector(context, cx, cy, inner, outer - 3.5f, a - part / 2, a + part / 2, Ui.mix(base, chosen, sort.glow), (light ? 0.92f : 0.86f - 0.06f * sort.glow) * k, Ui.mix(rim, chosenRim, sort.glow), (light ? 0.92f : 0.8f + 0.1f * sort.glow) * k);
-            sector(context, cx, cy, outer - 2, outer, a - part / 2, a + part / 2, sort.color, (0.6f + 0.4f * sort.glow) * k, sort.color, (0.6f + 0.4f * sort.glow) * k);
-            float middle = (inner + outer - 3.5f) / 2 + (sort.count > 1 ? 4 : 0), x = cx + (float) Math.cos(a) * middle, y = cy + (float) Math.sin(a) * middle;
-            item(context, sort.stack, x, y, 1 + 0.15f * sort.glow);
-            if (sort.count == 0) sector(context, cx, cy, inner, outer, a - part / 2, a + part / 2, base, 0.6f * k, base, 0.6f * k); // gerade keiner da
-            if (sort.count < 2) continue;
-            String count = String.valueOf(sort.count);
-            // Anzahl zur Mitte hin: bleibt auch in schmalen Feldern im eigenen Feld
-            Ui.bold(context, count, x - (float) Math.cos(a) * 16 - Ui.boldWidth(count) / 2f, y - (float) Math.sin(a) * 16 - 4, Ui.alpha(!light && sort.glow > 0.5f ? DARK : 0xFFFFFF, k));
+            item(context, sort.stack, x, y, 1 + 0.12f * glow[at]);
+            if (sort.count == 0) Ui.round(context, x - 9, y - 9, 18, 18, 5, Ui.alpha(base, 0.6f * k)); // gerade keiner da
+            if (sort.count > 1) Ui.bold(context, String.valueOf(sort.count), x + 5, y + 3, Ui.alpha(ink, k));
         }
-        // Mitte: gewählter Trank groß, Name, Wirkung; am Rand läuft ein kurzer Bogen in seiner Farbe zur Auswahl mit
-        float disc = (INNER - 5) * size;
-        sector(context, cx, cy, 0, disc, 0, Math.PI * 2, base, 0.94f * k, base, 0.9f * k);
-        sector(context, cx, cy, disc - 1, disc, 0, Math.PI * 2, light ? 0xC56A88 : 0xFFFFFF, (light ? 0.35f : 0.14f) * k, light ? 0xC56A88 : 0xFFFFFF, (light ? 0.35f : 0.14f) * k);
+        // Name unter dem Rad, darunter klein die Wirkung
+        String title = "", info = "";
+        if (hovered >= 0 && hovered < sorts.size()) {
+            Sort sort = sorts.get(hovered);
+            title = sort.stack.getName().getString();
+            info = edit ? Text.translatable("whitevisuals.swapwheel.remove").getString() : String.join("  ·  ", sort.buffs.subList(0, Math.min(3, sort.buffs.size())));
+        } else if (over || edit || hovered >= 0 || sorts.isEmpty()) title = Text.translatable("whitevisuals.swapwheel.add").getString();
+        float below = Math.min(height - 24, cy + outer() + 13);
+        caption(context, Ui.fit(title, 220), cx, below, 1, k);
+        caption(context, Ui.fit(info, 280), cx, below + 13, 0.8f, 0.75f * k);
+        Ui.light = light;
         if (edit) panel(context, mouseX, mouseY);
-        else if (hovered >= 0 && hovered < sorts.size()) {
-            String hint = Text.translatable("whitevisuals.swapwheel.remove").getString();
-            float w = Ui.width(hint), y = cy + OUTER + 24;
-            Ui.round(context, cx - w / 2 - 8, y, w + 16, 17, 8, Ui.alpha(Ui.matte(), 0.85f * k));
-            Ui.text(context, hint, cx - w / 2, y + 5, Ui.alpha(0xFFFFFF, 0.8f * k));
-        }
-        if (hovered < 0) {
-            needle = Double.NaN;
-            String title = Ui.fit(Text.translatable("whitevisuals.swapwheel." + (over || edit || n == 0 ? "add" : "pick")).getString(), 86);
-            Ui.bold(context, title, cx - Ui.boldWidth(title) / 2f, cy - 4, Ui.alpha(0xFFFFFF, 0.8f * k));
-            Ui.light = wasLight;
-            return;
-        }
-        Sort sort = sorts.get(hovered);
-        double aim = -Math.PI / 2 + hovered * part;
-        needle = Double.isNaN(needle) ? aim : needle + Math.IEEEremainder(aim - needle, Math.PI * 2) * follow;
-        double half = Math.min(part / 2, 0.42);
-        sector(context, cx, cy, disc - 2, disc, needle - half, needle + half, sort.color, k, sort.color, k);
-        List<String> lines = sort.buffs;
-        if (edit) lines = List.of(Text.translatable("whitevisuals.swapwheel.remove").getString());
-        String title = sort.stack.getName().getString();
-        // „Wurftrank der …“ passt nicht in den Kreis: dann steht die Wirkung selbst oben
-        if (Ui.boldWidth(title) > 84 && !lines.isEmpty() && sort.stack.contains(DataComponentTypes.POTION_CONTENTS)) {
-            title = lines.get(0);
-            lines = lines.subList(1, lines.size());
-        }
-        int shown = Math.min(3, lines.size());
-        float top = cy - 17 - shown * 5;
-        item(context, sort.stack, cx, top + 4, 1.5f);
-        title = Ui.fit(title, 84);
-        Ui.bold(context, title, cx - Ui.boldWidth(title) / 2f, top + 20, Ui.alpha(0xFFFFFF, k));
-        for (int i = 0; i < shown; i++) {
-            String line = Ui.fit(lines.get(i), 88 - i * 9); // unten wird der Kreis schmaler
-            MenuScreen.sized(context, line, cx - Ui.width(line) * 0.4f, top + 36 + i * 10, 0.8f, Ui.alpha(0xFFFFFF, 0.62f * k));
-        }
         Ui.light = wasLight;
+    }
+
+    /** Weiße Schrift mit leisem Schatten: steht ohne Fläche auf der Welt */
+    private static void caption(DrawContext context, String text, float cx, float y, float size, float alpha) {
+        float x = cx - Ui.width(text) * size / 2;
+        MenuScreen.sized(context, text, x + 0.7f, y + 0.7f, size, Ui.alpha(0, 0.6f * alpha));
+        MenuScreen.sized(context, text, x, y, size, Ui.alpha(0xFFFFFF, alpha));
     }
 
     /** Rauchglas-Knopf wie die Felder: unter dem Zeiger hell; beim Belegen wird das Plus zum Kreuz und schließt */
@@ -286,12 +291,12 @@ final class SwapWheelScreen extends Screen {
         Ui.light = light;
     }
 
-    /** Feld unter dem Zeiger, in der Mitte und auf dem Knopf „+“ keins (-1) */
+    /** Feld unter dem Zeiger (auch ein freies), in der Mitte und auf dem Knopf „+“ keins (-1) */
     private int aimed(double mouseX, double mouseY) {
-        int n = sorts.size();
-        if (n == 0 || overPlus(mouseX, mouseY)) return -1;
+        if (overPlus(mouseX, mouseY)) return -1;
+        int n = fields();
         double dx = mouseX - centerX(), dy = mouseY - height / 2f, part = Math.PI * 2 / n, far = Math.hypot(dx, dy);
-        return far < 18 || edit && far > OUTER + 8 ? -1 : (int) Math.floor((Math.atan2(dy, dx) + Math.PI / 2 + Math.PI * 2 + part / 2) % (Math.PI * 2) / part) % n;
+        return far < 18 || edit && far > outer() + 8 ? -1 : (int) Math.floor((Math.atan2(dy, dx) + Math.PI / 2 + Math.PI * 2) % (Math.PI * 2) / part) % n;
     }
 
     /** Gegenstand mittig um (x, y) */
@@ -304,27 +309,21 @@ final class SwapWheelScreen extends Screen {
         m.popMatrix();
     }
 
-    /** Ringstück mit weichen Kanten (r0 = 0: Kreis), zwischen Nachbarn bleibt ein schmaler Spalt gleicher Breite; Farbe und Deckkraft laufen von innen (0) nach außen (1) */
-    private void sector(DrawContext context, float cx, float cy, float r0, float r1, double from, double to, int rgb0, float alpha0, int rgb1, float alpha1) {
+    /** Ringstück mit weichen Kanten, zwischen Nachbarn bleibt ein schmaler Spalt gleicher Breite */
+    private void sector(DrawContext context, float cx, float cy, float r0, float r1, double from, double to, int rgb, float alpha) {
         float soft = 1f / client.getWindow().getScaleFactor(); // eine Bildschirm-Pixelbreite
-        boolean whole = to - from > Math.PI * 2 - 0.01;
-        float[] radii = {Math.max(0, r0 - soft), r0, r1, r1 + soft}, cover = {r0 == 0 ? alpha0 : 0, alpha0, alpha1, 0};
-        int steps = Math.max(6, (int) Math.ceil((to - from) * 16)), cols = whole ? steps : steps + 2, at = 0;
+        float[] radii = {Math.max(0, r0 - soft), r0, r1, r1 + soft}, cover = {0, alpha, alpha, 0};
+        int steps = Math.max(6, (int) Math.ceil((to - from) * 16)), cols = steps + 2, at = 0;
         float[] quads = new float[cols * 3 * 28];
         for (int s = 0; s < cols; s++) for (int r = 0; r < 3; r++) for (int c = 0; c < 4; c++) {
             int col = s + (c == 1 || c == 2 ? 1 : 0), row = r + (c > 1 ? 1 : 0);
             float radius = radii[row], fade = cover[row];
-            double angle;
-            if (whole) angle = from + (to - from) * col / steps;
-            else {
-                boolean edge = col == 0 || col == cols; // äußerste Spalte läuft auf null aus
-                double inset = (edge ? 0.75 : 0.75 + soft) / Math.max(1, radius), a = from + inset, b = to - inset;
-                angle = a + (b - a) * Math.max(0, Math.min(steps, col - 1)) / steps;
-                if (edge) fade = 0;
-            }
+            boolean edge = col == 0 || col == cols; // äußerste Spalte läuft auf null aus
+            double inset = (edge ? 0.75 : 0.75 + soft) / Math.max(1, radius), a = from + inset, b = to - inset, angle = a + (b - a) * Math.max(0, Math.min(steps, col - 1)) / steps;
+            if (edge) fade = 0;
             quads[at] = cx + (float) Math.cos(angle) * radius;
             quads[at + 1] = cy + (float) Math.sin(angle) * radius;
-            quads[at + 3] = Float.intBitsToFloat(row < 2 ? rgb0 : rgb1);
+            quads[at + 3] = Float.intBitsToFloat(rgb);
             quads[at + 4] = fade;
             quads[at + 5] = quads[at + 6] = 0.9375f; // Mitte der größten Scheibe: deckend weiß
             at += 7;
@@ -359,6 +358,10 @@ final class SwapWheelScreen extends Screen {
             edit = true; // Rad bleibt offen: sonst träfe das Loslassen die nachgerückte Sorte, und im Inventar lässt es sich zurückholen
             toggle(sorts.get(at).stack);
         } else if (edit) bind(click.x(), click.y());
+        else if (click.button() == 0 && aimed(click.x(), click.y()) >= sorts.size() && Math.abs(Math.hypot(click.x() - centerX(), click.y() - height / 2f) - (inner() + outer()) / 2) < (outer() - inner()) / 2) {
+            Sounds.ui("open", client.options.getSoundVolume(net.minecraft.sound.SoundCategory.MASTER));
+            edit = true; // Klick genau auf ein freies Feld; Loslassen der Taste darüber tut nichts
+        }
         else choose();
         return true;
     }
@@ -370,7 +373,7 @@ final class SwapWheelScreen extends Screen {
         if (stack.isEmpty() && at >= 0 && at < sorts.size()) stack = sorts.get(at).stack;
         if (!stack.isEmpty()) toggle(stack);
         else if (at < 0 && !(x >= panelX() && x < panelX() + PANEL_W && y >= panelY() && y < panelY() + PANEL_H)
-            && Math.hypot(x - centerX(), y - height / 2f) > OUTER + 8) close();
+            && Math.hypot(x - centerX(), y - height / 2f) > outer() + 8) close();
     }
 
     private void toggle(ItemStack stack) {
@@ -384,7 +387,7 @@ final class SwapWheelScreen extends Screen {
         MinecraftClient client = MinecraftClient.getInstance();
         // Zeiger von jetzt, nicht vom letzten Bild: schnelle Bewegung und sofort loslassen trifft trotzdem
         int at = aimed(client.mouse.getScaledX(client.getWindow()), client.mouse.getScaledY(client.getWindow()));
-        Sort sort = at < 0 ? null : sorts.get(at);
+        Sort sort = at < 0 || at >= sorts.size() ? null : sorts.get(at);
         close();
         if (sort != null && sort.count > 0) pick(client, sort.stack);
     }

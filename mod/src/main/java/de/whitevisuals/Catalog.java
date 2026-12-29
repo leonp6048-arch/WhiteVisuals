@@ -25,12 +25,11 @@ public final class Catalog {
         new Bundle("tnt", "effects", List.of("tnttimer", "tntwave")),
         new Bundle("health", "effects", List.of("healthhearts", "healthbar")),
         new Bundle("blocks", "effects", List.of("blockoutline", "blockoverlay")),
-        new Bundle("potion", "hud", List.of("potions", "effectnotify")),
-        new Bundle("armour", "hud", List.of("armorhud", "armorwarn")),
-        new Bundle("speeds", "hud", List.of("speed", "speeddial")),
-        new Bundle("inv", "hud", List.of("inventory", "invstyle", "chestview", "hotbar")),
+        new Bundle("widgets", "hud", List.of("island", "watermark", "keystrokes", "hotkeys", "armorhud", "armorwarn", "cooldowns", "potions", "effectnotify", "targethud", "inventory", "itemcounter", "notifications",
+            "enchants", "compass", "coords", "speed", "speeddial", "cps", "hitcounter", "streak", "totems", "debuginfo", "fpsgraph", "playtime", "date", "countdown", "jumps", "lookat", "paperdoll",
+            "statusbars", "bossbar", "scoreboard", "scoreboardhp")),
+        new Bundle("inv", "hud", List.of("invstyle", "chestview", "hotbar")),
         new Bundle("names", "hud", List.of("nametags", "selfnametag")),
-        new Bundle("boards", "hud", List.of("scoreboard", "scoreboardhp")),
         new Bundle("skies", "world", List.of("sky", "nosky")),
         new Bundle("fogs", "world", List.of("fog", "fogdistance", "fogglow", "fogblur")),
         new Bundle("wet", "world", List.of("weather", "wetworld")),
@@ -293,7 +292,7 @@ public final class Catalog {
 
         module("sky", "world", color("sky.color", "#1a1440"),
             choice("sky.time", "night", "server", "sunrise", "day", "sunset", "night", "cycle"),
-            choice("sky.preset", "saturn", "none", "saturn", "aurora", "nebula", "galaxy", "dusk", "lava", "space", "halloween", "skglass", "starlight", "twilight", "golden", "cyber", "void", "eclipse", "sunsetfade", "ocean", "candy", "toxic", "ember", "polar", "frostdawn", "storm", "rift", "pulsar", "pearl", "cloudyhorizon", "juice", "origin", "cloudnebula", "moonlit", "ionveil", "magnetstorm"), slider("sky.size", 100, 50, 200), slider("sky.softness", 50, 0, 100),
+            choice("sky.preset", "saturn", "none", "saturn", "aurora", "nebula", "galaxy", "dusk", "lava", "space", "halloween", "skglass", "starlight", "twilight", "golden", "cyber", "void", "eclipse", "sunsetfade", "ocean", "candy", "toxic", "ember", "polar", "frostdawn", "storm", "rift", "pulsar", "pearl", "cloudyhorizon", "juice", "origin", "cloudnebula", "moonlit", "ionveil", "magnetstorm", "skthunder", "skcrimson", "sksakura", "skjade"), toggle("sky.sklightning", true), slider("sky.size", 100, 50, 200), slider("sky.softness", 50, 0, 100),
             toggle("sky.custom", false), color("sky.primary", "#ffffff"), color("sky.secondary", "#8fb4ff"), slider("sky.speed", 100, 0, 300),
             slider("sky.brightness", 80, 10, 150), slider("sky.contrast", 50, 0, 100), slider("sky.fade", 1500, 0, 6000),
             color("sky.tint", "#ffffff"), slider("sky.tintstrength", 0, 0, 100), slider("sky.saturation", 100, 0, 200), slider("sky.stars", 100, 0, 200),
@@ -411,7 +410,7 @@ public final class Catalog {
             toggle("outline.rainbow", false), slider("outline.rainbowspeed", 100, 20, 400));
 
         module("zoom", "extra", key("zoom.hold", 67), slider("zoom.level", 4, 2, 10), toggle("zoom.scroll", true), toggle("zoom.sensitivity", true), toggle("zoom.cinematic", false));
-        module("freelook", "extra", key("freelook.hold", 342), slider("freelook.return", 100, 30, 300));
+        module("freelook", "extra", key("freelook.hold", 342), choice("freelook.flmode", "flhold", "flhold", "fltoggle"), slider("freelook.fldistance", 5, 2, 12), slider("freelook.flsmooth", 35, 0, 100), toggle("freelook.flscroll", true), slider("freelook.return", 100, 30, 300));
         module("shulker", "extra", key("shulker.hold", 340), toggle("shulker.needshift", true), toggle("shulker.ground", true), toggle("shulker.hands", false));
         // Shift + linke Maustaste gedrückt über Fächer ziehen: jedes Fach einmal wie Shift-Klick
         module("fastxp", "extra", slider("fastxp.rate", 2, 1, 4), key("fastxp.hold", 0));

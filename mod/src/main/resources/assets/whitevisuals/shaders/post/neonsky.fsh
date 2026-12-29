@@ -24,6 +24,10 @@ void main() {
     }
     float cover = max(hidden, clamp(max(sky.r, max(sky.g, sky.b)) * 1.2, 0.0, 1.0));
     if (skyMode() == 8) cover = smoothstep(0.3, 0.75, sky.r); // Tag: Sterne stehen im Blau, nicht in den weißen Bändern
+    if (skyMode() > 8) { // ziehende Wolken decken Sonne, Mond und Sterne zu; davor zucken Blitze
+        cover = hidden = 1.0;
+        sky += bolt(d, time, length(fwidth(d))) * vec3(0.88, 0.92, 1.0);
+    }
     sky += stars(d, skyShare(4), skyShare(5), time, length(fwidth(d))) * (1.0 - cover) * smoothstep(0.0, 0.12, d.y) * min(skyShare(1), 1.0);
     sky = mix(vec3(dot(sky, vec3(0.299, 0.587, 0.114))), sky, skyShare(6));
     sky = mix(sky, sky * raw(12) * 1.15, skyShare(7));

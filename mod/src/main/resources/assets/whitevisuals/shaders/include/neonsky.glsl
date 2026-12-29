@@ -257,6 +257,69 @@ vec3 auroraDay(vec3 d, float size, float time) {
     return -log(1.0 - min(col, vec3(0.985))) / 1.35; // develop macht daraus wieder genau diese Farbe
 }
 
+float smoke(vec2 p) {
+    float sum = 0.0, part = 0.5;
+    for (int i = 0; i < 4; i++) {
+        sum += part * noise(p);
+        p = mat2(1.6, 1.2, -1.2, 1.6) * p + 7.1;
+        part *= 0.5;
+    }
+    return sum / 0.9375;
+}
+
+// Blitz: alle paar Sekunden einer an zufälliger Stelle, mit Nachzucken. x = Stärke, y = Himmelsrichtung, z = Zufallszahl des Einschlags
+vec3 strike(float time) {
+    float cell = floor(time / 4.2), t = time - cell * 4.2 - 2.6 * hash(vec2(cell, 3.7));
+    float power = t < 0.0 ? 0.0 : exp(-t * 6.0) + (t > 0.17 ? 0.8 * exp(-(t - 0.17) * 9.0) : 0.0);
+    return vec3((int(raw(8).b * 255.0 + 0.5) & 4) != 0 ? power : 0.0, 360.0 * hash(vec2(cell, 9.1)), hash(vec2(cell, 27.3)) * 50.0);
+}
+
+// Ziehender Himmel: verwehter Rauch auf einer Ebene über dem Kopf, zum Horizont in Streifen gezogen. kind: 0 Gewitter, 1 Blut, 2 Sakura, 3 Jade
+vec3 flow(vec3 d, float size, float time, int kind) {
+    vec3 dark = vec3(0.036, 0.047, 0.074), middle = vec3(0.165, 0.207, 0.295), light = vec3(0.370, 0.430, 0.550), edge = vec3(0.071, 0.094, 0.137), flash = vec3(0.42, 0.46, 0.95);
+    if (kind == 1) { dark = vec3(0.040, 0.008, 0.014); middle = vec3(0.235, 0.040, 0.050); light = vec3(0.560, 0.150, 0.110); edge = vec3(0.122, 0.039, 0.051); flash = vec3(0.95, 0.35, 0.25); }
+    if (kind == 2) { dark = vec3(0.150, 0.070, 0.150); middle = vec3(0.520, 0.260, 0.400); light = vec3(0.960, 0.680, 0.780); edge = vec3(0.290, 0.165, 0.239); flash = vec3(0.95, 0.65, 0.85); }
+    if (kind == 3) { dark = vec3(0.010, 0.040, 0.045); middle = vec3(0.030, 0.200, 0.170); light = vec3(0.260, 0.560, 0.430); edge = vec3(0.039, 0.122, 0.110); flash = vec3(0.35, 0.95, 0.75); }
+    float t = time * 0.055;
+    vec2 p = d.xz / (max(d.y, 0.0) + 0.15) * 0.92 / size + vec2(t, 0.35 * t);
+    vec2 bend = vec2(smoke(p * 1.1 + vec2(0.6 * t, 0.0)), smoke(p * 1.25 + vec2(5.2, 1.3) - 0.5 * t)) - 0.5;
+    vec2 q = p + bend * 2.3;
+    float body = smoothstep(0.30, 0.68, smoke(q * 1.3 + 0.4 * t)), wisp = smoothstep(0.46, 0.76, smoke(q * vec2(3.4, 2.4) + vec2(3.1, 7.7) - 0.6 * t));
+    vec3 col = mix(mix(dark, middle, body), light, wisp * (0.25 + 0.6 * body));
+    col *= mix(0.42, 1.0, smoothstep(0.28, 0.56, smoke(p * 0.55 - 0.3 * t + 11.0)));
+    vec3 bolt = strike(time);
+    col += flash * bolt.x * exp(-3.2 * (1.0 - dot(d, toward(bolt.y, 16.0)))) * (0.12 + 0.65 * body + 0.35 * wisp);
+    col = mix(edge, col, smoothstep(-0.01, 0.17, d.y));
+    return -log(1.0 - min(col, vec3(0.985))) / 1.35; // develop macht daraus wieder genau diese Farbe
+}
+
+float zigzag(float y, float seed) {
+    float at = floor(y);
+    return mix(hash(vec2(at, seed)), hash(vec2(at + 1.0, seed)), y - at) - 0.5;
+}
+
+float boltPath(float y, float seed) {
+    return zigzag(y * 8.0, seed) * 0.17 + zigzag(y * 27.0, seed + 1.0) * 0.045 + zigzag(y * 80.0, seed + 2.0) * 0.014;
+}
+
+// Der Blitz selbst: gezackter Hauptast mit zwei Seitenästen; pixel = Breite eines Bildpunkts
+float bolt(vec3 d, float time, float pixel) {
+    vec3 s = strike(time);
+    if (s.x < 0.01) return 0.0;
+    vec3 q = frame(d, toward(s.y, 0.0));
+    float top = 0.40 + 0.2 * fract(s.z);
+    if (q.z <= 0.0 || q.y > top || q.y < -0.05) return 0.0;
+    float wide = max(0.0016, 0.8 * pixel), off = abs(q.x - boltPath(q.y, s.z));
+    float sum = exp(-off * off / (wide * wide)) * 1.6 + 0.30 * exp(-off * 55.0);
+    for (int i = 0; i < 2; i++) {
+        float from = top * (0.45 + 0.3 * float(i)), down = from - q.y, length = 0.13 + 0.05 * float(i);
+        if (down < 0.0 || down > length) continue;
+        off = abs(q.x - boltPath(from, s.z) - down * (i == 0 ? 0.85 : -0.7) - boltPath(q.y + 3.0, s.z + 5.0) * 0.35 * min(1.0, down * 20.0));
+        sum += (1.0 - down / length) * (exp(-off * off / (wide * wide)) * 0.9 + 0.12 * exp(-off * 70.0));
+    }
+    return sum * min(1.0, s.x) * smoothstep(top, top - 0.08, q.y);
+}
+
 vec3 skyRay(vec2 uv) {
     vec2 ndc = uv * 2.0 - 1.0;
     return normalize(vec3(axis(0), axis(1), axis(2)) + ndc.x * vec3(axis(3), axis(4), axis(5)) + ndc.y * vec3(axis(6), axis(7), axis(8)));

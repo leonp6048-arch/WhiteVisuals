@@ -80,7 +80,7 @@ public final class Visuals {
     public static void fogColor(Vector4f color) {
         if (!on("fog") && !skyOn()) return;
         // Nur Himmel an: der Horizont nimmt die etwas hellere Himmelsfarbe, sonst steht ein dunkler Himmel über hellem Nebel (harte Kante)
-        int rgb = on("fog") ? settings.color("fog.fog") : on(DAY) ? Ui.mix(settings.color("auroraday.color"), 0xFFFFFF, 0.8f) : NeonSky.is(settings.get("sky.preset")) ? 0 : Ui.mix(skyColor(), 0xFFFFFF, settings.get("sky.preset").equals("frostdawn") ? 0.42f : 0.14f);
+        int rgb = on("fog") ? settings.color("fog.fog") : on(DAY) ? Ui.mix(settings.color("auroraday.color"), 0xFFFFFF, 0.8f) : NeonSky.is(settings.get("sky.preset")) ? NeonSky.horizon(settings) : Ui.mix(skyColor(), 0xFFFFFF, settings.get("sky.preset").equals("frostdawn") ? 0.42f : 0.14f);
         color.set(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, color.w);
     }
 
@@ -229,6 +229,11 @@ public final class Visuals {
     /** Für den Spieltest: Benachrichtigung wie nach einem Tastendruck, Auswahlrad öffnen */
     public static void testToggle(String module, boolean on) {
         Hud.toggled(module, on);
+    }
+
+    /** Unschärfe unter dem Auswahlrad: nur hinter seinen Feldern */
+    public static boolean wheelGlass(net.minecraft.client.MinecraftClient client, net.minecraft.client.util.memory.ObjectAllocator pool) {
+        return client.currentScreen instanceof SwapWheelScreen wheel && wheel.glass(pool);
     }
 
     public static void testWheel() {
@@ -436,6 +441,7 @@ public final class Visuals {
         long now = System.currentTimeMillis();
         if (third && !wasThird) thirdSince = now;
         wasThird = third;
+        if (FreeLook.active()) return FreeLook.distance();
         boolean custom = on("camera");
         boolean smooth = on("animations") && settings.on("animations.perspective");
         if (!custom && !smooth) return 0;
@@ -452,7 +458,7 @@ public final class Visuals {
     }
 
     public static float cameraOffset() {
-        return on("camera") ? settings.number("camera.offset") / 10f : 0;
+        return on("camera") && !(FreeLook.active() && FreeLook.fromEye()) ? settings.number("camera.offset") / 10f : 0;
     }
 
     private static net.minecraft.util.math.Vec3d lastEye, shownCamera, teleportFrom;
@@ -1156,6 +1162,7 @@ public final class Visuals {
 
     /** Mausrad während des Zooms: Stufe ändern statt Schnellleiste wechseln */
     public static boolean scrollZoom(double amount) {
+        if (FreeLook.scroll(amount)) return true;
         if (zoomGoal <= 1 || amount == 0 || !settings.on("zoom.scroll")) return false;
         scrolled = Math.max(1.5f, Math.min(40f, zoomGoal * (amount > 0 ? 1.18f : 1 / 1.18f)));
         zoomGoal = scrolled;

@@ -53,6 +53,7 @@ abstract class GameRendererMixin {
     @Inject(method = "renderBlur", at = @At("HEAD"), cancellable = true)
     private void whitevisuals$panelBlur(CallbackInfo info) {
         if (client.currentScreen instanceof de.whitevisuals.MenuScreen menu && menu.blurPanels(pool)) info.cancel();
+        if (Visuals.wheelGlass(client, pool)) info.cancel();
     }
 
     // Vor dem Leeren der Tiefe für die Hand: mit Iris steht die Hand hier noch im Tiefenpuffer
