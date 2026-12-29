@@ -25,7 +25,8 @@ abstract class CullMixin {
             return;
         }
         float limit = Visuals.entityDistance();
-        if (limit > 0 && info.getReturnValue() && !(entity instanceof PlayerEntity) && entity.squaredDistanceTo(x, y, z) > limit * limit) {
+        if (limit > 0 && info.getReturnValue() && !(entity instanceof PlayerEntity) && entity.squaredDistanceTo(x, y, z) > limit * limit
+            || info.getReturnValue() && de.whitevisuals.Occlusion.hides(entity, x, y, z)) {
             info.setReturnValue(false);
         }
     }

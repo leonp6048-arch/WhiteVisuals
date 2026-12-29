@@ -4,7 +4,7 @@ import net.minecraft.client.gui.DrawContext;
 
 /**
  * Schnellleiste und Erfahrungsleiste. Modul „hotbar“: Stil, Größe und Rundung der Fächer, Deckkraft, Farbe.
- * Ohne das Modul zeichnet das Spiel sie selbst, im hellen Modus steht dort die rosa Leiste.
+ * Ohne das Modul zeichnet das Spiel sie selbst.
  */
 public final class Blossom {
     private Blossom() {}
@@ -20,7 +20,7 @@ public final class Blossom {
 
     /** Gewählter Stil oder null = Spiel zeichnet selbst */
     private static String style() {
-        String style = on() ? Visuals.settings.get("hotbar.style") : Ui.lightOn() ? "sakura" : "hbgame";
+        String style = on() ? Visuals.settings.get("hotbar.style") : "hbgame";
         if (style.equals("hbauto")) style = Ui.lightOn() ? "sakura" : "glass";
         return style.equals("hbgame") ? null : style;
     }

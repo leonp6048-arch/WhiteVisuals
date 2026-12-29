@@ -727,7 +727,8 @@ public final class Visuals {
      * Motion Blur aus der Kameradrehung: Drehung seit dem letzten Bild, auf 1/60 s umgerechnet (gleich stark bei 30 und 240 FPS)
      * und über ~40 ms geglättet, damit es nicht zuckt. Ohne Drehung läuft der Shader gar nicht.
      */
-    private static void motionBlur(net.minecraft.client.MinecraftClient client, net.minecraft.client.util.memory.ObjectAllocator pool) {
+    /** Drehung seit dem letzten Bild; false, wenn die Kamera ruht und nichts zu verwischen ist */
+    private static boolean motionParams(net.minecraft.client.MinecraftClient client) {
         long now = System.nanoTime();
         float raw = motionFrame == 0 ? 1 / 60f : Math.max(1 / 1000f, Math.min(0.1f, (now - motionFrame) / 1e9f));
         motionFrame = now;
@@ -739,7 +740,7 @@ public final class Visuals {
             motionTurn.zero();
             motionDt = 1 / 60f;
             motionSeen = true;
-            return;
+            return false;
         }
         org.joml.Quaternionf delta = new org.joml.Quaternionf(motionLast).conjugate().mul(rotation);
         motionLast.set(rotation);
@@ -753,10 +754,10 @@ public final class Visuals {
         }
         motionTurn.lerp(turn, 1 - (float) Math.exp(-raw / 0.05f)); // weich an und weich aus
         if (!Float.isFinite(motionTurn.x) || !Float.isFinite(motionTurn.y) || !Float.isFinite(motionTurn.z)) motionTurn.zero();
-        if (motionTurn.length() < 2e-4f) return;
+        if (motionTurn.length() < 2e-4f) return false;
         double tan = Math.tan(Math.toRadians(client.options.getFov().getValue()) / 2);
         float aspect = client.getWindow().getFramebufferWidth() / (float) Math.max(1, client.getWindow().getFramebufferHeight());
-        MOTION.render(client, pool, signed(motionTurn.x), signed(motionTurn.y), signed(motionTurn.z), PostShader.share(tan / 4), PostShader.share(aspect / 4));
+        return MOTION.params(client, signed(motionTurn.x), signed(motionTurn.y), signed(motionTurn.z), PostShader.share(tan / 4), PostShader.share(aspect / 4));
     }
 
     /** ±0,25 rad auf 16 Bit */
@@ -1272,6 +1273,20 @@ public final class Visuals {
         return on("optimizations") ? settings.number("optimizations.distance") * (optimizeLevel() == 3 ? 0.6f : 1) : 0;
     }
 
+    /** Optimierung: so viele Chunks höchstens zeichnen; 0 = aus */
+    public static int viewLimit() {
+        return on("optimizations") ? Math.round(settings.number("optimizations.optview")) : 0;
+    }
+
+    /** Optimierung: Bild-Effekte ab dieser Stufe weglassen */
+    private static boolean savesFx(int level) {
+        return settings.on("optimizations.optfx") && optimizeLevel() >= level;
+    }
+
+    static boolean occlusion() {
+        return on("optimizations") && settings.on("optimizations.optcull");
+    }
+
     public static float soundFactor(String path) {
         if (!on("sounds")) return 1;
         if (path.contains("explode") || path.contains("explosion")) return settings.number("sounds.explosions") / 100f;
@@ -1434,7 +1449,8 @@ public final class Visuals {
             }
         }
         boolean seasons = !season().equals("off"), summer = season().equals("summer");
-        boolean haze = on("heathaze") && heat > 0.01f, motion = on("motionblur");
+        boolean haze = on("heathaze") && heat > 0.01f && !savesFx(3), blur = on("motionblur") && !savesFx(2), motion = blur && motionParams(client);
+        if (!blur) motionSeen = false; // beim Wiedereinschalten nicht die ganze Drehung seit dem Ausschalten verwischen
         int grade = gradeSetup();
         // Jahreszeit direkt vor dem Bildlook: beide in einer Kette (ein Rückkopieren ins Bild weniger), Ergebnis gleich
         boolean colorgrade = on("colorgrade") || on("betterminecraft");
@@ -1448,14 +1464,13 @@ public final class Visuals {
             HEAT.render(client, pool, (PostShader.byteOf(heat * settings.number("heathaze.strength") / 100f) << 16)
                 | (PostShader.byteOf(settings.number("heathaze.speed") / 200f) << 8) | PostShader.byteOf(settings.number("heathaze.height") / 100f), PostShader.clock());
         }
-        if (motion) motionBlur(client, pool);
-        else motionSeen = false; // beim Wiedereinschalten nicht die ganze Drehung seit dem Ausschalten verwischen
+        if (motion) MOTION.run(client, pool);
         if (colorgrade) {
             COLORGRADE.render(client, pool, rgb(half("exposure"), half("contrast"), half("saturation")), rgb(half("vibrance"), half("gamma"), half("temperature")),
                 rgb(half("tint"), extra("sharpness"), extra("vignette")),
                 rgb(on("colorgrade") ? settings.number("colorgrade.strength") / 100f : 1, 0, 0));
         }
-        if (on("bloom")) BLOOM.render(client, pool, rgb(settings.number("bloom.strength") / 100f, settings.number("bloom.bloomfrom") / 100f, settings.number("bloom.radius") / 100f));
+        if (on("bloom") && !savesFx(3)) BLOOM.render(client, pool, rgb(settings.number("bloom.strength") / 100f, settings.number("bloom.bloomfrom") / 100f, settings.number("bloom.radius") / 100f));
         if (grade >= 0) GRADE.render(client, pool, grade, PostShader.clock());
         if (on("hiteffect") && lensAt != null) hitLens(client, pool);
         if (heatAt != null && System.currentTimeMillis() - heatSeen < 150 && heatStrength > 0.01f) targetHeat(client, pool);
@@ -1544,7 +1559,7 @@ public final class Visuals {
 
     private static final PostShader WORLDTINT = new PostShader("worldtint"), LOWTINT = new PostShader("lowtint");
     private static final PostShader COLORGRADE = new PostShader("colorgrade"), BLOOM = new PostShader("bloom"), FOGGLOW = new PostShader("fogglow"), FOGBLUR = new PostShader("fogblur"),
-        ATMOSPHERE = new PostShader("atmosphere"), FOG = new PostShader("fog"), WETWORLD = new PostShader("wetworld");
+        ATMOSPHERE = new PostShader("atmosphere"), FOGGLOW_ATMOSPHERE = new PostShader("fogglow_atmosphere"), FOG = new PostShader("fog"), WETWORLD = new PostShader("wetworld");
 
     /** Regler 0..200 (100 = unverändert) als Anteil 0..1 */
     /** 0,5 = neutral; Farbkorrektur und Better Minecraft teilen sich einen Durchgang, ihre Änderungen zählen zusammen */
@@ -1611,14 +1626,14 @@ public final class Visuals {
             rgb(far(client), viewDistance(client), (Math.max(-1, Math.min(2, horizon)) + 1) / 3));
     }
 
-    private static void fogGlow(net.minecraft.client.MinecraftClient client, net.minecraft.client.util.memory.ObjectAllocator pool) {
-        FOGGLOW.render(client, pool, settings.color("fogglow.color"),
+    private static boolean fogGlow(net.minecraft.client.MinecraftClient client) {
+        return FOGGLOW.params(client, settings.color("fogglow.color"),
             rgb(settings.number("fogglow.start") / 100f, settings.number("fogglow.distance") / 100f, settings.number("fogglow.glow") / 100f),
             rgb(settings.number("fogglow.softness") / 100f, far(client), viewDistance(client)));
     }
 
     /** Sonne aus der Tageszeit (geht im Osten auf, mittags oben), auf den Bildschirm gerechnet; Dunst und Strahlen */
-    private static void atmosphere(net.minecraft.client.MinecraftClient client, net.minecraft.client.util.memory.ObjectAllocator pool) {
+    private static boolean atmosphere(net.minecraft.client.MinecraftClient client) {
         var camera = client.gameRenderer.getCamera();
         String season = season();
         double angle = sunAngle + Math.PI / 2;
@@ -1672,7 +1687,7 @@ public final class Visuals {
         float motes = settings.number("atmosphere.bokeh") / 100f;
         if (climate != 0) motes *= Math.min(1.4f, settings.number("seasons." + season + "particles") / 40f);
         double yaw = camera.getYaw() / 360.0;
-        ATMOSPHERE.render(client, pool, haze, rays, PostShader.share((Math.max(-1, Math.min(2, sx)) + 1) / 3) | climate | (night ? 8 : 0),
+        return ATMOSPHERE.params(client, haze, rays, PostShader.share((Math.max(-1, Math.min(2, sx)) + 1) / 3) | climate | (night ? 8 : 0),
             PostShader.share((Math.max(-1, Math.min(2, sy)) + 1) / 3) | ground,
             rgb(density, settings.number("atmosphere.height") / 100f, strength),
             rgb((float) (Math.sin(-pitch) * 0.5 + 0.5), tan / 2, visible ? 1 : 0),
@@ -1714,9 +1729,9 @@ public final class Visuals {
     private static int gradeSetup() {
         if (!on("shader")) {
             // Vanilla Plus: weicher Film-Look mit leichtem Leuchten und Kantenglättung
-            if (!plus() && on("betterminecraft") && settings.on("betterminecraft.bmglow") && !HandShader.irisPack())
+            if (!plus() && !savesFx(2) && on("betterminecraft") && settings.on("betterminecraft.bmglow") && !HandShader.irisPack())
                 return (5 << 16) | (PostShader.byteOf(Math.min(1, 0.7f * settings.number("betterminecraft.strength") / 100f)) << 8) | 255;
-            return plus() ? (5 << 16) | (PostShader.byteOf(settings.number("vanillaplus.strength") / 100f) << 8) | 255 : -1;
+            return plus() && !savesFx(2) ? (5 << 16) | (PostShader.byteOf(settings.number("vanillaplus.strength") / 100f) << 8) | 255 : -1;
         }
         int mode = switch (settings.get("shader.mode")) {
             case "cinema" -> 1;
@@ -1739,13 +1754,17 @@ public final class Visuals {
             if (skyOn() && HandShader.irisPack() && NeonSky.is(skyPreset())) NeonSky.render(settings, 1);
             if (on("wetworld") && (!settings.on("wetworld.rainonly") || client.world.getRainGradient(1) > 0.2f)) wetWorld(client, pool);
             if ((on("fog") || on("fogdistance")) && HandShader.irisPack()) packFog(client, pool);
-            if (on("fogglow")) fogGlow(client, pool);
+            boolean glow = on("fogglow") && !savesFx(3) && fogGlow(client);
+            boolean air = (on("atmosphere") && !savesFx(3) || !season().equals("off")) && atmosphere(client);
+            // beide in einer Kette (ein Rückkopieren ins Bild weniger), Ergebnis gleich
+            if (glow && air && jumpWaves.isEmpty() && !on("fogblur") && FOGGLOW_ATMOSPHERE.run(client, pool)) glow = air = false;
+            if (glow) FOGGLOW.run(client, pool);
             for (JumpWave wave : jumpWaves) jumpWave(client, pool, wave);
             jumpWaves.clear();
             if (on("fogblur")) FOGBLUR.render(client, pool,
                 rgb(settings.number("fogblur.blurstart") / 100f, settings.number("fogblur.blurlength") / 100f, settings.number("fogblur.strength") / 100f),
                 rgb(settings.on("fogblur.blursky") ? 1 : 0, far(client), viewDistance(client)));
-            if (on("atmosphere") || !season().equals("off")) atmosphere(client, pool);
+            if (air) ATMOSPHERE.run(client, pool);
         }
         if (handShader != null && HandShader.irisPack()) handShader.render(client, pool, true);
     }

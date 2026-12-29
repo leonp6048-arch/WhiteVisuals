@@ -14,7 +14,7 @@ out vec4 fragColor;
 
 void main() {
     vec4 base = texture(InSampler, texCoord);
-    if (texture(InDepthSampler, texCoord).r < 1.0) { fragColor = base; return; }
+    if (texture(InDepthSampler, texCoord).r < 1.0) discard; // sky_copy lässt die Welt ebenfalls aus
     vec3 d = skyRay(texCoord);
     float time = skyTime(), hidden = 0.0;
     vec3 sky = skyMode() == 0 ? develop(blackHole(d, skyShare(3), time, hidden)) : texture(GlowSampler, texCoord).rgb;

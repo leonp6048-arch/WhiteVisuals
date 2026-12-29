@@ -1,282 +1,325 @@
 {
-    "targets": {
-        "swap": {},
-        "mask": {
-            "width": 192,
-            "height": 108
-        },
-        "cover": {
-            "width": 640,
-            "height": 360
-        },
-        "wide": {
-            "width": 192,
-            "height": 108
-        },
-        "near": {
-            "width": 192,
-            "height": 108
-        },
-        "half": {
-            "width": 640,
-            "height": 360
-        },
-        "soft": {
-            "width": 640,
-            "height": 360
-        }
+  "targets": {
+    "swap": {},
+    "mask": {
+      "width": 192,
+      "height": 108
     },
-    "passes": [
+    "cover": {
+      "width": 640,
+      "height": 360
+    },
+    "wide": {
+      "width": 192,
+      "height": 108
+    },
+    "near": {
+      "width": 192,
+      "height": 108
+    },
+    "half": {
+      "width": 640,
+      "height": 360
+    },
+    "soft": {
+      "width": 640,
+      "height": 360
+    },
+    "opal": {
+      "width": 960,
+      "height": 540
+    }
+  },
+  "passes": [
+    {
+      "vertex_shader": "minecraft:core/screenquad",
+      "fragment_shader": "whitevisuals:post/hand_mask",
+      "inputs": [
         {
-            "vertex_shader": "minecraft:core/screenquad",
-            "fragment_shader": "whitevisuals:post/hand_mask",
-            "inputs": [
-                {
-                    "sampler_name": "InDepth",
-                    "target": "minecraft:main",
-                    "use_depth_buffer": true
-                },
-                {
-                    "sampler_name": "Params",
-                    "location": "whitevisuals:hand_fire_params",
-                    "width": 8,
-                    "height": 1,
-                    "bilinear": false
-                }
-            ],
-            "output": "mask"
+          "sampler_name": "InDepth",
+          "target": "minecraft:main",
+          "use_depth_buffer": true
         },
         {
-            "vertex_shader": "minecraft:core/screenquad",
-            "fragment_shader": "whitevisuals:post/hand_soft",
-            "inputs": [
-                {
-                    "sampler_name": "InDepth",
-                    "target": "minecraft:main",
-                    "use_depth_buffer": true
-                },
-                {
-                    "sampler_name": "Params",
-                    "location": "whitevisuals:hand_fire_params",
-                    "width": 8,
-                    "height": 1,
-                    "bilinear": false
-                }
-            ],
-            "output": "cover"
-        },
-        {
-            "vertex_shader": "minecraft:core/screenquad",
-            "fragment_shader": "whitevisuals:post/hand_spread",
-            "inputs": [
-                {
-                    "sampler_name": "In",
-                    "target": "mask"
-                },
-                {
-                    "sampler_name": "Screen",
-                    "target": "minecraft:main"
-                },
-                {
-                    "sampler_name": "Params",
-                    "location": "whitevisuals:hand_fire_params",
-                    "width": 8,
-                    "height": 1,
-                    "bilinear": false
-                }
-            ],
-            "output": "wide",
-            "uniforms": {
-                "SpreadConfig": [
-                    {
-                        "name": "Axis",
-                        "type": "vec2",
-                        "value": [
-                            1.0,
-                            0.0
-                        ]
-                    }
-                ]
-            }
-        },
-        {
-            "vertex_shader": "minecraft:core/screenquad",
-            "fragment_shader": "whitevisuals:post/hand_spread",
-            "inputs": [
-                {
-                    "sampler_name": "In",
-                    "target": "wide"
-                },
-                {
-                    "sampler_name": "Screen",
-                    "target": "minecraft:main"
-                },
-                {
-                    "sampler_name": "Params",
-                    "location": "whitevisuals:hand_fire_params",
-                    "width": 8,
-                    "height": 1,
-                    "bilinear": false
-                }
-            ],
-            "output": "near",
-            "uniforms": {
-                "SpreadConfig": [
-                    {
-                        "name": "Axis",
-                        "type": "vec2",
-                        "value": [
-                            0.0,
-                            1.0
-                        ]
-                    }
-                ]
-            }
-        },
-        {
-            "vertex_shader": "minecraft:core/screenquad",
-            "fragment_shader": "whitevisuals:post/soft_blur",
-            "inputs": [
-                {
-                    "sampler_name": "In",
-                    "target": "cover",
-                    "bilinear": true
-                },
-                {
-                    "sampler_name": "Screen",
-                    "target": "minecraft:main"
-                },
-                {
-                    "sampler_name": "Params",
-                    "location": "whitevisuals:hand_fire_params",
-                    "width": 8,
-                    "height": 1,
-                    "bilinear": false
-                }
-            ],
-            "output": "half",
-            "uniforms": {
-                "SoftConfig": [
-                    {
-                        "name": "Axis",
-                        "type": "vec2",
-                        "value": [
-                            1.0,
-                            0.0
-                        ]
-                    },
-                    {
-                        "name": "Kind",
-                        "type": "float",
-                        "value": 0.0
-                    }
-                ]
-            }
-        },
-        {
-            "vertex_shader": "minecraft:core/screenquad",
-            "fragment_shader": "whitevisuals:post/soft_blur",
-            "inputs": [
-                {
-                    "sampler_name": "In",
-                    "target": "half",
-                    "bilinear": true
-                },
-                {
-                    "sampler_name": "Screen",
-                    "target": "minecraft:main"
-                },
-                {
-                    "sampler_name": "Params",
-                    "location": "whitevisuals:hand_fire_params",
-                    "width": 8,
-                    "height": 1,
-                    "bilinear": false
-                }
-            ],
-            "output": "soft",
-            "uniforms": {
-                "SoftConfig": [
-                    {
-                        "name": "Axis",
-                        "type": "vec2",
-                        "value": [
-                            0.0,
-                            1.0
-                        ]
-                    },
-                    {
-                        "name": "Kind",
-                        "type": "float",
-                        "value": 0.0
-                    }
-                ]
-            }
-        },
-        {
-            "vertex_shader": "minecraft:core/screenquad",
-            "fragment_shader": "whitevisuals:post/hand",
-            "inputs": [
-                {
-                    "sampler_name": "In",
-                    "target": "minecraft:main"
-                },
-                {
-                    "sampler_name": "InDepth",
-                    "target": "minecraft:main",
-                    "use_depth_buffer": true
-                },
-                {
-                    "sampler_name": "Near",
-                    "target": "near",
-                    "bilinear": true
-                },
-                {
-                    "sampler_name": "Soft",
-                    "target": "soft",
-                    "bilinear": true
-                },
-                {
-                    "sampler_name": "Params",
-                    "location": "whitevisuals:hand_fire_params",
-                    "width": 8,
-                    "height": 1,
-                    "bilinear": false
-                },
-                {
-                    "sampler_name": "Behind",
-                    "location": "whitevisuals:hand_behind",
-                    "width": 1,
-                    "height": 1,
-                    "bilinear": true
-                }
-            ],
-            "output": "swap"
-        },
-        {
-            "vertex_shader": "minecraft:core/screenquad",
-            "fragment_shader": "minecraft:post/blit",
-            "inputs": [
-                {
-                    "sampler_name": "In",
-                    "target": "swap"
-                }
-            ],
-            "output": "minecraft:main",
-            "uniforms": {
-                "BlitConfig": [
-                    {
-                        "name": "ColorModulate",
-                        "type": "vec4",
-                        "value": [
-                            1.0,
-                            1.0,
-                            1.0,
-                            1.0
-                        ]
-                    }
-                ]
-            }
+          "sampler_name": "Params",
+          "location": "whitevisuals:hand_fire_params",
+          "width": 8,
+          "height": 1,
+          "bilinear": false
         }
-    ]
+      ],
+      "output": "mask"
+    },
+    {
+      "vertex_shader": "minecraft:core/screenquad",
+      "fragment_shader": "whitevisuals:post/hand_soft",
+      "inputs": [
+        {
+          "sampler_name": "InDepth",
+          "target": "minecraft:main",
+          "use_depth_buffer": true
+        },
+        {
+          "sampler_name": "Params",
+          "location": "whitevisuals:hand_fire_params",
+          "width": 8,
+          "height": 1,
+          "bilinear": false
+        }
+      ],
+      "output": "cover"
+    },
+    {
+      "vertex_shader": "minecraft:core/screenquad",
+      "fragment_shader": "whitevisuals:post/hand_spread",
+      "inputs": [
+        {
+          "sampler_name": "In",
+          "target": "mask"
+        },
+        {
+          "sampler_name": "Screen",
+          "target": "minecraft:main"
+        },
+        {
+          "sampler_name": "Params",
+          "location": "whitevisuals:hand_fire_params",
+          "width": 8,
+          "height": 1,
+          "bilinear": false
+        }
+      ],
+      "output": "wide",
+      "uniforms": {
+        "SpreadConfig": [
+          {
+            "name": "Axis",
+            "type": "vec2",
+            "value": [
+              1.0,
+              0.0
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "vertex_shader": "minecraft:core/screenquad",
+      "fragment_shader": "whitevisuals:post/hand_spread",
+      "inputs": [
+        {
+          "sampler_name": "In",
+          "target": "wide"
+        },
+        {
+          "sampler_name": "Screen",
+          "target": "minecraft:main"
+        },
+        {
+          "sampler_name": "Params",
+          "location": "whitevisuals:hand_fire_params",
+          "width": 8,
+          "height": 1,
+          "bilinear": false
+        }
+      ],
+      "output": "near",
+      "uniforms": {
+        "SpreadConfig": [
+          {
+            "name": "Axis",
+            "type": "vec2",
+            "value": [
+              0.0,
+              1.0
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "vertex_shader": "minecraft:core/screenquad",
+      "fragment_shader": "whitevisuals:post/soft_blur_hand",
+      "inputs": [
+        {
+          "sampler_name": "In",
+          "target": "cover",
+          "bilinear": true
+        },
+        {
+          "sampler_name": "Screen",
+          "target": "minecraft:main"
+        },
+        {
+          "sampler_name": "Params",
+          "location": "whitevisuals:hand_fire_params",
+          "width": 8,
+          "height": 1,
+          "bilinear": false
+        },
+        {
+          "sampler_name": "Near",
+          "target": "near",
+          "bilinear": true
+        }
+      ],
+      "output": "half",
+      "uniforms": {
+        "SoftConfig": [
+          {
+            "name": "Axis",
+            "type": "vec2",
+            "value": [
+              1.0,
+              0.0
+            ]
+          },
+          {
+            "name": "Kind",
+            "type": "float",
+            "value": 0.0
+          }
+        ]
+      }
+    },
+    {
+      "vertex_shader": "minecraft:core/screenquad",
+      "fragment_shader": "whitevisuals:post/soft_blur_hand",
+      "inputs": [
+        {
+          "sampler_name": "In",
+          "target": "half",
+          "bilinear": true
+        },
+        {
+          "sampler_name": "Screen",
+          "target": "minecraft:main"
+        },
+        {
+          "sampler_name": "Params",
+          "location": "whitevisuals:hand_fire_params",
+          "width": 8,
+          "height": 1,
+          "bilinear": false
+        },
+        {
+          "sampler_name": "Near",
+          "target": "near",
+          "bilinear": true
+        }
+      ],
+      "output": "soft",
+      "uniforms": {
+        "SoftConfig": [
+          {
+            "name": "Axis",
+            "type": "vec2",
+            "value": [
+              0.0,
+              1.0
+            ]
+          },
+          {
+            "name": "Kind",
+            "type": "float",
+            "value": 0.0
+          }
+        ]
+      }
+    },
+    {
+      "vertex_shader": "minecraft:core/screenquad",
+      "fragment_shader": "whitevisuals:post/hand_opal",
+      "inputs": [
+        {
+          "sampler_name": "Params",
+          "location": "whitevisuals:hand_fire_params",
+          "width": 8,
+          "height": 1,
+          "bilinear": false
+        },
+        {
+          "sampler_name": "Near",
+          "target": "near",
+          "bilinear": true
+        },
+        {
+          "sampler_name": "Soft",
+          "target": "soft",
+          "bilinear": true
+        },
+        {
+          "sampler_name": "Screen",
+          "target": "minecraft:main"
+        }
+      ],
+      "output": "opal"
+    },
+    {
+      "vertex_shader": "minecraft:core/screenquad",
+      "fragment_shader": "whitevisuals:post/hand_flame",
+      "inputs": [
+        {
+          "sampler_name": "In",
+          "target": "minecraft:main"
+        },
+        {
+          "sampler_name": "InDepth",
+          "target": "minecraft:main",
+          "use_depth_buffer": true
+        },
+        {
+          "sampler_name": "Near",
+          "target": "near",
+          "bilinear": true
+        },
+        {
+          "sampler_name": "Soft",
+          "target": "soft",
+          "bilinear": true
+        },
+        {
+          "sampler_name": "Params",
+          "location": "whitevisuals:hand_fire_params",
+          "width": 8,
+          "height": 1,
+          "bilinear": false
+        },
+        {
+          "sampler_name": "Behind",
+          "location": "whitevisuals:hand_behind",
+          "width": 1,
+          "height": 1,
+          "bilinear": true
+        },
+        {
+          "sampler_name": "Opal",
+          "target": "opal",
+          "bilinear": true
+        }
+      ],
+      "output": "swap"
+    },
+    {
+      "vertex_shader": "minecraft:core/screenquad",
+      "fragment_shader": "whitevisuals:post/hand_copy",
+      "inputs": [
+        {
+          "sampler_name": "In",
+          "target": "swap"
+        },
+        {
+          "sampler_name": "Near",
+          "target": "near",
+          "bilinear": true
+        },
+        {
+          "sampler_name": "First",
+          "target": "near",
+          "bilinear": true
+        }
+      ],
+      "output": "minecraft:main"
+    }
+  ]
 }

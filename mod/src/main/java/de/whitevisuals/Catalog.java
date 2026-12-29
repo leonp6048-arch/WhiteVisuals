@@ -443,7 +443,7 @@ public final class Catalog {
         module("lockslot", "extra", toggle("lockslot.slot1", true), toggle("lockslot.slot2", false), toggle("lockslot.slot3", false), toggle("lockslot.slot4", false),
             toggle("lockslot.slot5", false), toggle("lockslot.slot6", false), toggle("lockslot.slot7", false), toggle("lockslot.slot8", false), toggle("lockslot.slot9", false));
         module("scoreboardhp", "extra", toggle("scoreboardhp.fixmax", true));
-        module("optimizations", "extra", choice("optimizations.mode", "low", "low", "medium", "ultra"), slider("optimizations.distance", 64, 16, 128));
+        module("optimizations", "extra", choice("optimizations.mode", "low", "low", "medium", "ultra"), slider("optimizations.distance", 64, 16, 128), slider("optimizations.optview", 12, 4, 32), toggle("optimizations.optcull", true), toggle("optimizations.optfx", true));
         module("sounds", "extra", slider("sounds.explosions", 40, 0, 100), slider("sounds.hits", 100, 0, 100), slider("sounds.steps", 100, 0, 100));
         module("customfont", "extra", choice("customfont.weight", "medium", "medium", "bold"));
         module("cursor", "extra", choice("cursor.style", "arrow", "arrow", "dot", "ring", "cross"), color("cursor.color", "accent"), slider("cursor.size", 14, 8, 32));
@@ -455,7 +455,7 @@ public final class Catalog {
         module("fastswap", "extra", Stream.of("back", "sword", "axe", "mace", "spear", "trident", "pickaxe", "pearl", "gapple", "egapple", "chorus", "potion", "drink", "xpbottle", "windcharge", "bow", "crossbow", "snowball", "rod", "cobweb", "waterbucket", "lavabucket", "flint", "obsidian", "crystal", "anchor", "glowstone", "blocks", "firework", "totem", "shield")
             .map(item -> key("fastswap." + item, 0)).toArray(Option[]::new));
         module("elytraswap", "extra", key("elytraswap.swap", 71));
-        module("swapwheel", "extra", key("swapwheel.potions", 0));
+        module("swapwheel", "extra", key("swapwheel.potions", 0), choice("swapwheel.wheelmode", "wheelown", "wheelpotions", "wheelown"));
         module("offhandswap", "extra", key("offhandswap.swap", 0), choice("offhandswap.osfrom", "ostalisman", "ostalisman", "ossphere"), choice("offhandswap.osto", "ossphere", "ostalisman", "ossphere"));
         // Safe Mode: kein Anarchie-Wechsel im PvP-Modus (PvpGuard)
         module("safemode", "extra");

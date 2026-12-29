@@ -25,7 +25,7 @@ import java.util.stream.Stream;
  */
 public final class Settings {
     /** Gilt, solange noch nichts gespeichert wurde. */
-    static final Set<String> DEFAULTS = Set.of("nea", "holdmyitems", "island", "targethud", "targetfx", "outline", "mainmenu", "miniitems", "lowfire", "menuwaves", "customsounds", "freelook", "totempop", "vanillaplus", "safemode");
+    static final Set<String> DEFAULTS = Set.of("nea", "holdmyitems", "island", "targethud", "targetfx", "outline", "mainmenu", "miniitems", "lowfire", "menuwaves", "customsounds", "freelook", "totempop", "vanillaplus", "safemode", "hotbar");
     static final int MAX_PRESETS = 12;
     private static final Pattern PRESET = Pattern.compile("[\\p{L}\\p{N}_-]([\\p{L}\\p{N} _-]{0,22}[\\p{L}\\p{N}_-])?");
     private static final long MAX_BYTES = 256 * 1024;
@@ -200,6 +200,8 @@ public final class Settings {
                     nextValues.put(entry.getKey(), entry.getValue().getAsString());
                 }
             }
+            // Einmalig: Hotbar-Modul an, wo die rosa Leiste des hellen Modus bisher immer stand; jetzt lässt sie sich ausschalten
+            if (!root.has("hotbar1") && root.has("modules") && nextValues.getOrDefault("design.light", "on").equals("on")) nextModules.add("hotbar");
             for (String part : new String[] {"size", "x", "height", "z", "tilt"}) {
                 String old = nextValues.remove("realhands." + part);
                 if (old != null) nextValues.putIfAbsent("holdmyitems." + part, old);
@@ -351,7 +353,7 @@ public final class Settings {
         }
     }
 
-    private static final List<String> FLAGS = List.of("plus", "sounds2", "anim2", "hands2", "fog2", "events2", "safe1");
+    private static final List<String> FLAGS = List.of("plus", "sounds2", "anim2", "hands2", "fog2", "events2", "safe1", "hotbar1");
 
     /** Config aus fremder Hand: nur bekannte Module und gültige Werte; null, wenn es keine Config ist */
     private static String clean(String json) {

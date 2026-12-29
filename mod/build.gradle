@@ -3,7 +3,7 @@ plugins {
     id 'net.fabricmc.fabric-loom-remap' version '1.14-SNAPSHOT'
 }
 
-version = '1.6.19'
+version = '1.6.20'
 group = 'de.whitevisuals'
 base { archivesName = 'aetherisclient' } // Dateiname der Jar; Mod-ID und Paket bleiben whitevisuals
 
@@ -196,6 +196,7 @@ tasks.register('prodClientGameTest', net.fabricmc.loom.task.prod.ClientProductio
         jvmArgs.addAll('-Dwv.bench=' + project.property('bench'), '-Dwv.freeze=true')
         programArgs.addAll('--username', 'Bench') // gleicher Skin in jedem Lauf
         if (project.hasProperty('compare')) jvmArgs.add('-Dwv.compare=true') // nur die Vergleichsbilder
+        if (project.hasProperty('benchterrain')) jvmArgs.add('-Dwv.benchterrain=true')
         if (project.hasProperty('benchoff')) jvmArgs.add('-Dwv.benchoff=' + project.property('benchoff'))
     }
     // Leistung messen mit einer echten Konfiguration:  -Pperf=<config.json>  (Flight Recorder schreibt build/perf.jfr)

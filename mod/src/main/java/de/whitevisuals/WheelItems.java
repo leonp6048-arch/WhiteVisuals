@@ -12,10 +12,10 @@ import net.minecraft.registry.Registries;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 
-/** Selbst ins Auswahlrad gelegte Gegenstände, gespeichert in whitevisuals/wheel.txt: je Zeile Gegenstand, Tabulator, eigener Name (leer = gewöhnlicher Gegenstand) */
+/** Selbst ins Auswahlrad gelegte Gegenstände, gespeichert in whitevisuals/wheel.txt: je Zeile Gegenstand, Tabulator, eigener Name (leer = gewöhnlicher Gegenstand); mit „-“ davor: ausgeblendete Tranksorte */
 final class WheelItems {
     static final int LIMIT = 12;
-    private static List<String> list;
+    private static List<String> list, hidden;
 
     private WheelItems() {}
 
@@ -26,8 +26,13 @@ final class WheelItems {
     static List<String> all() {
         if (list != null) return list;
         list = new ArrayList<>();
+        hidden = new ArrayList<>();
         try {
-            if (Files.isRegularFile(file())) list = read(Files.readAllLines(file()));
+            if (Files.isRegularFile(file())) {
+                List<String> lines = Files.readAllLines(file());
+                list = read(lines);
+                hidden = readHidden(lines);
+            }
         } catch (IOException error) {
             Visuals.error("wheel", error);
         }
@@ -36,6 +41,22 @@ final class WheelItems {
 
     static List<String> read(List<String> lines) {
         return new ArrayList<>(lines.stream().filter(line -> line.matches("[a-z0-9_.-]+:[a-z0-9_./-]+\t[^\t]*")).distinct().limit(LIMIT).toList());
+    }
+
+    static List<String> readHidden(List<String> lines) {
+        return new ArrayList<>(lines.stream().filter(line -> line.startsWith("-") && line.length() > 1).map(line -> line.substring(1)).distinct().toList());
+    }
+
+    /** Tranksorten (SwapWheelScreen.sortKey), die nicht von selbst ins Rad sollen */
+    static List<String> hidden() {
+        all();
+        return hidden;
+    }
+
+    /** Tranksorte ausblenden oder wieder zeigen */
+    static void toggleHidden(String sort) {
+        if (!hidden().remove(sort)) hidden.add(sort);
+        save();
     }
 
     /** So heißt der Gegenstand in der Datei: Server unterscheiden ihre Spezialgegenstände am Namen */
@@ -58,18 +79,25 @@ final class WheelItems {
             if (list.size() >= LIMIT) return false;
             list.add(line);
         }
+        save();
+        return true;
+    }
+
+    private static void save() {
+        List<String> lines = new ArrayList<>(list);
+        for (String sort : hidden) lines.add("-" + sort);
         try {
             Files.createDirectories(file().getParent());
-            Files.write(file(), list);
+            Files.write(file(), lines);
         } catch (IOException error) {
             Visuals.error("wheel", error);
         }
-        return true;
     }
 
     /** Selbsttest (SelfCheck) */
     static void check() {
-        List<String> read = read(List.of("minecraft:sugar\t[★] Явная пыль", "minecraft:sugar\t[★] Явная пыль", "kaputt", "minecraft:ender_pearl\t", "A:b\tx"));
+        List<String> read = read(List.of("minecraft:sugar\t[★] Явная пыль", "minecraft:sugar\t[★] Явная пыль", "kaputt", "-minecraft:splash_potion[x/0/1]", "minecraft:ender_pearl\t", "A:b\tx"));
         if (!read.equals(List.of("minecraft:sugar\t[★] Явная пыль", "minecraft:ender_pearl\t"))) throw new IllegalStateException("WheelItems " + read);
+        if (!readHidden(List.of("minecraft:sugar\t", "-", "-minecraft:splash_potion[x/0/1]")).equals(List.of("minecraft:splash_potion[x/0/1]"))) throw new IllegalStateException("WheelItems hidden");
     }
 }

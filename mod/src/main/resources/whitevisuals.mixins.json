@@ -25,6 +25,7 @@
     "PipelinesAccessor",
     "RenderLayerInvoker",
     "CullMixin",
+    "ViewDistanceMixin",
     "EatHelperMixin", "EatHotbarMixin",
     "EatHelperMixin", "EatHotbarMixin",
     "DeathSmokeMixin",

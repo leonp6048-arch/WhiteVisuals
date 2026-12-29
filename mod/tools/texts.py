@@ -465,6 +465,9 @@ option.ahmacemax|Höchstpreis (Mio.)|Max price (millions)|Макс. ціна (к
 auction.title|Angebote|Lots|Лоти|Лоты
 auction.unit|Je Stück: %s|Per item: %s|За штуку: %s|За штуку: %s
 auction.each|%s/St.|%s each|%s/шт|%s/шт
+option.optview|Sichtweite höchstens (Chunks)|Max render distance (chunks)|Макс. дальність (чанки)|Макс. дальность (чанки)
+option.optcull|Verdecktes weglassen|Skip hidden objects|Не малювати приховане|Не рисовать скрытое
+option.optfx|Bild-Effekte sparen (Mittel, Ultra)|Save screen effects (Medium, Ultra)|Економити ефекти екрана (середній, ультра)|Экономить эффекты экрана (средний, ультра)
 module.offhandswap|OffHand Swap|OffHand Swap|OffHand Swap|OffHand Swap
 desc.offhandswap|Ein Druck tauscht Talisman und Sphäre in der Zweithand, der nächste tauscht zurück. Zweimal dieselbe Art wechselt zwischen zwei Stücken.|One press swaps talisman and sphere in your off hand, the next press swaps back. The same kind twice switches between two of them.|Одне натискання міняє талісман і сферу в другій руці, наступне повертає назад. Два однакові види перемикають між двома предметами.|Одно нажатие меняет талисман и сферу во второй руке, следующее возвращает обратно. Два одинаковых вида переключают между двумя предметами.
 option.osfrom|Tauschen von|Swap from|Міняти з|Менять с
@@ -496,7 +499,10 @@ autoduel.unknown|Auto Duel: Dieses Menü kenne ich nicht. Schick einen Screensho
 swapwheel.key|Taste für das Rad|Wheel key|Клавіша колеса|Клавиша колеса
 swapwheel.pick|Auswählen|Pick an item|Обери предмет|Выбери предмет
 swapwheel.add|Gegenstand hinzufügen|Add an item|Додати предмет|Добавить предмет
-swapwheel.remove|Klick: entfernen|Click: remove|Клік: прибрати|Клик: убрать
+swapwheel.remove|Rechtsklick: aus dem Rad nehmen|Right click: remove from wheel|ПКМ: прибрати з колеса|ПКМ: убрать из колеса
+option.wheelmode|Art|Mode|Режим|Режим
+choice.wheelpotions|Nur Tränke|Potions only|Лише зілля|Только зелья
+choice.wheelown|Tränke und eigene Gegenstände|Potions and own items|Зілля і свої предмети|Зелья и свои предметы
 swapwheel.inventory|Inventar|Inventory|Інвентар|Инвентарь
 swapwheel.hint|Gegenstand anklicken, Esc schließt|Click an item, Esc closes|Клікни предмет, Esc закриває|Нажми на предмет, Esc закроет
 """

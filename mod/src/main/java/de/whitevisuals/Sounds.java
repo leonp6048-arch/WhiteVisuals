@@ -116,7 +116,7 @@ public final class Sounds {
             case "tick", "tick_off" -> 0.09;
             case "ui_select" -> 0.05;
             case "ui_step" -> 0.035;
-            case "ui_open", "ui_close" -> 0.2;
+            case "ui_open", "ui_close" -> 0.07;
             default -> 0.6;
         } / pitch;
         seconds = Math.min(0.95, seconds); // tiefe Tonhöhe: nie länger als eine Sekunde
@@ -175,18 +175,12 @@ public final class Sounds {
                 case "ui_step" -> // Regler und Scrollen: trockene Rastung um 1,5–2,5 kHz, 20 ms
                     v += 0.5 * env(t, 0.0002, 700) * a.step(n, 2000 * pitch, 2.0)[1] + 0.4 * env(t, 0.0001, 900) * b.step(n, 6000 * pitch, 0.8)[2]
                         + 0.5 * mode(t, 1523, 170) + 0.32 * mode(t, 1980, 210) + 0.22 * mode(t, 2320, 250) + 0.14 * mode(t, 2500, 280);
-                case "ui_open" -> { // Öffnen: weicher tiefer Zupfer (830 → 650 Hz), darüber ein heller Schimmer bei 7,3 kHz
-                    phase1 += 2 * Math.PI * (650 + 180 * Math.exp(-t * 60)) * pitch / RATE;
-                    v += 0.55 * env(t, 0.0025, 42) * Math.sin(phase1);
-                    v += 0.3 * env(t, 0.003, 24) * (Math.sin(2 * Math.PI * 7313 * t) + 0.6 * Math.sin(2 * Math.PI * 7340 * t));
-                    v += 0.2 * env(t, 0.0004, 300) * b.step(n, 5000 * pitch, 1.5)[1];
-                }
-                case "ui_close" -> { // Schließen: kurzer Glanz (5,5 + 1,4 + 7,6 kHz), darunter ein dunklerer Zupfer
-                    v += 0.3 * env(t, 0.002, 26) * (Math.sin(2 * Math.PI * 5496 * t) + 0.5 * Math.sin(2 * Math.PI * 7582 * t))
-                        + 0.25 * mode(t, 1406, 30);
-                    phase1 += 2 * Math.PI * (492 + 130 * Math.exp(-t * 70)) * pitch / RATE;
-                    v += 0.55 * env(t - 0.012, 0.0025, 48) * Math.sin(phase1);
-                    v += 0.15 * env(t, 0.0004, 320) * c.step(n, 4500 * pitch, 1.5)[1];
+                // Öffnen, Schließen, Seite wechseln: weicher, trockener Tipp ohne Nachklang (das Klingeln über 5 kHz störte)
+                case "ui_open", "ui_close" -> {
+                    double base = name.equals("ui_open") ? 1 : 0.8;
+                    phase1 += 2 * Math.PI * base * (230 + 210 * Math.exp(-t * 130)) * pitch / RATE;
+                    v += 0.75 * env(t, 0.0012, 105) * Math.sin(phase1);
+                    v += 0.32 * env(t, 0.0004, 330) * a.step(n, 1700 * base * pitch, 1.1)[1] + 0.2 * mode(t, 980 * base, 170);
                 }
                 case "clicky" -> { // klickender Schalter: heller Klick, dann das Aufsetzen der Taste
                     v += 0.9 * env(t, 0.0003, 260) * a.step(n, 5200 * pitch, 1.2)[2];

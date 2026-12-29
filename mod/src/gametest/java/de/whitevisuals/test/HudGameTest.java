@@ -2045,8 +2045,17 @@ public final class HudGameTest implements FabricClientGameTest {
             client.options.getEnableVsync().setValue(false);
             client.options.getMaxFps().setValue(260);
         });
-        try (TestSingleplayerContext world = context.worldBuilder().create()) {
-            world.getClientWorld().waitForChunksRender();
+        // -Pbenchterrain: normale Landschaft mit 16 Chunks statt der flachen Testwelt
+        boolean terrain = Boolean.getBoolean("wv.benchterrain");
+        var builder = context.worldBuilder();
+        if (terrain) builder.setUseConsistentSettings(false).adjustSettings(creator -> {
+            creator.setSeed("aetheris");
+            creator.setCheatsEnabled(true);
+        });
+        try (TestSingleplayerContext world = builder.create()) {
+            if (terrain) context.runOnClient(client -> client.options.getViewDistance().setValue(16));
+            if (terrain) context.waitTicks(1200); // 16 Chunks brauchen länger, als waitForChunksRender wartet
+            else world.getClientWorld().waitForChunksRender();
             for (String command : new String[] {"gamemode survival @a", "time set 1000", "weather clear", "effect give @a minecraft:resistance 900 4 true",
                 "execute at @p run fill ~-8 ~-1 ~-8 ~8 ~-1 ~8 minecraft:smooth_stone", "item replace entity @a weapon.mainhand with minecraft:diamond_sword",
                 "tp @a ~ ~ ~ 0 12", "execute at @p run summon minecraft:husk ~ ~ ~2.5 {NoAI:1b,Silent:1b,Rotation:[180f,0f],Health:900f,attributes:[{id:\"minecraft:max_health\",base:900}]}",
@@ -2062,7 +2071,10 @@ public final class HudGameTest implements FabricClientGameTest {
             if (!Boolean.getBoolean("wv.compare")) for (String[] variant : variants) {
                 String text = full;
                 if (variant[1].equals("*")) text = "{\"modules\":[]}";
-                else for (String module : variant[1].split("\\+")) if (!module.isEmpty()) text = text.replaceAll("\"" + module + "\"\\s*,?", "");
+                else for (String module : variant[1].split("\\+")) if (module.contains("=")) { // schluessel=wert statt Modul: Einstellung ändern
+                    String[] pair = module.split("=", 2);
+                    text = text.replaceAll("\"" + java.util.regex.Pattern.quote(pair[0]) + "\"\\s*:\\s*\"[^\"]*\"\\s*,?", "").replaceFirst("\"settings\"\\s*:\\s*\\{", "\"settings\":{\"" + pair[0] + "\":\"" + pair[1] + "\",");
+                } else if (!module.isEmpty()) text = text.replaceAll("\"" + module + "\"\\s*,?", "");
                 text = text.replaceAll(",\\s*]", "]");
                 write(text);
                 fight(context, 6);
@@ -2097,6 +2109,13 @@ public final class HudGameTest implements FabricClientGameTest {
                 write("{\"modules\":[\"outline\"],\"settings\":{\"outline.mode\":\"" + hand + "\"}}");
                 context.waitTicks(30);
                 context.takeScreenshot("cmp-hand-" + hand);
+            }
+            // Hand-Shader und Feuer in einer Kette, dazu Nebel, Atmosphäre und Himmel
+            for (String fire : new String[] {"opalflow", "flames", "faclean", "lights"}) {
+                write("{\"modules\":[\"outline\",\"fireaura\",\"fogglow\",\"atmosphere\",\"seasons\",\"sky\"],\"settings\":{\"outline.mode\":\"nebula\",\"outline.glow\":\"60\",\"fireaura.hand\":\"on\",\"fireaura.who\":\"off\",\"fireaura.sway\":\"0\",\"fireaura.style\":\""
+                    + fire + "\",\"sky.preset\":\"nebula\",\"fogglow.start\":\"5\"}}");
+                context.waitTicks(30);
+                context.takeScreenshot("cmp-both-" + fire);
             }
             write("{\"modules\":[\"fireaura\"],\"settings\":{\"fireaura.who\":\"target\",\"fireaura.hand\":\"off\",\"fireaura.size\":\"140\"}}");
             context.waitTicks(30);
