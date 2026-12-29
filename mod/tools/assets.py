@@ -234,7 +234,8 @@ G = 256  # Zeichenraster der Marke
 ICONS = ["logo", "person", "fps", "cloud", "clock", "pin", "signal", "gauge", "globe", "sliders", "gear", "power",
          "search", "dots", "heart", "layout", "spark", "sun", "hand", "shield", "pencil", "export", "close", "question",
          "eye", "star", "cube", "wing", "crown", "sword", "drop", "wave", "bolt", "target", "chest", "mic", "chat", "paw",
-         "palette", "steps", "fire", "note", "camera", "key", "play", "chevron", "keyboard", "saturn", "blossom", "leaf", "snow", "aurora", "lock", "check", "group"]
+         "palette", "steps", "fire", "note", "camera", "key", "play", "chevron", "keyboard", "saturn", "blossom", "leaf", "snow", "aurora", "lock", "check", "group",
+         "moon", "calendar", "lineall", "linestar", "linebolt", "linescreen", "lineeffects", "lineworld", "lineplayer", "linecrown", "lineutility", "lineconfigs", "linedrop", "linegroup", "linekeyboard", "linepicture"]
 masters = [mark(G) if name == "logo" else glyphs.ui(name) for name in ICONS]
 for size in ICON_SIZES:
     strip = Image.new("L", (size * len(ICONS), size), 0)
@@ -864,10 +865,7 @@ T.update({
     "whitevisuals.option.burst": ["Explosion mit Partikeln", "Explosion burst", "Вибух частинок", "Взрыв частиц"],
     "whitevisuals.waypoint.add": ["Hinzufügen", "Add", "Додати", "Добавить"],
     "whitevisuals.waypoint.list": ["Wegpunkte in dieser Welt", "Waypoints in this world", "Мітки в цьому світі", "Метки в этом мире"],
-    "whitevisuals.waypoint.empty": ["Noch keine. Mausrad-Klick setzt einen.", "None yet. Middle-click sets one.", "Ще немає. Клік коліщатком ставить.", "Пока нет. Клик колёсиком ставит."],
-    "whitevisuals.waypoint.added": ["Wegpunkt gesetzt", "Waypoint added", "Мітку додано", "Метка добавлена"],
     "whitevisuals.waypoint.full": ["Höchstens 30 Wegpunkte", "At most 30 waypoints", "Не більше 30 міток", "Не больше 30 меток"],
-    "whitevisuals.waypoint.invalid": ["Bitte ganze Zahlen eingeben", "Please enter whole numbers", "Введіть цілі числа", "Введите целые числа"],
 })
 
 T.update({
@@ -875,15 +873,7 @@ T.update({
     "whitevisuals.desc.friends": ["Freunde mit eigenem Spitznamen; im Esc-Menü siehst du ihre Ausrüstung.", "Friends with custom nicknames; the Esc menu shows their gear.", "Друзі з власними нікнеймами; в меню Esc видно їхнє спорядження.", "Друзья со своими никами; в меню Esc видно их снаряжение."],
     "whitevisuals.option.panel": ["Leiste im Esc-Menü", "Panel in Esc menu", "Панель у меню Esc", "Панель в меню Esc"],
     "whitevisuals.option.explosions": ["Explosions-Partikel des Spiels aus", "Hide vanilla explosion particles", "Сховати частинки вибухів", "Скрыть частицы взрывов"],
-    "whitevisuals.friends.name": ["Minecraft-Name", "Minecraft name", "Нік Minecraft", "Ник Minecraft"],
-    "whitevisuals.friends.nick": ["Spitzname", "Nickname", "Прізвисько", "Прозвище"],
-    "whitevisuals.friends.list": ["Deine Freunde", "Your friends", "Твої друзі", "Твои друзья"],
-    "whitevisuals.friends.empty": ["Noch keine Freunde", "No friends yet", "Ще немає друзів", "Пока нет друзей"],
-    "whitevisuals.friends.added": ["Freund hinzugefügt", "Friend added", "Друга додано", "Друг добавлен"],
-    "whitevisuals.friends.invalid": ["Ungültiger Name (3–16 Zeichen)", "Invalid name (3–16 characters)", "Невірне ім’я (3–16 символів)", "Неверное имя (3–16 символов)"],
     "whitevisuals.friends.offline": ["nicht in der Nähe", "not nearby", "не поруч", "не рядом"],
-    "whitevisuals.friends.soon": ["Inventar und Wegpunkte teilen: bald mit dem Aetheris-Server", "Inventory and shared waypoints: coming with the Aetheris server", "Інвентар і мітки: скоро з сервером Aetheris", "Инвентарь и метки: скоро с сервером Aetheris"],
-    "whitevisuals.friends.soonshort": ["Inventar: bald (Server)", "Inventory: soon (server)", "Інвентар: скоро", "Инвентарь: скоро"],
     "whitevisuals.choice.stab": ["Stich", "Stab", "Укол", "Укол"],
     "whitevisuals.choice.chop": ["Hieb", "Chop", "Рубка", "Рубка"],
     "whitevisuals.choice.swirl": ["Wirbel", "Swirl", "Вихор", "Вихрь"],
@@ -1020,24 +1010,6 @@ T.update({
     "whitevisuals.option.model": ["Modell", "Model", "Модель", "Модель"],
     "whitevisuals.choice.classic": ["Klassisch", "Classic", "Класичний", "Классический"],
     "whitevisuals.choice.slim": ["Schmal", "Slim", "Тонкий", "Тонкий"],
-    "whitevisuals.skin.title": ["Skin", "Skin", "Скін", "Скин"],
-    "whitevisuals.skin.choose": ["PNG wählen …", "Choose PNG …", "Обрати PNG …", "Выбрать PNG …"],
-    "whitevisuals.skin.model": ["Modell", "Model", "Модель", "Модель"],
-    "whitevisuals.skin.classic": ["Klassisch", "Classic", "Класичний", "Классический"],
-    "whitevisuals.skin.slim": ["Schmal", "Slim", "Тонкий", "Тонкий"],
-    "whitevisuals.skin.reset": ["Zurücksetzen", "Reset", "Скинути", "Сбросить"],
-    "whitevisuals.skin.active": ["Eigener Skin aktiv", "Custom skin active", "Свій скін увімкнено", "Свой скин включён"],
-    "whitevisuals.skin.none": ["Konto-Skin wird verwendet", "Using your account skin", "Використовується скін акаунта", "Используется скин аккаунта"],
-    "whitevisuals.skin.only": ["Nach dem Übernehmen sehen ihn alle Spieler.", "Once applied, every player sees it.", "Після застосування його бачать усі гравці.", "После применения его видят все игроки."],
-    "whitevisuals.skin.everyone": ["Für alle übernehmen (Minecraft-Konto)", "Apply for everyone (Minecraft account)", "Застосувати для всіх (акаунт Minecraft)", "Применить для всех (аккаунт Minecraft)"],
-    "whitevisuals.skin.uploading": ["Wird übernommen …", "Applying …", "Застосовується …", "Применяется …"],
-    "whitevisuals.skin.uploaded": ["Übernommen: alle sehen jetzt deinen Skin.", "Applied: everyone now sees your skin.", "Застосовано: тепер усі бачать твій скін.", "Готово: теперь все видят твой скин."],
-    "whitevisuals.skin.failed": ["Übernehmen fehlgeschlagen. Später noch einmal.", "Could not apply. Try again later.", "Не вдалося застосувати. Спробуй пізніше.", "Не удалось применить. Попробуй позже."],
-    "whitevisuals.skin.offline": ["Nur mit Microsoft-Konto möglich.", "Only possible with a Microsoft account.", "Можливо лише з акаунтом Microsoft.", "Возможно только с аккаунтом Microsoft."],
-    "whitevisuals.skin.offlinehint": ["Offline-Konto: sichtbar für dich und Aetheris-Freunde.", "Offline account: visible to you and Aetheris friends.", "Офлайн-акаунт: бачиш ти й друзі в Aetheris.", "Офлайн-аккаунт: видишь ты и друзья в Aetheris."],
-    "whitevisuals.skin.esc": ["Esc: zurück", "Esc: back", "Esc: назад", "Esc: назад"],
-    "whitevisuals.skin.size": ["Der Skin muss 64×64 Pixel groß sein", "The skin must be 64×64 pixels", "Скін має бути 64×64 пікселі", "Скин должен быть 64×64 пикселя"],
-    "whitevisuals.skin.broken": ["Datei ist kein lesbares PNG", "File is not a readable PNG", "Файл не є коректним PNG", "Файл не является корректным PNG"],
 })
 
 # Neue Effekt-Stile, Breadcrumbs-Dauer
@@ -1187,16 +1159,8 @@ T.update({
     "whitevisuals.online.error.skin": ["Skin abgelehnt (64×64 PNG)", "Skin rejected (64×64 PNG)", "Скін відхилено", "Скин отклонён"],
     "whitevisuals.online.error.no_request": ["Keine offene Anfrage", "No open request", "Немає запиту", "Нет запроса"],
     "whitevisuals.online.error.unauthorized": ["Anmeldung abgelaufen, verbinde neu", "Session expired, reconnecting", "Сесія минула", "Сессия истекла"],
-    "whitevisuals.friends.incoming": ["möchte befreundet sein", "wants to be friends", "хоче дружити", "хочет дружить"],
-    "whitevisuals.friends.outgoing": ["Anfrage offen", "request pending", "запит надіслано", "запрос отправлен"],
     "whitevisuals.friends.accept": ["Annehmen", "Accept", "Прийняти", "Принять"],
-    "whitevisuals.friends.hint": ["Pin: deine Position teilen", "Pin: share your position", "Пін: поділитися позицією", "Пин: поделиться позицией"],
     "whitevisuals.friends.offlinehint": ["Online-Funktionen: Modul „Online“ einschalten", "Online features: enable the Online module", "Увімкни модуль «Онлайн»", "Включи модуль «Онлайн»"],
-    "whitevisuals.friends.dimension": ["Wechsle in die Dimension des Wegpunkts", "Switch to the waypoint's dimension", "Перейди у вимір мітки", "Перейди в измерение метки"],
-    "whitevisuals.friends.pointadded": ["Wegpunkt übernommen", "Waypoint added", "Мітку додано", "Метка добавлена"],
-    "whitevisuals.friends.local": ["Nur lokal gespeichert", "Saved locally only", "Лише локально", "Только локально"],
-    "whitevisuals.friends.noshare": ["Teilt sein Inventar nicht", "Does not share inventory", "Не ділиться інвентарем", "Не делится инвентарём"],
-    "whitevisuals.friends.shared": ["Geteiltes Inventar", "Shared inventory", "Спільний інвентар", "Общий инвентарь"],
 })
 
 # Server-Schutz, Configs als Datei

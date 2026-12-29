@@ -12,7 +12,7 @@ import net.minecraft.util.Identifier;
 import org.joml.Matrix3x2fStack;
 
 /**
- * Startbildschirm des Spiels (statt Mojang Studios, SplashMixin): fast schwarz, leise Sterne, Saturn-Wortmarke, feine weiße Leiste.
+ * Startbildschirm des Spiels (statt Mojang Studios, SplashMixin): das gewählte Hintergrundbild des Hauptmenüs, Wortmarke, feine Leiste.
  * Er läuft, bevor die Ressourcen geladen sind: die Wortmarke kommt direkt aus dem Jar (textures/gui/splash/<Höhe>.png,
  * tools/splash.py) und wird 1:1 in Bildschirmpixeln gezeichnet, alles andere sind Flächen.
  */
@@ -32,6 +32,7 @@ public final class Splash {
         Stars.draw(context, alpha * 0.7f);
         var window = MinecraftClient.getInstance().getWindow();
         int fw = window.getFramebufferWidth(), fh = window.getFramebufferHeight();
+        pixels(context, () -> Scenery.still(context, fw, fh, alpha));
         size = Ui.nearest(HEIGHTS, Math.min(fh * 0.11f, fw * 0.6f / Ui.WORDMARK_ASPECT)); // Schreibschrift-Wortmarke
         int width = load(size);
         if (width == 0) return;
@@ -49,8 +50,8 @@ public final class Splash {
         int left = (fw - length) / 2, top = (below < 0 ? Math.round(fh * 0.5f) : below) + Math.max(18, size);
         int a = Math.round(Math.max(0, Math.min(1, alpha)) * 255);
         pixels(context, () -> {
-            context.fill(left, top, left + length, top + thick, Math.round(a * 0.14f) << 24 | 0xFFFFFF);
-            context.fill(left, top, left + Math.round(length * Math.max(0, Math.min(1, progress))), top + thick, a << 24 | 0xFFFFFF);
+            context.fill(left, top, left + length, top + thick, Math.round(a * 0.24f) << 24 | 0xFFFFFF);
+            context.fill(left, top, left + Math.round(length * Math.max(0, Math.min(1, progress))), top + thick, a << 24 | Scenery.tint());
         });
     }
 

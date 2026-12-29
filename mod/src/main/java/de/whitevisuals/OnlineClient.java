@@ -156,6 +156,10 @@ public final class OnlineClient {
             online.status(settings.on("online.presence") && server != null && client.world != null ? server.address : null);
         }
         if (ticks % 40 == 5) {
+            if (Skins.stamp() != sentSkin) { // im Launcher geändert (oder erstes Mal in dieser Sitzung)
+                sentSkin = Skins.stamp();
+                uploadSkin(sentSkin < 0);
+            }
             List<UUID> visible = new ArrayList<>();
             if (client.world != null && (settings.on("online.cosmetics") || settings.on("online.friendlooks"))) {
                 for (PlayerEntity player : client.world.getPlayers()) {
@@ -377,7 +381,9 @@ public final class OnlineClient {
     }
 
     /** Eigenen Skin für Freunde in Aetheris hochladen oder entfernen (nach dem Wählen im Skin-Menü) */
-    static void uploadSkin(boolean remove) {
+    private static long sentSkin = Long.MIN_VALUE;
+
+    private static void uploadSkin(boolean remove) {
         if (online == null || !online.online()) return;
         try {
             if (remove) online.skin(null, false);

@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, dialog, ipcMain, safeStorage, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, nativeImage, safeStorage, shell } = require('electron');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -12,6 +12,7 @@ const account = require('./lib/account.js');
 const microsoft = require('./lib/microsoft.js');
 const workshop = require('./lib/workshop.js');
 const gameFriends = require('./lib/friends.js');
+const profile = require('./lib/profile.js');
 
 // Bis 1.6.8 hieß die App „WhiteVisuals Launcher“: wer den Ordner schon hat, behält ihn (Anmeldung, Einstellungen, Minecraft)
 const oldData = path.join(app.getPath('appData'), 'WhiteVisuals Launcher');
@@ -139,6 +140,7 @@ function snapshot() {
     appVersion: VERSION,
     updates,
     canSend: Boolean(release.server),
+    profile: profile.read(mc.instanceDir(settings.gameDir)),
     account: { state: session.state, me: session.me, beta: session.beta, mayPlay: account.mayPlay(session.me) },
     server: release.server,
     ms: { setUp: Boolean(release.msClientId), pending: msLogin && !msLogin.cancelled ? { userCode: msLogin.userCode, url: msLogin.url } : null },
@@ -237,6 +239,34 @@ handle('friends', async (action, value) => {
     else if (action === 'remove' && !result.error) gameFriends.remove(instance, value?.name);
   } catch { result.error = 'write'; }
   return { ...result, local: gameFriends.list(instance) };
+});
+/* Profilbild, Banner und Skin: auswählen (action pick), entfernen (remove) oder das Modell des Skins umstellen (model) */
+const PICTURES = { avatar: [256, 256], banner: [1200, 300] };
+handle('profile', async (action, value) => {
+  const instance = mc.instanceDir(settings.gameDir);
+  try {
+    if (action === 'model') profile.model(instance, value === 'slim');
+    else if (action === 'remove') profile.put(instance, value, null);
+    else if (action === 'pick') {
+      const size = Object.hasOwn(PICTURES, value) ? PICTURES[value] : null;
+      const result = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'PNG, JPG', extensions: size ? ['png', 'jpg', 'jpeg'] : ['png'] }] });
+      if (result.canceled || !result.filePaths[0]) return snapshot();
+      if (fs.statSync(result.filePaths[0]).size > 30e6) return { error: 'picture' };
+      const bytes = fs.readFileSync(result.filePaths[0]);
+      if (size) {
+        const image = nativeImage.createFromBuffer(bytes);
+        if (image.isEmpty()) return { error: 'picture' };
+        profile.put(instance, value, image.crop(profile.crop(image.getSize(), ...size)).resize({ width: size[0], height: size[1], quality: 'best' }).toPNG());
+      } else {
+        if (!profile.isSkin(bytes) || nativeImage.createFromBuffer(bytes).isEmpty()) return { error: 'skin' };
+        profile.put(instance, 'skin', bytes);
+      }
+    }
+  } catch (error) {
+    log('Profil:', error.message);
+    return { error: 'write' };
+  }
+  return snapshot();
 });
 /* Werkstatt: Mods für die gewählte Minecraft-Version suchen, installieren, in den Papierkorb legen */
 const MODS = {

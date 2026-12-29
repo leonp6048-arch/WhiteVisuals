@@ -174,7 +174,7 @@ abstract class PanelScreen extends Screen {
         focus = -1;
         double cx = click.x(), cy = click.y();
         for (Spot s : List.copyOf(spots)) if (cx >= s.x && cx < s.x + s.w && cy >= s.y && cy < s.y + s.h) {
-            s.action.run();
+            Sounds.clicked(s.action, volume());
             return true;
         }
         return super.mouseClicked(click, doubled);

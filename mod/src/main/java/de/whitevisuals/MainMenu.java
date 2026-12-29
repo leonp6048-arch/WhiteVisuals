@@ -77,7 +77,7 @@ public final class MainMenu {
     }
 
     private static int buttonTop(int height) {
-        int stackHeight = 5 * rowStep(height) + rowHeight(height);
+        int stackHeight = 4 * rowStep(height) + rowHeight(height);
         return Math.max(28, Math.min(top(height) + 78, height - 8 - stackHeight));
     }
 
@@ -182,9 +182,8 @@ public final class MainMenu {
                 () -> client.setScreen(new MenuScreen(Visuals.settings, parent))),
             new Button(x, y + 3 * step, buttonWidth, height, Ui.Icon.KEY, Text.translatable("whitevisuals.accounts.title"), false,
                 () -> client.setScreen(new OfflineAccountsScreen(parent))),
-            new Button(x, y + 4 * step, buttonWidth, height, Ui.Icon.PENCIL, Text.translatable("whitevisuals.skin.title"), false, () -> client.setScreen(new SkinScreen(parent))),
-            new Button(x, y + 5 * step, half, height, Ui.Icon.GEAR, Text.translatable("menu.options"), false, () -> client.setScreen(new OptionsScreen(parent, client.options))),
-            new Button(x + half + 4, y + 5 * step, buttonWidth - half - 4, height, Ui.Icon.POWER, Text.translatable("menu.quit"), false, client::scheduleStop)));
+            new Button(x, y + 4 * step, half, height, Ui.Icon.GEAR, Text.translatable("menu.options"), false, () -> client.setScreen(new OptionsScreen(parent, client.options))),
+            new Button(x + half + 4, y + 4 * step, buttonWidth - half - 4, height, Ui.Icon.POWER, Text.translatable("menu.quit"), false, client::scheduleStop)));
         for (int i = 0; i < all.size(); i++) ((Button) all.get(i)).order = 3 + Math.min(i, 5);
         // Oben rechts: Hintergrund, oben links: Sprache
         int count = Scenery.NAMES.size();

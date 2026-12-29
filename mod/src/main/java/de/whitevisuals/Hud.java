@@ -766,11 +766,11 @@ public final class Hud {
         if (settings.enabled("waypoints")) {
             for (Waypoints.Point point : waypoints.list(client)) {
                 double distance = point.pos().distanceTo(client.player.getEntityPos());
-                String text = Text.translatable("whitevisuals.waypoint." + point.type()).getString() + "  " + WaypointMarks.distance(distance);
+                String text = point.label() + "  " + WaypointMarks.distance(distance);
                 float w = chipWidth(text);
                 columnWidth = Math.max(columnWidth, w);
                 if (!Ui.bare) Ui.round(context, 5, y, w, 17, 6, 0xD9000000); // schwarz wie die Schilder in der Welt
-                Ui.icon(context, Waypoints.icon(point.type()), 11, y + 4, 9, WHITE);
+                Ui.icon(context, Waypoints.icon(point.type()), 11, y + 4, 9, point.tint() < 0 ? WHITE : 0xFF000000 | point.tint());
                 Ui.text(context, text, Ui.clean ? 24 : 29, y + 4.5f, WHITE);
                 y += 20;
                 if (y > height / 2) break;

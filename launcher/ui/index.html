@@ -100,9 +100,17 @@
       </section>
 
       <section class="page" id="account" role="tabpanel" hidden>
-        <h2 id="accName"></h2>
-        <p class="hint" id="accMail"></p><p class="hint" id="accPlan"></p>
+        <div class="profile-card">
+          <div class="profile-banner" id="profileBanner"></div>
+          <canvas class="profile-face" id="profileFace" width="256" height="256" role="img" data-i18n-aria="l.pf.avatar"></canvas>
+          <div class="profile-who"><h2 id="accName"></h2><p class="hint" id="accMail"></p><p class="hint" id="accPlan"></p></div>
+        </div>
         <div class="rows panel">
+          <div class="row"><div class="row-text"><h3 data-i18n="l.pf.avatar"></h3><p class="hint" data-i18n="l.pf.avatarHint"></p></div><div class="row-ctrl"><button type="button" class="btn btn-quiet" data-profile="remove" data-what="avatar" data-i18n="l.fr.remove"></button><button type="button" class="btn" data-profile="pick" data-what="avatar" data-i18n="l.pf.pick"></button></div></div>
+          <div class="row"><div class="row-text"><h3 data-i18n="l.pf.banner"></h3><p class="hint" data-i18n="l.pf.bannerHint"></p></div><div class="row-ctrl"><button type="button" class="btn btn-quiet" data-profile="remove" data-what="banner" data-i18n="l.fr.remove"></button><button type="button" class="btn" data-profile="pick" data-what="banner" data-i18n="l.pf.pick"></button></div></div>
+          <div class="row"><div class="row-text"><h3 data-i18n="l.pf.skin"></h3><p class="hint" data-i18n="l.pf.skinHint"></p></div><div class="row-ctrl"><div class="segment" role="group" id="skinModel"><button type="button" data-profile="model" data-what="classic" data-i18n="l.pf.classic"></button><button type="button" data-profile="model" data-what="slim" data-i18n="l.pf.slim"></button></div><button type="button" class="btn btn-quiet" data-profile="remove" data-what="skin" data-i18n="l.fr.remove"></button><button type="button" class="btn" data-profile="pick" data-what="skin" data-i18n="l.pf.pick"></button></div></div>
+        </div>
+        <div class="rows panel" id="accRows">
           <div id="msPanel">
             <div class="row"><div class="row-text"><h3 data-i18n="l.acc.minecraft"></h3><p class="hint" data-i18n="l.acc.msHint"></p><ul class="list" id="mcAccounts"></ul></div><div class="row-ctrl"><button type="button" class="btn" id="msLink" data-i18n="l.acc.msLink"></button></div></div>
             <div class="ms-code" id="msCode" hidden><p data-i18n="l.acc.msStep"></p><p class="code" id="msUserCode"></p><div class="acts"><button type="button" class="btn" id="msCopy" data-i18n="l.acc.msCopy"></button><button type="button" class="btn" id="msCancel" data-i18n="close"></button></div></div>

@@ -17,7 +17,7 @@ import org.joml.Matrix3x2fStack;
  */
 final class Ui {
     /** Reihenfolge wie in assets.py */
-    enum Icon { LOGO, PERSON, FPS, CLOUD, CLOCK, PIN, SIGNAL, GAUGE, GLOBE, SLIDERS, GEAR, POWER, SEARCH, DOTS, HEART, LAYOUT, SPARK, SUN, HAND, SHIELD, PENCIL, EXPORT, CLOSE, QUESTION, EYE, STAR, CUBE, WING, CROWN, SWORD, DROP, WAVE, BOLT, TARGET, CHEST, MIC, CHAT, PAW, PALETTE, STEPS, FIRE, NOTE, CAMERA, KEY, PLAY, CHEVRON, KEYBOARD, SATURN, BLOSSOM, LEAF, SNOW, AURORA, LOCK, CHECK, GROUP }
+    enum Icon { LOGO, PERSON, FPS, CLOUD, CLOCK, PIN, SIGNAL, GAUGE, GLOBE, SLIDERS, GEAR, POWER, SEARCH, DOTS, HEART, LAYOUT, SPARK, SUN, HAND, SHIELD, PENCIL, EXPORT, CLOSE, QUESTION, EYE, STAR, CUBE, WING, CROWN, SWORD, DROP, WAVE, BOLT, TARGET, CHEST, MIC, CHAT, PAW, PALETTE, STEPS, FIRE, NOTE, CAMERA, KEY, PLAY, CHEVRON, KEYBOARD, SATURN, BLOSSOM, LEAF, SNOW, AURORA, LOCK, CHECK, GROUP, MOON, CALENDAR, LINEALL, LINESTAR, LINEBOLT, LINESCREEN, LINEEFFECTS, LINEWORLD, LINEPLAYER, LINECROWN, LINEUTILITY, LINECONFIGS, LINEDROP, LINEGROUP, LINEKEYBOARD, LINEPICTURE }
 
     // Schriftgrößen in Pixeln, Listen wie in assets.py
     private static final int[] SIZES = {6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 30, 32, 34, 36, 38, 40};
@@ -240,7 +240,7 @@ final class Ui {
     }
 
     /** Heller Modus: Blütenpapier, Sakura-Rosa für Knöpfe und Symbole, dunkleres Altrosa für Schrift (matt und voll) */
-    private static final int PETAL = 0xFFF8FB, SAKURA = 0xC56A88, INK_SOFT = 0xB56F89, INK = 0xAF5271;
+    static final int PETAL = 0xFFF8FB, SAKURA = 0xC56A88, INK_SOFT = 0xB56F89, INK = 0xAF5271;
 
     /** Farbe im hellen Modus: Weiß wird Sakura-Rosa, Schwarz wird Papier, helle bunte Farben werden dunkler, damit sie auf Weiß lesbar sind */
     static int tone(int argb) {
@@ -355,10 +355,11 @@ final class Ui {
     }
 
     /** Nur der Rand */
-    /** Kästchen zum Ankreuzen, 9 × 9: aus = nur Rand, an = ganz weiß; progress = 0 aus … 1 an */
+    /** Kästchen zum Ankreuzen, 7,5 breit im Platz von 9 × 9: aus = zarter Rand, an = hell mit Haken; progress = 0 aus … 1 an */
     static void check(DrawContext context, float x, float y, float progress, float alpha) {
-        outline(context, x, y, 9, 9, 2.5f, alpha(0xFFFFFF, (0.38f + 0.62f * progress) * alpha));
-        if (progress > 0.02f) round(context, x, y, 9, 9, 2.5f, alpha(0xFFFFFF, progress * alpha));
+        round(context, x + 0.75f, y + 0.75f, 7.5f, 7.5f, 2.3f, alpha(0xFFFFFF, (0.07f + 0.86f * progress) * alpha));
+        outline(context, x + 0.75f, y + 0.75f, 7.5f, 7.5f, 2.3f, alpha(0xFFFFFF, (0.3f + 0.7f * progress) * alpha));
+        if (progress > 0.05f) icon(context, Icon.CHECK, x + 2, y + 2.1f, 5, alpha(0x0A0B0D, progress * alpha));
     }
 
     static void outline(DrawContext context, float x, float y, float width, float height, float radius, int color) {
@@ -612,6 +613,23 @@ final class Ui {
         }
         int frame = (int) (System.currentTimeMillis() % spec[1] * ISLAND_FRAMES / spec[1]);
         strip(context, "island", STRIP_SIZES, spec[0] * ISLAND_FRAMES + frame, ISLAND.size() * ISLAND_FRAMES, x, y, size, argb);
+    }
+
+    /** Fertiges Bild in genau seiner Größe (px × px) in echten Farben, auf ganze Bildschirmpixel gesetzt; size = Kante in GUI-Einheiten */
+    static void picture(DrawContext context, Identifier texture, float x, float y, float size, int px) {
+        Matrix3x2fStack matrices = context.getMatrices();
+        float gui = gui();
+        int left = Math.round((matrices.m00() * (x + size / 2) + matrices.m20()) * gui - px / 2f), top = Math.round((matrices.m11() * (y + size / 2) + matrices.m21()) * gui - px / 2f);
+        matrices.pushMatrix();
+        matrices.identity();
+        matrices.scale(1 / gui, 1 / gui);
+        context.drawTexture(RenderPipelines.GUI_TEXTURED, texture, left, top, 0, 0, px, px, px, px, alpha(0xFFFFFF, fade));
+        matrices.popMatrix();
+    }
+
+    /** So viele Bildschirmpixel ist eine Kante gerade breit */
+    static int pixels(DrawContext context, float size) {
+        return Math.round(size * gui() * context.getMatrices().m00());
     }
 
     static void icon(DrawContext context, Icon icon, float x, float y, float size, int argb) {

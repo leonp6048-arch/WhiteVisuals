@@ -2344,8 +2344,7 @@ final class WorldFx {
         String style = settings.get("waypoints.style");
         boolean own = settings.enabled("waypoints");
         if (own) for (Waypoints.Point point : waypoints.list(client)) {
-            String name = net.minecraft.text.Text.translatable("whitevisuals.waypoint." + point.type()).getString();
-            beacon(style, point.pos(), point.color(), Waypoints.icon(point.type()), labels ? name : null, now, 1);
+            beacon(style, point.pos(), point.color(), Waypoints.icon(point.type()), labels ? point.label() : null, now, 1);
         }
         // schnelle Wegpunkte: eigenes Ping-Design (Wellen am Boden statt Lichtsäule), blenden in der letzten Sekunde aus
         if (own) for (Waypoints.Quick quick : waypoints.quick(client)) {

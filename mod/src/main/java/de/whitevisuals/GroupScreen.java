@@ -25,7 +25,12 @@ public final class GroupScreen extends PanelScreen {
     }
 
     private static Online online() {
-        return FriendsScreen.online();
+        return OnlineClient.online != null && OnlineClient.online.online() ? OnlineClient.online : null;
+    }
+
+    private static String connection() {
+        return tr("whitevisuals.online.state." + (OnlineClient.online == null || !OnlineClient.online.configured() ? "none"
+            : OnlineClient.online.state().name().toLowerCase(java.util.Locale.ROOT)));
     }
 
     static int rgb(String hex) {
@@ -42,7 +47,7 @@ public final class GroupScreen extends PanelScreen {
         Online.Group group = online == null ? null : online.group;
         Ui.icon(context, Ui.Icon.GROUP, x + PAD, y + 5, 7, group == null ? WHITE : 0xFF000000 | rgb(group.color()));
         Ui.bold(context, group == null ? tr("whitevisuals.group.title") : group.name(), x + PAD + 11, y + 4.5f, WHITE);
-        state(context, x, y, w, group == null ? FriendsScreen.connection() : group.members().size() + " / 8", online != null ? 0xFF000000 | GREEN : DIM);
+        state(context, x, y, w, group == null ? connection() : group.members().size() + " / 8", online != null ? 0xFF000000 | GREEN : DIM);
         if (group != null) inside(context, online, group, x, y + HEAD, w, h - HEAD, now);
         else outside(context, online, x, y + HEAD, w, h - HEAD, now);
     }

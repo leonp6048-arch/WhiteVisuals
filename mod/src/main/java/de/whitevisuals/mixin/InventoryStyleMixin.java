@@ -7,13 +7,14 @@ import de.whitevisuals.InvStyle;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ingame.GenericContainerScreen;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
+import net.minecraft.client.gui.screen.ingame.InventoryScreen;
 import net.minecraft.client.gui.screen.ingame.ShulkerBoxScreen;
 import net.minecraft.util.Identifier;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-/** Eigenes Aussehen statt der Hintergrund-Textur: Truhen und Shulker-Kisten (Kistenansicht) */
-@Mixin({GenericContainerScreen.class, ShulkerBoxScreen.class})
+/** Eigenes Aussehen statt der Hintergrund-Textur: Inventar, Truhen und Shulker-Kisten (Kistenansicht) */
+@Mixin({InventoryScreen.class, GenericContainerScreen.class, ShulkerBoxScreen.class})
 abstract class InventoryStyleMixin {
     @WrapOperation(method = "drawBackground", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/client/gui/DrawContext;drawTexture(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/util/Identifier;IIFFIIII)V"))

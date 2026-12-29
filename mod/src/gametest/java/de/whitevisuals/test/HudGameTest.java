@@ -258,21 +258,18 @@ public final class HudGameTest implements FabricClientGameTest {
             world.getServer().runCommand("kill @e[type=minecraft:end_crystal]");
             context.waitTicks(8);
             context.takeScreenshot("crystal-burst");
-            context.runOnClient(client -> client.setScreen(new de.whitevisuals.WaypointScreen(null)));
+            context.runOnClient(client -> MenuScreen.testShow("waypoints"));
             context.waitTicks(10);
             context.takeScreenshot("waypoint-screen");
             context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
             context.waitTicks(5);
-            // Freunde: sich selbst als Freund mit Spitzname eintragen, dann Esc-Menü mit Leiste
+            // Freunde: sich selbst als Freund eintragen, dann Esc-Menü mit Leiste
             config("\"friends\"", "");
             context.waitTicks(30);
-            context.runOnClient(client -> client.setScreen(new de.whitevisuals.FriendsScreen(null)));
+            context.runOnClient(client -> MenuScreen.testShow("group"));
             context.waitTicks(5);
             context.runOnClient(client -> name[0] = client.getSession().getUsername());
-            context.getInput().typeChars(name[0]);
-            context.getInput().pressKey(GLFW.GLFW_KEY_TAB);
-            context.getInput().typeChars("Mate");
-            context.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
+            context.runOnClient(client -> de.whitevisuals.Visuals.testFriend(name[0]));
             context.waitTicks(5);
             context.takeScreenshot("friends-screen");
             context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
@@ -1763,9 +1760,6 @@ public final class HudGameTest implements FabricClientGameTest {
         context.runOnClient(client -> ((MenuScreen) client.currentScreen).showConfigs());
         context.waitTicks(10);
         context.takeScreenshot("q-menu-configs");
-        context.runOnClient(client -> client.setScreen(new de.whitevisuals.FriendsScreen(new TitleScreen())));
-        context.waitTicks(10);
-        context.takeScreenshot("q-friends");
         context.runOnClient(client -> client.setScreen(new TitleScreen()));
         context.waitForScreen(TitleScreen.class);
         context.runOnClient(client -> client.setScreen(new net.minecraft.client.gui.screen.world.SelectWorldScreen(client.currentScreen)));
@@ -2563,9 +2557,6 @@ public final class HudGameTest implements FabricClientGameTest {
         context.getInput().resizeWindow(1280, 720);
         context.waitTicks(40);
         context.takeScreenshot("v34-title");
-        context.runOnClient(client -> client.setScreen(new de.whitevisuals.SkinScreen(new TitleScreen())));
-        context.waitTicks(20);
-        context.takeScreenshot("v34-skin");
         context.runOnClient(client -> client.setScreen(new TitleScreen()));
         context.waitTicks(5);
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
@@ -2669,6 +2660,18 @@ public final class HudGameTest implements FabricClientGameTest {
                     case "keyup" -> context.getInput().releaseKey(Integer.parseInt(rest));
                     case "press" -> context.getInput().pressKey(options -> rest.equals("use") ? options.useKey : rest.equals("inventory") ? options.inventoryKey : options.attackKey);
                     case "waypoint" -> context.runOnClient(client -> de.whitevisuals.Visuals.testWaypoint(client.player.getBlockPos().add(0, 0, Integer.parseInt(rest))));
+                    case "loading" -> context.runOnClient(client -> { // Ladebildschirm mit Fortschritt
+                        var screen = new net.minecraft.client.gui.screen.ProgressScreen(false);
+                        screen.setTitle(net.minecraft.text.Text.translatable("menu.loadingLevel"));
+                        screen.progressStagePercentage(62);
+                        client.setScreen(screen);
+                    });
+                    case "splash" -> { // Startbild: Ressourcen neu laden zeigt dieselbe Überlagerung wie beim Start
+                        context.runOnClient(net.minecraft.client.MinecraftClient::reloadResources);
+                        context.waitTicks(16);
+                        context.takeScreenshot("list-splash-" + rest);
+                        context.waitFor(client -> client.getOverlay() == null, 1200);
+                    }
                     case "menu" -> context.runOnClient(client -> de.whitevisuals.MenuScreen.testShow(rest));
                     case "wheel" -> context.runOnClient(client -> de.whitevisuals.Visuals.testWheel());
                     case "expand" -> context.runOnClient(client -> de.whitevisuals.MenuScreen.testExpand(rest)); // Spalten, Modul aufgeklappt
@@ -2698,6 +2701,14 @@ public final class HudGameTest implements FabricClientGameTest {
                             throw new AssertionError(error);
                         }
                     }
+                    case "avatar" -> { // Profilbild wie vom Launcher: avatar <Pfad einer PNG-Datei>
+                        try {
+                            java.nio.file.Files.copy(java.nio.file.Path.of(rest), net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("whitevisuals").resolve("avatar.png"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                        } catch (java.io.IOException error) {
+                            throw new AssertionError(error);
+                        }
+                    }
+                    case "duel" -> context.runOnClient(client -> de.whitevisuals.Visuals.testDuel()); // danach die Kiste mit dem Menü öffnen
                     case "type" -> context.getInput().typeChars(rest);
                     case "enter" -> context.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
                     case "pick" -> context.runOnClient(client -> { // Inventarplatz wie im Auswahlrad gewählt

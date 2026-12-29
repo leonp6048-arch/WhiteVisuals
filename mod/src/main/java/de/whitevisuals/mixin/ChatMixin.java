@@ -29,6 +29,7 @@ abstract class ChatMixin {
         String raw = message.getString();
         de.whitevisuals.FtHelper.chat(raw);
         de.whitevisuals.PvpGuard.chat(raw);
+        Visuals.duelChat(raw);
         if (Visuals.chatStack() && raw.equals(whitevisuals$last) && !messages.isEmpty()) {
             whitevisuals$count++;
             messages.remove(0); // neueste Zeile steht vorn

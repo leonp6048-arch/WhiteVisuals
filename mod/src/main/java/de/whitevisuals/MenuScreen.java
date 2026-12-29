@@ -38,6 +38,9 @@ public final class MenuScreen extends Screen {
     /** Klick an Position (x, y) im Fenster mit Maustaste button */
     private interface Hit { void at(float x, float y, int button); }
 
+    /** Fläche ohne Aufgabe: hält Klicks nur auf, bleibt still */
+    private static final Hit NOTHING = (x, y, button) -> {};
+
     private record Spot(float x, float y, float width, float height, boolean draggable, Hit action) {}
 
     private final Settings settings;
@@ -152,9 +155,12 @@ public final class MenuScreen extends Screen {
 
     private static Ui.Icon columnIcon(String id) {
         return switch (id) {
-            case "interface" -> Ui.Icon.LAYOUT;
-            case "player", "person" -> Ui.Icon.PERSON;
-            case "utility", "misc" -> Ui.Icon.GEAR;
+            case "interface" -> Ui.Icon.LINESCREEN;
+            case "effects" -> Ui.Icon.LINEEFFECTS;
+            case "world" -> Ui.Icon.LINEWORLD;
+            case "cosmetics" -> Ui.Icon.LINECROWN;
+            case "player", "person" -> Ui.Icon.LINEPLAYER;
+            case "utility", "misc" -> Ui.Icon.LINEUTILITY;
             case "movement" -> Ui.Icon.STEPS;
             case "render" -> Ui.Icon.DROP;
             case "visuals" -> Ui.Icon.SPARK;
@@ -352,6 +358,7 @@ public final class MenuScreen extends Screen {
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         spots.clear();
+        fields.clear();
         shown.target(closing ? 0 : 1);
         float appear = shown.value();
         if (closing && shown.done()) {
@@ -507,7 +514,7 @@ public final class MenuScreen extends Screen {
     /** Configs, Design usw. als Symbole links in der Leiste */
     private void shortcuts(DrawContext context, float x, float y) {
         List<RailItem> items = railItems();
-        float step = Math.min(15, (SIDE_W - 6f) / items.size()); // mit Welt sind es acht: etwas enger
+        float step = Math.min(15, (SIDE_W - 6f) / items.size());
         x += (SIDE_W - items.size() * step) / 2f;
         for (RailItem item : items) {
             boolean hover = over(x, y, step, BAR_H), open = item.id().equals(panelId) && panelScreen != null;
@@ -576,7 +583,7 @@ public final class MenuScreen extends Screen {
         float w = 128, h = rows.length * 16 + 43, x = full - w, y = bottom - h - 4;
         Ui.round(context, x, y, w, h, 10, Ui.alpha(0x0B0B0F, 0.99f * appear)); // liegt über den Spalten: kräftiger Grund
         Ui.outline(context, x, y, w, h, 10, 0x2EFFFFFF);
-        spot(x, y, w, h, false, (px, py, b) -> {}); // Klicks neben den Zeilen nicht an die Module darunter geben
+        spot(x, y, w, h, false, NOTHING); // Klicks neben den Zeilen nicht an die Module darunter geben
         float ry = y + 4;
         for (String[] row : rows) {
             String key = row[0];
@@ -622,7 +629,7 @@ public final class MenuScreen extends Screen {
         return value;
     }
 
-    /* ---------- Seitenleiste: Configs, Design, Hände, Wegpunkte, Freunde, Events ---------- */
+    /* ---------- Seitenleiste: Configs, Design, Gruppe, Events ---------- */
 
     /** Fenster, das rechts aus der Seitenleiste fährt: Inhalt, gewählter Eintrag, Höhe seines Knopfs, Ausfahr-Animation */
     private Screen panelScreen;
@@ -635,14 +642,8 @@ public final class MenuScreen extends Screen {
     private record RailItem(String id, Ui.Icon icon, String label) {}
 
     private List<RailItem> railItems() {
-        List<RailItem> items = new java.util.ArrayList<>(List.of(new RailItem("configs", Ui.Icon.SLIDERS, "Configs"),
-            new RailItem("design", Ui.Icon.PALETTE, "Design")));
-        if (client.world != null) items.add(new RailItem("waypoints", Ui.Icon.PIN, tr("whitevisuals.module.waypoints")));
-        items.add(new RailItem("friends", Ui.Icon.PERSON, tr("whitevisuals.module.friends")));
-        items.add(new RailItem("group", Ui.Icon.GROUP, tr("whitevisuals.group.title")));
-        items.add(new RailItem("cmdbinds", Ui.Icon.KEYBOARD, tr("whitevisuals.module.cmdbinds")));
-        items.add(new RailItem("events", Ui.Icon.CLOCK, tr("whitevisuals.events.title")));
-        return items;
+        return List.of(new RailItem("configs", Ui.Icon.LINECONFIGS, "Configs"), new RailItem("design", Ui.Icon.LINEDROP, "Design"),
+            new RailItem("group", Ui.Icon.LINEGROUP, tr("whitevisuals.group.title")), new RailItem("events", Ui.Icon.CALENDAR, tr("whitevisuals.events.title")));
     }
 
     /** Eintrag öffnen: als Fenster rechts vom Knopf; erneuter Klick schließt */
@@ -653,11 +654,8 @@ public final class MenuScreen extends Screen {
             return;
         }
         Screen screen = switch (id) {
-            case "waypoints" -> new WaypointScreen(this);
-            case "friends" -> new FriendsScreen(this);
             case "group" -> new GroupScreen(this);
             case "events" -> new EventsScreen(this);
-            case "cmdbinds" -> new BindsScreen(this);
             default -> { // Configs und Design: dieselbe Ansicht wie bisher, nur eingebettet
                 MenuScreen inner = new MenuScreen(settings, this);
                 inner.embedded = true;
@@ -1204,10 +1202,6 @@ public final class MenuScreen extends Screen {
     }
 
     private void expand(Catalog.Module module) {
-        if (module.id().equals("cmdbinds")) { // hat statt Einstellungen eine eigene Liste
-            openPanel("cmdbinds", 24);
-            return;
-        }
         expanded = module.id().equals(expanded) ? null : module.id();
         openColor = null;
         Sounds.ui(expanded != null ? "open" : "close", volume());
@@ -1267,7 +1261,7 @@ public final class MenuScreen extends Screen {
         net.minecraft.client.MinecraftClient client = net.minecraft.client.MinecraftClient.getInstance();
         MenuScreen menu = new MenuScreen(Visuals.settings, null);
         client.setScreen(menu);
-        if (List.of("design", "events", "configs", "friends", "group", "cmdbinds").contains(what)) menu.openPanel(what, 24);
+        if (List.of("design", "events", "configs", "group").contains(what)) menu.openPanel(what, 24);
         else if (!what.isEmpty()) menu.edit(Catalog.MODULES.get(what));
     }
 
@@ -1287,10 +1281,6 @@ public final class MenuScreen extends Screen {
     }
 
     private void edit(Catalog.Module module) {
-        if (module.id().equals("cmdbinds")) {
-            openPanel("cmdbinds", 24);
-            return;
-        }
         back();
         editing = module;
         editedAt = System.currentTimeMillis();
@@ -1339,14 +1329,15 @@ public final class MenuScreen extends Screen {
     }
 
     /** Eigene Abschnitte über den Kategorien: Zeichen, Module und Hinweis, wenn nichts darin ist */
-    private static final Map<String, Ui.Icon> SPECIAL = Map.of("all", Ui.Icon.CUBE, "favorites", Ui.Icon.STAR, "fresh", Ui.Icon.BOLT, "binds", Ui.Icon.KEYBOARD, "wallpaper", Ui.Icon.CAMERA);
+    private static final Map<String, Ui.Icon> SPECIAL = Map.of("all", Ui.Icon.LINEALL, "favorites", Ui.Icon.LINESTAR, "fresh", Ui.Icon.LINEBOLT, "binds", Ui.Icon.LINEKEYBOARD, "wallpaper", Ui.Icon.LINEPICTURE);
 
     private List<Catalog.Module> modulesFor(String id) {
         return switch (id) {
             case "all" -> everyModule();
             case "favorites" -> everyModule().stream().filter(module -> settings.favorite(module.id())).toList();
-            case "fresh" -> everyModule().stream().filter(module -> Catalog.FRESH.contains(module.id())).toList();
-            case "binds" -> everyModule().stream().filter(module -> settings.number(module.id() + ".key") > 0).toList();
+            case "fresh" -> everyModule().stream().filter(module -> Catalog.FRESH.contains(module.id())).sorted(java.util.Comparator.comparingInt(module -> Catalog.FRESH.indexOf(module.id()))).toList();
+            case "binds" -> everyModule().stream().filter(module -> module.id().equals("cmdbinds") || settings.number(module.id() + ".key") > 0)
+                .sorted(java.util.Comparator.comparing(module -> !module.id().equals("cmdbinds"))).toList(); // eigene Befehle zuerst
             case "wallpaper" -> List.of();
             default -> modulesOf(id);
         };
@@ -1356,20 +1347,20 @@ public final class MenuScreen extends Screen {
         return tr((SPECIAL.containsKey(id) ? "whitevisuals.cards." : "whitevisuals.category.") + id);
     }
 
-    private static final int SIDE_ROW = 13;
+    private static final int SIDE_ROW = 16;
 
     /** Eine Zeile der Seitenleiste; count = Zahl rechts (0 = keine) */
     private void sideRow(DrawContext context, Ui.Icon icon, String name, boolean chosen, long count, float y, Hit action) {
         float w = CARD_SIDE - 12;
         boolean hover = over(6, y, w, SIDE_ROW);
-        if (chosen || hover) Ui.round(context, 6, y, w, SIDE_ROW, 4.5f, chosen ? 0x26FFFFFF : 0x12FFFFFF);
-        Ui.icon(context, icon, 11, y + 3, 7, chosen ? WHITE : 0xB0FFFFFF);
-        sized(context, Ui.fit(name, (w - (count > 0 ? 34 : 20)) / 0.9f), 22, y + SIDE_ROW / 2f, 0.9f, chosen ? WHITE : SOFT);
+        if (chosen || hover) Ui.round(context, 6, y + 0.5f, w, SIDE_ROW - 1, 5, chosen ? 0x24FFFFFF : 0x10FFFFFF);
+        Ui.icon(context, icon, 11, y + 4, 8, chosen ? WHITE : 0xC0FFFFFF);
+        sized(context, Ui.fit(name, (w - (count > 0 ? 36 : 22)) / 0.9f), 23.5f, y + SIDE_ROW / 2f, 0.9f, chosen ? WHITE : SOFT);
         if (count > 0) {
             String text = String.valueOf(count);
             float cw = Ui.width(text) * 0.62f + 7;
-            Ui.round(context, CARD_SIDE - 10 - cw, y + 2.5f, cw, 8, 4, chosen ? 0xFF000000 | accent() : 0x26FFFFFF);
-            sized(context, text, CARD_SIDE - 10 - cw + 3.5f, y + 6.5f, 0.62f, chosen && Ui.luminance(accent()) > 0.55f ? 0xFF000000 : WHITE);
+            Ui.round(context, CARD_SIDE - 10 - cw, y + 4, cw, 8, 4, chosen ? 0xF0FFFFFF : 0x1EFFFFFF);
+            sized(context, text, CARD_SIDE - 10 - cw + 3.5f, y + 8, 0.62f, chosen ? 0xFF0A0B0D : SOFT);
         }
         spot(6, y, w, SIDE_ROW, false, action);
     }
@@ -1381,16 +1372,20 @@ public final class MenuScreen extends Screen {
         Sounds.ui("select", volume());
     }
 
-    /** Unten in der Seitenleiste: Kopf des Skins, Name und wo man gerade spielt */
+    /** Unten in der Seitenleiste: rundes Bild (Avatar), Name und wo man gerade spielt */
     private void profile(DrawContext context) {
-        float y = CARD_H - 27;
-        context.fill(10, (int) y - 4, CARD_SIDE - 10, (int) y - 3, Ui.tone(FAINT));
-        var skin = client.player != null ? client.player.getSkin() : client.getSkinProvider().supplySkinTextures(client.getGameProfile(), false).get();
-        net.minecraft.client.gui.PlayerSkinDrawer.draw(context, skin, 10, Math.round(y + 2), 14);
+        float y = CARD_H - 28;
+        Avatar.draw(context, client, 10, y, 18);
         var server = client.getCurrentServerEntry();
         String place = client.world == null ? tr("whitevisuals.cards.menu") : server == null ? tr("menu.singleplayer") : server.address;
-        sized(context, Ui.fit(client.getSession().getUsername(), (CARD_SIDE - 40) / 0.9f), 29, y + 6, 0.9f, WHITE);
-        sized(context, Ui.fit(place, (CARD_SIDE - 40) / 0.68f), 29, y + 14, 0.68f, 0xA8FFFFFF);
+        float room = CARD_SIDE - 42;
+        var m = context.getMatrices();
+        m.pushMatrix();
+        m.translate(33, y + 1.6f);
+        m.scale(0.92f, 0.92f);
+        Ui.bold(context, Ui.fit(client.getSession().getUsername(), room / 1.02f), 0, 0, WHITE); // fett läuft etwas breiter als fit misst
+        m.popMatrix();
+        sized(context, Ui.fit(place, room / 0.72f), 33, y + 13.4f, 0.72f, 0x98FFFFFF);
     }
 
     private static final int SWATCH_W = 288, SWATCH_H = 112;
@@ -1472,8 +1467,6 @@ public final class MenuScreen extends Screen {
         y += 5;
         sized(context, tr("whitevisuals.cards.client"), 10, y + 3, 0.62f, 0xA8FFFFFF);
         y += 8;
-        sideRow(context, Ui.Icon.CROWN, tr("whitevisuals.cards.wardrobe"), false, 0, y, (px, py, b) -> client.setScreen(new SkinScreen(this)));
-        y += SIDE_ROW;
         for (RailItem item : railItems()) {
             sideRow(context, item.icon(), item.label(), item.id().equals(panelId) && panelScreen != null, 0, y, (px, py, b) -> openPanel(item.id(), 24));
             y += SIDE_ROW;
@@ -1495,8 +1488,18 @@ public final class MenuScreen extends Screen {
         Ui.icon(context, Ui.Icon.SEARCH, sx + 5, 10, 7, 0x90FFFFFF);
         Ui.text(context, tr("whitevisuals.search"), sx + 15, 10, near ? WHITE : 0xA8FFFFFF);
         spot(sx, 6, sw, 15, false, (px, py, b) -> openSearch());
+        // ganz rechts: hell oder dunkel (Mond = zum dunklen, Sonne = zum hellen)
+        boolean light = Ui.lightOn(), overTheme = over(right - 15, 6, 15, 15);
+        Ui.round(context, right - 15, 6, 15, 15, 5, overTheme ? 0x2EFFFFFF : 0x14FFFFFF);
+        Ui.outline(context, right - 15, 6, 15, 15, 5, overTheme ? 0x50FFFFFF : 0x20FFFFFF);
+        Ui.icon(context, light ? Ui.Icon.MOON : Ui.Icon.SUN, right - 11.5f, 9.5f, 8, WHITE);
+        spot(right - 15, 6, 15, 15, false, (px, py, b) -> {
+            settings.set("design.light", light ? "off" : "on");
+            Sounds.play(!light, volume());
+        });
         String hint = tr("whitevisuals.cards.hint");
-        sized(context, Ui.fit(hint, (right - sx - sw - 17) / 0.62f), right - 9 - Math.min(Ui.width(hint) * 0.62f, right - sx - sw - 17), 13.5f, 0.62f, 0xA8FFFFFF);
+        float hintRoom = right - 15 - sx - sw - 17;
+        sized(context, Ui.fit(hint, hintRoom / 0.62f), right - 22 - Math.min(Ui.width(hint) * 0.62f, hintRoom), 13.5f, 0.62f, 0xA8FFFFFF);
         if (!liquid) context.fill((int) left, CARD_TOP - 2, (int) right, CARD_TOP - 1, Ui.tone(FAINT));
 
         // Inhalt: Karten in Spalten, jede neue Karte kommt in die gerade kürzeste Spalte
@@ -1645,7 +1648,7 @@ public final class MenuScreen extends Screen {
         toggle(context, x + w - 20.5f, y + 5.5f, 1, progress);
         float end = y + 20;
         List<Catalog.Option> rest = module.options().stream().filter(o -> !o.key().equals(keyId)).toList();
-        if (!rest.isEmpty()) {
+        if (!rest.isEmpty() || id.equals("cmdbinds")) { // Command Binds: statt Einstellungen die Liste
             context.fill(Math.round(x + 7), Math.round(y + 19), Math.round(x + w - 7), Math.round(y + 19) + 1, Ui.tone(0x10FFFFFF));
             Ui.fade = fade * (on ? 1 : 0.55f); // ausgeschaltete Module: Einstellungen gedämpft, aber bedienbar
             editing = new Catalog.Module(id, module.category(), rest);
@@ -1759,6 +1762,8 @@ public final class MenuScreen extends Screen {
             }
             return y + 4;
         }
+        if (editing.id().equals("cmdbinds")) return bindRows(context, y);
+        if (editing.id().equals("waypoints")) y = pointRows(context, y); // die Punkte selbst zuerst
         Map<String, List<Catalog.Option>> parts = sections(all);
         boolean titled = parts.size() > 1 && all.size() > 4, large = all.size() > LONG;
         int index = 0;
@@ -1770,6 +1775,210 @@ public final class MenuScreen extends Screen {
             index++;
         }
         return y;
+    }
+
+    /* ---------- Textfelder in den Einstellungen (Command Binds, Wegpunkte) ---------- */
+
+    /** Feld: Name, aktueller Text und Übernahme eines neuen; take liefert den angenommenen Text (null = abgelehnt) */
+    private record Field(String id, String value, java.util.function.UnaryOperator<String> take) {}
+
+    private final List<Field> fields = new ArrayList<>();
+    private Field typing;
+    private String typed = "";
+
+    private void type(Field field) {
+        typing = field;
+        typed = field == null ? "" : field.value;
+    }
+
+    private void write(String text) {
+        String taken = typing.take.apply(text);
+        if (taken != null) typed = taken;
+    }
+
+    private void textField(DrawContext context, float x, float y, float w, String label, String hint, Field field) {
+        fields.add(field);
+        boolean active = typing != null && typing.id.equals(field.id);
+        Ui.round(context, x, y, w, 13, 4, active ? 0x22FFFFFF : over(x, y, w, 13) ? 0x1AFFFFFF : 0x10FFFFFF);
+        if (active) Ui.outline(context, x, y, w, 13, 4, Ui.alpha(accent(), 0.7f));
+        float tx = x + 5;
+        if (!label.isEmpty()) {
+            Ui.text(context, label, tx, y + 3, 0xFF8E93A2);
+            tx += Ui.width(label) + 4;
+        }
+        float room = x + w - 5 - tx;
+        String shown = active ? typed : field.value;
+        if (active) while (Ui.width(shown) > room - 2) shown = shown.substring(1); // beim Tippen zählt das Ende
+        else shown = Ui.fit(shown, room);
+        if (shown.isEmpty() && !active) Ui.text(context, Ui.fit(hint, room), tx, y + 3, 0xFF8E93A2);
+        Ui.text(context, shown, tx, y + 3, WHITE);
+        if (active && System.currentTimeMillis() / 500 % 2 == 0) Ui.round(context, tx + Ui.measure(shown, false) + 0.5f, y + 2.5f, 0.9f, 8, 0, WHITE);
+        spot(x, y, w, 13, false, (px, py, b) -> type(field));
+    }
+
+    /** Neue Zeile der Command Binds: kommt in die Liste, sobald sie Text oder Taste hat */
+    private Binds.Bind fresh = new Binds.Bind("", 0);
+    /** Diese Zeile wartet auf eine Taste */
+    private Binds.Bind waiting;
+
+    private void keep(Binds.Bind bind) {
+        if (bind != fresh || Binds.all().size() >= Binds.LIMIT) return;
+        Binds.all().add(bind);
+        fresh = new Binds.Bind("", 0);
+    }
+
+    private void bound(int key) {
+        Binds.Bind bind = waiting;
+        waiting = null;
+        if (key != 0) keep(bind);
+        Binds.bind(bind, key);
+        if (key != 0 && !settings.chosen("cmdbinds")) settings.toggle("cmdbinds"); // wer eine Taste vergibt, will sie auch benutzen
+        Sounds.play(key != 0, volume());
+    }
+
+    /** Command Binds: je Zeile Text und Taste, die letzte, leere legt einen Eintrag an */
+    private float bindRows(DrawContext context, float y) {
+        List<Binds.Bind> binds = new ArrayList<>(Binds.all());
+        if (binds.size() < Binds.LIMIT) binds.add(fresh);
+        for (int i = 0; i < binds.size(); i++) {
+            Binds.Bind bind = binds.get(i);
+            boolean active = bind == waiting, saved = bind != fresh;
+            float w = Math.min(56, paneW * 0.32f), kx = paneX + paneW - 17 - w;
+            textField(context, paneX + 5, y + 1.5f, kx - 4 - paneX - 5, "", tr("whitevisuals.binds.hint"), new Field("bind:" + i, bind.text, text -> {
+                bind.text = Binds.clean(text);
+                if (!bind.text.isEmpty()) keep(bind);
+                Binds.save();
+                return bind.text;
+            }));
+            Ui.round(context, kx, y + 1.5f, w, 13, 4, active ? 0xFF000000 | accent() : over(kx, y + 1.5f, w, 13) ? 0x2CFFFFFF : 0x14FFFFFF);
+            String label = Ui.fit(active ? "..." : bind.key == 0 ? tr("whitevisuals.binds.key") : Keys.name(bind.key), w - 6);
+            Ui.text(context, label, kx + (w - Ui.width(label)) / 2, y + 4.5f, active && Ui.luminance(accent()) > 0.55f ? 0xFF000000 : active || bind.key != 0 ? WHITE : 0xFF8E93A2);
+            spot(kx, y + 1.5f, w, 13, false, (px, py, b) -> waiting = active ? null : bind);
+            if (saved) {
+                float cx = paneX + paneW - 13;
+                Ui.icon(context, Ui.Icon.CLOSE, cx + 1, y + 4.5f, 7, over(cx - 2, y, 13, 16) ? WHITE : 0x90FFFFFF);
+                spot(cx - 2, y, 13, 16, false, (px, py, b) -> {
+                    Binds.all().remove(bind);
+                    Binds.save();
+                    Sounds.play(false, volume());
+                });
+            }
+            y += 16.5f;
+        }
+        for (String line : wrap(tr(waiting != null ? "whitevisuals.binds.press" : "whitevisuals.binds.help"), (paneW - 14) / 0.75f)) {
+            sized(context, line, paneX + 6, y + 5, 0.75f, waiting != null ? WHITE : 0xFF8E93A2);
+            y += 8.5f;
+        }
+        return y + 3;
+    }
+
+    /** Aufgeklappter Wegpunkt (Stelle in der Liste), -1 = keiner */
+    private int openPoint = -1;
+
+    /** Wegpunkte dieser Welt: hinzufügen, aufklappen, Name, Ort, Art und Farbe ändern, teilen, entfernen */
+    private float pointRows(DrawContext context, float y) {
+        sized(context, Ui.fit(tr("whitevisuals.waypoint.list"), (paneW - 10) / 0.92f), paneX + 4, y + 7.5f, 0.92f, 0xFFE9ECF4);
+        y += 15;
+        if (client.player == null || Visuals.waypoints == null) {
+            for (String line : wrap(tr("whitevisuals.waypoint.needworld"), paneW - 18)) {
+                Ui.text(context, line, paneX + 8, y, 0xFF8E93A2);
+                y += 10;
+            }
+            return y + 4;
+        }
+        List<Waypoints.Point> points = Visuals.waypoints.list(client);
+        for (int i = 0; i < points.size(); i++) y = pointRow(context, points.get(i), i, y);
+        button(context, paneX + 5, y + 1, paneW - 10, tr("whitevisuals.waypoint.here"), () -> {
+            var at = client.player.getEntityPos();
+            var place = new net.minecraft.util.math.Vec3d(Math.floor(at.x) + 0.5, Math.floor(at.y), Math.floor(at.z) + 0.5);
+            boolean added = Visuals.waypoints.add(client, place, "mark");
+            openPoint = added ? (int) Visuals.waypoints.list(client).stream().takeWhile(p -> p.pos().squaredDistanceTo(place) > 0.01).count() : -1;
+            if (!added) notice(tr("whitevisuals.waypoint.full"));
+            Sounds.play(added, volume());
+        });
+        return y + 22;
+    }
+
+    private float pointRow(DrawContext context, Waypoints.Point point, int index, float y) {
+        boolean open = index == openPoint;
+        hover(context, y, 17);
+        if (open) Ui.round(context, paneX + 3, y, paneW - 6, cardHeights.getOrDefault("point", 80f), 6, 0x0CFFFFFF);
+        Ui.icon(context, Waypoints.icon(point.type()), paneX + 8, y + 4.5f, 8, 0xFF000000 | point.color());
+        String away = Math.round(point.pos().distanceTo(client.player.getEntityPos())) + " m";
+        float dx = paneX + paneW - 20 - Ui.width(away) * TEXT;
+        Ui.text(context, Ui.fit(point.label(), dx - paneX - 25), paneX + 21, y + 5, WHITE);
+        sized(context, away, dx, y + 9, TEXT, 0xFF8E93A2);
+        chevron(context, paneX + paneW - 11, y + 8.5f, open, open ? 1 : 0.5f);
+        spot(paneX, y, paneW, 17, false, (px, py, b) -> {
+            openPoint = open ? -1 : index;
+            Sounds.ui(open ? "close" : "open", volume());
+        });
+        if (!open) return y + 17;
+        float top = y, x = paneX + 8, w = paneW - 16;
+        y += 18;
+        String id = "point:" + index + ":";
+        textField(context, x, y, w, "", tr("whitevisuals.waypoint.name"), new Field(id + "name", point.name(), text -> {
+            if (text.length() > 24) return null;
+            change(index, p -> new Waypoints.Point(p.x(), p.y(), p.z(), p.type(), text, p.tint()));
+            return text;
+        }));
+        y += 16;
+        float cell = (w - 6) / 3;
+        for (int axis = 0; axis < 3; axis++) {
+            int which = axis;
+            double value = axis == 0 ? point.x() : axis == 1 ? point.y() : point.z();
+            String shown = value == Math.floor(value) ? String.valueOf((long) value) : String.valueOf(Math.round(value * 100) / 100.0);
+            textField(context, x + axis * (cell + 3), y, cell, "XYZ".substring(axis, axis + 1), "0", new Field(id + axis, shown, text -> {
+                if (!text.matches("-?\\d{0,8}(\\.\\d{0,2})?")) return null;
+                if (text.matches("-?\\d.*")) {
+                    double n = Double.parseDouble(text);
+                    change(index, p -> new Waypoints.Point(which == 0 ? n : p.x(), which == 1 ? n : p.y(), which == 2 ? n : p.z(), p.type(), p.name(), p.tint()));
+                }
+                return text;
+            }));
+        }
+        y += 17;
+        // Art: Zeichen, das auch in der Welt steht
+        float step = w / Waypoints.TYPES.length;
+        for (int i = 0; i < Waypoints.TYPES.length; i++) {
+            String type = Waypoints.TYPES[i];
+            float cx = x + i * step + step / 2;
+            boolean chosen = type.equals(point.type()), near = over(cx - step / 2, y, step, 15);
+            if (chosen || near) Ui.round(context, cx - 8, y, 16, 15, 5, chosen ? 0x2EFFFFFF : 0x14FFFFFF);
+            Ui.icon(context, Waypoints.icon(type), cx - 4, y + 3.5f, 8, 0xFF000000 | Waypoints.color(type));
+            spot(cx - step / 2, y, step, 15, false, (px, py, b) -> change(index, p -> new Waypoints.Point(p.x(), p.y(), p.z(), type, p.name(), p.tint())));
+        }
+        y += 18;
+        // Farbe: zuerst die der Art, dann frei
+        step = w / SWATCHES.length;
+        for (int i = 0; i < SWATCHES.length; i++) {
+            int tint = i == 0 ? -1 : Integer.parseInt(SWATCHES[i].substring(1), 16);
+            float cx = x + i * step + step / 2;
+            Ui.swatch(context, cx - 4.5f, y + 2, 9, 9, 4.5f, 0xFF000000 | (i == 0 ? Waypoints.color(point.type()) : tint));
+            if (i == 0) Ui.bold(context, "A", cx - Ui.boldWidth("A") / 2f, y + 2.6f, Ui.luminance(Waypoints.color(point.type())) > 0.55f ? 0xFF000000 : WHITE);
+            if (tint == point.tint()) Ui.outline(context, cx - 6.5f, y, 13, 13, 6.5f, WHITE);
+            spot(cx - step / 2, y, step, 13, false, (px, py, b) -> change(index, p -> new Waypoints.Point(p.x(), p.y(), p.z(), p.type(), p.name(), tint)));
+        }
+        y += 17;
+        boolean share = OnlineClient.grouped();
+        float bw = share ? (w - 4) / 2 : w;
+        if (share) button(context, x, y, bw, Ui.fit(tr("whitevisuals.waypoint.share"), bw - 6), () -> {
+            OnlineClient.shareWaypoint(client, point.pos(), point.type(), false);
+            notice(tr("whitevisuals.waypoint.shared"));
+        });
+        button(context, x + w - bw, y, bw, Ui.fit(tr("whitevisuals.waypoint.remove"), bw - 6), () -> {
+            Visuals.waypoints.remove(client, point);
+            openPoint = -1;
+            Sounds.play(false, volume());
+        });
+        y += 21;
+        cardHeights.put("point", y - top);
+        return y + 3;
+    }
+
+    private void change(int index, java.util.function.UnaryOperator<Waypoints.Point> edit) {
+        List<Waypoints.Point> points = Visuals.waypoints.list(client);
+        if (index < points.size()) Visuals.waypoints.set(client, index, edit.apply(points.get(index)));
     }
 
     /** Überschrift eines Abschnitts; ein Klick klappt ihn auf oder zu, zugeklappt steht rechts die Zahl der geänderten Werte */
@@ -2546,6 +2755,12 @@ public final class MenuScreen extends Screen {
             Sounds.play(true, volume());
             return true;
         }
+        if (waiting != null && click.button() != GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+            bound(Keys.mouse(click.button()));
+            return true;
+        }
+        waiting = null; // Klick daneben bricht ab; die Zeile selbst hat ihren Stand schon beim Zeichnen gemerkt
+        type(null);
         if (panelScreen != null) closePanel(); // Klick daneben schließt das Fenster (ein anderer Eintrag öffnet gleich sein eigenes)
         float x = (float) ((click.x() - originX) / scale), y = (float) ((click.y() - originY) / scale);
         // Zuletzt Gezeichnetes liegt oben
@@ -2553,7 +2768,8 @@ public final class MenuScreen extends Screen {
             Spot spot = spots.get(i);
             if (x >= spot.x && x <= spot.x + spot.width && y >= spot.y && y <= spot.y + spot.height) {
                 if (spot.draggable) dragging = spot;
-                spot.action.at(x, y, click.button());
+                if (spot.action == NOTHING) return true;
+                Sounds.clicked(() -> spot.action.at(x, y, click.button()), volume());
                 return true;
             }
         }
@@ -2613,7 +2829,7 @@ public final class MenuScreen extends Screen {
         }
         // offenes Fenster der Seitenleiste bekommt die Tasten; Esc schließt es (eingebettete Configs/Design entscheiden selbst)
         if (panelScreen != null && panelShown.value() > 0.5f) {
-            if (key == GLFW.GLFW_KEY_ESCAPE && !(panelScreen instanceof MenuScreen) && !(panelScreen instanceof BindsScreen binds && binds.waiting())) closePanel();
+            if (key == GLFW.GLFW_KEY_ESCAPE && !(panelScreen instanceof MenuScreen)) closePanel();
             else panelScreen.keyPressed(input);
             return true;
         }
@@ -2624,6 +2840,20 @@ public final class MenuScreen extends Screen {
             settings.set(binding, key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_BACKSPACE ? "0" : String.valueOf(key));
             binding = null;
             Sounds.play(true, volume());
+            return true;
+        }
+        if (waiting != null) { // Esc und Rücktaste: keine Taste
+            bound(key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_BACKSPACE ? 0 : key);
+            return true;
+        }
+        if (typing != null) {
+            if (key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) type(null);
+            else if (key == GLFW.GLFW_KEY_TAB) {
+                int at = 0;
+                while (at < fields.size() && !fields.get(at).id.equals(typing.id)) at++;
+                type(at + 1 < fields.size() ? fields.get(at + 1) : null);
+            } else if (input.isPaste()) write(typed + client.keyboard.getClipboard().strip());
+            else if (key == GLFW.GLFW_KEY_BACKSPACE && !typed.isEmpty()) write(input.hasCtrlOrCmd() ? "" : typed.substring(0, typed.offsetByCodePoints(typed.length(), -1)));
             return true;
         }
         if (presetsOpen && renaming != null) {
@@ -2665,6 +2895,10 @@ public final class MenuScreen extends Screen {
     public boolean charTyped(CharInput input) {
         if (closing) return true;
         if (panelScreen != null && panelShown.value() > 0.5f) return panelScreen.charTyped(input);
+        if (typing != null) {
+            if (input.isValidChar()) write(typed + input.asString());
+            return true;
+        }
         if (presetsOpen && renaming != null) {
             String next = renameText + input.asString();
             if (next.length() <= 24 && Settings.validPreset(next.stripTrailing())) renameText = next;

@@ -72,11 +72,11 @@ app.on('browser-window-created', (_, win) => {
       const shot = async (name) => { await wait(1500); fs.writeFileSync(path.join(shots, `${name}.png`), (await win.webContents.capturePage()).toPNG()); };
       const saved = () => JSON.parse(fs.readFileSync(path.join(user, 'settings.json'), 'utf8'));
       await wait(1500);
-      assert.deepStrictEqual(await run('[typeof require, typeof process, Object.keys(window.launcher).length]'), ['undefined', 'undefined', 24], 'Oberfläche läuft abgeschottet');
+      assert.deepStrictEqual(await run('[typeof require, typeof process, Object.keys(window.launcher).length]'), ['undefined', 'undefined', 25], 'Oberfläche läuft abgeschottet');
       // Ohne Anmeldung: solange Konten pausiert sind (account.ACCOUNT_REQUIRED), kein Anmeldefenster und Spielen frei; sonst umgekehrt
       const required = require('../lib/account.js').ACCOUNT_REQUIRED;
       assert.strictEqual(await run('document.querySelector("#play").disabled'), required, 'Spielen ohne Konto nur ohne Kontopflicht');
-      assert.ok(await run('document.querySelector(\'#tabs [data-page="account"]\').hidden'), 'ohne Anmeldung kein Konto-Reiter');
+      assert.deepStrictEqual(await run('[document.querySelector("[data-page=account]").hidden, document.querySelector("#accRows").hidden]'), [false, true], 'ohne Anmeldung nur Bild, Banner und Skin');
       await click('[data-page="friends"]');
       await shot('register');
       /* Freunde ohne Konto: Datei des Spiels in beide Richtungen */

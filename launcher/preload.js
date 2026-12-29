@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('launcher', {
   refreshAccount: () => ipcRenderer.invoke('refreshAccount'),
   website: (hash) => ipcRenderer.invoke('website', hash),
   friends: (action, value) => ipcRenderer.invoke('friends', action, value),
+  profile: (action, value) => ipcRenderer.invoke('profile', action, value),
   mods: (action, value) => ipcRenderer.invoke('mods', action, value),
   unlink: (uuid) => ipcRenderer.invoke('unlink', uuid),
   msStart: () => ipcRenderer.invoke('msStart'),

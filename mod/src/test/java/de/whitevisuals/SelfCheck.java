@@ -243,6 +243,7 @@ public final class SelfCheck {
         Ui.light = false;
         Binds.check();
         PvpGuard.check();
+        AutoDuel.check();
         OnlineClient.check();
         System.out.println("Mod: alle Prüfungen bestanden.");
     }

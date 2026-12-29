@@ -25,7 +25,7 @@ import java.util.stream.Stream;
  */
 public final class Settings {
     /** Gilt, solange noch nichts gespeichert wurde. */
-    static final Set<String> DEFAULTS = Set.of("nea", "holdmyitems", "island", "targethud", "targetfx", "outline", "mainmenu", "miniitems", "lowfire", "menuwaves", "customsounds", "freelook", "totempop", "vanillaplus");
+    static final Set<String> DEFAULTS = Set.of("nea", "holdmyitems", "island", "targethud", "targetfx", "outline", "mainmenu", "miniitems", "lowfire", "menuwaves", "customsounds", "freelook", "totempop", "vanillaplus", "safemode");
     static final int MAX_PRESETS = 12;
     private static final Pattern PRESET = Pattern.compile("[\\p{L}\\p{N}_-]([\\p{L}\\p{N} _-]{0,22}[\\p{L}\\p{N}_-])?");
     private static final long MAX_BYTES = 256 * 1024;
@@ -192,6 +192,8 @@ public final class Settings {
             if (!root.has("hands2") || nextModules.remove("realhands")) nextModules.add("holdmyitems"); // „Echte Hände“ ging in Hold My Items auf
             // Einmalig: Event-Pfeil an; er war in älteren Dateien und Configs aus, ohne dass man es sah
             if (!root.has("events2")) nextModules.add("events");
+            // Einmalig: Safe Mode an; die Sperre galt vorher immer und ist jetzt ein Modul
+            if (!root.has("safe1")) nextModules.add("safemode");
             Map<String, String> nextValues = new TreeMap<>();
             if (root.has("settings")) {
                 for (Map.Entry<String, JsonElement> entry : root.getAsJsonObject("settings").entrySet()) {
@@ -349,7 +351,7 @@ public final class Settings {
         }
     }
 
-    private static final List<String> FLAGS = List.of("plus", "sounds2", "anim2", "hands2", "fog2", "events2");
+    private static final List<String> FLAGS = List.of("plus", "sounds2", "anim2", "hands2", "fog2", "events2", "safe1");
 
     /** Config aus fremder Hand: nur bekannte Module und gültige Werte; null, wenn es keine Config ist */
     private static String clean(String json) {

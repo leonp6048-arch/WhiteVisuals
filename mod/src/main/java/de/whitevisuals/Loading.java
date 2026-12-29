@@ -11,7 +11,7 @@ import net.minecraft.text.Text;
 import org.joml.Matrix3x2fStack;
 
 /**
- * Ladebildschirme (Verbinden, Welt laden, Speichern, Server-Wechsel) im WhiteVisuals-Stil: Saturn im Sternenhimmel,
+ * Ladebildschirme (Verbinden, Welt laden, Speichern, Server-Wechsel) über dem gewählten Hintergrundbild des Hauptmenüs,
  * darunter Name, Status und eine feine Leiste. Fortschritt unbekannt = ein Lichtstück läuft durch die Leiste.
  */
 public final class Loading {
@@ -35,6 +35,7 @@ public final class Loading {
         MainMenu.sky(0.5f, 0.36f, 0.13f);
         context.fillGradient(0, 0, width, height, 0x00000000, 0x8C000000);
         float appear = Math.min(1, (now - since) / 500f), ease = 1 - (1 - appear) * (1 - appear) * (1 - appear);
+        int tint = Scenery.tint();
         float cx = width / 2f, y = Math.max(12, height * 0.5f - 43);
         Matrix3x2fStack matrices = context.getMatrices();
         matrices.pushMatrix();
@@ -43,28 +44,28 @@ public final class Loading {
         Ui.wordmark(context, cx - wh * Ui.WORDMARK_ASPECT / 2, y - 12, wh, Ui.alpha(0xFFFFFF, ease));
         // Status, bei Bedarf gekürzt
         while (Ui.width(text) > width - 40 && text.length() > 4) text = text.substring(0, text.length() - 2);
-        Ui.text(context, text, cx - Ui.width(text) / 2f, y + 22, Ui.alpha(0xB8B8C2, ease));
+        Ui.text(context, text, cx - Ui.width(text) / 2f, y + 22, Ui.alpha(0xE2E2EA, ease));
         // Leiste: weich nachlaufender Wert, heller Kopf mit Schein
         float bar = Math.min(220, width - 60), bx = cx - bar / 2, by = y + 38;
         Ui.round(context, bx, by, bar, 2, 1, Ui.alpha(0xFFFFFF, 0.14f * ease));
         if (progress >= 0) {
             shown = shown < 0 || progress < shown - 0.3f ? progress : shown + (progress - shown) * 0.12f;
             float fill = Math.max(2, bar * Math.min(1, shown));
-            Hud.glow(context, bx, by, fill, 2, 1, 0xFFFFFF, 0.5f * ease);
-            Ui.round(context, bx, by, fill, 2, 1, Ui.alpha(0xFFFFFF, ease));
+            Hud.glow(context, bx, by, fill, 2, 1, tint, 0.5f * ease);
+            Ui.round(context, bx, by, fill, 2, 1, Ui.alpha(tint, ease));
             String percent = Math.round(shown * 100) + " %";
-            Ui.text(context, percent, cx - Ui.width(percent) / 2f, by + 7, Ui.alpha(0x8A8A94, ease));
+            Ui.text(context, percent, cx - Ui.width(percent) / 2f, by + 7, Ui.alpha(0xC4C4CE, ease));
         } else {
             shown = -1;
             float phase = ((now - since) % 1400) / 1400f, eased = phase * phase * (3 - 2 * phase), piece = bar * 0.22f;
             float from = bx - piece + (bar + piece) * eased, left = Math.max(bx, from), right = Math.min(bx + bar, from + piece);
             if (right > left) {
-                Hud.glow(context, left, by, right - left, 2, 1, 0xFFFFFF, 0.45f * ease);
-                Ui.round(context, left, by, right - left, 2, 1, Ui.alpha(0xFFFFFF, ease));
+                Hud.glow(context, left, by, right - left, 2, 1, tint, 0.45f * ease);
+                Ui.round(context, left, by, right - left, 2, 1, Ui.alpha(tint, ease));
             }
         }
         matrices.popMatrix();
         String foot = "Aetheris " + UpdateCheck.current() + " " + MainMenu.EDITION + "  ·  Minecraft 1.21.11";
-        Ui.text(context, foot, cx - Ui.width(foot) / 2f, height - 18, Ui.alpha(0x6C6C76, ease));
+        Ui.text(context, foot, cx - Ui.width(foot) / 2f, height - 18, Ui.alpha(0xA4A4AE, ease));
     }
 }

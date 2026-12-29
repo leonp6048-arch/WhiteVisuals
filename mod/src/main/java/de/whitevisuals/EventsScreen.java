@@ -45,7 +45,7 @@ public final class EventsScreen extends PanelScreen {
         if (filters) {
             hit(x + 4, y + 2, 60, 14, this::leaveOptions);
             Ui.text(context, "‹", x + PAD + 1, y + 4.5f, WHITE);
-        } else Ui.icon(context, Ui.Icon.CLOCK, x + PAD, y + 5, 7, WHITE);
+        } else Ui.icon(context, Ui.Icon.CALENDAR, x + PAD, y + 5, 7, WHITE);
         Ui.bold(context, filters ? FtFilters.label("filters") : tr("whitevisuals.events.title"), x + PAD + 11, y + 4.5f, WHITE);
         boolean live = FtFeed.live(now);
         state(context, x, y, w, FtFilters.label(live ? "live" : "local"), live ? 0xFF000000 | Ui.AURORA : DIM);
@@ -148,7 +148,7 @@ public final class EventsScreen extends PanelScreen {
             if (here && client.player != null) info += " · " + Math.round(Math.hypot(e.at()[0] - client.player.getX(), e.at()[2] - client.player.getZ())) + " m";
         }
         boolean hint = hover && !here && !e.anarchy().equals("?");
-        if (hint) info = !FtHelper.onFuntime() ? tr("whitevisuals.events.onlyft") : PvpGuard.left() > 0 ? PvpGuard.message(PvpGuard.left()).getString() : tr("whitevisuals.events.join");
+        if (hint) info = !FtHelper.onFuntime() ? tr("whitevisuals.events.onlyft") : PvpGuard.active() ? PvpGuard.message(PvpGuard.left()).getString() : tr("whitevisuals.events.join");
         float room = right - 16 - (x + 37), infoW = Ui.width(info) * 0.8f;
         boolean fits = (hint || !e.unknown()) && infoW + 60 < room;
         label = Ui.fit(label, fits ? room - infoW - 8 : room);

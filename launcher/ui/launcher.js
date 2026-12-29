@@ -123,12 +123,47 @@
     $('#sendReport').disabled = !data.canSend;
   }
 
+  /* Rundes Bild: eigenes, sonst der Kopf des Skins, sonst der erste Buchstabe */
+  function drawFace(canvas, src, head) {
+    const g = canvas.getContext('2d');
+    if (!src) {
+      const css = getComputedStyle(document.documentElement);
+      g.fillStyle = css.getPropertyValue('--aurora');
+      g.fillRect(0, 0, 256, 256);
+      g.fillStyle = css.getPropertyValue('--ink');
+      g.font = '700 132px Manrope, sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText((data.account.me?.name || data.offlineUsername || 'A')[0].toUpperCase(), 128, 138);
+      return;
+    }
+    const image = new Image();
+    image.onload = () => {
+      if (canvas.dataset.src !== src) return; // inzwischen ein anderes Bild gewählt
+      g.clearRect(0, 0, 256, 256);
+      g.imageSmoothingEnabled = !head;
+      if (head) { g.drawImage(image, 8, 8, 8, 8, 0, 0, 256, 256); g.drawImage(image, 40, 8, 8, 8, 0, 0, 256, 256); } else g.drawImage(image, 0, 0, 256, 256);
+    };
+    image.src = src;
+  }
+
+  function renderProfile() {
+    const { avatar, banner, skin, slim } = data.profile, face = $('#profileFace');
+    face.dataset.src = avatar || skin || '';
+    drawFace(face, avatar || skin, !avatar);
+    $('#profileBanner').style.backgroundImage = banner ? `url("${banner}")` : '';
+    $$('[data-profile="remove"]').forEach((b) => (b.hidden = !data.profile[b.dataset.what]));
+    $('#skinModel').hidden = !skin;
+    $$('#skinModel button').forEach((b) => b.setAttribute('aria-pressed', (b.dataset.what === 'slim') === slim));
+  }
+
   function renderAccount() {
     const { me, beta } = data.account;
-    $('[data-page="account"]').hidden = !me; // ohne Konto führt nur „Freunde“ zur Anmeldung
-    if (!me) { if (document.body.dataset.page === 'account') showPage('friends'); return; }
+    renderProfile();
+    $('#accRows').hidden = $('#accMail').hidden = $('#accPlan').hidden = !me; // Bild, Banner und Skin gehen auch ohne Konto
+    $('#accName').textContent = me ? me.name : data.offlineUsername;
+    if (!me) return;
     const status = window.WV.planStatus(me.plan, Date.now());
-    $('#accName').textContent = me.name;
     $('#accMail').textContent = me.email || '';
     $('#accPlan').textContent = beta ? t('l.acc.beta') : status.lifetime ? t('l.acc.lifetime') : status.active ? t('l.acc.days', { n: status.days }) : t('l.acc.noPlan');
     $('#msPanel').hidden = !data.ms.setUp;
@@ -382,7 +417,8 @@
       if (other && id !== 'none') trial[other] = 'none';
       if (!owns(id)) { trial[slot] = id; render(); toast(t('l.tryOn')); }
       else await save({ look: { ...data.settings.look, [slot]: id } });
-    } else if (button.id === 'play') await play();
+    } else if (button.dataset.profile) { const r = await api.profile(button.dataset.profile, button.dataset.what); if (r.error) toast(t(`l.err.${r.error}`)); else { data = r; render(); } }
+    else if (button.id === 'play') await play();
     else if (button.id === 'logout') { data = await api.logout(); friends = null; render(); }
     else if (button.dataset.unlink) { const r = await api.unlink(button.dataset.unlink); if (r.error) toast(t(`l.err.${r.error}`)); else { data = r; render(); } }
     else if (button.id === 'msLink') { const r = await api.msStart(); if (r.error) toast(t(`l.err.${r.error}`)); data = await api.state(); render(); }

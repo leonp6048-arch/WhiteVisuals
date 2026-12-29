@@ -85,6 +85,7 @@ public final class Swaps {
                 if (pressed(client, settings, "fastswap." + item.getKey())) bring(client, item.getValue(), OFFHAND.contains(item.getKey()));
             }
         }
+        if (free && settings.enabled("offhandswap") && pressed(client, settings, "offhandswap.swap")) offhandSwap(client, settings);
         if (free && settings.enabled("elytraswap") && pressed(client, settings, "elytraswap.swap")) elytraSwap(client);
     }
 
@@ -110,6 +111,27 @@ public final class Swaps {
     private static boolean held(MinecraftClient client, Settings settings, String key) {
         int code = Math.round(settings.number(key));
         return Keys.down(code);
+    }
+
+    /** Talisman oder Sphäre, am Namen erkannt (ReallyWorld nennt Sphären „Шар“) */
+    private static boolean charm(ItemStack stack, String kind) {
+        if (!stack.contains(net.minecraft.component.DataComponentTypes.CUSTOM_NAME)) return false;
+        String name = FtHelper.plain(stack.getName().getString(), true);
+        return kind.equals("ostalisman") ? name.contains("талисман") : stack.isOf(Items.PLAYER_HEAD) && (name.contains("сфер") || name.contains("шар"));
+    }
+
+    /** Ein Druck, ein Tausch: liegt „Tauschen von“ in der Zweithand, kommt „Tauschen auf“, sonst zurück. Bei zweimal derselben Art ein anderes Stück */
+    static void offhandSwap(MinecraftClient client, Settings settings) {
+        PlayerEntity player = client.player;
+        if (!inventoryFree(player)) return;
+        ItemStack held = player.getOffHandStack();
+        String from = settings.get("offhandswap.osfrom"), to = settings.get("offhandswap.osto"), kind = !from.equals(to) && charm(held, to) ? from : to;
+        for (int i = 0; i < 36; i++) {
+            ItemStack stack = player.getInventory().getStack(i);
+            if (!charm(stack, kind) || ItemStack.areItemsAndComponentsEqual(stack, held)) continue;
+            swap(client, i < 9 ? 36 + i : i, OFFHAND_BUTTON);
+            return;
+        }
     }
 
     /** Passenden Gegenstand in die Hand: aus der Schnellleiste wählen, sonst aus dem Inventar ins gewählte Fach (offhand: in die Zweithand) */

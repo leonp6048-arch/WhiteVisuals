@@ -19,8 +19,11 @@ final class Scenery {
     /** Auswahl in mainmenu.background; mbsaturn ist der gezeichnete Planet */
     static final List<String> NAMES = List.of("mbsaturn", "mbspring", "mbsummer", "mbautumn", "mbwinter", "mbaurora");
     static final Map<String, Ui.Icon> ICONS = Map.of("mbsaturn", Ui.Icon.SATURN, "mbspring", Ui.Icon.BLOSSOM, "mbsummer", Ui.Icon.SUN, "mbautumn", Ui.Icon.LEAF, "mbwinter", Ui.Icon.SNOW, "mbaurora", Ui.Icon.AURORA);
+    /** Ton der Ladeleisten, passend zum Bild */
+    private static final Map<String, Integer> TINTS = Map.of("mbspring", 0xFFB7CF, "mbsummer", 0xFFD98A, "mbautumn", 0xFFB070, "mbwinter", 0xCFEAFF, "mbaurora", 0x7DFFCB);
     private static final PostShader SHADER = new PostShader("scenery");
     private static final int W = 1920, H = 1080;
+    private static final Identifier PICTURE = Identifier.of("whitevisuals", "textures/effect/scenery_picture.png");
     private static NativeImageBackedTexture picture;
     private static String shown = "", loading = "";
     private static CompletableFuture<NativeImage> job;
@@ -47,10 +50,25 @@ final class Scenery {
         return SHADER.run(client, pool);
     }
 
+    static int tint() {
+        return TINTS.getOrDefault(chosen(), 0xFFFFFF);
+    }
+
+    /** Startbildschirm: das gewählte Bild ohne Shader (die sind noch nicht geladen), füllend in fw × fh Bildschirmpixeln und nach unten abgedunkelt */
+    static void still(net.minecraft.client.gui.DrawContext context, int fw, int fh, float alpha) {
+        String wanted = chosen();
+        load(MinecraftClient.getInstance(), wanted);
+        if (!shown.equals(wanted)) return;
+        float fresh = alpha * Math.min(1, (System.currentTimeMillis() - since) / 500f), zoom = Math.max(fw / (float) W, fh / (float) H);
+        int rw = Math.round(fw / zoom), rh = Math.round(fh / zoom);
+        context.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, PICTURE, 0, 0, (W - rw) / 2f, (H - rh) / 2f, fw, fh, rw, rh, W, H, Ui.alpha(0xFFFFFF, fresh));
+        context.fillGradient(0, 0, fw, fh, Ui.alpha(0, 0.12f * fresh), Ui.alpha(0, 0.55f * fresh));
+    }
+
     private static void load(MinecraftClient client, String wanted) {
         if (picture == null) {
             picture = new NativeImageBackedTexture("nightclient scenery", W, H, false);
-            client.getTextureManager().registerTexture(Identifier.of("whitevisuals", "textures/effect/scenery_picture.png"), picture);
+            client.getTextureManager().registerTexture(PICTURE, picture);
         }
         if (!wanted.equals(loading)) {
             loading = wanted;

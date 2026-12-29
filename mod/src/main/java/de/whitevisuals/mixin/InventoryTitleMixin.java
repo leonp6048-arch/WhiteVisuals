@@ -7,7 +7,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 
 /** Titel der Kistenansicht: hell auf dunklem Aussehen, sonst wie im Spiel */
-@Mixin(HandledScreen.class)
+@Mixin({HandledScreen.class, net.minecraft.client.gui.screen.ingame.InventoryScreen.class})
 abstract class InventoryTitleMixin {
     @ModifyArg(method = "drawForeground", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/client/gui/DrawContext;drawText(Lnet/minecraft/client/font/TextRenderer;Lnet/minecraft/text/Text;IIIZ)V"), index = 4)

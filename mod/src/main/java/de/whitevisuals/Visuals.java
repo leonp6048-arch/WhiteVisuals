@@ -1103,6 +1103,15 @@ public final class Visuals {
         return true;
     }
 
+    public static void duelChat(String line) {
+        AutoDuel.chat(line);
+    }
+
+    /** Für den Spieltest: Auto Duel und OffHand Swap ohne ReallyWorld */
+    public static void testDuel() {
+        AutoDuel.testMenu();
+    }
+
     public static boolean mainMenu() {
         return on("mainmenu");
     }

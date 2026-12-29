@@ -41,6 +41,14 @@ public final class WhiteVisualsClient implements ClientModInitializer {
         }
     }
 
+    /** Todesbildschirm überspringen: sofort wiederbeleben (nicht im Hardcore-Modus, dort gibt es keine Wiederbelebung) */
+    private static void autoRespawn(MinecraftClient client, Settings settings) {
+        if (!settings.enabled("autorespawn") || !(client.currentScreen instanceof net.minecraft.client.gui.screen.DeathScreen) || client.player == null
+            || client.world == null || client.world.getLevelProperties().isHardcore()) return;
+        client.player.requestRespawn();
+        client.setScreen(null);
+    }
+
     @Override
     public void onInitializeClient() {
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register(
@@ -160,6 +168,9 @@ public final class WhiteVisualsClient implements ClientModInitializer {
             Dummy.tick(client, settings);
             ClanInvest.tick(client, settings);
             FastXp.tick(client, settings);
+            TapeMouse.tick(client, settings);
+            AutoDuel.tick(client, settings);
+            autoRespawn(client, settings);
             Swaps.tick(client, settings);
             Binds.tick(client, settings);
             HoldMyItems.tick(client, settings);

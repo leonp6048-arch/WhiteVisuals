@@ -28,7 +28,7 @@ public final class Catalog {
         new Bundle("potion", "hud", List.of("potions", "effectnotify")),
         new Bundle("armour", "hud", List.of("armorhud", "armorwarn")),
         new Bundle("speeds", "hud", List.of("speed", "speeddial")),
-        new Bundle("inv", "hud", List.of("inventory", "chestview")),
+        new Bundle("inv", "hud", List.of("inventory", "invstyle", "chestview", "hotbar")),
         new Bundle("names", "hud", List.of("nametags", "selfnametag")),
         new Bundle("boards", "hud", List.of("scoreboard", "scoreboardhp")),
         new Bundle("skies", "world", List.of("sky", "nosky")),
@@ -56,7 +56,7 @@ public final class Catalog {
     static final Map<String, String> HOME = new java.util.concurrent.ConcurrentHashMap<>();
     public static final Map<String, Module> MODULES = new LinkedHashMap<>();
     /** Abschnitt „Neu“ im Menü: was zuletzt dazukam oder neue Stile bekam */
-    static final List<String> FRESH = List.of("itemcolor", "auctionhelper", "swapwheel", "cmdbinds", "hitrange", "silkwater", "auroraday", "screenfx", "fpsgraph", "speeddial", "fogblur", "worldparticles", "outline", "waypoints", "itemswap", "customsounds", "fireaura");
+    static final List<String> FRESH = List.of("offhandswap", "safemode", "tapemouse", "shulker", "autorespawn", "autoduel", "hotbar", "invstyle", "itemcolor", "auctionhelper", "swapwheel", "cmdbinds", "hitrange", "silkwater", "auroraday", "screenfx", "fpsgraph", "speeddial", "fogblur", "worldparticles", "outline", "waypoints", "itemswap", "customsounds", "fireaura");
     /** Reihenfolge der Anmeldung: danach liegen die Modul-Icons im Bild */
     static final List<String> ORDER = new ArrayList<>();
     /** Elemente, die der HUD-Editor verschieben kann */
@@ -126,6 +126,10 @@ public final class Catalog {
         module("lowhp", "hud", color("lowhp.color", "#ff3b50"), slider("lowhp.threshold", 6, 2, 14),
             toggle("lowhp.tint", true));
         // Truhen, Fässer, Shulker: Welt bleibt sichtbar, Fenster seitlich, eigener Look, die geöffnete Truhe leuchtet
+        module("hotbar", "hud", choice("hotbar.style", "hbauto", "hbauto", "sakura", "glass", "smoke", "dark", "light", "outline", "minimal", "hbgame"), slider("hotbar.hbslot", 16, 12, 20),
+            slider("hotbar.hbround", 4, 0, 10), slider("hotbar.opacity", 100, 10, 100), color("hotbar.color", "accent"), toggle("hotbar.hbxp", true));
+        module("invstyle", "hud", choice("invstyle.style", "hbauto", "hbauto", "sakura", "glass", "smoke", "dark", "light", "frost", "outline", "neon", "carbon", "minimal"),
+            slider("invstyle.invslot", 16, 12, 18), slider("invstyle.opacity", 100, 30, 100), color("invstyle.color", "accent"));
         module("chestview", "hud", choice("chestview.style", "frost", "frost", "glass", "smoke", "outline", "dark", "light", "neon", "minimal", "carbon"), choice("chestview.side", "right", "center", "right", "left"),
             toggle("chestview.sideview", true), toggle("chestview.highlight", true), color("chestview.color", "accent"));
         module("cps", "hud", color("cps.color", "accent"));
@@ -452,6 +456,12 @@ public final class Catalog {
             .map(item -> key("fastswap." + item, 0)).toArray(Option[]::new));
         module("elytraswap", "extra", key("elytraswap.swap", 71));
         module("swapwheel", "extra", key("swapwheel.potions", 0));
+        module("offhandswap", "extra", key("offhandswap.swap", 0), choice("offhandswap.osfrom", "ostalisman", "ostalisman", "ossphere"), choice("offhandswap.osto", "ossphere", "ostalisman", "ossphere"));
+        // Safe Mode: kein Anarchie-Wechsel im PvP-Modus (PvpGuard)
+        module("safemode", "extra");
+        module("tapemouse", "extra", slider("tapemouse.tmdelay", 10, 1, 200), choice("tapemouse.tmbutton", "tmleft", "tmleft", "tmright"));
+        module("autorespawn", "extra");
+        module("autoduel", "extra", choice("autoduel.adkit", "adballs", "adballs", "adshield", "adthorns", "adbow", "adtotem", "adnodebuff", "adclassic", "adcheater", "adnether"), slider("autoduel.addelay", 10, 5, 60));
         // Übungs-Puppe: nur bei dir, eine Kopie deines Skins vor dir; Schläge gehen nie an den Server
         module("dummy", "extra", choice("dummy.motion", "still", "still", "turn", "walk"), toggle("dummy.armor", false));
         // WhiteVisuals-Server: Looks, Freunde, Emotes, Wegpunkte. Aus, bis man es einschaltet (Daten gehen an den Server)

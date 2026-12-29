@@ -14,7 +14,7 @@ import net.fabricmc.loader.api.FabricLoader;
  * Eigene, weiche Klänge, im Code erzeugt: Sinustöne mit sanftem Ein- und Ausklang, ohne harte Klicks.
  * Eigene Dateien: whitevisuals/sounds/&lt;crit|hit|click&gt;.wav ersetzen den gewählten Klang.
  */
-final class Sounds {
+public final class Sounds {
     private static final int RATE = 44100;
 
     /** Ein Ton: Frequenz gleitet von freq nach end, setzt nach delay ein und klingt mit decay ab; h2/h3 = Obertöne */
@@ -362,6 +362,7 @@ final class Sounds {
 
     /** Menü- und Schaltklang: an = gewählter Klick, aus = derselbe etwas tiefer */
     static void play(boolean on, float volume) {
+        played++;
         Settings settings = Visuals.settings;
         if (settings != null && settings.enabled("customsounds")) {
             String name = settings.get("customsounds.clicksound");
@@ -375,7 +376,17 @@ final class Sounds {
         start(null, on ? "tick" : "tick_off", volume * 0.6f, 1);
     }
 
-    static void menuButton(float volume) {
+    /** Zählt jeden Bedienklang, damit clicked() merkt, ob ein Klick schon geklungen hat */
+    private static int played;
+
+    /** Klick auf irgendeinen Knopf: hat er keinen eigenen Klang, kommt der allgemeine */
+    static void clicked(Runnable action, float volume) {
+        int before = played;
+        action.run();
+        if (played == before) ui("select", volume);
+    }
+
+    public static void menuButton(float volume) {
         Settings settings = Visuals.settings;
         if (settings != null && settings.enabled("customsounds")) {
             play(true, volume);
@@ -386,6 +397,7 @@ final class Sounds {
 
     /** Leiser Bedienklang des Menüs: select, step, open, close; stumm, wenn der Klick-Klang aus ist */
     static void ui(String kind, float volume) {
+        played++;
         Settings settings = Visuals.settings;
         float own = 0.6f;
         if (settings != null && settings.enabled("customsounds")) {
@@ -435,6 +447,7 @@ final class Sounds {
 
     /** Vorhören im Menü */
     static void preview(String name, float volume) {
+        played++;
         Settings settings = Visuals.settings;
         if (name.equals("off")) return;
         float own = settings == null ? 0.7f : settings.number("customsounds.volume") / 100f;

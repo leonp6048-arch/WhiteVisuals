@@ -27,13 +27,22 @@ final class Waypoints {
     /** Arten mit eigener Farbe und eigenem Symbol; „mark“ nutzt die eingestellte Wegpunkt-Farbe */
     static final String[] TYPES = {"mark", "loot", "help", "danger", "home", "meet"};
 
-    record Point(double x, double y, double z, String type) {
+    /** name leer = Name der Art, tint -1 = Farbe der Art */
+    record Point(double x, double y, double z, String type, String name, int tint) {
+        Point(double x, double y, double z, String type) {
+            this(x, y, z, type, "", -1);
+        }
+
+        String label() {
+            return name.isEmpty() ? net.minecraft.text.Text.translatable("whitevisuals.waypoint." + type).getString() : name;
+        }
+
         Vec3d pos() {
             return new Vec3d(x, y, z);
         }
 
         int color() {
-            return Waypoints.color(type);
+            return tint >= 0 ? tint : Waypoints.color(type);
         }
     }
 
@@ -94,7 +103,8 @@ final class Waypoints {
             JsonArray p = entry.getAsJsonArray();
             boolean old = p.size() == 3 && p.get(0).getAsDouble() == Math.floor(p.get(0).getAsDouble());
             double x = p.get(0).getAsDouble() + (old ? 0.5 : 0), y = p.get(1).getAsDouble(), z = p.get(2).getAsDouble() + (old ? 0.5 : 0);
-            result.add(new Point(x, y, z, p.size() > 3 ? p.get(3).getAsString() : "mark"));
+            result.add(new Point(x, y, z, p.size() > 3 ? p.get(3).getAsString() : "mark",
+                p.size() > 4 ? p.get(4).getAsString() : "", p.size() > 5 ? p.get(5).getAsInt() : -1));
         }
         return result;
     }
@@ -144,18 +154,12 @@ final class Waypoints {
         store(client, points);
     }
 
-    /** Art eines Punkts ändern (Menü: Klick auf das Symbol schaltet weiter) */
-    void retype(MinecraftClient client, Point point, String type) {
+    /** Punkt an Stelle i ersetzen (Menü: Name, Ort, Art, Farbe) */
+    void set(MinecraftClient client, int i, Point point) {
         List<Point> points = list(client);
-        int i = points.indexOf(point);
-        if (i < 0) return;
-        points.set(i, new Point(point.x(), point.y(), point.z(), type));
+        if (i >= points.size()) return;
+        points.set(i, point);
         store(client, points);
-    }
-
-    static String next(String type) {
-        for (int i = 0; i < TYPES.length; i++) if (TYPES[i].equals(type)) return TYPES[(i + 1) % TYPES.length];
-        return TYPES[0];
     }
 
     private void store(MinecraftClient client, List<Point> points) {
@@ -166,6 +170,8 @@ final class Waypoints {
             xyz.add(Math.round(p.y() * 100) / 100.0);
             xyz.add(Math.round(p.z() * 100) / 100.0);
             xyz.add(p.type());
+            xyz.add(p.name());
+            xyz.add(p.tint());
             stored.add(xyz);
         }
         all().add(key(client), stored);

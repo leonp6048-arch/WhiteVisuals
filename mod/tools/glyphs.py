@@ -483,6 +483,93 @@ def cutout(draw, x, y, s):
     return on
 
 
+# ---------- Linien-Icons der Seitenleiste ----------
+
+L = 1.8  # Strich
+
+
+def frame(p, x, y, w, h, r=2.6):
+    """Rahmen: volle Fläche, innen ausgeschnitten (immer zuerst zeichnen)"""
+    p.b(x, y, w, h, r)
+    p.b(x + L, y + L, w - 2 * L, h - 2 * L, max(0.2, r - L), 0)
+
+
+def loop(p, *pts, w=L):
+    p.l(*pts, pts[0], w=w)
+
+
+def moon(p):
+    p.pl("M20.6 14.4 A8.9 8.9 0 1 1 9.6 3.4 A7 7 0 0 0 20.6 14.4", w=2)
+
+
+def calendar_line(p):
+    frame(p, 3, 4.6, 18, 16.6, 3)
+    p.l((4, 10), (20, 10), w=L)
+    for x in (8, 16):
+        p.l((x, 2.8), (x, 6.4), w=L)
+    p.b(13, 13.4, 4, 4, 0.8)
+
+
+def line_all(p):
+    frame(p, 3, 3, 7.6, 9.6, 1.6), frame(p, 13.4, 3, 7.6, 5.8, 1.6), frame(p, 3, 15.2, 7.6, 5.8, 1.6), frame(p, 13.4, 11.4, 7.6, 9.6, 1.6)
+
+
+def line_effects(p):
+    p.l((3.6, 20.4), (15.6, 8.4), w=3.6)
+    p.l((4.6, 19.4), (10.8, 13.2), w=0.9, v=0)
+    for x, y, r in ((18.6, 5.4, 2.4), (8, 5.6, 2.1), (19.4, 15.6, 2.1)):
+        p.l((x - r, y), (x + r, y), w=L), p.l((x, y - r), (x, y + r), w=L)
+
+
+def line_world(p):
+    p.ring(12, 12, 8.8, w=L)
+    p.l((3.4, 12), (20.6, 12), w=L)
+    p.pl("M12 3.2 C7.2 8 7.2 16 12 20.8 C16.8 16 16.8 8 12 3.2", w=L)
+
+
+def line_player(p):
+    p.ring(12, 7.6, 4, w=L)
+    p.pl("M4.4 20.6 C4.4 16.4 7.6 14.6 12 14.6 C16.4 14.6 19.6 16.4 19.6 20.6", w=L)
+
+
+def line_utility(p):
+    loop(p, (12, 3.4), (16, 10), (8, 10))
+    frame(p, 3, 13.6, 7.6, 7.6, 1.4)
+    p.ring(17.2, 17.4, 3.1, w=L)
+
+
+def line_configs(p):
+    for y, x in ((6, 15.4), (12, 8.4), (18, 14)):
+        p.l((3.4, y), (20.6, y), w=L)
+        p.o(x, y, 3.2), p.o(x, y, 1.5, 0)
+
+
+def line_group(p):
+    p.ring(9, 8, 3.6, w=L)
+    p.pl("M2.6 20 C2.6 16 5.2 14.4 9 14.4 C12.8 14.4 15.4 16 15.4 20", w=L)
+    p.pl("M15.6 4.6 C17.6 5 18.8 6.3 18.8 8 C18.8 9.7 17.6 11 15.6 11.4", w=L)
+    p.pl("M18 14.8 C20.2 15.4 21.4 17.2 21.4 20", w=L)
+
+
+def line_keyboard(p):
+    frame(p, 2, 5.4, 20, 13.2, 3)
+    for x in (6.6, 10.2, 13.8, 17.4):
+        p.o(x, 9.9, 1.05)
+    p.l((8.4, 14.4), (15.6, 14.4), w=1.7)
+
+
+def line_picture(p):
+    frame(p, 2.8, 4, 18.4, 16, 3)
+    p.o(8.4, 9.2, 1.7)
+    p.l((4.4, 17.6), (9.4, 13.4), (12, 15.4), (16, 11.2), (19.8, 14.8), w=L)
+
+
+def line_screen(p):
+    frame(p, 2.8, 3.8, 18.4, 13, 2.8)
+    p.l((8, 20.6), (16, 20.6), w=L), p.l((12, 17), (12, 20.4), w=L)
+    p.l((6.8, 8), (11, 8), w=L), p.l((6.8, 12), (14.6, 12), w=L)
+
+
 # ---------- Oberfläche (Reihenfolge steht in assets.py, „logo“ kommt von dort) ----------
 
 UI = {
@@ -538,6 +625,22 @@ UI = {
     "snow": snow,
     "aurora": lambda p: [p.l((x, a), (x, b), w=2.7) for x, a, b in ((3.6, 9.4, 17.4), (7.8, 4.8, 14.6), (12, 7.2, 19.4), (16.2, 3.4, 13.8), (20.4, 8, 17))],
     "lock": lock,
+    "moon": moon,
+    "calendar": calendar_line,
+    "lineall": line_all,
+    "linestar": lambda p: loop(p, *[polar(12, 12.8, 9.6 if i % 2 == 0 else 4.4, -90 + 36 * i) for i in range(10)]),
+    "linebolt": lambda p: loop(p, (13.2, 2.8), (4.8, 13.6), (11.2, 13.6), (10.4, 21.2), (19.2, 10.2), (12.6, 10.2)),
+    "linescreen": line_screen,
+    "lineeffects": line_effects,
+    "lineworld": line_world,
+    "lineplayer": line_player,
+    "linecrown": lambda p: (loop(p, (3.4, 8), (7.8, 11.6), (12, 4.8), (16.2, 11.6), (20.6, 8), (18.8, 18.4), (5.2, 18.4))),
+    "lineutility": line_utility,
+    "lineconfigs": line_configs,
+    "linedrop": lambda p: p.pl("M12 3 C15.6 7.4 18.8 10.8 18.8 14.6 C18.8 18.4 15.8 21 12 21 C8.2 21 5.2 18.4 5.2 14.6 C5.2 10.8 8.4 7.4 12 3", w=L),
+    "linegroup": line_group,
+    "linekeyboard": line_keyboard,
+    "linepicture": line_picture,
     "check": lambda p: p.l((4.2, 12.8), (9.6, 18.2), (20, 6.4), w=2.9),
     "group": lambda p: (small(person, 5.6, 13.4, 0.58, 0)(p), small(person, 18.4, 13.4, 0.58, 0)(p), p.at(12, 10.6, 1.05).o(0, -4.2, 4.4, 0),
                         p.p("M5.6 21.4 C5.6 15.6 8.4 13.4 12 13.4 C15.6 13.4 18.4 15.6 18.4 21.4 Z", r=0.9, v=0), small(person, 12, 12, 0.82, 0)(p)),
@@ -577,6 +680,8 @@ MODULES = {
     "nametags": lambda p: (nametag(p), p.l((6.4, 10.2), (17.6, 10.2), w=1.9, v=0)),
     "armorhud": lambda p: (p.p("M3 5.4 L8 3.4 C8.6 6 10 7 12 7 C14 7 15.4 6 16 3.4 L21 5.4 L20.4 11 L17.6 11.6 L17.6 19 C15.8 20.4 14 21 12 21 C10 21 8.2 20.4 6.4 19 L6.4 11.6 L3.6 11 Z", r=0.8), p.l((6, 12.6), (18, 12.6), w=1.3, v=0), p.l((12, 13), (12, 23), w=1.3, v=0)),
     "widgets": lambda p: (p.arc(12, 12, 9, 135, 405, w=2.4), p.b(6.6, 9.4, 10.8, 5.2, 2)),
+    "hotbar": lambda p: (p.b(8, 6, 8, 12, 2.2), p.b(1.4, 8, 5.2, 8, 1.6), p.b(17.4, 8, 5.2, 8, 1.6), p.b(10, 8.6, 4, 6.8, 1, 0)),
+    "invstyle": lambda p: (p.b(2.6, 2.6, 18.8, 18.8, 3.6), p.l((6.6, 7), (13, 7), w=1.7, v=0), grid(p, 5.4, 11, 3, 2, 3.6, 1.2, 0, 0.8)),
     "inventory": lambda p: grid(p, 2.7, 2.7, 3, 3, 5.4, 1.2),
     "cooldowns": hourglass,
     "flighttrails": lambda p: (p.g((21, 3), (11.6, 6.4), (17.6, 12.4), r=1), p.pl("M12.4 11.6 C9 15 7 16.4 3 17", w=2.2), p.pl("M15 14.4 C12.4 17.6 10.6 19.6 8 21", w=2.2), p.pl("M9.4 8.6 C7.4 10.4 5.6 11.2 3 11.6", w=2.2)),
@@ -725,6 +830,10 @@ MODULES = {
     "fastswap": lambda p: (bolt(p.at(4.4, 4.4, 0.64)), p.arc(12, 12, 10, 120, 240, w=2), p.arc(12, 12, 10, -60, 60, w=2)),
     "elytraswap": lambda p: (turn(p), elytra(p.at(7, 7.3, 0.42))),
     "swapwheel": lambda p: ([p.arc(12, 12, 8, a + 9, a + 51, w=4.4) for a in range(0, 360, 60)], [p.l(polar(12, 12, 4.6, a), polar(12, 12, 13, a), w=1.5, v=0) for a in range(0, 360, 60)], p.o(12, 12, 3)),
+    "offhandswap": lambda p: (turn(p), totem(p.at(7.2, 7.2, 0.4))),
+    "safemode": with_badge(shield, lock, 0.5),
+    "tapemouse": lambda p: (mouse(p.at(2.4, 4.4, 0.8)), p.arc(12, 8, 7.4, 200, 340, w=2)),
+    "autoduel": with_badge(sword, person, 0.5),
     "autorespawn": lambda p: (turn(p), heart(p.at(7.2, 7.6, 0.4))),
     "dummy": lambda p: (p.o(12, 5, 3.4), p.l((3.4, 11), (20.6, 11), w=2.6), p.b(8, 9.6, 8, 8, 2), p.l((12, 17), (12, 21), w=2.4), p.l((7.6, 21.2), (16.4, 21.2), w=2.2)),
     "group": UI["group"],

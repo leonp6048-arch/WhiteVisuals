@@ -11,7 +11,7 @@ import net.minecraft.text.Text;
 /**
  * Kein Anarchie-Wechsel im PvP-Modus: FunTime tötet beim Verlassen, die Sachen sind weg. Gesperrt sind /an<Nummer>, der Doppelklick
  * im Events-Fenster und Klicks auf eine Anarchie in Server-Menüs. Die Restzeit nennt der Server (Bossleiste, Zeile über der
- * Hotbar, Chat); nennt er keine, gelten 30 Sekunden ab dem letzten Treffer mit Schaden zwischen Spielern. Abschaltbar im FT Helper.
+ * Hotbar, Chat); nennt er keine, gelten 30 Sekunden ab dem letzten Treffer mit Schaden zwischen Spielern. Modul „Safe Mode“.
  */
 public final class PvpGuard {
     private static final long HIT_MS = 30_000;
@@ -106,6 +106,11 @@ public final class PvpGuard {
         return Math.max(0, (until - System.currentTimeMillis() + 999) / 1000);
     }
 
+    /** Safe Mode an und noch im PvP-Modus */
+    static boolean active() {
+        return left() > 0 && Visuals.on("safemode");
+    }
+
     static Text message(long left) {
         return Text.translatable("whitevisuals.events.pvp", left);
     }
@@ -117,7 +122,7 @@ public final class PvpGuard {
 
     /** Klick auf eine Anarchie in einem Server-Menü zurückhalten? */
     public static boolean blocks(ItemStack stack) {
-        if (stack.isEmpty() || left() == 0) return false;
+        if (stack.isEmpty() || !active()) return false;
         StringBuilder text = new StringBuilder(stack.getName().getString());
         var lore = stack.get(net.minecraft.component.DataComponentTypes.LORE);
         if (lore != null) for (Text line : lore.lines()) text.append('\n').append(line.getString());
@@ -126,7 +131,7 @@ public final class PvpGuard {
 
     /** true = gesperrt, mit Hinweis oben in der Mitte */
     static boolean stop() {
-        if (left() == 0) return false;
+        if (!active()) return false;
         Notices.locked();
         Sounds.play(false, MinecraftClient.getInstance().options.getSoundVolume(net.minecraft.sound.SoundCategory.MASTER));
         return true;

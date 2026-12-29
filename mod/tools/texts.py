@@ -11,7 +11,6 @@ cards.functions|Funktionen|Features|Функції|Функции
 cards.client|Client|Client|Клієнт|Клиент
 cards.favorites|Favoriten|Favourites|Обране|Избранное
 cards.fresh|Neu|New|Нове|Новое
-cards.wardrobe|Garderobe|Wardrobe|Гардероб|Гардероб
 cards.binds|Tasten|Binds|Бінди|Бинды
 cards.wallpaper|Hintergrund|Wallpaper|Шпалери|Обои
 cards.nowallpaper|Ohne|None|Без фону|Без фона
@@ -252,11 +251,7 @@ section.clock|Uhrzeit|Time|Час|Время
 section.mention|Erwähnung|Mentions|Згадки|Упоминания
 section.handling|Gegenstände|Items|Предмети|Предметы
 section.mood|Stimmung|Mood|Настрій|Настроение
-friends.name|Aetheris-Name|Aetheris name|Нік Aetheris|Ник Aetheris
-friends.request|Anfrage senden|Send request|Надіслати запит|Отправить запрос
-friends.ingroup|in der Gruppe|in the group|у групі|в группе
 friends.offline|offline|offline|не в мережі|не в сети
-friends.hint|Wegpunkte und Inventar teilt ihr in einer Gruppe (Symbol daneben)|Share waypoints and inventory in a group (icon next to this one)|Мітками й інвентарем діляться в групі (значок поруч)|Метками и инвентарём делятся в группе (значок рядом)
 friends.offlinehint|Für Freunde und Gruppen: im Launcher unter „Freunde“ mit deinem Aetheris-Konto anmelden, dann von dort spielen.|For friends and groups: sign in to your Aetheris account under “Friends” in the launcher, then play from there.|Для друзів і груп: увійди в акаунт Aetheris у лаунчері в розділі «Друзі» й запусти гру звідти.|Для друзей и групп: войди в аккаунт Aetheris в лаунчере в разделе «Друзья» и запусти игру оттуда.
 friends.waiting|Inventar wird geladen …|Loading inventory …|Завантаження інвентарю …|Загрузка инвентаря …
 friends.nogroup|Erstelle eine Gruppe, um das Inventar deiner Freunde zu sehen|Create a group to see your friends’ inventories|Створи групу, щоб бачити інвентар друзів|Создай группу, чтобы видеть инвентарь друзей
@@ -357,7 +352,7 @@ bundle.blocks|Block-Umriss|Block outline|Контур блока|Контур б
 bundle.potion|Tränke|Potions|Зілля|Зелья
 bundle.armour|Rüstung|Armour|Броня|Броня
 bundle.speeds|Tempo|Speed|Швидкість|Скорость
-bundle.inv|Inventar & Kisten|Inventory & chests|Інвентар і скрині|Инвентарь и сундуки
+bundle.inv|Inventar & Leiste|Inventory & hotbar|Інвентар і панель|Инвентарь и хотбар
 bundle.names|Namensschilder|Name tags|Імена гравців|Имена игроков
 bundle.boards|Scoreboard|Scoreboard|Табло|Табло
 bundle.skies|Himmel|Sky|Небо|Небо
@@ -376,10 +371,23 @@ option.arrowsize|Größe der Pfeile|Arrow size|Розмір стрілок|Ра�
 option.arrowopacity|Deckkraft der Pfeile|Arrow opacity|Непрозорість стрілок|Непрозрачность стрелок
 option.arrowcolor|Farbe der Pfeile|Arrow colour|Колір стрілок|Цвет стрелок
 events.join|Doppelklick: beitreten|Double-click to join|Подвійний клік: зайти|Двойной клик: зайти
+module.hotbar|Schnellleiste|Hotbar|Панель швидкого доступу|Хотбар
+desc.hotbar|Eigenes Aussehen der Schnellleiste: Stil, Größe und Rundung der Fächer, Deckkraft und Farbe. Die Erfahrungsleiste passt sich an.|Your own hotbar look: style, slot size and rounding, opacity and colour. The XP bar follows.|Власний вигляд панелі: стиль, розмір і заокруглення комірок, непрозорість і колір. Смуга досвіду підлаштовується.|Свой вид хотбара: стиль, размер и скругление ячеек, непрозрачность и цвет. Полоса опыта подстраивается.
+module.invstyle|Inventar-Stil|Inventory Style|Стиль інвентаря|Стиль инвентаря
+desc.invstyle|Eigenes Aussehen des Inventars: Stil, Größe der Fächer, Deckkraft und Farbe.|Your own inventory look: style, slot size, opacity and colour.|Власний вигляд інвентаря: стиль, розмір комірок, непрозорість і колір.|Свой вид инвентаря: стиль, размер ячеек, непрозрачность и цвет.
+option.hbslot|Größe der Fächer|Slot size|Розмір комірок|Размер ячеек
+option.hbround|Rundung|Rounding|Заокруглення|Скругление
+option.hbxp|Erfahrungsleiste anpassen|Style the XP bar|Стиль смуги досвіду|Стиль полосы опыта
+option.invslot|Größe der Fächer|Slot size|Розмір комірок|Размер ячеек
+choice.hbauto|Wie das Menü|Match the menu|Як меню|Как меню
+choice.hbgame|Minecraft|Minecraft|Minecraft|Minecraft
+waypoint.needworld|Betritt eine Welt oder einen Server, um Wegpunkte zu setzen.|Join a world or server to set waypoints.|Зайди у світ або на сервер, щоб ставити мітки.|Зайди в мир или на сервер, чтобы ставить метки.
+waypoint.here|Punkt hier setzen|Add point here|Додати точку тут|Добавить точку здесь
+waypoint.name|Name|Name|Назва|Название
+waypoint.share|An die Gruppe|Share with group|Надіслати групі|Отправить группе
+waypoint.remove|Entfernen|Remove|Видалити|Удалить
 module.cmdbinds|Command Binds|Command Binds|Command Binds|Command Binds
 desc.cmdbinds|Eigene Befehle und Texte auf Tasten: Ein Druck öffnet den Chat mit dem fertigen Text, abschicken tust du selbst mit Enter.|Your own commands and texts on keys: a press opens the chat with the text filled in, you send it yourself with Enter.|Власні команди й тексти на клавішах: натиск відкриває чат із готовим текстом, надсилаєш ти сам клавішею Enter.|Свои команды и тексты на клавишах: нажатие открывает чат с готовым текстом, отправляешь ты сам клавишей Enter.
-binds.on|An|On|Увімкнено|Включено
-binds.off|Aus|Off|Вимкнено|Выключено
 binds.hint|/ah sell 3 oder !spec|/ah sell 3 or !spec|/ah sell 3 або !spec|/ah sell 3 или !spec
 binds.key|Taste|Bind|Бінд|Бинд
 binds.press|Taste oder Maustaste drücken, Esc entfernt sie|Press a key or mouse button, Esc clears it|Натисни клавішу або кнопку миші, Esc прибирає|Нажми клавишу или кнопку мыши, Esc убирает
@@ -457,6 +465,34 @@ option.ahmacemax|Höchstpreis (Mio.)|Max price (millions)|Макс. ціна (к
 auction.title|Angebote|Lots|Лоти|Лоты
 auction.unit|Je Stück: %s|Per item: %s|За штуку: %s|За штуку: %s
 auction.each|%s/St.|%s each|%s/шт|%s/шт
+module.offhandswap|OffHand Swap|OffHand Swap|OffHand Swap|OffHand Swap
+desc.offhandswap|Ein Druck tauscht Talisman und Sphäre in der Zweithand, der nächste tauscht zurück. Zweimal dieselbe Art wechselt zwischen zwei Stücken.|One press swaps talisman and sphere in your off hand, the next press swaps back. The same kind twice switches between two of them.|Одне натискання міняє талісман і сферу в другій руці, наступне повертає назад. Два однакові види перемикають між двома предметами.|Одно нажатие меняет талисман и сферу во второй руке, следующее возвращает обратно. Два одинаковых вида переключают между двумя предметами.
+option.osfrom|Tauschen von|Swap from|Міняти з|Менять с
+option.osto|Tauschen auf|Swap to|Міняти на|Менять на
+choice.ostalisman|Talisman|Talisman|Талісман|Талисман
+choice.ossphere|Sphäre|Sphere|Сфера|Сфера
+module.safemode|Safe Mode|Safe Mode|Safe Mode|Safe Mode
+desc.safemode|Im PvP-Modus kommst du nicht aus Versehen auf eine andere Anarchie: Befehl, Menü und Events-Fenster sind so lange gesperrt.|In PvP mode you cannot switch to another anarchy by accident: command, menu and events window stay locked.|У режимі PvP ти випадково не перейдеш на іншу анархію: команда, меню та вікно подій заблоковані.|В режиме PvP ты случайно не перейдёшь на другую анархию: команда, меню и окно событий заблокированы.
+module.tapemouse|Tape Mouse|Tape Mouse|Tape Mouse|Tape Mouse
+desc.tapemouse|Klickt für dich auf Farmen, bis du es ausschaltest. Nie auf Spieler und nicht im PvP. Prüfe die Regeln des Servers.|Clicks for you at farms until you turn it off. Never on players and not in PvP. Check the server's rules.|Клікає за тебе на фермах, доки не вимкнеш. Ніколи по гравцях і не в PvP. Перевір правила сервера.|Кликает за тебя на фермах, пока не выключишь. Никогда по игрокам и не в PvP. Проверь правила сервера.
+option.tmdelay|Pause (Ticks)|Delay (ticks)|Затримка (тіки)|Задержка (тики)
+option.tmbutton|Maustaste|Mouse button|Кнопка миші|Кнопка мыши
+choice.tmleft|Links|Left|Ліва|Левая
+choice.tmright|Rechts|Right|Права|Правая
+module.autoduel|Auto Duel|Auto Duel|Auto Duel|Auto Duel
+desc.autoduel|Nur ReallyWorld: schickt Spielern aus der TAB-Liste Duell-Anfragen mit deinem Kit. Nimmt jemand an, schaltet es sich aus. Kämpft nie für dich.|ReallyWorld only: sends duel requests with your kit to players from the tab list. Turns off once someone accepts. Never fights for you.|Лише ReallyWorld: надсилає гравцям зі списку TAB запити на дуель із твоїм набором. Коли хтось прийме, вимикається. Ніколи не б'ється за тебе.|Только ReallyWorld: отправляет игрокам из списка TAB запросы на дуэль с твоим набором. Когда кто-то примет, выключается. Никогда не дерётся за тебя.
+option.adkit|Kit|Kit|Набір|Набор
+option.addelay|Pause zwischen Anfragen (s)|Delay between requests (s)|Пауза між запитами (с)|Пауза между запросами (с)
+choice.adballs|Kugeln|Spheres|Кулі|Шары
+choice.adshield|Schild|Shield|Щит|Щит
+choice.adthorns|Dornen|Thorns|Шипи|Шипы
+choice.adbow|Bogen|Bow|Лук|Лук
+choice.adtotem|Totems|Totems|Тотеми|Тотемы
+choice.adnodebuff|NoDebuff|NoDebuff|НоуДебафф|НоуДебафф
+choice.adclassic|Klassik|Classic|Класик|Классик
+choice.adcheater|Cheater-Paradies|Cheater paradise|Читерський рай|Читерский рай
+choice.adnether|Netherit|Netherite|Незер|Незер
+autoduel.unknown|Auto Duel: Dieses Menü kenne ich nicht. Schick einen Screenshot davon an den Support.|Auto Duel: this menu is unknown. Please send support a screenshot of it.|Auto Duel: це меню невідоме. Надішли скріншот у підтримку.|Auto Duel: это меню мне неизвестно. Отправь его скриншот в поддержку.
 swapwheel.key|Taste für das Rad|Wheel key|Клавіша колеса|Клавиша колеса
 swapwheel.pick|Auswählen|Pick an item|Обери предмет|Выбери предмет
 swapwheel.add|Gegenstand hinzufügen|Add an item|Додати предмет|Добавить предмет
