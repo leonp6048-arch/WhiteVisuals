@@ -140,17 +140,33 @@
 
   function render(root) {
     const theme = state.get('design.theme') ?? 'mono';
-    const scroll = [...root.querySelectorAll('.gm-col ul')].map((el) => el.scrollTop);
+    const scroll = [...root.querySelectorAll('.gm-col ul')].map((el) => el.scrollTop), side = $('.gm-cols', root)?.scrollLeft ?? 0;
     root.innerHTML = `<div class="gm">
       ${page ? `<div class="gm-page"><header><button type="button" class="am-act" data-page="">${svg('M15 5l-7 7 7 7')}${esc(t('am.back'))}</button><b>${esc(pageName(page))}</b></header><div>${
-        page === 'configs' ? configPage() : page === 'design' ? designPage() : listPage(page)}</div></div>` : `<div class="gm-cols">${columns()}</div>`}
+        page === 'configs' ? configPage() : page === 'design' ? designPage() : listPage(page)}</div></div>` : `<div class="gm-tabs">${DATA.cats.map((c, i) => `<button type="button" data-col="${i}">${svg(CAT_ICON[c])}${esc(DATA.catNames[c][lang()])}</button>`).join('')}</div><div class="gm-cols">${columns()}</div>`}
       <div class="gm-bar">
         <div class="gm-rail">${Object.keys(PAGE_ICON).map((id) => `<button type="button" data-page="${id}" aria-pressed="${page === id}" title="${esc(pageName(id))}" aria-label="${esc(pageName(id))}">${svg(PAGE_ICON[id])}</button>`).join('')}</div>
         <div class="gm-search"><label>${svg('M11 4a7 7 0 100 14 7 7 0 000-14zM16 16l5 5')}<input type="search" value="${esc(query)}" placeholder="${esc(t('mods.search'))}" aria-label="${esc(t('mods.search'))}"></label><div class="gm-find" hidden></div></div>
         <div class="gm-dots" role="group" aria-label="${esc(word('option', 'theme'))}">${THEMES.map((id) => `<button type="button" data-theme-id="${id}" aria-pressed="${id === theme}" style="--c:${DATA.themes[id][0]}" title="${esc(word('choice', id))}" aria-label="${esc(word('choice', id))}"></button>`).join('')}</div>
-      </div><p class="gm-hint">${esc(t('w.hint'))}</p></div>`;
-    if (!page) root.querySelectorAll('.gm-col ul').forEach((el, i) => { el.scrollTop = scroll[i] ?? 0; });
+      </div><p class="gm-hint">${esc(t(matchMedia('(pointer: coarse)').matches ? 'w.touch' : 'w.hint'))}</p></div>`;
+    if (!page) {
+      root.querySelectorAll('.gm-col ul').forEach((el, i) => { el.scrollTop = scroll[i] ?? 0; });
+      const cols = $('.gm-cols', root);
+      cols.scrollTo({ left: side, behavior: 'instant' });
+      cols.addEventListener('scroll', () => tab(root), { passive: true });
+      tab(root);
+    }
     find(root);
+  }
+
+  /* Handy: eine Spalte je Seite, die Reiter darüber zeigen die sichtbare */
+  function tab(root) {
+    const cols = $('.gm-cols', root), bar = $('.gm-tabs', root), at = Math.round(cols.scrollLeft / (cols.scrollWidth / cols.children.length));
+    const old = $('[aria-current]', bar), now = bar.children[at];
+    if (old === now) return;
+    old?.removeAttribute('aria-current');
+    now.setAttribute('aria-current', 'true');
+    bar.scrollLeft = now.offsetLeft - (bar.clientWidth - now.offsetWidth) / 2;
   }
 
   /* Trefferliste über der Suche: Name und Spalte */
@@ -225,6 +241,8 @@
     root.addEventListener('click', (e) => {
       const to = e.target.closest('[data-page]');
       if (to) { page = to.dataset.page === page ? '' : to.dataset.page; note = ''; render(root); $(`.gm-rail [data-page="${to.dataset.page}"], .gm-rail button`, root).focus({ preventScroll: true }); return; }
+      const col = e.target.closest('[data-col]');
+      if (col) { const cols = $('.gm-cols', root); cols.scrollLeft = cols.children[col.dataset.col].offsetLeft - cols.children[0].offsetLeft; return; }
       const hit = e.target.closest('[data-hit]');
       if (hit) { jump(root, hit.dataset.hit); return; }
       const set = e.target.closest('[data-set]');

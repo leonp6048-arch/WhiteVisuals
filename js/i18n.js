@@ -118,6 +118,7 @@
     'w.name': ["Name", "Name", "Ім’я", "Имя"],
     'w.add': ["Hinzufügen", "Add", "Додати", "Добавить"],
     'w.remove': ["Entfernen", "Remove", "Видалити", "Удалить"],
+    'w.touch': ["Tippen schaltet ein und aus, der Pfeil öffnet die Einstellungen.", "Tap turns a module on or off, the arrow opens its settings.", "Дотик вмикає й вимикає, стрілка відкриває налаштування.", "Касание включает и выключает, стрелка открывает настройки."],
     'w.hint': ["Klick schaltet ein und aus, Rechtsklick öffnet die Einstellungen.", "Click turns a module on or off, right click opens its settings.", "Клік вмикає й вимикає, правий клік відкриває налаштування.", "Клик включает и выключает, правый клик открывает настройки."],
     'x.f5': ["Elemente", "Elements", "Елементи", "Элементы"],
     'x.f5t': ["Werte, Meldungen und Listen für jeden Stil. Such dir aus, was du sehen willst.", "Values, notices and lists for every style. Pick what you want to see.", "Значення, сповіщення та списки для будь-якого стилю. Обери, що хочеш бачити.", "Значения, уведомления и списки под любой стиль. Выбери, что хочешь видеть."],
