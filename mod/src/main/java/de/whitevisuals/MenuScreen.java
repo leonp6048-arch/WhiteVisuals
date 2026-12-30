@@ -1223,13 +1223,11 @@ public final class MenuScreen extends Screen {
         editing = module;
         try {
             Ui.round(context, 0, 0, paneW, cardHeights.getOrDefault("inline:" + module.id(), 0f), 7, 0x0EFFFFFF);
-            float end = optionRows(context, 2);
-            cardHeights.put("inline:" + module.id(), end);
             // eigene Vorschau (Cosmetics, HUD, Inventar) nur auf Wunsch im großen Fenster
-            if (previewing()) {
-                button(context, 0, end, paneW, tr("whitevisuals.preview"), () -> edit(module));
-                end += 20;
-            }
+            boolean preview = previewing();
+            if (preview) button(context, 4, 4, paneW - 8, tr("whitevisuals.preview"), () -> edit(module));
+            float end = optionRows(context, preview ? 24 : 2);
+            cardHeights.put("inline:" + module.id(), end);
             return y + end * z + 3;
         } finally {
             editing = keep;
@@ -1654,7 +1652,12 @@ public final class MenuScreen extends Screen {
             editing = new Catalog.Module(id, module.category(), rest);
             paneX = x + 3;
             paneW = w - 6;
-            end = optionRows(context, y + 22);
+            float top = y + 22;
+            if (previewing()) { // Kamera fährt zum eigenen Spieler und zeigt es an ihm
+                button(context, paneX + 3, top + 1, paneW - 6, tr("whitevisuals.preview"), () -> edit(module));
+                top += 21;
+            }
+            end = optionRows(context, top);
             editing = null;
         }
         float height = end - y + 3;

@@ -810,7 +810,7 @@ public final class Visuals {
         boolean firstPerson = client.options.getPerspective().isFirstPerson();
         net.minecraft.entity.LivingEntity target = Stats.target();
         if (on("playerglow")) {
-            switch (settings.get("playerglow.scope")) {
+            switch ("playerglow".equals(PreviewCam.stage) ? "self" : settings.get("playerglow.scope")) { // Vorschau: am eigenen Spieler
                 case "self" -> { if (!firstPerson) next.put(client.player.getId(), glowColor(client.player) & 0xFEFFFF); } // gerades Rot
                 case "players" -> {
                     for (var player : client.world.getPlayers()) {
@@ -829,7 +829,11 @@ public final class Visuals {
         net.minecraft.entity.Entity burning = null; // die größte brennende Gestalt im Bild
         if (on("fireaura")) {
             int base = settings.color("fireaura.color"), hit = settings.color("fireaura.hit");
-            if (settings.get("fireaura.who").equals("players")) {
+            if ("fireaura".equals(PreviewCam.stage)) { // Vorschau: am eigenen Spieler
+                next.put(client.player.getId(), base | 0x010000);
+                burning = client.player;
+                fireShow = 1;
+            } else if (settings.get("fireaura.who").equals("players")) {
                 for (var player : client.world.getPlayers()) {
                     if (player != client.player && player.squaredDistanceTo(client.player) < 40 * 40 && visible(client, player)) {
                         next.put(player.getId(), (player == target ? Ui.mix(base, hit, Stats.hitFade()) : base) | 0x010000);
@@ -1772,6 +1776,7 @@ public final class Visuals {
                 rgb(settings.number("fogblur.blurstart") / 100f, settings.number("fogblur.blurlength") / 100f, settings.number("fogblur.strength") / 100f),
                 rgb(settings.on("fogblur.blursky") ? 1 : 0, far(client), viewDistance(client)));
             if (air) ATMOSPHERE.run(client, pool);
+            if (effects != null) effects.renderLate(client);
         }
         if (handShader != null && HandShader.irisPack()) handShader.render(client, pool, true);
     }

@@ -71,7 +71,7 @@ public final class PreviewCam {
         long now = System.nanoTime();
         float dt = frame == 0 ? 0 : Math.min(0.1f, (now - frame) / 1e9f);
         frame = now;
-        way = MathHelper.clamp(way + (on ? dt / 0.9f : -dt / 0.6f), 0, 1);
+        way = MathHelper.clamp(way + (on ? dt / 1.4f : -dt / 0.6f), 0, 1);
         MinecraftClient client = MinecraftClient.getInstance();
         if (!on && way == 0) {
             client.options.setPerspective(before);

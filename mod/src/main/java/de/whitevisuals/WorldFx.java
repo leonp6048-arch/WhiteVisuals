@@ -465,6 +465,7 @@ final class WorldFx {
         entry = context.matrices().peek();
         this.context = context;
         long now = System.currentTimeMillis();
+        lateCount = 0;
 
         if (Visuals.skyOn()) {
             skyTint = settings.color("sky.tint");
@@ -616,6 +617,8 @@ final class WorldFx {
             depthCapture = false;
         }
         if (depthCount == 0) return;
+        // erst die Farbe wirklich zeichnen: ImmediatelyFast sammelt die Schichten und nahm sonst die Tiefe zuerst, die kräftigen Teile blieben leere Scheiben
+        if (consumers instanceof net.minecraft.client.render.VertexConsumerProvider.Immediate immediate) immediate.draw(RenderLayers.eyes(GLOW));
         VertexConsumer depthBuffer = consumers.getBuffer(moteDepth());
         for (int i = 0; i < depthCount; i += 7) {
             int rgb = Float.floatToRawIntBits(depthVertices[i + 3]);
@@ -624,6 +627,47 @@ final class WorldFx {
                 .texture(depthVertices[i + 5], depthVertices[i + 6]).overlay(net.minecraft.client.render.OverlayTexture.DEFAULT_UV).light(0xF000F0).normal(entry, 0, 1, 0);
         }
         buffer = consumers.getBuffer(RenderLayers.eyes(GLOW));
+    }
+
+    /** Weiches Licht, das erst nach Himmel und Nebel gezeichnet wird: beide färben sonst den Schein über dem Himmel weg und lassen nur einen harten Kern übrig */
+    private float[] lateGlow = new float[1 << 14];
+    private int lateCount;
+    private MatrixStack.Entry lateEntry;
+    private final org.joml.Matrix4f lateView = new org.joml.Matrix4f();
+
+    private void later(Runnable draw) {
+        recording = lateGlow;
+        recorded = lateCount;
+        try {
+            draw.run();
+        } finally {
+            lateGlow = recording;
+            lateCount = recorded;
+            recording = null;
+        }
+        lateEntry = entry.copy();
+        lateView.set(com.mojang.blaze3d.systems.RenderSystem.getModelViewMatrix());
+    }
+
+    /** Nach den Tiefen-Effekten, solange die Welt noch im Tiefenpuffer steht: Körper und Wände verdecken das Licht weiterhin */
+    void renderLate(MinecraftClient client) {
+        if (lateCount == 0) return;
+        var view = com.mojang.blaze3d.systems.RenderSystem.getModelViewStack();
+        view.pushMatrix().set(lateView);
+        try {
+            var provider = client.getBufferBuilders().getEntityVertexConsumers();
+            VertexConsumer glow = provider.getBuffer(RenderLayers.eyes(GLOW));
+            for (int i = 0; i < lateCount; i += 7) {
+                int rgb = Float.floatToRawIntBits(lateGlow[i + 3]);
+                glow.vertex(lateEntry, lateGlow[i], lateGlow[i + 1], lateGlow[i + 2])
+                    .color((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255, Math.round(Math.max(0, Math.min(1, lateGlow[i + 4])) * 255))
+                    .texture(lateGlow[i + 5], lateGlow[i + 6]).overlay(net.minecraft.client.render.OverlayTexture.DEFAULT_UV).light(0xF000F0).normal(lateEntry, 0, 1, 0);
+            }
+            provider.draw(RenderLayers.eyes(GLOW));
+        } finally {
+            view.popMatrix();
+            lateCount = 0;
+        }
     }
 
     /** Vorschau am eigenen Spieler läuft (PreviewCam) */
@@ -1918,19 +1962,33 @@ final class WorldFx {
                     orb(corners[i], 0.12 * size, color, 0.75f);
                 }
             }
-            default -> { // „ghosts“: drei milchige Neon-Lichter mit dickem Schweif auf gekippten Bahnen
-                for (int ghost = 0; ghost < 3; ghost++) {
-                    for (int step = 0; step < 72; step++) { // dicht genug, dass der Schweif keine Perlen zeigt
-                        double t = time * 3.1 - step * 0.031 + ghost * Math.PI * 2 / 3;
-                        double y = chest.y + Math.sin(t * 0.8 + ghost * 2.1) * height * 0.36;
-                        Vec3d p = new Vec3d(base.x + Math.cos(t) * radius * 1.1, y, base.z + Math.sin(t) * radius * 1.1);
-                        float fade = 1 - step / 72f;
-                        double fat = size * (0.3 + 0.7 * fade);
-                        orb(p, 0.42 * fat, color, 0.11f * fade); // farbiger Saum
-                        orb(p, 0.23 * fat, Ui.mix(Ui.mix(color, second, 1 - fade), 0xFFFFFF, 0.5f), 0.25f * fade); // milchiger Körper
-                        orb(p, 0.13 * fat, 0xFFFFFF, 0.36f * fade * fade); // weißer Kern
+            // Shaderpacks rechnen Himmel und Nebel selbst; im Wasser läge das Licht hinter der schon gezeichneten Oberfläche
+            default -> {
+                if (bloomByShader || target.isTouchingWater()) {
+                    halo = true; // keine Tiefe: sonst färbt das Wasser nur den Schein und der Kern bleibt als harte Scheibe
+                    try {
+                        ghosts(base, chest, height, radius, time, size, color, second);
+                    } finally {
+                        halo = false;
                     }
                 }
+                else later(() -> ghosts(base, chest, height, radius, time, size, color, second));
+            }
+        }
+    }
+
+    /** Drei milchige Neon-Lichter mit dickem Schweif auf gekippten Bahnen */
+    private void ghosts(Vec3d base, Vec3d chest, double height, double radius, double time, double size, int color, int second) {
+        for (int ghost = 0; ghost < 3; ghost++) {
+            for (int step = 0; step < 72; step++) { // dicht genug, dass der Schweif keine Perlen zeigt
+                double t = time * 3.1 - step * 0.031 + ghost * Math.PI * 2 / 3;
+                double y = chest.y + Math.sin(t * 0.8 + ghost * 2.1) * height * 0.36;
+                Vec3d p = new Vec3d(base.x + Math.cos(t) * radius * 1.1, y, base.z + Math.sin(t) * radius * 1.1);
+                float fade = 1 - step / 72f;
+                double fat = size * (0.3 + 0.7 * fade);
+                if (step % 3 == 0) orb(p, 0.46 * fat, color, 0.3f * fade); // farbiger Saum; wenige kräftige Lagen, viele blasse runden am Rand zu einem Ring
+                orb(p, 0.23 * fat, Ui.mix(Ui.mix(color, second, 1 - fade), 0xFFFFFF, 0.5f), 0.25f * fade); // milchiger Körper
+                orb(p, 0.13 * fat, 0xFFFFFF, 0.36f * fade * fade); // weißer Kern
             }
         }
     }
@@ -5548,7 +5606,7 @@ final class WorldFx {
             case "jump" -> 500 + Math.max(700, jumpLife());
             case "particles" -> 500 + Math.round(settings.number("particles.life"));
             case "totempop" -> 2700;
-            case "targetfx", "trails", "hitboxes", "hitrange", "healthbar" -> 0;
+            case "targetfx", "trails", "hitboxes", "hitrange", "healthbar", "playerglow", "fireaura", "playerstyle", "stardust" -> 0;
             default -> -1;
         };
     }
@@ -6940,7 +6998,7 @@ final class WorldFx {
     /** Sternenstaub: beim Gehen fallen Sterne aus dem Schritt, bleiben am Boden liegen und glimmen aus; im Stand nur wenige */
     private void dustTick(MinecraftClient client, long now) {
         dust.removeIf(d -> now - d.born() > d.life());
-        boolean moving = client.player.getVelocity().horizontalLengthSquared() > 0.003 || !client.player.isOnGround();
+        boolean moving = client.player.getVelocity().horizontalLengthSquared() > 0.003 || !client.player.isOnGround() || "stardust".equals(PreviewCam.stage);
         if (!moving && !settings.on("stardust.sdidle")) return;
         double rate = settings.number("stardust.amount") / 20.0 * (moving ? 1 : 0.2);
         for (; rate > 0 && dust.size() < 220; rate--) {

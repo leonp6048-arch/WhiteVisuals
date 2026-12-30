@@ -17,9 +17,10 @@ public final class PlayerStyle {
     public static int color(LivingEntityRenderState living) {
         if (!(living instanceof PlayerEntityRenderState state) || living.invisible || Visuals.settings == null || !Visuals.settings.enabled("playerstyle")) return 0;
         MinecraftClient client = MinecraftClient.getInstance();
-        if (client.player == null || client.world == null || state.id == client.player.getId()) return 0;
+        boolean staged = "playerstyle".equals(PreviewCam.stage); // Vorschau: am eigenen Spieler
+        if (client.player == null || client.world == null || state.id == client.player.getId() && !staged) return 0;
         String who = Visuals.settings.get("playerstyle.who");
-        if (!who.equals("all")) {
+        if (!who.equals("all") && !staged) {
             boolean friend = client.world.getEntityById(state.id) instanceof PlayerEntity player && Visuals.friends != null
                 && Visuals.friends.isFriend(player.getGameProfile().name());
             if (friend != who.equals("friends")) return 0;
