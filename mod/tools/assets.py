@@ -235,7 +235,7 @@ ICONS = ["logo", "person", "fps", "cloud", "clock", "pin", "signal", "gauge", "g
          "search", "dots", "heart", "layout", "spark", "sun", "hand", "shield", "pencil", "export", "close", "question",
          "eye", "star", "cube", "wing", "crown", "sword", "drop", "wave", "bolt", "target", "chest", "mic", "chat", "paw",
          "palette", "steps", "fire", "note", "camera", "key", "play", "chevron", "keyboard", "saturn", "blossom", "leaf", "snow", "aurora", "lock", "check", "group",
-         "moon", "calendar", "lineall", "linestar", "linebolt", "linescreen", "lineeffects", "lineworld", "lineplayer", "linecrown", "lineutility", "lineconfigs", "linedrop", "linegroup", "linekeyboard", "linepicture"]
+         "moon", "calendar", "lineall", "linestar", "linebolt", "linescreen", "lineeffects", "lineworld", "lineplayer", "lineshirt", "lineutility", "lineconfigs", "linedrop", "linegroup", "linekeyboard", "linepicture"]
 masters = [mark(G) if name == "logo" else glyphs.ui(name) for name in ICONS]
 for size in ICON_SIZES:
     strip = Image.new("L", (size * len(ICONS), size), 0)
@@ -367,11 +367,9 @@ T = {
     "whitevisuals.module.menuwaves": ["Menü-Wellen", "Menu waves", "Хвилі меню", "Волны меню"],
     "whitevisuals.module.heathaze": ["Hitzeflimmern", "Heat haze", "Марево жару", "Марево жары"],
     "whitevisuals.module.swing": ["Swing-Animationen", "Swing animations", "Анімації удару", "Анимации удара"],
-    "whitevisuals.module.customsounds": ["Eigene Klänge", "Custom sounds", "Власні звуки", "Свои звуки"],
     "whitevisuals.module.discord": ["Discord-Status", "Discord status", "Статус Discord", "Статус Discord"],
     "whitevisuals.desc.heathaze": ["Das Bild flimmert und wird weich, je näher du der Lava bist.", "The view shimmers and softens the closer you are to lava.", "Зображення мерехтить біля лави.", "Изображение дрожит и размывается у лавы."],
     "whitevisuals.desc.swing": ["Stil und Tempo des Arm-Schwungs. Nur Optik.", "Style and speed of the arm swing. Visual only.", "Стиль і швидкість змаху. Лише вигляд.", "Стиль и скорость взмаха. Только вид."],
-    "whitevisuals.desc.customsounds": ["Weiche Klänge für Krit, Treffer und Klicks. Eigene WAVs in whitevisuals/sounds.", "Soft sounds for crits, hits and clicks. Own WAVs in whitevisuals/sounds.", "М’які звуки для крита, удару й кліку. Свої WAV у whitevisuals/sounds.", "Мягкие звуки для крита, удара и клика. Свои WAV в whitevisuals/sounds."],
     "whitevisuals.desc.discord": ["Zeigt in Discord, dass du Aetheris spielst. Braucht whitevisuals/discord.txt.", "Shows in Discord that you play Aetheris. Needs whitevisuals/discord.txt.", "Показує в Discord, що ти граєш у Aetheris. Потрібен whitevisuals/discord.txt.", "Показывает в Discord, что ты играешь в Aetheris. Нужен whitevisuals/discord.txt."],
     "whitevisuals.option.style": ["Stil", "Style", "Стиль", "Стиль"],
     "whitevisuals.option.scope": ["Für wen", "Who", "Для кого", "Для кого"],
@@ -384,9 +382,6 @@ T = {
     "whitevisuals.option.offy": ["Zweite Hand Y", "Off hand Y", "Друга рука Y", "Вторая рука Y"],
     "whitevisuals.option.offz": ["Zweite Hand Z", "Off hand Z", "Друга рука Z", "Вторая рука Z"],
     "whitevisuals.option.offscale": ["Zweite Hand Größe", "Off hand scale", "Друга рука розмір", "Вторая рука размер"],
-    "whitevisuals.option.critsound": ["Krit", "Crit", "Крит", "Крит"],
-    "whitevisuals.option.hitsound": ["Treffer", "Hit", "Удар", "Удар"],
-    "whitevisuals.option.clicksound": ["Klick", "Click", "Клік", "Клик"],
     "whitevisuals.option.volume": ["Lautstärke", "Volume", "Гучність", "Громкость"],
     "whitevisuals.option.pitch": ["Tonhöhe", "Pitch", "Висота", "Высота"],
     "whitevisuals.option.server": ["Server zeigen", "Show server", "Показати сервер", "Показать сервер"],
@@ -1761,8 +1756,6 @@ T2 = {
 "desc.hiteffect": ["Effekt am getroffenen Ziel: Blase, Kugel, Markierung, Spirale, Bruch, Schrumpfen oder Bildschirm-Shader.", "Effect on the hit target: bubble, sphere, marker, spiral, fracture, shrink or screen shader.", "Ефект на цілі: бульбашка, сфера, маркер, спіраль, тріщини, стискання чи шейдер.", "Эффект на цели: пузырь, сфера, маркер, спираль, трещины, сжатие или шейдер."],
 "module.hotkeys": ["Hotkeys", "Hotkeys", "Гарячі клавіші", "Горячие клавиши"],
 "desc.hotkeys": ["Liste aller Module mit eigener Taste und ob sie an sind.", "List of all modules with their own key and whether they're on.", "Список модулів із власною клавішею та їхній стан.", "Список модулей со своей клавишей и их состояние."],
-"module.keysounds": ["Tastenklänge", "Key sounds", "Звуки клавіш", "Звуки клавиш"],
-"desc.keysounds": ["Mechanische Tastatur- und Mausklänge beim Tippen und Klicken.", "Mechanical keyboard and mouse sounds when typing and clicking.", "Звуки механічної клавіатури й миші під час натискання.", "Звуки механической клавиатуры и мыши при нажатиях."],
 "module.killspray": ["Kill-Spray", "Kill spray", "Спрей вбивства", "Спрей убийства"],
 "desc.killspray": ["Sprüht ein Graffiti auf den Boden, wo dein Ziel gestorben ist.", "Sprays a graffiti on the ground where your target died.", "Розпилює графіті на землі, де загинула твоя ціль.", "Распыляет граффити на земле, где погибла твоя цель."],
 "module.kithelper": ["Kit-Warnung", "Kit helper", "Перевірка кіта", "Проверка кита"],
@@ -1958,8 +1951,6 @@ T3 = {
 "option.radius2": ["Radius des inneren Rings", "Circle 2 radius", "Радіус внутрішнього кола", "Радиус внутреннего круга"],
 "option.raincolor": ["Regenfarbe", "Rain colour", "Колір дощу", "Цвет дождя"],
 "option.snowcolor": ["Schneefarbe", "Snow colour", "Колір снігу", "Цвет снега"],
-"option.rainsounds": ["Regengeräusche", "Rain sounds", "Звуки дощу", "Звуки дождя"],
-"option.rainvolume": ["Lautstärke des Regens", "Rain volume", "Гучність дощу", "Громкость дождя"],
 "option.removeclouds": ["Wolken des Spiels aus", "Remove clouds", "Прибрати хмари", "Убрать облака"],
 "option.ring": ["Ring", "Ring", "Кільце", "Кольцо"],
 "option.ringcolor": ["Farbe des Rings", "Ring colour", "Колір кільця", "Цвет кольца"],
@@ -1975,8 +1966,6 @@ T3 = {
 "option.splashstrength": ["Stärke der Spritzer", "Splash strength", "Сила бризок", "Сила брызг"],
 "option.sunglow": ["Hof um die Sonne", "Sun glow", "Ореол сонця", "Ореол солнца"],
 "option.tablist": ["Tab-Liste", "Player list", "Список гравців", "Список игроков"],
-"option.thunder": ["Donner", "Thunder sounds", "Грім", "Гром"],
-"option.thundervolume": ["Lautstärke des Donners", "Thunder volume", "Гучність грому", "Громкость грома"],
 "option.trail": ["Schweiflänge", "Trail length", "Довжина сліду", "Длина следа"],
 "option.turbulence": ["Turbulenz", "Turbulence", "Турбулентність", "Турбулентность"],
 "option.wavecolor": ["Farbe der Welle", "Wave colour", "Колір хвилі", "Цвет волны"],
@@ -2362,7 +2351,6 @@ for block in re.findall(r'choice\("[\w.]+", "\w+", ([^)]*)\)', catalog):
 needed.discard("whitevisuals.option.accent")
 needed |= {f"whitevisuals.desc.{m}" for m in re.findall(r'module\("(\w+)", "', catalog)}
 needed |= {f"whitevisuals.option.{o}" for o in re.findall(r'(?:toggle|sound)\("\w+\.(\w+)"', catalog)}
-needed |= {f"whitevisuals.choice.{c}" for c in re.findall(r'"(\w+)"', re.search(r'SOUNDS = List\.of\(([^)]*)\)', catalog).group(1))}
 needed.add("whitevisuals.choice.off")
 missing = sorted(needed - set(T) - {"whitevisuals.option.design"})
 assert not missing, f"Texte fehlen: {missing}"

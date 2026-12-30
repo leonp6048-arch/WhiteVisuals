@@ -192,7 +192,8 @@ app.on('browser-window-created', (_, win) => {
       await shot('settings-light-ru');
       await click('[data-page="home"]');
       await shot('home-light');
-      await click('#themes button');
+      await click('#themeSwap'); // Knopf oben rechts
+      assert.strictEqual(saved().theme, 'dark');
       await click('[data-page="home"]');
       await shot('home-ru');
       await click('#langs button');

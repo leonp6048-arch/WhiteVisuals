@@ -15,7 +15,6 @@ abstract class MouseClickMixin {
     @Inject(method = "onMouseButton", at = @At("HEAD"), cancellable = true)
     private void whitevisuals$click(long window, MouseInput input, int action, CallbackInfo info) {
         if (action == 1 && MinecraftClient.getInstance().currentScreen == null) Stats.click(input.button());
-        if (action == 1) de.whitevisuals.Visuals.keySound(true, input.button());
         if (action == 1 && de.whitevisuals.Swaps.openWheel(de.whitevisuals.Keys.mouse(input.button()))) info.cancel();
     }
 }

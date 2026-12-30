@@ -113,6 +113,8 @@
     $('#gameDir').textContent = settings.gameDir;
     $$('#langs button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.id === settings.lang));
     $$('#themes button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.id === settings.theme));
+    $('#themeSwap').title = `${t('l.theme')}: ${t(settings.theme === 'light' ? 'l.dark' : 'l.light')}`; // wohin der Knopf wechselt
+    $('#themeSwap').setAttribute('aria-label', $('#themeSwap').title);
     $$('#shaders button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.id === (settings.shaders ? 'on' : 'off')));
     $$('#shaders button').forEach((b) => (b.disabled = settings.variant === 'noshaders'));
     $$('#variants button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.id === settings.variant));
@@ -427,6 +429,7 @@
     else if (button.id === 'chooseDir') { data = await api.chooseDir(); message = null; render(); }
     else if (button.closest('#langs')) await save({ lang: id });
     else if (button.closest('#themes')) await save({ theme: id });
+    else if (button.id === 'themeSwap') await save({ theme: data.settings.theme === 'light' ? 'dark' : 'light' });
     else if (button.closest('#shaders')) await save({ shaders: id === 'on' });
     else if (button.closest('#variants')) await save({ variant: id });
     else if (button.id === 'checkUpdates') { data = await api.checkUpdates(); render(); }

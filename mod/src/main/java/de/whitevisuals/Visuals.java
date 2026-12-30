@@ -549,13 +549,6 @@ public final class Visuals {
             name -> new net.minecraft.text.StyleSpriteSource.Font(net.minecraft.util.Identifier.of("whitevisuals", name)));
     }
 
-    /** Tastenklänge: „Alle Tasten“ aus = nur Buchstaben, Zahlen und Leertaste */
-    public static void keySound(boolean mouse, int key) {
-        if (!on("keysounds")) return;
-        if (!mouse && !settings.on("keysounds.allkeys") && !(key == 32 || key >= 48 && key <= 57 || key >= 65 && key <= 90)) return;
-        Sounds.key(mouse);
-    }
-
     /** Slot-Sperre: dieser Platz der Schnellleiste (0..8) darf nicht weggeworfen werden */
     public static boolean lockedSlot(int index) {
         return index >= 0 && index < 9 && on("lockslot") && settings.on("lockslot.slot" + (index + 1));
@@ -1033,7 +1026,6 @@ public final class Visuals {
         var client = net.minecraft.client.MinecraftClient.getInstance();
         if (entity == client.player && on("totempop")) {
             if (settings.on("totempop.flash")) popFlash = System.currentTimeMillis();
-            Sounds.totem(client.options.getSoundVolume(net.minecraft.sound.SoundCategory.MASTER));
         }
     }
 
@@ -1334,7 +1326,6 @@ public final class Visuals {
         var client = net.minecraft.client.MinecraftClient.getInstance();
         if (settings.on("chathelper.mention") && client.player != null && mentions(raw, client.player.getGameProfile().name())) {
             line.append(net.minecraft.text.Text.literal("▌ ").withColor(settings.color("chathelper.mentioncolor")));
-            if (settings.on("chathelper.ping")) Sounds.play(true, client.options.getSoundVolume(net.minecraft.sound.SoundCategory.MASTER));
         }
         return line.append(message);
     }

@@ -12,8 +12,6 @@ import net.minecraft.client.gui.screen.option.OptionsScreen;
 import net.minecraft.client.gui.screen.world.SelectWorldScreen;
 import net.minecraft.client.gui.widget.PressableWidget;
 import net.minecraft.client.input.AbstractInput;
-import net.minecraft.client.sound.SoundManager;
-import net.minecraft.sound.SoundCategory;
 import net.minecraft.text.Text;
 import org.joml.Matrix3x2fStack;
 
@@ -253,11 +251,6 @@ public final class MainMenu {
         }
 
         @Override
-        public void playDownSound(SoundManager sounds) {
-            Sounds.menuButton(MinecraftClient.getInstance().options.getSoundVolume(SoundCategory.MASTER));
-        }
-
-        @Override
         protected void drawIcon(DrawContext context, int mouseX, int mouseY, float delta) {
             float in = arrive(4), x = getX(), y = getY() - (1 - in) * 6;
             if (first) glass(context, x - 3, y, Scenery.NAMES.size() * 20 + 6, 18, 7, 0, in); // gemeinsame Leiste
@@ -311,11 +304,6 @@ public final class MainMenu {
             client.getLanguageManager().setLanguage(code);
             client.options.write();
             client.reloadResources();
-        }
-
-        @Override
-        public void playDownSound(SoundManager sounds) {
-            Sounds.menuButton(MinecraftClient.getInstance().options.getSoundVolume(SoundCategory.MASTER));
         }
 
         @Override
@@ -406,11 +394,6 @@ public final class MainMenu {
         @Override
         public void onPress(AbstractInput input) {
             action.accept(input);
-        }
-
-        @Override
-        public void playDownSound(SoundManager sounds) {
-            Sounds.menuButton(MinecraftClient.getInstance().options.getSoundVolume(SoundCategory.MASTER));
         }
 
         @Override

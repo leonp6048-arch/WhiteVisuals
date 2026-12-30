@@ -32,7 +32,6 @@ public final class WhiteVisualsClient implements ClientModInitializer {
             boolean down = client.currentScreen == null && Keys.down(code);
             if (down && held.add(module.id())) {
                 boolean now = settings.toggle(module.id());
-                Sounds.play(now, client.options.getSoundVolume(net.minecraft.sound.SoundCategory.MASTER));
                 Hud.toggled(module.id(), now);
                 settings.save();
             } else if (!down) {
@@ -111,11 +110,7 @@ public final class WhiteVisualsClient implements ClientModInitializer {
                     && !player.hasStatusEffect(net.minecraft.entity.effect.StatusEffects.BLINDNESS) && !player.hasVehicle() && !player.isSprinting();
                 Stats.lastCrit = crit;
                 effects.hit(entity, crit);
-                float master = MinecraftClient.getInstance().options.getSoundVolume(net.minecraft.sound.SoundCategory.MASTER);
                 if (crit) effects.crit(entity);
-                // Krit-Effekt mit eigenem Klang ersetzt den Krit-Klang der eigenen Sounds
-                if (crit && settings.enabled("critfx") && !settings.get("critfx.sound").equals("off")) Sounds.crit(master);
-                else Sounds.event(crit ? "crit" : "hit", master);
                 // Übungs-Puppe gibt es nur hier: Schlag bleibt im eigenen Spiel, nichts geht an den Server
                 // (FAIL bricht ab, ohne zu senden; Fabric sendet bei SUCCESS den Angriff doch)
                 if (Dummy.is(entity)) Dummy.hit(crit);
@@ -188,14 +183,11 @@ public final class WhiteVisualsClient implements ClientModInitializer {
                     var look = client.player.raycast(192, 1f, false);
                     var at = look.getType() == net.minecraft.util.hit.HitResult.Type.MISS
                         ? client.player.getEyePos().add(client.player.getRotationVec(1f).multiply(12)) : look.getPos().add(client.player.getRotationVec(1f).multiply(-0.3));
-                    float volume = client.options.getSoundVolume(net.minecraft.sound.SoundCategory.MASTER);
                     if (client.player.isSneaking()) { // Shift: langer Wegpunkt
                         boolean set = waypoints.toggle(client, at, "mark");
-                        Sounds.play(set, volume);
                         if (set) OnlineClient.shareWaypoint(client, at, "mark");
                     } else {
                         waypoints.addQuick(client, at); // schneller Wegpunkt, 6 Sekunden
-                        Sounds.play(true, volume);
                         OnlineClient.shareWaypoint(client, at, "quick");
                     }
                 }

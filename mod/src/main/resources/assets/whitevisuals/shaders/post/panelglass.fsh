@@ -45,10 +45,11 @@ void main() {
     float d = card(p, corner + vec2(index * pitch, 0.0), size, radius);
     if (barWidth > 0.0) {
         float middle = corner.x + ((count - 1.0) * pitch + size.x) * 0.5;
-        // unten drei Pillen: Suche in der Mitte (74 von 312), links und rechts je eine (112 von 312), dazwischen 7 frei
-        float top = read16(6) * res.y, high = texelFetch(ParamsSampler, ivec2(5, 0), 0).b * 255.0, off = abs(p.x - middle);
-        d = min(d, card(vec2(off, p.y), vec2(-barWidth * 37.0 / 312.0, top), vec2(barWidth * 74.0 / 312.0, high), radius));
-        d = min(d, card(vec2(off, p.y), vec2(barWidth * 44.0 / 312.0, top), vec2(barWidth * 112.0 / 312.0, high), radius));
+        // unten drei Pillen: Symbole (74 von 274), Suche (74) und Farben (112), dazwischen 7 frei
+        float top = read16(6) * res.y, high = texelFetch(ParamsSampler, ivec2(5, 0), 0).b * 255.0, unit = barWidth / 274.0, left = middle - barWidth * 0.5;
+        d = min(d, card(p, vec2(left, top), vec2(74.0 * unit, high), radius));
+        d = min(d, card(p, vec2(left + 81.0 * unit, top), vec2(74.0 * unit, high), radius));
+        d = min(d, card(p, vec2(left + 162.0 * unit, top), vec2(112.0 * unit, high), radius));
     }
     float appear = last.b / 255.0;
     vec3 base = texture(InSampler, texCoord).rgb;

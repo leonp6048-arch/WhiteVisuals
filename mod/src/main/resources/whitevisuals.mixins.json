@@ -5,7 +5,6 @@
   "compatibilityLevel": "JAVA_21",
   "client": [
     "BlossomHotbarMixin",
-    "ClickSoundMixin",
     "BlockBreakMixin",
     "BuiltChunkAccessor",
     "ChunkAnimMixin",
@@ -47,7 +46,7 @@
     "LockSlotMixin",
     "LockSlotClickMixin",
     "InventoryOpenMixin",
-    "KeySoundMixin",
+    "WheelKeyMixin",
     "CustomFontMixin",
     "PrecipitationMixin",
     "ParticleCapMixin",

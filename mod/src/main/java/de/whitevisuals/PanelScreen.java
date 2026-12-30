@@ -6,7 +6,6 @@ import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.PlayerSkinDrawer;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.sound.SoundCategory;
 import net.minecraft.text.Text;
 
 /** Fenster der Menüleiste (Events, Freunde, Gruppe): Kopf mit Linie, darunter Zeilen wie im Modulmenü; hier die gemeinsamen Bausteine */
@@ -158,11 +157,6 @@ abstract class PanelScreen extends Screen {
     }
 
     void sound(boolean good) {
-        Sounds.play(good, volume());
-    }
-
-    float volume() {
-        return client.options.getSoundVolume(SoundCategory.MASTER);
     }
 
     static String shorter(String value) {
@@ -174,7 +168,7 @@ abstract class PanelScreen extends Screen {
         focus = -1;
         double cx = click.x(), cy = click.y();
         for (Spot s : List.copyOf(spots)) if (cx >= s.x && cx < s.x + s.w && cy >= s.y && cy < s.y + s.h) {
-            Sounds.clicked(s.action, volume());
+            s.action.run();
             return true;
         }
         return super.mouseClicked(click, doubled);

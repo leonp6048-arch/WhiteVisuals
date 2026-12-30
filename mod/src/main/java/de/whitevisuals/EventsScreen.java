@@ -69,7 +69,6 @@ public final class EventsScreen extends PanelScreen {
             hit(tx, y + 4, tw, 15, () -> {
                 tab = index;
                 scrollGoal = 0;
-                Sounds.play(true, volume());
             });
             tx += tw + 3;
         }
@@ -80,7 +79,6 @@ public final class EventsScreen extends PanelScreen {
             filters = true;
             focus = -1;
             scrollGoal = 0;
-            Sounds.play(true, volume());
         });
         float searchW = Math.min(80, ix - 3 - tx);
         field(context, 0, ix - 3 - searchW, y + 4, searchW, search, tr("whitevisuals.events.search"), now);
@@ -107,11 +105,9 @@ public final class EventsScreen extends PanelScreen {
         float rx = right - Ui.width(refresh) - 12;
         button(context, rx, fy, refresh, false, () -> {
             FtFeed.refresh(client, System.currentTimeMillis());
-            Sounds.play(true, volume());
         });
         if (all.stream().anyMatch(FtHelper.Entry::own)) button(context, rx - Ui.width(clear) - 15, fy, clear, false, () -> {
             FtHelper.clearOwn();
-            Sounds.play(false, volume());
         });
     }
 
@@ -135,7 +131,6 @@ public final class EventsScreen extends PanelScreen {
             Ui.icon(context, Ui.Icon.CLOSE, cx + 2, mid - 3, 6, over(cx, y, 11, ROW) ? WHITE : DIM);
             hit(cx, y, 11, ROW, () -> {
                 FtHelper.remove(e);
-                Sounds.play(false, volume());
             });
             if (!e.anarchy().equals("?")) {
                 Ui.text(context, "›", x + w - 10, text, WHITE);
@@ -175,7 +170,6 @@ public final class EventsScreen extends PanelScreen {
             hit(tx, y + 43, quarter, 16, () -> {
                 group = index;
                 scrollGoal = 0;
-                Sounds.play(true, volume());
             });
         }
         List<String> values = FtFilters.groups.get(group);
@@ -205,7 +199,6 @@ public final class EventsScreen extends PanelScreen {
         hit(x, y, w, ROW, () -> {
             action.run();
             FtFilters.save();
-            Sounds.play(on == null || !on, volume());
         });
     }
 
@@ -222,7 +215,6 @@ public final class EventsScreen extends PanelScreen {
         if (!go) return;
         if (PvpGuard.stop()) return; // Fenster bleibt offen, die Zeile zeigt die Restzeit
         boolean ok = number.matches("\\d+") && FtHelper.onFuntime() && client.getNetworkHandler() != null;
-        Sounds.play(ok, volume());
         if (!ok) return;
         client.setScreen(null);
         client.getNetworkHandler().sendChatCommand("an" + number);
@@ -232,7 +224,6 @@ public final class EventsScreen extends PanelScreen {
         FtFilters.save();
         filters = numbersFocused = false;
         scrollGoal = 0;
-        Sounds.play(false, volume());
     }
 
     private void add() {
@@ -243,7 +234,6 @@ public final class EventsScreen extends PanelScreen {
             name = "";
             tab = 1; // der neue Timer liegt unter „kommt noch“
         }
-        Sounds.play(ok, volume());
     }
 
     @Override

@@ -25,7 +25,7 @@ import java.util.stream.Stream;
  */
 public final class Settings {
     /** Gilt, solange noch nichts gespeichert wurde. */
-    static final Set<String> DEFAULTS = Set.of("nea", "holdmyitems", "island", "targethud", "targetfx", "outline", "mainmenu", "miniitems", "lowfire", "menuwaves", "customsounds", "freelook", "totempop", "vanillaplus", "safemode", "hotbar");
+    static final Set<String> DEFAULTS = Set.of("nea", "holdmyitems", "island", "targethud", "targetfx", "outline", "mainmenu", "miniitems", "lowfire", "menuwaves", "freelook", "totempop", "vanillaplus", "safemode", "hotbar");
     static final int MAX_PRESETS = 12;
     private static final Pattern PRESET = Pattern.compile("[\\p{L}\\p{N}_-]([\\p{L}\\p{N} _-]{0,22}[\\p{L}\\p{N}_-])?");
     private static final long MAX_BYTES = 256 * 1024;
@@ -218,14 +218,6 @@ public final class Settings {
                 if (nextValues.containsKey("sky.fog")) nextValues.put("fog.fog", nextValues.get("sky.fog"));
                 if (nextValues.containsKey("sky.fogdistance")) nextValues.put("fog.fogdistance", nextValues.get("sky.fogdistance"));
             }
-            // Einmalig: erzeugte Treffer- und Krit-Klänge durch die aufgenommenen ersetzen
-            if (!root.has("sounds2")) {
-                java.util.Map<String, String> fresh = java.util.Map.of("customsounds.critsound", "crack", "customsounds.hitsound", "punch", "critfx.sound", "crystal");
-                fresh.forEach((key, value) -> {
-                    String old = nextValues.get(key);
-                    if (old != null && !old.equals("off") && !Sounds.RECORDED.contains(old)) nextValues.put(key, value);
-                });
-            }
             if (root.has("favorites")) { // fehlt in Configs: dann bleiben die eigenen
                 Set<String> starred = new LinkedHashSet<>();
                 for (JsonElement entry : root.getAsJsonArray("favorites")) starred.add(entry.getAsString());
@@ -353,7 +345,7 @@ public final class Settings {
         }
     }
 
-    private static final List<String> FLAGS = List.of("plus", "sounds2", "anim2", "hands2", "fog2", "events2", "safe1", "hotbar1");
+    private static final List<String> FLAGS = List.of("plus", "anim2", "hands2", "fog2", "events2", "safe1", "hotbar1");
 
     /** Config aus fremder Hand: nur bekannte Module und gültige Werte; null, wenn es keine Config ist */
     private static String clean(String json) {

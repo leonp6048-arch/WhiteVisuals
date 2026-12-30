@@ -41,6 +41,8 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .window-buttons button { display: grid; place-items: center; width: 34px; height: 30px; border-radius: 8px; }
 .window-buttons button:hover { background: var(--lift); color: var(--aurora-text); }
 .window-buttons svg { width: 17px; height: 17px; }
+#themeSwap { margin-right: 6px; }
+[data-theme="light"] #themeSwap .sun, [data-theme="dark"] #themeSwap .moon { display: none; }
 .rail { position: relative; z-index: 10; display: grid; grid-template-rows: auto 1fr; justify-items: center; gap: 40px; padding: 28px 0 24px; border-right: 1px solid var(--line); background: var(--glass); backdrop-filter: blur(18px); }
 .mark { width: 34px; height: 34px; stroke: none; color: var(--fg); }
 .rail nav { position: relative; display: grid; align-content: start; gap: 6px; }

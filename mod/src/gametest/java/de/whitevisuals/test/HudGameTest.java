@@ -525,16 +525,16 @@ public final class HudGameTest implements FabricClientGameTest {
             context.waitTicks(60);
             context.takeScreenshot("heat-haze");
             world.getServer().runCommand("tp @a ~ ~ ~ 0 -15"); // Blick leicht nach oben: Würfel hinter dem Menü
-            // Menü-Wellen hinter dem Menü, Klangauswahl umbrochen
-            config("\"menuwaves\",\"customsounds\"", "\"menuwaves.opacity\":\"70\"");
+            // Menü-Wellen hinter dem Menü
+            config("\"menuwaves\"", "\"menuwaves.opacity\":\"70\"");
             context.waitTicks(30);
             context.getInput().pressKey(GLFW.GLFW_KEY_RIGHT_SHIFT);
             context.waitForScreen(MenuScreen.class);
             context.waitTicks(120);
             context.takeScreenshot("menu-waves");
-            context.runOnClient(client -> ((MenuScreen) client.currentScreen).edit("customsounds"));
+            context.runOnClient(client -> ((MenuScreen) client.currentScreen).edit("menuwaves"));
             context.waitTicks(10);
-            context.takeScreenshot("menu-sounds");
+            context.takeScreenshot("menu-waves-edit");
             context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
             context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
             context.waitForScreen(null);
@@ -1481,7 +1481,7 @@ public final class HudGameTest implements FabricClientGameTest {
     }
 
     private void nocturne(ClientGameTestContext context) {
-        configRoot = "\"hands2\":true,\"anim2\":true,\"plus\":true,\"guard\":true,\"fog2\":true,\"sounds2\":true,";
+        configRoot = "\"hands2\":true,\"anim2\":true,\"plus\":true,\"guard\":true,\"fog2\":true,";
         context.waitForScreen(TitleScreen.class);
         context.getInput().resizeWindow(1280,720);
         context.runOnClient(c -> {
@@ -2663,6 +2663,7 @@ public final class HudGameTest implements FabricClientGameTest {
                         if (both.length > 1 && !both[1].isBlank()) for (String pair : both[1].split(",")) values.put(pair.split("=", 2)[0].strip(), pair.split("=", 2)[1].strip());
                         context.runOnClient(client -> de.whitevisuals.Visuals.testApply(both[0].isBlank() ? java.util.List.of() : java.util.List.of(both[0].strip().split("[ ,]+")), values));
                     }
+                    case "fov" -> context.runOnClient(client -> client.options.getFov().setValue(Integer.parseInt(rest)));
                     case "view" -> context.runOnClient(client -> client.options.setPerspective(Perspective.valueOf(rest)));
                     case "swing" -> context.runOnClient(client -> de.whitevisuals.Visuals.testSwing = Float.parseFloat(rest));
                     case "target" -> context.runOnClient(client -> {

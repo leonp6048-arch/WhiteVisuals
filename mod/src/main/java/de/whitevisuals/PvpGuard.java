@@ -133,7 +133,6 @@ public final class PvpGuard {
     static boolean stop() {
         if (!active()) return false;
         Notices.locked();
-        Sounds.play(false, MinecraftClient.getInstance().options.getSoundVolume(net.minecraft.sound.SoundCategory.MASTER));
         return true;
     }
 

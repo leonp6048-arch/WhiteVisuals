@@ -10,7 +10,6 @@ import net.minecraft.client.render.entity.model.EntityModelLayers;
 import net.minecraft.client.render.entity.model.PlayerEntityModel;
 import net.minecraft.entity.player.PlayerSkinType;
 import net.minecraft.entity.player.SkinTextures;
-import net.minecraft.sound.SoundCategory;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import org.lwjgl.PointerBuffer;
@@ -165,10 +164,8 @@ public final class SkinScreen extends Screen {
             if (slim == Skins.slim()) return true;
             Skins.slim(slim);
             switched = System.currentTimeMillis();
-            Sounds.play(true, volume());
         } else if (own && in(mx, my, bx, y + 96, bw, 16)) {
             Skins.reset();
-            Sounds.play(false, volume());
         } else if (own && Skins.account() && !uploading && in(mx, my, bx, y + 118, bw, 16)) {
             uploading = true;
             Skins.upload(error -> {
@@ -195,7 +192,6 @@ public final class SkinScreen extends Screen {
         notice = tr(key);
         noticeGood = good;
         noticeAt = System.currentTimeMillis();
-        Sounds.play(good, volume());
     }
 
     /** Dateiauswahl des Systems (blockiert kurz, wie jeder Datei-Dialog) */
@@ -209,12 +205,7 @@ public final class SkinScreen extends Screen {
         }
         if (path == null) return;
         String error = Skins.importFile(Path.of(path));
-        if (error == null) Sounds.play(true, volume());
-        else tell(error, false);
-    }
-
-    private float volume() {
-        return client.options.getSoundVolume(SoundCategory.MASTER);
+        if (error != null) tell(error, false);
     }
 
     @Override

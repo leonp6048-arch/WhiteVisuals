@@ -227,7 +227,6 @@ section.crystals|Kristalle|Crystals|Кристали|Кристаллы
 section.lens|Linse|Lens|Лінза|Линза
 section.slash|Schnitt|Slash|Розріз|Разрез
 section.timing|Ablauf|Timing|Час|Тайминг
-section.audio|Klang|Sound|Звук|Звук
 section.clouds|Wolken|Clouds|Хмари|Облака
 section.storm|Gewitter|Storm|Гроза|Гроза
 section.ground|Boden|Ground|Земля|Земля
@@ -373,7 +372,6 @@ bundle.handlook|Hand-Umriss|Hand outline|Контур руки|Контур ру
 bundle.back|Umhang & Elytra|Cape & elytra|Плащ і елітри|Плащ и элитры
 bundle.social|Freunde & Gruppe|Friends & group|Друзі й група|Друзья и группа
 bundle.chat|Chat|Chat|Чат|Чат
-bundle.sound|Eigene Sounds|Custom sounds|Власні звуки|Свои звуки
 option.arrowgap|Abstand zum Fadenkreuz|Distance from crosshair|Відстань від прицілу|Расстояние от прицела
 option.arrowsize|Größe der Pfeile|Arrow size|Розмір стрілок|Размер стрелок
 option.arrowopacity|Deckkraft der Pfeile|Arrow opacity|Непрозорість стрілок|Непрозрачность стрелок

@@ -39,8 +39,7 @@ public final class Catalog {
         new Bundle("handlook", "hand", List.of("outline", "handaura")),
         new Bundle("back", "cosmetics", List.of("cape", "elytraskin")),
         new Bundle("social", "extra", List.of("friends", "group")),
-        new Bundle("chat", "extra", List.of("chattweaks", "chathelper")),
-        new Bundle("sound", "extra", List.of("customsounds", "keysounds")));
+        new Bundle("chat", "extra", List.of("chattweaks", "chathelper")));
     private static final Map<String, Bundle> BUNDLE_OF = new java.util.HashMap<>();
     static {
         for (Bundle bundle : BUNDLES) for (String module : bundle.modules()) BUNDLE_OF.put(module, bundle);
@@ -55,7 +54,7 @@ public final class Catalog {
     static final Map<String, String> HOME = new java.util.concurrent.ConcurrentHashMap<>();
     public static final Map<String, Module> MODULES = new LinkedHashMap<>();
     /** Abschnitt „Neu“ im Menü: was zuletzt dazukam oder neue Stile bekam */
-    static final List<String> FRESH = List.of("offhandswap", "safemode", "tapemouse", "shulker", "autorespawn", "autoduel", "hotbar", "invstyle", "itemcolor", "auctionhelper", "swapwheel", "cmdbinds", "hitrange", "silkwater", "auroraday", "screenfx", "fpsgraph", "speeddial", "fogblur", "worldparticles", "outline", "waypoints", "itemswap", "customsounds", "fireaura");
+    static final List<String> FRESH = List.of("offhandswap", "safemode", "tapemouse", "shulker", "autorespawn", "autoduel", "hotbar", "invstyle", "itemcolor", "auctionhelper", "swapwheel", "cmdbinds", "hitrange", "silkwater", "auroraday", "screenfx", "fpsgraph", "speeddial", "fogblur", "worldparticles", "outline", "waypoints", "itemswap", "fireaura");
     /** Reihenfolge der Anmeldung: danach liegen die Modul-Icons im Bild */
     static final List<String> ORDER = new ArrayList<>();
     /** Elemente, die der HUD-Editor verschieben kann */
@@ -65,9 +64,6 @@ public final class Catalog {
     /** ClickGUI-Thema: Akzent, Tönung und Deckkraft der Glasflächen, Modul-Icons */
     public static final List<Option> THEME = List.of(choice("design.menulayout", "mlcolumns", "mlcolumns", "mlcards", "mlliquid"), choice("design.wallpaper", "wpsilver", "wpsilver", "wpice", "wpaurora", "wpaccent"), choice("design.theme", "midnight", "midnight", "ocean", "sakura", "emerald", "sunset", "violet", "ruby", "mono", "thcoral", "thamber", "thlime", "thteal", "custom"),
         toggle("design.light", true), toggle("design.glassmode", false), toggle("design.blur", true), slider("design.dim", 50, 0, 100), choice("design.hudstyle", "hudclean", "hudclean", "hudclassic"), slider("design.menusize", 100, 60, 160), slider("design.menufps", 0, 0, 240), ACCENT, color("design.glasscolor", "#000000"), slider("design.opacity", 92, 40, 100), toggle("design.stars", true), color("design.starcolor", "#ffffff"), toggle("design.glare", true));
-    /** Namen der eingebauten Klänge, in Sounds.java erzeugt (vor dem static-Block, der sie braucht) */
-    /** Zuerst die aufgenommenen Klänge aus dem Spiel (Sounds.RECORDED), dann die im Code erzeugten */
-    public static final List<String> SOUNDS = List.of("tick", "punch", "smack", "slice", "ding", "xp", "crystal", "crack", "heavy", "metal", "glass", "bubble", "pop", "chime", "kalimba", "marimba", "coin", "boop", "sparkle", "drop", "duck", "strike", "slash", "shimmer", "thud");
 
     /** Item Color: Gegenstand (FtItems) → Farbe, in der Reihenfolge der Liste */
     static final Map<String, String> ITEM_COLORS = new LinkedHashMap<>();
@@ -183,7 +179,7 @@ public final class Catalog {
         module("tnttimer", "effects");
         module("killfx", "effects", choice("killfx.style", "ghost", "ghost", "pillar", "shatter", "cubes", "vortex", "lightning", "nova", "soul", "risingrings", "dissolve", "grave", "confetti", "implode", "wave", "frag", "cards", "icestatue"), choice("killfx.who", "target", "target", "all"),
             color("killfx.color", "accent"), color("killfx.color2", "#8fc4ff"),
-            slider("killfx.size", 100, 50, 200), slider("killfx.duration", 100, 50, 250), toggle("killfx.nomobs", false), toggle("killfx.totem", false), toggle("killfx.sound", true),
+            slider("killfx.size", 100, 50, 200), slider("killfx.duration", 100, 50, 250), toggle("killfx.nomobs", false), toggle("killfx.totem", false),
             slider("killfx.density", 100, 20, 250));
         module("worldparticles", "effects", choice("worldparticles.style", "cubes", "cubes", "minicubes", "starfield", "fallbig", "fallsmall", "glow", "snow", "fireflies", "embers", "bubbles", "leaves", "petals", "sparkles", "dust", "notes", "hanzi", "hearts", "crowns", "dollars", "bolts", "diamonds", "triangles", "flakes", "lines", "cubeburst", "stars", "stars2", "glows", "twinkles", "swords", "mixed", "wpfrost", "souls", "lanterns", "meteors", "lineglyphs", "glassdust", "polardrift"), toggle("worldparticles.addbig", false), toggle("worldparticles.addsmall", false), color("worldparticles.color", "#9cc8ff"), color("worldparticles.color2", "#ffffff"),
             color("worldparticles.color3", "#ffd27a"), choice("worldparticles.colormode", "single", "single", "rainbow", "perparticle", "palette"),
@@ -206,7 +202,7 @@ public final class Catalog {
             choice("hiteffect.colormode", "custom", "accent", "custom", "enemy"), color("hiteffect.color", "#8fc4ff"), color("hiteffect.color2", "#ffd23f"),
             slider("hiteffect.size", 100, 40, 250), toggle("hiteffect.glow", true), toggle("hiteffect.critsonly", false),
             choice("hiteffect.shaderstyle", "glass", "glass", "liquid", "lens"), slider("hiteffect.shaderduration", 450, 150, 1500), slider("hiteffect.shaderradius", 30, 10, 100),
-            slider("hiteffect.wavestrength", 60, 0, 100), slider("hiteffect.rim", 70, 0, 100), sound("hiteffect.sound", "off"), slider("hiteffect.volume", 70, 0, 100),
+            slider("hiteffect.wavestrength", 60, 0, 100), slider("hiteffect.rim", 70, 0, 100),
             slider("hiteffect.appear", 80, 0, 800), slider("hiteffect.display", 200, 0, 1500), slider("hiteffect.disappear", 250, 50, 1500), slider("hiteffect.alpha", 100, 10, 100), toggle("hiteffect.scaleanim", true), slider("hiteffect.markersize", 100, 50, 250), toggle("hiteffect.hecracks", true), toggle("hiteffect.slash", false), slider("hiteffect.slashsize", 100, 40, 250), slider("hiteffect.slashtime", 220, 80, 800), toggle("hiteffect.ring", false), slider("hiteffect.ringglow", 60, 0, 100), slider("hiteffect.ringtime", 400, 100, 1500), slider("hiteffect.ringradius", 100, 30, 300), color("hiteffect.ringcolor", "accent"));
         module("deathmark", "effects", color("deathmark.color", "#ff4d5e"), slider("deathmark.lifetime", 30, 5, 300), toggle("deathmark.players", true), toggle("deathmark.mobs", false));
         module("playerglow", "effects", choice("playerglow.scope", "target", "self", "target", "players", "plmobs"), choice("playerglow.style", "outline", "outline", "glow"),
@@ -247,9 +243,9 @@ public final class Catalog {
         module("armorfx", "cosmetics", choice("armorfx.style", "glow", "glow", "heartbeat", "energy", "glint", "shimmer", "wave", "rainbow", "frost", "ember", "duo"), color("armorfx.color", "accent"),
             color("armorfx.color2", "#ffffff"), slider("armorfx.intensity", 55, 10, 100), slider("armorfx.speed", 100, 30, 250),
             color("armorfx.tint", "accent"), slider("armorfx.tintstrength", 25, 0, 100), choice("armorfx.who", "players", "self", "players"));
-        // Krit-Effekt: mehr Funken, ein Zeichen in der Mitte der Hitbox und ein eigener Klang
+        // Krit-Effekt: mehr Funken und ein Zeichen in der Mitte der Hitbox
         module("critfx", "effects", choice("critfx.style", "star", "star", "claws", "slash", "burst", "cross", "bolt", "shards", "flare", "spiral", "comic"), color("critfx.color", "#ffd23f"),
-            color("critfx.color2", "#ffffff"), slider("critfx.size", 100, 50, 200), sound("critfx.sound", "crystal"), toggle("critfx.particles", true));
+            color("critfx.color2", "#ffffff"), slider("critfx.size", 100, 50, 200), toggle("critfx.particles", true));
         module("breadcrumbs", "effects", toggle("breadcrumbs.firstperson", false), choice("breadcrumbs.style", "line", "line", "ribbon", "dots", "arrows", "dashes", "footsteps", "wave", "sparkle"),
             color("breadcrumbs.color", "#8fc4ff"), slider("breadcrumbs.length", 800, 100, 3000), slider("breadcrumbs.lifetime", 30, 5, 300));
         module("itemphysics", "effects");
@@ -271,7 +267,7 @@ public final class Catalog {
         module("holyworld", "effects", color("holyworld.color", "#ffd27a"), slider("holyworld.trapradius", 3, 1, 15));
         module("totempop", "effects", choice("totempop.style", "tpmatch", "tpmatch", "classic", "tpnova", "tpphoenix", "tpgalaxy", "tpsakura", "tpsigil", "tpfrost", "tpglitch", "tpsoul", "halo", "shards", "spiral", "stars", "wings"), toggle("totempop.small", true), slider("totempop.size", 35, 15, 80), toggle("totempop.burst", true),
             toggle("totempop.anim", true), slider("totempop.tilt", 22, 5, 45), slider("totempop.speed", 100, 50, 200), slider("totempop.stay", 180, 100, 300),
-            color("totempop.color", "#ffd23f"), color("totempop.color2", "#4dff88"), sound("totempop.sound", "shimmer"), toggle("totempop.flash", true),
+            color("totempop.color", "#ffd23f"), color("totempop.color2", "#4dff88"), toggle("totempop.flash", true),
             color("totempop.flashcolor", "#ffd23f"));
         // Andere Spieler in eigenem Look (nur Darstellung, Tiefentest bleibt)
         module("playerstyle", "effects", choice("playerstyle.style", "ghost", "ghost", "phantom", "shadow", "glass", "hologram", "statue", "gold", "custom"),
@@ -328,7 +324,7 @@ public final class Catalog {
             choice("seasons.quality", "medium", "low", "medium", "high"));
         module("wetworld", "world", slider("wetworld.reflection", 60, 0, 100), slider("wetworld.wetness", 40, 0, 100), slider("wetworld.softness", 30, 0, 100),
             slider("wetworld.activity", 50, 0, 100), slider("wetworld.distortion", 40, 0, 100), toggle("wetworld.splashes", true), toggle("wetworld.rainonly", false),
-            choice("wetworld.quality", "medium", "low", "medium", "high"), toggle("wetworld.rainsounds", false), slider("wetworld.rainvolume", 50, 0, 100), slider("wetworld.splashstrength", 100, 30, 300), slider("wetworld.wavelife", 1, 1, 5));
+            choice("wetworld.quality", "medium", "low", "medium", "high"), slider("wetworld.splashstrength", 100, 30, 300), slider("wetworld.wavelife", 1, 1, 5));
         module("butterflies", "world", choice("butterflies.style", "normal", "normal", "void", "aura", "bfglass", "bfprismatic"), color("butterflies.color", "#8a5cff"), color("butterflies.color2", "#98eaff"), slider("butterflies.radius", 12, 4, 32), slider("butterflies.density", 30, 5, 100), slider("butterflies.size", 100, 50, 250),
             slider("butterflies.spawnrate", 100, 20, 400), slider("butterflies.auraradius", 16, 6, 60), toggle("butterflies.sparks", true));
         module("birds", "world", choice("birds.species", "ravens", "ravens", "crows", "gulls", "falcons", "owls", "doves", "mix"),
@@ -344,7 +340,7 @@ public final class Catalog {
             toggle("rendertweaks.water", false),
             toggle("rendertweaks.explosions", true));
         module("weather", "world", choice("weather.mode", "clear", "server", "clear", "rain", "thunder", "snow", "blizzard"), slider("weather.intensity", 100, 10, 100),
-            toggle("weather.custom", false), choice("weather.rainlook", "rainclassic", "rainclassic", "raincomet"), slider("weather.range", 24, 8, 64), slider("weather.fallspeed", 100, 30, 300), slider("weather.size", 100, 40, 300), slider("weather.windspeed", 30, 0, 300), slider("weather.winddir", 45, 0, 360), color("weather.raincolor", "#a8c4ff"), color("weather.snowcolor", "#ffffff"), toggle("weather.ground", true), slider("weather.groundtime", 500, 100, 3000), slider("weather.groundsize", 100, 40, 300), toggle("weather.lightning", false), slider("weather.lightningcount", 2, 1, 6), slider("weather.lightningspeed", 100, 20, 400), toggle("weather.thunder", true), slider("weather.thundervolume", 60, 0, 100), toggle("weather.clouds", false), slider("weather.cloudamount", 30, 5, 80), slider("weather.cloudspeed", 100, 0, 400), choice("weather.cloudquality", "medium", "low", "medium", "high"), toggle("weather.removeclouds", false));
+            toggle("weather.custom", false), choice("weather.rainlook", "rainclassic", "rainclassic", "raincomet"), slider("weather.range", 24, 8, 64), slider("weather.fallspeed", 100, 30, 300), slider("weather.size", 100, 40, 300), slider("weather.windspeed", 30, 0, 300), slider("weather.winddir", 45, 0, 360), color("weather.raincolor", "#a8c4ff"), color("weather.snowcolor", "#ffffff"), toggle("weather.ground", true), slider("weather.groundtime", 500, 100, 3000), slider("weather.groundsize", 100, 40, 300), toggle("weather.lightning", false), slider("weather.lightningcount", 2, 1, 6), slider("weather.lightningspeed", 100, 20, 400), toggle("weather.clouds", false), slider("weather.cloudamount", 30, 5, 80), slider("weather.cloudspeed", 100, 0, 400), choice("weather.cloudquality", "medium", "low", "medium", "high"), toggle("weather.removeclouds", false));
         // Nur Bildschirm-Überlagerungen; Blindheit und Dunkelheit bleiben (das wäre ein Vorteil im Kampf)
         module("nooverlay", "world", toggle("nooverlay.spyglass", true), toggle("nooverlay.portal", true),
             toggle("nooverlay.nausea", true), toggle("nooverlay.powdersnow", true),
@@ -422,7 +418,7 @@ public final class Catalog {
             slider("waypoints.arrowgap", 34, 12, 120), slider("waypoints.arrowsize", 100, 50, 300), slider("waypoints.arrowopacity", 100, 10, 100), color("waypoints.arrowcolor", "#ffffff"), toggle("waypoints.friends", true), color("waypoints.friendcolor", "#7fb2ff"),
             choice("waypoints.style", "beacon", "beacon", "wppin", "wpcrystal", "wpring", "compact", "minimal"), choice("waypoints.share", "group", "group", "off"));
         module("chathelper", "extra", toggle("chathelper.stamp", true), toggle("chathelper.seconds", false), color("chathelper.stampcolor", "#6c6c76"),
-            toggle("chathelper.mention", true), color("chathelper.mentioncolor", "#6dffd0"), toggle("chathelper.ping", true), toggle("chathelper.copy", true), toggle("chathelper.keep", true), toggle("chathelper.noads", false));
+            toggle("chathelper.mention", true), color("chathelper.mentioncolor", "#6dffd0"), toggle("chathelper.copy", true), toggle("chathelper.keep", true), toggle("chathelper.noads", false));
         module("eathelper", "extra", choice("eathelper.style", "ehfill", "ehfill", "ehframe", "ehglow", "ehdot"), color("eathelper.color", "#7be08a"),
             color("eathelper.gapple", "#ffc83d"), color("eathelper.egapple", "#d98bff"), slider("eathelper.hunger", 19, 1, 20),
             slider("eathelper.gapplehp", 14, 1, 20), slider("eathelper.egapplehp", 8, 1, 20), toggle("eathelper.best", true), toggle("eathelper.pulse", true));
@@ -446,10 +442,6 @@ public final class Catalog {
         module("sounds", "extra", slider("sounds.explosions", 40, 0, 100), slider("sounds.hits", 100, 0, 100), slider("sounds.steps", 100, 0, 100));
         module("customfont", "extra", choice("customfont.weight", "medium", "medium", "bold"));
         module("cursor", "extra", choice("cursor.style", "arrow", "arrow", "dot", "ring", "cross"), color("cursor.color", "accent"), slider("cursor.size", 14, 8, 32));
-        module("keysounds", "extra", choice("keysounds.switch", "blue", "blue", "blue2", "black", "blackpbt", "brown", "brownpbt", "red", "thock"), toggle("keysounds.keyboard", true), toggle("keysounds.mouse", true),
-            toggle("keysounds.allkeys", true), slider("keysounds.volume", 50, 0, 100), slider("keysounds.boost", 0, 0, 100));
-        module("customsounds", "extra", sound("customsounds.critsound", "crack"), sound("customsounds.hitsound", "off"), sound("customsounds.clicksound", "tick"),
-            slider("customsounds.volume", 70, 0, 100), slider("customsounds.pitch", 100, 50, 200));
         // Fast Swap: eine Taste je PvP-Gegenstand (Swaps.ITEMS), dazu „back“ = zuletzt gewähltes Fach
         module("fastswap", "extra", Stream.of("back", "sword", "axe", "mace", "spear", "trident", "pickaxe", "pearl", "gapple", "egapple", "chorus", "potion", "drink", "xpbottle", "windcharge", "bow", "crossbow", "snowball", "rod", "cobweb", "waterbucket", "lavabucket", "flint", "obsidian", "crystal", "anchor", "glowstone", "blocks", "firework", "totem", "shield")
             .map(item -> key("fastswap." + item, 0)).toArray(Option[]::new));
@@ -518,13 +510,6 @@ public final class Catalog {
 
     static Option slider(String key, float fallback, float min, float max) {
         return new Option(key, Kind.SLIDER, String.valueOf((int) fallback), min, max, List.of());
-    }
-
-    /** Auswahl aus den eigenen Klängen; „off“ = kein Ton */
-    private static Option sound(String key, String fallback) {
-        List<String> names = new ArrayList<>(List.of("off"));
-        names.addAll(SOUNDS);
-        return new Option(key, Kind.CHOICE, fallback, 0, 0, List.copyOf(names));
     }
 
     private static Option choice(String key, String fallback, String... choices) {

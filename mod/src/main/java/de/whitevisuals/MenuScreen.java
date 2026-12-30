@@ -158,7 +158,7 @@ public final class MenuScreen extends Screen {
             case "interface" -> Ui.Icon.LINESCREEN;
             case "effects" -> Ui.Icon.LINEEFFECTS;
             case "world" -> Ui.Icon.LINEWORLD;
-            case "cosmetics" -> Ui.Icon.LINECROWN;
+            case "cosmetics" -> Ui.Icon.LINESHIRT;
             case "player", "person" -> Ui.Icon.LINEPLAYER;
             case "utility", "misc" -> Ui.Icon.LINEUTILITY;
             case "movement" -> Ui.Icon.STEPS;
@@ -514,8 +514,8 @@ public final class MenuScreen extends Screen {
     /** Configs, Design usw. als Symbole links in der Leiste */
     private void shortcuts(DrawContext context, float x, float y) {
         List<RailItem> items = railItems();
-        float step = Math.min(15, (SIDE_W - 6f) / items.size());
-        x += (SIDE_W - items.size() * step) / 2f;
+        float step = (RAIL_W - 6f) / items.size();
+        x += 3;
         for (RailItem item : items) {
             boolean hover = over(x, y, step, BAR_H), open = item.id().equals(panelId) && panelScreen != null;
             if (hover || open) Ui.round(context, x + 0.5f, y + 2, step - 1, BAR_H - 4, 5, open ? 0x2EFFFFFF : 0x18FFFFFF);
@@ -532,19 +532,19 @@ public final class MenuScreen extends Screen {
 
     /* ---------- Unter den Spalten: Suche in der Mitte, rechts die Symbole ---------- */
 
-    /** Drei schwebende Pillen: Symbole, Suche, Farben; die Anteile stehen genauso in panelglass.fsh */
-    private static final int BAR_W = 312, BAR_H = 17, DOCK = 16, SEARCH_W = 74, SIDE_W = 112;
+    /** Drei schwebende Pillen mit je 7 Abstand: Symbole, Suche, Farben; die Maße stehen genauso in panelglass.fsh */
+    private static final int RAIL_W = 74, SEARCH_W = 74, SIDE_W = 112, BAR_W = RAIL_W + SEARCH_W + SIDE_W + 14, BAR_H = 17, DOCK = 16;
     private boolean dockOpen;
 
     private static final List<String> QUICK = List.of("mono", "midnight", "ocean", "violet", "sakura", "ruby", "sunset", "emerald");
 
     private void dock(DrawContext context, float full, float y, float appear) {
         float x = (full - BAR_W) / 2, right = x + BAR_W;
-        slab(context, x, y, SIDE_W, BAR_H, appear);
+        slab(context, x, y, RAIL_W, BAR_H, appear);
         slab(context, right - SIDE_W, y, SIDE_W, BAR_H, appear);
         shortcuts(context, x, y);
         // Suche: ein Klick öffnet das Suchfenster
-        float sx = (full - SEARCH_W) / 2, colors = right - SIDE_W + 4;
+        float sx = x + RAIL_W + 7, colors = right - SIDE_W + 4;
         slab(context, sx, y, SEARCH_W, BAR_H, appear);
         boolean near = over(sx, y, SEARCH_W, BAR_H);
         Ui.icon(context, Ui.Icon.SEARCH, sx + 6, y + BAR_H / 2f - 3.2f, 6.4f, near ? WHITE : 0xA0FFFFFF);
@@ -563,7 +563,6 @@ public final class MenuScreen extends Screen {
             spot(cx, y, 11, BAR_H, false, (px, py, b) -> {
                 settings.set("design.theme", id);
                 theme(id);
-                Sounds.play(true, volume());
             });
         }
         boolean over = over(right - 18, y, 14, BAR_H);
@@ -571,7 +570,6 @@ public final class MenuScreen extends Screen {
         Ui.icon(context, Ui.Icon.GEAR, right - 14.5f, y + BAR_H / 2f - 3.5f, 7, dockOpen || over ? WHITE : 0xA0FFFFFF);
         spot(right - 18, y, 14, BAR_H, false, (px, py, b) -> {
             dockOpen = !dockOpen;
-            Sounds.play(dockOpen, volume());
         });
         if (dockOpen) dockPanel(context, right, y, appear);
     }
@@ -596,7 +594,6 @@ public final class MenuScreen extends Screen {
                 if (layout) settings.set("design.menulayout", on ? "mlcolumns" : key); // zweite Ansicht: Karten mit allen Einstellungen
                 else if (module) settings.toggle(key);
                 else settings.set(key, on ? "off" : "on");
-                Sounds.play(!on, volume());
             });
             ry += 16;
         }
@@ -611,7 +608,6 @@ public final class MenuScreen extends Screen {
             Ui.bold(context, step < 0 ? "–" : "+", bx + 7 - Ui.boldWidth(step < 0 ? "–" : "+") / 2f, ry + 4.5f, WHITE);
             spot(bx, ry + 2, 14, 13, false, (px, py, b) -> {
                 settings.set("design.menusize", String.valueOf(Math.max(60, Math.min(160, size + step))));
-                Sounds.play(true, volume());
             });
         }
         ry += 18;
@@ -648,7 +644,6 @@ public final class MenuScreen extends Screen {
 
     /** Eintrag öffnen: als Fenster rechts vom Knopf; erneuter Klick schließt */
     private void openPanel(String id, float anchor) {
-        Sounds.ui("open", volume());
         if (id.equals(panelId) && panelScreen != null) {
             closePanel();
             return;
@@ -1023,7 +1018,6 @@ public final class MenuScreen extends Screen {
         chevron(context, arrowX, mid, open, open || hover ? 1 : 0.45f);
         spot(x, y, w, ROW, false, (px, py, button) -> {
             if (!OPEN.remove(bundle.id())) OPEN.add(bundle.id());
-            Sounds.ui(open ? "close" : "open", volume());
         });
     }
 
@@ -1082,7 +1076,6 @@ public final class MenuScreen extends Screen {
     private void openSearch() {
         searching = true;
         search("");
-        Sounds.ui("open", volume());
     }
 
     /** Neuer Suchtext: erst Namen, die so anfangen, dann Namen mit dem Wort darin, dann Module mit passendem Unterpunkt oder Wert */
@@ -1168,7 +1161,6 @@ public final class MenuScreen extends Screen {
 
     private void closeSearch() {
         searching = false;
-        Sounds.ui("close", volume());
     }
 
     private void reveal(Catalog.Module module) {
@@ -1177,7 +1169,6 @@ public final class MenuScreen extends Screen {
         markAt = System.currentTimeMillis();
         openBundle(mark);
         if (!modulesFor(cardCategory).contains(module)) cardCategory = "all";
-        Sounds.ui("select", volume());
     }
 
     private static void openBundle(String module) {
@@ -1204,7 +1195,6 @@ public final class MenuScreen extends Screen {
     private void expand(Catalog.Module module) {
         expanded = module.id().equals(expanded) ? null : module.id();
         openColor = null;
-        Sounds.ui(expanded != null ? "open" : "close", volume());
     }
 
     /** Einstellungen eines Moduls direkt unter seiner Zeile: kleiner gezeichnet, die übrigen Module rutschen nach unten. Liefert das Ende. */
@@ -1367,7 +1357,6 @@ public final class MenuScreen extends Screen {
         cardCategory = id;
         cardGoal = cardScroll = 0;
         if (panelScreen != null) closePanel();
-        Sounds.ui("select", volume());
     }
 
     /** Unten in der Seitenleiste: rundes Bild (Avatar), Name und wo man gerade spielt */
@@ -1423,7 +1412,6 @@ public final class MenuScreen extends Screen {
             spot(x, y, w, h, false, (px, py, b) -> {
                 settings.set("design.menulayout", none ? "mlcards" : "mlliquid");
                 if (!none) settings.set("design.wallpaper", id);
-                Sounds.play(true, volume());
             });
             x += w + gap;
             if (x + w > right + 1) {
@@ -1493,7 +1481,6 @@ public final class MenuScreen extends Screen {
         Ui.icon(context, light ? Ui.Icon.MOON : Ui.Icon.SUN, right - 11.5f, 9.5f, 8, WHITE);
         spot(right - 15, 6, 15, 15, false, (px, py, b) -> {
             settings.set("design.light", light ? "off" : "on");
-            Sounds.play(!light, volume());
         });
         String hint = tr("whitevisuals.cards.hint");
         float hintRoom = right - 15 - sx - sw - 17;
@@ -1575,7 +1562,7 @@ public final class MenuScreen extends Screen {
 
     private void star(DrawContext context, String id, float x, float y) {
         Ui.icon(context, Ui.Icon.STAR, x, y, 7, settings.favorite(id) ? 0xFF000000 | accent() : over(x - 1, y - 2.5f, 10, 12) ? 0xB0FFFFFF : 0x38FFFFFF);
-        spot(x - 1, y - 2.5f, 10, 12, false, (px, py, b) -> Sounds.play(settings.star(id), volume()));
+        spot(x - 1, y - 2.5f, 10, 12, false, (px, py, b) -> settings.star(id));
     }
 
     /** Karte eines Sammel-Eintrags: Kopf, darunter je Modul eine Zeile mit Kästchen; Pfeil oder Rechtsklick öffnet dessen Einstellungen darin. Liefert die Höhe. */
@@ -1684,7 +1671,6 @@ public final class MenuScreen extends Screen {
         button(context, paneX, y + 2, paneW, tr("whitevisuals.reset"), () -> {
             settings.reset(editing);
             if (editing == DESIGN) for (String id : List.of("mainmenu", "menuwaves")) settings.reset(Catalog.MODULES.get(id));
-            Sounds.ui("close", volume());
         });
         return y + 22;
     }
@@ -1703,8 +1689,8 @@ public final class MenuScreen extends Screen {
             case "crosshair" -> name.startsWith("reload") ? "reload" : "";
             case "targetfx" -> name.startsWith("whirl") ? "whirl" : name.startsWith("heat") ? "heat" : name.startsWith("crystal") ? "crystals" : "";
             case "hiteffect" -> name.startsWith("shader") || name.equals("wavestrength") || name.equals("rim") ? "lens" : name.startsWith("slash") ? "slash"
-                : name.equals("appear") || name.equals("display") || name.equals("disappear") ? "timing" : name.equals("sound") || name.equals("volume") ? "audio" : "";
-            case "weather" -> name.startsWith("cloud") || name.equals("removeclouds") ? "clouds" : name.startsWith("lightning") || name.startsWith("thunder") ? "storm"
+                : name.equals("appear") || name.equals("display") || name.equals("disappear") ? "timing" : "";
+            case "weather" -> name.startsWith("cloud") || name.equals("removeclouds") ? "clouds" : name.startsWith("lightning") ? "storm"
                 : name.startsWith("ground") ? "ground" : "";
             case "statusbars" -> name.startsWith("health") || name.equals("absorbcolor") || name.equals("lowpulse") ? "health" : name.startsWith("food") ? "food" : name.startsWith("armor") ? "armor"
                 : name.startsWith("xp") || name.equals("level") ? "xp" : "";
@@ -1836,7 +1822,6 @@ public final class MenuScreen extends Screen {
         if (key != 0) keep(bind);
         Binds.bind(bind, key);
         if (key != 0 && !settings.chosen("cmdbinds")) settings.toggle("cmdbinds"); // wer eine Taste vergibt, will sie auch benutzen
-        Sounds.play(key != 0, volume());
     }
 
     /** Command Binds: je Zeile Text und Taste, die letzte, leere legt einen Eintrag an */
@@ -1863,7 +1848,6 @@ public final class MenuScreen extends Screen {
                 spot(cx - 2, y, 13, 16, false, (px, py, b) -> {
                     Binds.all().remove(bind);
                     Binds.save();
-                    Sounds.play(false, volume());
                 });
             }
             y += 16.5f;
@@ -1897,7 +1881,6 @@ public final class MenuScreen extends Screen {
             boolean added = Visuals.waypoints.add(client, place, "mark");
             openPoint = added ? (int) Visuals.waypoints.list(client).stream().takeWhile(p -> p.pos().squaredDistanceTo(place) > 0.01).count() : -1;
             if (!added) notice(tr("whitevisuals.waypoint.full"));
-            Sounds.play(added, volume());
         });
         return y + 22;
     }
@@ -1914,7 +1897,6 @@ public final class MenuScreen extends Screen {
         chevron(context, paneX + paneW - 11, y + 8.5f, open, open ? 1 : 0.5f);
         spot(paneX, y, paneW, 17, false, (px, py, b) -> {
             openPoint = open ? -1 : index;
-            Sounds.ui(open ? "close" : "open", volume());
         });
         if (!open) return y + 17;
         float top = y, x = paneX + 8, w = paneW - 16;
@@ -1972,7 +1954,6 @@ public final class MenuScreen extends Screen {
         button(context, x + w - bw, y, bw, Ui.fit(tr("whitevisuals.waypoint.remove"), bw - 6), () -> {
             Visuals.waypoints.remove(client, point);
             openPoint = -1;
-            Sounds.play(false, volume());
         });
         y += 21;
         cardHeights.put("point", y - top);
@@ -2002,7 +1983,6 @@ public final class MenuScreen extends Screen {
         }
         spot(paneX, y, paneW, 14, false, (px, py, b) -> {
             folded.put(id, open);
-            Sounds.ui(open ? "close" : "open", volume());
         });
         return y + 15;
     }
@@ -2065,7 +2045,6 @@ public final class MenuScreen extends Screen {
         });
         if (changed) spot(vx, y + 2, vw, 12.5f, false, (px, py, b) -> {
             settings.set(option.key(), option.fallback());
-            Sounds.ui("select", volume());
         });
         return y + h;
     }
@@ -2084,7 +2063,6 @@ public final class MenuScreen extends Screen {
         Ui.text(context, shown, kx + (w - Ui.width(shown)) / 2f, y + 5, active && Ui.luminance(accent()) > 0.55f ? 0xFF000000 : code == 0 && !active ? SOFT : WHITE);
         spot(kx, y + 2.5f, w, 12, false, (px, py, b) -> {
             binding = active ? null : option.key();
-            Sounds.ui("select", volume());
         });
         return y + 17;
     }
@@ -2106,7 +2084,6 @@ public final class MenuScreen extends Screen {
             Ui.text(context, Ui.fit(label(option), cell - 18), cx + 15, cy + 3.5f, on ? WHITE : 0xFF9A9EAC);
             spot(cx, cy, cell, 13.5f, false, (px, py, b) -> {
                 settings.set(option.key(), on ? "off" : "on");
-                Sounds.play(!on, volume());
             });
         }
         return y + (options.size() + columns - 1) / columns * 16f + 2;
@@ -2181,7 +2158,6 @@ public final class MenuScreen extends Screen {
 
     /** Auswahl: Name links, rechts „2/4“, darunter die Werte als Chips in ihrer eigenen Breite; der gewählte ist in der Akzentfarbe getönt */
     private float choiceRow(DrawContext context, Catalog.Option option, String label, float y) {
-        boolean sound = option.key().startsWith("customsounds.") || option.key().endsWith(".sound");
         List<String> choices = Owned.visible(option.key(), option.choices());
         String current = settings.get(option.key()), count = (choices.indexOf(current) + 1) + "/" + choices.size();
         Ui.text(context, Ui.fit(label, paneW - 26 - Ui.width(count)), paneX + 8, y + 4.5f, 0xFFE4E6EE);
@@ -2205,8 +2181,6 @@ public final class MenuScreen extends Screen {
             spot(cx, cy, w, 13, false, (px, py, b) -> {
                 settings.set(option.key(), choice);
                 if (option.key().equals("design.theme")) theme(choice);
-                if (sound) Sounds.preview(choice, volume()); // Klang direkt vorhören
-                else Sounds.ui("select", volume());
             });
             cx += w + 3;
         }
@@ -2229,7 +2203,6 @@ public final class MenuScreen extends Screen {
         Ui.outline(context, bx + 8.5f, y + 10, 5, 5, 2.5f, 0x70FFFFFF);
         spot(paneX, y, paneW, 17, false, (px, py, b) -> {
             openColor = open ? null : option.key();
-            Sounds.ui(open ? "close" : "open", volume());
         });
         return open ? colorPicker(context, option, y + 17) : y + 17;
     }
@@ -2263,7 +2236,6 @@ public final class MenuScreen extends Screen {
         spot(right, y, 24, 17, false, (px, py, b) -> flip(option, on));
         spot(px0, y, right - px0, 17, false, (px, py, b) -> {
             openColor = open ? null : color.key();
-            Sounds.ui(open ? "close" : "open", volume());
         });
         return open ? colorPicker(context, color, y + 17) : y + 17;
     }
@@ -2272,7 +2244,6 @@ public final class MenuScreen extends Screen {
 
     private void flip(Catalog.Option option, boolean on) {
         settings.set(option.key(), on ? "off" : "on");
-        Sounds.play(!on, volume());
     }
 
     /** Vorlagen, Farbfeld, Farbton und HEX unter einer Farbzeile; liefert das Ende */
@@ -2295,7 +2266,6 @@ public final class MenuScreen extends Screen {
             if (chosen) Ui.outline(context, cx - 7, y + 0.5f, 14, 14, 7, WHITE);
             spot(cx - cell / 2, y, cell, 15, false, (px, py, b) -> {
                 settings.set(option.key(), swatch);
-                Sounds.ui("select", volume());
             });
         }
         y += 18;
@@ -2345,7 +2315,6 @@ public final class MenuScreen extends Screen {
                 client.keyboard.setClipboard(hex);
                 notice(tr("whitevisuals.color.copied"));
             }
-            Sounds.ui("select", volume());
         });
         return y + 18;
     }
@@ -2371,7 +2340,6 @@ public final class MenuScreen extends Screen {
             listed();
         }
         notice(tr(fits ? "whitevisuals.config.opened" : "whitevisuals.config.wrongkey"));
-        Sounds.play(fits, volume());
     }
 
     private List<String> contentsOf(String key, java.util.function.Supplier<String> json) {
@@ -2457,7 +2425,7 @@ public final class MenuScreen extends Screen {
         solid(context, x, ay, w, tr(shut ? "whitevisuals.config.open" : "whitevisuals.config.load"), true, () -> {
             if (shut) unlock(key);
             else if (cloud != null) imported(cloud.json(), cloud.name());
-            else Sounds.play(settings.loadPreset(key), volume());
+            else settings.loadPreset(key);
         });
         float left = x, right = x + w / 2, ly = ay + 22;
         if (cloud != null) {
@@ -2481,7 +2449,6 @@ public final class MenuScreen extends Screen {
                 if (code != null) client.keyboard.setClipboard(code);
                 notice(tr(code != null ? "whitevisuals.config.locked" : "whitevisuals.config.failed"));
                 listed();
-                Sounds.play(code != null, volume());
             });
             if (lock == Lock.KNOWN) {
                 link(context, left, ly + 26, tr("whitevisuals.config.lockcopy"), () -> {
@@ -2492,7 +2459,6 @@ public final class MenuScreen extends Screen {
                     boolean done = settings.removeLock(key);
                     notice(tr(done ? "whitevisuals.config.unlocked" : "whitevisuals.config.wrongkey"));
                     listed();
-                    Sounds.play(!done, volume());
                 });
             }
             // Der Server kennt nur offene Configs
@@ -2510,7 +2476,6 @@ public final class MenuScreen extends Screen {
                 listed();
             }
             deleting = null;
-            Sounds.play(false, volume());
         });
         return y;
     }
@@ -2533,7 +2498,6 @@ public final class MenuScreen extends Screen {
         spot(paneX, y, LIST_W, 15, false, (px, py, b) -> {
             picked = key;
             deleting = renaming = null;
-            Sounds.ui("select", volume());
         });
         return y + 15;
     }
@@ -2592,7 +2556,6 @@ public final class MenuScreen extends Screen {
             renaming = null;
             listed();
         }
-        Sounds.play(done, volume());
     }
 
     private void imported(String json) {
@@ -2605,7 +2568,6 @@ public final class MenuScreen extends Screen {
         notice(name == null ? tr("whitevisuals.config.failed") : Text.translatable("whitevisuals.config.imported", name).getString());
         listed();
         if (name != null) picked = name;
-        Sounds.play(name != null, volume());
         if (name != null && lockOf(name) != Lock.SHUT) startRename(name); // verschlossen: das Feld wartet auf den Schlüssel; sonst gleich einen eigenen Namen geben statt „Import 2“
     }
 
@@ -2641,10 +2603,8 @@ public final class MenuScreen extends Screen {
         try {
             java.nio.file.Files.writeString(java.nio.file.Path.of(path), json);
             notice(tr("whitevisuals.config.saved"));
-            Sounds.play(true, volume());
         } catch (java.io.IOException | RuntimeException error) {
             notice(tr("whitevisuals.config.failed"));
-            Sounds.play(false, volume());
         }
     }
 
@@ -2691,7 +2651,6 @@ public final class MenuScreen extends Screen {
         presetName = "";
         picked = name;
         listed();
-        Sounds.play(true, volume());
     }
 
     /** Pille der Kopfzeile: Icon und Text, Breite passt zum Text */
@@ -2743,7 +2702,7 @@ public final class MenuScreen extends Screen {
     }
 
     void toggle(String module) {
-        Sounds.play(settings.toggle(module), volume());
+        settings.toggle(module);
         // Hold My Items lässt sich im laufenden Spiel nicht entladen: Hände kommen/gehen erst beim nächsten Start über den Launcher
         if ((module.equals("holdmyitems") || module.equals("nea")) && settings.enabled(module) && !installedFor(module)) notice(tr("whitevisuals.guard.hmirestart"));
     }
@@ -2755,7 +2714,6 @@ public final class MenuScreen extends Screen {
         if (binding != null && click.button() != GLFW.GLFW_MOUSE_BUTTON_LEFT) { // Maustaste binden (rechts, Mitte, Seitentasten); links bleibt zum Klicken
             settings.set(binding, String.valueOf(Keys.mouse(click.button())));
             binding = null;
-            Sounds.play(true, volume());
             return true;
         }
         if (waiting != null && click.button() != GLFW.GLFW_MOUSE_BUTTON_LEFT) {
@@ -2772,7 +2730,7 @@ public final class MenuScreen extends Screen {
             if (x >= spot.x && x <= spot.x + spot.width && y >= spot.y && y <= spot.y + spot.height) {
                 if (spot.draggable) dragging = spot;
                 if (spot.action == NOTHING) return true;
-                Sounds.clicked(() -> spot.action.at(x, y, click.button()), volume());
+                spot.action.at(x, y, click.button());
                 return true;
             }
         }
@@ -2842,7 +2800,6 @@ public final class MenuScreen extends Screen {
             if (binding.endsWith(".key") && key >= GLFW.GLFW_KEY_LEFT_SHIFT && key <= GLFW.GLFW_KEY_RIGHT_SUPER) return true;
             settings.set(binding, key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_BACKSPACE ? "0" : String.valueOf(key));
             binding = null;
-            Sounds.play(true, volume());
             return true;
         }
         if (waiting != null) { // Esc und Rücktaste: keine Taste

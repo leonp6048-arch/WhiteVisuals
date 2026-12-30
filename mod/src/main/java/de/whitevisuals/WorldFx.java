@@ -175,12 +175,6 @@ final class WorldFx {
         else tntSeen.clear();
         if (settings.enabled("deathmark")) deathMarkTick(client, System.currentTimeMillis());
         else deathMarks.clear();
-        // Nasse Welt: zusätzliche Regengeräusche (leise Prasseln in der Nähe)
-        if (settings.enabled("wetworld") && settings.on("wetworld.rainsounds") && client.world.getRainGradient(1) > 0.2f && random.nextInt(14) == 0
-            && client.world.hasRain(client.player.getBlockPos().up())) {
-            client.world.playSoundClient(client.player.getX() + random.nextGaussian() * 3, client.player.getY(), client.player.getZ() + random.nextGaussian() * 3,
-                net.minecraft.sound.SoundEvents.WEATHER_RAIN, net.minecraft.sound.SoundCategory.WEATHER, settings.number("wetworld.rainvolume") / 100f * 0.4f, 0.9f + random.nextFloat() * 0.3f, false);
-        }
         // Nasse Welt: beim Laufen im Regen spritzen kleine Ringe unter den Füßen
         if (settings.enabled("wetworld") && settings.on("wetworld.splashes") && client.world.getRainGradient(1) > 0.2f && client.player.isOnGround()
             && client.player.getVelocity().horizontalLengthSquared() > 0.004 && client.world.hasRain(client.player.getBlockPos().up()) && random.nextInt(3) == 0) {
@@ -465,7 +459,7 @@ final class WorldFx {
         entry = context.matrices().peek();
         this.context = context;
         long now = System.currentTimeMillis();
-        lateCount = 0;
+        lateCount = lateCoreCount = 0;
 
         if (Visuals.skyOn()) {
             skyTint = settings.color("sky.tint");
@@ -635,7 +629,29 @@ final class WorldFx {
     private MatrixStack.Entry lateEntry;
     private final org.joml.Matrix4f lateView = new org.joml.Matrix4f();
 
+    /** Blick der Welt (FOV, Laufwackeln): beim späten Zeichnen steht schon der der Hand, damit lägen die Lichter neben dem Ziel */
+    private com.mojang.blaze3d.buffers.GpuBufferSlice lateProjection;
+    private com.mojang.blaze3d.systems.ProjectionType lateProjectionType;
+    /** Gerade wird für das späte Zeichnen aufgenommen */
+    private boolean late;
+
+    /** Weiße Kerne liegen in einer zweiten Liste und kommen nach allen Höfen: das Spiel sortiert jede Schicht nach Abstand, sonst färbt ein naher Hof den Kern */
+    private float[] lateCores = new float[1 << 13];
+    private int lateCoreCount;
+
+    /** Beim Aufnehmen zwischen Höfen und Kernen wechseln */
+    private void swapCores() {
+        if (!late) return;
+        float[] list = recording;
+        int count = recorded;
+        recording = lateCores;
+        recorded = lateCoreCount;
+        lateCores = list;
+        lateCoreCount = count;
+    }
+
     private void later(Runnable draw) {
+        late = true;
         recording = lateGlow;
         recorded = lateCount;
         try {
@@ -644,30 +660,43 @@ final class WorldFx {
             lateGlow = recording;
             lateCount = recorded;
             recording = null;
+            late = false;
         }
         lateEntry = entry.copy();
         lateView.set(com.mojang.blaze3d.systems.RenderSystem.getModelViewMatrix());
+        lateProjection = com.mojang.blaze3d.systems.RenderSystem.getProjectionMatrixBuffer();
+        lateProjectionType = com.mojang.blaze3d.systems.RenderSystem.getProjectionType();
     }
 
     /** Nach den Tiefen-Effekten, solange die Welt noch im Tiefenpuffer steht: Körper und Wände verdecken das Licht weiterhin */
     void renderLate(MinecraftClient client) {
-        if (lateCount == 0) return;
+        if (lateCount == 0 && lateCoreCount == 0) return;
         var view = com.mojang.blaze3d.systems.RenderSystem.getModelViewStack();
         view.pushMatrix().set(lateView);
+        var handProjection = com.mojang.blaze3d.systems.RenderSystem.getProjectionMatrixBuffer();
+        var handProjectionType = com.mojang.blaze3d.systems.RenderSystem.getProjectionType();
+        com.mojang.blaze3d.systems.RenderSystem.setProjectionMatrix(lateProjection, lateProjectionType);
         try {
             var provider = client.getBufferBuilders().getEntityVertexConsumers();
-            VertexConsumer glow = provider.getBuffer(RenderLayers.eyes(GLOW));
-            for (int i = 0; i < lateCount; i += 7) {
-                int rgb = Float.floatToRawIntBits(lateGlow[i + 3]);
-                glow.vertex(lateEntry, lateGlow[i], lateGlow[i + 1], lateGlow[i + 2])
-                    .color((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255, Math.round(Math.max(0, Math.min(1, lateGlow[i + 4])) * 255))
-                    .texture(lateGlow[i + 5], lateGlow[i + 6]).overlay(net.minecraft.client.render.OverlayTexture.DEFAULT_UV).light(0xF000F0).normal(lateEntry, 0, 1, 0);
-            }
-            provider.draw(RenderLayers.eyes(GLOW));
+            lateDraw(provider, lateGlow, lateCount);
+            lateDraw(provider, lateCores, lateCoreCount);
         } finally {
+            com.mojang.blaze3d.systems.RenderSystem.setProjectionMatrix(handProjection, handProjectionType);
             view.popMatrix();
-            lateCount = 0;
+            lateCount = lateCoreCount = 0;
         }
+    }
+
+    private void lateDraw(net.minecraft.client.render.VertexConsumerProvider.Immediate provider, float[] list, int count) {
+        if (count == 0) return;
+        VertexConsumer glow = provider.getBuffer(RenderLayers.eyes(GLOW));
+        for (int i = 0; i < count; i += 7) {
+            int rgb = Float.floatToRawIntBits(list[i + 3]);
+            glow.vertex(lateEntry, list[i], list[i + 1], list[i + 2])
+                .color((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255, Math.round(Math.max(0, Math.min(1, list[i + 4])) * 255))
+                .texture(list[i + 5], list[i + 6]).overlay(net.minecraft.client.render.OverlayTexture.DEFAULT_UV).light(0xF000F0).normal(lateEntry, 0, 1, 0);
+        }
+        provider.draw(RenderLayers.eyes(GLOW));
     }
 
     /** Vorschau am eigenen Spieler läuft (PreviewCam) */
@@ -771,7 +800,6 @@ final class WorldFx {
         List<Body.Piece> parts;
         final List<List<Body.Piece>> shards = new ArrayList<>();
         double ground;
-        int heard;
     }
 
     private record Fallen(long born, int id, String style) {}
@@ -812,13 +840,6 @@ final class WorldFx {
         } finally {
             buffer = consumers.getBuffer(RenderLayers.eyes(GLOW)); // die Stücke haben eigene Ebenen
         }
-    }
-
-    /** Klang eines Kill-Effekts, je Moment einmal; in der Vorschau nur in der ersten Runde */
-    private void killSound(Kill kill, Remains remains, int moment, String name, float volume, float pitch) {
-        if ((remains.heard >> moment & 1) != 0) return;
-        remains.heard |= 1 << moment;
-        if (settings.on("killfx.sound") && (!staging || kill.born == PreviewCam.since)) Sounds.kill(name, kill.base.add(0, kill.height * 0.5, 0), volume, pitch);
     }
 
     private static Vec3d turned(org.joml.Quaternionf turn, org.joml.Vector3f v, double scale) {
@@ -863,7 +884,6 @@ final class WorldFx {
             double start = 0.5 * i / count, since = t - start, angle = seed.nextDouble() * Math.PI * 2, slope = (seed.nextDouble() - 0.5) * 0.5, spin = 14 + seed.nextDouble() * 10;
             Vec3d through = kill.base.add(0, height * (0.95 - 0.85 * i / count), 0), way = new Vec3d(Math.cos(angle), slope, Math.sin(angle)).normalize();
             if (since < 0) continue;
-            if (i % 2 == 0) killSound(kill, remains, 3 + i, "flick", 1, 0.85f + 0.3f * i / count);
             double fly = Math.min(1, since / 0.34), beyond = 1 + seed.nextDouble() * 0.9, fall = Math.max(0, since - 0.34);
             Vec3d at = through.add(way.multiply(-3.4 + (3.4 + beyond) * fly));
             double low = remains.ground + 0.02 + 0.004 * i, y = Math.max(low, at.y - 0.9 * fall - 1.6 * fall * fall);
@@ -881,9 +901,6 @@ final class WorldFx {
                 }
             }
         }
-        if (t > 0.26) killSound(kill, remains, 0, "cut", 1, 1);
-        if (t > 1.0) killSound(kill, remains, 1, "fall", 1, 1);
-        if (t > 3.9) killSound(kill, remains, 2, "fade", 1, 1);
     }
 
     /** Eisstatue: Frost kriecht von den Füßen hoch, die Gestalt erstarrt, bekommt Risse und zerspringt von oben nach unten: Kopf, Arme, Rumpf, Beine */
@@ -904,7 +921,6 @@ final class WorldFx {
             }
             Random seed = new Random(kill.born + i);
             for (Body.Piece shard : remains.shards.get(i)) broken.add(drop(shard, kill, remains.ground, facing, size, since + 0.001, 2.3, left, seed));
-            killSound(kill, remains, 2 + Math.min(i, 20), "shatter", i == 0 || i == parts - 1 ? 1 : 0.6f, 1.15f - 0.35f * i / Math.max(1, parts - 1)); // Kopf hell, Beine tief
             if (since < 0.5) { // Blitz und Eissplitter im Moment des Bruchs
                 float flash = (float) (1 - since / 0.5);
                 buffer = consumers.getBuffer(RenderLayers.eyes(GLOW));
@@ -942,8 +958,6 @@ final class WorldFx {
             if (t > 0.6 && t < last && Math.floorMod((int) (t * 9) + i * 5, 16) == 0) // Funkeln auf dem Eis
                 orb(kill.base.add(Math.cos(a) * kill.width * 0.5 * size, height * ((i * 0.618) % 1), Math.sin(a) * kill.width * 0.5 * size), 0.1 * size, 0xFFFFFF, 0.9f);
         }
-        if (t > 0.05) killSound(kill, remains, 0, "freeze", 1, 1);
-        if (t > 1.35) killSound(kill, remains, 1, "creak", 1, 1);
     }
 
     /* ---------- Zaubertisch-Zeichen: schwebende Schrift des Spiels (minecraft:alt), gesammelt und am Ende gezeichnet ---------- */
@@ -1514,9 +1528,11 @@ final class WorldFx {
             if (!bloomByShader) mist(from, to, width * 1.9 + neonWide, rgb, 0.3f * alpha); // Shaderpacks legen selbst einen weiten Schein darum
             mist(from, to, width * 1.1 + neonWide * 0.4, Ui.mix(rgb, 0xFFFFFF, bloomByShader ? 0 : 0.35f), (bloomByShader ? 0.35f : 0.55f) * alpha);
             halo = false;
-            rgb = Ui.mix(rgb, 0xFFFFFF, bloomByShader ? 0.15f : 0.75f);
+            rgb = Ui.mix(rgb, 0xFFFFFF, bloomByShader ? 0.15f : 0.88f);
             lineU = 0.25f; // Querschnitt des runden Leuchtpunkts: weich statt mit klarer Kante
+            swapCores();
             line(from, to, width * 1.5, rgb, alpha);
+            swapCores();
             lineU = 0.656f;
             neon = true;
             return;
@@ -1542,7 +1558,7 @@ final class WorldFx {
         sy *= k;
         sz *= k;
         depthOk = !halo;
-        if (recording == null && joined(from, to, width, lx, ly, lz, sx, sy, sz, rgb, alpha)) return;
+        if ((recording == null || late) && joined(from, to, width, lx, ly, lz, sx, sy, sz, rgb, alpha)) return;
         textured(from.x + sx, from.y + sy, from.z + sz, to.x + sx, to.y + sy, to.z + sz, to.x - sx, to.y - sy, to.z - sz,
             from.x - sx, from.y - sy, from.z - sz, rgb, alpha, lineU, 0f, lineU, 1f);
     }
@@ -1721,12 +1737,20 @@ final class WorldFx {
         double time = targetClock;
         Vec3d chest = base.add(0, height * 0.55, 0);
         String mode = settings.get("targetfx.mode");
-        neon = settings.on("targetfx.glow") && !mode.equals("ghosts") && !mode.equals("cards"); // die beiden bringen ihr Leuchten selbst mit
-        try {
-            targetShape(target, mode, base, chest, height, wide, radius, time, size * Math.sqrt(Math.max(1, Math.max(wide / 0.9, height / 2.1))), color, second, heat, now); // Lichter wachsen mit großen Wesen
-        } finally {
-            neon = false;
-        }
+        double shine = size * Math.sqrt(Math.max(1, Math.max(wide / 0.9, height / 2.1))); // Lichter wachsen mit großen Wesen
+        Runnable draw = () -> {
+            neon = !mode.equals("ghosts") && !mode.equals("cards"); // die beiden bringen ihr Leuchten selbst mit
+            if (!settings.on("targetfx.glow")) neonWide = 0.06; // ohne Schein: milchig bleibt es, nur der weite Hof fehlt
+            try {
+                targetShape(target, mode, base, chest, height, wide, radius, time, shine, color, second, heat, now);
+            } finally {
+                neon = false;
+                neonWide = 0.13;
+            }
+        };
+        // Shaderpacks rechnen Himmel und Nebel selbst; im Wasser läge das Licht hinter der schon gezeichneten Oberfläche; Karten haben ihre eigene Schicht
+        if (bloomByShader || target.isTouchingWater() || mode.equals("cards")) draw.run();
+        else later(draw);
     }
 
     /** Breite der sichtbaren Gestalt: Große Wesen (Warden, Verwüster) ragen weit über ihre Hitbox hinaus, sonst steckt der Effekt im Körper */
@@ -1819,7 +1843,7 @@ final class WorldFx {
                     double turn = time * 1.7 * spin + i;
                     Vec3d axis = new Vec3d(Math.sin(turn) * 0.35, 1, Math.cos(turn) * 0.35).normalize();
                     int tone = Ui.mix(color, second, (float) lane);
-                    shard(centre, axis, turn, (0.2 + 0.12 * ((i * 0.37) % 1)) * size, tone, glow);
+                    shard(centre, axis, turn, (0.2 + 0.12 * ((i * 0.37) % 1)) * size, tone, true);
                     if (glow) orb(centre.add(axis.multiply(0.25 * size)), 0.12 * size, 0xFFFFFF, 0.9f * (float) Math.pow(Math.max(0, Math.sin(time * 2.1 + i * 1.9)), 16)); // Funkeln
                 }
             }
@@ -1962,34 +1986,36 @@ final class WorldFx {
                     orb(corners[i], 0.12 * size, color, 0.75f);
                 }
             }
-            // Shaderpacks rechnen Himmel und Nebel selbst; im Wasser läge das Licht hinter der schon gezeichneten Oberfläche
             default -> {
-                if (bloomByShader || target.isTouchingWater()) {
-                    halo = true; // keine Tiefe: sonst färbt das Wasser nur den Schein und der Kern bleibt als harte Scheibe
-                    try {
-                        ghosts(base, chest, height, radius, time, size, color, second);
-                    } finally {
-                        halo = false;
-                    }
+                halo = true; // keine Tiefe: sonst färbt das Wasser nur den Schein und der Kern bleibt als harte Scheibe
+                try {
+                    ghosts(base, chest, height, radius, time, size, color, second);
+                } finally {
+                    halo = false;
                 }
-                else later(() -> ghosts(base, chest, height, radius, time, size, color, second));
             }
         }
     }
 
-    /** Drei milchige Neon-Lichter mit dickem Schweif auf gekippten Bahnen */
+    /** Drei kurze, dicke Kometen aus weißem Neonlicht: erst alle farbigen Höfe, dann die Körper, damit die Farbe nie über dem Weiß liegt */
     private void ghosts(Vec3d base, Vec3d chest, double height, double radius, double time, double size, int color, int second) {
-        for (int ghost = 0; ghost < 3; ghost++) {
-            for (int step = 0; step < 72; step++) { // dicht genug, dass der Schweif keine Perlen zeigt
-                double t = time * 3.1 - step * 0.031 + ghost * Math.PI * 2 / 3;
-                double y = chest.y + Math.sin(t * 0.8 + ghost * 2.1) * height * 0.36;
-                Vec3d p = new Vec3d(base.x + Math.cos(t) * radius * 1.1, y, base.z + Math.sin(t) * radius * 1.1);
-                float fade = 1 - step / 72f;
-                double fat = size * (0.3 + 0.7 * fade);
-                if (step % 3 == 0) orb(p, 0.46 * fat, color, 0.3f * fade); // farbiger Saum; wenige kräftige Lagen, viele blasse runden am Rand zu einem Ring
-                orb(p, 0.23 * fat, Ui.mix(Ui.mix(color, second, 1 - fade), 0xFFFFFF, 0.5f), 0.25f * fade); // milchiger Körper
-                orb(p, 0.13 * fat, 0xFFFFFF, 0.36f * fade * fade); // weißer Kern
+        int low = Math.min((color >> 16) & 255, Math.min((color >> 8) & 255, color & 255));
+        int glow = Ui.mix(color, 0x8F8CFF, Math.max(0, low - 200) / 55f * 0.75f); // weißes Licht bekommt einen kühlen Hof, sonst sähe man auf hellem Grund keinen
+        for (int pass = 0; pass < 2; pass++) {
+            if (pass == 1) swapCores();
+            for (int ghost = 0; ghost < 3; ghost++) {
+                for (int step = 47; step >= 0; step--) { // vom Schweif zum Kopf
+                    if (pass == 0 && step % 3 != 0) continue; // wenige kräftige Lagen: viele blasse runden am Rand zu einem Ring
+                    double t = time * 3.1 - step * 0.034 + ghost * Math.PI * 2 / 3;
+                    double y = chest.y + Math.sin(t * 0.8 + ghost * 2.1) * height * 0.36;
+                    double x = base.x + Math.cos(t) * radius * 1.1, z = base.z + Math.sin(t) * radius * 1.1;
+                    float fade = 1 - step / 48f;
+                    double fat = size * (0.3 + 0.7 * Math.sqrt(fade));
+                    if (pass == 0) orb(x, y, z, 0.6 * fat, Ui.mix(glow, second, (1 - fade) * 0.5f), 0.4f * fade);
+                    else orb(x, y, z, 0.39 * fat, Ui.mix(color, 0xFFFFFF, 0.9f), 0.5f * (float) Math.sqrt(fade));
+                }
             }
+            if (pass == 1) swapCores();
         }
     }
 
@@ -7745,19 +7771,6 @@ final class WorldFx {
             int x = (int) Math.floor(eye.x + Math.cos(a) * d), z = (int) Math.floor(eye.z + Math.sin(a) * d);
             Vec3d ground = new Vec3d(x + 0.5, client.world.getTopY(net.minecraft.world.Heightmap.Type.MOTION_BLOCKING, x, z), z + 0.5);
             bolts.add(new Bolt(ground, now, random.nextLong()));
-            if (settings.on("weather.thunder")) { // Donner: Schall braucht je 340 m eine Sekunde
-                float volume = settings.number("weather.thundervolume") / 100f;
-                long delay = Math.round(d / 340.0 * 1000);
-                new java.util.Timer(true).schedule(new java.util.TimerTask() {
-                    @Override
-                    public void run() {
-                        client.execute(() -> {
-                            if (client.player != null) client.world.playSoundClient(ground.x, ground.y, ground.z, net.minecraft.sound.SoundEvents.ENTITY_LIGHTNING_BOLT_THUNDER,
-                                net.minecraft.sound.SoundCategory.WEATHER, volume * 4, 0.9f + random.nextFloat() * 0.2f, false);
-                        });
-                    }
-                }, delay);
-            }
         }
         bolts.removeIf(b -> now - b.born() > 450);
         for (Bolt b : bolts) {
@@ -7835,8 +7848,6 @@ final class WorldFx {
         Vec3d at = entity.getEntityPos().add(0, entity.getHeight() * 0.55, 0);
         hitFx.add(new HitFx(entity, at, System.currentTimeMillis(), crit, color));
         if (hitFx.size() > 8) hitFx.remove(0);
-        String sound = settings.get("hiteffect.sound");
-        if (!sound.equals("off")) Sounds.preview(sound, settings.number("hiteffect.volume") / 100f);
         if (settings.get("hiteffect.mode").equals("shader")) Visuals.lensHit(at, color);
     }
 
