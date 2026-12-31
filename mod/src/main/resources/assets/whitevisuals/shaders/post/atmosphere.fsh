@@ -107,10 +107,11 @@ void main() {
         } else if (season == 4) {
             zenith = vec3(0.54, 0.60, 0.73);
             horizon = vec3(1.0, 0.73, 0.40);
-            foliage = vec3(1.0, 0.47, 0.08);
+            // dunkle Stellen rot, helle golden: Laub und Gras bekommen Tiefe statt einer Farbe
+            foliage = mix(vec3(0.98, 0.33, 0.09), vec3(1.0, 0.68, 0.20), smoothstep(0.12, 0.48, dot(base.rgb, vec3(0.299, 0.587, 0.114))));
         } else if (season == 5) {
-            zenith = vec3(0.105, 0.065, 0.23);
-            horizon = vec3(0.70, 0.25, 0.32);
+            zenith = vec3(0.115, 0.06, 0.25);
+            horizon = vec3(0.88, 0.37, 0.17);
             foliage = vec3(0.47, 0.20, 0.54);
         }
         if (depth >= 0.999999) {
@@ -122,8 +123,12 @@ void main() {
             float green = smoothstep(0.01, 0.11, base.g - max(base.r * 0.90, base.b));
             float brightness = dot(base.rgb, vec3(0.299, 0.587, 0.114));
             color = mix(color, foliage * brightness * 1.48, ground * green * 0.88);
-            if (season == 1) color = color * vec3(0.90, 0.97, 1.04) + vec3(0.009, 0.019, 0.042);
-            if (season == 5) color *= vec3(0.83, 0.68, 0.91);
+            if (season == 1) {
+                // jenseits des Schneefelds liegt weiter Schnee: Grün wird mit der Entfernung weiß, nah nur bereift
+                color = mix(color, min(vec3(1.0), vec3(0.86, 0.93, 1.0) * brightness * 2.5), ground * green * (0.22 + 0.78 * smoothstep(12.0, 21.0, linear)));
+                color = color * vec3(0.94, 0.98, 1.02) + vec3(0.008, 0.014, 0.028);
+            }
+            if (season == 5) color = color * vec3(0.88, 0.72, 0.95) + (night ? vec3(0.016, 0.010, 0.032) : vec3(0.0));
         }
     }
     vec3 timing = texelFetch(ParamsSampler, ivec2(8,0),0).rgb;
@@ -186,7 +191,7 @@ void main() {
         color = min(color,vec3(1.0));
         float luminance = dot(color,vec3(0.299,0.587,0.114));
         points *= 1.0 - 0.30*smoothstep(0.79,0.98,luminance);
-        color = mix(color,points,clamp(opacity,0.0,0.92));
+        color = mix(color,max(color,points),clamp(opacity,0.0,0.92)); // auf Schnee sonst graue Punkte
     }
     float l = dot(color, vec3(0.299, 0.587, 0.114));
     color = mix(vec3(l), color, setup2.g * 2.0);

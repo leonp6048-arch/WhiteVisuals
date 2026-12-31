@@ -1710,18 +1710,62 @@ public final class HudGameTest implements FabricClientGameTest {
                 return;
             }
             if (Boolean.getBoolean("wv.seasonShots")) {
-                world.getServer().runCommand("item replace entity @a weapon.mainhand with minecraft:netherite_sword");
-                world.getServer().runCommand("item replace entity @a weapon.offhand with minecraft:totem_of_undying");
-                world.getServer().runCommand("execute at @p run tp @p ~ ~ ~ -90 5");
+                context.getInput().resizeWindow(1280, 720);
+                // kleine Landschaft: Stufen, Weg, Wasser, Bäume, Platten
+                for (String command : new String[] {"gamemode creative @a", "gamerule advance_time false", "gamerule advance_weather false", "gamerule spawn_mobs false", "fill -30 -61 -30 40 -61 30 minecraft:grass_block",
+                    "fill 8 -60 -12 22 -60 -5 minecraft:grass_block", "fill 11 -59 -12 20 -59 -7 minecraft:grass_block", "fill -10 -61 3 30 -61 4 minecraft:dirt_path",
+                    "fill 6 -61 7 12 -61 11 minecraft:water", "fill 4 -60 -3 6 -60 -3 minecraft:stone_slab", "fill 12 -60 0 12 -58 2 minecraft:stone_bricks", "setblock 3 -60 2 minecraft:short_grass", "setblock 4 -60 1 minecraft:poppy",
+                    "setblock 7 -60 1 minecraft:lantern", "place feature minecraft:cherry 16 -58 -9", "place feature minecraft:spruce 14 -60 7", "place feature minecraft:oak 9 -60 6", "place feature minecraft:spruce 22 -60 -1",
+                    "tp @a 0 -60 0 -90 8"}) world.getServer().runCommand(command);
+                context.waitTicks(40);
+                config("\"auctionhelper\"", "");
+                context.waitTicks(20);
+                for (int page = 1; page <= 2; page++) { // Auktion: zwei Seiten derselben Suche, auf der zweiten liegt das billigste je Stück
+                    int number = page;
+                    context.runOnClient(client -> {
+                        var handler = net.minecraft.screen.GenericContainerScreenHandler.createGeneric9x6(77, client.player.getInventory());
+                        for (int i = 0; i < 40; i++) {
+                            var stack = new net.minecraft.item.ItemStack(net.minecraft.item.Items.NETHERITE_INGOT, i % 3 == 0 ? 1 : 1 + i * 7 % 64);
+                            long price = (number == 2 ? 90_000L : 100_000L) * stack.getCount() + (i * 7919L) % 50_000;
+                            stack.set(net.minecraft.component.DataComponentTypes.LORE, new net.minecraft.component.type.LoreComponent(java.util.List.of(net.minecraft.text.Text.literal("Цена за 1 шт: $5"), net.minecraft.text.Text.literal("Продавец: Spieler" + i), net.minecraft.text.Text.literal(String.format(java.util.Locale.ROOT, "$ Ценa: $%,d", price)), net.minecraft.text.Text.literal("Истекает: 1" + i + " мин"))));
+                            handler.getSlot(i).setStackNoCallbacks(stack);
+                        }
+                        client.setScreen(new net.minecraft.client.gui.screen.ingame.GenericContainerScreen(handler, client.player.getInventory(), net.minecraft.text.Text.literal("Поиск: слиток [" + number + "/2]")));
+                    });
+                    context.waitTicks(12);
+                    context.takeScreenshot("season-auction" + page);
+                }
+                context.runOnClient(client -> client.setScreen(null));
                 for (String preset : new String[]{"winter", "spring", "summer", "autumn", "halloween"}) {
-                    config("\"atmosphere\",\"fireaura\"", "\"atmosphere.season\":\"" + preset + "\",\"fireaura.style\":\"opalflow\"");
+                    world.getServer().runCommand("tp @a 0 -60 0 -90 8");
+                    config("\"atmosphere\"", "\"atmosphere.season\":\"" + preset + "\"");
                     context.waitTicks(45);
                     context.takeScreenshot("season-" + preset);
+                    world.getServer().runCommand("tp @a 0 -60 0 -90 35");
+                    context.getInput().holdKeyFor(options -> options.forwardKey, 14);
+                    world.getServer().runCommand("execute at @p run tp @p ~ ~ ~ 90 35");
+                    context.waitTicks(6);
+                    context.takeScreenshot("season-" + preset + "-steps");
+                    context.runOnClient(client -> client.options.setPerspective(Perspective.THIRD_PERSON_BACK));
+                    context.waitTicks(4);
+                    context.takeScreenshot("season-" + preset + "-third");
+                    context.runOnClient(client -> client.options.setPerspective(Perspective.FIRST_PERSON));
+                    world.getServer().runCommand("time set 14000");
+                    world.getServer().runCommand("tp @a 0 -60 0 -90 8");
+                    context.waitTicks(45);
+                    context.takeScreenshot("season-" + preset + "-night");
+                    world.getServer().runCommand("time set 1000");
                 }
-                world.getServer().runCommand("time set 14000");
-                config("\"atmosphere\",\"fireaura\"", "\"atmosphere.season\":\"winter\",\"fireaura.style\":\"opalflow\"");
+                context.runOnClient(client -> client.options.getMaxFps().setValue(260));
+                config("\"atmosphere\"", "\"atmosphere.season\":\"winter\",\"seasons.quality\":\"high\"");
+                context.waitTicks(60);
+                int[] frames = new int[1];
+                context.runOnClient(client -> frames[0] = client.getCurrentFps());
+                config("\"atmosphere\"", "\"atmosphere.season\":\"winter\",\"seasons.quality\":\"high\",\"seasons.winterground\":\"0\"");
+                context.waitTicks(60);
+                context.runOnClient(client -> System.out.println("SEASON FPS winter/high " + frames[0] + " ohne Schnee am Boden " + client.getCurrentFps()));
+                config("\"atmosphere\"", "\"atmosphere.season\":\"winter\"");
                 context.waitTicks(45);
-                context.takeScreenshot("season-night");
                 world.getServer().runCommand("execute at @p run fill ~4 ~-1 ~-6 ~4 ~9 ~6 minecraft:stone");
                 context.waitTicks(22);
                 context.takeScreenshot("season-occluded");

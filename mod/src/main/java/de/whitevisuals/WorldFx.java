@@ -516,13 +516,17 @@ final class WorldFx {
         }
         if (!motes.isEmpty()) clear(() -> solid(() -> motes(now)));
         if (!Visuals.season().equals("off")) {
-            seasonalGround(client);
-            // Sort translucent flakes together with the seasonal ground to avoid depth holes.
-            if (!flakes.isEmpty()) {
-                buffer = consumers.getBuffer(RenderLayers.entityTranslucent(GLOW));
-                try { flakes(client, now); }
-                finally { buffer = consumers.getBuffer(RenderLayers.eyes(GLOW)); }
+            buffer = consumers.getBuffer(RenderLayers.entityTranslucent(GLOW));
+            try {
+                seasonalGround(client, now);
+                flakes(client, now, false); // mit dem Boden sortiert, sonst reißen sie Löcher
+            } finally {
+                buffer = consumers.getBuffer(RenderLayers.eyes(GLOW));
             }
+            later(() -> { // nach dem Dunst: der färbte sonst um jede Flocke einen dunklen Rand
+                flakes(client, now, true);
+                groundLights(client, now);
+            });
         }
         if (!placed.isEmpty()) placedBlocks(now);
         if (!pops.isEmpty()) totemPops(now);
@@ -3587,6 +3591,7 @@ final class WorldFx {
     /* ---------- Jahreszeiten ---------- */
 
     private static final int[] FALL_COLORS = {0xFF8A2A, 0xD9481C, 0xFFB23F, 0xBE6327};
+    private final Ground ground = new Ground();
     private String lastSeason = "off";
     private java.lang.ref.WeakReference<net.minecraft.client.world.ClientWorld> seasonWorld = new java.lang.ref.WeakReference<>(null);
 
@@ -3594,11 +3599,13 @@ final class WorldFx {
         String season = Visuals.season();
         if (seasonWorld.get() != client.world || !season.equals(lastSeason)) {
             flakes.clear();
+            ground.clear();
             seasonWorld = new java.lang.ref.WeakReference<>(client.world);
             lastSeason = season;
         }
         flakes.removeIf(flake -> now - flake.born > flake.life || flake.at.squaredDistanceTo(client.player.getEntityPos()) > 50 * 50);
         if (season.equals("off")) return;
+        if (season.equals("winter") && settings.number("seasons.winterground") > 0) ground.walk(client.world, client.player, near, now);
         int kind = switch (season) {
             case "spring" -> 1;
             case "summer" -> 2;
@@ -3627,11 +3634,15 @@ final class WorldFx {
         }
     }
 
-    private void flakes(MinecraftClient client, long now) {
+    /** lights: leuchtende Teile (Schein, Pollen, Funken), sonst die festen (Kristalle, Blätter, Fledermäuse) */
+    private void flakes(MinecraftClient client, long now, boolean lights) {
+        boolean dark = daylight(client) < 0.35f;
         String season = Visuals.season();
         double wind = settings.number("seasons." + season + "wind") / 100.0;
         int tint = settings.color("seasons." + season + "tint");
         for (Flake flake : flakes) {
+            boolean glowing = flake.kind == 2 || flake.kind == 4 && flake.spin < 5.3;
+            if (glowing != lights && flake.kind != 0) continue;
             double age = (now - flake.born) / 1000.0;
             float fade = (float) Math.min(1, Math.min(age * 1.5, (flake.life / 1000.0 - age) * 0.8));
             double wave = Math.sin(age * 1.4 + flake.spin);
@@ -3648,10 +3659,12 @@ final class WorldFx {
             if (range < 0.9) continue;
             fade *= (float) Math.min(1.0, (range - 0.9) / 1.8);
             switch (flake.kind) {
-                case 0 -> { // Schnee: weiche Flocke mit hellem Kern
-                    orb(p, 0.11, 0xFFFFFF, 0.55f * fade);
-                    if (flake.spin < 2 || toward.lengthSquared() > 350) star(p, 0.035, 0xFFFFFF, 0.95f * fade);
-                    else snowCrystal(p, age * 0.55 + flake.spin, flake.spin > 4, fade);
+                case 0 -> { // Schnee: dicke weiche Flocken, dazwischen Kristalle
+                    boolean soft = flake.spin < 3 || toward.lengthSquared() > 350;
+                    if (lights) {
+                        orb(p, soft ? 0.075 + 0.03 * flake.spin : 0.11, 0xF4FAFF, (soft ? 0.8f : 0.4f) * fade);
+                        if (soft) orb(p, 0.05, 0xFFFFFF, 0.9f * fade);
+                    } else if (!soft) snowCrystal(p, age * 0.55 + flake.spin, flake.spin > 4, fade);
                 }
                 case 4 -> {
                     if (flake.spin < 5.3) {
@@ -3666,7 +3679,13 @@ final class WorldFx {
                         }
                     }
                 }
-                case 2 -> { // Pollen / Sonnenstaub
+                case 2 -> { // Pollen / Sonnenstaub, nachts Glühwürmchen
+                    if (dark) {
+                        float pulse = (float) Math.pow(0.5 + 0.5 * Math.sin(age * 1.7 + flake.spin * 5), 3) * fade;
+                        orb(p, 0.42, 0xB6F23A, 0.4f * pulse);
+                        orb(p, 0.09, 0xF3FFB0, pulse);
+                        continue;
+                    }
                     orb(p, 0.09, Ui.mix(tint, 0xFFFFFF, 0.3f), 0.35f * fade);
                     star(p, 0.02, 0xFFFFFF, 0.8f * fade);
                 }
@@ -3702,52 +3721,158 @@ final class WorldFx {
         }
     }
 
-    private void seasonalGround(MinecraftClient client) {
-        String season = Visuals.season();
-        boolean snow = season.equals("winter");
-        float light = (float) Math.clamp(0.5 + Math.sin((client.world.getTimeOfDay() % 24000L) * Math.PI / 12000.0) * 2, 0, 1);
-        if (!snow && !season.equals("spring") && !season.equals("autumn")) return;
-        float density = settings.number("seasons." + season + "ground") / 100f;
-        if (density <= 0) return;
-        int radius = switch (settings.get("seasons.quality")) {
+    private static float daylight(MinecraftClient client) {
+        return (float) Math.clamp(0.5 + Math.sin((client.world.getTimeOfDay() % 24000L) * Math.PI / 12000.0) * 2, 0, 1);
+    }
+
+    private int groundRadius() {
+        return switch (settings.get("seasons.quality")) {
             case "low" -> 12;
             case "high" -> 30;
             default -> 21;
         };
-        var world = client.world;
-        var pos = new net.minecraft.util.math.BlockPos.Mutable();
-        buffer = consumers.getBuffer(RenderLayers.entityTranslucent(GLOW));
-        try {
-            int cx = (int) Math.floor(eye.x), cz = (int) Math.floor(eye.z);
-            for (int x = cx - radius; x <= cx + radius; x++) {
-                for (int z = cz - radius; z <= cz + radius; z++) {
-                    double distance = Math.hypot(x + 0.5 - eye.x, z + 0.5 - eye.z);
-                    if (distance >= radius) continue;
-                    double seed = hash(x, z);
-                    if (!snow && seed > density * 0.53) continue;
-                    int y = world.getTopY(net.minecraft.world.Heightmap.Type.MOTION_BLOCKING, x, z);
-                    if (outside(x + 0.5, y, z + 0.5, 0.8)) continue;
-                    pos.set(x, y - 1, z);
-                    var state = world.getBlockState(pos);
-                    if (!state.getFluidState().isEmpty() || !state.isSideSolidFullSquare(world, pos, net.minecraft.util.math.Direction.UP)) continue;
-                    float fade = (float) Math.min(1, (radius - distance) / 5);
-                    double top = y + 0.006;
-                    if (snow) {
-                        float opacity = density * fade;
-                        int color = Ui.mix(0x536A9E, Ui.mix(0xB6CEED, 0xF5FAFF, (float) (0.55 + seed * 0.3)), light);
-                        quad(new Vec3d(x, top, z), new Vec3d(x + 1, top, z), new Vec3d(x + 1, top, z + 1),
-                                new Vec3d(x, top, z + 1), color, opacity, opacity);
-                    } else {
-                        Vec3d centre = new Vec3d(x + 0.2 + hash(x, z + 7) * 0.6, top, z + 0.2 + hash(z, x + 3) * 0.6);
-                        Vec3d axis = new Vec3d(Math.cos(seed * 20), 0, Math.sin(seed * 20)).multiply(0.14);
-                        Vec3d side = new Vec3d(-axis.z, 0, axis.x).multiply(0.6);
-                        int color = season.equals("spring") ? 0xFFBDD9 : FALL_COLORS[(int) (seed * 23) % 4];
-                        quad(centre.add(axis), centre.add(side), centre.subtract(axis), centre.subtract(side), color, fade, fade * 0.72f);
-                    }
+    }
+
+    private void seasonalGround(MinecraftClient client, long now) {
+        String season = Visuals.season();
+        float density = settings.number("seasons." + season + "ground") / 100f, light = daylight(client);
+        if (density <= 0) return;
+        double wind = settings.number("seasons." + season + "wind") / 100.0, time = now % 1_000_000L / 1000.0;
+        int radius = groundRadius(), cx = (int) Math.floor(eye.x), cz = (int) Math.floor(eye.z);
+        for (int x = cx - radius; x <= cx + radius; x++) for (int z = cz - radius; z <= cz + radius; z++) {
+            double distance = Math.hypot(x + 0.5 - eye.x, z + 0.5 - eye.z);
+            if (distance >= radius) continue;
+            Ground.Patch patch = ground.at(client.world, x, z, now);
+            if (patch == null || outside(x + 0.5, patch.top, z + 0.5, 0.9)) continue;
+            float fade = (float) Math.min(1, (radius - distance) / 5);
+            switch (season) {
+                case "winter" -> snow(patch, x, z, distance, density, fade, light);
+                case "spring" -> litter(patch, x, z, distance, density, fade, light, wind, time, false);
+                case "summer" -> daisies(patch, x, z, distance, density, light, wind, time);
+                default -> litter(patch, x, z, distance, season.equals("autumn") ? density : density * 0.45f, fade, light, wind, time, true);
+            }
+        }
+    }
+
+    private final float[] snowLevel = new float[(Ground.N + 1) * (Ground.N + 1)];
+    private final int[] snowTone = new int[(Ground.N + 1) * (Ground.N + 1)];
+
+    /** Schneepolster eines Blocks: nah fein und mit Spuren, fern grob */
+    private void snow(Ground.Patch patch, int x, int z, double distance, float density, float fade, float light) {
+        float[] dent = ground.dent(x, z);
+        int step = distance < 4.5 || dent != null && distance < 12 ? 1 : distance < 10 ? 3 : Ground.N, points = Ground.N + 1;
+        float alpha = Math.min(1, density * 1.35f) * fade, base = patch.top + 0.008f;
+        for (int i = 0; i <= Ground.N; i += step) for (int j = 0; j <= Ground.N; j += step) {
+            int at = i * points + j;
+            float glow = patch.glow[at], bright = Math.max(light, glow * 0.9f);
+            snowLevel[at] = patch.height[at] * density * (dent == null ? 1 : 1 - 0.88f * dent[at]);
+            int white = Ui.mix(Ui.mix(0x6F87BC, 0xFFFFFF, bright), 0xFFE3BC, glow * (1 - light) * 0.8f); // Laternenschein
+            snowTone[at] = Ui.mix(Ui.mix(0x2C3F70, 0x9DB8E2, bright), white, Math.max(0, Math.min(1, patch.tone[at] - (dent == null ? 0 : 0.62f * dent[at]))));
+        }
+        depthOk = alpha >= 0.25f;
+        double size = step / (double) Ground.N;
+        for (int i = 0; i < Ground.N; i += step) for (int j = 0; j < Ground.N; j += step) {
+            int a = i * points + j, b = (i + step) * points + j, c = b + step, d = a + step;
+            float ya = snowLevel[a], yb = snowLevel[b], yc = snowLevel[c], yd = snowLevel[d];
+            double x0 = x + i / (double) Ground.N, z0 = z + j / (double) Ground.N;
+            // Rückseite sieht nur, wer unter dem Schnee steht
+            if ((ya + yb - yc - yd) * (eye.z - z0 - size / 2) + (ya + yd - yb - yc) * (eye.x - x0 - size / 2) + 2 * size * (eye.y - base - (ya + yc) / 2) < 0) continue;
+            vertex(x0, base + yd, z0 + size, snowTone[d], alpha, 0.906f, 0.5f);
+            vertex(x0 + size, base + yc, z0 + size, snowTone[c], alpha, 0.906f, 0.5f);
+            vertex(x0 + size, base + yb, z0, snowTone[b], alpha, 0.906f, 0.5f);
+            vertex(x0, base + ya, z0, snowTone[a], alpha, 0.906f, 0.5f);
+        }
+        // Wo feines und grobes Netz aneinanderstoßen, passen die Kanten nicht genau: eine Schürze nach unten schließt die Spalten
+        if (dent == null && (distance < 2.9 || distance > 12.6)) return;
+        for (int side = 0; side < 4; side++) for (int k = 0; k < Ground.N; k += step) {
+            int far = (side & 1) * Ground.N, i0 = side < 2 ? far : k, j0 = side < 2 ? k : far, i1 = side < 2 ? far : k + step, j1 = side < 2 ? k + step : far;
+            int a = i0 * points + j0, b = i1 * points + j1;
+            if (snowLevel[a] + snowLevel[b] < 0.01f) continue; // ausgelaufene Kante
+            Vec3d from = new Vec3d(x + i0 / (double) Ground.N, base, z + j0 / (double) Ground.N), to = new Vec3d(x + i1 / (double) Ground.N, base, z + j1 / (double) Ground.N);
+            quad(from.add(0, snowLevel[a], 0), to.add(0, snowLevel[b], 0), to, from, snowTone[a], alpha, alpha);
+        }
+    }
+
+    /** Blütenblätter oder Laub: in Nestern, leicht gewölbt; ab und zu hebt eine Böe eines an */
+    private void litter(Ground.Patch patch, int x, int z, double distance, float density, float fade, float light, double wind, double time, boolean leaves) {
+        double nest = Ground.smooth(x * 0.31, z * 0.31);
+        int count = (int) (density * (0.4 + 3.6 * nest * nest) * (leaves ? 1.5 : 2) + Ground.noise(x, z));
+        if (distance > 13) count = Math.min(count, 2);
+        float bright = 0.3f + 0.7f * Math.max(light, patch.lit * 0.9f);
+        for (int i = 0; i < count; i++) {
+            double a = Ground.noise(x + i * 97, z), b = Ground.noise(x, z + i * 89 + 7), turn = a * 40;
+            double gust = Math.max(0, Math.sin(time * 0.9 + x * 0.35 + z * 0.2 + b * 2) - 0.86) / 0.14 * wind;
+            double size = (leaves ? 0.13 : 0.065) * (0.75 + 0.5 * b), lift = gust * 0.12 * a;
+            turn += gust * 1.4;
+            Vec3d centre = new Vec3d(x + 0.08 + a * 0.84, patch.low + 0.012 + i * 0.002 + lift, z + 0.08 + b * 0.84);
+            Vec3d axis = new Vec3d(Math.cos(turn), (a - 0.5) * 0.35 + gust * 0.3, Math.sin(turn)).multiply(size), side = new Vec3d(-Math.sin(turn), 0, Math.cos(turn)).multiply(size * (leaves ? 0.55 : 0.7));
+            int color = leaves ? FALL_COLORS[(int) (a * 97) % 4] : Ui.mix(0xFFA9CB, 0xFFF1F7, (float) b);
+            if (leaves && Visuals.season().equals("halloween")) color = Ui.mix(color, 0x3A1C33, 0.55f);
+            double curl = size * (leaves ? 0.32 : 0.25);
+            for (int half = -1; half <= 1; half += 2)
+                quad(centre.subtract(axis).add(0, Math.max(0, axis.y), 0), centre.add(side.multiply(half)).add(0, curl, 0), centre.add(axis).add(0, Math.max(0, -axis.y), 0), centre,
+                    Ui.mix(0x05060C, half > 0 ? color : Ui.mix(color, 0xFFFFFF, 0.22f), bright), 0.96f * fade, 0.96f * fade);
+        }
+    }
+
+    /** Gänseblümchen auf Gras, wiegen sich im Wind */
+    private void daisies(Ground.Patch patch, int x, int z, double distance, float density, float light, double wind, double time) {
+        double nest = Ground.smooth(x * 0.27 + 9, z * 0.27);
+        if (!patch.grass || distance > 16) return;
+        int count = (int) (density * 5 * Math.max(0, nest - 0.35) + Ground.noise(x, z) * 0.8);
+        float bright = 0.3f + 0.7f * Math.max(light, patch.lit * 0.9f), fade = (float) Math.min(1, (16 - distance) / 3);
+        for (int i = 0; i < count; i++) {
+            double a = Ground.noise(x + i * 97, z), b = Ground.noise(x, z + i * 89 + 7), high = 0.12 + 0.12 * b, sway = Math.sin(time * 1.6 + x * 0.6 + z * 0.4 + a * 3) * 0.05 * wind;
+            Vec3d foot = new Vec3d(x + 0.1 + a * 0.8, patch.top, z + 0.1 + b * 0.8), head = foot.add(sway, high, sway * 0.6);
+            line(foot, head, 0.012, Ui.mix(0x05060C, 0x4E9A2E, bright), fade);
+            int petal = Ui.mix(0x05060C, a < 0.7 ? 0xFFFFFF : 0xFFE79A, bright);
+            for (int k = 0; k < 6; k++) {
+                double t = k * Math.PI / 3 + a * 6, r = 0.055;
+                Vec3d tip = head.add(Math.cos(t) * r, 0.012, Math.sin(t) * r), one = head.add(Math.cos(t - 0.42) * r * 0.65, 0.008, Math.sin(t - 0.42) * r * 0.65), two = head.add(Math.cos(t + 0.42) * r * 0.65, 0.008, Math.sin(t + 0.42) * r * 0.65);
+                quad(head, one, tip, two, petal, fade, fade);
+            }
+            double c = 0.016;
+            quad(head.add(-c, 0.014, -c), head.add(c, 0.014, -c), head.add(c, 0.014, c), head.add(-c, 0.014, c), Ui.mix(0x05060C, 0xFFC21F, bright), fade, fade);
+        }
+    }
+
+    /** Licht am Boden: Glitzern und aufgewirbelter Schnee im Winter, Bodennebel zu Halloween */
+    private void groundLights(MinecraftClient client, long now) {
+        String season = Visuals.season();
+        float density = settings.number("seasons." + season + "ground") / 100f, light = daylight(client);
+        double time = now % 1_000_000L / 1000.0;
+        int cx = (int) Math.floor(eye.x), cz = (int) Math.floor(eye.z);
+        if (season.equals("winter") && density > 0) {
+            for (Ground.Puff puff : ground.puffs) {
+                double t = (now - puff.born()) / 800.0;
+                orb(puff.x() + puff.vx() * t * 0.8, puff.y() + puff.vy() * t - 0.7 * t * t, puff.z() + puff.vz() * t * 0.8, 0.05 + 0.11 * t, Ui.mix(0x8FA6D6, 0xFFFFFF, light), (float) (0.55 * (1 - t)));
+            }
+            for (int x = cx - 9; x <= cx + 9; x++) for (int z = cz - 9; z <= cz + 9; z++) for (int i = 0; i < 2; i++) {
+                double a = Ground.noise(x + i * 131, z), b = Ground.noise(x, z + i * 71 + 3);
+                float spark = (float) Math.pow(Math.max(0, Math.sin(time * (0.7 + a) + b * 40 + (eye.x + eye.z) * 2.2)), 24); // blitzt je nach Blickwinkel auf
+                if (spark < 0.05f) continue;
+                Ground.Patch patch = ground.at(client.world, x, z, now);
+                if (patch == null || ground.dent(x, z) != null) continue;
+                int i0 = 1 + (int) (a * (Ground.N - 1)), j0 = 1 + (int) (b * (Ground.N - 1)), at = i0 * (Ground.N + 1) + j0;
+                Vec3d p = new Vec3d(x + i0 / (double) Ground.N, patch.top + 0.02 + patch.height[at] * density, z + j0 / (double) Ground.N);
+                orb(p, 0.05, 0xBFE2FF, 0.5f * spark);
+                orb(p, 0.018, 0xFFFFFF, spark);
+            }
+        } else if (season.equals("halloween") && density > 0) {
+            int cell = 4, reach = Math.min(groundRadius(), 24) / cell;
+            for (int gx = Math.floorDiv(cx, cell) - reach; gx <= Math.floorDiv(cx, cell) + reach; gx++) for (int gz = Math.floorDiv(cz, cell) - reach; gz <= Math.floorDiv(cz, cell) + reach; gz++) {
+                double a = Ground.noise(gx, gz), b = Ground.noise(gz + 5, gx);
+                double x = (gx + a) * cell + Math.sin(time * 0.11 + b * 6) * 2.2, z = (gz + b) * cell + Math.cos(time * 0.09 + a * 6) * 2.2, distance = Math.hypot(x - eye.x, z - eye.z);
+                Ground.Patch patch = ground.at(client.world, (int) Math.floor(x), (int) Math.floor(z), now);
+                if (patch == null || distance > reach * cell) continue;
+                float alpha = (float) (density * 0.5 * (0.7 + 0.3 * Math.sin(time * 0.5 + a * 9)) * Math.min(1, (reach * cell - distance) / 6)) * (0.45f + 0.55f * light);
+                int color = b < 0.22 ? 0x59B84A : Ui.mix(0x7A4FC0, 0xB45A8C, (float) a);
+                for (int layer = 0; layer < 3; layer++) {
+                    double r = 2.6 + a * 1.4 - layer * 0.5, y = patch.top + 0.1 + layer * 0.22 + 0.05 * Math.sin(time * 0.7 + b * 8 + layer);
+                    if (outside(x, y, z, r * 1.42)) continue;
+                    textured(new Vec3d(x - r, y, z - r), new Vec3d(x + r, y, z - r), new Vec3d(x + r, y, z + r), new Vec3d(x - r, y, z + r), color, alpha, 0f, 0f, 0.5f, 1f);
                 }
             }
-        } finally {
-            buffer = consumers.getBuffer(RenderLayers.eyes(GLOW));
         }
     }
 

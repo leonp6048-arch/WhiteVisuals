@@ -483,7 +483,7 @@ option.itwindcharge|Windkugel|Wind charge|Заряд вітру|Заряд ви�
 option.itxp|Erfahrungsfläschchen|XP bottle|Пляшка досвіду|Бутылка опыта
 option.itmending|Rüstung mit Reparatur|Armour with Mending|Броня з лагодженням|Броня с починкой
 module.auctionhelper|Auction Helper|Auction Helper|Auction Helper|Auction Helper
-desc.auctionhelper|Markiert auf der offenen Auktionsseite das billigste und das günstigste Angebot je Stück und listet alle daneben auf. Kauft nie von selbst.|Marks the cheapest lot and the best price per item on the open auction page and lists all lots beside it. Never buys by itself.|Позначає на відкритій сторінці аукціону найдешевший і найвигідніший за штуку лот і показує всі поруч. Сам нічого не купує.|Отмечает на открытой странице аукциона самый дешёвый и самый выгодный за штуку лот и показывает все рядом. Сам ничего не покупает.
+desc.auctionhelper|Markiert auf der offenen Auktionsseite das billigste und das günstigste Angebot je Stück und listet alle daneben auf, auch die der Seiten, die du schon aufgeblättert hast. Mausrad blättert die Liste, ein Klick auf ihren Kopf wechselt die Reihenfolge. Kauft nie von selbst.|Marks the cheapest lot and the best price per item on the open auction page and lists all lots beside it, including the pages you already opened. The wheel scrolls the list, a click on its header changes the order. Never buys by itself.|Позначає на відкритій сторінці аукціону найдешевший і найвигідніший за штуку лот і показує всі поруч, разом зі сторінками, які ти вже гортав. Колесо гортає список, клік по заголовку змінює порядок. Сам нічого не купує.|Отмечает на открытой странице аукциона самый дешёвый и самый выгодный за штуку лот и показывает все рядом, вместе со страницами, которые ты уже пролистал. Колесо листает список, клик по заголовку меняет порядок. Сам ничего не покупает.
 option.ahcheap|Billigstes|Cheapest|Найдешевший|Дешёвый
 option.ahbest|Günstigstes je Stück|Best per item|Найвигідніший|Выгодный
 option.ahsize|Größe der Liste|List size|Розмір списку|Размер списка
@@ -508,6 +508,9 @@ option.ahmacemax|Höchstpreis (Mio.)|Max price (millions)|Макс. ціна (к
 auction.title|Angebote|Lots|Лоти|Лоты
 auction.unit|Je Stück: %s|Per item: %s|За штуку: %s|За штуку: %s
 auction.each|%s/St.|%s each|%s/шт|%s/шт
+auction.perunit|je Stück|per item|за шт|за шт
+auction.total|gesamt|total|разом|всего
+auction.page|S. %s|p. %s|стор. %s|стр. %s
 option.optview|Sichtweite höchstens (Chunks)|Max render distance (chunks)|Макс. дальність (чанки)|Макс. дальность (чанки)
 option.optcull|Verdecktes weglassen|Skip hidden objects|Не малювати приховане|Не рисовать скрытое
 option.optfx|Bild-Effekte sparen (Mittel, Ultra)|Save screen effects (Medium, Ultra)|Економити ефекти екрана (середній, ультра)|Экономить эффекты экрана (средний, ультра)
