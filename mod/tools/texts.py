@@ -148,11 +148,11 @@ choice.fallbig|Sternschnuppen groß|Falling stars, big|Падаючі зорі, 
 choice.fallsmall|Sternschnuppen klein|Falling stars, small|Падаючі зорі, малі|Падающие звёзды, маленькие
 option.addbig|Dazu große Sternschnuppen|Add big falling stars|Додати великі падаючі зорі|Добавить большие падающие звёзды
 option.addsmall|Dazu kleine Sternschnuppen|Add small falling stars|Додати малі падаючі зорі|Добавить маленькие падающие звёзды
-option.blurstart|Beginn (% der Sichtweite)|Start (% of view distance)|Початок (% дальності)|Начало (% дальности)
-option.blurlength|Übergang (%)|Transition (%)|Перехід (% дальності)|Переход (% дальности)
+option.blurstart|Beginn (Dichte des Nebels, %)|Start (fog density, %)|Початок (густота туману, %)|Начало (плотность тумана, %)
+option.blurlength|Übergang (%)|Transition (%)|Перехід (%)|Переход (%)
 option.blursky|Himmel auch unscharf|Blur the sky too|Розмити й небо|Размыть и небо
 module.fogblur|Nebel-Unschärfe|Fog Blur|Розмиття туману|Размытие тумана
-desc.fogblur|Die Ferne wird weich und unscharf, die Nähe bleibt klar.|The distance turns soft and blurry, nearby stays clear.|Далечінь стає м'якою й розмитою, поруч усе чітке.|Даль становится мягкой и размытой, вблизи всё чётко.
+desc.fogblur|Der Nebel wird weich und unscharf. Wo kein Nebel ist, bleibt alles klar.|The fog turns soft and blurry. Without fog everything stays clear.|Туман стає м'яким і розмитим. Де туману немає, усе чітке.|Туман становится мягким и размытым. Где тумана нет, всё чётко.
 choice.hasigil|Siegel|Sigil|Печатка|Печать
 choice.hawisp|Irrlichter|Wisps|Вогники|Огоньки
 choice.haribbon|Bänder|Ribbons|Стрічки|Ленты

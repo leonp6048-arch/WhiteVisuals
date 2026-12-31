@@ -31,6 +31,11 @@ abstract class FogRendererMixin {
     @ModifyArgs(method = "applyFog(Lnet/minecraft/client/render/Camera;ILnet/minecraft/client/render/RenderTickCounter;FLnet/minecraft/client/world/ClientWorld;)Lorg/joml/Vector4f;",
         at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/fog/FogRenderer;applyFog(Ljava/nio/ByteBuffer;ILorg/joml/Vector4f;FFFFFF)V"))
     private void whitevisuals$distance(Args args) {
+        whitevisuals$change(args);
+        Visuals.fogRange(args.get(3), args.get(4), args.get(5), args.get(6));
+    }
+
+    private static void whitevisuals$change(Args args) {
         float ownEnd = Visuals.fogEnd(), start = Visuals.fogStart();
         if (ownEnd > 0 && whitevisuals$inAir(net.minecraft.client.MinecraftClient.getInstance().gameRenderer.getCamera())) {
             // Fog Distance: eigenes Ende (Anteil der Sichtweite) und eigener Anfang (Anteil des Endes).

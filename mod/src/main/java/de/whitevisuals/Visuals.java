@@ -1624,8 +1624,34 @@ public final class Visuals {
         // Horizont im Bild aus der Neigung der Kamera
         double pitch = Math.toRadians(client.gameRenderer.getCamera().getPitch());
         float horizon = (float) (0.5 + 0.5 * Math.tan(Math.max(-1.4, Math.min(1.4, pitch))) / tanHalfFov(client));
+        float view = viewDistance(client) * 1024;
+        fogRange(end * view, end * view, start * view, end * view);
         FOG.render(client, pool, on("fog") ? settings.color("fog.fog") : 0xAEBBD0, rgb(start, end, on("fog") ? 1 : 0),
             rgb(far(client), viewDistance(client), (Math.max(-1, Math.min(2, horizon)) + 1) / 3));
+    }
+
+    /** Nebel dieses Bildes in Blöcken: Umgebung Anfang/Ende, Sichtweite Anfang/Ende (für Fog Blur) */
+    private static final float[] fogRange = new float[4];
+
+    public static void fogRange(float environmentStart, float environmentEnd, float start, float end) {
+        fogRange[0] = environmentStart;
+        fogRange[1] = environmentEnd;
+        fogRange[2] = start;
+        fogRange[3] = end;
+    }
+
+    /** Unschärfe nur dort, wo Nebel liegt */
+    private static void fogBlur(net.minecraft.client.MinecraftClient client, net.minecraft.client.util.memory.ObjectAllocator pool) {
+        float[] v = PostShader.view(24);
+        v[16] = settings.number("fogblur.blurstart") / 100f;
+        v[17] = settings.number("fogblur.blurlength") / 100f;
+        v[18] = settings.number("fogblur.strength") / 100f;
+        // Himmel nur, wenn der Nebel schon vor dem Rand der Sichtweite deckt (den schmalen Rand hat das Spiel immer)
+        float near = viewDistance(client) * 1024 * 0.85f;
+        float fog = Math.max((near - fogRange[0]) / Math.max(0.001f, fogRange[1] - fogRange[0]), (near - fogRange[2]) / Math.max(0.001f, fogRange[3] - fogRange[2]));
+        v[19] = settings.on("fogblur.blursky") && fog > v[16] ? 1 : 0;
+        System.arraycopy(fogRange, 0, v, 20, 4);
+        FOGBLUR.render(client, pool, PostShader.exact(v));
     }
 
     private static boolean fogGlow(net.minecraft.client.MinecraftClient client) {
@@ -1763,9 +1789,7 @@ public final class Visuals {
             if (glow) FOGGLOW.run(client, pool);
             for (JumpWave wave : jumpWaves) jumpWave(client, pool, wave);
             jumpWaves.clear();
-            if (on("fogblur")) FOGBLUR.render(client, pool,
-                rgb(settings.number("fogblur.blurstart") / 100f, settings.number("fogblur.blurlength") / 100f, settings.number("fogblur.strength") / 100f),
-                rgb(settings.on("fogblur.blursky") ? 1 : 0, far(client), viewDistance(client)));
+            if (on("fogblur")) fogBlur(client, pool);
             if (air) ATMOSPHERE.run(client, pool);
             if (effects != null) effects.renderLate(client);
         }

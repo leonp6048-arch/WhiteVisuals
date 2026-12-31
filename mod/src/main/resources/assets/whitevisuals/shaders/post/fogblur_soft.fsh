@@ -14,7 +14,7 @@ out vec4 fragColor;
 #moj_import <whitevisuals:fogblur.glsl>
 
 void main() {
-    float radius = (0.15 + 0.85 * blurShare(texCoord)) * (0.003 + 0.025 * blurSetup().b); // Anteil der Bildhöhe
+    float radius = (0.15 + 0.85 * blurShare(texCoord)) * (0.003 + 0.025 * blurStrength()); // Anteil der Bildhöhe
     vec2 size = vec2(textureSize(InDepthSampler, 0)), go = Axis * vec2(size.y / size.x, 1.0) * radius / 10.0;
     vec4 sum = vec4(0.0);
     float total = 0.0;
