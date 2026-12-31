@@ -109,7 +109,7 @@ final class HudEditor {
     private void all(double x, double y) {
         panel = new OptionPanel(settings, OptionPanel.tr("whitevisuals.editor.all"), 140).option("design.light").option("design.hudstyle").option("design.glassmode");
         for (String module : new String[] {"island", "targethud", "watermark", "speed", "cps", "potions", "inventory", "keystrokes", "hotkeys", 
-            "enchants", "itemcounter", "playtime", "compass", "armorhud", "notifications", "coords", "lookat", "date", "countdown", "jumps", "fpsgraph", "speeddial"}) if (Catalog.MODULES.containsKey(module)) panel.module(module);
+            "enchants", "itemcounter", "playtime", "compass", "armorhud", "notifications", "coords", "lookat", "date", "countdown", "jumps", "fpsgraph", "speeddial", "macehelper"}) if (Catalog.MODULES.containsKey(module)) panel.module(module);
         panel.button(OptionPanel.tr("whitevisuals.editor.reset"), () -> settings.reset(Catalog.MODULES.get("layout")));
         panel.at((float) x, (float) y, chat.width, chat.height);
     }

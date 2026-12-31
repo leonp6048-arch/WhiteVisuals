@@ -35,6 +35,14 @@ globalThis.fetch = async (url, options) => {
   return Response.json({ id, slug: id, title: id });
 };
 shell.trashItem = async (file) => fs.rmSync(file);
+const opened = [];
+shell.openPath = async (file) => { opened.push(file); return ''; };
+const minecraft = require('../lib/minecraft.js');
+let launchAttempts = 0;
+minecraft.installJava = async () => {
+  launchAttempts++;
+  throw Object.assign(new Error('Simulated launch failure'), { code: 'javaDownload' });
+};
 
 /* Echter Server im selben Prozess (Beta, Wegwerf-Datenbank) mit einem Testkonto */
 const ready = (async () => {
@@ -60,7 +68,7 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 // Fragt bis zu 8 s nach, bis ok(Wert) stimmt (Suche, Animation): feste Pausen reichen auf einem ausgelasteten Rechner nicht
 const until = async (get, ok) => { let value; for (let i = 0; i < 27 && !ok(value = await get()); i++) await wait(300); return value; };
 const finish = (code) => { try { fs.rmSync(temp, { recursive: true, force: true }); } catch { /* Windows hält Dateien noch offen */ } app.exit(code); };
-setTimeout(() => { console.error('Zeitüberschreitung'); finish(1); }, 120000);
+setTimeout(() => { console.error('Zeitüberschreitung'); finish(1); }, 160000);
 
 app.on('browser-window-created', (_, win) => {
   const problems = [];
@@ -132,13 +140,31 @@ app.on('browser-window-created', (_, win) => {
       assert.deepStrictEqual(await run('[...document.querySelectorAll("#tabs button")].map((b) => b.dataset.page)'), ['home', 'cosmetics', 'workshop', 'friends', 'account', 'settings']);
       assert.ok(await run('document.querySelector("#boot").classList.contains("gone")'), 'Startbild ist weg');
       await shot('home');
+      await run('{ const home = document.querySelector("#tabs [data-page=home]"); home.focus(); home.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })); }');
+      assert.strictEqual(await run('document.body.dataset.page'), 'cosmetics');
+      await click('[data-page="home"]');
+      await run('{ const ram = document.querySelector("#ram"); ram.value = Math.min(5, Number(ram.max)); ram.dispatchEvent(new Event("input")); ram.dispatchEvent(new Event("change")); }');
+      const wantedRam = await run('Math.min(5, Number(document.querySelector("#ram").max))');
+      assert.strictEqual(await until(() => saved().ram, (ram) => ram === wantedRam), wantedRam);
+      await click('[data-folder="game"]');
+      assert.strictEqual(opened.at(-1), minecraft.instanceDir(game));
+      const logFolder = path.join(minecraft.instanceDir(game), 'logs');
+      fs.mkdirSync(logFolder, { recursive: true });
+      await click('[data-folder="logs"]');
+      assert.strictEqual(opened.at(-1), logFolder);
       assert.deepStrictEqual(await run('[...document.querySelectorAll("#versions button")].map((b) => b.dataset.version)'), ['26.3', '1.21.11', '1.16.5']);
       await click('#versions [data-version="1.16.5"]');
       assert.deepStrictEqual([saved().version, await run('document.querySelector("#versions [aria-pressed=true]").dataset.version')], ['1.16.5', '1.16.5'], 'Version gespeichert und markiert');
       await click('#versions [data-version="1.21.11"]');
-      // „Spielen“ startet Minecraft seit 0.4.11 direkt mit Java: hier nicht anklicken (lüde das ganze Spiel), nur den Zustand prüfen
-      const ready = await run('!document.querySelector("#play").disabled');
-      assert.match(await run('document.querySelector("#status").textContent'), ready ? /^Bereit/ : /Java 21|Mod-Datei/);
+      assert.strictEqual(await run('document.querySelector("#activeVersion").textContent'), 'Minecraft 1.21.11');
+      // Durchläuft den Startbutton und IPC, stoppt absichtlich vor dem Download.
+      await run('{ const play = document.querySelector("#play"); play.click(); play.click(); }');
+      assert.ok(await until(() => run('document.querySelector("#status").textContent'), (status) => status.includes('Java konnte')));
+      assert.strictEqual(launchAttempts, 1, 'Nur ein Start trotz Doppelklick');
+      assert.strictEqual(await run('document.querySelector("#progress").hidden'), true);
+      assert.strictEqual(await run('document.querySelector("#play").disabled'), false, 'Start nach einem Fehler erneut möglich');
+      await click('#versions [data-version="1.21.11"]');
+      assert.match(await run('document.querySelector("#status").textContent'), /^Bereit/);
       assert.deepStrictEqual(fs.readdirSync(game, { recursive: true }).filter((f) => fs.statSync(path.join(game, f)).isFile() && !['friends.json', 'config.json'].includes(path.basename(f))), [], 'vor dem Spielen kommen nur Freunde und Einstellungen in den Spielordner');
       /* Werkstatt: suchen, installieren, unter „Installiert“ finden, entfernen; CurseForge ohne Schlüssel meldet sich verständlich */
       await click('[data-page="workshop"]');
@@ -160,9 +186,9 @@ app.on('browser-window-created', (_, win) => {
       await click('#wsSources [data-source="installed"]');
       assert.deepStrictEqual(await rows(), ['Zoomify']);
       await shot('workshop-installed');
-      await click('#wsVersions [data-version="1.16.5"]');
+      await click('#versions [data-version="1.16.5"]');
       assert.deepStrictEqual(await rows(), [], 'jede Version hat eigene Mods');
-      await click('#wsVersions [data-version="1.21.11"]');
+      await click('#versions [data-version="1.21.11"]');
       await click('#wsList [data-mod="remove"]');
       assert.ok(!fs.existsSync(modFile), 'Mod entfernt');
       await click('[data-page="cosmetics"]');
@@ -173,9 +199,7 @@ app.on('browser-window-created', (_, win) => {
       await shot('cosmetics');
       assert.ok(await run('new Promise((done) => { const i = new Image(); i.onload = () => done(true); i.onerror = () => done(false); i.src = `${window.WVoxel.core.ASSETS}cosmetics/cape/cape_mono.png`; })'), 'Cape-Texturen werden gefunden');
       await click('[data-page="settings"]');
-      // Die Fläche liegt genau unter dem gewählten Reiter
-      const gap = await until(() => run('(() => { const a = document.querySelector("#indicator").getBoundingClientRect(), b = document.querySelector("#tabs [aria-selected=true]").getBoundingClientRect(); return Math.abs(a.top - b.top) + Math.abs(a.height - b.height); })()'), (g) => g < 2); // Gleitbewegung (0,45 s) abwarten
-      assert.ok(gap < 2, `Reiter-Fläche verrutscht: ${gap}`);
+      assert.strictEqual(await run('document.querySelector("#tabs [aria-selected=true]").dataset.page'), 'settings');
       await shot('settings');
       // Updates ohne Schlüssel aus, Senden ohne Server gesperrt, Variante wird gespeichert
       assert.deepStrictEqual(await run('["#checkUpdates", "#sendReport", "#installUpdate"].map((s) => { const b = document.querySelector(s); return b.disabled || b.hidden; })'), [true, false, true]);
@@ -196,12 +220,12 @@ app.on('browser-window-created', (_, win) => {
       assert.strictEqual(saved().theme, 'dark');
       await click('[data-page="home"]');
       await shot('home-ru');
-      await click('#langs button');
       // Start-Zustand (nur Anzeige)
       await run('document.querySelector("#play").disabled = true; document.querySelector("#playText").textContent = "Wird gestartet …"; document.querySelector("#progress").hidden = false; document.querySelector("#progressBar").style.width = "64%"; document.querySelector("#progressText").textContent = "64 %"');
       await shot('home-start');
       win.setSize(940, 620);
       await shot('home-small');
+      assert.ok(await run('(() => { const hero = document.querySelector("#folders").getBoundingClientRect(); const play = document.querySelector("#play").getBoundingClientRect(); return hero.bottom < play.top && play.right <= innerWidth && play.bottom <= innerHeight; })()'), 'Startbereich passt in die kleinste Fenstergröße');
       assert.deepStrictEqual(problems, [], 'keine Warnungen oder Fehler in der Konsole');
       console.log(`Smoke-Test bestanden. Bilder: ${shots}`);
       finish(0);

@@ -20,7 +20,7 @@
                 {
                     "sampler_name": "Params",
                     "location": "whitevisuals:fogglow_params",
-                    "width": 8,
+                    "width": 64,
                     "height": 1,
                     "bilinear": false
                 }

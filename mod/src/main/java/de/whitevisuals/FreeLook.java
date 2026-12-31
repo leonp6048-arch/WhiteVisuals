@@ -15,6 +15,7 @@ public final class FreeLook {
     private static boolean active, returning, wanted, wasDown;
     private static float yaw, pitch, goalYaw, goalPitch; // gezeigte Richtung und wohin die Maus will
     private static float far, wheel; // gezeigte Entfernung; Mausrad-Wunsch bis zum Loslassen, 0 = Einstellung
+    private static float back, fromYaw, fromPitch, fromFar; // Rückfahrt: Anteil 0..1 und wo sie begann
     private static Perspective before;
     private static long frame;
 
@@ -43,8 +44,12 @@ public final class FreeLook {
             wheel = 0;
             active = true;
             returning = false;
-        } else if (!wanted && active) {
+        } else if (!wanted && active && !returning) {
             returning = true;
+            back = 0;
+            fromYaw = yaw;
+            fromPitch = pitch;
+            fromFar = far;
         }
     }
 
@@ -84,11 +89,13 @@ public final class FreeLook {
         frame = now;
         Settings settings = Visuals.settings;
         if (returning) {
-            float k = follow(seconds, settings.number("freelook.return") / 10f);
-            yaw += MathHelper.wrapDegrees(playerYaw - yaw) * k;
-            pitch += (original - pitch) * k;
-            far += (home() - far) * k;
-            if (Math.abs(MathHelper.wrapDegrees(playerYaw - yaw)) < 0.4f && Math.abs(original - pitch) < 0.4f && Math.abs(home() - far) < 0.08f) {
+            // feste Dauer statt endlosem Auslaufen: sonst bleibt die Kamera lange am Hinterkopf stehen
+            back = Math.min(1, back + seconds * settings.number("freelook.return") / 100f / 0.26f);
+            float k = back * back * (3 - 2 * back);
+            yaw = fromYaw + MathHelper.wrapDegrees(playerYaw - fromYaw) * k;
+            pitch = fromPitch + (original - fromPitch) * k;
+            far = fromFar + (home() - fromFar) * k;
+            if (back >= 1) {
                 active = returning = false;
                 if (before != null) MinecraftClient.getInstance().options.setPerspective(before);
                 return original;
@@ -109,6 +116,11 @@ public final class FreeLook {
 
     static float distance() {
         return far;
+    }
+
+    /** Fahrt aus oder in die Ich-Sicht: so nah am Kopf wird die eigene Figur nicht gezeichnet, sonst füllt der Hinterkopf das Bild */
+    public static boolean hidesBody(double fromHead) {
+        return active && fromEye() && fromHead < 1.4;
     }
 
     public static boolean active() {

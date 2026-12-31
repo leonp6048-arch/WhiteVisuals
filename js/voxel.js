@@ -95,9 +95,10 @@
     top: [u + d, v, w, d], bottom: [u + d + w, v, w, d],
   });
 
-  /* Eigener Standard-Skin im 64×64-Format: violetter Hoodie, blaue Hose; tone 'sakura' oder 'ice' (Launcher) kleidet ihn einfarbig */
+  /* Eigener Standard-Skin im 64×64-Format: violetter Hoodie, blaue Hose; tone 'steve' (Launcher): türkises T-Shirt, blaue Hose, graue Schuhe */
   function paintSkin(tone) {
-    const plain = { sakura: { base: '#dd9ab2', light: '#f3c6d5', dark: '#c27c97', trim: '#fff5f9' }, ice: { base: '#dbe7ee', light: '#f4fafd', dark: '#b4c3cd', trim: '#101214' } }[tone];
+    const steve = tone === 'steve';
+    const plain = steve && { base: '#04a5a4', light: '#1bb8b5', dark: '#057f80', trim: '#04a5a4' };
     const c = (own, kind) => (plain ? plain[kind] : own);
     const rnd = random(23);
     return paint(64, 64, (px, ctx) => {
@@ -113,22 +114,23 @@
           }
         }
       };
-      const HAIR = '#4a2c17', LIGHT = '#6b4224', SKIN = '#e0ae88', HOOD = c('#5b3fc4', 'base'), WHITE = c('#f4f2ff', 'trim');
+      const HAIR = steve ? '#2f1f10' : '#4a2c17', LIGHT = '#6b4224', SKIN = steve ? '#ae7659' : '#e0ae88', PALM = steve ? '#96624a' : '#c99470', HOOD = c('#5b3fc4', 'base'), WHITE = c('#f4f2ff', 'trim');
       const hairRows = [3, 2, 2, 3, 2, 2, 3, 3];
       part(0, 0, 8, 8, 8, (f, x, y) => { // Kopf
         if (f === 'top') return HAIR;
         if (f === 'back') return y < 7 ? HAIR : SKIN;
         if (f === 'right' || f === 'left') return y < 3 || (y < 6 && (f === 'right' ? x < 4 : x > 3)) ? HAIR : SKIN;
-        if (f === 'bottom') return '#c99470';
+        if (f === 'bottom') return PALM;
+        if (steve && y > 5 && x > 1 && x < 6) return y === 6 && (x === 3 || x === 4) ? '#8a4c3d' : '#4a2a18'; // Bart
         if (y < hairRows[x] - 1) return HAIR;
         if (y === 4 && (x === 1 || x === 6)) return '#ffffff';
-        if (y === 4 && (x === 2 || x === 5)) return '#2f6fd6';
+        if (y === 4 && (x === 2 || x === 5)) return steve ? '#4d3f9e' : '#2f6fd6';
         if (y === 3 && (x === 1 || x === 2 || x === 5 || x === 6)) return '#8a5a3a';
         if (y === 6 && (x === 3 || x === 4)) return '#a8604c';
-        if (y === 5 && (x === 3 || x === 4)) return '#cf9572';
+        if (y === 5 && (x === 3 || x === 4)) return steve ? '#7c4a37' : '#cf9572';
         return SKIN;
       });
-      part(32, 0, 8, 8, 8, (f, x, y) => { // Haar-Überlage
+      if (!steve) part(32, 0, 8, 8, 8, (f, x, y) => { // Haar-Überlage
         if (f === 'top') return (x + y * 3) % 7 === 0 ? LIGHT : HAIR;
         if (f === 'front') return y === 0 || (y === 1 && x % 3 !== 1) || (y === 2 && (x === 0 || x === 7)) ? (x === 2 ? LIGHT : HAIR) : null;
         if (f === 'back') return y < 5 ? HAIR : null;
@@ -139,7 +141,7 @@
         if (f === 'front') {
           if (y < 4 && (x === 2 || x === 5)) return WHITE;
           if (x === 4 && y > 0) return c('#c4b8f4', 'trim');
-          if (y === 8 && x > 0 && x < 7) return c('#40298f', 'dark');
+          if (y === 8 && x > 0 && x < 7) return steve ? HOOD : '#40298f';
         }
         if (f === 'back') { const r = Math.hypot(x - 3.5, y - 5); if (r > 2 && r < 3) return c('#ffd23f', 'trim'); }
         return y === 11 ? WHITE : HOOD;
@@ -149,10 +151,11 @@
         if (f === 'front') return y === 0 && (x < 3 || x > 4) ? c('#7458e0', 'light') : null;
         return null;
       });
-      const arm = (f, x, y) => (f === 'bottom' ? '#c99470' : y > 8 && f !== 'top' ? SKIN : y === 8 || y === 2 ? WHITE : HOOD);
+      const arm = (f, x, y) => (f === 'bottom' ? PALM : y > (steve ? 3 : 8) && f !== 'top' ? SKIN : y === 8 || y === 2 ? WHITE : HOOD);
       part(40, 16, 4, 12, 4, arm);
       part(32, 48, 4, 12, 4, arm);
-      const leg = (f, x, y) => (f === 'bottom' ? '#222222' : f === 'top' ? c('#34508f', 'base') : y === 11 ? c('#f2f2f2', 'trim') : y > 8 ? c('#d93545', 'dark') : y === 8 ? c('#243a6e', 'dark') : f === 'front' && x === 1 && y > 1 ? c('#4a6cb4', 'light') : c('#34508f', 'base'));
+      const JEANS = steve ? '#443a9d' : '#34508f';
+      const leg = (f, x, y) => (f === 'bottom' ? '#222222' : f === 'top' ? JEANS : y === 11 ? (steve ? '#4a4a4a' : '#f2f2f2') : y > 8 && !steve ? '#d93545' : y === 8 && !steve ? '#243a6e' : f === 'front' && x === 1 && y > 1 && !steve ? '#4a6cb4' : JEANS);
       part(0, 16, 4, 12, 4, leg);
       part(16, 48, 4, 12, 4, leg);
     });
@@ -254,7 +257,7 @@
     return { buffer, count: data.length / 9, mode };
   }
 
-  let skin = paintSkin();
+  let skin = paintSkin(), slim = false; // slim: Arme drei statt vier Pixel breit
   const defaultSkin = skin;
 
   function init() {
@@ -489,6 +492,8 @@
       body: limb([0, 18, 0], [8, 12, 4], [16, 16], [16, 32]),
       armR: limb([-6, 18, 0], [4, 12, 4], [40, 16]),
       armL: limb([6, 18, 0], [4, 12, 4], [32, 48]),
+      slimR: limb([-5.5, 18, 0], [3, 12, 4], [40, 16]),
+      slimL: limb([5.5, 18, 0], [3, 12, 4], [32, 48]),
       legR: limb([-2, 6, 0], [4, 12, 4], [0, 16]),
       legL: limb([2, 6, 0], [4, 12, 4], [16, 48]),
       handArm: limb([0, 0, 0], [4, 12, 4], [40, 16]),
@@ -511,8 +516,8 @@
     const [hx, hy, hz] = pose.head;
     part(models.body, upper, 0, 18, IDENTITY);
     const head = part(models.head, upper, 0, 24, chain(rotY(hy), rotX(hx), rotZ(hz)));
-    const armR = part(models.armR, upper, -5, 22, limb(pose.armR));
-    part(models.armL, upper, 5, 22, limb(pose.armL));
+    const armR = part(slim ? models.slimR : models.armR, upper, -5, 22, limb(pose.armR));
+    part(slim ? models.slimL : models.armL, upper, 5, 22, limb(pose.armL));
     part(models.legR, body, -2, 12, limb(pose.legR));
     part(models.legL, body, 2, 12, limb(pose.legL));
 
@@ -790,7 +795,8 @@
     requestAnimationFrame(frame);
   }
 
-  function setSkin(image) {
+  function setSkin(image, thin = false) {
+    slim = thin;
     skin = image ? paint(64, 64, (px, ctx) => ctx.drawImage(image, 0, 0)) : defaultSkin;
     if (gl) { gl.deleteTexture(textures.skin); textures.skin = upload(skin); }
   }

@@ -337,6 +337,102 @@
       c.stroke([9, 4], [13, 1], 2.4, 0.6, () => rgb('#9aa3b4'), 1.8);
       return c.done([7, 28]);
     },
+    /* Neue Stücke: große Silhouetten mit Leuchtkanten */
+    wing_celestial() { // drei Flügelpaare mit Goldkanten und Lichtbogen
+      const c = canvas();
+      for (const [x, y, a0, a1, long, n, deep] of [[2, 19, 0.6, 1.35, 25, 4, 0.8], [2, 9, -0.6, -1.4, 29, 4, 1.2], [2, 14, 0.42, -0.36, 41, 5, 1.7]]) for (let i = 0; i < n; i++) {
+        const f = i / (n - 1), a = a0 + (a1 - a0) * f, len = long * (0.76 + 0.24 * Math.sin(f * Math.PI)), dir = [Math.cos(a), Math.sin(a)], at = (d, w) => [x + dir[0] * len * d - dir[1] * w, y + dir[1] * len * d + dir[0] * w];
+        const petal = (k) => [at(0, -1.5 * k), at(0.35, -3.4 * k), at(0.7, -3.6 * k), at(0.92, -1.8 * k), at(1, 0), at(0.9, 2 * k), at(0.65, 3.4 * k), at(0.3, 3 * k), at(0, 1.5 * k)];
+        const tone = (px, py) => ((px - x) * dir[0] + (py - y) * dir[1]) / len;
+        c.polygon(petal(1.22), (px, py) => ramp(['#ffffff', '#fff0c4', '#dba23a', '#c98a22'], tone(px, py) * 1.3), deep + i * 0.06); // Kante erst nach außen dunkel, sonst flimmert die Wurzel
+        c.polygon(petal(0.92), (px, py) => ramp(['#ffffff', '#ffffff', '#fff3cc', '#ffd569', '#f2a925'], tone(px, py) + ((px - x) * -dir[1] + (py - y) * dir[0] > 0 ? 0.1 : -0.04)), deep + 0.25 + i * 0.06);
+        c.stroke(at(0.4, 0), at(0.86, 0), 0.9, 0.9, () => rgb('#ffe9ae'), deep + 0.4 + i * 0.06);
+      }
+      for (let i = 0; i < 46; i++) { const a = -1.5 + (i / 45) * 3; c.stroke([3 + Math.cos(a) * 14, 14 + Math.sin(a) * 14], [3 + Math.cos(a) * 14, 14 + Math.sin(a) * 14], 1.5, 1.5, () => rgb(i % 5 ? '#ffdf7a' : '#ffffff'), 2.5); }
+      c.stroke([3, 14], [3, 14], 6, 6, () => rgb('#fff6d8'), 2.6); c.stroke([3, 14], [3, 14], 3, 3, () => rgb('#5fd0ff'), 3.2);
+      return c.done([1, 15]);
+    },
+    wing_inferno() { // lodernde Flammenzungen, innen weißglühend
+      const c = canvas(), tongues = [[-1.15, 27, 7], [-0.8, 37, 8], [-0.45, 42, 8.5], [-0.12, 39, 8], [0.22, 34, 7.5], [0.58, 28, 7], [0.98, 22, 6]];
+      for (const [k, w, tones, depth] of [[1, 1, ['#ffb12e', '#ff5a1a', '#c41414', '#5c0a1c'], 1], [0.78, 0.6, ['#fff0a0', '#ffc23a', '#ff7a1f'], 1.7], [0.52, 0.28, ['#ffffff', '#fff6cc', '#ffe07a'], 2.3]]) for (const [a, long, wide] of tongues) {
+        const at = (f, bend) => [2 + Math.cos(a + bend) * long * k * f, 14 + Math.sin(a + bend) * long * k * f];
+        c.curve([2, 14], at(0.6, 0.24), at(0.8, 0.02), wide * w, wide * w * 0.75, (t) => ramp(tones, t * 0.7), depth);
+        c.curve(at(0.8, 0.02), at(0.95, -0.1), at(1.08, -0.02), wide * w * 0.75, 0.3, (t) => ramp(tones, 0.7 + t * 0.3), depth);
+      }
+      for (const [x, y] of [[37, -8], [44, -1], [41, 11], [33, 27], [20, 34], [17, -13], [29, -12]]) c.stroke([x, y], [x + 1, y - 1], 1.2, 0.8, () => rgb('#ffb12e'), 1.2);
+      return c.done([1, 15]);
+    },
+    wing_cyber() { // schwebende Klingen mit Neonkanten
+      const c = canvas();
+      const blades = [[[5, 11], [19, -5], [44, -13], [27, 2], [10, 13]], [[7, 15], [28, 4], [49, 0], [31, 11], [11, 17]], [[8, 19], [31, 13], [46, 14], [29, 20], [11, 21]], [[7, 23], [27, 22], [37, 27], [23, 27], [9, 25]], [[5, 27], [18, 29], [24, 37], [13, 34]]];
+      blades.forEach((b, i) => {
+        const neon = (x) => ramp(['#35e6ff', '#7a7cff', '#ff4fc4'], (x - 4) / 44);
+        c.polygon(b, (x, y) => ramp(['#2b3042', '#171a26', '#0c0e16'], (x + y * 0.6) / 50 + ((x + y) % 7 === 0 ? 0.2 : 0)), 1.4);
+        b.forEach((q, k) => { const r = b[(k + 1) % b.length]; for (let j = 0; j < 12; j++) { const m = [q[0] + (r[0] - q[0]) * j / 12, q[1] + (r[1] - q[1]) * j / 12], n = [q[0] + (r[0] - q[0]) * (j + 1) / 12, q[1] + (r[1] - q[1]) * (j + 1) / 12]; c.stroke(m, n, 1.1, 1.1, () => neon(m[0]), 2); } });
+        const root = b[0]; c.stroke([2, 18 + (i - 2) * 1.6], root, 1.4, 1, () => rgb('#59637a'), 1.6); c.stroke(root, root, 2.4, 2.4, () => rgb('#c9f6ff'), 2.6);
+      });
+      c.polygon([[0, 12], [4, 9], [6, 18], [4, 27], [0, 24]], () => rgb('#202536'), 2.4); c.stroke([3, 14], [3, 22], 1.4, 1.4, () => rgb('#35e6ff'), 3);
+      return c.done([1, 18]);
+    },
+    wing_fairy() { // Feenflügel: Verlauf von Türkis nach Rosa, feine Adern, Lichtpunkte
+      const c = canvas();
+      const lobe = (points, tones, from) => {
+        c.polygon(points, (x, y) => ramp(tones, Math.hypot(x - from[0], y - from[1]) / 42), 0.8);
+        points.forEach((q, k) => c.stroke(q, points[(k + 1) % points.length], 1.3, 1.3, () => rgb('#ffffff'), 1.4));
+      };
+      const smooth = (pts) => pts.flatMap((p, i) => { const q = pts[(i + 1) % pts.length], r = pts[(i + 2) % pts.length], m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], n = [(q[0] + r[0]) / 2, (q[1] + r[1]) / 2]; return [0, 0.25, 0.5, 0.75].map((t) => bezier(m, q, n, t)); });
+      const lower = smooth([[1, 15], [16, 16], [31, 23], [33, 36], [22, 42], [12, 33], [3, 22]]), upper = smooth([[1, 15], [6, 2], [20, -11], [40, -14], [47, -3], [38, 11], [20, 17]]);
+      lobe(lower, ['#ffffff', '#d9c2ff', '#ff9ed8', '#ff6fb8'], [1, 16]); lobe(upper, ['#ffffff', '#a8f4ff', '#7fb8ff', '#c78cff', '#ff8fd0'], [1, 15]);
+      for (const [mid, tip] of [[[14, -2], [36, -10]], [[20, 2], [43, -3]], [[18, 8], [34, 8]], [[14, 20], [28, 25]], [[12, 24], [26, 37]], [[8, 26], [15, 34]]]) c.curve([1, 15], mid, tip, 1.3, 0.5, (t) => ramp(['#ffffff', '#f4eaff'], t), 1.5);
+      for (const [x, y, r] of [[38, -7, 3.4], [30, -8, 2.2], [41, 0, 2.2], [27, 34, 3], [28, 27, 2]]) { c.stroke([x, y], [x, y], r + 1.4, r + 1.4, () => rgb('#ffffff'), 1.7); c.stroke([x, y], [x, y], r, r, () => rgb('#ff7ac8'), 2); }
+      return c.done([1, 16]);
+    },
+    item_dragonblade() { // Großschwert mit glühenden Rissen und Drachenparier
+      const c = canvas();
+      c.polygon([[8, -14], [13, -6], [12, 4], [14, 7], [12, 20], [4, 20], [2, 7], [4, 4], [3, -6]], (x, y) => ramp(['#4a4456', '#26222e', '#15121a'], (y + 14) / 36 + (x > 8 ? 0.16 : 0)), 1.4);
+      for (const s of [-1, 1]) c.curve([8 + s * 0.4, -13], [8 + s * 5.6, -4], [8 + s * 4, 19], 1.1, 1, () => rgb('#a9a2ba'), 1.8);
+      for (const [a, b] of [[[8, -11], [7, -5]], [[7, -5], [9, 0]], [[9, 0], [6.6, 6]], [[6.6, 6], [9, 12]], [[9, 12], [8, 19]], [[9, 0], [11, -3]], [[6.6, 6], [4, 4]], [[9, 12], [12, 10]]]) { c.stroke(a, b, 2, 1.6, () => rgb('#ff5a1a'), 1.9); c.stroke(a, b, 0.9, 0.8, () => rgb('#ffe07a'), 2.2); }
+      for (const s of [-1, 1]) { c.curve([8, 21], [8 + s * 8, 21], [8 + s * 11, 14], 3.4, 0.6, (t) => ramp(['#7a1420', '#c42a2a', '#ffc24a'], t), 2.2); c.curve([8 + s * 3, 22], [8 + s * 8, 25], [8 + s * 9, 21], 2, 0.5, (t) => ramp(['#7a1420', '#ffc24a'], t), 2); }
+      c.stroke([8, 21], [8, 21], 5, 5, () => rgb('#7a1420'), 2.6); c.stroke([8, 21], [8, 21], 2.6, 2.6, () => rgb('#ffd24a'), 3.2);
+      c.stroke([8, 25], [8, 35], 2.6, 2.4, (t) => rgb(Math.floor(t * 8) % 2 ? '#3a1218' : '#c9973a'), 1.8);
+      c.polygon([[8, 41], [5, 37], [8, 34], [11, 37]], () => rgb('#ff5a1a'), 2.2);
+      return c.done([8, 30]);
+    },
+    item_trident() { // Dreizack der Tiefe
+      const c = canvas(), metal = (t, side) => ramp(['#eaffff', '#6fe6e0', '#1c8fa8'], t * 0.8 + (side > 0 ? 0.2 : 0));
+      c.stroke([10, 6], [10, 44], 2.2, 2, (t, side) => (Math.floor(t * 22) % 5 === 0 ? rgb('#ffe08a') : rgb(side > 0 ? '#1f7f96' : '#0f4a60')), 1.6);
+      c.stroke([10, 7], [10, -11], 3, 0.8, metal, 1.8); c.polygon([[10, -14], [13, -7], [10, -4], [7, -7]], (x, y) => ramp(['#ffffff', '#6fe6e0'], (y + 14) / 10), 1.6);
+      for (const s of [-1, 1]) {
+        c.curve([10, 8], [10 + s * 10, 8], [10 + s * 8, -8], 3, 1, metal, 1.7);
+        c.polygon([[10 + s * 8, -12], [10 + s * 10.6, -5], [10 + s * 7.6, -3], [10 + s * 5.4, -5]], (x, y) => ramp(['#ffffff', '#6fe6e0'], (y + 12) / 10), 1.6);
+        c.curve([10, 12], [10 + s * 5, 13], [10 + s * 6, 17], 1.8, 0.5, () => rgb('#ffe08a'), 2);
+      }
+      c.stroke([10, 8], [10, 8], 5.4, 5.4, () => rgb('#ffe08a'), 2.4); c.stroke([10, 8], [10, 8], 3.4, 3.4, () => rgb('#2ff0ff'), 3); c.set(9, 7, rgb('#ffffff'), 3.2);
+      c.polygon([[10, 48], [8, 43], [12, 43]], () => rgb('#ffe08a'), 1.8);
+      return c.done([10, 28]);
+    },
+    item_guitar() { // E-Gitarre
+      const c = canvas();
+      const body = [[6, 21], [2, 19], [0, 23], [2, 28], [0, 33], [2, 40], [9, 43], [16, 41], [19, 34], [16, 29], [18, 22], [15, 19], [11, 24]];
+      c.polygon(body, (x, y) => ramp(['#ff5ac0', '#d81e8a', '#6a0f7a'], Math.hypot(x - 5, y - 26) / 20), 2.4);
+      body.forEach((q, i) => c.stroke(q, body[(i + 1) % body.length], 1.2, 1.2, () => rgb('#ffffff'), 2.6));
+      c.polygon([[7, 26], [12, 25], [14, 32], [14, 39], [8, 39], [5, 33]], () => rgb('#f6f2ff'), 2.9);
+      c.stroke([9, 27], [9, -8], 2.8, 2.4, (t) => rgb(Math.floor(t * 17) % 2 ? '#4a2c1c' : '#6b4128'), 2.6);
+      for (let i = 0; i < 9; i++) c.stroke([8, 22 - i * 3.2], [10, 22 - i * 3.2], 0.9, 0.9, () => rgb('#e8e2d0'), 3);
+      c.polygon([[7, -8], [6, -14], [12, -13], [13, -9], [11, -7]], () => rgb('#d81e8a'), 2.8); for (const y of [-13, -11, -9]) c.stroke([13, y], [14.4, y], 1, 1, () => rgb('#dfe6ee'), 2.4);
+      for (const y of [29, 33]) c.stroke([7, y], [11.6, y], 1.8, 1.8, () => rgb('#1a1420'), 3.4); c.stroke([7, 37], [11.6, 37], 1.6, 1.6, () => rgb('#dfe6ee'), 3.4);
+      c.stroke([9, 24], [9, 36], 0.9, 0.9, () => rgb('#ffffff'), 3.5);
+      for (const [x, y] of [[14.4, 34], [14, 37.4]]) c.stroke([x, y], [x, y], 1.8, 1.8, () => rgb('#ffd84a'), 3.4);
+      return c.done([9, 22]);
+    },
+    item_neonblade() { // Lichtklinge: weißer Kern, farbiger Rand
+      const c = canvas();
+      c.stroke([8, -12], [8, 23], 5.4, 5.8, (t) => ramp(['#ff4fc4', '#8a5cff', '#35d8ff'], t), 1.8); c.stroke([8, -11], [8, 23], 3.6, 3.8, (t) => ramp(['#ffb8ea', '#cdbcff', '#b4f2ff'], t), 2.4); c.stroke([8, -10], [8, 23], 1.8, 1.8, () => rgb('#ffffff'), 3);
+      c.polygon([[4, 23], [12, 23], [13, 26], [11, 28], [5, 28], [3, 26]], () => rgb('#c4ccd8'), 2.8); for (const s of [-1, 1]) c.stroke([8 + s * 4, 25], [8 + s * 7.6, 21], 1.8, 0.8, () => rgb('#8f9aac'), 2.2);
+      c.stroke([8, 28], [8, 39], 4, 4, (t, side) => (Math.floor(t * 11) % 3 === 1 ? rgb('#0e1118') : rgb(side > 0 ? '#59637a' : '#363d4e')), 2.4);
+      c.stroke([8, 31], [8, 33], 1.4, 1.4, () => rgb('#35d8ff'), 3.2); c.stroke([8, 41], [8, 41], 4.4, 4.4, () => rgb('#c4ccd8'), 2.6);
+      return c.done([8, 34]);
+    },
     /* Aetheris: Eisweiß, Schwarz und Polarlicht */
     wing_aetheris: () => grandWing(['#ffffff', '#e8f4fb', '#9fd9ee', '#3bd6a4'], 25, '#ffffff'),
     wing_noir: () => grandWing(['#5a6470', '#20262e', '#0c0f14', '#1d6e5c'], 25, '#6dffd0'),

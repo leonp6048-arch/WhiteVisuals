@@ -1,0 +1,157 @@
+{
+    "targets": {
+        "swap": {},
+        "light": {
+            "width": 480,
+            "height": 270
+        },
+        "soft": {
+            "width": 480,
+            "height": 270
+        },
+        "glow": {
+            "width": 960,
+            "height": 540
+        }
+    },
+    "passes": [
+        {
+            "vertex_shader": "minecraft:core/screenquad",
+            "fragment_shader": "whitevisuals:post/looks_pick",
+            "inputs": [
+                {
+                    "sampler_name": "In",
+                    "target": "minecraft:main",
+                    "bilinear": true
+                },
+                {
+                    "sampler_name": "Params",
+                    "location": "whitevisuals:bloom_params",
+                    "width": 8,
+                    "height": 1,
+                    "bilinear": false
+                },
+                {
+                    "sampler_name": "Color",
+                    "location": "whitevisuals:colorgrade_params",
+                    "width": 8,
+                    "height": 1,
+                    "bilinear": false
+                }
+            ],
+            "output": "light"
+        },
+        {
+            "vertex_shader": "minecraft:core/screenquad",
+            "fragment_shader": "whitevisuals:post/bloom_h",
+            "inputs": [
+                {
+                    "sampler_name": "In",
+                    "target": "light",
+                    "bilinear": true
+                },
+                {
+                    "sampler_name": "Params",
+                    "location": "whitevisuals:bloom_params",
+                    "width": 8,
+                    "height": 1,
+                    "bilinear": false
+                }
+            ],
+            "output": "soft"
+        },
+        {
+            "vertex_shader": "minecraft:core/screenquad",
+            "fragment_shader": "whitevisuals:post/bloom_v",
+            "inputs": [
+                {
+                    "sampler_name": "In",
+                    "target": "soft",
+                    "bilinear": true
+                },
+                {
+                    "sampler_name": "Params",
+                    "location": "whitevisuals:bloom_params",
+                    "width": 8,
+                    "height": 1,
+                    "bilinear": false
+                }
+            ],
+            "output": "light"
+        },
+        {
+            "vertex_shader": "minecraft:core/screenquad",
+            "fragment_shader": "whitevisuals:post/looks_mix",
+            "inputs": [
+                {
+                    "sampler_name": "In",
+                    "target": "minecraft:main",
+                    "bilinear": true
+                },
+                {
+                    "sampler_name": "Glow",
+                    "target": "light",
+                    "bilinear": true
+                },
+                {
+                    "sampler_name": "Params",
+                    "location": "whitevisuals:bloom_params",
+                    "width": 8,
+                    "height": 1,
+                    "bilinear": false
+                },
+                {
+                    "sampler_name": "Color",
+                    "location": "whitevisuals:colorgrade_params",
+                    "width": 8,
+                    "height": 1,
+                    "bilinear": false
+                }
+            ],
+            "output": "swap"
+        },
+        {
+            "vertex_shader": "minecraft:core/screenquad",
+            "fragment_shader": "whitevisuals:post/grade_bloom",
+            "inputs": [
+                {
+                    "sampler_name": "In",
+                    "target": "swap",
+                    "bilinear": true
+                },
+                {
+                    "sampler_name": "Params",
+                    "location": "whitevisuals:grade_params",
+                    "width": 8,
+                    "height": 1,
+                    "bilinear": false
+                }
+            ],
+            "output": "glow"
+        },
+        {
+            "vertex_shader": "minecraft:core/screenquad",
+            "fragment_shader": "whitevisuals:post/grade",
+            "inputs": [
+                {
+                    "sampler_name": "In",
+                    "target": "swap",
+                    "bilinear": true
+                },
+                {
+                    "sampler_name": "Glow",
+                    "target": "glow",
+                    "bilinear": true
+                },
+                {
+                    "sampler_name": "Params",
+                    "location": "whitevisuals:grade_params",
+                    "width": 8,
+                    "height": 1,
+                    "bilinear": false
+                }
+            ],
+            "output": "minecraft:main"
+        }
+    ]
+}

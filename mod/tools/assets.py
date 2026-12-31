@@ -104,45 +104,14 @@ final class GlyphSides {
 """ % (escaped, *(", ".join("{" + ", ".join(str(SIDES[w][c][side]) for c in chars) + "}" for w in "mb") for side in (0, 1, 2))), encoding="utf-8")
 
 
-# --- Schrift des Spiels (Modul customfont): Zeile 9, Oberlänge 7 wie im Original, für jede GUI-Größe in deren Auflösung gerastert ---
-def game_atlas(name, woff, weight, scale, chars):
-    path, size = str(root / "mod/tools" / woff), 8.6
-    font, fine = ImageFont.truetype(path, round(size * scale)), ImageFont.truetype(path, round(size * scale) * 8)
-    for f in (font, fine):
-        f.set_variation_by_axes([weight])
-    box = bytes(font.getmask("\uffff"))
-    chars = [c for c in chars if font.getmask(c).getbbox() is not None and bytes(font.getmask(c)) != box]
-    top, height = 9, 12  # GUI-Einheiten: Platz für Punkte und Akzente über der Oberlänge, darunter Unterlängen
-    glyphs = {}
-    for char in chars:
-        glyph = drawn(fine, char, size.__ceil__() * 3 * scale, height * scale, scale, top * scale).point(SHARP)
-        left, _, right, _ = glyph.getbbox()
-        # Vorschub in ganzen GUI-Einheiten (so rechnet das Spiel), das Zeichen sitzt mittig darin
-        units = max(2, round(fine.getlength(char) / 8 / scale), -(-(right - left) // scale))
-        pad = max(0, ((units * scale - (right - left)) // 2))
-        out = Image.new("L", (units * scale, height * scale), 0)
-        out.paste(glyph.crop((left, 0, right, height * scale)), (pad, 0))
-        last = max(0, (units - 1) * scale - 1)
-        if out.getpixel((last, 0)) == 0:
-            out.putpixel((last, 0), 1)
-        glyphs[char] = out
-    cell = max(-(-g.width // scale) for g in glyphs.values()) * scale
-    rows = [chars[i:i + 16] for i in range(0, len(chars), 16)]
-    alpha = Image.new("L", (cell * 16, height * scale * len(rows)), 0)
-    for y, row in enumerate(rows):
-        for x, char in enumerate(row):
-            alpha.paste(glyphs[char], (x * cell, y * height * scale))
-    image = Image.new("RGBA", alpha.size, (255, 255, 255, 0))
-    image.putalpha(alpha)
-    image.save(assets / f"textures/font/{name}.png", optimize=True)
-    return {"type": "bitmap", "file": f"whitevisuals:font/{name}.png", "height": height, "ascent": top, "chars": ["".join(row).ljust(16, "\u0000") for row in rows]}
-
-
-for key, weight in (("gm", 500), ("gb", 700)):
+# --- Schrift des Spiels (Modul customfont): Inter als TTF, damit die Buchstaben ihre echten Abstände behalten (Bildschriften rechnen
+# in ganzen GUI-Einheiten). Oversample = GUI-Größe: ein Bildpunkt der Schrift ist ein Bildschirmpixel. game_*.ttf: Teilschriften aus inter-*.woff2, Stärke 560 und 650 ---
+for master in (root / "mod/tools").glob("game_*.ttf"):
+    shutil.copy(master, assets / "font" / master.name)
+for key in ("m", "b"):
     for scale in range(1, 7):
-        providers = [{"type": "space", "advances": {" ": 3}}, game_atlas(f"{key}{scale}_l", "inter-latin.woff2", weight, scale, latin),
-                     game_atlas(f"{key}{scale}_c", "inter-cyrillic.woff2", weight, scale, cyrillic), {"type": "reference", "id": "minecraft:default"}]
-        (assets / f"font/{key}{scale}.json").write_text(json.dumps({"providers": providers}, ensure_ascii=False), encoding="utf-8")
+        providers = [{"type": "space", "advances": {" ": 2.6}}] + [{"type": "ttf", "file": f"whitevisuals:game_{key}_{part}.ttf", "size": 8.6, "oversample": scale, "shift": [0, 0]} for part in ("latin", "cyrillic")]
+        (assets / f"font/g{key}{scale}.json").write_text(json.dumps({"providers": providers + [{"type": "reference", "id": "minecraft:default"}]}), encoding="utf-8")
 
 
 # --- Formen: Kreise und Ringe für jeden Pixelradius, mit exakt berechneter Kantenglättung ---
@@ -1515,7 +1484,7 @@ T.update({
     "whitevisuals.option.tools": ["Auch Äxte, Spitzhacken, Schaufeln, Hacken", "Also axes, pickaxes, shovels, hoes", "Також сокири, кайла, лопати, мотики", "Также топоры, кирки, лопаты, мотыги"],
     "whitevisuals.option.label": ["Beschriftung", "Label", "Підпис", "Подпись"],
     "whitevisuals.option.colorcode": ["Farbe nach FPS", "Colour by FPS", "Колір за FPS", "Цвет по FPS"],
-    "whitevisuals.option.target": ["Ziel-FPS", "Target FPS", "Цільові FPS", "Целевые FPS"],
+    "whitevisuals.option.target": ["Ziel", "Target", "Ціль", "Цель"],
     "whitevisuals.option.graph": ["Verlauf", "Graph", "Графік", "График"],
     "whitevisuals.choice.relaxed": ["Locker", "Relaxed", "Розслаблено", "Расслабленно"],
     "whitevisuals.choice.close": ["Dicht am Griff", "Close grip", "Щільно", "Плотно"],

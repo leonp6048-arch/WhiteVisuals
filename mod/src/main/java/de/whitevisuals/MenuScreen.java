@@ -1753,6 +1753,7 @@ public final class MenuScreen extends Screen {
         }
         if (editing.id().equals("cmdbinds")) return bindRows(context, y);
         if (editing.id().equals("waypoints")) y = pointRows(context, y); // die Punkte selbst zuerst
+        if (editing.id().equals("picture")) y = link(context, paneX + 8, y, "+ " + tr("whitevisuals.picture.load"), this::choosePicture) + 5;
         Map<String, List<Catalog.Option>> parts = sections(all);
         boolean titled = parts.size() > 1 && all.size() > 4, large = all.size() > LONG;
         int index = 0;
@@ -2587,6 +2588,29 @@ public final class MenuScreen extends Screen {
         } catch (java.io.IOException | RuntimeException error) {
             imported(null);
         }
+    }
+
+    private void choosePicture() {
+        String path;
+        try (var stack = org.lwjgl.system.MemoryStack.stackPush()) {
+            var filters = stack.mallocPointer(1);
+            filters.put(stack.UTF8("*.png"));
+            filters.flip();
+            path = org.lwjgl.util.tinyfd.TinyFileDialogs.tinyfd_openFileDialog(tr("whitevisuals.picture.load"), "", filters, "PNG", false);
+        }
+        if (path != null) loadPicture(java.nio.file.Path.of(path));
+    }
+
+    private void loadPicture(java.nio.file.Path file) {
+        boolean ok = Pictures.load(file);
+        if (ok) settings.set("picture.image", "ownpng");
+        notice(tr(ok ? "whitevisuals.picture.loaded" : "whitevisuals.picture.failed"));
+    }
+
+    /** PNG ins offene Menü des Bild-Moduls gezogen */
+    @Override
+    public void onFilesDropped(List<java.nio.file.Path> paths) {
+        if (editing != null && editing.id().equals("picture") && !paths.isEmpty()) loadPicture(paths.getFirst());
     }
 
     private void exportFile(String name) {

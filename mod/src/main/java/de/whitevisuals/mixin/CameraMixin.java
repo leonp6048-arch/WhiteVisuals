@@ -62,6 +62,7 @@ abstract class CameraMixin {
         }
         net.minecraft.util.math.Vec3d smoothed = de.whitevisuals.Visuals.smoothCamera(pos, eye, third);
         if (smoothed != null) setPos(smoothed);
+        if (focused == MinecraftClient.getInstance().player && FreeLook.hidesBody(pos.distanceTo(focused.getCameraPosVec(tickProgress)))) thirdPerson = false;
     }
 
     /** Truhe offen: Kamera gleitet zur Seite, dein Spieler wird sichtbar */

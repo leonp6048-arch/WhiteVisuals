@@ -167,8 +167,8 @@ public final class Tags {
             var half = wither ? WITHER_HALF : poison ? POISON_HALF : HALF_HEART;
             float s = size * (float) Math.max(0.35, Math.min(1.1, 1.25 - h.distance() * 0.035));
             m.pushMatrix();
-            // mit Namensschild: Herzen immer genau darüber (das Schild ist im Bild 15 hoch, egal wie weit weg)
-            float lift = on() && e instanceof PlayerEntity ? 17 * (float) Math.max(0.6, Math.min(1.0, 1.2 - h.distance() * 0.018)) : 0;
+            // mit Namensschild: Herzen immer genau darüber (das Schild ist im Bild HEIGHT hoch, egal wie weit weg)
+            float lift = on() && e instanceof PlayerEntity ? (HEIGHT + 2) * Visuals.settings.number("nametags.size") / 100f * (float) Math.max(0.6, Math.min(1.0, 1.2 - h.distance() * 0.018)) : 0;
             m.translate(h.x() * width, h.y() * height - lift);
             m.scale(s, s);
             int tint = (Math.round(255 * h.shown() * before) << 24) | 0xFFFFFF;
@@ -206,32 +206,69 @@ public final class Tags {
         float before = Ui.fade;
         for (Tag tag : TAGS) {
             PlayerEntity player = tag.player();
-            float s = (float) Math.max(0.6, Math.min(1.0, 1.2 - tag.distance() * 0.018));
-            String name = player.getGameProfile().name(), rank = rank(player, name);
-            float share = Math.max(0, Math.min(1, player.getHealth() / Math.max(1, player.getMaxHealth())));
-            String life = String.valueOf((int) Math.ceil(player.getHealth() + player.getAbsorptionAmount()));
-            int lifeColor = share > 0.5f ? Ui.mix(0xFFD166, 0x6BE39B, (share - 0.5f) * 2) : Ui.mix(0xFF5C6C, 0xFFD166, share * 2);
-            float rw = rank.isEmpty() ? 0 : Ui.boldWidth(rank) + 7;
-            float w = 7 + rw + Ui.boldWidth(name) + 7 + Ui.boldWidth(life) + 7, h = 15, x = -w / 2, y = -h;
+            float s = Visuals.settings.number("nametags.size") / 100f * (float) Math.max(0.6, Math.min(1.0, 1.2 - tag.distance() * 0.018));
+            String name = player.getGameProfile().name();
             m.pushMatrix();
             m.translate(tag.x() * width, tag.y() * height);
             m.scale(s, s);
             Ui.fade = before * tag.shown();
-            Ui.round(context, x, y, w, h, 5, Ui.alpha(0x0B0C0F, 0.72f));
-            Ui.outline(context, x, y, w, h, 5, Ui.alpha(0xFFFFFF, 0.10f));
-            float cx = x + 7;
-            if (!rank.isEmpty()) {
-                Ui.bold(context, rank, cx, y + 3, Ui.alpha(rankColor(player), 1));
-                cx += rw;
-            }
-            Ui.bold(context, name, cx, y + 3, Ui.alpha(0xF4F5F8, 1));
-            Ui.bold(context, life, x + w - 7 - Ui.boldWidth(life), y + 3, Ui.alpha(lifeColor, 1));
-            // Leben zusätzlich als feine Linie an der Unterkante
-            Ui.round(context, x + 5, y + h - 2, (w - 10) * share, 1, 0.5f, Ui.alpha(lifeColor, 0.9f));
+            tag(context, rank(player, name), rankColor(player), name, player.getHealth() + player.getAbsorptionAmount(), player.getHealth() / Math.max(1, player.getMaxHealth()));
             m.popMatrix();
         }
         Ui.fade = before;
         TAGS.clear();
+    }
+
+    static final float HEIGHT = 16;
+
+    /** Schild mit Unterkante in der Mitte von 0,0: Blitz und Privileg, Name, Leben im eigenen Kästchen */
+    private static float[] tag(DrawContext context, String rank, int rankColor, String name, float health, float share) {
+        Settings settings = Visuals.settings;
+        if (!settings.on("nametags.rank")) rank = "";
+        if (!settings.on("nametags.rankauto")) rankColor = settings.color("nametags.rankcolor");
+        share = Math.max(0, Math.min(1, share));
+        int life = !settings.on("nametags.hpauto") ? settings.color("nametags.hpcolor") : share > 0.5f ? Ui.mix(0xFFD166, 0x5FE08C, (share - 0.5f) * 2) : Ui.mix(0xFF5C6C, 0xFFD166, share * 2);
+        String hp = settings.on("nametags.hp") ? (int) Math.ceil(health) + "HP" : "";
+        float rw = rank.isEmpty() ? 0 : 10 + Ui.boldWidth(rank) + 5, w = plateWidth(rw, name, hp.isEmpty() ? 0 : Ui.boldWidth(hp)), x = -w / 2, y = -HEIGHT;
+        plate(context, x, y, w, settings.color("nametags.tagback"), settings.number("nametags.opacity") / 100f);
+        boolean light = Ui.light;
+        Ui.light = false; // eigene Farben gelten auch im hellen Modus
+        if (rw > 0) {
+            Ui.icon(context, Ui.Icon.BOLT, x + 5.5f, y + 4, 8, Ui.alpha(rankColor, 1));
+            Ui.bold(context, rank, x + 15, y + 4, Ui.alpha(rankColor, 1));
+        }
+        Ui.bold(context, name, x + 6 + rw, y + 4, Ui.alpha(settings.color("nametags.namecolor"), 1));
+        Ui.light = light;
+        if (!hp.isEmpty()) badge(context, x + w - Ui.boldWidth(hp) - 11, y, Ui.boldWidth(hp), hp, life, 1);
+        return new float[] {x, y, w, HEIGHT};
+    }
+
+    /** Beispiel für die Vorschau im Menü */
+    static float[] sample(DrawContext context) {
+        return tag(context, "Hero", 0x8291FF, "Aetheris", 20, 1);
+    }
+
+    /** Breite eines Schilds: Platz links (Bild, Privileg), Text, Kästchen mit Inhalt der Breite badge (0 = keins) */
+    static float plateWidth(float left, String text, float badge) {
+        return 6 + left + Ui.boldWidth(text) + (badge > 0 ? 5 + badge + 11 : 6);
+    }
+
+    static void plate(DrawContext context, float x, float y, float w, int color, float opacity) {
+        boolean light = Ui.light;
+        Ui.light = false;
+        Ui.round(context, x, y, w, HEIGHT, 5, Ui.alpha(color, opacity));
+        Ui.outline(context, x, y, w, HEIGHT, 5, Ui.alpha(0xFFFFFF, 0.12f * opacity));
+        Ui.light = light;
+    }
+
+    /** Farbiges Kästchen am rechten Rand; filled 0…1 füllt es von links */
+    static void badge(DrawContext context, float x, float y, float inner, String text, int color, float filled) {
+        boolean light = Ui.light;
+        Ui.light = false;
+        Ui.round(context, x, y + 2.5f, inner + 8, HEIGHT - 5, 3.5f, Ui.alpha(color, filled < 1 ? 0.16f : 0.3f));
+        if (filled < 1 && filled > 0.08f) Ui.round(context, x, y + 2.5f, (inner + 8) * filled, HEIGHT - 5, 3.5f, Ui.alpha(color, 0.22f));
+        Ui.bold(context, text, x + 4 + (inner - Ui.boldWidth(text)) / 2, y + 4, Ui.alpha(Ui.mix(color, 0xFFFFFF, 0.25f), 1));
+        Ui.light = light;
     }
 
     /** Privileg: was der Server vor den Namen setzt (Team-Präfix), ohne Klammern, Farbcodes und Bildzeichen der Server-Schrift */
@@ -256,6 +293,6 @@ public final class Tags {
             }
             return java.util.Optional.empty();
         }, net.minecraft.text.Style.EMPTY);
-        return found[0] < 0 ? Visuals.settings.color(Catalog.ACCENT.key()) : Ui.mix(found[0], 0xFFFFFF, 0.12f);
+        return found[0] < 0 ? Visuals.settings.color("nametags.rankcolor") : Ui.mix(found[0], 0xFFFFFF, 0.12f);
     }
 }

@@ -13,7 +13,7 @@
                     "bilinear": true
                 },
                 {
-                    "sampler_name": "Params",
+                    "sampler_name": "Color",
                     "location": "whitevisuals:colorgrade_params",
                     "width": 8,
                     "height": 1,

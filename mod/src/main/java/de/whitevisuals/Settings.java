@@ -202,6 +202,7 @@ public final class Settings {
             }
             // Einmalig: Hotbar-Modul an, wo die rosa Leiste des hellen Modus bisher immer stand; jetzt lässt sie sich ausschalten
             if (!root.has("hotbar1") && root.has("modules") && nextValues.getOrDefault("design.light", "on").equals("on")) nextModules.add("hotbar");
+            if ("custom".equals(nextValues.get("picture.image"))) nextValues.put("picture.image", "ownpng"); // hieß früher so
             for (String part : new String[] {"size", "x", "height", "z", "tilt"}) {
                 String old = nextValues.remove("realhands." + part);
                 if (old != null) nextValues.putIfAbsent("holdmyitems." + part, old);

@@ -1467,13 +1467,18 @@ public final class Visuals {
                 | (PostShader.byteOf(settings.number("heathaze.speed") / 200f) << 8) | PostShader.byteOf(settings.number("heathaze.height") / 100f), PostShader.clock());
         }
         if (motion) MOTION.run(client, pool);
-        if (colorgrade) {
-            COLORGRADE.render(client, pool, rgb(half("exposure"), half("contrast"), half("saturation")), rgb(half("vibrance"), half("gamma"), half("temperature")),
-                rgb(half("tint"), extra("sharpness"), extra("vignette")),
-                rgb(on("colorgrade") ? settings.number("colorgrade.strength") / 100f : 1, 0, 0));
+        boolean bloom = on("bloom") && !savesFx(3);
+        int[] look = {rgb(half("exposure"), half("contrast"), half("saturation")), rgb(half("vibrance"), half("gamma"), half("temperature")),
+            rgb(half("tint"), extra("sharpness"), extra("vignette")), colorgrade ? rgb(on("colorgrade") ? settings.number("colorgrade.strength") / 100f : 1, 0, 0) : 0};
+        int shine = bloom ? rgb(settings.number("bloom.strength") / 100f, settings.number("bloom.bloomfrom") / 100f, settings.number("bloom.radius") / 100f) : 0;
+        // Farbkorrektur, Bloom und Bildlook in einer Kette: zwei volle Durchgänge statt sechs, jeder einzelne kostet bei großem Fenster viel
+        if (bloom && (colorgrade || grade >= 0) && COLORGRADE.params(client, look) && BLOOM.params(client, shine)
+            && (grade < 0 ? LOOKS.run(client, pool) : GRADE.params(client, grade, PostShader.clock()) && LOOKS_GRADE.run(client, pool))) grade = -1;
+        else {
+            if (colorgrade) COLORGRADE.render(client, pool, look);
+            if (bloom) BLOOM.render(client, pool, shine);
+            if (grade >= 0) GRADE.render(client, pool, grade, PostShader.clock());
         }
-        if (on("bloom") && !savesFx(3)) BLOOM.render(client, pool, rgb(settings.number("bloom.strength") / 100f, settings.number("bloom.bloomfrom") / 100f, settings.number("bloom.radius") / 100f));
-        if (grade >= 0) GRADE.render(client, pool, grade, PostShader.clock());
         if (on("hiteffect") && lensAt != null) hitLens(client, pool);
         if (heatAt != null && System.currentTimeMillis() - heatSeen < 150 && heatStrength > 0.01f) targetHeat(client, pool);
     }
@@ -1560,7 +1565,7 @@ public final class Visuals {
     }
 
     private static final PostShader WORLDTINT = new PostShader("worldtint"), LOWTINT = new PostShader("lowtint");
-    private static final PostShader COLORGRADE = new PostShader("colorgrade"), BLOOM = new PostShader("bloom"), FOGGLOW = new PostShader("fogglow"), FOGBLUR = new PostShader("fogblur"),
+    private static final PostShader COLORGRADE = new PostShader("colorgrade"), BLOOM = new PostShader("bloom"), LOOKS = new PostShader("looks"), LOOKS_GRADE = new PostShader("looks_grade"), FOGGLOW = new PostShader("fogglow"), FOGBLUR = new PostShader("fogblur"),
         ATMOSPHERE = new PostShader("atmosphere"), FOGGLOW_ATMOSPHERE = new PostShader("fogglow_atmosphere"), FOG = new PostShader("fog"), WETWORLD = new PostShader("wetworld");
 
     /** Regler 0..200 (100 = unverändert) als Anteil 0..1 */
@@ -1626,6 +1631,7 @@ public final class Visuals {
         float horizon = (float) (0.5 + 0.5 * Math.tan(Math.max(-1.4, Math.min(1.4, pitch))) / tanHalfFov(client));
         float view = viewDistance(client) * 1024;
         fogRange(end * view, end * view, start * view, end * view);
+        if (on("fog") && !savesFx(3)) return; // zeichnet fogGlow
         FOG.render(client, pool, on("fog") ? settings.color("fog.fog") : 0xAEBBD0, rgb(start, end, on("fog") ? 1 : 0),
             rgb(far(client), viewDistance(client), (Math.max(-1, Math.min(2, horizon)) + 1) / 3));
     }
@@ -1654,10 +1660,26 @@ public final class Visuals {
         FOGBLUR.render(client, pool, PostShader.exact(v));
     }
 
+    /** Milchiger Nebel mit Übergang in den Himmel: Werte von Fog Glow, sonst von Fog und Fog Distance (dann mit deren Farbe und Entfernung) */
     private static boolean fogGlow(net.minecraft.client.MinecraftClient client) {
-        return FOGGLOW.params(client, settings.color("fogglow.color"),
-            rgb(settings.number("fogglow.start") / 100f, settings.number("fogglow.distance") / 100f, settings.number("fogglow.glow") / 100f),
-            rgb(settings.number("fogglow.softness") / 100f, far(client), viewDistance(client)));
+        if (client.gameRenderer.getCamera().getSubmersionType() != net.minecraft.block.enums.CameraSubmersionType.NONE) return false;
+        boolean own = on("fogglow");
+        float view = viewDistance(client) * 1024;
+        float[] v = PostShader.view(26);
+        if (own) {
+            v[16] = settings.number("fogglow.start") / 100f * view;
+            v[17] = Math.min(view, v[16] + Math.max(0.05f, settings.number("fogglow.distance") / 100f) * view);
+        } else {
+            v[17] = Math.min(view, fogRange[3]);
+            v[16] = Math.min(fogRange[2], v[17] * 0.65f); // nie als harte Wand am Rand
+        }
+        v[18] = own ? settings.number("fogglow.glow") / 100f : 0.5f;
+        v[19] = own ? settings.number("fogglow.softness") / 100f : 0.5f;
+        PostShader.color(v, 20, settings.color(own ? "fogglow.color" : "fog.fog"));
+        v[23] = view;
+        v[24] = PostShader.seconds();
+        v[25] = 1;
+        return FOGGLOW.params(client, PostShader.exact(v));
     }
 
     /** Sonne aus der Tageszeit (geht im Osten auf, mittags oben), auf den Bildschirm gerechnet; Dunst und Strahlen */
@@ -1782,7 +1804,7 @@ public final class Visuals {
             if (skyOn() && HandShader.irisPack() && NeonSky.is(skyPreset())) NeonSky.render(settings, 1);
             if (on("wetworld") && (!settings.on("wetworld.rainonly") || client.world.getRainGradient(1) > 0.2f)) wetWorld(client, pool);
             if ((on("fog") || on("fogdistance")) && HandShader.irisPack()) packFog(client, pool);
-            boolean glow = on("fogglow") && !savesFx(3) && fogGlow(client);
+            boolean glow = (on("fogglow") || on("fog")) && !savesFx(3) && fogGlow(client);
             boolean air = (on("atmosphere") && !savesFx(3) || !season().equals("off")) && atmosphere(client);
             // beide in einer Kette (ein Rückkopieren ins Bild weniger), Ergebnis gleich
             if (glow && air && jumpWaves.isEmpty() && !on("fogblur") && FOGGLOW_ATMOSPHERE.run(client, pool)) glow = air = false;

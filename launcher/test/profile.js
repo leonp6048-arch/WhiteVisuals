@@ -22,4 +22,10 @@ module.exports = (dir) => {
   assert.throws(() => profile.put(instance, '../x', png(1, 1)));
   assert.deepStrictEqual(profile.crop({ width: 300, height: 100 }, 1, 1), { x: 100, y: 0, width: 100, height: 100 });
   assert.deepStrictEqual(profile.crop({ width: 400, height: 400 }, 4, 1), { x: 0, y: 150, width: 400, height: 100 });
+  // Steve kommt aus dem JAR eines installierten Minecraft; Ordner ohne oder mit kaputtem JAR stören nicht
+  const versions = path.join(dir, 'steve', 'versions'), jar = (name, bytes) => { fs.mkdirSync(path.join(versions, name), { recursive: true }); fs.writeFileSync(path.join(versions, name, `${name}.jar`), bytes); };
+  assert.strictEqual(profile.steve([path.join(dir, 'steve')]), null);
+  jar('a-kaputt', 'kein ZIP');
+  jar('b', require('../lib/report.js').zip([{ name: 'x.txt', text: 'x' }, { name: 'assets/minecraft/textures/entity/player/wide/steve.png', text: png(64, 64) }]));
+  assert.strictEqual(profile.steve([path.join(dir, 'steve')]), `data:image/png;base64,${png(64, 64).toString('base64')}`);
 };

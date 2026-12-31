@@ -622,7 +622,8 @@ public final class Hud {
     /** Modul → HUD-Element, das es zeichnet (für die Vorschau im Menü) */
     private Element previewElement(DrawContext context, MinecraftClient client, String module) {
         return switch (module) {
-            case "coords", "lookat", "date", "countdown", "jumps", "fpsgraph", "speeddial" -> () -> small(context, client, module);
+            case "nametags" -> () -> Tags.sample(context);
+            case "coords", "lookat", "date", "countdown", "jumps", "fpsgraph", "speeddial", "macehelper" -> () -> small(context, client, module);
             case "island" -> () -> island(context, client);
             case "speed" -> () -> pill(context, Ui.Icon.WING, 5, 5, settings.color("speed.color"), String.format(Locale.ROOT, "%.2f", Stats.bps()), "BPS");
             case "potions" -> () -> potions(context, client);
@@ -1212,7 +1213,7 @@ public final class Hud {
     }
 
     /** Kleine Anzeigen, jede für sich verschiebbar */
-    private static final List<String> SMALL = List.of("coords", "lookat", "date", "countdown", "jumps", "fpsgraph", "speeddial");
+    private static final List<String> SMALL = List.of("coords", "lookat", "date", "countdown", "jumps", "fpsgraph", "speeddial", "macehelper");
 
     private float[] small(DrawContext context, MinecraftClient client, String id) {
         int color = settings.color(id + ".color");
@@ -1233,6 +1234,7 @@ public final class Hud {
             }
             case "jumps" -> pill(context, Ui.Icon.STEPS, 5, y + 42, color, String.valueOf(Stats.jumps()), Text.translatable("whitevisuals.hud.jumps").getString());
             case "fpsgraph" -> fpsGraph(context, client, color, 5, y + 63);
+            case "macehelper" -> mace(context, client, color);
             default -> speedDial(context, color, 5, y + 107);
         };
     }
@@ -1285,6 +1287,27 @@ public final class Hud {
             if (tall >= 0.5f) Ui.round(context, x + 8 + i * 2, y + 35 - tall, 1.2f, tall, 0, Ui.alpha(color, 0.35f + 0.6f * i / frames.length));
         }
         return new float[] {x, y, w, h};
+    }
+
+    /** Streitkolben in der Hand: Zeit bis zum vollen Schlag, im selben Schild wie die Namen */
+    private float[] mace(DrawContext context, MinecraftClient client, int color) {
+        boolean held = client.player.getMainHandStack().isOf(net.minecraft.item.Items.MACE);
+        if (!held && client.currentScreen == null) return null;
+        float full = held ? client.player.getAttackCooldownProgress(client.getRenderTickCounter().getTickProgress(false)) : 0.52f; // Beispiel für Editor und Vorschau
+        float seconds = (1 - full) * (held ? client.player.getAttackCooldownProgressPerTick() : 33.3f) / 20;
+        String name = net.minecraft.item.Items.MACE.getName().getString(), ready = Text.translatable("whitevisuals.hud.ready").getString();
+        String badge = full >= 1 ? ready : String.format(Locale.ROOT, "%.1fs", Math.max(0.1f, seconds));
+        float slot = Math.max(Ui.boldWidth(ready), Ui.boldWidth("0.0s")); // feste Breite: das Schild zuckt beim Zählen nicht
+        float w = Tags.plateWidth(12, name, slot), x = (width - w) / 2, y = height * 0.5f + 28; // unter der Angriffsanzeige des Spiels
+        int tint = full >= 1 ? color : Ui.mix(0xFF5C6C, 0xFFD166, full);
+        Tags.plate(context, x, y, w, settings.color("macehelper.tagback"), settings.number("macehelper.opacity") / 100f);
+        itemAt(context, new ItemStack(net.minecraft.item.Items.MACE), x + 4, y + 2, 0.75f);
+        boolean light = Ui.light;
+        Ui.light = false;
+        Ui.bold(context, name, x + 6 + 12, y + 4, 0xFFFFFFFF);
+        Ui.light = light;
+        Tags.badge(context, x + w - slot - 11, y, slot, badge, tint, full);
+        return new float[] {x, y, w, Tags.HEIGHT};
     }
 
     /** Tacho: Punkte im Bogen füllen sich bis 20 Blöcke je Sekunde */

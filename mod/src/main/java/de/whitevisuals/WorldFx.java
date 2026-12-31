@@ -552,7 +552,7 @@ final class WorldFx {
         itemZone(client, tickDelta);
         Visuals.trajectoryDistance = -1;
         if (settings.enabled("trajectories")) trajectory(client, tickDelta);
-        if (settings.enabled("particles")) particles(now);
+        if (settings.enabled("particles") || !sparks.isEmpty()) particles(now);
         if (settings.enabled("stardust")) dust(now);
         if (settings.enabled("trails")) {
             trails(client, tickDelta);
@@ -2841,23 +2841,27 @@ final class WorldFx {
                 double pulse = 1 + 0.06 * Math.sin(age * 2.2 + mote.born % 23);
                 symbol(mote.kind == 11, (int) (mote.born % 9973), p, s * pulse, Math.sin(age * 1.2 + mote.born % 17) * 0.3, tint >= 0 ? tint : Ui.mix(color, color2, tone(mote)), fade);
             }
-            case 38, 39 -> { // Sternschnuppe: heller Kern mit Schein; dahinter bleiben kleinere Funken in der Luft zurück und verglühen
+            case 38, 39 -> { // Sternschnuppe: heller Kern mit Schein; dahinter bleiben nur kleinere Funken in der Luft zurück und verglühen
                 int tone = tint >= 0 ? tint : Ui.mix(color, color2, tone(mote)), seed = (int) (mote.born ^ Double.doubleToLongBits(mote.at.x));
-                double step = mote.kind == 39 ? 0.075 : 0.09, stay = step * 9;
+                double step = mote.kind == 39 ? 0.06 : 0.09, stay = step * 14;
                 int last = (int) (age / step);
-                for (int i = last; i > last - 9 && i >= 0; i--) {
-                    double old = age - i * step, gone = old / stay;
-                    if (gone >= 1) break;
-                    Vec3d spark = moteAt(mote, i * step).add(new Vec3d(hash(seed, i * 3) - 0.5, hash(seed, i * 3 + 1) - 0.7, hash(seed, i * 3 + 2) - 0.5).multiply(old * 0.28));
-                    float light = fade * (float) ((1 - gone) * (0.65 + 0.35 * Math.sin(age * 14 + i * 2.1)));
-                    double r = s * (0.5 - 0.3 * gone) * (0.7 + 0.6 * hash(seed, i));
-                    orb(spark, r * 2.4, tone, 0.35f * light);
-                    orb(spark, r, Ui.mix(tone, 0xFFFFFF, 0.6f), light);
+                halo = true; // keine Tiefe: Nebel und Atmosphäre färben den Himmel, und wo Tiefe steht, bliebe ein dunkler Streifen
+                try {
+                    for (int i = last; i > last - 14 && i >= 0; i--) {
+                        double old = age - i * step, gone = old / stay;
+                        if (gone >= 1) break;
+                        Vec3d spark = moteAt(mote, i * step).add(new Vec3d(hash(seed, i * 3) - 0.5, hash(seed, i * 3 + 1) - 0.7, hash(seed, i * 3 + 2) - 0.5).multiply(old * 0.45 + s * 0.6));
+                        float light = fade * (float) ((1 - gone) * (0.65 + 0.35 * Math.sin(age * 14 + i * 2.1)));
+                        double r = s * (0.55 - 0.3 * gone) * (0.6 + 0.7 * hash(seed, i));
+                        orb(spark, r * 2.6, tone, 0.3f * light);
+                        orb(spark, r, Ui.mix(tone, 0xFFFFFF, 0.6f), light);
+                    }
+                    orb(p, s * 3.4, tone, 0.32f * fade);
+                    orb(p, s * 1.7, Ui.mix(tone, 0xFFFFFF, 0.5f), 0.6f * fade);
+                    orb(p, s, 0xFFFFFF, fade);
+                } finally {
+                    halo = false;
                 }
-                line(p, moteAt(mote, Math.max(0, age - stay * 0.45)), s * 0.22, Ui.mix(tone, 0xFFFFFF, 0.4f), 0.4f * fade);
-                orb(p, s * 3.4, tone, 0.32f * fade);
-                orb(p, s * 1.7, Ui.mix(tone, 0xFFFFFF, 0.5f), 0.6f * fade);
-                orb(p, s, 0xFFFFFF, fade);
             }
             case 36, 37 -> {
                 int tone = tint >= 0 ? tint : Ui.mix(color, color2, tone(mote));
@@ -5073,10 +5077,10 @@ final class WorldFx {
                 double yaw = Math.toRadians(player.getLerpedYaw(tickDelta));
                 Vec3d side = new Vec3d(Math.cos(yaw), 0, Math.sin(yaw)).multiply(0.85);
                 Vec3d centre = at.add(0, 0.35, 0);
-                record(live, e.getId() * 2, centre.add(side), length);
-                record(live, e.getId() * 2 + 1, centre.subtract(side), length);
                 gliders.add(e.getId() * 2);
                 gliders.add(e.getId() * 2 + 1);
+                record(live, e.getId() * 2, centre.add(side), length);
+                record(live, e.getId() * 2 + 1, centre.subtract(side), length);
             }
         }
         // Spuren gelandeter oder verschwundener Geschosse laufen aus statt abzureißen
@@ -5088,6 +5092,7 @@ final class WorldFx {
             }
         }
         gliders.retainAll(flights.keySet());
+        shedAt.keySet().retainAll(flights.keySet());
         String wings = settings.get("flighttrails.elytrastyle");
         for (var entry : flights.entrySet()) flight(gliders.contains(entry.getKey()) && !wings.equals("fxsame") ? wings : style, entry.getValue(), first, second, entry.getKey());
     }
@@ -5130,6 +5135,27 @@ final class WorldFx {
         var points = flights.computeIfAbsent(key, k -> new java.util.ArrayDeque<>());
         if (points.isEmpty() || points.peekLast().squaredDistanceTo(at) > 0.04) points.addLast(at);
         while (points.size() > length) points.pollFirst();
+        String style = settings.get("flighttrails.style"), wings = settings.get("flighttrails.elytrastyle");
+        if ((gliders.contains(key) && !wings.equals("fxsame") ? wings : style).equals("fxhits")) shed(key, at);
+    }
+
+    /** Flugstil „Trefferpartikel“: bis hierher hat jedes Geschoss schon Partikel verloren */
+    private final java.util.Map<Integer, Vec3d> shedAt = new java.util.HashMap<>();
+
+    /** Aus dem Fliegenden fallen Partikel wie bei Treffern (Form, Farbe, Größe aus Hit particles), gleich dicht bei jeder Bildrate */
+    private void shed(int key, Vec3d at) {
+        Vec3d before = shedAt.putIfAbsent(key, at);
+        if (before == null) return;
+        double gap = 0.55, way = before.distanceTo(at);
+        if (way > 12) { // Teleport oder neue Welt
+            shedAt.put(key, at);
+            return;
+        }
+        for (double d = gap; d <= way; d += gap) {
+            before = before.lerp(at, gap / before.distanceTo(at));
+            burst(before, 1, 0.45);
+            shedAt.put(key, before);
+        }
     }
 
     private void flight(String style, java.util.ArrayDeque<Vec3d> points, int first, int second, int key) {
@@ -5141,6 +5167,11 @@ final class WorldFx {
             int color = Ui.mix(second, first, k);
             double age = 1 - k;
             // neue Stile haben große Teilchen: dicht vor der Kamera ausblenden, sonst füllen sie das Bild
+            if (style.equals("fxhits")) { // die Partikel fliegen selbst (shed), hier nur der leuchtende Kopf
+                if (i == n - 1) orb(at, 0.16, settings.color("particles.color"), 0.5f);
+                i++;
+                continue;
+            }
             if (style.startsWith("fx")) k *= (float) Math.max(0, Math.min(1, (Math.sqrt(at.squaredDistanceTo(eye)) - 1.6) / 1.6));
             // Zufall aus dem Ort, damit Teilchen beim Weiterwachsen der Spur nicht springen
             java.util.Random rnd = new java.util.Random(Double.doubleToLongBits(Math.floor(at.x * 8) * 31 + Math.floor(at.y * 8) * 17 + Math.floor(at.z * 8)) ^ key);
@@ -8183,7 +8214,9 @@ final class WorldFx {
         String who = settings.get("picture.target");
         double size = settings.number("picture.size") / 100.0 * 0.8, height = settings.number("picture.height") / 100.0;
         boolean spin = settings.on("picture.spin");
-        VertexConsumer pic = consumers.getBuffer(RenderLayers.entityTranslucent(texture));
+        float aspect = Pictures.aspect(settings.get("picture.image")); // lange Seite = Größe
+        double wide = size * Math.min(1, aspect), high = size * Math.min(1, 1 / aspect);
+        VertexConsumer pic = consumers.getBuffer(RenderLayers.text(texture)); // ohne Schattierung, sonst wird das Bild je nach Blick dunkel
         List<Entity> shown = new ArrayList<>();
         if (!client.options.getPerspective().isFirstPerson()) shown.add(client.player);
         if (!who.equals("self")) for (Entity e : near) {
@@ -8196,16 +8229,16 @@ final class WorldFx {
             Vec3d a, b;
             if (spin) {
                 double turn = now / 1000.0 * 1.4;
-                a = new Vec3d(Math.cos(turn), 0, Math.sin(turn)).multiply(size / 2);
-            } else a = right.multiply(size / 2);
-            b = new Vec3d(0, size / 2, 0);
+                a = new Vec3d(Math.cos(turn), 0, Math.sin(turn)).multiply(wide / 2);
+            } else a = right.multiply(wide / 2);
+            b = new Vec3d(0, high / 2, 0);
             Vec3d[] q = {c.subtract(a).subtract(b), c.add(a).subtract(b), c.add(a).add(b), c.subtract(a).add(b)};
             float[][] uv = {{0, 1}, {1, 1}, {1, 0}, {0, 0}};
             for (int side = 0; side < 2; side++) for (int i = 0; i < 4; i++) {
                 int k = side == 0 ? i : 3 - i;
                 Vec3d p = q[k];
                 pic.vertex(entry, (float) (p.x - eye.x), (float) (p.y - eye.y), (float) (p.z - eye.z)).color(255, 255, 255, 255)
-                    .texture(uv[k][0], uv[k][1]).overlay(net.minecraft.client.render.OverlayTexture.DEFAULT_UV).light(0xF000F0).normal(entry, 0, 1, 0);
+                    .texture(uv[k][0], uv[k][1]).light(0xF000F0);
             }
         }
         buffer = consumers.getBuffer(RenderLayers.eyes(GLOW));

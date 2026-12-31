@@ -2693,6 +2693,7 @@ public final class HudGameTest implements FabricClientGameTest {
                         context.waitFor(client -> client.getOverlay() == null, 1200);
                     }
                     case "menu" -> context.runOnClient(client -> de.whitevisuals.MenuScreen.testShow(rest));
+                    case "drop" -> context.runOnClient(client -> client.currentScreen.onFilesDropped(java.util.List.of(java.nio.file.Path.of(rest)))); // Datei ins offene Fenster gezogen
                     case "wheel" -> context.runOnClient(client -> de.whitevisuals.Visuals.testWheel());
                     case "expand" -> context.runOnClient(client -> de.whitevisuals.MenuScreen.testExpand(rest)); // Spalten, Modul aufgeklappt
                     case "cards" -> context.runOnClient(client -> de.whitevisuals.MenuScreen.testCards(rest)); // Karten-Ansicht mit Abschnitt

@@ -209,6 +209,43 @@ choice.item_hammer|Runenhammer|Rune hammer|Рунічний молот|Рунн�
 choice.item_dagger|Dolch|Dagger|Кинджал|Кинжал
 choice.item_crossbolt|Blitz|Lightning bolt|Блискавка|Молния
 choice.item_snowglobe|Schneekugel|Snow globe|Снігова куля|Снежный шар
+choice.cape_sakura|Sakura-Mond|Sakura moon|Місяць сакури|Луна сакуры
+choice.cape_koi|Koi-Teich|Koi pond|Ставок коі|Пруд кои
+choice.cape_storm|Gewittersee|Thunder sea|Грозове море|Грозовое море
+choice.cape_galaxy|Spiralgalaxie|Spiral galaxy|Спіральна галактика|Спиральная галактика
+choice.cape_fuji|Große Welle|Great wave|Велика хвиля|Большая волна
+choice.ely_peacock|Pfau|Peacock|Павич|Павлин
+choice.ely_monarch|Monarchfalter|Monarch|Монарх|Монарх
+choice.ely_storm|Sturm|Storm|Буря|Буря
+choice.ely_obsidian|Magma|Magma|Магма|Магма
+choice.ely_koi|Koi|Koi|Коі|Кои
+choice.ely_cyber|Cyber|Cyber|Кібер|Кибер
+choice.wing_celestial|Himmelsschwingen|Celestial wings|Небесні крила|Небесные крылья
+choice.wing_inferno|Infernoflügel|Inferno wings|Крила інферно|Крылья инферно
+choice.wing_cyber|Cyberklingen|Cyber blades|Кіберкрила|Киберкрылья
+choice.wing_fairy|Feenflügel|Fairy wings|Крила феї|Крылья феи
+choice.item_dragonblade|Drachenklinge|Dragon blade|Клинок дракона|Клинок дракона
+choice.item_trident|Tiefsee-Dreizack|Deep sea trident|Глибинний тризуб|Глубинный трезубец
+choice.item_guitar|E-Gitarre|Electric guitar|Електрогітара|Электрогитара
+choice.item_neonblade|Neonklinge|Neon blade|Неоновий клинок|Неоновый клинок
+choice.hat_kitsune|Kitsune-Maske|Kitsune mask|Маска кіцуне|Маска кицунэ
+choice.hat_oni|Oni-Maske|Oni mask|Маска оні|Маска они
+choice.hat_nekohelm|Neko-Helm|Neko helmet|Шолом неко|Шлем неко
+choice.hat_valkyrie|Walkürenreif|Valkyrie circlet|Вінець валькірії|Венец валькирии
+choice.pack_babydragon|Babydrache|Baby dragon|Дракончик|Дракончик
+choice.pack_jet|Jetpack|Jetpack|Реактивний ранець|Реактивный ранец
+choice.pack_katanas|Gekreuzte Katanas|Crossed katanas|Схрещені катани|Скрещённые катаны
+choice.pack_panda|Plüschpanda|Plush panda|Плюшева панда|Плюшевая панда
+choice.ringplanet|Ringplanet|Ringed planet|Планета з кільцем|Планета с кольцом
+choice.gemstone|Diamant|Diamond|Діамант|Алмаз
+choice.butterfly|Schmetterling|Butterfly|Метелик|Бабочка
+choice.snowflake|Schneeflocke|Snowflake|Сніжинка|Снежинка
+choice.sword|Schwert|Sword|Меч|Меч
+choice.infinity|Unendlich|Infinity|Нескінченність|Бесконечность
+choice.ownpng|Eigenes PNG|Your PNG|Своє PNG|Своё PNG
+picture.load|Eigenes PNG laden|Upload your own PNG|Завантажити своє PNG|Загрузить своё PNG
+picture.loaded|Bild geladen|Picture loaded|Картинку завантажено|Картинка загружена
+picture.failed|Kein gültiges PNG (höchstens 4 MB und 4096 Pixel)|Not a valid PNG (4 MB and 4096 pixels at most)|Недійсне PNG (щонайбільше 4 МБ і 4096 пікселів)|Неверное PNG (не больше 4 МБ и 4096 пикселей)
 color.hexhint|Hex-Code, dann Enter|Hex code, then Enter|Hex-код, потім Enter|Hex-код, затем Enter
 desc.headwear|Kopfschmuck als 3D-Modell: Kronen, Helme, Hörner, Mützen und Kopfhörer.|3D headwear: crowns, helmets, horns, hats and headphones.|3D-прикраси на голову: корони, шоломи, роги, шапки й навушники.|3D-украшения на голову: короны, шлемы, рога, шапки и наушники.
 option.accent|Akzentfarbe|Accent colour|Акцентний колір|Акцентный цвет
@@ -510,6 +547,18 @@ option.wheelmode|Art|Mode|Режим|Режим
 choice.wheelpotions|Nur Tränke|Potions only|Лише зілля|Только зелья
 choice.wheelown|Tränke und eigene Gegenstände|Potions and own items|Зілля і свої предмети|Зелья и свои предметы
 swapwheel.inventory|Inventar|Inventory|Інвентар|Инвентарь
+module.macehelper|Mace Helper|Mace Helper|Mace Helper|Mace Helper
+desc.macehelper|Zeigt beim Streitkolben in der Hand, wie lange er noch bis zum vollen Schlag lädt.|Shows how long the mace in your hand still needs until a full charge.|Показує, скільки булаві в руці лишилося до повної зарядки.|Показывает, сколько булаве в руке осталось до полной зарядки.
+hud.ready|Bereit|Ready|Готово|Готово
+option.tagback|Hintergrund|Background|Фон|Фон
+option.namecolor|Farbe des Namens|Name colour|Колір імені|Цвет ника
+option.rank|Privileg zeigen|Show rank|Показувати привілей|Показывать привилегию
+option.rankauto|Privileg in Serverfarbe|Rank in server colour|Привілей кольором сервера|Привилегия цветом сервера
+option.rankcolor|Farbe des Privilegs|Rank colour|Колір привілею|Цвет привилегии
+option.hp|HP zeigen|Show HP|Показувати HP|Показывать HP
+option.hpauto|HP-Farbe nach Leben|HP colour by health|Колір HP за здоров’ям|Цвет HP по здоровью
+option.hpcolor|Farbe der HP|HP colour|Колір HP|Цвет HP
+choice.fxhits|Treffer-Partikel|Hit particles|Частинки удару|Частицы удара
 swapwheel.hint|Gegenstand anklicken, Esc schließt|Click an item, Esc closes|Клікни предмет, Esc закриває|Нажми на предмет, Esc закроет
 """
 

@@ -2,6 +2,7 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
+const zlib = require('node:zlib');
 
 const FILES = ['avatar', 'banner', 'skin'];
 const fileOf = (instance, name) => path.join(instance, 'whitevisuals', `${name}.png`);
@@ -44,4 +45,39 @@ function crop(size, width, height) {
   return { x: Math.floor((size.width - w) / 2), y: Math.floor((size.height - h) / 2), width: w, height: h };
 }
 
-module.exports = { read, put, model, isSkin, crop };
+/* Eine Datei aus einem ZIP/JAR lesen, ohne das ganze Archiv zu laden; null = nicht enthalten */
+function fromJar(file, name) {
+  const fd = fs.openSync(file, 'r');
+  try {
+    const at = (start, length) => { const bytes = Buffer.alloc(length); return bytes.subarray(0, fs.readSync(fd, bytes, 0, length, start)); };
+    const { size } = fs.fstatSync(fd), tail = at(Math.max(0, size - 65557), Math.min(size, 65557));
+    const end = tail.lastIndexOf('PK\x05\x06', undefined, 'latin1');
+    if (end < 0) return null;
+    const list = at(tail.readUInt32LE(end + 16), tail.readUInt32LE(end + 12));
+    for (let p = 0; p + 46 <= list.length && list.readUInt32LE(p) === 0x02014b50; p += 46 + list.readUInt16LE(p + 28) + list.readUInt16LE(p + 30) + list.readUInt16LE(p + 32)) {
+      if (list.toString('utf8', p + 46, p + 46 + list.readUInt16LE(p + 28)) !== name) continue;
+      const local = list.readUInt32LE(p + 42), head = at(local, 30);
+      const data = at(local + 30 + head.readUInt16LE(26) + head.readUInt16LE(28), list.readUInt32LE(p + 20));
+      return list.readUInt16LE(p + 10) ? zlib.inflateRawSync(data, { maxOutputLength: 1 << 20 }) : data;
+    }
+    return null;
+  } finally { fs.closeSync(fd); }
+}
+
+/** Der originale Steve als data:-Adresse, aus einem Minecraft auf diesem Rechner: die Textur gehört Mojang und liegt deshalb nicht im Launcher */
+let found = null;
+function steve(gameDirs) {
+  for (const root of new Set(gameDirs.map((dir) => path.join(dir, 'versions')))) {
+    let names = [];
+    if (!found) try { names = fs.readdirSync(root); } catch { /* noch kein Minecraft */ }
+    for (const name of names) {
+      try {
+        const png = fromJar(path.join(root, name, `${name}.jar`), 'assets/minecraft/textures/entity/player/wide/steve.png');
+        if (png && isSkin(png)) { found = `data:image/png;base64,${png.toString('base64')}`; break; }
+      } catch { /* kein Spiel in diesem Ordner */ }
+    }
+  }
+  return found;
+}
+
+module.exports = { steve, read, put, model, isSkin, crop };

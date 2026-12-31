@@ -26,7 +26,7 @@ public final class Catalog {
         new Bundle("health", "effects", List.of("healthhearts", "healthbar")),
         new Bundle("blocks", "effects", List.of("blockoutline", "blockoverlay")),
         new Bundle("widgets", "hud", List.of("island", "watermark", "keystrokes", "hotkeys", "armorhud", "armorwarn", "cooldowns", "potions", "effectnotify", "targethud", "inventory", "itemcounter", "notifications",
-            "enchants", "compass", "coords", "speed", "speeddial", "cps", "hitcounter", "streak", "totems", "debuginfo", "fpsgraph", "playtime", "date", "countdown", "jumps", "lookat", "paperdoll",
+            "enchants", "compass", "coords", "speed", "speeddial", "cps", "hitcounter", "streak", "totems", "debuginfo", "fpsgraph", "playtime", "date", "countdown", "jumps", "lookat", "macehelper", "paperdoll",
             "statusbars", "bossbar", "scoreboard", "scoreboardhp")),
         new Bundle("inv", "hud", List.of("invstyle", "chestview", "hotbar")),
         new Bundle("names", "hud", List.of("nametags", "selfnametag")),
@@ -54,11 +54,11 @@ public final class Catalog {
     static final Map<String, String> HOME = new java.util.concurrent.ConcurrentHashMap<>();
     public static final Map<String, Module> MODULES = new LinkedHashMap<>();
     /** Abschnitt „Neu“ im Menü: was zuletzt dazukam oder neue Stile bekam */
-    static final List<String> FRESH = List.of("offhandswap", "safemode", "tapemouse", "shulker", "autorespawn", "autoduel", "hotbar", "invstyle", "itemcolor", "auctionhelper", "swapwheel", "cmdbinds", "hitrange", "silkwater", "auroraday", "screenfx", "fpsgraph", "speeddial", "fogblur", "worldparticles", "outline", "waypoints", "itemswap", "fireaura");
+    static final List<String> FRESH = List.of("macehelper", "nametags", "picture", "cape", "elytraskin", "offhandswap", "safemode", "tapemouse", "shulker", "autorespawn", "autoduel", "hotbar", "invstyle", "itemcolor", "auctionhelper", "swapwheel", "cmdbinds", "hitrange", "silkwater", "auroraday", "screenfx", "fpsgraph", "speeddial", "fogblur", "worldparticles", "outline", "waypoints", "itemswap", "fireaura");
     /** Reihenfolge der Anmeldung: danach liegen die Modul-Icons im Bild */
     static final List<String> ORDER = new ArrayList<>();
     /** Elemente, die der HUD-Editor verschieben kann */
-    public static final List<String> LAYOUT = List.of("island", "column", "speedpill", "potions", "keystrokes", "inventory", "targethud", "compass", "bossbar", "scoreboard", "paperdoll", "enchants", "itemcounter", "debuginfo", "hotkeys", "playtime", "armorhud", "coords", "lookat", "date", "countdown", "jumps", "fpsgraph", "speeddial", "eventarrow");
+    public static final List<String> LAYOUT = List.of("island", "column", "speedpill", "potions", "keystrokes", "inventory", "targethud", "compass", "bossbar", "scoreboard", "paperdoll", "enchants", "itemcounter", "debuginfo", "hotkeys", "playtime", "armorhud", "coords", "lookat", "date", "countdown", "jumps", "fpsgraph", "speeddial", "macehelper", "eventarrow");
     /** Gilt für alles, was keine eigene Farbe hat. */
     public static final Option ACCENT = color("design.accent", "#ffffff");
     /** ClickGUI-Thema: Akzent, Tönung und Deckkraft der Glasflächen, Modul-Icons */
@@ -91,14 +91,15 @@ public final class Catalog {
         module("potions", "hud", color("potions.color", "accent"), toggle("potions.split", true));
         module("armorwarn", "hud", color("armorwarn.color", "#ffb020"), choice("armorwarn.value", "percent", "percent", "number"), slider("armorwarn.below", 20, 5, 50));
         // Namensschilder anderer Spieler: nur Werte, die der Client ohnehin kennt; sichtbar wie im Spiel (nie durch Wände)
-        module("nametags", "hud");
+        module("nametags", "hud", color("nametags.tagback", "#0b0c0f"), slider("nametags.opacity", 55, 0, 100), color("nametags.namecolor", "#ffffff"), toggle("nametags.rank", true), toggle("nametags.rankauto", true), color("nametags.rankcolor", "#8291ff"),
+            toggle("nametags.hp", true), toggle("nametags.hpauto", true), color("nametags.hpcolor", "#5fe08c"), slider("nametags.size", 100, 60, 160));
         module("armorhud", "hud", color("armorhud.color", "accent"), choice("armorhud.layout", "row", "row", "column", "split", "islandbar", "islandsplit", "ahclean"), toggle("armorhud.armorsplit", false), choice("armorhud.value", "percent", "none", "bar", "percent", "number"),
             toggle("armorhud.held", true), toggle("armorhud.totems", true));
         // kleine Anzeigen: Ziel-Bogen und Plaketten für Tage, Sitzung und FPS
         module("inventory", "hud", color("inventory.color", "accent"));
         module("cooldowns", "hud", color("cooldowns.color", "accent"));
-        module("flighttrails", "effects", choice("flighttrails.style", "glimmer", "glimmer", "ribbon", "sparks", "stars", "smoke", "spiral", "pixels", "rainbow", "comet", "fairy", "flames", "electric", "blizzard", "cosmos", "hearts", "fxrunes", "fxpetals", "fxfeathers", "fxbubbles", "fxnebula"),
-            choice("flighttrails.elytrastyle", "fxsame", "fxsame", "fxrunes", "fxpetals", "fxfeathers", "fxbubbles", "fxnebula", "glimmer", "ribbon", "fairy", "flames", "electric", "blizzard", "cosmos", "rainbow"),
+        module("flighttrails", "effects", choice("flighttrails.style", "fxhits", "glimmer", "fxhits", "ribbon", "sparks", "stars", "smoke", "spiral", "pixels", "rainbow", "comet", "fairy", "flames", "electric", "blizzard", "cosmos", "hearts", "fxrunes", "fxpetals", "fxfeathers", "fxbubbles", "fxnebula"),
+            choice("flighttrails.elytrastyle", "fxsame", "fxsame", "fxhits", "fxrunes", "fxpetals", "fxfeathers", "fxbubbles", "fxnebula", "glimmer", "ribbon", "fairy", "flames", "electric", "blizzard", "cosmos", "rainbow"),
             color("flighttrails.color", "#9cc8ff"), color("flighttrails.color2", "#ff9ad5"), slider("flighttrails.length", 24, 6, 60), toggle("flighttrails.projectiles", true),
             toggle("flighttrails.pearl", true), toggle("flighttrails.arrow", true), toggle("flighttrails.trident", true), toggle("flighttrails.windcharge", true),
             toggle("flighttrails.thrown", true), toggle("flighttrails.other", true), toggle("flighttrails.elytra", true));
@@ -221,23 +222,23 @@ public final class Catalog {
         module("potionfx", "hand", toggle("potionfx.slots", true), toggle("potionfx.hand", true), slider("potionfx.amount", 100, 30, 250));
         module("itemswap", "hand", slider("itemswap.speed", 100, 40, 250));
         module("cape", "cosmetics", choice("cape.design", "whitevisuals", "whitevisuals", "orbit", "raster", "cape_mono", "cape_blade", "cape_night", "cape_silver",
-            "cape_eclipse", "cape_wave", "cape_grid", "cape_constellation", "cape_split", "cape_aurora", "cape_sunset", "cape_circuit"));
-        module("elytraskin", "cosmetics", choice("elytraskin.design", "ely_aetheris", "ely_aetheris", "ely_noir", "ely_angel", "ely_phoenix", "ely_sakura", "ely_raven", "ely_dragon", "ely_void", "ely_frost", "ely_emerald", "ely_aurora", "ely_galaxy", "ely_mecha", "ely_butterfly"));
+            "cape_eclipse", "cape_wave", "cape_grid", "cape_constellation", "cape_split", "cape_aurora", "cape_sunset", "cape_circuit", "cape_sakura", "cape_koi", "cape_storm", "cape_galaxy", "cape_fuji"));
+        module("elytraskin", "cosmetics", choice("elytraskin.design", "ely_aetheris", "ely_aetheris", "ely_noir", "ely_angel", "ely_phoenix", "ely_sakura", "ely_raven", "ely_dragon", "ely_void", "ely_frost", "ely_emerald", "ely_aurora", "ely_galaxy", "ely_mecha", "ely_butterfly", "ely_peacock", "ely_monarch", "ely_storm", "ely_obsidian", "ely_koi", "ely_cyber"));
         // Cosmetics der Website (Shop und Launcher), als Voxel-Modelle am eigenen Spieler
-        module("picture", "cosmetics", choice("picture.image", "heart", "heart", "star", "crown", "ghost", "flame", "moon", "custom"), choice("picture.target", "self", "self", "friends", "all"),
+        module("picture", "cosmetics", choice("picture.image", "heart", "heart", "star", "crown", "ghost", "flame", "moon", "ringplanet", "bolt", "gemstone", "butterfly", "sakura", "skull", "snowflake", "cat", "sword", "infinity", "ownpng"), choice("picture.target", "self", "self", "friends", "all"),
             slider("picture.size", 100, 40, 250), slider("picture.height", 20, 0, 150), toggle("picture.spin", false));
-        module("wings", "cosmetics", choice("wings.design", "wing_aetheris", "verdant", "sunstrike", "nightshade", "crimson", "raven", "basalt", "glacier", "blossom", "seraph", "obsidian", "sapphire", "wing_dragon", "wing_phoenix", "wing_butterfly", "wing_mecha", "wing_aetheris", "wing_noir", "wing_glass", "polarwing", "emberwing", "lilacwing", "tidewing", "angelwing", "aetherwing", "aurorawing", "voidwing", "sakurawing", "stormwing", "goldwing", "bloodwing", "frostwing", "nebulawing"), toggle("wings.flap", true),
+        module("wings", "cosmetics", choice("wings.design", "wing_aetheris", "verdant", "sunstrike", "nightshade", "crimson", "raven", "basalt", "glacier", "blossom", "seraph", "obsidian", "sapphire", "wing_dragon", "wing_phoenix", "wing_butterfly", "wing_mecha", "wing_aetheris", "wing_noir", "wing_glass", "polarwing", "emberwing", "lilacwing", "tidewing", "angelwing", "aetherwing", "aurorawing", "voidwing", "sakurawing", "stormwing", "goldwing", "bloodwing", "frostwing", "nebulawing", "wing_celestial", "wing_inferno", "wing_cyber", "wing_fairy"), toggle("wings.flap", true),
             color("wings.tint", "#ff3b50"), slider("wings.tintstrength", 0, 0, 100));
         module("headwear", "cosmetics", choice("headwear.design", "hat_aetheris", "catears", "foxears", "bandana", "pumpkinwitch", "voidcap", "limeslime", "springfruit", "halo", "stoneguard", "desertmask", "deepsea", "bearcap", "rustplate", "capybara", "chicken", "frogking", "sheep",
-            "crown", "wizard", "mushroom", "headphones", "cowboy", "astronaut", "hat_aetheris", "hat_aurorahalo", "hat_beanie", "hat_visor", "hat_frostcrown", "hat_horns", "hat_antlers", "hat_samurai", "hat_tophat", "hat_flowers", "hat_wolf", "hat_planet"),
+            "crown", "wizard", "mushroom", "headphones", "cowboy", "astronaut", "hat_aetheris", "hat_aurorahalo", "hat_beanie", "hat_visor", "hat_frostcrown", "hat_horns", "hat_antlers", "hat_samurai", "hat_tophat", "hat_flowers", "hat_wolf", "hat_planet", "hat_kitsune", "hat_oni", "hat_nekohelm", "hat_valkyrie"),
             toggle("headwear.particles", true), color("headwear.color", "#8fc4ff"), color("headwear.tint", "#8fc4ff"), slider("headwear.tintstrength", 0, 0, 100));
-        module("backpack", "cosmetics", choice("backpack.design", "pack_aetheris", "pack_silver", "pack_moon", "pack_bolt", "pack_signal", "pack_flame", "pack_jungle", "pack_zigzag", "pack_star", "pack_heart", "pack_aetheris", "pack_galaxy", "pack_crystal", "pack_ember", "pack_neon", "pack_sakura", "pack_crown", "pack_snow", "pack_wave", "pack_comet"), color("backpack.tint", "#8fc4ff"), slider("backpack.tintstrength", 0, 0, 100));
+        module("backpack", "cosmetics", choice("backpack.design", "pack_aetheris", "pack_silver", "pack_moon", "pack_bolt", "pack_signal", "pack_flame", "pack_jungle", "pack_zigzag", "pack_star", "pack_heart", "pack_aetheris", "pack_galaxy", "pack_crystal", "pack_ember", "pack_neon", "pack_sakura", "pack_crown", "pack_snow", "pack_wave", "pack_comet", "pack_babydragon", "pack_jet", "pack_katanas", "pack_panda"), color("backpack.tint", "#8fc4ff"), slider("backpack.tintstrength", 0, 0, 100));
         module("mood", "cosmetics", choice("mood.design", "mood_happy", "mood_happy", "mood_angry", "mood_sad", "mood_love", "mood_wow", "mood_cool"), toggle("mood.icon", true));
-        module("helditem", "cosmetics", choice("helditem.design", "item_aetherblade", "tidebreaker", "item_lantern", "item_staff", "item_katana", "item_torch", "item_rose", "item_wand", "item_scythe", "item_spear", "item_orb", "item_blossom", "item_aetherblade", "item_auroratwin", "item_iceaxe", "item_moonstaff", "item_book", "item_fan", "item_umbrella", "item_feather", "item_hammer", "item_dagger", "item_crossbolt", "item_snowglobe"), color("helditem.tint", "#8fc4ff"), slider("helditem.tintstrength", 0, 0, 100));
+        module("helditem", "cosmetics", choice("helditem.design", "item_aetherblade", "tidebreaker", "item_lantern", "item_staff", "item_katana", "item_torch", "item_rose", "item_wand", "item_scythe", "item_spear", "item_orb", "item_blossom", "item_aetherblade", "item_auroratwin", "item_iceaxe", "item_moonstaff", "item_book", "item_fan", "item_umbrella", "item_feather", "item_hammer", "item_dagger", "item_crossbolt", "item_snowglobe", "item_dragonblade", "item_trident", "item_guitar", "item_neonblade"), color("helditem.tint", "#8fc4ff"), slider("helditem.tintstrength", 0, 0, 100));
         // Hüte auf Mobs (nur bei dir): benannte, alle Tiere oder alle; eigene Größe und Einfärbung
         module("mobcosmetics", "cosmetics", choice("mobcosmetics.mobs", "named", "named", "animals", "all"), choice("mobcosmetics.hat", "crown", "crown", "halo", "catears", "foxears",
             "bandana", "pumpkinwitch", "voidcap", "limeslime", "springfruit", "stoneguard", "desertmask", "deepsea", "bearcap", "rustplate", "capybara", "chicken", "frogking",
-            "sheep", "wizard", "mushroom", "headphones", "cowboy", "astronaut", "hat_aetheris", "hat_aurorahalo", "hat_beanie", "hat_visor", "hat_frostcrown", "hat_horns", "hat_antlers", "hat_samurai", "hat_tophat", "hat_flowers", "hat_wolf", "hat_planet"), slider("mobcosmetics.size", 100, 50, 200),
+            "sheep", "wizard", "mushroom", "headphones", "cowboy", "astronaut", "hat_aetheris", "hat_aurorahalo", "hat_beanie", "hat_visor", "hat_frostcrown", "hat_horns", "hat_antlers", "hat_samurai", "hat_tophat", "hat_flowers", "hat_wolf", "hat_planet", "hat_kitsune", "hat_oni", "hat_nekohelm", "hat_valkyrie"), slider("mobcosmetics.size", 100, 50, 200),
             color("mobcosmetics.tint", "#ffd23f"), slider("mobcosmetics.tintstrength", 0, 0, 100));
         module("aura", "cosmetics", choice("aura.style", "stars", "stars", "snow", "orbit", "embers", "runes", "hearts", "galaxy", "bubbles", "petals", "lightning", "rings", "aetheris", "starcrown", "comets", "constellation", "halolight", "vortex", "wisps", "feathers", "pulse"), color("aura.color", "#dff3fb"), color("aura.color2", "#4be0b0"));
         module("armorfx", "cosmetics", choice("armorfx.style", "glow", "glow", "heartbeat", "energy", "glint", "shimmer", "wave", "rainbow", "frost", "ember", "duo"), color("armorfx.color", "accent"),
@@ -440,7 +441,7 @@ public final class Catalog {
         module("scoreboardhp", "extra", toggle("scoreboardhp.fixmax", true));
         module("optimizations", "extra", choice("optimizations.mode", "low", "low", "medium", "ultra"), slider("optimizations.distance", 64, 16, 128), slider("optimizations.optview", 12, 4, 32), toggle("optimizations.optcull", true), toggle("optimizations.optfx", true));
         module("sounds", "extra", slider("sounds.explosions", 40, 0, 100), slider("sounds.hits", 100, 0, 100), slider("sounds.steps", 100, 0, 100));
-        module("customfont", "extra", choice("customfont.weight", "medium", "medium", "bold"));
+        module("customfont", "extra", choice("customfont.weight", "bold", "bold", "medium"));
         module("cursor", "extra", choice("cursor.style", "arrow", "arrow", "dot", "ring", "cross"), color("cursor.color", "accent"), slider("cursor.size", 14, 8, 32));
         // Fast Swap: eine Taste je PvP-Gegenstand (Swaps.ITEMS), dazu „back“ = zuletzt gewähltes Fach
         module("fastswap", "extra", Stream.of("back", "sword", "axe", "mace", "spear", "trident", "pickaxe", "pearl", "gapple", "egapple", "chorus", "potion", "drink", "xpbottle", "windcharge", "bow", "crossbow", "snowball", "rod", "cobweb", "waterbucket", "lavabucket", "flint", "obsidian", "crystal", "anchor", "glowstone", "blocks", "firework", "totem", "shield")
@@ -472,6 +473,7 @@ public final class Catalog {
         module("jumps", "hud", color("jumps.color", "accent"));
         module("fpsgraph", "hud", color("fpsgraph.color", "accent"));
         module("speeddial", "hud", color("speeddial.color", "accent"));
+        module("macehelper", "hud", color("macehelper.color", "#5fe08c"), color("macehelper.tagback", "#0b0c0f"), slider("macehelper.opacity", 55, 0, 100));
         module("discord", "extra", toggle("discord.server", false), toggle("discord.modules", true), toggle("discord.playtime", true));
 
         // Im Chat verschobene Anzeigen (Promille der Bildschirmgröße, -1 = Standard); erscheint nicht im Menü

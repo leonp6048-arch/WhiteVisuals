@@ -16,6 +16,8 @@ final class PostShader {
     private final String name;
     private NativeImageBackedTexture params;
     private boolean broken;
+    /** Zuletzt hochgeladene Werte: Hochladen in eine Textur, die die Grafikkarte gerade liest, lässt das Bild stocken */
+    private int[] sent;
 
     private final Identifier id;
 
@@ -37,9 +39,11 @@ final class PostShader {
                 params = new NativeImageBackedTexture("whitevisuals " + name, Math.max(8, values.length), 1, true);
                 client.getTextureManager().registerTexture(Identifier.of("whitevisuals", "textures/effect/" + name + "_params.png"), params);
             }
+            if (java.util.Arrays.equals(sent, values)) return true;
             NativeImage image = params.getImage();
             for (int i = 0; i < values.length; i++) image.setColorArgb(i, 0, 0xFF000000 | values[i]);
             params.upload();
+            sent = values.clone();
             return true;
         } catch (RuntimeException error) {
             fail(error);

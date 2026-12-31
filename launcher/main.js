@@ -141,6 +141,7 @@ function snapshot() {
     updates,
     canSend: Boolean(release.server),
     profile: profile.read(mc.instanceDir(settings.gameDir)),
+    steve: profile.steve([settings.gameDir, mc.defaultGameDir()]),
     account: { state: session.state, me: session.me, beta: session.beta, mayPlay: account.mayPlay(session.me) },
     server: release.server,
     ms: { setUp: Boolean(release.msClientId), pending: msLogin && !msLogin.cancelled ? { userCode: msLogin.userCode, url: msLogin.url } : null },
@@ -187,7 +188,12 @@ handle('chooseDir', async () => {
 });
 handle('open', async (key) => {
   if (!Object.hasOwn(mc.FOLDERS, key)) return { error: 'noFolder' };
-  const target = path.join(settings.gameDir, mc.FOLDERS[key]);
+  const instance = mc.instanceDir(settings.gameDir, settings.version);
+  const base = key === 'game' && !fs.existsSync(instance) ? settings.gameDir : instance;
+  const target = path.join(base, mc.FOLDERS[key]);
+  if (key === 'logs' && !fs.existsSync(target)) {
+    return (await shell.openPath(fs.existsSync(logFile()) ? logFile() : app.getPath('userData'))) ? { error: 'noFolder' } : { ok: true };
+  }
   if (!fs.existsSync(target) || !fs.statSync(target).isDirectory()) return { error: 'noFolder' };
   return (await shell.openPath(target)) ? { error: 'noFolder' } : { ok: true };
 });

@@ -551,6 +551,84 @@
       for (const [a, s, c] of [[20, 2.4, '#5fb8ff'], [140, 1.8, '#4be0b0'], [250, 3, '#20262e']]) parts.push(box([-s, 13.3 - s, 11.8 - s], [s, 13.3 + s, 11.8 + s], mat(c, { grain: 16, top: 1.25 }), { rot: [['y', a, [0, 0, 0]], ['z', 16, [0, 13, 0]]] }));
       return parts;
     },
+    hat_kitsune: () => { // Fuchsmaske: gewölbtes Porzellan mit roter Bemalung, Ohren, Kordeln und Glöckchen
+      const porcelain = (seed, paint) => mat('#fbf7f0', { grain: 3, edge: 0.93, seed, over: (f, x, y, w, h) => (f === 'front' && paint ? paint(...centred(x, y, w, h).map((v) => v / 2)) : null) });
+      const red = '#d8283a';
+      const face = (x, y) => { // Augen schräg, rote Striche, Stirnzeichen
+        const ax = Math.abs(x), slant = y - 1.2 - (ax - 3.6) * 0.45;
+        if (ax > 1.6 && ax < 6 && Math.abs(slant) < 0.55) return '#1a1418';
+        if (ax > 1.4 && ax < 7 && slant >= 0.55 && slant < 1.15) return red;
+        if (ax > 4.6 && ax < 7.4 && Math.abs(y + 2 + (ax - 6) * 0.4) < 0.4) return red;
+        if (ax > 4.6 && ax < 7 && Math.abs(y + 3.6 + (ax - 6) * 0.4) < 0.35) return red;
+        return Math.hypot(x * 1.3, y - 5.2) < 1.2 && Math.hypot(x * 1.3, y - 5.9) > 0.8 ? red : ax < 0.35 && y > 6.4 ? '#e8b84a' : null;
+      };
+      return [
+        box([-8, -4, 8.4], [8, 8, 10], porcelain(1, face), { res: 2 }), box([-6.4, 8, 8.4], [6.4, 9.6, 9.8], porcelain(2), { res: 2 }), box([-6, -6.4, 8.4], [6, -4, 9.8], porcelain(3), { res: 2 }),
+        box([-2.6, -4.6, 10], [2.6, -0.2, 12.4], porcelain(4), { res: 2 }), box([-1.8, -4.2, 12.4], [1.8, -1, 14.2], porcelain(5), { res: 2 }), box([-0.8, -1.8, 14.2], [0.8, -0.8, 14.8], mat('#1a1418', { edge: 1 }), { res: 2 }),
+        box([-2, -4.5, 12.2], [2, -4.1, 14], mat(red), { res: 2 }),
+        ...both((s) => [
+          ...curve([[s * 5.2, 7.6, 9, 2.6], [s * 6.2, 11.4, 8.9, 2], [s * 7.4, 15.4, 8.4, 0.1]], (t, f, x, y, w) => (f === 'front' && Math.abs(x - w / 2 + 0.5) < w * 0.26 && t < 0.8 ? red : '#fbf7f0'), { flat: 0.42, grain: 3 }),
+          box([s * 8.5 - 0.4, 1.4, -8.6], [s * 8.5 + 0.4, 2.6, 9], mat('#b81e30', { grain: 18 })),
+          ...curve([[s * 9, 1.6, 7.6, 0.4], [s * 9.8, -2.4, 8, 0.36], [s * 9.4, -6.4, 7.6, 0.36]], (t) => (Math.floor(t * 14) % 2 ? '#e84a5a' : '#b81e30'), { steps: 2 }),
+          box([s * 9.4 - 0.9, -8.2, 6.7], [s * 9.4 + 0.9, -6.4, 8.5], gold(6), { res: 2 }), box([s * 9.4 - 0.5, -10.4, 7.2], [s * 9.4 + 0.5, -8.2, 8], mat('#e84a5a', { grain: 26 }), { res: 2 }),
+        ]),
+        box([-8.6, 1.4, -9.3], [8.6, 2.6, -8.5], mat('#b81e30', { grain: 18 })),
+      ];
+    },
+    hat_oni: () => { // Oni-Halbmaske: roter Lack, Goldzähne, Hörner aus der Stirn
+      const lack = (seed) => mat('#a3121f', { grain: 5, edge: 0.7, top: 1.35, seed, over: (f, x, y, w, h) => (f === 'front' && noise(x, y, seed) > 0.96 ? '#d8404a' : null) });
+      const tooth = (x, y, up, tall = 2.6) => curve([[x, y, 11.6, 0.7], [x * 1.04, y + up * tall * 0.6, 12, 0.5], [x * 1.08, y + up * tall, 11.8, 0.08]], (t) => blend(t, '#c98f24', '#ffe08a', '#fffbe6'), { steps: 2 });
+      return [
+        box([-8.6, -8.4, 8.3], [8.6, -1, 10], lack(1), { res: 2 }), box([-6.4, -7.6, 10], [6.4, -5.8, 11.4], lack(2), { res: 2 }), box([-6.4, -3, 10], [6.4, -1.2, 11.6], lack(3), { res: 2 }),
+        box([-5.8, -5.8, 10], [5.8, -3, 10.4], mat('#12060a', { edge: 1 })), box([-1.8, -1.4, 10], [1.8, 1.2, 12.6], lack(4), { res: 2 }), ...mirrorX(box([0.5, -1.1, 12.6], [1.3, -0.4, 12.8], mat('#12060a', { edge: 1 }))),
+        ...[-4.6, -2.6, -0.9, 0.9, 2.6, 4.6].flatMap((x) => [...tooth(x, -3, -1, Math.abs(x) > 4 ? 3.4 : 1.5), ...(Math.abs(x) > 2 && Math.abs(x) < 4 ? tooth(x, -5.8, 1, 3) : [])]),
+        ...both((s) => [
+          box([s * 9.2 - 0.7, -7.4, -4], [s * 9.2 + 0.7, -1.6, 9], lack(7), { res: 2 }), box([s * 9.6 - 0.7, -5.4, -1.4], [s * 9.6 + 0.7, -3.4, 0.6], gold(8), { res: 2 }),
+          ...curve([[s * 2.6, -1.8, 10.6, 0.5], [s * 5.2, -0.6, 11, 0.45], [s * 7.8, -1.6, 10.4, 0.2]], (t) => blend(t, '#ffe08a', '#c98f24'), { steps: 2 }),
+          ...curve([[s * 4.6, 6.4, 8, 2], [s * 5.8, 10.6, 10.6, 1.6], [s * 6.4, 15, 11.2, 1], [s * 5.4, 19.4, 9.4, 0.08]], (t, f) => shade(blend(t, '#2a0a0e', '#7a1420', '#e8b04a', '#fff3c0'), Math.sin(t * 60) > 0.6 && t < 0.7 ? 0.6 : f === 'front' ? 1.15 : 1), { steps: 4 }),
+        ]),
+        ...ring(6, 8, 8.5, 1, mat('#1c1418', { grain: 9, over: (f, x, y, w) => (f !== 'up' && f !== 'down' && y === 0 ? '#c98f24' : null) })),
+        box([-1.6, 5.4, 9.3], [1.6, 8.6, 10.4], gem('#ff4a3c'), { res: 2, rot: [['z', 45, [0, 7, 0]]] }),
+      ];
+    },
+    hat_nekohelm: () => { // Motorradhelm mit Katzenohren und leuchtendem Visier
+      const shell = (seed, paint) => mat('#14161e', { grain: 3, edge: 0.75, top: 1.6, seed, over: paint || null });
+      const neon = (x, w) => mix(rgb('#ff4fc4'), rgb('#35e6ff'), x / Math.max(1, w - 1));
+      const glass = mat('#0b1020', { grain: 2, edge: 1, over: (f, x, y, w, h) => {
+        if (f !== 'front') return '#0b1020';
+        const [cx, cy] = centred(x, y, w, h).map((v) => v / 2), eye = Math.abs(Math.abs(cx) - 3.8);
+        if (y === 0 || y === h - 1) return neon(x, w);
+        if (eye < 1.9 && Math.abs(cy - 0.9 + eye * 0.62) < 0.55) return '#9ffcff'; // Augen ^ ^
+        return (x + y) % 11 < 2 ? '#1c2748' : null;
+      } });
+      return [
+        box([-9, 5.4, -9], [9, 9.4, 9.4], shell(1), { res: 1 }), box([-7.6, 9.4, -7.6], [7.6, 10.8, 7.8], shell(2)), box([-9.6, -7, -9.6], [9.6, 5.4, -8.4], shell(3)),
+        ...mirrorX(box([8.4, -7, -8.4], [9.8, 5.4, 8.6], shell(4, (f, x, y, w, h) => (f === 'east' && Math.abs(y - h * 0.55) < 1 ? neon(x, w) : null)))),
+        box([-9, -8.4, 6], [9, -4.4, 10.6], shell(5, (f, x, y, w) => (f === 'front' && y === 1 && x % 3 ? neon(x, w) : null))), box([-8.6, -4.4, 8.6], [8.6, 5.4, 10.4], glass, { res: 2 }),
+        box([-0.7, 10.6, -7], [0.7, 11.4, 7.4], mat('#ff4fc4', { edge: 1, over: (f, x, y, w, h) => (f === 'up' ? mix(rgb('#ff4fc4'), rgb('#35e6ff'), y / h) : null) })),
+        ...both((s) => [
+          ...curve([[s * 5.4, 8.6, 0.6, 3.4], [s * 6.2, 12.4, 0.6, 2.5], [s * 7.4, 16.8, 0.2, 0.12]], (t, f, x, y, w) => {
+            const rim = Math.abs(Math.abs(x - w / 2 + 0.5) - w * 0.32) < 0.8;
+            return f === 'front' && t < 0.86 ? (rim ? blend(t, '#ff4fc4', '#35e6ff') : Math.abs(x - w / 2 + 0.5) < w * 0.3 ? '#2a1436' : '#14161e') : '#1a1d28';
+          }, { flat: 0.4, grain: 3 }),
+          box([s * 10.2 - 0.6, -2.6, -2.6], [s * 10.2 + 0.6, 2.6, 2.6], mat('#262a38', { over: (f, x, y, w, h) => { const d = Math.hypot(...centred(x, y, w, h)) / 2; return f === (s > 0 ? 'east' : 'west') ? (d > 1.5 && d < 2.2 ? '#35e6ff' : d < 0.7 ? '#ff4fc4' : null) : null; } }), { res: 2 }),
+        ]),
+      ];
+    },
+    hat_valkyrie: () => { // Walkürenreif: goldener Reif mit Edelstein und Schwingen an den Schläfen
+      const feather = (s, i, row) => {
+        const a = 0.35 + i * 0.27 + row * 0.12, long = (row ? 6.4 : 10.4) - i * (row ? 0.6 : 0.9), x = s * (9.4 + row * 0.5), y = 5.4 - i * 0.9, z = 2.6 - i * 0.7;
+        return curve([[x, y, z, 0.5], [x + s * 1.8, y + Math.cos(a) * long * 0.5, z - Math.sin(a) * long * 0.5, 1.25], [x + s * 2.4, y + Math.cos(a) * long, z - Math.sin(a) * long, 0.12]],
+          (t, f, u, v, w) => (Math.abs(u - w / 2 + 0.5) < 0.6 ? '#ffe9a8' : row ? blend(t, '#ffffff', '#fff6dc', '#ffd66a') : blend(t, '#ffffff', '#eaf4ff', '#a9cdf5')), { flat: 0.22, ref: [1, 0, 0], steps: 3, grain: 4 });
+      };
+      return [
+        ...ring(5, 7.4, 8.5, 0.9, gold(1)), ...ring(7.4, 7.9, 8.6, 1.1, mat('#fff1a0', { edge: 1 })), ...ring(4.5, 5, 8.6, 1.1, mat('#b8860b', { edge: 1 })),
+        ...curve([[-4.4, 6.6, 9.8, 0.6], [-2.4, 9, 10, 0.7], [0, 12.4, 9.8, 0.1]], (t) => blend(t, '#c98f24', '#ffe27a', '#fffbe6'), { flat: 0.6 }), ...curve([[4.4, 6.6, 9.8, 0.6], [2.4, 9, 10, 0.7], [0, 12.4, 9.8, 0.1]], (t) => blend(t, '#c98f24', '#ffe27a', '#fffbe6'), { flat: 0.6 }),
+        box([-1.7, 5, 9.4], [1.7, 8.4, 10.9], gem('#4fc4ff'), { res: 2, rot: [['z', 45, [0, 6.7, 0]]] }),
+        ...both((s) => [...Array.from({ length: 6 }, (_, i) => feather(s, i, 0)).flat(), ...Array.from({ length: 5 }, (_, i) => feather(s, i, 1)).flat(),
+          box([s * 9.9 - 0.8, 3, 0.8], [s * 9.9 + 0.8, 7, 4.8], gold(3), { res: 2 }), box([s * 10.8 - 0.4, 4, 1.8], [s * 10.8 + 0.4, 6, 3.8], gem('#4fc4ff'), { res: 2 })]),
+      ];
+    },
   };
 
   /* ---------- Rucksäcke ---------- */
@@ -658,6 +736,74 @@
       if (Math.hypot(x - 3, y + 3) < 2) return '#fff2c0';
       return d > -9 && d < 5 && Math.abs(e) < 1.4 * (1 - (5 - d) / 14) + 0.2 ? '#ff9a4a' : noise(Math.round(x * 3), Math.round(y * 3), 7) > 0.96 ? '#ffffff' : null;
     }),
+    pack_babydragon: () => { // kleiner Drache klammert sich an den Rücken und schaut über die Schulter
+      const skin = (seed) => mat('#2fae8f', { grain: 9, edge: 0.84, top: 1.2, seed, over: (f, x, y) => (f !== 'front' && (x + (y % 2) * 2) % 4 === 0 && y % 2 === 0 ? '#238a74' : null) });
+      const belly = mat('#f4e6b8', { grain: 5, over: (f, x, y) => (y % 3 === 2 ? '#d8c288' : null) }), green = (t) => blend(t, '#2fae8f', '#238a74', '#1a6658');
+      const eye = mat('#ffffff', { edge: 1, grain: 0, over: (f, x, y, w, h) => { const [a, b] = centred(x, y, w, h); return a > -1.6 && a < 0.8 && b > 0.4 && b < 1.8 ? '#ffffff' : Math.hypot(a, b) < 2.4 ? '#141a22' : '#ffd84a'; } });
+      return [
+        box([-5, -7, -7.6], [5, 5, -1], skin(1), { res: 2 }), box([-4, -8, -6.6], [4, -7, -1.6], skin(2)), box([-4, 5, -6.6], [4, 6, -1.6], skin(3)), box([-3.4, -6, -8.1], [3.4, 4, -7.6], belly, { res: 2 }),
+        box([-5.4, 6, -9.4], [5.4, 14, -1], skin(4), { res: 2 }), box([-4.4, 14, -8.4], [4.4, 15, -2], skin(5)), box([-3.6, 6.4, -12], [3.6, 10, -9.4], skin(6), { res: 2 }), box([-3, 5.8, -11.4], [3, 6.4, -6], belly, { res: 2 }),
+        ...both((s) => [
+          box([s * 1.7 - 0.4, 9, -12.2], [s * 1.7 + 0.4, 9.6, -12], mat('#124a40', { edge: 1 })), box([s * 3.6 - 1.4, 9.8, -9.8], [s * 3.6 + 1.4, 12.8, -9.4], eye, { res: 2 }),
+          ...curve([[s * 3.4, 14, -4.6, 1.2], [s * 4.8, 17, -3.8, 0.9], [s * 5, 20, -5, 0.08]], (t) => blend(t, '#b88a3a', '#ffe6a0', '#ffffff')), // Hörner
+          ...curve([[s * 5, 10, -4.6, 1.3], [s * 8, 11.6, -4.2, 1.1], [s * 10.4, 11, -4.6, 0.1]], (t) => blend(t, '#2fae8f', '#ffb37a'), { flat: 0.4 }), // Ohren
+          ...curve([[s * 4.6, 2.4, -3, 1.3], [s * 7.4, 1.4, -1.4, 1.2], [s * 7.6, 0.4, 1, 1.1]], green, {}), ...curve([[s * 4.2, -5.4, -3, 1.7], [s * 6.8, -6.4, -2, 1.5], [s * 7, -7.4, 0.6, 1.2]], green, {}), // Arme, Beine
+          ...[0, 1, 2].flatMap((i) => curve([[s * 4.4, 3, -6.6, 0.45], [s * (9.4 + i * 1.2), 8.6 - i * 3.4, -9.6, 0.4], [s * (14.6 - i * 1.8), 8.4 - i * 5, -9.4, 0.1]], (t) => blend(t, '#238a74', '#1a6658'), { steps: 3 })), // Flügelknochen
+          ...[0, 1].flatMap((i) => curve([[s * 5, 2.6 - i * 0.8, -7, 0.5], [s * 9, 6 - i * 3.6, -9.2, 2], [s * (12.6 - i * 1.6), 5 - i * 5, -9.2, 1.7], [s * (13.4 - i * 2), 3.4 - i * 4.6, -9.2, 0.2]], (t) => blend(t, '#ff9a5a', '#ffb37a', '#ffd6a0'), { flat: 0.1 })), // Flughaut
+        ]),
+        ...curve([[0, -6.6, -5, 2], [2.6, -10.4, -6.6, 1.5], [6.4, -11.4, -6.4, 1], [9.4, -8.6, -6, 0.6], [9.6, -5.8, -6, 0.3]], green, {}), ...curve([[9.6, -6.4, -6, 0.3], [9.8, -4.4, -6, 1.6], [10.4, -2, -6, 0.08]], (t) => blend(t, '#ff9a5a', '#ffd6a0'), { flat: 0.3 }), // Schwanz
+      ];
+    },
+    pack_jet: () => { // Düsenrucksack: zwei Tanks, Leitungen, Anzeige und Flammen
+      const shell = (seed) => mat('#e4e9f0', { grain: 4, edge: 0.82, top: 1.1, seed, over: (f, x, y, w, h) => (y > h * 0.62 && y < h * 0.74 ? '#ff5a2a' : y === Math.floor(h * 0.3) ? '#8f9aa8' : (x === 1 || x === w - 2) && y % 6 === 1 ? '#8f9aa8' : null) });
+      const steel = (seed) => mat('#3a424e', { grain: 8, seed });
+      const fire = (t) => blend(t, '#eaffff', '#7fe4ff', '#3a8cff', '#7a4aff');
+      const screen = mat('#0a141c', { edge: 1, over: (f, x, y, w, h) => (f !== 'back' ? '#262d38' : y === h - 2 ? '#1c3a44' : y > h - 2 - (2 + ((x * 7) % 5)) && x % 2 ? '#4dffc8' : null) });
+      return [
+        box([-3, -6, -5.6], [3, 8, 0], steel(1), { res: 2 }), box([-2.4, 1.6, -6.2], [2.4, 6, -5.6], screen, { res: 2 }), box([-1.2, -2.4, -6.4], [1.2, 0, -5.6], gem('#ff5a2a'), { res: 2 }), box([-6, 4.4, -1.6], [6, 6.2, 0], steel(2)), box([-6, -4.6, -1.6], [6, -2.8, 0], steel(3)),
+        ...both((s) => [
+          box([s * 5.8 - 2.8, -6, -7], [s * 5.8 + 2.8, 7, -1.4], shell(4), { res: 2 }), box([s * 5.8 - 2, -5.6, -7.6], [s * 5.8 + 2, 6.6, -0.8], shell(5), { res: 2 }), box([s * 5.8 - 2, 7, -6.2], [s * 5.8 + 2, 8.6, -2.2], mat('#ff5a2a', { grain: 5 }), { res: 2 }), box([s * 5.8 - 1, 8.6, -5.2], [s * 5.8 + 1, 9.8, -3.2], steel(6), { res: 2 }),
+          box([s * 5.8 - 1.7, -7.4, -5.9], [s * 5.8 + 1.7, -6, -2.5], steel(7), { res: 2 }), box([s * 5.8 - 2.4, -9.4, -6.6], [s * 5.8 + 2.4, -7.4, -1.8], mat('#59636f', { grain: 8, over: (f, x, y, w, h) => (y === h - 1 && f !== 'down' ? '#ffb27a' : f === 'down' ? '#7fe4ff' : null) }), { res: 2 }),
+          ...curve([[s * 5.8, -9.2, -4.2, 1.7], [s * 5.8, -13, -4.4, 1.5], [s * 5.8, -18, -4.8, 0.08]], fire, { grain: 2 }), ...curve([[s * 5.8, -9.2, -4.2, 0.9], [s * 5.8, -11.4, -4.3, 0.8], [s * 5.8, -14.4, -4.6, 0.06]], () => '#ffffff', { grain: 0 }),
+          ...curve([[s * 2.4, 6.6, -4.4, 0.5], [s * 3.4, 9.6, -5, 0.5], [s * 5.8, 9.4, -4.2, 0.5]], (t) => (Math.floor(t * 12) % 2 ? '#ff8a4a' : '#c43a14'), { steps: 4 }),
+          box([s * 9.4 - 0.4, -4, -6.6], [s * 9.4 + 0.4, 3.4, -3], mat('#ff5a2a', { grain: 5, over: (f, x, y) => (y === 0 ? '#ffffff' : null) }), { res: 2, rot: [['z', s * -10, [s * 9, 0, 0]]] }),
+        ]),
+      ];
+    },
+    pack_katanas: () => { // zwei gekreuzte Katanas in Lackscheiden mit Seidenkordel
+      const blade = (s, z, tone, cord) => {
+        const at = (k, r) => [s * (-11 + 22 * k), -11 + 25 * k, z - Math.sin(k * Math.PI) * 0.9, r];
+        return [
+          ...curve([at(0, 0.9), at(0.2, 1.15), at(0.4, 1.2), at(0.66, 1.2)], (t, f, x) => (t < 0.05 || t > 0.96 ? '#e2ae3c' : Math.abs(t - 0.62) < 0.07 ? (x % 2 ? cord : '#ffffff') : x === 1 ? mix(rgb(tone), [255, 255, 255], 0.35) : tone), { grain: 3, flat: 0.7 }),
+          ...curve([at(0.655, 2.3), at(0.685, 2.3)], (t, f, x, y, w) => (x === 0 || x === w - 1 ? '#fff0a8' : '#c98f24'), { steps: 1, flat: 0.9 }),
+          ...curve([at(0.685, 0.85), at(0.82, 0.9), at(0.97, 0.8)], (t, f, x, y) => ((x + Math.floor(t * 26)) % 4 < 2 ? cord : '#15131a'), { grain: 5 }), ...curve([at(0.965, 1), at(1, 0.9)], () => '#e2ae3c', { steps: 1 }),
+          ...curve([at(0.6, 0.4).map((v, i) => (i === 2 ? v - 1 : v)), [s * 4.6, -2, z - 2, 0.35], [s * 5.4, -6.4, z - 1.8, 0.35]], (t) => (Math.floor(t * 12) % 2 ? cord : '#ffffff'), { steps: 3 }), box([s * 5.4 - 0.7, -9.4, z - 2.4], [s * 5.4 + 0.7, -6.4, z - 1.2], mat(cord, { grain: 28 }), { res: 2 }),
+        ];
+      };
+      return [...blade(1, -2.2, '#16161e', '#d8283a'), ...blade(-1, -4.8, '#5a0f1c', '#e8b84a'), box([-2.2, -1.4, -6.6], [2.2, 3, -0.4], mat('#1c1a22', { grain: 7, over: (f, x, y, w, h) => { const d = Math.hypot(...centred(x, y, w, h)) / 2; return f === 'back' && d > 1 && d < 1.6 ? '#e2ae3c' : null; } }), { res: 2, rot: [['z', 45, [0, 0.8, 0]]] })];
+    },
+    pack_panda: () => { // Plüschpanda mit Schal und Bambus
+      const white = (seed) => mat('#f6f4f0', { grain: 11, edge: 0.9, seed }), black = (seed) => mat('#1e1f26', { grain: 16, edge: 0.85, top: 1.4, seed });
+      const face = mat('#f6f4f0', { grain: 8, edge: 0.92, over: (f, x, y, w, h) => {
+        if (f !== 'back') return null;
+        const [cx, cy] = centred(x, y, w, h).map((v) => v / 2), ax = Math.abs(cx);
+        if (Math.hypot(ax - 2.5, cy - 0.9) < 0.42) return '#ffffff';
+        if (Math.hypot(ax - 2.7, cy - 0.5) < 0.95) return '#0c0d12';
+        if (Math.hypot((ax - 3) * 0.95 + (cy - 0.3) * 0.35, cy - 0.3) < 1.9) return '#2a2b34';
+        if (Math.hypot(ax - 4.7, (cy + 2) * 1.3) < 0.9) return '#ffb3c4';
+        return null;
+      } });
+      return [
+        box([-5.6, -9, -7.4], [5.6, 1.4, -0.4], white(1), { res: 2 }), box([-4.6, -10, -6.4], [4.6, -9, -1.2], white(2)), box([-5.9, -1.6, -7.7], [5.9, 1.6, -0.2], black(3), { res: 2 }),
+        box([-6.4, 2.4, -8.4], [6.4, 11, -0.6], face, { res: 2 }), box([-5.4, 11, -7.4], [5.4, 12, -1.4], white(4), { res: 2 }), box([-1.9, 4, -9.4], [1.9, 6.4, -8.4], white(5), { res: 2 }), box([-0.8, 5.6, -9.9], [0.8, 6.5, -9.4], mat('#14151b', { edge: 1 }), { res: 2 }), box([-0.2, 4.5, -9.6], [0.2, 5.6, -9.4], mat('#14151b', { edge: 1 }), { res: 2 }),
+        ...ring(1.2, 3, 5.2, 0.9, mat('#e83a4e', { grain: 14, over: (f, x) => (x % 5 === 0 ? '#ffffff' : null) })).map((p) => ({ ...p, from: [p.from[0], p.from[1], p.from[2] - 4], to: [p.to[0], p.to[1], p.to[2] - 4.6] })), box([2.4, -3.4, -9.4], [4.8, 1.6, -8.4], mat('#e83a4e', { grain: 14, over: (f, x, y, w, h) => (y > h - 3 ? '#ffffff' : null) }), { res: 2 }),
+        ...both((s) => [
+          box([s * 5.2 - 1.9, 10.2, -5], [s * 5.2 + 1.9, 13.6, -3], black(6), { res: 2 }), ...curve([[s * 5.4, 0, -4, 1.9], [s * 7.6, -3, -5.6, 1.9], [s * 5, -5, -8.2, 1.6]], () => '#1e1f26', { grain: 16 }),
+          box([s * 4 - 2, -10.2, -10.4], [s * 4 + 2, -6.2, -5], mat('#1e1f26', { grain: 16, top: 1.4, over: (f, x, y, w, h) => { const [a, b] = centred(x, y, w, h).map((v) => v / 2); return f === 'back' && (Math.hypot(a, b + 0.5) < 0.9 || [-1, 0, 1].some((k) => Math.hypot(a - k, b - 1.1 + Math.abs(k) * 0.3) < 0.4)) ? '#ffb3c4' : null; } }), { res: 2 }),
+        ]),
+        ...curve([[-6.4, -7.4, -9.4, 0.7], [0, -4.6, -10, 0.7], [7.4, 0, -9.6, 0.7]], (t) => (Math.abs((t * 5) % 1 - 0.5) < 0.08 ? '#3f7a2a' : '#8fd05a'), { grain: 5 }), ...[[7, -0.2, 0.9], [7.2, 0, 0.1], [3, -2.8, 1.5]].flatMap(([x, y, a]) => curve([[x, y, -9.8, 0.2], [x + Math.cos(a) * 1.6, y + Math.sin(a) * 1.6, -10, 0.7], [x + Math.cos(a) * 3.6, y + Math.sin(a) * 3.6, -9.8, 0.06]], () => '#5fae3a', { flat: 0.3, steps: 2 })),
+      ];
+    },
   };
 
   const DESIGNS = { ...HATS, ...PACKS };

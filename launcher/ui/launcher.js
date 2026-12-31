@@ -10,8 +10,6 @@
 
   // Startbild gleich in der zuletzt gewählten Farbe; die Einstellungen kommen erst danach aus dem Hauptprozess
   document.documentElement.dataset.theme = localStorage.getItem('theme') === 'dark' ? 'dark' : 'light';
-  // Blütenblätter (nur im hellen Modus sichtbar): Platz, Größe und Zeit je Blatt verschieden
-  $('#petals').innerHTML = Array.from({ length: 16 }, (_, i) => `<i style="left:${(i * 37 + 5) % 100}%;scale:${0.7 + (i * 7 % 10) / 14};animation-duration:${12 + i * 5 % 11}s;animation-delay:-${i * 1.9}s"></i>`).join('');
 
   let data; // Stand aus dem Hauptprozess
   let trial = {}; // angeprobte Shop-Stücke, werden nicht gespeichert
@@ -20,12 +18,20 @@
 
   const figure = $('#viewer canvas'), FRONT = 0.45;
   figure.angle = FRONT;
-  /* Die Figur trägt die Farben des Designs */
+  /* Die Figur trägt den Skin aus dem Profil, ohne eigenen Steve aus dem installierten Minecraft, davor einen selbst gemalten */
   let dressed = null;
-  function dress(theme) {
-    if (theme === dressed) return;
-    dressed = theme;
-    window.WVoxel.setSkin(window.WVoxel.core.paintSkin(theme === 'light' ? 'sakura' : 'ice'));
+  async function dress({ skin, slim }) {
+    if (!skin) [skin, slim] = [data.steve, false];
+    const key = `${slim}${skin}`;
+    if (key === dressed) return;
+    dressed = key;
+    const image = new Image();
+    if (skin) {
+      image.src = skin;
+      try { await image.decode(); } catch { skin = null; }
+      if (key !== dressed) return; // inzwischen ein anderer Skin gewählt
+    }
+    window.WVoxel.setSkin(skin ? image : window.WVoxel.core.paintSkin('steve'), Boolean(skin && slim));
   }
 
   // Dieselbe Grafik wie im Startbild, mit eigenen ids; das Schreiben beginnt mit jedem Öffnen des Start-Reiters neu
@@ -47,14 +53,6 @@
     render();
   }
 
-  /* Die helle Fläche gleitet zum gewählten Reiter */
-  function moveIndicator() {
-    const tab = $('#tabs [aria-selected="true"]');
-    if (!tab) return;
-    $('#indicator').style.height = `${tab.offsetHeight}px`;
-    $('#indicator').style.translate = `0 ${tab.offsetTop}px`;
-  }
-
   function showPage(id) {
     document.body.dataset.page = id;
     if (id !== 'cosmetics') figure.angle = FRONT;
@@ -64,7 +62,6 @@
       tab.setAttribute('aria-selected', on);
       tab.tabIndex = on ? 0 : -1;
     });
-    moveIndicator();
   }
 
   const signedIn = () => data.account.state === 'in' || data.account.state === 'checking' || data.account.state === 'offline';
@@ -75,14 +72,18 @@
     const offlineName = $('#offlineUsername');
     if (document.activeElement !== offlineName) offlineName.value = data.offlineUsername || '';
     offlineName.disabled = busy;
-    $('#version').textContent = t('l.versions', { app: data.appVersion, mod: data.modVersion });
-    $('#versions').innerHTML = data.versions.map((v) => `<button type="button" data-version="${v.id}" aria-pressed="${v.id === data.modMc}"${busy || !v.ready ? ' disabled' : ''}><b>${v.id}</b><small>${t(`l.edition.${v.edition}Text`)}</small></button>`).join('');
+    $('#versions').innerHTML = data.versions.map((v) => `<button type="button" data-version="${v.id}" title="${t(`l.edition.${v.edition}Text`)}" aria-pressed="${v.id === data.modMc}"${busy || !v.ready ? ' disabled' : ''}>${v.id}</button>`).join('');
     $('#play').disabled = busy || !ready;
     $('#playText').textContent = t(busy ? 'l.starting' : 'l.play');
-    const text = message ? t(message) : data.account.state === 'checking' ? t('l.acc.checking') : !data.account.mayPlay ? t(data.account.me ? 'l.err.noPlan' : 'l.err.signedOut') : !data.launcherFound ? t('l.err.noLauncher') : !data.modReady ? t('l.err.noBundle') : t('l.ready');
+    const text = busy ? t('l.starting') : message ? t(message) : data.account.state === 'checking' ? t('l.acc.checking') : !data.account.mayPlay ? t(data.account.me ? 'l.err.noPlan' : 'l.err.signedOut') : !data.launcherFound ? t('l.err.noLauncher') : !data.modReady ? t('l.err.noBundle') : t('l.ready');
+    $('#activeVersion').textContent = 'Minecraft ' + data.modMc;
+    $('#edition').title = t(`l.edition.${data.versions.find((v) => v.id === data.modMc)?.edition || 'lite'}Text`);
+    $('#appBuild').textContent = 'Client ' + data.appVersion;
     const status = $('#status');
+    status.dataset.state = busy ? 'working' : message && message !== 'l.started' ? 'error' : ready ? 'ready' : 'idle';
     if (status.textContent !== text) {
-      status.textContent = text;
+      status.textContent = status.title = text;
+      status.classList.toggle('long', text.length > 60);
       // Neuer Text blendet sich ein
       status.getAnimations().forEach((a) => a.cancel());
       if (!calm.matches) status.animate([{ opacity: 0, translate: '0 8px' }, { opacity: 1, translate: '0 0' }], { duration: 350, easing: 'ease-out' });
@@ -110,6 +111,10 @@
     $('#ram').max = maxRam;
     $('#ram').value = settings.ram;
     $('#ramValue').textContent = t('l.memoryValue', { n: settings.ram });
+    $('#memory').title = t('l.memoryHint');
+    $('#ramMin').textContent = t('l.memoryValue', { n: $('#ram').min });
+    $('#ramMax').textContent = t('l.memoryValue', { n: maxRam });
+    $('#ramMin').nextElementSibling.hidden = maxRam < 4;
     $('#gameDir').textContent = settings.gameDir;
     $$('#langs button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.id === settings.lang));
     $$('#themes button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.id === settings.theme));
@@ -150,6 +155,7 @@
   }
 
   function renderProfile() {
+    dress(data.profile);
     const { avatar, banner, skin, slim } = data.profile, face = $('#profileFace');
     face.dataset.src = avatar || skin || '';
     drawFace(face, avatar || skin, !avatar);
@@ -263,12 +269,6 @@
     if (shop.key !== shopKey()) { loadShop(); return; }
     const local = shop.source === 'installed', rows = local ? shop.mods : shop.hits;
     $$('#wsSources button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.source === shop.source));
-    const versions = data.versions.map((v) => `<button type="button" data-version="${v.id}" aria-pressed="${v.id === data.modMc}"${busy || !v.ready ? ' disabled' : ''}>${v.id}</button>`).join('');
-    if ($('#wsVersions').innerHTML !== versions) {
-      const focused = document.activeElement?.closest('#wsVersions button')?.dataset.version;
-      $('#wsVersions').innerHTML = versions;
-      if (focused) $(`#wsVersions [data-version="${focused}"]`)?.focus({ preventScroll: true });
-    }
     $('#wsSearch').hidden = local;
     $('#wsFolder').hidden = !local;
     $('#wsMore').hidden = local || !shop.more;
@@ -350,7 +350,6 @@
     document.documentElement.lang = I18N.set(settings.lang);
     document.documentElement.dataset.theme = settings.theme;
     localStorage.setItem('theme', settings.theme);
-    dress(settings.theme);
     $$('[data-i18n]').forEach((el) => (el.textContent = t(el.dataset.i18n)));
     $$('[data-i18n-ph]').forEach((el) => (el.placeholder = t(el.dataset.i18nPh)));
     $$('[data-i18n-aria]').forEach((el) => el.setAttribute('aria-label', t(el.dataset.i18nAria)));
@@ -363,7 +362,6 @@
     renderAccount();
     renderFriends();
     renderShop();
-    moveIndicator(); // Reiterbreiten ändern sich mit der Sprache
     if (key) $(`button${key}`)?.focus({ preventScroll: true });
   }
 
@@ -377,22 +375,29 @@
   }
 
   async function play() {
+    if (busy || $('#play').disabled) return;
     const username = $('#offlineUsername').value.trim();
     if (!/^[A-Za-z0-9_]{3,16}$/.test(username)) { toast(t('l.err.badName')); return; }
-    data = await api.save({ offlineUsername: username });
     busy = true;
     message = null;
     showProgress(0);
     renderHome();
-    const result = await api.play();
-    busy = false;
-    $('#progress').hidden = true;
-    message = result.ok ? 'l.started' : `l.err.${result.error}`;
-    data = await api.state();
-    renderHome();
+    try {
+      data = await api.save({ offlineUsername: username });
+      const result = await api.play();
+      message = result.ok ? 'l.started' : 'l.err.' + result.error;
+      data = await api.state();
+    } catch (error) {
+      console.error('Launch failed', error);
+      message = 'l.err.actionFailed';
+    } finally {
+      busy = false;
+      $('#progress').hidden = true;
+      renderHome();
+    }
   }
 
-  document.addEventListener('click', async (e) => {
+  async function handleClick(e) {
     const button = e.target.closest('button');
     if (shop.pick && !e.target.closest('.mod-pick, [data-mod="versions"]')) { shop.pick = null; renderShop(); }
     if (!button || button.disabled) return;
@@ -401,7 +406,10 @@
     if (page) { showPage(page); if (page === 'friends') lastPoll = 0; if (page === 'workshop') { shop.key = null; renderShop(); } }
     else if (source) { shop.source = source; $('#workshop').scrollTop = 0; renderShop(); }
     else if (mod) await modAction(mod, value);
-    else if (button.id === 'wsMore') { button.disabled = true; await loadShop(true); button.disabled = false; }
+    else if (button.id === 'wsMore') {
+      button.disabled = true;
+      try { await loadShop(true); } finally { button.disabled = false; }
+    }
     else if (button.id === 'wsFolder') await modAction('folder');
     else if (site) api.website(site);
     else if (mode) { signMode = mode; $('#gateError').hidden = true; renderSign(); }
@@ -425,7 +433,7 @@
     else if (button.dataset.unlink) { const r = await api.unlink(button.dataset.unlink); if (r.error) toast(t(`l.err.${r.error}`)); else { data = r; render(); } }
     else if (button.id === 'msLink') { const r = await api.msStart(); if (r.error) toast(t(`l.err.${r.error}`)); data = await api.state(); render(); }
     else if (button.id === 'msCancel') { data = await api.msCancel(); render(); }
-    else if (button.id === 'msCopy') { navigator.clipboard.writeText($('#msUserCode').textContent); toast(t('l.acc.copied')); }
+    else if (button.id === 'msCopy') { await navigator.clipboard.writeText($('#msUserCode').textContent); toast(t('l.acc.copied')); }
     else if (button.id === 'chooseDir') { data = await api.chooseDir(); message = null; render(); }
     else if (button.closest('#langs')) await save({ lang: id });
     else if (button.closest('#themes')) await save({ theme: id });
@@ -439,6 +447,14 @@
       const r = await api.sendReport();
       if (!r.canceled) toast(r.id ? t('l.reportSent', { id: r.id }) : t(r.error === 'rate' ? 'l.err.reportRate' : 'l.err.report'));
     }
+  }
+
+  document.addEventListener('click', (e) => {
+    if (!data) return;
+    handleClick(e).catch((error) => {
+      console.error('Launcher action failed', error);
+      toast(t('l.err.actionFailed'));
+    });
   });
 
   $('#loginForm').addEventListener('submit', async (e) => {
@@ -489,16 +505,30 @@
   });
 
   $('#ram').addEventListener('input', (e) => ($('#ramValue').textContent = t('l.memoryValue', { n: e.target.value })));
-  $('#ram').addEventListener('change', (e) => save({ ram: Number(e.target.value) }));
+  $('#ram').addEventListener('change', (e) => save({ ram: Number(e.target.value) }).catch(() => {
+    renderSettings();
+    toast(t('l.err.actionFailed'));
+  }));
   $('#offlineUsername').addEventListener('change', async (e) => {
     const username = e.target.value.trim();
     if (!/^[A-Za-z0-9_]{3,16}$/.test(username)) { toast(t('l.err.badName')); return; }
-    data = await api.save({ offlineUsername: username });
-    render();
+    try {
+      data = await api.save({ offlineUsername: username });
+      render();
+    } catch {
+      toast(t('l.err.actionFailed'));
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.repeat || !data || document.body.dataset.page !== 'home') return;
+    if (e.target.closest('button, input, select, textarea, [tabindex], [contenteditable]')) return;
+    e.preventDefault();
+    void play();
   });
 
   $('#tabs').addEventListener('keydown', (e) => {
-    const step = { ArrowUp: -1, ArrowDown: 1 }[e.key];
+    const step = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -1, ArrowRight: 1 }[e.key];
     if (!step) return;
     e.preventDefault();
     const tabs = $$('#tabs [role="tab"]:not([hidden])');
@@ -519,7 +549,10 @@
     if (step) { e.preventDefault(); figure.angle += step; }
   });
 
-  window.addEventListener('resize', moveIndicator);
+  // Läuft das Spiel, steht die Bühne still und lässt ihm die Grafikkarte
+  const rest = (on) => { window.WINTER.paused = on; if (on) delete figure.dataset.view; else figure.dataset.view = 'stage'; };
+  window.addEventListener('blur', () => { if (message === 'l.started') rest(true); });
+  window.addEventListener('focus', () => rest(false));
 
   (async () => {
     data = await api.state();
@@ -530,7 +563,6 @@
     api.onMsResult(async (result) => { toast(result.ok ? t('l.acc.msDone') : t(`l.err.${result.error}`)); data = await api.state(); render(); });
     window.WVoxel.start();
     await document.fonts.ready;
-    moveIndicator();
     // Startanimation (A, dann der Name) zu Ende zeigen, mindestens 2,7 s nach dem Laden der Seite
     await pause(matchMedia('(prefers-reduced-motion: reduce)').matches ? 300 : Math.max(400, 2700 - performance.now()));
     $('#boot').classList.add('gone');

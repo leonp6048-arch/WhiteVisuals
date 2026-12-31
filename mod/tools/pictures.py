@@ -1,6 +1,7 @@
-"""Eingebaute Bilder für „Bild über dem Kopf“: weiche, glänzende Motive mit hellem Rand und Schein (256×256)."""
+"""Eingebaute Bilder für „Bild über dem Kopf“: gewölbte, glänzende Motive mit farbigem Schein (512×512)."""
 import math
 from pathlib import Path
+import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageChops
 
 OUT = Path(__file__).resolve().parent.parent / "src/main/resources/assets/whitevisuals/textures/picture"
@@ -46,57 +47,173 @@ def flame():
     return pts
 
 
-def moon():
+def mask(draw, soft=3):
+    """Form zeichnen (Fläche S×S), Ecken leicht gerundet"""
     img = Image.new("L", (S, S), 0)
-    d = ImageDraw.Draw(img)
-    d.ellipse([212, 212, 812, 812], fill=255)
-    d.ellipse([372, 132, 932, 692], fill=0)
+    draw(ImageDraw.Draw(img))
+    if soft:
+        img = img.filter(ImageFilter.GaussianBlur(soft * 3)).point(lambda v: 255 if v > 128 else 0).filter(ImageFilter.GaussianBlur(1.6))
     return img
 
 
+def cut(a, b):
+    return ImageChops.subtract(a, b)
+
+
+def poly(points, soft=3):
+    return mask(lambda d: d.polygon(points, fill=255), soft)
+
+
+def oval(*boxes):
+    return mask(lambda d: [d.ellipse(b, fill=255) for b in boxes], 0).filter(ImageFilter.GaussianBlur(1.6))
+
+
+def line(points, width):
+    return mask(lambda d: (d.line(points, fill=255, width=width, joint="curve"), [d.ellipse([x - width / 2, y - width / 2, x + width / 2, y + width / 2], fill=255) for x, y in (points[0], points[-1])]), 0).filter(ImageFilter.GaussianBlur(1.6))
+
+
+def spin(count, make, cx=512, cy=512):
+    """make() je Drehung um die Mitte, zusammengelegt"""
+    base, out = make(), Image.new("L", (S, S), 0)
+    for i in range(count):
+        out = ImageChops.lighter(out, base.rotate(360 / count * i, Image.BICUBIC, center=(cx, cy)))
+    return out
+
+
+def ring(cx, cy, rx, ry, tilt, a0, a1, width):
+    c, s = math.cos(tilt), math.sin(tilt)
+    pts = [(cx + rx * math.cos(t) * c - ry * math.sin(t) * s, cy + rx * math.cos(t) * s + ry * math.sin(t) * c) for t in (a0 + (a1 - a0) * i / 90 for i in range(91))]
+    return line(pts, width)
+
+
+def saturn():
+    ball = oval([282, 282, 742, 742])
+    back, front = (ring(512, 512, 440, 118, -0.38, a, a + math.pi, 58) for a in (math.pi, 0))
+    return [(cut(back, ball), (120, 90, 220), (225, 205, 255), 26), (ball, (214, 84, 60), (255, 214, 140), 150), (front, (120, 90, 220), (240, 226, 255), 26)]
+
+
+def bolt():
+    return [(poly([(600, 90), (250, 570), (470, 570), (400, 934), (780, 420), (545, 420), (690, 90)], 4), (255, 150, 20), (255, 244, 130), 60)]
+
+
+def diamond():
+    top, girdle, tip = 250, 420, 860
+    faces = [([(300, top), (150, girdle), (370, girdle)], 0.55), ([(300, top), (512, top), (370, girdle)], 0.95), ([(512, top), (654, girdle), (370, girdle)], 0.75), ([(512, top), (724, top), (654, girdle)], 1.0),
+             ([(724, top), (874, girdle), (654, girdle)], 0.45), ([(150, girdle), (370, girdle), (512, tip)], 0.7), ([(370, girdle), (654, girdle), (512, tip)], 0.95), ([(654, girdle), (874, girdle), (512, tip)], 0.35)]
+    return [(poly(points, 0), tuple(int(c * (0.35 + 0.65 * k)) for c in (60, 190, 255)), tuple(int(110 + (c - 110) * k) for c in (225, 252, 255)), 22) for points, k in faces]
+
+
+def butterfly():
+    def side(x):
+        flip = lambda pts: [(512 + (px - 512) * x, py) for px, py in pts]
+        return (poly(flip([(520, 480), (600, 270), (760, 170), (910, 190), (930, 330), (850, 480), (680, 550), (524, 540)]), 14), poly(flip([(522, 540), (680, 560), (800, 640), (790, 770), (690, 850), (590, 760), (530, 620)]), 14))
+    a, b = side(1), side(-1)
+    fore, hind = ImageChops.lighter(a[0], b[0]), ImageChops.lighter(a[1], b[1])
+    spots = oval([790, 250, 860, 320], [164, 250, 234, 320], [668, 700, 728, 760], [296, 700, 356, 760])
+    return [(hind, (110, 60, 230), (220, 170, 255), 60), (fore, (40, 120, 255), (150, 235, 255), 70), (spots, (255, 190, 220), (255, 255, 255), 20),
+            (line([(512, 400), (512, 720)], 40), (20, 22, 50), (110, 120, 180), 18), (ImageChops.lighter(line([(512, 410), (470, 320), (410, 270)], 14), line([(512, 410), (554, 320), (614, 270)], 14)), (20, 22, 50), (110, 120, 180), 8)]
+
+
+def sakura():
+    petal = lambda: cut(mask(lambda d: d.ellipse([388, 96, 636, 500], fill=255), 0), poly([(512, 190), (450, 60), (574, 60)], 0)).filter(ImageFilter.GaussianBlur(2))
+    layers = [(petal().rotate(72 * i, Image.BICUBIC, center=(512, 520)), (240, 110, 160), (255, 226, 236), 60) for i in range(5)]
+    dots = Image.new("L", (S, S), 0)
+    for i in range(10):
+        a, r = math.pi * i / 5 + 0.3, 112 if i % 2 else 84
+        x, y = 512 + math.cos(a) * r, 520 + math.sin(a) * r
+        dots = ImageChops.lighter(dots, ImageChops.lighter(line([(512, 520), (x, y)], 8), oval([x - 15, y - 15, x + 15, y + 15])))
+    return layers + [(dots, (214, 40, 100), (255, 200, 90), 12)]
+
+
+def skull():
+    head = ImageChops.lighter(oval([222, 150, 802, 690]), poly([(340, 560), (684, 560), (664, 840), (360, 840)], 12))
+    holes = ImageChops.lighter(oval([310, 400, 474, 580], [550, 400, 714, 580]), poly([(512, 580), (470, 670), (554, 670)], 5))
+    teeth = ImageChops.lighter(line([(450, 750), (450, 850)], 16), line([(574, 750), (574, 850)], 16))
+    glow = oval([362, 460, 422, 520], [602, 460, 662, 520])
+    return [(head, (176, 186, 214), (255, 255, 255), 130), (ImageChops.lighter(holes, teeth), (12, 14, 26), (40, 44, 70), 30), (glow, (60, 220, 255), (220, 255, 255), 20)]
+
+
+def snowflake():
+    arm = lambda: ImageChops.lighter(line([(512, 512), (512, 110)], 44), ImageChops.lighter(line([(400, 170), (512, 290), (624, 170)], 38), line([(424, 320), (512, 410), (600, 320)], 34)))
+    return [(spin(6, arm), (70, 160, 255), (235, 252, 255), 26)]
+
+
+def cat():
+    head = ImageChops.lighter(oval([196, 300, 828, 840]), poly([(214, 560), (226, 150), (450, 330), (574, 330), (798, 150), (810, 560)], 10))
+    ears = ImageChops.lighter(poly([(280, 390), (276, 244), (384, 332)], 5), poly([(744, 390), (748, 244), (640, 332)], 5))
+    eyes, pupils, shine = oval([318, 484, 450, 640], [574, 484, 706, 640]), oval([360, 494, 408, 630], [616, 494, 664, 630]), oval([392, 512, 424, 544], [648, 512, 680, 544])
+    nose = poly([(478, 660), (546, 660), (512, 700)], 5)
+    whisk = Image.new("L", (S, S), 0)
+    for pts in ([(270, 680), (110, 650)], [(270, 716), (116, 744)], [(754, 680), (914, 650)], [(754, 716), (908, 744)], [(512, 696), (512, 724), (470, 754), (436, 742)], [(512, 724), (554, 754), (588, 742)]):
+        whisk = ImageChops.lighter(whisk, line(pts, 11))
+    return [(head, (24, 24, 38), (104, 106, 140), 120), (ears, (220, 90, 140), (255, 180, 205), 16), (eyes, (30, 190, 120), (190, 255, 170), 40), (pupils, (4, 6, 12), (20, 24, 40), 14), (shine, (240, 250, 255), (255, 255, 255), 8), (nose, (230, 90, 130), (255, 180, 200), 12), (whisk, (190, 195, 220), (255, 255, 255), 6)]
+
+
+def sword():
+    turn = lambda img: img.rotate(-45, Image.BICUBIC, center=(512, 512))
+    left, right = poly([(512, 40), (450, 130), (450, 690), (512, 690)], 0), poly([(512, 40), (574, 130), (574, 690), (512, 690)], 0)
+    return [(turn(left), (110, 200, 240), (255, 255, 255), 18), (turn(right), (40, 120, 190), (170, 230, 255), 18), (turn(line([(330, 706), (420, 690), (604, 690), (694, 706)], 54)), (200, 130, 30), (255, 236, 150), 24),
+            (turn(line([(512, 730), (512, 890)], 50)), (50, 34, 90), (150, 120, 220), 22), (turn(oval([462, 880, 562, 980])), (200, 130, 30), (255, 236, 150), 34), (turn(oval([482, 662, 542, 722])), (220, 40, 90), (255, 190, 210), 20)]
+
+
+def infinity():
+    pts = [(512 + 380 * math.cos(t) / (1 + math.sin(t) ** 2), 512 + 500 * math.sin(t) * math.cos(t) / (1 + math.sin(t) ** 2)) for t in (math.pi * 2 * i / 200 - 0.6 for i in range(201))]
+    return [(line(pts[:101], 96), (30, 180, 200), (190, 255, 236), 44), (line(pts[95:], 96), (130, 70, 240), (230, 200, 255), 44)]
+
+
+def moon():
+    shape = cut(oval([172, 162, 852, 842]), oval([346, 90, 926, 690]))
+    craters = ImageChops.multiply(oval([250, 540, 330, 620], [330, 690, 384, 744], [480, 740, 556, 816], [236, 430, 276, 470]), shape)
+    dot = ImageChops.lighter(poly(star(4, 96, 26), 0).transform((S, S), Image.AFFINE, (1, 0, -170, 0, 1, 180)), poly(star(4, 60, 17), 0).transform((S, S), Image.AFFINE, (1, 0, -60, 0, 1, 20)))
+    return [(shape, (120, 120, 230), (250, 246, 255), 90), (craters, (130, 128, 214), (190, 186, 246), 14), (dot, (255, 200, 90), (255, 255, 220), 10)]
+
+
+def gems(*spots):
+    return oval(*[[x - r, y - r, x + r, y + r] for x, y, r in spots])
+
+
 SHAPES = {
-    "heart": (heart, (255, 90, 120), (255, 180, 200)),
-    "star": (star, (255, 210, 60), (255, 245, 190)),
-    "crown": (crown, (255, 190, 40), (255, 240, 170)),
-    "ghost": (ghost, (210, 220, 255), (255, 255, 255)),
-    "flame": (flame, (255, 110, 30), (255, 220, 120)),
-    "moon": (moon, (170, 180, 255), (240, 240, 255)),
+    "heart": lambda: [(poly(heart(), 4), (226, 20, 74), (255, 140, 166), 150)],
+    "star": lambda: [(poly(star(), 8), (255, 156, 14), (255, 244, 140), 110)],
+    "crown": lambda: [(poly(crown(), 6), (226, 132, 16), (255, 236, 130), 70), (line([(190, 730), (834, 730)], 76), (190, 100, 10), (255, 220, 110), 30),
+                      (gems((512, 730, 34), (330, 730, 24), (694, 730, 24)), (214, 20, 80), (255, 170, 200), 24), (gems((170, 344, 40), (512, 232, 46), (854, 344, 40)), (40, 150, 255), (210, 244, 255), 34)],
+    "ghost": lambda: [(poly(ghost(), 8), (150, 164, 236), (255, 255, 255), 130), (oval([388, 400, 470, 530], [554, 400, 636, 530]), (24, 24, 60), (70, 70, 120), 24), (oval([412, 420, 442, 456], [578, 420, 608, 456]), (255, 255, 255), (255, 255, 255), 4),
+                      (oval([468, 570, 556, 640]), (24, 24, 60), (70, 70, 120), 16), (oval([312, 540, 376, 584], [648, 540, 712, 584]), (255, 150, 190), (255, 190, 215), 14)],
+    "flame": lambda: [(poly(flame(), 6), (226, 40, 10), (255, 160, 40), 110), (poly([(512 + (x - 540) * 0.6, 690 + (y - 560) * 0.6) for x, y in flame()], 6), (255, 140, 10), (255, 236, 120), 70), (poly([(512 + (x - 545) * 0.3, 780 + (y - 560) * 0.32) for x, y in flame()], 4), (255, 226, 120), (255, 255, 236), 40)],
+    "moon": moon, "ringplanet": saturn, "bolt": bolt, "gemstone": diamond, "butterfly": butterfly, "sakura": sakura, "skull": skull, "snowflake": snowflake, "cat": cat, "sword": sword, "infinity": infinity,
 }
 
 
-def render(make, deep, light):
-    shape = make()
-    if not isinstance(shape, Image.Image):
-        mask = Image.new("L", (S, S), 0)
-        ImageDraw.Draw(mask).polygon(shape, fill=255)
-        shape = mask
-    shape = shape.filter(ImageFilter.GaussianBlur(10)).point(lambda v: 255 if v > 128 else 0).filter(ImageFilter.GaussianBlur(2))
-    # Verlauf von oben hell nach unten kräftig
-    grad = Image.new("RGB", (S, S))
-    gd = ImageDraw.Draw(grad)
-    for y in range(S):
-        k = y / S
-        gd.line([(0, y), (S, y)], fill=tuple(int(light[i] + (deep[i] - light[i]) * k) for i in range(3)))
-    edge = ImageChops.subtract(shape, shape.filter(ImageFilter.MinFilter(25)))
-    glow = shape.filter(ImageFilter.GaussianBlur(40)).point(lambda v: int(v * 0.6))
-    out = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    halo = Image.new("RGBA", (S, S), deep + (0,))
-    halo.putalpha(glow)
-    out.alpha_composite(halo)
-    body = grad.convert("RGBA")
-    body.putalpha(shape)
-    out.alpha_composite(body)
-    rim = Image.new("RGBA", (S, S), (255, 255, 255, 0))
-    rim.putalpha(edge.point(lambda v: int(v * 0.75)))
-    out.alpha_composite(rim)
-    # Glanzfleck oben links
-    shine = Image.new("L", (S, S), 0)
-    ImageDraw.Draw(shine).ellipse([300, 280, 470, 380], fill=150)
-    shine = ImageChops.multiply(shine.filter(ImageFilter.GaussianBlur(30)), shape)
-    spot = Image.new("RGBA", (S, S), (255, 255, 255, 0))
-    spot.putalpha(shine)
-    out.alpha_composite(spot)
-    return out.resize((256, 256), Image.LANCZOS)
+def render(layers):
+    """Jede Lage gewölbt und von links oben beleuchtet, das Ganze mit farbigem Schein und dunkler Kante"""
+    half = S // 2
+    out, whole, tint = np.zeros((half, half, 3)), np.zeros((half, half)), np.zeros(3)
+    yy = np.linspace(0, 1, half)[:, None]
+    light = np.array([-0.5, -0.66, 0.56])
+    for shape, deep, bright, bulge in layers:
+        m = np.asarray(shape.resize((half, half), Image.LANCZOS), float) / 255
+        rounds = [bulge / 2 * k for k in (1, 0.5, 0.25, 0.12)]
+        high = sum(np.asarray(Image.fromarray((m * 255).astype("uint8")).filter(ImageFilter.GaussianBlur(max(1, r))), float) / 255 * r for r in rounds) * m
+        gy, gx = np.gradient(high)
+        n = np.stack([-gx, -gy, np.full_like(gx, 0.62)], -1)
+        n /= np.linalg.norm(n, axis=-1, keepdims=True)
+        lit = np.clip((n * light).sum(-1), 0, 1)
+        gloss = np.clip((n * np.array([-0.32, -0.42, 0.85])).sum(-1), 0, 1) ** 38
+        bounce = np.clip((n * np.array([0.6, 0.7, 0.35])).sum(-1), 0, 1) ** 3
+        k = np.clip(0.18 + lit * 0.95 - yy * 0.18, 0, 1)[..., None]
+        color = np.array(deep, float) * (0.72 + 0.28 * k) * (1 - k) + np.array(bright, float) * k
+        color = color + (np.array(bright, float) * 0.42) * bounce[..., None] + 255 * (gloss * 0.75)[..., None]
+        shade = np.asarray(Image.fromarray((m * 255).astype("uint8")).filter(ImageFilter.GaussianBlur(9)), float)[..., None] / 255
+        out = out * (1 - 0.4 * np.roll(shade, 6, axis=0) * (whole > 0)[..., None])  # Schatten auf der Lage darunter
+        out = out * (1 - m[..., None]) + np.clip(color, 0, 255) * m[..., None]
+        whole = np.maximum(whole, m)
+        tint += np.array(deep, float) * 0.5 * m.mean() + np.array(bright, float) * 0.5 * m.mean()
+    tint = tint / max(1, tint.max()) * 255
+    body = Image.fromarray((whole * 255).astype("uint8"))
+    halo = np.maximum(np.asarray(body.filter(ImageFilter.GaussianBlur(26)), float) * 0.62, np.asarray(body.filter(ImageFilter.GaussianBlur(9)), float) * 0.5) / 255
+    alpha = whole + halo * (1 - whole)
+    rgb = (out * whole[..., None] + tint * (halo * (1 - whole))[..., None]) / np.clip(alpha, 1e-3, None)[..., None]
+    return Image.fromarray(np.dstack([np.clip(rgb, 0, 255), alpha * 255]).astype("uint8"), "RGBA")
 
 
 CURSORS = Path(__file__).resolve().parent.parent / "src/main/resources/assets/whitevisuals/textures/cursor"
@@ -163,6 +280,6 @@ if __name__ == "__main__":
     cursors()
     wing()
     OUT.mkdir(parents=True, exist_ok=True)
-    for name, (make, deep, light) in SHAPES.items():
-        render(make, deep, light).save(OUT / f"{name}.png")
+    for name, make in SHAPES.items():
+        render(make()).save(OUT / f"{name}.png", optimize=True)
     print("ok", len(SHAPES), "Bilder")
