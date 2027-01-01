@@ -31,7 +31,7 @@ final class BuiltinConfigs {
                 "killfx", "damagenumbers", "healthbar", "hitcolor", "waypoints", "shulker", "itemphysics", "potionfx", "cape"),
             Map.of("killfx.style", "grave", "critfx.style", "star", "paperdoll.size", "26", "cape.design", "whitevisuals")));
         CONFIGS.put("Hypixel", new Config(join(BASE, "cps", "keystrokes", "streak", "hitcounter", "cooldowns", "killfx", "jump", "chathelper", "cape", "trails"),
-            Map.of("killfx.style", "confetti", "trails.style", "comet", "critfx.style", "flare")));
+            Map.of("killfx.style", "confetti", "trails.style", "comet", "critfx.style", "spiral")));
         CONFIGS.put("BedWars", new Config(join(BASE, "cps", "keystrokes", "streak", "inventory", "compass", "blockfx", "blockoverlay", "tnttimer", "killfx", "lowhp"),
             Map.of("killfx.style", "nova", "blockoverlay.opacity", "18", "critfx.style", "slash")));
         CONFIGS.put("Anarchy", new Config(join(BASE, "compass", "targethud", "totems", "totempop", "crystalaura", "armorwarn", "lowhp", "nametags",
@@ -63,7 +63,7 @@ final class BuiltinConfigs {
                 Map.entry("outline.color", "#8a6cff"), Map.entry("outline.color2", "#ffffff"), Map.entry("outline.width", "1"), Map.entry("outline.glow", "0"), Map.entry("outline.fill", "35"),
                 Map.entry("blockoverlay.style", "bofill"), Map.entry("blockoverlay.color", "#d2b8f4"), Map.entry("blockoverlay.color2", "#d2b8f4"), Map.entry("blockoverlay.opacity", "100"), Map.entry("blockoverlay.boedges", "off"),
                 Map.entry("targetfx.mode", "crystals"), Map.entry("targetfx.crystalstyle", "shards"), Map.entry("targetfx.color", "#b08cf0"), Map.entry("targetfx.color2", "#c8a8ff"), Map.entry("targetfx.crystals", "16"),
-                Map.entry("targetfx.size", "130"), Map.entry("targetfx.glow", "off"), Map.entry("targetfx.whirl", "off"), Map.entry("worldparticles.style", "twinkles"), Map.entry("worldparticles.color", "#ffffff"),
+                Map.entry("targetfx.size", "130"), Map.entry("targetfx.glow", "off"), Map.entry("targetfx.whirl", "off"), Map.entry("worldparticles.style", "glows"), Map.entry("worldparticles.color", "#ffffff"),
                 Map.entry("worldparticles.amount", "80"), Map.entry("worldparticles.size", "45"), Map.entry("motionblur.strength", "70"), Map.entry("wings.design", "raven"), Map.entry("hat.color", "#d8a8f0"),
                 Map.entry("targethud.bar", "#6a5cff"), Map.entry("targethud.color", "#6a5cff"), Map.entry("mainmenu.background", "mbaurora"), Map.entry("viewmodel.scale", "57"), Map.entry("viewmodel.offscale", "175"),
                 Map.entry("viewmodel.offx", "-7"), Map.entry("viewmodel.offy", "-46"), Map.entry("nooverlay.vignette", "on"), Map.entry("nooverlay.spyglass", "off"), Map.entry("nooverlay.portal", "off"),

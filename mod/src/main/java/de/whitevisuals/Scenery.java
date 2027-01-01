@@ -17,10 +17,10 @@ import net.minecraft.util.Identifier;
  */
 final class Scenery {
     /** Auswahl in mainmenu.background; mbsaturn ist der gezeichnete Planet */
-    static final List<String> NAMES = List.of("mbsaturn", "mbspring", "mbsummer", "mbautumn", "mbwinter", "mbaurora", "mbspace");
-    static final Map<String, Ui.Icon> ICONS = Map.of("mbsaturn", Ui.Icon.SATURN, "mbspring", Ui.Icon.BLOSSOM, "mbsummer", Ui.Icon.SUN, "mbautumn", Ui.Icon.LEAF, "mbwinter", Ui.Icon.SNOW, "mbaurora", Ui.Icon.AURORA, "mbspace", Ui.Icon.MOON);
+    static final List<String> NAMES = List.of("mbsaturn", "mbspring", "mbsummer", "mbautumn", "mbwinter", "mbaurora", "mbspace", "mbdusk");
+    static final Map<String, Ui.Icon> ICONS = Map.of("mbdusk", Ui.Icon.CLOUD, "mbsaturn", Ui.Icon.SATURN, "mbspring", Ui.Icon.BLOSSOM, "mbsummer", Ui.Icon.SUN, "mbautumn", Ui.Icon.LEAF, "mbwinter", Ui.Icon.SNOW, "mbaurora", Ui.Icon.AURORA, "mbspace", Ui.Icon.MOON);
     /** Ton der Ladeleisten, passend zum Bild */
-    private static final Map<String, Integer> TINTS = Map.of("mbspring", 0xFFB7CF, "mbsummer", 0xFFD98A, "mbautumn", 0xFFB070, "mbwinter", 0xCFEAFF, "mbaurora", 0x7DFFCB, "mbspace", 0xA9C8FF);
+    private static final Map<String, Integer> TINTS = Map.of("mbdusk", 0xFFC79A, "mbspring", 0xFFB7CF, "mbsummer", 0xFFD98A, "mbautumn", 0xFFB070, "mbwinter", 0xCFEAFF, "mbaurora", 0x7DFFCB, "mbspace", 0xA9C8FF);
     private static final PostShader SHADER = new PostShader("scenery");
     private static final int W = 1920, H = 1080;
     private static final Identifier PICTURE = Identifier.of("whitevisuals", "textures/effect/scenery_picture.png");
@@ -32,7 +32,7 @@ final class Scenery {
     private Scenery() {}
 
     static String chosen() {
-        return Visuals.settings == null ? "mbsaturn" : Visuals.settings.get("mainmenu.background");
+        return Visuals.settings == null ? "mbdusk" : Visuals.settings.get("mainmenu.background");
     }
 
     /** Zeichnet die gewählte Szene; false = Saturn gewählt oder Bild noch nicht da, dann zeichnet der Aufrufer den Planeten */

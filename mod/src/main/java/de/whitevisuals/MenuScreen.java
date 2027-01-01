@@ -77,8 +77,14 @@ public final class MenuScreen extends Screen {
     private float paneX, paneW, paneTop, paneBottom;
     private final Map<String, Float> columnScroll = new HashMap<>();
     private final Map<String, float[]> columnArea = new HashMap<>();
-    /** Modul, dessen Einstellungen in seiner Spalte unter der Zeile aufgeklappt sind (Rechtsklick) */
+    /** Modul, dessen Einstellungen offen sind (Rechtsklick) */
     private String expanded;
+    /** Schwebendes Fenster mit den Einstellungen von expanded: linke Kante seiner Spalte und Höhe seiner Zeile, daraus x, y, Breite, Höhe; null = nicht zu sehen */
+    private float[] popAnchor, pop;
+    private float popScroll, popGoal;
+    private long popAt;
+    /** Text über den Spalten: Beschreibung des Moduls unter der Maus, bei Sammel-Einträgen die Namen ihrer Module */
+    private String hovered;
     /** Aufgeklappte Einstellungen sind kleiner gezeichnet: Maßstab und Ursprung, Klickflächen werden umgerechnet */
     private float zoom = 1, zoomX, zoomY;
 
@@ -409,7 +415,7 @@ public final class MenuScreen extends Screen {
     private void board(DrawContext context, int mouseX, int mouseY, float appear) {
         List<String> columns = columns();
         int count = columns.size();
-        float total = count * COLUMN + (count - 1) * GAP, columnHeight = HEAD + LIST, top = 0;
+        float total = count * COLUMN + (count - 1) * GAP, columnHeight = HEAD + LIST, top = ABOUT;
         place(total, top + columnHeight + DOCK + BAR_H, appear, mouseX, mouseY);
         // offenes Fenster (Configs, Freunde …): die Spalten weichen ihm ganz, statt dunkel darunter zu liegen
         float open = panelScreen == null ? 0 : panelShown.value(), before = Ui.fade;
@@ -421,17 +427,18 @@ public final class MenuScreen extends Screen {
         context.getMatrices().translate(originX, originY);
         context.getMatrices().scale(scale, scale);
 
-        float x = 0;
+        float x = 0, realX = pointerX, realY = pointerY;
+        boolean inPop = pop != null && pointerX >= pop[0] && pointerX < pop[0] + pop[2] && pointerY >= pop[1] && pointerY < pop[1] + pop[3];
+        if (inPop) pointerX = pointerY = -9999; // unter dem Einstellungsfenster reagiert nichts
+        popAnchor = null;
+        hovered = null;
         Ui.fade = before * (1 - open);
         if (open < 0.99f) for (String id : columns) {
             slab(context, x, top, COLUMN, columnHeight, appear);
             List<Catalog.Module> modules = modulesOf(id);
             String title = tr("whitevisuals.category." + id);
-            long active = modules.stream().filter(m -> settings.enabled(m.id())).count();
-            Ui.round(context, x + 7, top + HEAD - 2, COLUMN - 14, 1, 0.5f, 0x21FFFFFF);
-            if (active > 0) Ui.round(context, x + 7, top + HEAD - 2, (COLUMN - 14) * active / modules.size(), 1, 0.5f, Ui.alpha(accent(), 0.92f));
             float tx = x + (COLUMN - Ui.boldWidth(title) * TITLE - 9.5f) / 2;
-            Ui.icon(context, columnIcon(id), tx, top + 5.8f, 7, 0xFF000000 | Ui.mix(accent(), 0xFFFFFF, 0.15f));
+            Ui.icon(context, columnIcon(id), tx, top + 5.8f, 7, 0xC8FFFFFF);
             context.getMatrices().pushMatrix();
             context.getMatrices().translate(tx + 9.5f, top + 9.3f - 4.3f * TITLE);
             context.getMatrices().scale(TITLE, TITLE);
@@ -461,14 +468,14 @@ public final class MenuScreen extends Screen {
                     if (!OPEN.contains(bundle.id())) continue;
                 }
                 if (reveals(module)) columnScroll.put(id + "#goal", Math.max(0, y - paneTop - LIST / 3f));
-                float inset = bundle != null ? 7 : 0; // gesammelt: eingerückt
+                float inset = bundle != null ? 5 : 0; // gesammelt: schmaler
                 paneX += inset;
-                paneW -= inset;
-                row(context, module, name, paneX, y, bundle != null);
+                paneW -= inset * 2;
+                row(context, module, name, paneX, y, false);
+                if (module.id().equals(expanded)) popAnchor = new float[] {x, y - scroll};
                 y += ROW;
-                if (module.id().equals(expanded)) y = inline(context, module, y);
                 paneX -= inset;
-                paneW += inset;
+                paneW += inset * 2;
             }
             inPane = false;
             pointerY -= scroll;
@@ -487,7 +494,86 @@ public final class MenuScreen extends Screen {
         }
         Ui.fade = before;
         dock(context, total, top + columnHeight + DOCK, appear);
+        pointerX = realX;
+        pointerY = realY;
+        if (open < 0.5f && !searching) {
+            caption(context, total, top);
+            popup(context, total, top, columnHeight);
+        } else pop = null;
         context.getMatrices().popMatrix();
+    }
+
+    /** Beschreibung des Moduls unter der Maus, mittig über den Spalten; immer weiß, weil dahinter die Welt liegt */
+    private void caption(DrawContext context, float total, float top) {
+        if (hovered == null) return;
+        List<String> lines = wrap(hovered, total * 0.72f);
+        boolean light = Ui.light;
+        Ui.light = false;
+        int count = Math.min(2, lines.size());
+        for (int i = 0; i < count; i++) {
+            String line = lines.get(i) + (i == 1 && lines.size() > 2 ? " …" : "");
+            float lx = (total - Ui.width(line)) / 2f, ly = top - 7 - (count - i) * 10;
+            Ui.text(context, line, lx + 0.5f, ly + 0.6f, 0x90000000);
+            Ui.text(context, line, lx, ly, WHITE);
+        }
+        Ui.light = light;
+    }
+
+    private static final int POP_W = 138, POP_HEAD = 19;
+
+    /** Einstellungen des aufgeklappten Moduls als kleines Fenster neben seiner Spalte, scrollt für sich */
+    private void popup(DrawContext context, float total, float top, float room) {
+        Catalog.Module module = expanded == null ? null : Catalog.MODULES.get(expanded);
+        if (module == null || popAnchor == null) {
+            pop = null;
+            return;
+        }
+        float content = cardHeights.getOrDefault("inline:" + module.id(), 60f) * TEXT, h = Math.min(room, POP_HEAD + content + 7), view = h - POP_HEAD - 4;
+        float x = popAnchor[0] + COLUMN + 3;
+        if (x + POP_W > total) x = popAnchor[0] - POP_W - 3;
+        float y = Math.max(top, Math.min(top + room - h, popAnchor[1] - 2));
+        pop = new float[] {x, y, POP_W, h};
+        float before = Ui.fade, grown = Math.min(1, (System.currentTimeMillis() - popAt) / 140f);
+        Ui.fade = before * grown;
+        boolean light = Ui.light;
+        Ui.light = false;
+        for (int i = 4; i > 0; i--) Ui.round(context, x - i * 1.5f, y - i * 1.5f + 2, POP_W + i * 3, h + i * 3, 9 + i * 1.5f, light ? 0x0CA04868 : 0x16000000);
+        Ui.light = light;
+        Ui.round(context, x, y, POP_W, h, 8, light ? Ui.alpha(Ui.matte(), 0.99f) : 0xFA0C0D11);
+        Ui.outline(context, x, y, POP_W, h, 8, 0x1EFFFFFF);
+        spot(x, y, POP_W, h, false, NOTHING);
+        String title = Ui.fit(moduleName(module.id()), (POP_W - 44) / TITLE);
+        var m = context.getMatrices();
+        m.pushMatrix();
+        m.translate(x + (POP_W - Ui.boldWidth(title) * TITLE) / 2, y + 9.8f - 4.3f * TITLE);
+        m.scale(TITLE, TITLE);
+        Ui.bold(context, title, 0, 0, WHITE);
+        m.popMatrix();
+        toggle(context, x + POP_W - 20, y + 5.6f, 1, glide(module.id(), settings.chosen(module.id())));
+        spot(x + POP_W - 22, y + 2, 20, 15, false, (px, py, b) -> toggle(module.id()));
+        Ui.round(context, x + 8, y + POP_HEAD - 1, POP_W - 16, 0.6f, 0, 0x1CFFFFFF);
+        popGoal = Math.max(0, Math.min(popGoal, content - view));
+        popScroll += (popGoal - popScroll) * 0.35f;
+        paneX = x + 4;
+        paneW = POP_W - 8;
+        paneTop = y + POP_HEAD;
+        paneBottom = paneTop + view;
+        scroll = popScroll;
+        context.enableScissor((int) Math.floor(x), Math.round(paneTop), (int) Math.ceil(x + POP_W), Math.round(paneBottom));
+        m.pushMatrix();
+        m.translate(0, -scroll);
+        pointerY += scroll;
+        inPane = true;
+        inline(context, module, paneTop);
+        inPane = false;
+        pointerY -= scroll;
+        m.popMatrix();
+        context.disableScissor();
+        if (content > view + 1) {
+            float bar = Math.max(10, view * view / content), at = paneTop + (view - bar) * popScroll / (content - view);
+            Ui.round(context, x + POP_W - 3, at, 1.2f, bar, 0.6f, 0x50FFFFFF);
+        }
+        Ui.fade = before;
     }
 
     /** Text in anderer Größe, y ist die Mitte der Zeile */
@@ -508,13 +594,12 @@ public final class MenuScreen extends Screen {
             Ui.light = true;
             return;
         }
-        Ui.round(context, x, y, w, h, Math.min(CORNER, h / 2), Ui.alpha(Ui.mix(0x0E0F12, panel(), panel() == 0 ? 0 : 0.35f), Math.min(1, (frosted ? 0.58f : 0.82f) * glass()) * appear));
+        Ui.round(context, x, y, w, h, Math.min(CORNER, h / 2), Ui.alpha(Ui.mix(0x0E0F12, panel(), panel() == 0 ? 0 : 0.35f), Math.min(1, (frosted ? 0.8f : 0.9f) * glass()) * appear));
     }
 
     /** Configs, Design usw. als Symbole links in der Leiste */
-    private void shortcuts(DrawContext context, float x, float y) {
-        List<RailItem> items = railItems();
-        float step = (RAIL_W - 6f) / items.size();
+    private void shortcuts(DrawContext context, float x, float y, List<RailItem> items) {
+        float step = (RAIL_W - 6f) / 3;
         x += 3;
         for (RailItem item : items) {
             boolean hover = over(x, y, step, BAR_H), open = item.id().equals(panelId) && panelScreen != null;
@@ -532,45 +617,38 @@ public final class MenuScreen extends Screen {
 
     /* ---------- Unter den Spalten: Suche in der Mitte, rechts die Symbole ---------- */
 
-    /** Drei schwebende Pillen mit je 7 Abstand: Symbole, Suche, Farben; die Maße stehen genauso in panelglass.fsh */
-    private static final int RAIL_W = 74, SEARCH_W = 74, SIDE_W = 112, BAR_W = RAIL_W + SEARCH_W + SIDE_W + 14, BAR_H = 17, DOCK = 16;
+    /** Drei schwebende Pillen mit je 7 Abstand: Symbole, Suche, Symbole; die Maße stehen genauso in panelglass.fsh. ABOUT = Platz für die Beschreibung über den Spalten */
+    private static final int RAIL_W = 58, SEARCH_W = 118, BAR_W = RAIL_W * 2 + SEARCH_W + 14, BAR_H = 17, DOCK = 14, ABOUT = 26;
     private boolean dockOpen;
-
-    private static final List<String> QUICK = List.of("mono", "midnight", "ocean", "violet", "sakura", "ruby", "sunset", "emerald");
 
     private void dock(DrawContext context, float full, float y, float appear) {
         float x = (full - BAR_W) / 2, right = x + BAR_W;
         slab(context, x, y, RAIL_W, BAR_H, appear);
-        slab(context, right - SIDE_W, y, SIDE_W, BAR_H, appear);
-        shortcuts(context, x, y);
-        // Suche: ein Klick öffnet das Suchfenster
-        float sx = x + RAIL_W + 7, colors = right - SIDE_W + 4;
+        slab(context, right - RAIL_W, y, RAIL_W, BAR_H, appear);
+        List<RailItem> items = railItems();
+        shortcuts(context, x, y, items.subList(0, 3));
+        // Suche: ein Klick oder Strg + F öffnet das Suchfenster
+        float sx = x + RAIL_W + 7;
         slab(context, sx, y, SEARCH_W, BAR_H, appear);
         boolean near = over(sx, y, SEARCH_W, BAR_H);
-        Ui.icon(context, Ui.Icon.SEARCH, sx + 6, y + BAR_H / 2f - 3.2f, 6.4f, near ? WHITE : 0xA0FFFFFF);
-        sized(context, Ui.fit(tr("whitevisuals.search"), (SEARCH_W - 21) / TEXT), sx + 16, y + BAR_H / 2f, TEXT, near ? WHITE : 0xA8FFFFFF);
+        String find = Ui.fit(tr("whitevisuals.search") + "  (Ctrl + F)", (SEARCH_W - 10) / TEXT);
+        sized(context, find, sx + (SEARCH_W - Ui.width(find) * TEXT) / 2, y + BAR_H / 2f, TEXT, near ? WHITE : 0xA8FFFFFF);
         spot(sx, y, SEARCH_W, BAR_H, false, (px, py, b) -> openSearch());
-        // Farben: ein Klick stellt Akzent und Glas um
-        for (int i = 0; i < QUICK.size(); i++) {
-            String id = QUICK.get(i);
-            int rgb = Integer.parseInt(THEMES.get(id)[0].substring(1), 16);
-            float cx = colors + i * 11;
-            boolean hover = over(cx, y, 11, BAR_H), active = accent() == rgb;
-            float grow = glide("color:" + id, hover || active), size = 6 + 1.4f * grow;
-            Ui.swatch(context, cx + 5.5f - size / 2, y + BAR_H / 2f - size / 2, size, size, size / 2, 0xFF000000 | rgb);
-            if (active) Ui.outline(context, cx + 0.4f, y + BAR_H / 2f - 5.1f, 10.2f, 10.2f, 5.1f, 0xE0FFFFFF);
-            if (hover) tip(context, tr("whitevisuals.choice." + id), cx + 5.5f, y);
-            spot(cx, y, 11, BAR_H, false, (px, py, b) -> {
-                settings.set("design.theme", id);
-                theme(id);
+        // rechts: Events, hell oder dunkel, Zahnrad
+        float rx = right - RAIL_W;
+        shortcuts(context, rx, y, items.subList(3, 4));
+        float step = (RAIL_W - 6f) / 3;
+        for (int i = 1; i < 3; i++) {
+            float ix = rx + 3 + i * step;
+            boolean gear = i == 2, hover = over(ix, y, step, BAR_H), lit = gear && dockOpen;
+            if (hover || lit) Ui.round(context, ix + 0.5f, y + 2, step - 1, BAR_H - 4, 5, lit ? 0x2EFFFFFF : 0x18FFFFFF);
+            Ui.icon(context, gear ? Ui.Icon.GEAR : Ui.Icon.SUN, ix + step / 2 - 3.5f, y + BAR_H / 2f - 3.5f, 7, hover || lit ? WHITE : 0xA0FFFFFF);
+            if (hover && !gear) tip(context, tr("whitevisuals.option.light"), ix + step / 2, y);
+            spot(ix, y, step, BAR_H, false, (px, py, b) -> {
+                if (gear) dockOpen = !dockOpen;
+                else settings.set("design.light", settings.on("design.light") ? "off" : "on");
             });
         }
-        boolean over = over(right - 18, y, 14, BAR_H);
-        if (over || dockOpen) Ui.round(context, right - 18, y + 2, 14, BAR_H - 4, 5, dockOpen ? 0x2EFFFFFF : 0x18FFFFFF);
-        Ui.icon(context, Ui.Icon.GEAR, right - 14.5f, y + BAR_H / 2f - 3.5f, 7, dockOpen || over ? WHITE : 0xA0FFFFFF);
-        spot(right - 18, y, 14, BAR_H, false, (px, py, b) -> {
-            dockOpen = !dockOpen;
-        });
         if (dockOpen) dockPanel(context, right, y, appear);
     }
 
@@ -1005,20 +1083,45 @@ public final class MenuScreen extends Screen {
 
     /** Sammel-Eintrag: Klick klappt seine Module auf und zu; rechts, wie viele davon an sind */
     private void bundleRow(DrawContext context, Catalog.Bundle bundle, float x, float y) {
-        float w = paneW, mid = y + ROW / 2f, arrowX = x + w - 10.5f;
+        float w = paneW, mid = y + ROW / 2f - 0.5f, arrowX = x + w - 9.5f;
         long active = active(bundle);
-        boolean open = OPEN.contains(bundle.id()), hover = over(x, y, w, ROW);
+        boolean open = OPEN.contains(bundle.id()), hover = over(x, y, w, ROW), left = cardLayout();
+        if (hover) hovered = bundle.modules().stream().map(MenuScreen::moduleName).collect(java.util.stream.Collectors.joining(",  "));
         float progress = glide("bundle:" + bundle.id(), active > 0);
-        Ui.round(context, x, y + 1, w, ROW - 2, 4.5f, Ui.alpha(0xFFFFFF, 0.018f + 0.092f * progress + (hover ? 0.035f : 0)));
+        pill(context, x, y, w, progress, hover);
         String count = active > 0 ? String.valueOf(active) : "";
-        float countX = arrowX - 3 - Ui.width(count) * 0.7f, room = countX - 3 - x - 5, full = Ui.width(bundleName(bundle)) * TEXT;
-        float squeeze = full > room ? Math.max(0.8f, room / full) : 1;
-        sized(context, Ui.fit(bundleName(bundle), room / squeeze / TEXT), x + 5, mid, squeeze * TEXT, Ui.alpha(0xFFFFFF, hover ? 1 : 0.84f + 0.16f * progress));
-        if (active > 0) sized(context, count, countX, mid, 0.7f, 0xFFB4B8C6);
-        chevron(context, arrowX, mid, open, open || hover ? 1 : 0.45f);
+        float countX = arrowX - 3 - Ui.width(count) * 0.7f;
+        caption(context, bundleName(bundle), x + 5, countX - 3, left ? x + 5 : x + w / 2, left, mid, ink(progress, hover));
+        if (active > 0) sized(context, count, countX, mid, 0.7f, 0xFF9CA1B0);
+        chevron(context, arrowX, mid, open, open || hover ? 1 : 0.3f);
         spot(x, y, w, ROW, false, (px, py, button) -> {
             if (!OPEN.remove(bundle.id())) OPEN.add(bundle.id());
         });
+    }
+
+    /** Zeile als eigene Pille: aus nur angedeutet, an helles Glas mit feinem Rand */
+    private void pill(DrawContext context, float x, float y, float w, float progress, boolean hover) {
+        int tone = Ui.mix(0xFFFFFF, accent(), 0.35f);
+        Ui.round(context, x, y + 1, w, ROW - 3, 5, Ui.alpha(tone, 0.03f + 0.14f * progress + (hover ? 0.05f : 0)));
+        if (progress > 0.02f) Ui.outline(context, x, y + 1, w, ROW - 3, 5, Ui.alpha(tone, 0.13f * progress));
+    }
+
+    /** Aus ist gedämpft, an oder unter der Maus ganz weiß */
+    private static int ink(float progress, boolean hover) {
+        return Ui.alpha(0xFFFFFF, hover ? 1 : Ui.light ? 0.72f + 0.28f * progress : 0.6f + 0.4f * progress);
+    }
+
+    /** Name in einer Zeile, mittig um anchor (oder linksbündig ab anchor), aber immer zwischen from und to; zu breit wird er erst gestaucht, dann gekürzt */
+    private static void caption(DrawContext context, String name, float from, float to, float anchor, boolean left, float mid, int argb) {
+        float room = to - from, full = Ui.width(name) * TEXT, squeeze = full > room ? Math.max(0.78f, room / full) : 1;
+        String label = Ui.fit(name, room / squeeze / TEXT);
+        float w = Ui.width(label) * TEXT * squeeze, x = left ? anchor : Math.max(from, Math.min(to - w, anchor - w / 2));
+        var m = context.getMatrices();
+        m.pushMatrix();
+        m.translate(x, mid - 4.3f * TEXT);
+        m.scale(squeeze * TEXT, TEXT);
+        Ui.text(context, label, 0, 0, argb);
+        m.popMatrix();
     }
 
     /** Pfeil am Zeilenende; aufgeklappt zeigt er nach oben (wie auf der Website) */
@@ -1034,39 +1137,30 @@ public final class MenuScreen extends Screen {
     /** box = Kästchen vor dem Namen (Module in einem Sammel-Eintrag) */
     private void row(DrawContext context, Catalog.Module module, String name, float x, float y, boolean box) {
         boolean on = settings.chosen(module.id()), hasOptions = !module.options().isEmpty(), arrow = module.options().size() > 1 || module.id().equals("cmdbinds"); // nur die Taste: kein Pfeil, Rechtsklick geht trotzdem
-        float w = paneW, h = ROW - 2, mid = y + ROW / 2f; // Mittellinie: Text, Punkte und Schalter sitzen darauf
+        float w = paneW, h = ROW - 3, mid = y + ROW / 2f - 0.5f; // Mittellinie: Text, Punkte und Schalter sitzen darauf
         boolean hover = over(x, y, w, ROW);
         float progress = glide(module.id(), on);
-        // Kein Schalter: eingeschaltet wird die Zeile zu hellem Glas, sonst ist sie nur angedeutet
-        Ui.round(context, x, y + 1, w, h, 4.5f, Ui.alpha(0xFFFFFF, 0.018f + 0.092f * progress + (hover ? 0.035f : 0)));
-        float textX = x + 5, arrowX = x + w - 10.5f;
+        boolean star = cardLayout(), open = module.id().equals(expanded); // Karten-Ansicht: Favoriten-Stern vor dem Pfeil
+        if (hover) hovered = tr("whitevisuals.desc." + module.id());
+        pill(context, x, y, w, progress, hover || open && !star);
+        float textX = x + 5, arrowX = x + w - 9.5f;
         if (box) {
             Ui.check(context, textX, mid - 4.5f, progress, 1);
             textX += 13;
         }
         int code = Math.round(settings.number(module.id() + ".key"));
-        if (code > 0) textX += keycap(context, textX, mid, Keys.name(code)) + 4;
-        boolean star = cardLayout(); // Karten-Ansicht: Favoriten-Stern vor dem Pfeil
-        float room = (arrow || star ? arrowX - 3 : x + w - 5) - (star ? 11 : 0) - textX, full = Ui.width(name) * TEXT;
-        // zu breite Namen erst leicht kleiner setzen (bis 80 %), erst danach mit „…“ kürzen: so bleibt der volle Name lesbar
-        float squeeze = full > room ? Math.max(0.8f, room / full) : 1;
-        String label = Ui.fit(name, room / squeeze / TEXT);
-        var m = context.getMatrices();
-        m.pushMatrix();
-        m.translate(textX, mid - 4.3f * TEXT);
-        m.scale(squeeze * TEXT, TEXT);
-        Ui.text(context, label, 0, 0, Ui.alpha(0xFFFFFF, hover ? 1 : 0.84f + 0.16f * progress));
-        m.popMatrix();
+        if (code > 0) textX += keycap(context, textX, mid, Keys.name(code)) + 3;
+        float end = arrow || star ? arrowX - 2 - (star ? 11 : 0) : x + w - 5;
+        caption(context, name, textX, end, star ? textX : x + w / 2, star, mid, ink(progress, hover));
         spot(x, y, w, ROW, false, (px, py, button) -> {
             if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && star) edit(module); // Karten: großes Fenster mit Vorschau
             else if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && hasOptions) expand(module);
             else toggle(module.id());
         });
-        if (module.id().equals(mark)) sweep(context, x, y + 1, w, h, 4.5f);
+        if (module.id().equals(mark)) sweep(context, x, y + 1, w, h, 5);
         if (star) star(context, module.id(), arrowX - 11, mid - 3.5f);
         if (arrow) {
-            boolean open = module.id().equals(expanded);
-            chevron(context, arrowX, mid, open, open || over(arrowX - 4, y, 16, ROW) ? 1 : hover ? 0.75f : 0.45f);
+            chevron(context, arrowX, mid, open, open || over(arrowX - 4, y, 16, ROW) ? 1 : hover ? 0.7f : 0.3f);
             spot(arrowX - 4, y, 16, ROW, false, (px, py, button) -> expand(module));
         }
     }
@@ -1195,9 +1289,11 @@ public final class MenuScreen extends Screen {
     private void expand(Catalog.Module module) {
         expanded = module.id().equals(expanded) ? null : module.id();
         openColor = null;
+        popScroll = popGoal = 0;
+        popAt = System.currentTimeMillis();
     }
 
-    /** Einstellungen eines Moduls direkt unter seiner Zeile: kleiner gezeichnet, die übrigen Module rutschen nach unten. Liefert das Ende. */
+    /** Einstellungen eines Moduls ab y, kleiner gezeichnet (im Fenster neben den Spalten, in der Karten-Ansicht unter der Zeile). Liefert das Ende. */
     private float inline(DrawContext context, Catalog.Module module, float y) {
         float x0 = paneX, w0 = paneW, z = TEXT;
         Catalog.Module keep = editing;
@@ -1212,7 +1308,7 @@ public final class MenuScreen extends Screen {
         paneW = w0 / z;
         editing = module;
         try {
-            Ui.round(context, 0, 0, paneW, cardHeights.getOrDefault("inline:" + module.id(), 0f), 7, 0x0EFFFFFF);
+            if (cardLayout()) Ui.round(context, 0, 0, paneW, cardHeights.getOrDefault("inline:" + module.id(), 0f), 7, 0x0EFFFFFF); // das Fenster neben den Spalten hat seinen eigenen Grund
             // eigene Vorschau (Cosmetics, HUD, Inventar) nur auf Wunsch im großen Fenster
             boolean preview = previewing();
             if (preview) button(context, 4, 4, paneW - 8, tr("whitevisuals.preview"), () -> edit(module));
@@ -1239,9 +1335,10 @@ public final class MenuScreen extends Screen {
         return w;
     }
 
-    /** Kästchen rechtsbündig im Platz eines Schalters (14,5 breit); alpha = Sichtbarkeit, progress = 0 aus … 1 an */
+    /** Kleiner Schiebeschalter (14,5 breit); alpha = Sichtbarkeit, progress = 0 aus … 1 an */
     private void toggle(DrawContext context, float x, float y, float alpha, float progress) {
-        Ui.check(context, x + 5.5f, y, progress, alpha);
+        Ui.round(context, x + 0.5f, y + 0.5f, 14, 8, 4, Ui.alpha(0xFFFFFF, (0.13f + 0.8f * progress) * alpha));
+        Ui.round(context, x + 2 + 6 * progress, y + 2, 5, 5, 2.5f, Ui.alpha(progress > 0.5f ? 0x0A0B0D : 0xFFFFFF, (progress > 0.5f ? 1 : 0.6f) * alpha));
     }
 
     /** Nur für Spieltests: Menü öffnen mit offener Einstellung eines Moduls oder dem Design-Fenster */
@@ -2015,7 +2112,7 @@ public final class MenuScreen extends Screen {
         return y + 4;
     }
 
-    /** Regler: Name links, Wert rechts im Kästchen, darunter die Spur mit Verlauf und rundem Knopf */
+    /** Regler: Name links, Wert rechts, darunter eine feine Spur mit rundem Knopf */
     private float sliderRow(DrawContext context, Catalog.Option option, String label, float y) {
         float h = 26, number = settings.number(option.key());
         hover(context, y, h);
@@ -2024,16 +2121,13 @@ public final class MenuScreen extends Screen {
         float vw = Ui.width(value) + 9, vx = paneX + paneW - 6 - vw;
         Ui.text(context, Ui.fit(label, paneW - vw - 20), paneX + 8, y + 4.5f, 0xFFE4E6EE);
         // geänderter Wert in der Akzentfarbe, ein Klick setzt ihn zurück
-        Ui.round(context, vx, y + 2, vw, 12.5f, 4, changed && over(vx, y + 2, vw, 12.5f) ? 0x24FFFFFF : 0x10FFFFFF);
+        if (changed && over(vx, y + 2, vw, 12.5f)) Ui.round(context, vx, y + 2, vw, 12.5f, 4, 0x24FFFFFF);
         Ui.text(context, value, vx + 4.5f, y + 4.5f, changed ? 0xFF000000 | Ui.mix(accent(), 0xFFFFFF, 0.45f) : SOFT);
         float share = Math.max(0, Math.min(1, (number - option.min()) / (option.max() - option.min())));
         float tx = paneX + 8, track = paneW - 16, ty = y + 18.5f, end = track * share;
-        Ui.round(context, tx, ty, track, 3, 1.5f, 0x16FFFFFF);
-        if (end > 1) {
-            Ui.round(context, tx, ty, Math.max(3, end), 3, 1.5f, Ui.alpha(accent(), 0.45f));
-            Ui.gradient(context, Ui.RAMP, tx + 1.5f, ty, Math.max(0, end - 1.5f), 3, 0xFF000000 | Ui.mix(accent(), 0xFFFFFF, 0.35f));
-        }
-        float d = over(tx - 5, ty - 5, track + 10, 13) ? 9 : 8;
+        Ui.round(context, tx, ty + 0.5f, track, 2, 1, 0x1EFFFFFF);
+        if (end > 1) Ui.round(context, tx, ty + 0.5f, Math.max(2, end), 2, 1, 0xFF000000 | Ui.mix(accent(), 0xFFFFFF, 0.25f));
+        float d = over(tx - 5, ty - 5, track + 10, 13) ? 7.5f : 6.5f;
         Ui.round(context, tx + end - d / 2, ty + 1.5f - d / 2, d, d, d / 2, WHITE);
         spot(tx - 5, ty - 4, track + 10, 12, true, (px, py, b) -> {
             String next = String.valueOf(Math.round(option.min() + Math.max(0, Math.min(1, (px - tx) / track)) * (option.max() - option.min())));
@@ -2748,6 +2842,9 @@ public final class MenuScreen extends Screen {
         type(null);
         if (panelScreen != null) closePanel(); // Klick daneben schließt das Fenster (ein anderer Eintrag öffnet gleich sein eigenes)
         float x = (float) ((click.x() - originX) / scale), y = (float) ((click.y() - originY) / scale);
+        // Klick neben das Einstellungsfenster schließt es, derselbe Pfeil soll es aber nicht gleich wieder öffnen
+        String was = pop != null && !(x >= pop[0] && x < pop[0] + pop[2] && y >= pop[1] && y < pop[1] + pop[3]) ? expanded : null;
+        if (was != null) expanded = openColor = null;
         // Zuletzt Gezeichnetes liegt oben
         for (int i = spots.size() - 1; i >= 0; i--) {
             Spot spot = spots.get(i);
@@ -2755,10 +2852,11 @@ public final class MenuScreen extends Screen {
                 if (spot.draggable) dragging = spot;
                 if (spot.action == NOTHING) return true;
                 spot.action.at(x, y, click.button());
+                if (was != null && was.equals(expanded)) expanded = null;
                 return true;
             }
         }
-        return false;
+        return was != null;
     }
 
     @Override
@@ -2789,6 +2887,13 @@ public final class MenuScreen extends Screen {
         if (presetsOpen || editing != null) {
             scrollGoal = Math.max(0, scrollGoal - (float) vertical * ROW * 2);
             return true;
+        }
+        if (pop != null && expanded != null) {
+            float px = (float) ((mouseX - originX) / scale) - pop[0], py = (float) ((mouseY - originY) / scale) - pop[1];
+            if (px >= 0 && px < pop[2] && py >= 0 && py < pop[3]) {
+                popGoal -= (float) vertical * ROW * 1.6f; // Grenzen setzt popup()
+                return true;
+            }
         }
         if (cardLayout()) {
             cardGoal = Math.max(0, cardGoal - (float) vertical * ROW * 3);
@@ -2866,6 +2971,14 @@ public final class MenuScreen extends Screen {
         }
         if (key == GLFW.GLFW_KEY_ESCAPE && editing != null) {
             back();
+            return true;
+        }
+        if (key == GLFW.GLFW_KEY_F && input.hasCtrlOrCmd() && editing == null) {
+            openSearch();
+            return true;
+        }
+        if (key == GLFW.GLFW_KEY_ESCAPE && pop != null && expanded != null) {
+            expanded = openColor = null;
             return true;
         }
         if (key == GLFW.GLFW_KEY_RIGHT_SHIFT || key == GLFW.GLFW_KEY_ESCAPE) {

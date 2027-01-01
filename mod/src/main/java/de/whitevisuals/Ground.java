@@ -32,6 +32,8 @@ final class Ground {
         float low;
         float lit;
         boolean grass;
+        /** Seite x-, x+, z-, z+: dort fällt das Gelände ab, der Schnee quillt über die Kante */
+        final boolean[] ledge = new boolean[4];
         final float[] height = new float[P * P], tone = new float[P * P], glow = new float[P * P]; // glow = Blocklicht, zwischen den Blöcken verlaufend
     }
 
@@ -62,7 +64,7 @@ final class Ground {
         Patch patch = patches.get(key);
         if (patch == null || now >= patch.until) {
             if (patch == null) {
-                if (patches.size() > 8000) patches.clear();
+                if (patches.size() > 20000) patches.clear();
                 patches.put(key, patch = new Patch());
             }
             patch.until = now + 400 + (long) (noise(x, z) * 300); // versetzt, damit nicht alle im selben Bild dran sind
@@ -93,24 +95,31 @@ final class Ground {
                 pos.set(x + dx, feet, z + dz);
                 if (world.getBlockState(pos).isSideSolidFullSquare(world, pos, net.minecraft.util.math.Direction.UP)) kind = 2;
             }
+            if (kind == 1 && !(other > patch.top - 0.3f)) {
+                pos.set(x + dx, (int) Math.ceil(patch.top - 0.01) - 1, z + dz); // neben dem Block selbst, auch bei Stufen
+                if (!world.getBlockState(pos).isSideSolidFullSquare(world, pos, net.minecraft.util.math.Direction.UP)) kind = 3;
+            }
             side[(dx + 1) * 3 + dz + 1] = kind;
             pos.set(x + dx, feet, z + dz);
             lamp[(dx + 1) * 3 + dz + 1] = world.getLightLevel(LightType.BLOCK, pos) / 15f; // in Wänden 0, dort wird es dunkler
         }
+        for (int i = 0; i < 4; i++) patch.ledge[i] = side[new int[] {1, 7, 3, 5}[i]] == 3;
         for (int i = 0; i < P; i++) for (int j = 0; j < P; j++) {
-            double px = i / (double) N, pz = j / (double) N, open = 1, wall = 1;
+            double px = i / (double) N, pz = j / (double) N, open = 1, wall = 1, ledge = 1;
             for (int k = 0; k < 9; k++) {
                 if (side[k] == 0) continue;
                 double ox = k / 3 == 0 ? px : k / 3 == 2 ? 1 - px : 0, oz = k % 3 == 0 ? pz : k % 3 == 2 ? 1 - pz : 0, d = Math.hypot(ox, oz);
                 if (side[k] == 1) open = Math.min(open, d);
+                else if (side[k] == 3) ledge = Math.min(ledge, d);
                 else wall = Math.min(wall, d);
             }
             float l00 = (lamp[0] + lamp[1] + lamp[3] + lamp[4]) / 4, l01 = (lamp[1] + lamp[2] + lamp[4] + lamp[5]) / 4, l10 = (lamp[3] + lamp[4] + lamp[6] + lamp[7]) / 4, l11 = (lamp[4] + lamp[5] + lamp[7] + lamp[8]) / 4;
             double glow = (l00 * (1 - px) + l10 * px) * (1 - pz) + (l01 * (1 - px) + l11 * px) * pz;
             patch.glow[i * P + j] = (float) (glow * glow);
-            double t = Math.min(1, open / EDGE), round = Math.sqrt(1 - (1 - t) * (1 - t)), drift = Math.max(0, 1 - wall / 0.8);
+            double t = Math.min(1, open / EDGE), lip = Math.min(1, ledge / EDGE), drift = Math.max(0, 1 - wall / 0.8);
+            double round = Math.sqrt(1 - (1 - t) * (1 - t)) * (0.5 + 0.5 * Math.sqrt(1 - (1 - lip) * (1 - lip))); // am Abhang bleibt ein dicker Wulst stehen
             double wx = x + px, wz = z + pz, e = 0.12;
-            patch.height[i * P + j] = (float) ((dune(wx, wz) + 0.09 * drift * drift) * round);
+            patch.height[i * P + j] = (float) ((dune(wx, wz) + 0.2 * drift * drift) * round);
             // Licht von schräg oben: nur aus stetigen Größen, damit an Blockgrenzen keine Naht bleibt
             double slope = (dune(wx - e, wz) - dune(wx + e, wz)) * 0.8 + (dune(wx, wz - e) - dune(wx, wz + e)) * 0.6;
             patch.tone[i * P + j] = (float) Math.max(0, Math.min(1, 0.66 + slope / (2 * e) * 1.9 + (dune(wx, wz) - 0.2) * 0.9 - (1 - round) * 0.45));
@@ -136,6 +145,12 @@ final class Ground {
         if (above.getBlock() instanceof net.minecraft.block.SnowBlock) return y + above.get(net.minecraft.block.SnowBlock.LAYERS) / 8f;
         // Teppich, Schiene, Druckplatte und Redstone müssen sichtbar bleiben; Gras und Blumen stehen aus dem Schnee heraus
         return above.isAir() || above.isReplaceable() || above.getBlock() instanceof net.minecraft.block.PlantBlock ? top : Float.NaN;
+    }
+
+    /** So weit hängt der Schnee an dieser Stelle über eine Blockkante: unregelmäßige Zungen */
+    static double drip(double x, double z) {
+        double tongue = smooth(x * 2.3 + 9, z * 2.3);
+        return 0.1 + 0.3 * tongue * tongue + 0.09 * smooth(x * 6.1, z * 6.1 + 3);
     }
 
     private static double dune(double x, double z) {

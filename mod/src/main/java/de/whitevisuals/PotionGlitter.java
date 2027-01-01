@@ -7,7 +7,7 @@ import net.minecraft.component.type.PotionContentsComponent;
 import net.minecraft.item.ItemStack;
 
 /**
- * Tränke funkeln: kleine vierzackige Glitzer in der Trankfarbe und ein heller Glanz, der schräg über die Flasche läuft.
+ * Tränke funkeln: kleine runde Glitzer in der Trankfarbe und ein heller Glanz, der schräg über die Flasche läuft.
  * Im Inventar und in der Schnellleiste je Feld, in der Hand unten am Bildrand. Nur Darstellung.
  */
 public final class PotionGlitter {
@@ -55,7 +55,7 @@ public final class PotionGlitter {
         if (off >= 0) sparkles(context, leftMain ? Math.round(w * 0.62f) : Math.round(w * 0.1f), h - area, Math.round(w * 0.28f), area, off, 13, count, now);
     }
 
-    /** count Glitzer im Rechteck: jeder lebt 900 ms, wandert ein wenig nach oben, zieht sich als Kreuz zusammen */
+    /** count Glitzer im Rechteck: jeder lebt 900 ms, wandert ein wenig nach oben, zieht sich zu einem Punkt zusammen */
     private static void sparkles(DrawContext context, int x, int y, int w, int h, int rgb, int seed, int count, long now) {
         int light = Ui.mix(rgb, 0xFFFFFF, 0.55f);
         for (int i = 0; i < count; i++) {
@@ -70,14 +70,9 @@ public final class PotionGlitter {
             int arm = Math.round(k * (w > 16 ? 3 : 1.6f));
             int alpha = Math.round(k * 235);
             if (alpha < 8) continue;
-            int core = (alpha << 24) | 0xFFFFFF, tint = (Math.round(alpha * 0.85f) << 24) | light;
+            int core = (alpha << 24) | 0xFFFFFF, tint = (Math.round(alpha * 0.4f) << 24) | light;
+            if (arm > 0) Ui.round(context, cx - arm * 0.5f, cy - arm * 0.5f, arm + 1, arm + 1, (arm + 1) / 2f, tint);
             context.fill(cx, cy, cx + 1, cy + 1, core);
-            if (arm > 0) {
-                context.fill(cx - arm, cy, cx, cy + 1, tint);
-                context.fill(cx + 1, cy, cx + 1 + arm, cy + 1, tint);
-                context.fill(cx, cy - arm, cx + 1, cy, tint);
-                context.fill(cx, cy + 1, cx + 1, cy + 1 + arm, tint);
-            }
         }
     }
 }

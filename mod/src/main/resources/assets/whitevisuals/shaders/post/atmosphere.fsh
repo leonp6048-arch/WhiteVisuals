@@ -41,6 +41,22 @@ float dust(vec2 uv, float grid, float yaw, float cycles, float time, float pixel
         * smoothstep(0.08,0.57,a) * (0.73+0.27*sin(phase+b*31.0));
 }
 
+// Ort im Blickraum (x rechts, y oben, z nach vorn negativ)
+vec3 place(vec2 uv, vec2 slope, float far) {
+    float z = texture(InDepthSampler, uv).r * 2.0 - 1.0;
+    return vec3((uv - 0.5) * 2.0 * slope, -1.0) * (0.1 * far) / (far + 0.05 - z * (far - 0.05));
+}
+
+// 1 = Fläche zeigt nach oben
+float upward(vec2 uv, vec2 slope, float far, float tilt) {
+    vec2 px = 1.0 / vec2(textureSize(InDepthSampler, 0));
+    vec3 p = place(uv, slope, far);
+    vec3 l = p - place(uv - vec2(px.x, 0.0), slope, far), r = place(uv + vec2(px.x, 0.0), slope, far) - p;
+    vec3 d = p - place(uv - vec2(0.0, px.y), slope, far), u = place(uv + vec2(0.0, px.y), slope, far) - p;
+    vec3 n = normalize(cross(dot(l, l) < dot(r, r) ? l : r, dot(d, d) < dot(u, u) ? d : u));
+    return smoothstep(0.75, 0.92, dot(n, vec3(0.0, sqrt(max(0.0, 1.0 - tilt * tilt)), -tilt)));
+}
+
 float ghost(vec2 v, float r) {
     return 1.0 - smoothstep(0.65*r, r, length(v));
 }
@@ -95,7 +111,7 @@ void main() {
         float ground = texelFetch(ParamsSampler, ivec2(3, 0), 0).b;
         vec3 zenith = vec3(0.32, 0.58, 0.91);
         vec3 horizon = vec3(0.94, 0.98, 1.0);
-        vec3 foliage = vec3(0.78, 0.88, 1.0);
+        vec3 foliage = vec3(0.95, 0.97, 1.0);
         if (season == 2) {
             zenith = vec3(0.48, 0.58, 0.95);
             horizon = vec3(1.0, 0.81, 0.90);
@@ -125,8 +141,16 @@ void main() {
             color = mix(color, foliage * brightness * 1.48, ground * green * 0.88);
             if (season == 1) {
                 // jenseits des Schneefelds liegt weiter Schnee: Grün wird mit der Entfernung weiß, nah nur bereift
-                color = mix(color, min(vec3(1.0), vec3(0.86, 0.93, 1.0) * brightness * 2.5), ground * green * (0.22 + 0.78 * smoothstep(12.0, 21.0, linear)));
-                color = color * vec3(0.94, 0.98, 1.02) + vec3(0.008, 0.014, 0.028);
+                float reach = texelFetch(ParamsSampler, ivec2(10, 0), 0).b * 255.0;
+                float beyond = smoothstep(reach * 0.4, reach * 0.75, linear);
+                vec2 slope = vec2(float(textureSize(InSampler, 0).x) / float(textureSize(InSampler, 0).y), 1.0) * view.g * 2.0;
+                float blue = base.b - mix(base.r, max(base.r, base.g), smoothstep(24.0, 56.0, linear)); // fern färbt der Nebel auch Gras bläulich
+                float top = upward(texCoord, slope, far, tilt) * (1.0 - smoothstep(0.02, 0.12, blue)); // Wasser bleibt Wasser
+                // ganz fern wird die Neigung aus der Tiefe zu ungenau: dort zählt nur noch der Grünton im Nebel
+                float meadow = smoothstep(0.0, 0.03, base.g - base.r) * (1.0 - smoothstep(0.0, 0.07, base.b - base.g));
+                top = max(top, meadow * smoothstep(reach * 0.5, reach * 0.9, linear));
+                vec3 snow = min(vec3(0.97, 0.98, 1.0), vec3(brightness * 3.0));
+                color = mix(color, snow, min(1.0, ground * 1.35) * max(top * beyond, green * (0.16 + 0.8 * beyond)));
             }
             if (season == 5) color = color * vec3(0.88, 0.72, 0.95) + (night ? vec3(0.016, 0.010, 0.032) : vec3(0.0));
         }
@@ -140,7 +164,7 @@ void main() {
     vec2 delta = p-source;
     float d = length(delta);
     bool moon = night || season == 1;
-    vec3 lightColor = moon ? vec3(0.62,0.82,1.0) : mix(rayColor,vec3(1.0,0.95,0.8),0.60);
+    vec3 lightColor = moon ? (night ? vec3(0.62,0.82,1.0) : vec3(0.90,0.95,1.0)) : mix(rayColor,vec3(1.0,0.95,0.8),0.60);
     float glare = 0.0;
     if (view.b > 0.5) {
         vec2 center = source/aspect + 0.5;

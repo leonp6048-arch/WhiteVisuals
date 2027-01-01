@@ -1004,7 +1004,6 @@ T.update({
     "whitevisuals.choice.embers": ["Glut", "Embers", "Жар", "Угли"],
     "whitevisuals.choice.fireflies": ["Glühwürmchen", "Fireflies", "Світлячки", "Светлячки"],
     "whitevisuals.choice.flame": ["Flammen", "Flame", "Полум'я", "Пламя"],
-    "whitevisuals.choice.flare": ["Lichtreflex", "Flare", "Відблиск", "Блик"],
     "whitevisuals.choice.flower": ["Blüte", "Flower", "Квітка", "Цветок"],
     "whitevisuals.choice.fountain": ["Fontäne", "Fountain", "Фонтан", "Фонтан"],
     "whitevisuals.choice.grid": ["Raster", "Grid", "Сітка", "Сетка"],
@@ -1701,6 +1700,7 @@ T2 = {
 "choice.mbwinter": ["Winter", "Winter", "Зима", "Зима"],
 "choice.mbaurora": ["Nordlicht", "Aurora", "Полярне сяйво", "Полярное сияние"],
 "choice.mbspace": ["Weltall", "Space", "Космос", "Космос"],
+"choice.mbdusk": ["Abendrot", "Dusk", "Вечірня заграва", "Закат"],
 # Module
 "module.animations": ["Animationen", "Animations", "Анімації", "Анимации"],
 "desc.animations": ["Inventar wächst weich auf, F5 gleitet in die dritte Person, Teleports (Perle) gleiten statt zu springen.", "The inventory grows in softly, F5 glides into third person, teleports (pearl) glide instead of jumping.", "Інвентар м'яко з'являється, F5 плавно переходить у третю особу, телепорти (перлина) ковзають замість стрибка.", "Инвентарь мягко появляется, F5 плавно переходит к третьему лицу, телепорты (жемчуг) скользят вместо прыжка."],
@@ -1871,7 +1871,6 @@ T3 = {
 "choice.pearl": ["Perlmutt", "Pearl", "Перламутр", "Перламутр"],
 "choice.ribbons": ["Bänder", "Ribbons", "Стрічки", "Ленты"],
 "choice.short": ["Verkürzt", "Shortened", "Скорочено", "Укороченный"],
-"choice.stars2": ["Sterne 2", "Stars 2", "Зірки 2", "Звёзды 2"],
 "choice.text": ["Text", "Text", "Текст", "Текст"],
 "choice.type1": ["Typ 1", "Type 1", "Тип 1", "Тип 1"],
 "choice.type2": ["Typ 2", "Type 2", "Тип 2", "Тип 2"],
@@ -2063,7 +2062,6 @@ T.update({
 T.update({
     "whitevisuals.choice.flames": ["Flammen", "Flames", "Полум'я", "Пламя"],
     "whitevisuals.choice.swords": ["Schwerter", "Swords", "Мечі", "Мечи"],
-    "whitevisuals.choice.twinkles": ["Funkeln", "Twinkles", "Мерехтіння", "Мерцание"],
     "whitevisuals.option.auraradius": ["Aura-Radius", "Aura radius", "Радіус аури", "Радиус ауры"],
     "whitevisuals.option.rim": ["Farbiger Rand", "Coloured rim", "Кольоровий край", "Цветной край"],
     "whitevisuals.option.sparks": ["Blitze", "Sparks", "Іскри", "Искры"],

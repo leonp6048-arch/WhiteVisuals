@@ -83,7 +83,7 @@ public final class Catalog {
             toggle("island.isclock", true), toggle("island.iscoords", true), toggle("island.istps", true), toggle("island.isbps", true));
         module("targethud", "hud", color("targethud.color", "accent"), color("targethud.bar", "#ff4d5e"), slider("targethud.size", 100, 60, 160), toggle("targethud.extra", true));
         // Hauptmenü und Knopf-Wellen stehen in den Menü-Einstellungen (Design), nicht in den Spalten
-        module("mainmenu", "design", choice("mainmenu.background", "mbsaturn", "mbsaturn", "mbspring", "mbsummer", "mbautumn", "mbwinter", "mbaurora", "mbspace"));
+        module("mainmenu", "design", choice("mainmenu.background", "mbdusk", "mbdusk", "mbspring", "mbsummer", "mbautumn", "mbwinter", "mbaurora", "mbspace", "mbsaturn"));
         module("menuwaves", "design", choice("menuwaves.wavestyle", "mwarcs", "mwarcs", "mwsilk", "mwboth"), slider("menuwaves.opacity", 60, 5, 100), slider("menuwaves.speed", 100, 0, 250), slider("menuwaves.motion", 100, 0, 250),
             slider("menuwaves.thickness", 100, 30, 300), slider("menuwaves.glow", 100, 0, 250), slider("menuwaves.count", 5, 1, 5), color("menuwaves.color", "accent"));
         module("watermark", "hud", color("watermark.color", "accent"));
@@ -182,7 +182,7 @@ public final class Catalog {
             color("killfx.color", "accent"), color("killfx.color2", "#8fc4ff"),
             slider("killfx.size", 100, 50, 200), slider("killfx.duration", 100, 50, 250), toggle("killfx.nomobs", false), toggle("killfx.totem", false),
             slider("killfx.density", 100, 20, 250));
-        module("worldparticles", "effects", choice("worldparticles.style", "cubes", "cubes", "minicubes", "starfield", "fallbig", "fallsmall", "glow", "snow", "fireflies", "embers", "bubbles", "leaves", "petals", "sparkles", "dust", "notes", "hanzi", "hearts", "crowns", "dollars", "bolts", "diamonds", "triangles", "flakes", "lines", "cubeburst", "stars", "stars2", "glows", "twinkles", "swords", "mixed", "wpfrost", "souls", "lanterns", "meteors", "lineglyphs", "glassdust", "polardrift"), toggle("worldparticles.addbig", false), toggle("worldparticles.addsmall", false), color("worldparticles.color", "#9cc8ff"), color("worldparticles.color2", "#ffffff"),
+        module("worldparticles", "effects", choice("worldparticles.style", "cubes", "cubes", "minicubes", "starfield", "fallbig", "fallsmall", "glow", "snow", "fireflies", "embers", "bubbles", "leaves", "petals", "sparkles", "dust", "notes", "hanzi", "hearts", "crowns", "dollars", "bolts", "diamonds", "triangles", "flakes", "lines", "cubeburst", "stars", "glows", "swords", "mixed", "wpfrost", "souls", "lanterns", "meteors", "lineglyphs", "glassdust", "polardrift"), toggle("worldparticles.addbig", false), toggle("worldparticles.addsmall", false), color("worldparticles.color", "#9cc8ff"), color("worldparticles.color2", "#ffffff"),
             color("worldparticles.color3", "#ffd27a"), choice("worldparticles.colormode", "single", "single", "rainbow", "perparticle", "palette"),
             slider("worldparticles.saturation", 100, 0, 150), slider("worldparticles.brightness", 100, 20, 150), slider("worldparticles.colorspeed", 100, 0, 300),
             slider("worldparticles.amount", 220, 20, 400), slider("worldparticles.reach", 110, 20, 200),
@@ -213,7 +213,7 @@ public final class Catalog {
         module("fireaura", "effects", choice("fireaura.style", "opalflow", "opalflow", "flames", "glow", "faclean", "fireveil", "fasilk"), color("fireaura.color", "#b9c8ff"), color("fireaura.hit", "#ff3b50"), color("fireaura.color2", "#ffffff"), toggle("fireaura.hand", true),
             choice("fireaura.who", "target", "off", "target", "players"), slider("fireaura.size", 100, 50, 200), slider("fireaura.intensity", 80, 10, 100),
             slider("fireaura.height", 55, 0, 100), slider("fireaura.speed", 40, 0, 100), slider("fireaura.sway", 60, 0, 100));
-        module("crystalaura", "effects", choice("crystalaura.style", "halo", "halo", "cryorbit", "crysigil", "cryaurora", "crybloom", "cryhelix", "crystar", "prism", "pulse"), color("crystalaura.color", "#c8a8ff"),
+        module("crystalaura", "effects", choice("crystalaura.style", "halo", "halo", "cryorbit", "crysigil", "cryaurora", "crybloom", "cryhelix", "prism", "pulse"), color("crystalaura.color", "#c8a8ff"),
             color("crystalaura.color2", "#ffffff"), slider("crystalaura.size", 100, 50, 200),
             toggle("crystalaura.burst", true),
             slider("crystalaura.opacity", 100, 20, 100), slider("crystalaura.outline", 100, 30, 300), slider("crystalaura.glow", 100, 0, 200),
@@ -245,7 +245,7 @@ public final class Catalog {
             color("armorfx.color2", "#ffffff"), slider("armorfx.intensity", 55, 10, 100), slider("armorfx.speed", 100, 30, 250),
             color("armorfx.tint", "accent"), slider("armorfx.tintstrength", 25, 0, 100), choice("armorfx.who", "players", "self", "players"));
         // Krit-Effekt: mehr Funken und ein Zeichen in der Mitte der Hitbox
-        module("critfx", "effects", choice("critfx.style", "star", "star", "claws", "slash", "burst", "cross", "bolt", "shards", "flare", "spiral", "comic"), color("critfx.color", "#ffd23f"),
+        module("critfx", "effects", choice("critfx.style", "star", "star", "claws", "slash", "burst", "bolt", "shards", "spiral", "comic"), color("critfx.color", "#ffd23f"),
             color("critfx.color2", "#ffffff"), slider("critfx.size", 100, 50, 200), toggle("critfx.particles", true));
         module("breadcrumbs", "effects", toggle("breadcrumbs.firstperson", false), choice("breadcrumbs.style", "line", "line", "ribbon", "dots", "arrows", "dashes", "footsteps", "wave", "sparkle"),
             color("breadcrumbs.color", "#8fc4ff"), slider("breadcrumbs.length", 800, 100, 3000), slider("breadcrumbs.lifetime", 30, 5, 300));

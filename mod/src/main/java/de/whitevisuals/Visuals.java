@@ -1715,8 +1715,9 @@ public final class Visuals {
         };
         if (climate != 0) {
             haze = settings.color("seasons." + season + "tint");
+            if (climate == 1) haze = Ui.mix(haze, 0xFFFFFF, 0.55f); // sonst färbt der Dunst den Schnee blau
             rays = switch (season) {
-                case "winter" -> 0x9CCFFF;
+                case "winter" -> 0xE6F1FF;
                 case "spring" -> 0xFFE1EF;
                 case "halloween" -> 0xFF8844;
                 default -> 0xFFE4A9;
@@ -1744,7 +1745,7 @@ public final class Visuals {
             rgb(far(client), settings.number("atmosphere.saturation") / 200f, settings.number("atmosphere.softness") / 100f),
             rgb(viewDistance(client), settings.number("atmosphere.sunglow") / 100f, settings.number("atmosphere.horizon") / 100f),
             PostShader.clock() | PostShader.byteOf(motes),
-            PostShader.share(yaw - Math.floor(yaw)) | PostShader.byteOf(settings.number("atmosphere.lensflare") / 100f));
+            PostShader.share(yaw - Math.floor(yaw)) | PostShader.byteOf(settings.number("atmosphere.lensflare") / 100f), WorldFx.groundRadius());
     }
 
     /** Nasse Welt: Blickrichtung „oben“, Projektion und Uhr für die Spiegelung */

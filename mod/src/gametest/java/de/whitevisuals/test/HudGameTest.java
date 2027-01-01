@@ -2489,20 +2489,31 @@ public final class HudGameTest implements FabricClientGameTest {
         context.waitForScreen(TitleScreen.class);
         context.getInput().resizeWindow(1920, 1080);
         context.runOnClient(client -> {
-            client.options.getViewDistance().setValue(16);
+            client.options.getViewDistance().setValue(20);
             client.options.getSimulationDistance().setValue(5);
             client.options.getFov().setValue(70);
         });
         try (TestSingleplayerContext world = context.worldBuilder().setUseConsistentSettings(false)
-            .adjustSettings(creator -> creator.setSeed("nightclient")).create()) {
+            .adjustSettings(creator -> creator.setSeed("aetheris")).create()) {
             context.waitTicks(300); // mit Iris wird „alle Chunks gezeichnet“ nie gemeldet
             for (String command : new String[] {"gamerule send_command_feedback false", "gamerule advance_time false", "gamerule advance_weather false", "gamerule spawn_mobs false",
                 "difficulty peaceful", "weather clear", "gamemode creative @a"}) world.getServer().runCommand(command);
             context.runOnClient(client -> client.options.hudHidden = true);
-            for (Object[] scene : java.util.List.<Object[]>of(new Object[] {"spring", net.minecraft.world.biome.BiomeKeys.CHERRY_GROVE, 1000}, new Object[] {"summer", net.minecraft.world.biome.BiomeKeys.FLOWER_FOREST, 23800},
-                new Object[] {"summer2", net.minecraft.world.biome.BiomeKeys.BEACH, 12000}, new Object[] {"autumn", net.minecraft.world.biome.BiomeKeys.FOREST, 12200}, new Object[] {"autumn2", net.minecraft.world.biome.BiomeKeys.WINDSWEPT_FOREST, 12100},
-                new Object[] {"winter", net.minecraft.world.biome.BiomeKeys.SNOWY_TAIGA, 500}, new Object[] {"winter2", net.minecraft.world.biome.BiomeKeys.GROVE, 12000}, new Object[] {"aurora", net.minecraft.world.biome.BiomeKeys.ICE_SPIKES, 17000},
-                new Object[] {"aurora2", net.minecraft.world.biome.BiomeKeys.SNOWY_TAIGA, 16500})) {
+            for (Object[] scene : java.util.List.<Object[]>of(new Object[] {"dusk", net.minecraft.world.biome.BiomeKeys.JUNGLE, 12500},
+                new Object[] {"dusk2", net.minecraft.world.biome.BiomeKeys.WINDSWEPT_SAVANNA, 12700},
+                new Object[] {"dusk3", net.minecraft.world.biome.BiomeKeys.WINDSWEPT_HILLS, 12600},
+                new Object[] {"dusk4", net.minecraft.world.biome.BiomeKeys.STONY_PEAKS, 12400},
+                new Object[] {"spring", net.minecraft.world.biome.BiomeKeys.CHERRY_GROVE, 12300},
+                new Object[] {"spring2", net.minecraft.world.biome.BiomeKeys.CHERRY_GROVE, 23500},
+                new Object[] {"summer", net.minecraft.world.biome.BiomeKeys.MANGROVE_SWAMP, 12000},
+                new Object[] {"summer2", net.minecraft.world.biome.BiomeKeys.FLOWER_FOREST, 23400},
+                new Object[] {"autumn", net.minecraft.world.biome.BiomeKeys.OLD_GROWTH_PINE_TAIGA, 12400},
+                new Object[] {"autumn2", net.minecraft.world.biome.BiomeKeys.DARK_FOREST, 12400},
+                new Object[] {"winter", net.minecraft.world.biome.BiomeKeys.GROVE, 12300},
+                new Object[] {"winter2", net.minecraft.world.biome.BiomeKeys.FROZEN_PEAKS, 23300},
+                new Object[] {"winter3", net.minecraft.world.biome.BiomeKeys.SNOWY_TAIGA, 12500},
+                new Object[] {"aurora", net.minecraft.world.biome.BiomeKeys.SNOWY_TAIGA, 17000},
+                new Object[] {"aurora2", net.minecraft.world.biome.BiomeKeys.JAGGED_PEAKS, 16500})) {
                 @SuppressWarnings("unchecked") var key = (net.minecraft.registry.RegistryKey<net.minecraft.world.biome.Biome>) scene[1];
                 int[] spot = new int[3];
                 world.getServer().runOnServer(server -> {
@@ -2518,7 +2529,7 @@ public final class HudGameTest implements FabricClientGameTest {
                 world.getServer().runCommand("time set " + scene[2]);
                 world.getServer().runCommand("spreadplayers " + spot[0] + " " + spot[1] + " 0 24 false @a");
                 context.waitTicks(40);
-                world.getServer().runCommand("execute as @p at @p run tp @p ~ ~9 ~ 0 6");
+                world.getServer().runCommand("execute as @p at @p run tp @p ~ ~" + (name.equals("autumn2") ? 30 : 22) + " ~ 0 4");
                 context.waitTicks(10);
                 context.runOnClient(client -> client.player.getAbilities().flying = true);
                 world.getServer().runCommand("gamemode spectator @a");
@@ -2774,6 +2785,7 @@ public final class HudGameTest implements FabricClientGameTest {
                         }
                     }
                     case "duel" -> context.runOnClient(client -> de.whitevisuals.Visuals.testDuel()); // danach die Kiste mit dem Menü öffnen
+                    case "find" -> context.runOnClient(client -> client.currentScreen.keyPressed(new net.minecraft.client.input.KeyInput(GLFW.GLFW_KEY_F, 0, GLFW.GLFW_MOD_CONTROL))); // Strg + F
                     case "type" -> context.getInput().typeChars(rest);
                     case "enter" -> context.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
                     case "pick" -> context.runOnClient(client -> { // Inventarplatz wie im Auswahlrad gewählt

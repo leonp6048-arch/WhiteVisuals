@@ -36,7 +36,7 @@ public final class MainMenu {
     static final String EDITION = "Nova";
 
     /** Akzent passend zum Menü-Hintergrund, dieselben Farben wie im Launcher (launcher/ui/launcher.js, SCENE_ACCENT) */
-    private static final java.util.Map<String, Integer> SCENE_ACCENT = java.util.Map.of("mbsaturn", Ui.ICE, "mbspring", 0xFF9CCF,
+    private static final java.util.Map<String, Integer> SCENE_ACCENT = java.util.Map.of("mbdusk", 0xFFB37A, "mbsaturn", Ui.ICE, "mbspring", 0xFF9CCF,
         "mbsummer", 0xFFC46B, "mbautumn", 0xFF8A6B, "mbwinter", 0xBFE3F7, "mbaurora", Ui.AURORA, "mbspace", 0x8FB8FF);
 
     static int accent() {
@@ -99,7 +99,7 @@ public final class MainMenu {
 
     public static void render(DrawContext context, int width, int height) {
         sky(0.66f, 0.5f, 0.2f);
-        context.fillGradient(0, 0, width, height, 0x19081124, 0x7510182D);
+        context.fillGradient(0, 0, width, height, 0x10060A14, 0x38060A14);
         int x = left(width), y = top(height);
         Matrix3x2fStack matrices = context.getMatrices();
         float head = arrive(0), name = arrive(1), under = arrive(2);

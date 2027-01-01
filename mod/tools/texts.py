@@ -165,7 +165,6 @@ choice.crysigil|Siegel|Sigil|Печатка|Печать
 choice.cryaurora|Polarlicht|Aurora|Полярне сяйво|Северное сияние
 choice.crybloom|Blüte|Bloom|Цвіт|Цветение
 choice.cryhelix|Helix|Helix|Спіраль|Спираль
-choice.crystar|Stern|Star|Зоря|Звезда
 choice.wppin|Nadel|Pin|Шпилька|Булавка
 choice.wpcrystal|Kristall|Crystal|Кристал|Кристалл
 choice.wpring|Ring|Ring|Кільце|Кольцо

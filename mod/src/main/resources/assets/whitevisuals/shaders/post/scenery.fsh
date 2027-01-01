@@ -43,7 +43,7 @@ void main() {
     vec2 size = vec2(textureSize(InSampler, 0));
     float time = read16(0) * 600.0, aspect = size.x / size.y, fresh = read16(4);
     vec2 pointer = vec2(read16(1), read16(2)) - 0.5;
-    int scene = int(texelFetch(ParamsSampler, ivec2(3, 0), 0).r * 255.0 + 0.5); // 1 Frühling, 2 Sommer, 3 Herbst, 4 Winter, 5 Nordlicht, 6 Weltall
+    int scene = int(texelFetch(ParamsSampler, ivec2(3, 0), 0).r * 255.0 + 0.5); // 1 Frühling, 2 Sommer, 3 Herbst, 4 Winter, 5 Nordlicht, 6 Weltall, 7 Abendrot
     vec2 uv = vec2(texCoord.x, 1.0 - texCoord.y); // y nach unten
 
     // Bild füllt den Schirm, beschnitten statt verzerrt
@@ -74,10 +74,17 @@ void main() {
             color += tone * curtain * (0.25 + rays) * 0.42 * sky * (0.75 + 0.25 * sin(time * 0.35 + fi * 2.0));
         }
     }
-    if (scene == 1 || scene == 2) { // Sonnenstrahlen schräg von oben, atmen
+    if (scene != 6) { // Dunst zieht in zwei Bahnen durch die Landschaft und nimmt ihre Farbe an
+        float drift = fbm(vec2(p.x * 1.6 - time * 0.018, uv.y * 5.0 + time * 0.006)) * 0.6 + fbm(vec2(p.x * 3.4 + time * 0.03, uv.y * 9.0)) * 0.4;
+        float band = smoothstep(0.36, 0.6, uv.y) * (1.0 - smoothstep(0.66, 0.95, uv.y));
+        vec3 air = vec3(0.06);
+        for (int i = 0; i < 6; i++) air += texture(PictureSampler, vec2(at.x + (float(i) - 2.5) * 0.09, 0.3)).rgb * 0.11; // breit gemittelt, sonst stehen Bäume als Streifen im Dunst
+        color = mix(color, max(color, air), band * smoothstep(0.38, 0.72, drift) * 0.42);
+    }
+    if (scene == 1 || scene == 2 || scene == 7) { // Sonnenstrahlen schräg von oben, atmen
         float beam = p.x * 0.75 + p.y * 0.55;
         float shafts = smoothstep(0.45, 0.95, fbm(vec2(beam * 5.0 + time * 0.03, time * 0.04)));
-        color += vec3(1.0, 0.9, 0.7) * shafts * (1.0 - uv.y) * (scene == 2 ? 0.17 : 0.11);
+        color += vec3(1.0, 0.9, 0.7) * shafts * (1.0 - uv.y) * (scene == 2 ? 0.15 : 0.09);
     }
 
     if (scene == 6) { // funkelnde Sterne in zwei Tiefen, die Sonne atmet, ab und zu eine Sternschnuppe; Maße wie in tools/space.py
@@ -113,10 +120,10 @@ void main() {
             float shape = hit.x * (1.0 - smoothstep(1.0 - soft, 1.0 + soft * 0.4, length(q)));
             vec3 tone = scene == 1 ? mix(vec3(1.0, 0.72, 0.84), vec3(1.0, 0.92, 0.96), hit.y) : mix(vec3(0.86, 0.3, 0.1), vec3(0.98, 0.72, 0.22), hit.y);
             color = mix(color, tone * (0.55 + 0.55 * light + 0.25 * flip), shape * mix(0.85, 0.5, depth));
-        } else if (scene == 2) { // Pollen im Gegenlicht
+        } else if (scene == 2 || scene == 7) { // Pollen im Gegenlicht
             vec2 hit = flake(p, 4.0 + fi * 2.6, vec2(0.05, -0.06), time, 0.05, fi * 17.0, spin, local);
             float shine = hit.x * exp(-dot(local, local) * 1.6) * (0.35 + 0.65 * pow(0.5 + 0.5 * sin(time * 1.3 + hit.y * 50.0), 2.0));
-            color += vec3(1.0, 0.92, 0.65) * shine * 0.5;
+            color += vec3(1.0, 0.86, 0.6) * shine * (scene == 7 ? 0.22 : 0.4);
         } else { // Schnee in sechs Tiefen, vorn groß und unscharf
             vec2 hit = flake(p, 3.5 + fi * 4.2, vec2(0.1, 0.42) * (1.3 - depth * 0.6), time, 0.05, fi * 23.0, spin, local);
             float snow = hit.x * exp(-dot(local, local) * mix(1.3, 2.2, depth)) * step(0.35, hit.y);
@@ -124,10 +131,10 @@ void main() {
         }
     }
 
-    // Ruhe für die Schrift: links und unten dunkler, Ecken weich
+    // Ruhe für die Schrift: links hinter den Knöpfen dunkler, zum Rand hin wie im Kino
     vec2 v = uv - 0.5;
-    color *= 1.0 - 0.55 * smoothstep(0.62, 0.0, uv.x) * 0.95;
-    color *= 1.0 - 0.75 * dot(v, v);
+    color *= 1.0 - 0.45 * smoothstep(0.55, 0.0, uv.x);
+    color *= 1.0 - 0.95 * smoothstep(0.08, 0.5, dot(v, v));
     color += (hash(gl_FragCoord.xy + fract(time)) - 0.5) / 255.0;
     fragColor = vec4(color * smoothstep(0.0, 1.0, fresh), 1.0);
 }
