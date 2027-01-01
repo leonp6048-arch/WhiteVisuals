@@ -31,10 +31,13 @@ public final class FtHelper {
         event("Аирдроп", "а[иэ]р-?дроп|airdrop");
         event("Воздушный корабль", "воздушн\\S*\\s+корабл|airship");
         event("Шахта", "шахт|\\bmine\\b");
+        event("Дед Мороз", "дед\\S*\\s+мороз|санта"); // vor „Босс“: seine Meldungen nennen auch Крампус und Снеговик
+        event("Зимний данж", "зимн\\S*\\s+(данж|крепост)");
+        event("Гейзер", "гейзер|geyser");
+        event("Смертельный вагон", "смертельн\\S*\\s+вагон");
         event("Босс", "босс|boss");
         event("Адская резня", "адск\\S*\\s+резн");
         event("Проклятое кладбище", "проклят\\S*\\s+кладбищ");
-        event("Санта", "санта");
         event("Голосование", "голосовани");
         event("Портал", "портал");
         event("Скоро событие", "ивент|событи|event");
@@ -497,9 +500,10 @@ public final class FtHelper {
             || feed.size() != 4 || feed.get(3).running(now) || !feed.get(3).timer(now).equals("00:18"))
             throw new IllegalStateException("FT snapshot");
         var alias = FtFeed.decode(com.google.gson.JsonParser.parseString("""
-            [{"server":"101","name":"Аир-дроп","type":"AIR_DROP","phase":"LOOTING","loot":"","seconds":60,"xyz":[1,70,-34]}]
+            [{"server":"101","name":"Аир-дроп","type":"AIR_DROP","phase":"LOOTING","loot":"","seconds":60,"xyz":[1,70,-34]},
+             {"server":"102","name":"Адская резня","type":"HELLISH_MASSACRE","phase":"RUNNING","loot":"","seconds":60,"xyz":[0,65,0]}]
             """).getAsJsonArray(),now);
-        if (!alias.get(0).kind().equals("Аирдроп") || !FtFilters.kinds.contains(feed.get(2).kind())) throw new IllegalStateException("FT Namen");
+        if (!alias.get(0).kind().equals("Аирдроп") || !alias.get(1).kind().equals("Зимний данж") || !FtFilters.kinds.contains(feed.get(2).kind())) throw new IllegalStateException("FT Namen");
         anarchy = "101";
         block("╔═════« Загадочный маяк »═════╗\n ║ Призван игроком Name \n ║ на координатах [-1517 121 -2488]\n ╚═════╝", now);
         var called = find(all(false, now), "Загадочный маяк", "101");
@@ -549,6 +553,12 @@ public final class FtHelper {
         block("\n[$] Реклама ⇨ тепну на вулкан за 100к через 5 минут\n", now); // Werbung: kein Eintrag
         if (find(all(true, now), "Вулкан • Богатый", "601").start() != now + 180_000 || find(all(true, now), "Адская резня", "601").start() != now + 180_000
             || all(true, now).stream().filter(e -> e.anarchy().equals("601")).count() != 2) throw new IllegalStateException("FT Helper: FunTime-Kasten");
+        entries.keySet().removeIf(k -> k.contains(":601:"));
+        // neue Ereignisse aus FunTime 23.0.0
+        for (String[] e : new String[][] {{"Дед Мороз прилетит", "Дед Мороз"}, {"Зимняя крепость откроется", "Зимний данж"}, {"Гейзер", "Гейзер"}, {"Смертельный вагон", "Смертельный вагон"}}) {
+            parse("[анархия-601] " + e[0].toLowerCase(java.util.Locale.ROOT) + " через 3 минуты", now);
+            if (find(all(true, now), e[1], "601").start() != now + 180_000 || !FtFilters.kinds.contains(e[1])) throw new IllegalStateException("FT Helper: " + e[1]);
+        }
         entries.keySet().removeIf(k -> k.contains(":601:"));
         anarchy = "212";
         context = null;

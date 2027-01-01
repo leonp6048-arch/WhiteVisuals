@@ -21,7 +21,13 @@ final class FtFeed {
         Map.entry("KILLER_BEACON","Маяк-убийца"), Map.entry("AIRDROP","Аирдроп"),
         Map.entry("MYSTIC_BEACON","Загадочный маяк"), Map.entry("ALTAR_UNDEAD","Алтарь нежити"));
     /** Schreibweisen des Dienstes → Namen aus FtHelper; sonst zählen sie im Filter als „Weitere“ und passen nicht zum Chat */
-    private static final Map<String,String> NAMES = Map.of("Аир-дроп","Аирдроп","Маяк убийца","Маяк-убийца");
+    private static final Map<String,String> NAMES = Map.of("Аир-дроп","Аирдроп","Маяк убийца","Маяк-убийца",
+        "Дед мороз","Дед Мороз","Санта","Дед Мороз","Зимний Данж","Зимний данж","Зимняя крепость","Зимний данж");
+    /**
+     * FunTime 23.0.0: das Portal am Spawn führt statt zur Адская резня in den Зимний данж, der Dienst meldet es noch unter dem alten Namen.
+     * shortcut: gilt fest bis 1. März 2027, anpassen, sobald FunTime das Portal zurückbaut
+     */
+    private static final long WINTER = 1_803_859_200_000L;
     private static final Map<String,String> LOOT = Map.of("COMMON","Обычный","SOLID","Солидный","RICH","Богатый",
         "ELITE","Элитный","LEGENDARY","Легендарный","SPECIAL","Особый","NONE","");
 
@@ -80,6 +86,7 @@ final class FtFeed {
             if (name.isBlank()) name = TYPES.getOrDefault(type, type);
             if (name.isBlank() || name.equals("UNKNOWN") || name.equals("SOON")) name = "Скоро событие";
             name = NAMES.getOrDefault(name,name);
+            if (name.equals("Адская резня") && now < WINTER) name = "Зимний данж";
             String loot = row.get("loot").getAsString();
             loot = LOOT.getOrDefault(loot,loot);
             String phase = row.get("phase").getAsString().toUpperCase(Locale.ROOT);

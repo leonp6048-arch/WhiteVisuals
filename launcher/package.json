@@ -1,7 +1,7 @@
 {
   "name": "aetheris-client",
   "productName": "AetherisClient",
-  "version": "1.6.28",
+  "version": "1.6.29",
   "description": "AetherisClient",
   "author": "Aetheris",
   "private": true,

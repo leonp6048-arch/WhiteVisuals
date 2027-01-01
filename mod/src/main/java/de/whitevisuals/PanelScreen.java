@@ -10,7 +10,7 @@ import net.minecraft.text.Text;
 
 /** Fenster der Menüleiste (Events, Freunde, Gruppe): Kopf mit Linie, darunter Zeilen wie im Modulmenü; hier die gemeinsamen Bausteine */
 abstract class PanelScreen extends Screen {
-    static final int ROW = 18, HEAD = 18, PAD = 8, WHITE = 0xFFF2F6FA, SOFT = 0xFF9C9CA6, DIM = 0xFFA2A2AE;
+    static final int ROW = 16, HEAD = 20, PAD = 10, WHITE = 0xFFF2F6FA, SOFT = 0xFF9C9CA6, DIM = 0xFFA2A2AE;
     static final int GREEN = 0x4DFF9A, RED = 0xFF5A66;
 
     /** Klickfläche des letzten Bildes: gezeichnet und getroffen wird immer dieselbe Stelle */
@@ -61,12 +61,11 @@ abstract class PanelScreen extends Screen {
 
     abstract void draw(DrawContext context, float x, float y, float w, float h, long now);
 
-    /** Zustand oben rechts mit Punkt, darunter die Linie der Spalten */
+    /** Zustand oben rechts mit Punkt */
     void state(DrawContext context, float x, float y, float w, String state, int dot) {
-        float sx = x + w - PAD - Ui.width(state);
-        Ui.text(context, state, sx, y + 4.5f, SOFT);
-        Ui.round(context, sx - 7, y + 7, 3, 3, 1.5f, dot);
-        Ui.round(context, x + PAD, y + HEAD - 2, w - 2 * PAD, 1, 0.5f, 0x21FFFFFF);
+        float sx = x + w - PAD - Ui.width(state) * 0.8f;
+        MenuScreen.sized(context, state, sx, y + 11, 0.8f, DIM);
+        Ui.round(context, sx - 6.5f, y + 9.5f, 3, 3, 1.5f, dot);
     }
 
     /** Beginnt eine scrollbare Fläche (Aufrufer beendet den Ausschnitt) und liefert den Versatz */
@@ -84,7 +83,8 @@ abstract class PanelScreen extends Screen {
     }
 
     void cell(DrawContext context, float x, float y, float w, float h, boolean on) {
-        Ui.round(context, x, y, w, h, 4.5f, Ui.alpha(0xFFFFFF, (on ? 0.11f : 0.03f) + (over(x, y, w, h) ? 0.035f : 0)));
+        float alpha = (on ? 0.1f : 0) + (over(x, y, w, h) ? 0.05f : 0);
+        if (alpha > 0) Ui.round(context, x, y, w, h, 3.5f, Ui.alpha(0xFFFFFF, alpha));
     }
 
     static float buttonWidth(String label) {
@@ -93,7 +93,7 @@ abstract class PanelScreen extends Screen {
 
     void button(DrawContext context, float x, float y, String label, boolean main, Runnable action) {
         float w = buttonWidth(label);
-        if (main) Ui.round(context, x, y, w, 15, 4.5f, over(x, y, w, 15) ? 0xFFFFFFFF : 0xFF000000 | Ui.ICE);
+        if (main) Ui.round(context, x, y, w, 15, 3.5f, over(x, y, w, 15) ? 0xFFFFFFFF : 0xFF000000 | Ui.ICE);
         else cell(context, x, y, w, 15, false);
         Ui.text(context, label, x + 6, y + 3.4f, main ? 0xFF0A0B0D : over(x, y, w, 15) ? WHITE : SOFT);
         hit(x, y, w, 15, action);
@@ -107,8 +107,7 @@ abstract class PanelScreen extends Screen {
     void choice(DrawContext context, float x, float y, Ui.Icon icon, String label, int rgb, Runnable action) {
         float w = choiceWidth(label);
         boolean over = over(x, y, w, 14);
-        Ui.round(context, x, y, w, 14, 4.5f, Ui.alpha(rgb, over ? 1 : 0.15f));
-        if (!over) Ui.outline(context, x, y, w, 14, 4.5f, Ui.alpha(rgb, 0.55f));
+        Ui.round(context, x, y, w, 14, 3.5f, Ui.alpha(rgb, over ? 1 : 0.14f));
         int ink = over ? 0xFF0A0B0D : 0xFF000000 | rgb;
         Ui.icon(context, icon, x + 5, y + 4, 6, ink);
         Ui.bold(context, label, x + 14, y + 2.9f, ink);
@@ -126,8 +125,7 @@ abstract class PanelScreen extends Screen {
     }
 
     static void input(DrawContext context, float x, float y, float w, String value, String hint, boolean active, long now) {
-        Ui.round(context, x, y, w, 15, 4.5f, active ? 0x1CFFFFFF : 0x0DFFFFFF);
-        if (active) Ui.outline(context, x, y, w, 15, 4.5f, 0x60FFFFFF);
+        Ui.round(context, x, y, w, 15, 3.5f, active ? 0x1CFFFFFF : 0x0CFFFFFF);
         if (value.isEmpty() && !active) Ui.text(context, Ui.fit(hint, w - 10), x + 5, y + 3.4f, DIM);
         else {
             String tail = value;

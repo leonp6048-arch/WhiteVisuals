@@ -451,21 +451,6 @@ final class Ui {
         return mix(0xFCEDF3, Visuals.settings.color(Catalog.ACCENT.key()), 0.05f);
     }
 
-    /** Hauch der Elementfarbe, der zur rechten Kante hin kräftiger wird */
-    private static void sheen(DrawContext context, float x, float y, float width, float height, float radius, int color, float opacity) {
-        int argb = faded(alpha(color, 0.13f * opacity));
-        snapped(context, x, y, width, height, (w, h, k) -> {
-            int r = Math.min(Math.min(Math.round(radius * k), 64), Math.min(w, h) / 2), from = w * 9 / 20;
-            if (r <= 0) return;
-            context.drawTexture(RenderPipelines.GUI_TEXTURED, RAMP, from, 0, 0, 0, w - r - from, h, 256, 1, 256, 1, argb);
-            // rechte Ecken und die Kante dazwischen in voller Stärke
-            int u = (r - 1) % 8 * 128, v = (r - 1) / 8 * 128;
-            context.drawTexture(RenderPipelines.GUI_TEXTURED, DISC, w - r, 0, u + r, v, r, r, 1024, 1024, argb);
-            context.drawTexture(RenderPipelines.GUI_TEXTURED, DISC, w - r, h - r, u + r, v + r, r, r, 1024, 1024, argb);
-            context.fill(w - r, r, w, h - r, argb);
-        });
-    }
-
     /** Mattes Grau aller Flächen ohne Unschärfe dahinter (HUD, Suchfenster, kleine Einstellfenster), getönt wie im Design-Menü */
     static int matte() {
         int tone = Visuals.settings == null ? 0 : Visuals.settings.color("design.glasscolor");
@@ -480,7 +465,7 @@ final class Ui {
     }
 
     /** Alle Anzeigen haben dieselbe knappe Ecke, egal wie hoch sie sind: keine Pillen neben Karten */
-    private static final float HUD_RADIUS = 7;
+    private static final float HUD_RADIUS = 5;
 
     /** HUD-Element ohne Hintergrund (HUD-Editor): card und black zeichnen dann nichts */
     static boolean bare;
@@ -489,7 +474,6 @@ final class Ui {
         if (bare) return;
         if (menuGlass()) {
             glass(context, x, y, width, height, Math.min(radius, HUD_RADIUS), opacity);
-            if (clean) sheen(context, x, y, width, height, Math.min(radius, HUD_RADIUS), accent, opacity);
             return;
         }
         round(context, x - 0.5f, y + 1, width + 1, height + 0.5f, radius, alpha(0x000000, 0.22f * opacity));        // Schatten

@@ -13,7 +13,7 @@ import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * Events-Menü, gebaut wie eine Spalte des Modulmenüs: Kopf mit Linie, darunter eine Zeile je Ereignis.
+ * Events-Menü, gebaut wie eine Spalte des Modulmenüs: Titel, darunter eine Zeile je Ereignis.
  * Doppelklick auf eine Zeile schickt „/an&lt;Nummer&gt;“ und wechselt so auf die Anarchie (nur auf FunTime). Nichts geht von allein an den Server.
  */
 public final class EventsScreen extends PanelScreen {
@@ -39,17 +39,14 @@ public final class EventsScreen extends PanelScreen {
     void draw(DrawContext context, float x, float y, float w, float h, long now) {
         FtFeed.tick(client, now); // das Menü lädt selbst: auf jedem Server, auch wenn das HUD aus ist
         List<FtHelper.Entry> all = FtFilters.rows(now);
-        long running = all.stream().filter(e -> e.running(now)).count();
 
-        // Kopf wie bei den Spalten: Symbol, Titel, Linie (heller Teil = Anteil der laufenden Events)
         if (filters) {
-            hit(x + 4, y + 2, 60, 14, this::leaveOptions);
-            Ui.text(context, "‹", x + PAD + 1, y + 4.5f, WHITE);
-        } else Ui.icon(context, Ui.Icon.CALENDAR, x + PAD, y + 5, 7, WHITE);
-        Ui.bold(context, filters ? FtFilters.label("filters") : tr("whitevisuals.events.title"), x + PAD + 11, y + 4.5f, WHITE);
+            hit(x + 4, y + 2, 60, 17, this::leaveOptions);
+            Ui.text(context, "‹", x + PAD, y + 6.7f, WHITE);
+        }
+        Ui.bold(context, filters ? FtFilters.label("filters") : tr("whitevisuals.events.title"), x + PAD + (filters ? 8 : 0), y + 6.7f, WHITE);
         boolean live = FtFeed.live(now);
         state(context, x, y, w, FtFilters.label(live ? "live" : "local"), live ? 0xFF000000 | Ui.AURORA : DIM);
-        if (running > 0) Ui.round(context, x + PAD, y + HEAD - 2, (w - 2 * PAD) * running / all.size(), 1, 0.5f, 0xEBFFFFFF);
 
         if (filters) options(context, x, y + HEAD, w, h - HEAD, now);
         else list(context, x, y + HEAD, w, h - HEAD, all, now);
@@ -58,19 +55,19 @@ public final class EventsScreen extends PanelScreen {
     private void list(DrawContext context, float x, float y, float w, float h, List<FtHelper.Entry> all, long now) {
         float left = x + PAD, right = x + w - PAD;
         // Reiter mit Anzahl; rechts Filter, Aktualisieren und Suche
-        float tx = left;
+        float tx = left - 1;
         for (int i = 0; i < TABS.length; i++) {
             int index = i;
             String label = tr(TABS[i]), count = String.valueOf(all.stream().filter(e -> inTab(e, index, now)).count());
-            float tw = Ui.width(label) + Ui.width(count) * 0.8f + 15;
-            cell(context, tx, y + 4, tw, 15, tab == i);
-            Ui.text(context, label, tx + 5, y + 7.5f, tab == i ? WHITE : SOFT);
-            MenuScreen.sized(context, count, tx + 9 + Ui.width(label), y + 11.8f, 0.8f, tab == i ? SOFT : DIM);
+            float tw = Ui.width(label) + Ui.width(count) * 0.75f + 12;
+            Ui.text(context, label, tx + 1, y + 7.2f, tab == i || over(tx, y + 4, tw, 15) ? WHITE : DIM);
+            MenuScreen.sized(context, count, tx + 4 + Ui.width(label), y + 11.5f, 0.75f, tab == i ? SOFT : 0x80A2A2AE);
+            if (tab == i) Ui.round(context, tx + 1, y + 18, Ui.width(label), 1, 0.5f, WHITE);
             hit(tx, y + 4, tw, 15, () -> {
                 tab = index;
                 scrollGoal = 0;
             });
-            tx += tw + 3;
+            tx += tw;
         }
         float ix = right - 15;
         cell(context, ix, y + 4, 15, 15, false);
@@ -87,7 +84,7 @@ public final class EventsScreen extends PanelScreen {
         String needle = search.toLowerCase(Locale.ROOT).trim();
         for (FtHelper.Entry e : all)
             if (inTab(e, tab, now) && (needle.isEmpty() || e.name().toLowerCase(Locale.ROOT).contains(needle) || e.anarchy().contains(needle))) rows.add(e);
-        float top = y + 23, bottom = y + h - 22;
+        float top = y + 24, bottom = y + h - 23;
         float offset = scrolled(context, x, top, w, bottom, rows.size() * ROW);
         for (int i = 0; i < rows.size(); i++) {
             float ry = top + i * ROW - offset;
@@ -111,16 +108,15 @@ public final class EventsScreen extends PanelScreen {
         });
     }
 
-    /** Eine Zeile wie im Modulmenü: Nummer als Taste, Name, Ort, rechts die Zeit und der Pfeil; laufende Events liegen heller */
+    /** Eine Zeile wie im Modulmenü: Nummer, Name, Lootstufe, Ort, rechts die Zeit; nur unter der Maus eine Fläche */
     private void event(DrawContext context, FtHelper.Entry e, float x, float y, float w, long now, boolean inList) {
         boolean running = e.running(now), hover = inList && over(x, y, w, ROW), here = e.anarchy().equals(FtHelper.anarchy) && !e.anarchy().equals("?");
         float mid = y + ROW / 2f, text = mid - 4.3f;
-        Ui.round(context, x, y + 1, w, ROW - 2, 4.5f, Ui.alpha(0xFFFFFF, (running ? 0.085f : 0.03f) + (hover ? 0.035f : 0)));
+        if (hover) Ui.round(context, x - 4, y + 0.5f, w + 8, ROW - 1, 3.5f, 0x10FFFFFF);
         String number = e.own() && !here ? "–" : e.anarchy();
-        Ui.outline(context, x + 5, mid - 4.5f, 26, 9, 3.2f, here ? 0xB0FFFFFF : 0x30FFFFFF);
-        MenuScreen.sized(context, number, x + 18 - Ui.width(number) * 0.38f, mid, 0.76f, here ? WHITE : SOFT);
+        MenuScreen.sized(context, number, x, mid, 0.85f, here ? 0xFF000000 | Ui.AURORA : DIM);
 
-        float right = x + w - 16;
+        float right = x + w - (hover ? 8 : 0);
         String time = e.timer(now);
         right -= Ui.boldWidth(time);
         boolean soon = !running && e.start() - now < 60_000;
@@ -133,7 +129,7 @@ public final class EventsScreen extends PanelScreen {
                 FtHelper.remove(e);
             });
             if (!e.anarchy().equals("?")) {
-                Ui.text(context, "›", x + w - 10, text, WHITE);
+                Ui.text(context, "›", x + w - 3, text, WHITE);
                 hit(x, y, w, ROW, () -> join(e.anarchy()));
             }
         }
@@ -144,10 +140,13 @@ public final class EventsScreen extends PanelScreen {
         }
         boolean hint = hover && !here && !e.anarchy().equals("?");
         if (hint) info = !FtHelper.onFuntime() ? tr("whitevisuals.events.onlyft") : PvpGuard.active() ? PvpGuard.message(PvpGuard.left()).getString() : tr("whitevisuals.events.join");
-        float room = right - 16 - (x + 37), infoW = Ui.width(info) * 0.8f;
+        float name = x + 24, room = right - 16 - name, infoW = Ui.width(info) * 0.8f;
         boolean fits = (hint || !e.unknown()) && infoW + 60 < room;
         label = Ui.fit(label, fits ? room - infoW - 8 : room);
-        Ui.text(context, label, x + 37, text, e.unknown() ? SOFT : WHITE);
+        int split = label.indexOf(" • "); // „Вулкан • Богатый“: die Lootstufe steht blass daneben
+        String kind = split < 0 ? label : label.substring(0, split);
+        Ui.text(context, kind, name, text, e.unknown() ? SOFT : WHITE);
+        if (split >= 0) Ui.text(context, label.substring(split + 3), name + Ui.width(kind) + 5, text, DIM);
         if (fits) MenuScreen.sized(context, info, right - 16 - infoW, mid, 0.8f, DIM);
     }
 
@@ -166,7 +165,7 @@ public final class EventsScreen extends PanelScreen {
             float tx = left + i * (quarter + 3);
             String label = Ui.fit(FtFilters.label(FtFilters.titles[i]), quarter - 6);
             Ui.text(context, label, tx + (quarter - Ui.width(label)) / 2, y + 47, i == group ? WHITE : over(tx, y + 43, quarter, 15) ? SOFT : DIM);
-            Ui.round(context, tx, y + 58, quarter, 1, 0.5f, i == group ? 0xEBFFFFFF : 0x21FFFFFF);
+            if (i == group) Ui.round(context, tx + (quarter - Ui.width(label)) / 2, y + 57, Ui.width(label), 1, 0.5f, WHITE);
             hit(tx, y + 43, quarter, 16, () -> {
                 group = index;
                 scrollGoal = 0;

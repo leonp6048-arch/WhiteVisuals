@@ -9,7 +9,7 @@ import net.minecraft.world.World;
 
 final class FtFilters {
     static final List<String> kinds = List.of("Вулкан","Мистический сундук","Сундук смерти","Загадочный маяк","Маяк-убийца","Алтарь нежити","Метеорит",
-        "Аирдроп","Воздушный корабль","Шахта","Босс","Адская резня","Проклятое кладбище","Санта","Голосование","Портал","other");
+        "Аирдроп","Дед Мороз","Зимний данж","Гейзер","Смертельный вагон","Воздушный корабль","Шахта","Босс","Адская резня","Проклятое кладбище","Голосование","Портал","other");
     static final List<String> series = List.of("1xx","2xx","3xx","5xx","9xx","10xx","other");
     static final List<String> loot = List.of("Обычный","Солидный","Богатый","Элитный","Легендарный","Особый","other","none");
     static final List<String> stages = List.of("soon","prep","active","ready");

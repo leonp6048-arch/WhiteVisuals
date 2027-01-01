@@ -45,8 +45,8 @@ public final class GroupScreen extends PanelScreen {
     void draw(DrawContext context, float x, float y, float w, float h, long now) {
         Online online = online();
         Online.Group group = online == null ? null : online.group;
-        Ui.icon(context, Ui.Icon.GROUP, x + PAD, y + 5, 7, group == null ? WHITE : 0xFF000000 | rgb(group.color()));
-        Ui.bold(context, group == null ? tr("whitevisuals.group.title") : group.name(), x + PAD + 11, y + 4.5f, WHITE);
+        Ui.icon(context, Ui.Icon.GROUP, x + PAD, y + 7.5f, 7, group == null ? WHITE : 0xFF000000 | rgb(group.color()));
+        Ui.bold(context, group == null ? tr("whitevisuals.group.title") : group.name(), x + PAD + 11, y + 6.7f, WHITE);
         state(context, x, y, w, group == null ? connection() : group.members().size() + " / 8", online != null ? 0xFF000000 | GREEN : DIM);
         if (group != null) inside(context, online, group, x, y + HEAD, w, h - HEAD, now);
         else outside(context, online, x, y + HEAD, w, h - HEAD, now);
@@ -72,7 +72,7 @@ public final class GroupScreen extends PanelScreen {
         button(context, bx, y + 4, create, true, this::create);
         float ly = lines(context, tr("whitevisuals.group.what"), left, y + 27, w - 2 * PAD - 8) + 8;
         for (Online.Invite invite : online.invites) {
-            Ui.round(context, left, ly + 1, right - left, TALL - 2, 4.5f, 0x16FFFFFF);
+            Ui.round(context, left, ly + 1, right - left, TALL - 2, 3.5f, 0x12FFFFFF);
             float mid = ly + TALL / 2f, cx = right - 5;
             String yes = tr("whitevisuals.friends.accept"), no = tr("whitevisuals.friends.decline");
             cx -= choiceWidth(yes);
@@ -187,7 +187,7 @@ public final class GroupScreen extends PanelScreen {
     }
 
     private void row(DrawContext context, float x, float y, float w) {
-        Ui.round(context, x, y + 1, w, TALL - 2, 4.5f, Ui.alpha(0xFFFFFF, over(x, y, w, TALL) ? 0.065f : 0.03f));
+        if (over(x, y, w, TALL)) Ui.round(context, x, y + 1, w, TALL - 2, 3.5f, 0x0EFFFFFF);
     }
 
     private void member(DrawContext context, Online online, Online.Group group, Online.Member member, float x, float y, float w) {

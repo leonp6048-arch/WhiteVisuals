@@ -1130,12 +1130,11 @@ public final class Hud {
         return new float[] {x, y, w, h};
     }
 
-    /** Karte einer Liste: Titel links, Symbol rechts, feine Linie; die Zeilen liegen auf derselben Fläche */
+    /** Karte einer Liste: Titel links, Symbol rechts; die Zeilen liegen auf derselben Fläche */
     private static void head(DrawContext context, float x, float y, float w, float h, Ui.Icon icon, String title, int color) {
         Ui.card(context, x, y, w, h, 7, color, 0.95f);
         Ui.bold(context, title, x + 7, y + 4.5f, WHITE);
         Ui.icon(context, icon, x + w - 15, y + 4.5f, 8, 0xFF000000 | color);
-        Ui.round(context, x + 7, y + 16, w - 14, 0.5f, 0, 0x24FFFFFF);
     }
 
     /** Text ohne Fläche darunter: ein weicher Schatten hält ihn auch vor hellem Himmel lesbar */
@@ -1516,7 +1515,6 @@ public final class Hud {
             Ui.text(context, time, x + w - 7 - Ui.width(time), row, ending ? 0xFFFF5A66 : 0xFF9A9AA4); // die letzten 10 Sekunden rot
             // Restzeit als feine Linie unter der Zeile, gemessen an der längsten Dauer seit Beginn des Effekts
             float share = effect.isInfinite() ? 1 : Math.min(1, effect.getDuration() / (float) Math.max(1, effectLongest.get(effectKey(effect))));
-            Ui.round(context, x + 20, row + 10.5f, w - 27, 0.8f, 0.4f, 0x18FFFFFF);
             Ui.round(context, x + 20, row + 10.5f, (w - 27) * share, 0.8f, 0.4f, Ui.alpha(bad || ending ? 0xFF5A66 : color, 0.7f));
             row += 14;
         }
