@@ -519,14 +519,11 @@ final class WorldFx {
             buffer = consumers.getBuffer(RenderLayers.entityTranslucent(GLOW));
             try {
                 seasonalGround(client, now);
-                flakes(client, now, false); // mit dem Boden sortiert, sonst reißen sie Löcher
+                flakes(client, now); // mit dem Boden sortiert, sonst reißen sie Löcher
             } finally {
                 buffer = consumers.getBuffer(RenderLayers.eyes(GLOW));
             }
-            later(() -> { // nach dem Dunst: der färbte sonst um jede Flocke einen dunklen Rand
-                flakes(client, now, true);
-                groundLights(client, now);
-            });
+            later(() -> groundLights(client, now)); // nach dem Dunst
         }
         if (!placed.isEmpty()) placedBlocks(now);
         if (!pops.isEmpty()) totemPops(now);
@@ -2775,6 +2772,10 @@ final class WorldFx {
         try {
             draw.run();
             immediate.draw(layer);
+            if (!sprites.isEmpty()) { // Formen ebenfalls ohne Nebel
+                drawSprites();
+                immediate.draw(RenderLayers.eyes(SPRITES));
+            }
         } finally {
             com.mojang.blaze3d.systems.RenderSystem.setShaderFog(fog);
             fineLines = false;
@@ -2788,7 +2789,6 @@ final class WorldFx {
 
     private void motes(long now) {
         int color = settings.color("worldparticles.color"), color2 = settings.color("worldparticles.color2");
-        boolean starfield = settings.enabled("worldparticles") && settings.get("worldparticles.style").equals("starfield");
         Paint paint = paint("worldparticles", now);
         if (paint.mode() == 0) { // eine Farbe: wie bisher, nur Sättigung und Helligkeit
             color = adjust(color, paint.saturation(), paint.lightness());
@@ -2810,18 +2810,15 @@ final class WorldFx {
             int tint = paint.mode() == 0 ? -1 : paint.of(color, tone(mote));
             if (mote.kind == 1) {
                 classicCube(p, mote.size, age * 0.4 + mote.born % 360, age * 0.27 + mote.born % 17, tint >= 0 ? tint : Ui.mix(color, color2, (float) Math.min(1, mote.size / 0.8)), fade);
-            } else if (mote.kind == 2) { // Lichtpunkt: Kern und Schein; funkelt
+            } else if (mote.kind == 2) { // Lichtpunkt, funkelt
                 float twinkle = fade * (float) Math.pow(0.5 + 0.5 * Math.sin(age * 3.2 + mote.born % 31), 1.5);
                 double s = mote.size * (1.2 + 0.6 * twinkle);
                 int tone = tint >= 0 ? tint : Ui.mix(color, color2, (float) ((mote.born % 100) / 100.0));
-                if (starfield) orb(p, s * 2.2, tone, 0.22f * fade);
-                orb(p, s * 0.9, tone, 0.35f * fade + 0.3f * twinkle);
-                orb(p, s * 0.3, 0xFFFFFF, fade);
+                bead(p, s * 0.5, tone, 0.35f * fade + 0.65f * twinkle);
             } else if (mote.kind >= 3) {
                 ambientMote(mote, p, age, fade, tint >= 0 ? tint : color, tint >= 0 ? tint : color2, tint);
             } else {
-                orb(p, 0.05, 0xFFFFFF, 0.8f * fade);
-                orb(p, 0.16, tint >= 0 ? tint : color, 0.25f * fade);
+                bead(p, 0.04, tint >= 0 ? tint : color, 0.9f * fade);
             }
         }
     }
@@ -2847,11 +2844,8 @@ final class WorldFx {
                         Vec3d spark = moteAt(mote, i * step).add(new Vec3d(hash(seed, i * 3) - 0.5, hash(seed, i * 3 + 1) - 0.7, hash(seed, i * 3 + 2) - 0.5).multiply(old * 0.45 + s * 0.6));
                         float light = fade * (float) ((1 - gone) * (0.65 + 0.35 * Math.sin(age * 14 + i * 2.1)));
                         double r = s * (0.55 - 0.3 * gone) * (0.6 + 0.7 * hash(seed, i));
-                        orb(spark, r * 2.6, tone, 0.3f * light);
                         orb(spark, r, Ui.mix(tone, 0xFFFFFF, 0.6f), light);
                     }
-                    orb(p, s * 3.4, tone, 0.32f * fade);
-                    orb(p, s * 1.7, Ui.mix(tone, 0xFFFFFF, 0.5f), 0.6f * fade);
                     orb(p, s, 0xFFFFFF, fade);
                 } finally {
                     halo = false;
@@ -2861,8 +2855,7 @@ final class WorldFx {
                 int tone = tint >= 0 ? tint : Ui.mix(color, color2, tone(mote));
                 float pulse = (0.55f + 0.45f * (float) Math.sin(age * 3.4 + mote.at().x * 1.1)) * fade;
                 if (mote.kind == 36) {
-                    orb(p, s * 0.7, Ui.mix(tone, 0xFFFFFF, 0.68f), pulse);
-                    orb(p, s * 2.5, tone, pulse * 0.43f);
+                    bead(p, s * 0.5, tone, pulse);
                 } else {
                     double wing = s * (0.65 + 0.21 * Math.sin(age * 8 + mote.at().z));
                     for (int sign = -1; sign <= 1; sign += 2) {
@@ -2870,7 +2863,6 @@ final class WorldFx {
                         Vec3d tip = p.add(right.multiply(sign * wing * 0.55)).add(up.multiply(s * 0.72));
                         quad(p, tip, edge, p.subtract(up.multiply(s * 0.48)), tone, pulse * 0.76f, pulse * 0.43f);
                     }
-                    orb(p, s * 1.75, tone, pulse * 0.31f);
                 }
             }
             case 35 -> {
@@ -2883,7 +2875,6 @@ final class WorldFx {
                 quad(top, left, low, rightEdge, tone, fade * 0.68f, fade * 0.38f);
                 line(top, left, s * 0.1, Ui.mix(tone, 0xFFFFFF, 0.5f), fade * 0.86f);
                 line(top, rightEdge, s * 0.065, tone, fade * 0.65f);
-                orb(top, s * 0.9, tone, fade * 0.27f);
             }
             case 34 -> {
                 int seed = (int) (mote.born() ^ Double.doubleToLongBits(mote.at().x));
@@ -2899,40 +2890,34 @@ final class WorldFx {
                     line(tail, outer, s * 0.08, tone, fade * 0.82f);
                     line(outer, tip, s * 0.08, Ui.mix(tone, 0xFFFFFF, 0.4f), fade);
                 }
-                orb(head, s * 0.8, tone, 0.35f * fade);
             }
             case 13 -> { // Seelen: blasse Flamme mit hellem Kern, die nach oben ausfranst
                 float flick = fade * (0.7f + 0.3f * (float) Math.sin(age * 9 + mote.born % 41));
                 int tone = tint >= 0 ? tint : Ui.mix(0x7FE8FF, color, 0.3f);
-                orb(p, s * 3, tone, 0.18f * flick);
                 line(p, p.add(Math.sin(age * 3 + mote.born % 13) * 0.05, s * 4, 0), s * 0.9, tone, 0.45f * flick);
-                orb(p, s * 0.7, 0xFFFFFF, 0.9f * flick);
+                bead(p, s * 0.5, tone, 0.9f * flick);
             }
             case 14 -> { // Himmelslaternen: warmes Licht in einem kleinen Papierkörper, steigen ruhig auf
                 int tone = tint >= 0 ? tint : Ui.mix(0xFFB24A, color, 0.15f);
                 float glow = fade * (0.8f + 0.2f * (float) Math.sin(age * 2 + mote.born % 17));
-                orb(p, s * 3.2, tone, 0.2f * glow);
                 Vec3d w = right.multiply(s * 0.55), h = up.multiply(s * 0.8);
                 quad(p.subtract(w).subtract(h), p.subtract(w).add(h), p.add(w).add(h), p.add(w).subtract(h), tone, 0.75f * glow, 0.75f * glow);
-                orb(p.subtract(h.multiply(0.5)), s * 0.4, 0xFFF2C0, glow);
+                bead(p.subtract(h.multiply(0.5)), s * 0.25, 0xFFF2C0, glow);
             }
             case 15 -> { // Meteore: heller Kopf mit langem Schweif quer über den Himmel
                 meteor(p, mote.drift().normalize(), 3.4, 0.045, tint >= 0 ? tint : Ui.mix(0x9CC4FF, color, 0.35f), fade);
             }
             case 3 -> { // Schnee
-                orb(p, s * 2.2, tint >= 0 ? tint : 0xE8F2FF, 0.35f * fade);
-                orb(p, s, 0xFFFFFF, 0.95f * fade);
+                bead(p, s * 0.7, tint >= 0 ? tint : 0xFFFFFF, 0.95f * fade);
             }
             case 4 -> { // Glühwürmchen: blinken langsam
                 float blink = fade * (float) Math.pow(0.5 + 0.5 * Math.sin(age * 2.4 + mote.born % 29), 2);
-                orb(p, 0.28, tint >= 0 ? tint : Ui.mix(0xC8FF6A, color, 0.3f), 0.35f * blink);
-                orb(p, 0.06, 0xFFFFD0, blink);
+                bead(p, 0.045, tint >= 0 ? tint : Ui.mix(0xC8FF6A, color, 0.3f), blink);
             }
             case 5 -> { // Glut: steigt auf, von Gelb nach Rot
                 float heat = (float) Math.min(1, age / 2.5);
                 int tone = tint >= 0 ? Ui.mix(tint, 0xFFFFFF, 0.3f * (1 - heat)) : Ui.mix(0xFFD24A, 0xFF4A1F, heat);
                 line(p.subtract(0, 0.12, 0), p, s, tone, fade);
-                orb(p, s * 3, tone, 0.3f * fade);
             }
             case 6 -> { // Blasen: Ring mit Glanzpunkt
                 Vec3d previous = null;
@@ -2942,7 +2927,7 @@ final class WorldFx {
                     if (previous != null) line(previous, point, 0.012, Ui.mix(color, 0xFFFFFF, 0.5f), 0.8f * fade);
                     previous = point;
                 }
-                orb(p.add(right.multiply(-s * 0.4)).add(up.multiply(s * 0.4)), s * 0.25, 0xFFFFFF, 0.9f * fade);
+                bead(p.add(right.multiply(-s * 0.4)).add(up.multiply(s * 0.4)), s * 0.15, 0xFFFFFF, 0.9f * fade);
             }
             case 7, 8 -> { // Blätter und Blüten: kleines, drehendes Plättchen, das im Wind pendelt
                 int tone = tint >= 0 ? tint : mote.kind == 7 ? Ui.mix(0x6FBF3A, 0xE08A2A, (mote.born % 100) / 100f) : Ui.mix(0xFFB3D1, 0xFFFFFF, (mote.born % 100) / 200f);
@@ -2953,11 +2938,11 @@ final class WorldFx {
             case 9 -> { // Funkeln: kleine Lichtpunkte, die auf- und abglimmen
                 float twinkle = fade * (float) Math.pow(0.5 + 0.5 * Math.sin(age * 4 + mote.born % 37), 3);
                 double r = s * (0.6 + twinkle);
-                sparkle(p, r * 0.5, Ui.mix(color, color2, 0.5f), twinkle);
+                bead(p, r * 0.35, Ui.mix(color, color2, 0.5f), twinkle);
             }
             case 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33 -> shapeMote(mote, p, age, fade, tint >= 0 ? tint : settings.on("worldparticles.randomcolor")
                 ? java.awt.Color.HSBtoRGB((float) ((mote.born % 1000) / 1000.0), 0.55f, 1f) & 0xFFFFFF : Ui.mix(color, color2, tone(mote)));
-            default -> orb(p, s * 1.5, tint >= 0 ? tint : Ui.mix(0xD8D0C0, color2, 0.3f), 0.5f * fade); // Staub
+            default -> bead(p, s * 0.7, tint >= 0 ? tint : Ui.mix(0xD8D0C0, color2, 0.3f), 0.6f * fade); // Staub
         }
     }
 
@@ -3011,23 +2996,27 @@ final class WorldFx {
             Vec3d d1 = a.add(b).normalize(), d2 = a.subtract(b).normalize();
             Vec3d tip = p.add(d1.multiply(s * 1.1)), base = p.subtract(d1.multiply(s * 0.45)), end = p.subtract(d1.multiply(s * 0.95));
             int rim = Ui.mix(color, 0xFFFFFF, 0.35f);
-            orb(p, s * 2.2, color, 0.25f * fade);
             line(tip, base, 0.26 * s / 0.12 * 0.12, rim, 0.55f * fade); // Schein der Klinge
             line(tip, base, 0.1 * s / 0.12 * 0.12, Ui.mix(color, 0x101828, 0.75f), fade);
             line(base.add(d2.multiply(s * 0.38)), base.subtract(d2.multiply(s * 0.38)), 0.11 * s / 0.12 * 0.12, rim, fade); // Parierstange
             line(base, end, 0.08 * s / 0.12 * 0.12, Ui.mix(color, 0x101828, 0.6f), fade); // Griff
-            orb(end, s * 0.12, rim, fade);
+            bead(end, s * 0.1, rim, fade);
             return;
         }
-        if (mote.kind == 31 || mote.kind == 30 || mote.kind == 32) { // Leuchten: nur ein heller Kern mit Schein
-            orb(p, s * 0.5, Ui.mix(color, 0xFFFFFF, 0.6f), fade);
-            orb(p, s * 1.6, color, 0.4f * fade);
+        if (mote.kind == 31 || mote.kind == 30 || mote.kind == 32) { // Lichtpunkt; den Schein macht der Regler
+            bead(p, s * 0.45, color, fade);
             return;
         }
         if (mote.kind == 27) line(p.subtract(a.multiply(s)), p.add(a.multiply(s)), 0.035 * s / 0.12, light, fade);
     }
 
-    /** Würfel der Welt-Partikel: kaum sichtbare Glasflächen, feine Neonkanten, leiser Schein */
+    /** Kleine runde Scheibe mit klarem Rand, ohne Schein */
+    private void bead(Vec3d p, double radius, int color, float alpha) {
+        radius = Math.max(radius, p.distanceTo(eye) * pixelSize * 1.5); // in der Ferne noch ein sichtbarer Punkt
+        sprite(3, p, radius / 0.8, 0, color, alpha, 0); // der Kreis ist in particles.png 0.8 groß
+    }
+
+    /** Würfel der Welt-Partikel: kaum sichtbare Glasflächen und klare, feine Linien als Kanten */
     private void classicCube(Vec3d p, double size, double yaw, double tilt, int color, float fade) {
         Vec3d[] c = new Vec3d[8];
         for (int i = 0; i < 8; i++) {
@@ -3035,17 +3024,15 @@ final class WorldFx {
             c[i] = p.add(local.rotateX((float) tilt).rotateY((float) yaw));
         }
         for (int[] f : CUBE_FACES) quad(c[f[0]], c[f[1]], c[f[2]], c[f[3]], color, 0.02f * fade, 0.05f * fade);
-        for (int i = 0; i < 8; i++) for (int bit : CUBE_BITS) if ((i & bit) == 0) neonEdge(c[i], c[i | bit], size, color, fade);
-        orb(p, size * 2.6, color, 0.12f * fade);
+        for (int i = 0; i < 8; i++) for (int bit : CUBE_BITS) if ((i & bit) == 0) cubeEdge(c[i], c[i | bit], size, color, fade);
     }
 
-    /** Würfelkante als dünne Neonröhre: fast weißer Kern, darum ein schmaler Schein, der weich ausläuft */
-    private void neonEdge(Vec3d from, Vec3d to, double size, int color, float alpha) {
-        double width = Math.max(Math.min(0.012, Math.max(0.003, size * 0.02)), from.distanceTo(eye) * pixelSize);
-        lineU = 0.25f; // weicher Querschnitt
-        if (from.squaredDistanceTo(eye) < 48 * 48) line(from, to, width * 6, color, 0.5f * alpha); // weit weg bleibt nur der Kern
-        line(from, to, width * 2, Ui.mix(color, 0xFFFFFF, 0.78f), alpha);
-        lineU = 0.656f;
+    /** Würfelkante: eine klare Linie ohne Schein, nie dünner als gut ein Bildpunkt */
+    private void cubeEdge(Vec3d from, Vec3d to, double size, int color, float alpha) {
+        boolean fine = fineLines;
+        fineLines = false; // eigene Untergrenze: feiner als die der anderen Linien
+        line(from, to, Math.max(Math.min(0.014, Math.max(0.003, size * 0.025)), from.distanceTo(eye) * pixelSize), Ui.mix(color, 0xFFFFFF, 0.6f), 0.95f * alpha);
+        fineLines = fine;
     }
 
     private void glassCube(Vec3d p, double size, double yaw, double tilt, int color, float fade) {
@@ -3059,7 +3046,7 @@ final class WorldFx {
         int deep = Ui.mix(color, 0x0A1430, 0.35f);
         double width = Math.max(0.003, size * 0.02);
         boolean detail = size / distance > 6 * pixelSize; // nur ein paar Bildpunkte groß: Innenleben sieht niemand
-        orb(p, size * 2.8, color, 0.12f * fade); // leiser Hof
+        if (neon) orb(p, size * 2.8, color, 0.12f * fade); // leiser Hof, nur bei den Ziel-Effekten
         boolean[] front = new boolean[8];
         float[] facing = new float[CUBE_FACES.length];
         Vec3d[] normal = new Vec3d[CUBE_FACES.length];
@@ -3086,7 +3073,7 @@ final class WorldFx {
                 }
             }
         }
-        for (int i = 0; i < 8; i++) for (int bit : CUBE_BITS) if ((i & bit) == 0 && front[i] && front[i | bit]) neonEdge(c[i], c[i | bit], size, color, fade);
+        for (int i = 0; i < 8; i++) for (int bit : CUBE_BITS) if ((i & bit) == 0 && front[i] && front[i | bit]) cubeEdge(c[i], c[i | bit], size, color, fade);
     }
 
     private void face(Vec3d[] c, int[] f, int color, float first, float second) {
@@ -3606,15 +3593,12 @@ final class WorldFx {
         }
     }
 
-    /** lights: leuchtende Teile (Schein, Pollen, Funken), sonst die festen (Kristalle, Blätter, Fledermäuse) */
-    private void flakes(MinecraftClient client, long now, boolean lights) {
+    private void flakes(MinecraftClient client, long now) {
         boolean dark = daylight(client) < 0.35f;
         String season = Visuals.season();
         double wind = settings.number("seasons." + season + "wind") / 100.0;
         int tint = settings.color("seasons." + season + "tint");
         for (Flake flake : flakes) {
-            boolean glowing = flake.kind == 2 || flake.kind == 4 && flake.spin < 5.3;
-            if (glowing != lights && flake.kind != 0) continue;
             double age = (now - flake.born) / 1000.0;
             float fade = (float) Math.min(1, Math.min(age * 1.5, (flake.life / 1000.0 - age) * 0.8));
             double wave = Math.sin(age * 1.4 + flake.spin);
@@ -3631,17 +3615,13 @@ final class WorldFx {
             if (range < 0.9) continue;
             fade *= (float) Math.min(1.0, (range - 0.9) / 1.8);
             switch (flake.kind) {
-                case 0 -> { // Schnee: dicke weiche Flocken, dazwischen Kristalle
-                    boolean soft = flake.spin < 3 || toward.lengthSquared() > 350;
-                    if (lights) {
-                        orb(p, soft ? 0.075 + 0.03 * flake.spin : 0.11, 0xF4FAFF, (soft ? 0.8f : 0.4f) * fade);
-                        if (soft) orb(p, 0.05, 0xFFFFFF, 0.9f * fade);
-                    } else if (!soft) snowCrystal(p, age * 0.55 + flake.spin, flake.spin > 4, fade);
+                case 0 -> { // Schnee: runde Flocken, dazwischen Kristalle
+                    if (flake.spin < 3 || toward.lengthSquared() > 350) bead(p, 0.03 + 0.012 * flake.spin, 0xFFFFFF, 0.95f * fade);
+                    else snowCrystal(p, age * 0.55 + flake.spin, flake.spin > 4, fade);
                 }
                 case 4 -> {
                     if (flake.spin < 5.3) {
-                        orb(p, 0.17, 0xFF530B, 0.45f * fade);
-                        star(p, 0.038, 0xFFB557, fade);
+                        bead(p, 0.035, 0xFF8A2B, fade);
                     } else {
                         Vec3d flap = up.multiply(0.13 * Math.sin(age * 11 + flake.spin));
                         for (int side = -1; side <= 1; side += 2) {
@@ -3654,12 +3634,10 @@ final class WorldFx {
                 case 2 -> { // Pollen / Sonnenstaub, nachts Glühwürmchen
                     if (dark) {
                         float pulse = (float) Math.pow(0.5 + 0.5 * Math.sin(age * 1.7 + flake.spin * 5), 3) * fade;
-                        orb(p, 0.42, 0xB6F23A, 0.4f * pulse);
-                        orb(p, 0.09, 0xF3FFB0, pulse);
+                        bead(p, 0.045, 0xB6F23A, pulse);
                         continue;
                     }
-                    orb(p, 0.09, Ui.mix(tint, 0xFFFFFF, 0.3f), 0.35f * fade);
-                    star(p, 0.02, 0xFFFFFF, 0.8f * fade);
+                    bead(p, 0.025, Ui.mix(tint, 0xFFFFFF, 0.3f), 0.8f * fade);
                 }
                 default -> { // Blüte oder Blatt: drehendes, flaches Blättchen
                     double turn = age * (flake.kind == 3 ? 2.2 : 3.0) + flake.spin;
@@ -5097,7 +5075,7 @@ final class WorldFx {
     /** Kanten eines Würfels */
     private void cube(Vec3d centre, double half, int color, float alpha) {
         Vec3d[] c = corners(centre, half);
-        for (int i = 0; i < 8; i++) for (int bit : CUBE_BITS) if ((i & bit) == 0) neonEdge(c[i], c[i | bit], half, color, alpha);
+        for (int i = 0; i < 8; i++) for (int bit : CUBE_BITS) if ((i & bit) == 0) cubeEdge(c[i], c[i | bit], half, color, alpha);
     }
 
     /** Waagrechter Kreis */

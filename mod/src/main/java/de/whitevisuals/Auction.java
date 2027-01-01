@@ -42,7 +42,7 @@ final class Auction {
     private static final Pattern NAMED = Pattern.compile("ц[еe]н[аa]|[сc]т[оo]им[оo][сc]ть|price|cost"), SELLER = Pattern.compile("[пp]р[оo]д[аa]в[еe]ц|seller");
     private static final Pattern EACH = Pattern.compile("за 1(?![\\d.,]| \\d{3})|за шт|за единиц|за один|per item|each"), BALANCE = Pattern.compile("баланс|balance");
     private static final long KEEP = 180_000; // so lange gelten Angebote anderer Seiten, danach sind sie wohl weg
-    private static final int W = 132, ROW = 24, HEAD = 17;
+    private static final int W = 132, ROW = 24, HEAD = 17, MOST = 8; // höchstens 8 Karten, der Rest per Mausrad
 
     /** slot = null: liegt auf einer anderen, schon gesehenen Seite */
     private record Lot(Slot slot, ItemStack stack, long price, int page, long seen) {
@@ -244,7 +244,7 @@ final class Auction {
     }
 
     private static float scale() {
-        return Visuals.settings.number("auctionhelper.ahsize") / 100f;
+        return Visuals.settings.number("auctionhelper.ahsize") / 125f;
     }
 
     /** x, y und Zahl der Karten: rechts vom Fenster, ohne Platz dort links */
@@ -252,7 +252,7 @@ final class Auction {
         var at = (de.whitevisuals.mixin.HandledScreenAccessor) handled;
         float k = scale(), w = W * k, right = at.whitevisuals$x() + at.whitevisuals$width() + 6;
         float x = right + w <= handled.width - 2 ? right : Math.max(2, at.whitevisuals$x() - 6 - w);
-        int rows = Math.max(1, Math.min(lots.size(), (int) ((handled.height - 8 - (HEAD + 4) * k) / (ROW * k))));
+        int rows = Math.max(1, Math.min(Math.min(MOST, lots.size()), (int) ((handled.height - 8 - (HEAD + 4) * k) / (ROW * k))));
         scroll = Math.max(0, Math.min(scroll, lots.size() - rows));
         float h = (HEAD + 4 + rows * ROW) * k;
         return new float[] {x, Math.max(4, Math.min(at.whitevisuals$y(), handled.height - 4 - h)), rows};

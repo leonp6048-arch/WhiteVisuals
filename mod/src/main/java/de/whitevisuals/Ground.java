@@ -9,6 +9,8 @@ import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.Heightmap;
 import net.minecraft.world.LightType;
@@ -228,6 +230,7 @@ final class Ground {
             if (moved < foot * 2.4) continue;
             Patch patch = at(world, (int) Math.floor(x), (int) Math.floor(z), now);
             if (patch == null || Math.abs(entity.getY() - patch.top) > 0.3) continue;
+            if (entity == me) crunch(world, me, last == null);
             if (last == null) { // gelandet oder neu: beide Füße
                 press(x, z, foot * 1.7, 0.9f);
                 steps.put(entity.getId(), new double[] {x, z, 1});
@@ -243,6 +246,15 @@ final class Ground {
                 puffs.add(new Puff(x, patch.top + 0.12, z, Math.cos(a) * speed, 0.5 + Math.random() * 0.5, Math.sin(a) * speed, now));
             }
         }
+    }
+
+    /** Knirschen unter den eigenen Füßen: die Schneeklänge des Spiels, denn für das Spiel läufst du auf Stein oder Gras */
+    private static void crunch(ClientWorld world, PlayerEntity me, boolean landed) {
+        float volume = Visuals.settings.number("seasons.wintersound") / 100f * (me.isSneaking() ? 0.35f : 1);
+        if (volume <= 0) return;
+        world.playSoundClient(me.getX(), me.getY(), me.getZ(), landed ? SoundEvents.BLOCK_SNOW_FALL : SoundEvents.BLOCK_SNOW_STEP, SoundCategory.PLAYERS,
+            (landed ? 0.8f : 0.5f) * volume, 0.85f + (float) Math.random() * 0.25f, false);
+        if (!landed) world.playSoundClient(me.getX(), me.getY(), me.getZ(), SoundEvents.BLOCK_POWDER_SNOW_STEP, SoundCategory.PLAYERS, 0.3f * volume, 0.95f + (float) Math.random() * 0.2f, false);
     }
 
     /** Selbsttest (SelfCheck) */

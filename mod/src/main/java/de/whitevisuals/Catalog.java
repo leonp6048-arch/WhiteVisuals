@@ -155,7 +155,7 @@ public final class Catalog {
             color("particles.color2", "#8fc4ff"), color("particles.color3", "#ff8fd8"), choice("particles.colormode", "single", "single", "rainbow", "perparticle", "palette"),
             slider("particles.saturation", 100, 0, 150), slider("particles.brightness", 100, 20, 150), slider("particles.colorspeed", 100, 0, 300),
             slider("particles.amount", 18, 4, 60), slider("particles.size", 100, 40, 250), slider("particles.spread", 100, 30, 250),
-            slider("particles.gravity", 100, -50, 200), slider("particles.glow", 60, 0, 100), slider("particles.life", 900, 300, 2500),
+            slider("particles.gravity", 100, -50, 200), slider("particles.glow", 0, 0, 100), slider("particles.life", 900, 300, 2500),
             toggle("particles.onhit", true), toggle("particles.ontotem", false), toggle("particles.onwalk", false), slider("particles.walkamount", 10, 1, 40),
             choice("particles.mode", "normal", "normal", "explode", "dissolve", "soul", "ash"), toggle("particles.onidle", false), slider("particles.idleamount", 25, 5, 100), toggle("particles.onkill", false));
         module("jump", "effects", choice("jump.style", "ring", "ring", "neonring", "starburst", "ringburst", "blockwave", "shaderwave", "hoarfrost", "lotus", "star", "cube", "hexagon", "ripples", "burst", "wavy", "fountain", "flower", "grid", "diamond", "lightning", "circle2", "flexible", "leeches", "wave"), color("jump.color", "accent"),
@@ -186,7 +186,7 @@ public final class Catalog {
             color("worldparticles.color3", "#ffd27a"), choice("worldparticles.colormode", "single", "single", "rainbow", "perparticle", "palette"),
             slider("worldparticles.saturation", 100, 0, 150), slider("worldparticles.brightness", 100, 20, 150), slider("worldparticles.colorspeed", 100, 0, 300),
             slider("worldparticles.amount", 220, 20, 400), slider("worldparticles.reach", 110, 20, 200),
-            choice("worldparticles.animation", "hover", "hover", "pendulum", "tumble", "pulse"), slider("worldparticles.animspeed", 100, 20, 300), slider("worldparticles.animstrength", 100, 0, 200), slider("worldparticles.size", 100, 40, 300), slider("worldparticles.lifetime", 8, 2, 30), slider("worldparticles.glowsize", 100, 0, 250), toggle("worldparticles.physics", false), toggle("worldparticles.animalpha", true), toggle("worldparticles.randomcolor", false),
+            choice("worldparticles.animation", "hover", "hover", "pendulum", "tumble", "pulse"), slider("worldparticles.animspeed", 100, 20, 300), slider("worldparticles.animstrength", 100, 0, 200), slider("worldparticles.size", 100, 40, 300), slider("worldparticles.lifetime", 8, 2, 30), slider("worldparticles.glowsize", 0, 0, 250), toggle("worldparticles.physics", false), toggle("worldparticles.animalpha", true), toggle("worldparticles.randomcolor", false),
             choice("worldparticles.glowtype", "type1", "type1", "type2"));
         module("cubefield", "effects", choice("cubefield.layout", "cfsky", "cfsky", "cfring"), choice("cubefield.colormode", "custom", "accent", "custom", "random"),
             color("cubefield.color", "#9cc8ff"), slider("cubefield.count", 22, 4, 60), slider("cubefield.size", 100, 40, 250), slider("cubefield.cfrange", 16, 6, 32));
@@ -317,7 +317,7 @@ public final class Catalog {
             color("seasons.autumntint", "#ffb870"), slider("seasons.autumnfog", 40, 0, 100), slider("seasons.autumnparticles", 50, 0, 100), slider("seasons.autumncontrast", 55, 0, 100),
             color("seasons.halloweentint", "#dfb4ff"), slider("seasons.halloweenfog", 55, 0, 100),
             slider("seasons.halloweenparticles", 50, 0, 100), slider("seasons.halloweencontrast", 68, 0, 100),
-            slider("seasons.winterground", 90, 0, 100), slider("seasons.winterwind", 55, 0, 160),
+            slider("seasons.winterground", 90, 0, 100), slider("seasons.wintersound", 70, 0, 100), slider("seasons.winterwind", 55, 0, 160),
             slider("seasons.springground", 55, 0, 100), slider("seasons.springwind", 40, 0, 160),
             slider("seasons.summerground", 45, 0, 100), slider("seasons.summerwind", 25, 0, 160),
             slider("seasons.autumnground", 75, 0, 100), slider("seasons.autumnwind", 70, 0, 160),

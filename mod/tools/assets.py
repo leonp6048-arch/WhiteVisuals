@@ -1380,6 +1380,7 @@ T.update({
     "whitevisuals.option.summerwind": ["Wind", "Wind", "Вітер", "Ветер"],
     "whitevisuals.option.winterground": ["Schneedecke", "Snow cover", "Сніговий покрив", "Снежный покров"],
     "whitevisuals.option.winterwind": ["Wind", "Wind", "Вітер", "Ветер"],
+    "whitevisuals.option.wintersound": ["Knirschen beim Laufen", "Crunching steps", "Хрускіт кроків", "Хруст шагов"],
     "whitevisuals.choice.bfprismatic": ["Prismenfalter", "Prismatic butterflies", "Призматичні метелики", "Призматические бабочки"],
     "whitevisuals.choice.crystalrelay": ["Kristall-Doppelorbit", "Twin crystal orbit", "Подвійна орбіта кристалів", "Двойная орбита кристаллов"],
     "whitevisuals.choice.fasilk": ["Seidenrauch", "Silk smoke", "Шовковий дим", "Шёлковый дым"],
